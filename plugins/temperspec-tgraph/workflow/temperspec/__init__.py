@@ -1,7 +1,8 @@
 """temperspec: a task goes from triage through discovery and a plan to tested code and a draft pull request.
 
 `prepare` runs no session: it installs the rule files and the project note, and sends a repository that has
-no overview spec through `setup`, which writes the overview and one spec per component from the code as it is.
+no overview spec through `setup`, which writes the overview and a spec for each component the request names (every
+component when it names none) from the code as it is.
 Setup starts with its reading sessions: `list_components` lists the component folders and `read_component` reads
 each in a read-only session, three at a time, before `setup` writes the specs from their findings (spec
 parallel-reading).
@@ -203,7 +204,8 @@ def workflow() -> Any:
             "setup_route": Route(select=route_setup, targets=["list_components", "triage"]),
             "list_components": Script(
                 call=list_components, summary="List the component folders to read", side_effects="workspace",
-                gate=Gate(), produces={"component_list": "file"}),
+                gate=Gate(), produces={"component_list": "file",
+                                       "component_scope": Value(max_chars=4000, overflow="keep")}),
             "read_component": Map(
                 items_from=("list_components", "component_list"), mode="concurrent", concurrency=3,
                 on_empty="skip",
@@ -213,7 +215,7 @@ def workflow() -> Any:
                     produces={"component_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
                     gate=Gate(judge=_judge("read_component", []), on_budget_spent="stop"))),
             "setup": Step(
-                prompt=text("prompts/setup.md"), summary="Write the overview spec and one spec per component",
+                prompt=text("prompts/setup.md"), summary="Write the overview and a spec per component in scope",
                 **_sized("setup"), tools=[*READ, "edit", "write"], timeout_s=3600,
                 produces={"overview": "file", "setup_note": "file"}, after=[_commit()],
                 gate=Gate(check=setup_check, judge=_judge("setup", ["overview", "setup_note"]),

@@ -10,7 +10,7 @@ Units:
 - [setup_route](setup-route.spec.md): a repository with no overview spec goes to setup
 - [list_components](list-components.spec.md): List the component folders to read
 - [read_component](read-component.spec.md): Read one component folder; report findings
-- [setup](setup.spec.md): Write the overview spec and one spec per component
+- [setup](setup.spec.md): Write the overview and a spec per component in scope
 - [triage](triage.spec.md): Read the task, find the gaps, pick the route
 - [discovery_short](discovery-short.spec.md): Confirm the cited behaviours; write the hand-off
 - [read_gap](read-gap.spec.md): Read one gap's documents and code; report findings

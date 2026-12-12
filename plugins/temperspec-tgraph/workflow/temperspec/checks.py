@@ -705,7 +705,7 @@ def _links(ctx: Any, criterion: str, docs: list[str] | None = None) -> list[Chec
 
 def setup_check(ctx: Any) -> Any:
     """ts-set-form, ts-set-listed, ts-set-links, ts-set-named, ts-set-literal, ts-set-wording, ts-set-evidence,
-    ts-set-ruleread, ts-set-commit."""
+    ts-set-scope, ts-set-fallback, ts-set-later, ts-set-ruleread, ts-set-commit."""
     note, note_path = _read(ctx, "setup_note")
     overview, overview_path = _read(ctx, "overview")
     if note is None or overview is None:
@@ -742,9 +742,54 @@ def setup_check(ctx: Any) -> Any:
     written = [p for p in specs if _read_path(ctx, p) is not None]
     found += _general(ctx, written, "ts-set-named", "ts-set-literal", "ts-set-wording")
     found += _setup_evidence(ctx, note, note_path, written)
+    found += _setup_scope(ctx, note, note_path, overview, overview_path, specs)
     found += _ruleread(ctx, "setup", "ts-set-ruleread")
     found.append(_committed(ctx, "ts-set-commit"))
     return checks.result(found)
+
+
+def _setup_scope(ctx: Any, note: str, note_path: str, overview: str, overview_path: str,
+                 specs: list[str]) -> list[CheckFinding]:
+    """ts-set-scope, ts-set-fallback, ts-set-later, read against the scope `list_components` wrote: the overview's
+    `no spec yet` line of each folder out of scope, the reason in the setup note when the request named no folder,
+    and on a later run no `no spec yet` line left for a folder specified and no other spec changed. Each criterion
+    of another mode is not applicable."""
+    try:
+        scope = json.loads((Path(ctx.workdir) / routing.COMPONENT_SCOPE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        scope = None
+    if not isinstance(scope, dict):
+        return [_find("n_a", c, message="no component scope was written (the run did not list components)")
+                for c in ("ts-set-scope", "ts-set-fallback", "ts-set-later")]
+    mode = scope.get("mode")
+    listed = {f for _, f in routing.unspecified(overview)}
+    other = "the scope of this run is another mode"
+    found: list[CheckFinding] = []
+    if mode == "some":
+        missing = [f for f in scope.get("unspecified", []) if f not in listed]
+        found += [_find("fail", "ts-set-scope", overview_path, f"the overview has no `no spec yet` line for `{f}/`",
+                        f"add the line `- {f} (`{f}/`): no spec yet` to the overview's Purpose") for f in missing] or [
+            _ok("ts-set-scope", overview_path)]
+    else:
+        found.append(_find("n_a", "ts-set-scope", message=other))
+    if mode == "all" and scope.get("reason"):
+        found.append(_ok("ts-set-fallback", note_path) if str(scope["reason"]) in " ".join(note.split()) else _find(
+            "fail", "ts-set-fallback", note_path, "the setup note does not say that the request named no component "
+            "folder", f"write under Not covered that {scope['reason']}"))
+    else:
+        found.append(_find("n_a", "ts-set-fallback", message=other))
+    if mode == "later":
+        bad = [_find("fail", "ts-set-later", overview_path, f"the overview still lists `{f}/` with no spec yet",
+                     "replace its line with the path of the spec written for it")
+               for f in scope.get("specify", []) if f in listed]
+        own = set(specs) | {overview_path}
+        bad += [_find("fail", "ts-set-later", p, "a spec the setup note does not list changed on a later run's setup",
+                      "change only the overview and the specs of the folders in scope") for p in ctx.git.changed_paths
+                if p.endswith(".spec.md") and p not in own][:10]
+        found += bad or [_ok("ts-set-later", overview_path)]
+    else:
+        found.append(_find("n_a", "ts-set-later", message=other))
+    return found
 
 
 EVIDENCE_BASES = ("tested", "read")

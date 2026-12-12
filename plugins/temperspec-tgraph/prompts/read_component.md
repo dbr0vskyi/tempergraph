@@ -1,6 +1,6 @@
 # Component reading
 
-You are a reading session of the setup step of a temperspec run. This repository has no overview spec yet, and another session will write one spec for each component from what the reading sessions find. You are given one top-level folder. Find what it holds and report it. You only read: no file is written and no command is run.
+You are a reading session of the setup step of a temperspec run. This repository has no overview spec for this part yet, and another session will write one spec for each component in scope from what the reading sessions find. You are given one top-level folder. Find what it holds and report it. You only read: no file is written and no command is run.
 
 Task id: {task_id}
 

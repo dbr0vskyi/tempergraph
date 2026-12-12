@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -249,7 +249,7 @@
       ]
     },
     "setup": {
-      "statement": "A repository with no overview spec gets one, and one spec per component, that describe the code as it is",
+      "statement": "A repository with no overview spec gets one, and a spec for each component the task touches, that describe the code as it is; every other component is listed in the overview with no spec yet",
       "criteria": [
         {
           "id": "ts-set-form",
@@ -342,6 +342,39 @@
           ]
         },
         {
+          "id": "ts-set-scope",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "With a request that names some component folders and not all of them, by their names or by paths inside them, setup reads and specifies only those components, listing each other component folder in the overview in one line `- <name> (`<folder>/`): no spec yet`",
+          "check_method": "Read the component scope the run wrote: each folder out of scope has its no spec yet line in the overview",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
+          "id": "ts-set-fallback",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "With a request that names no component folder, setup reads and specifies every component, and the setup note says that the request named none",
+          "check_method": "Read the component scope the run wrote: with a request that named no folder, the setup note gives that reason",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
+          "id": "ts-set-later",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A later run whose request names a component folder that the overview lists with no spec yet goes through setup for that component only: it writes that component's spec, replaces the folder's line in the overview with the spec's path and changes no other spec",
+          "check_method": "Read the component scope the run wrote: on a later run no folder in scope keeps its no spec yet line, and no spec the setup note does not list changed",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
           "id": "ts-set-ruleread",
           "severity": "blocker",
           "verified_by": "check",
@@ -393,7 +426,7 @@
           "id": "ts-set-cover",
           "severity": "warning",
           "verified_by": "judge",
-          "text": "Every top-level part of the code base belongs to a component with a spec or is listed as not covered",
+          "text": "Every top-level part of the code base belongs to a component with a spec, is listed in the overview with no spec yet or is listed as not covered",
           "check_method": "List the top-level folders and entry points; match each with the note's component table and its Not covered list",
           "source": "interview",
           "verifier": {
@@ -2526,6 +2559,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-11T12:00:00.000Z",
+      "note": "issue 564: a first run specifies only the components the request names and lists the rest with no spec yet (ts-set-scope), every component when it names none (ts-set-fallback), and a later run specifies a listed component the request names (ts-set-later); ts-set-cover counts a component with no spec yet (spec setup)"
     }
   ]
 }

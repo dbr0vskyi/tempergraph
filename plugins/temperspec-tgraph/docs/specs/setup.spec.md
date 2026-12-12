@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-A repository with no overview spec gets one, and one spec per component, that describe the code as it is
+A repository with no overview spec gets one, and a spec for each component the task touches, that describe the code as it is; every other component is listed in the overview with no spec yet, and gets its spec on the first later task that touches it
 
 Part of the [overview](overview.spec.md). A repository with two or more component folders first gets one read-only reading session for each, and the step's one writing session then writes the overview, the component specs and the setup note from their findings; the criteria below judge that session's output, and the reading sessions write no document ([parallel reading](parallel-reading.spec.md)).
 
@@ -18,4 +18,7 @@ Part of the [overview](overview.spec.md). A repository with two or more componen
 - [ ] ts-set-ruleread Each rule file the setup prompt names (spec.rule.md, extraction.rule.md, task-notes.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session
 - [ ] ts-set-commit Every file the setup step changed is committed
 - [ ] ts-set-true Every behaviour the setup step wrote describes what the code does now
-- [ ] ts-set-cover Every top-level part of the code base belongs to a component with a spec or is listed as not covered
+- [ ] ts-set-cover Every top-level part of the code base belongs to a component with a spec, is listed in the overview with no spec yet or is listed as not covered
+- [ ] ts-set-scope With a request that names some component folders and not all of them, by their names or by paths inside them, setup reads and specifies only those components, listing each other component folder in the overview in one line `- <name> (`<folder>/`): no spec yet`
+- [ ] ts-set-fallback With a request that names no component folder, setup reads and specifies every component, and the setup note says that the request named none
+- [ ] ts-set-later A later run whose request names a component folder that the overview lists with no spec yet goes through setup for that component only: it writes that component's spec, replaces the folder's line in the overview with the spec's path and changes no other spec
