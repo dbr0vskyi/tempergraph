@@ -21,7 +21,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, causes, params, prebinding, report_fields, report_gate, report_sets
+from tempergraph.improve import (
+    bindings,
+    causes,
+    params,
+    prebinding,
+    remedy_rules,
+    report_fields,
+    report_gate,
+    report_sets,
+)
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 from tempergraph.improve.loop_text import first_line, place_line
 
@@ -614,7 +623,32 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
     if not rows:
         _emit(collector, "run", "no_run_record", NO_RUN_RECORD)
-    return rows + _killed_rows(ctx, collector)
+        return _killed_rows(ctx, collector)
+    return rows + _rule_rows(ctx, collector) + _killed_rows(ctx, collector)
+
+
+def _rule_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """LRR-B4: the facts the remedy rules read, each `not recorded` where the records hold none (LRF-B17)."""
+    facts = ctx.get("rule_facts") or {}
+    used, limit = facts.get("loop_budget_used"), facts.get("loop_budget_limit")
+    if used is None or limit is None:
+        rows = ["- Loop budget: not recorded"]
+    else:
+        _emit(collector, "run", "loop_budget_used", used)
+        _emit(collector, "run", "loop_budget_limit", limit)
+        rows = [f"- Loop budget: used `{used}` of `{limit}`"]
+    failed = list(dict.fromkeys(i for part in facts.get("check_failed") or [] for i in part))
+    judged = facts.get("judge_blocked")
+    blocked = list(dict.fromkeys(i for part in judged or [] for i in part))
+    for i in failed:
+        _emit(collector, "run", "check_failed_id", i)
+    for i in blocked:
+        _emit(collector, "run", "judge_blocked_id", i)
+    rows.append("- Failed by a check: " + (", ".join(f"`{i}`" for i in failed) if failed else "not recorded"))
+    rows.append("- Blocked by the judge: " + (", ".join(f"`{i}`" for i in blocked) if blocked else "not recorded"))
+    if judged and judged[-1]:
+        rows.append("- Blocked by the last judgement: " + ", ".join(f"`{i}`" for i in judged[-1]))
+    return rows
 
 
 def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
@@ -1105,8 +1139,13 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     for fp in fps:
         _emit(collector, "fingerprint", "fingerprint", fp)
     _emit(collector, "fingerprint", "cause_key", key)
-    remedy = _noat(f.get("remedy"))
-    _emit(collector, "remedy", "remedy", remedy)
+    rule = remedy_rules.choose(f.get("cause"), ctx.get("rule_facts"), (ctx.get("run") or {}).get("killed"))
+    remedy = remedy_rules.line(rule)  # LRR-B1: a rule's line or the not-determined words, never the cause's sentence
+    _emit(collector, "remedy", "remedy", rule.words if rule else remedy_rules.NOT_DETERMINED)
+    if rule is not None:
+        _emit(collector, "remedy", "rule_id", rule.id)
+        for name in rule.fields:
+            _emit(collector, "remedy", "rule_field", name)
     _emit(collector, "remedy", "closing", CLOSING)
     rows = [first_line(), *hidden, "", "## Summary", *summary, "",
             *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
