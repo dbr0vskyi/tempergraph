@@ -357,7 +357,8 @@ def report_text(doc: dict[str, Any]) -> str:
     for c in doc["criteria"]:
         esc = f" · {c['escapes']} escapes" if c["escapes"] else ""
         out.append(f"  criterion {c['workflow']}.{c['criterion']}: "
-                   + ", ".join(f"{k} {v}" for k, v in sorted(c["statuses"].items())) + esc)
+                   + ", ".join(f"{k} {v}" for k, v in sorted(c["statuses"].items()))
+                   + f" · {c['records']} records, {c['n_a']} N/A, {round(c['share'] * 100)}%" + esc)
     flags = doc.get("gap_flag")
     if flags:
         def _fig(f: dict[str, Any]) -> str:

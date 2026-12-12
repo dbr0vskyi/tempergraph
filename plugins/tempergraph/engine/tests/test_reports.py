@@ -93,6 +93,26 @@ def test_gate_escape_and_timeouts(repo: Path) -> None:  # OBS-B15, OBS-B6
     assert [t["class"] for t in doc["timeouts"]] == ["hung", "stalled"]
 
 
+def test_obs_ac8_report_shows_the_share_of_n_a_answers_per_criterion(repo: Path) -> None:  # OBS-AC8 (OBS-B21); AC 5
+    root = state_root_path(repo)
+    for i, status in enumerate(["MET", "MET", "N/A", "MET"], 1):
+        left_out = {"not_selected": {"c2": {"route": "mode", "in": ["deep"]}}} if i % 2 else {}
+        write_log(root, f"T-{i}", [
+            {"kind": "judgement", "unit": "a", "statuses": [{"n": 1, "id": "c1", "status": status}], **left_out},
+            {"kind": "gate", "unit": "a", "verdict": "PROCEED"}])
+    write_log(root, "T-5", [{"kind": "judgement", "unit": "a", "statuses": [{"n": 1, "id": "c2", "status": "MET"}],
+                             "not_selected": {"c2": {"route": "mode", "in": ["deep"]}}},
+                            {"kind": "gate", "unit": "a", "verdict": "PROCEED"}])
+    doc = rep.report(root, None)
+    crit = {c["criterion"]: c for c in doc["criteria"]}
+    assert (crit["c1"]["records"], crit["c1"]["n_a"], crit["c1"]["share"]) == (4, 1, 0.25)
+    assert crit["c1"]["statuses"] == {"MET": 3, "N/A": 1}
+    assert "c2" not in crit  # every record that holds it lists it as not selected: no figure
+    code, text, _ = cli(repo, None, "report", "all")
+    assert code == 0 and "criterion demo.c1: MET 3, N/A 1 · 4 records, 1 N/A, 25%" in text
+    assert "demo.c2" not in text
+
+
 def _flag_thread(root: Path, task: str, units: list[tuple[str, dict[str, Any], str, str | None]]) -> None:
     """One judgement, gate and (maybe) pause per unit: (unit, judgement fields, gate verdict, pause reason)."""
     recs: list[dict[str, Any]] = []

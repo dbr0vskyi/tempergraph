@@ -66,6 +66,37 @@ def test_a_finished_run_records_its_outcome(repo: Path) -> None:
     assert seg[-1]["outcome"]["verdict"] == "met"
 
 
+def test_out_ac17_a_criterion_not_selected_counts_as_n_a(repo: Path) -> None:  # OUT-AC17 (OUT-B36); AC 3
+    import copy
+    import dataclasses as dc
+
+    from tempergraph.run.outcome import gate_criteria, parse_outcome
+
+    from .fixtures.workflows import two_step
+    from .test_outcome import MINIMAL
+
+    data = copy.deepcopy(MINIMAL)
+    data["deliverables"] = [{"key": "verdict", "kind": "value", "where": "review"}]
+    data["intermediate"]["draft"]["criteria"][0]["verified_by"] = "judge"
+    only_redo = [{"value": "verdict", "in": ["redo"]}]  # the review's verdict is `ok`: neither criterion applies
+    data["final"][0]["applies"] = only_redo
+    data["intermediate"]["review"]["criteria"][0]["applies"] = only_redo
+    o = parse_outcome(data)
+    spec = two_step()
+    spec = dc.replace(spec, outcome=o)
+    units = {n: dc.replace(u, gate=dc.replace(u.gate, criteria=tuple(gate_criteria(o, n))))
+             for n, u in spec.units.items()}
+    spec = dc.replace(spec, units=units)
+    empty = verdict_block()
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(MET2), judge(empty), judge(empty, sid="o")])
+    assert go(repo, ex, spec, task="O-17").exit_code is ExitCode.FINISHED
+    rec = [r for r in records(repo, "O-17") if r["kind"] == "outcome"][-1]
+    assert rec["criteria"][0]["id"] == "rn-complete" and rec["criteria"][0]["status"] == "n_a"
+    assert {(i["unit"], i["id"]): i["status"] for i in rec["intermediate"]}[("review", "rv-ok")] == "n_a"
+    assert rec["verdict"] == "met"
+    assert rec["criteria"][0]["status"] not in ("UNMET", "not_judged")
+
+
 def test_sign_off_is_graded_by_its_caller(repo: Path) -> None:  # OUT-B4
     spec = with_outcome_spec("person")
     ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(MET2), judge(MET)])
