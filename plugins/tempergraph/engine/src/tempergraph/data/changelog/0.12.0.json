@@ -590,6 +590,34 @@
       "line": "A loop report states the settings that differ from default, workspace mode, killed-command facts, input sizes, over-size counts and the cause's rate by workflow version.",
       "group": "Improvement loop",
       "note": "A loop report's `## Environment` holds the settings that differ from their default and the workspace mode, `## Run` the facts of a killed command, and `## Evidence` the characters of each input, the values over their declared size and the rate rows of the cause by workflow version (counts alone under `rate.min_runs`). `not recorded` stands where a record is missing, and a \"seen again\" comment holds the same blocks. Proof: LRC-AC1 to LRC-AC7."
+    },
+    {
+      "id": "E0.12.0-28",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A loop issue's remedy line comes from a named rule or reads `not determined from the recorded facts`, a check that fails several criteria gives a finding for each, and a recorded cause analysis is written to the cause's open issue.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the new text is in the loop's new issues and comments; an issue already filed keeps its text, and no setting, verb or declaration of a workflow changes"
+      },
+      "proof": [
+        "LRR-AC1",
+        "LRR-AC2",
+        "LRR-AC3",
+        "LRR-AC4",
+        "LAR-AC1",
+        "LAR-AC2",
+        "LAR-AC3",
+        "LAR-AC4",
+        "CFF-AC1",
+        "LRC-AC8"
+      ],
+      "line": "A loop issue's remedy line comes from a named rule over recorded facts or says it is not determined; a recorded cause analysis is written once to the open issue.",
+      "group": "Improvement loop",
+      "note": "The `## Suggested remedy` section of a loop issue holds one line: the id of the first rule of a closed table whose condition the report's facts meet, its fixed words and the fields it reads, or `not determined from the recorded facts`; it no longer rests on the cause code alone. A check that fails two or more criteria gives one finding for each id. An issue's `## Run` names the cause keys of the other causes of the same pause. The typed result of a newest `recorded` cause analysis (remedy class, place word, confidence and the class, place and share of each sub-cause, never its sentences) is one comment on the cause's open issue, once for each analysis. Proof: LRR-AC1 to LRR-AC4, LAR-AC1 to LAR-AC4, CFF-AC1, LRC-AC8."
     }
   ],
   "release": {
