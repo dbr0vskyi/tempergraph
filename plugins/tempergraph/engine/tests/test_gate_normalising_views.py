@@ -62,6 +62,7 @@ def _preview(root: Path, ticket: str) -> str:
 
 
 def test_nrm_ac9_a_retry_preview_prints_one_line_for_a_repair_and_changes_nothing(tmp_path: Path) -> None:
+    # NRM-AC9; AC 5 (the preview reports what would be repaired and changes nothing)
     f = tmp_path / "doc.md"
     f.write_bytes(b"a\nb\nc\nd  \ne  \nf\n")
     root, ticket = _ticket(tmp_path, strip_ends, {"draft": {"doc": "doc.md"}})

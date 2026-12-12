@@ -404,7 +404,7 @@ def repair_records(repo: Path, task: str) -> list[dict[str, Any]]:
 
 
 def test_nrm_ac1_ac2_ac7_ac8_a_repaired_form_is_checked_repaired_with_one_session(repo: Path) -> None:
-    # NRM-AC1, NRM-AC2, NRM-AC7, NRM-AC8
+    # NRM-AC1, NRM-AC2, NRM-AC7, NRM-AC8; AC 1; AC 4 (the check judges the repaired file, no session for a repaired form)
     ex = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
     out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-1")
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -439,7 +439,7 @@ def test_nrm_ac2_the_judge_reads_the_repaired_file(repo: Path) -> None:
 
 
 def test_nrm_ac8_a_defect_no_kind_repairs_is_retried_alone(repo: Path) -> None:
-    # NRM-AC8
+    # NRM-AC8; AC 4 (what was not repaired stays a finding of the check)
     ex = standin("claude", steps=[writing("a  \nBAD\n", "a\nb\n"), writing("a\nb\n")], judges=[judge()])
     out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-4")
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -450,7 +450,7 @@ def test_nrm_ac8_a_defect_no_kind_repairs_is_retried_alone(repo: Path) -> None:
 
 
 def test_nrm_ac6_ac7_a_refusal_fails_a_passing_check_and_repeats_as_check_repeat(repo: Path) -> None:
-    # NRM-AC6, NRM-AC7
+    # NRM-AC6, NRM-AC7; AC 2 (a change outside the declared kinds is not applied and is a finding)
     w = writing("a  \nb\nc\n", "a  \nb\nd\n")
     ex = standin("claude", steps=[w, w, w])
     out = go(repo, ex, run_spec([_k("drop", strip_and_drop, lines_of, "notes")]), task="N-5")
@@ -511,7 +511,7 @@ def test_nrm_ac2_the_check_is_handed_the_same_state_with_a_step_as_without_one(r
 
 
 def test_nrm_ac2_a_later_unit_reads_the_repaired_file(repo: Path) -> None:
-    # NRM-AC2
+    # NRM-AC2; AC 3 (every later unit reads the same repaired artifact)
     read: list[str] = []
 
     def later(req: Any) -> SessionResult:
