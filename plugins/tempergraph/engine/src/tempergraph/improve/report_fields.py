@@ -158,7 +158,11 @@ def _table() -> dict[tuple[str, str], str]:
                 "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text",
                 # the facts of a command ended at its limit (LRC-B4, LRC-B5)
                 "command_limit_s": "number", "command_ran_s": "number", "command_last_finished_s": "number",
-                "command_waited_s": "number", "command_turn_held": "flag"})
+                "command_waited_s": "number", "command_turn_held": "flag",
+                # the loop budget, the ids a check failed apart from the ids a judgement blocked, and the other
+                # causes of the same pause (LRR-B4, LRC-B14)
+                "loop_budget_used": "number", "loop_budget_limit": "number", "check_failed_id": "id",
+                "judge_blocked_id": "id", "other_cause_key": "digest"})
     add("steps", {"thread": "id", "workflow": "id", "unit": "id", "session": "id", "text": "engine text"})
     add("run log", {"left_out": "number", "record_kind": "enum", "unit": "id", "item": "id", "attempt": "number",
                     "visit": "number", "criterion": "id", "status": "enum", "verdict": "enum", "session": "id",
@@ -183,9 +187,11 @@ def _table() -> dict[tuple[str, str], str]:
                               "count": "number", "items": "number", "wait_s_median": "number", "from_unit": "id",
                               "runs": "number", "text": "engine text"})
     add("fingerprint", {"fingerprint": "digest", "cause_key": "digest"})
-    add("remedy", {"remedy": "engine text", "closing": "engine text"})
+    add("remedy", {"remedy": "engine text", "closing": "engine text", "rule_id": "enum", "rule_field": "enum"})
     add("comment", {"first_line": "engine text", "marker": "digest", "cause_code": "enum", "cause_detail": "id",
-                    "unit": "id", **_ANSWERS})
+                    "unit": "id", "analysis_remedy_class": "enum", "analysis_place": "enum",
+                    "analysis_confidence": "number", "analysis_share": "number", "analysis_id": "digest",
+                    **_ANSWERS})
     return t
 
 
