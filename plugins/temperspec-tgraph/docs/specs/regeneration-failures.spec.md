@@ -64,7 +64,7 @@ WHEN a failed regeneration sends the run back THE workflow SHALL run the code st
 
 - GIVEN a run that built its plan one phase at a time and a regeneration that fails once WHEN the run goes back THEN one more code session runs and neither the expand step nor a phase item starts
 - GIVEN a run that built its plan at once and a regeneration that fails once WHEN the run goes back THEN one more code session runs and neither the plan step nor the discovery step runs
-- GIVEN the code step passes its gate after the visit WHEN the run goes on THEN the regeneration unit runs a second time, before the review
+- GIVEN the code step's second session has ended WHEN the run goes on THEN the regeneration runs a second time, before the code gate reads the tree ([RGN-B1](regeneration.spec.md))
 
 ### RGF-B7 A failure after the trip pauses the run
 
@@ -126,7 +126,7 @@ WHEN the check makes the finding of a failure that RGF-B12 treats as one of the 
 - RGF-AC3 (RGF-B3): Fixture reports of `author verify` (one whose failed rung lists one finding, one whose failed rung lists two findings) and of `upgrade-check` (one with one failed check and its evidence, one with two failed checks) each give one finding for each failure listed, with the rung or check, code, unit, message and remedy the report gives, so that a file the report names is named
 - RGF-AC4 (RGF-B4): A fixture command that exits 2 with errors printed, one that prints JSON of another form and exits 1, and one that prints an `upgrade-check` report that lists no failure and exits 2, each come back as one finding holding the command, its exit code and the last lines of its output
 - RGF-AC5 (RGF-B5): The code prompt says that a visit whose reason lists the findings of a failed regeneration fixes those findings and changes nothing else, and the brief of such a visit holds the numbered findings under its reason, each naming its regeneration, its rung or check and its code, and holds no text of the command's output beyond what the findings of RGF-B3 and RGF-B4 hold
-- RGF-AC6 (RGF-B6): In a fixture run on each arm the trip back starts one code session and no expand step, no phase item, no plan step and no discovery step, and the unit runs a second time, before the review, after the code step passes
+- RGF-AC6 (RGF-B6): In a fixture run on each arm the trip back starts one code session and no expand step, no phase item, no plan step and no discovery step, and the regeneration runs a second time, after that session and before the code gate reads the tree
 - RGF-AC7 (RGF-B7): A fixture run whose regeneration fails twice pauses after the second failure and the pause lists the findings left, a run whose second pass succeeds does not pause, and a run that the review sent back is sent back to the code step by a first regeneration failure
 - RGF-AC8 (RGF-B8): A fixture command whose program does not exist, one the unit refuses, a regeneration whose `python_path` the engine refuses and a command that has not finished after 600 seconds each pause the run at the unit with kind `escalation` and send nothing back, and a command that exits with 1 is sent back and does not pause
 - RGF-AC9 (RGF-B9): The findings that a fixture regeneration gives for a finding of a report's unit, for a command that printed no report and for a command that is refused, does not start, is ended by a signal or times out each hold the regeneration's name as the first word of their place

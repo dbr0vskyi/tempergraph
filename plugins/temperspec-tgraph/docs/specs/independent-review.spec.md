@@ -23,7 +23,7 @@ What reads a run's change before the outcome gate, in a session that knows nothi
 WHEN a run passes the code step THE workflow SHALL run the review before the outcome gate, in every lane, whether the plan was built at once or one phase at a time.
 
 - GIVEN a run that built its plan at once in one session, or one phase at a time, and passed the code step WHEN it goes on THEN the review runs and the outcome gate runs after it
-- GIVEN a run in the quick lane that passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate ([RGN-B1](regeneration.spec.md))
+- GIVEN a run in the quick lane that passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate ([RGN-B21](regeneration.spec.md))
 - GIVEN a run that ends after discovery with documents only WHEN it ends THEN it takes no review
 
 ### IRV-B2 The reader of a quick-lane run is given the scope
