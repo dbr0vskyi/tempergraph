@@ -79,3 +79,7 @@ def test_con_ac13_condition_on_a_criterion_no_judge_grades_is_refused() -> None:
     assert _invalid(_cond(ok, id=None))
     assert _invalid(_cond(ok, mechanical=True))
     assert _invalid(_cond(ok)) == []
+
+
+def test_con_ac13_an_applies_item_that_is_no_condition_is_refused() -> None:  # CON-AC13; AC 1
+    assert _invalid(_cond("full"))  # type: ignore[arg-type]

@@ -85,8 +85,8 @@ def _criterion(raw: Any, where: str, out: list[Finding]) -> Criterion | None:
                                    "`route`, `value` and `fact` and a list `in`"))
         return None
     policy = raw.get("no_change_policy", "escalate")
-    return Criterion(applies=applies,id=str(raw["id"]), text=str(raw["text"]), check_method=str(raw.get("check_method") or ""),
-                     severity=sev, no_change_policy=policy if policy in ("escalate", "retry") else "escalate",
+    return Criterion(applies=applies, id=str(raw["id"]), text=str(raw["text"]),
+                     check_method=str(raw.get("check_method") or ""), severity=sev, no_change_policy=policy if policy in ("escalate", "retry") else "escalate",
                      unverified_system=raw.get("unverified_system"), mechanical=by == "check", verified_by=by,
                      verifier=dict(verifier), source=raw.get("source"),
                      serves=tuple(str(s) for s in raw.get("serves") or ()),

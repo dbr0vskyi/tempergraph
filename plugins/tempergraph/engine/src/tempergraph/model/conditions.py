@@ -3,7 +3,7 @@ outcome check, so no criterion is reported twice."""
 
 from __future__ import annotations
 
-from tempergraph.contracts import Criterion, UnitSpec, ValueKind, WorkflowSpec
+from tempergraph.contracts import Condition, Criterion, UnitSpec, ValueKind, WorkflowSpec
 
 
 def _value_keys(spec: WorkflowSpec) -> set[str]:
@@ -42,6 +42,9 @@ def condition_problems(c: Criterion, spec: WorkflowSpec) -> list[str]:
     values = _value_keys(spec)
     for i, cond in enumerate(c.applies, 1):
         at = f"criterion {who} condition {i}"
+        if not isinstance(cond, Condition):
+            out.append(f"{at} is not a condition")
+            continue
         named = [n for n, v in (("route", cond.route), ("value", cond.value), ("fact", cond.fact)) if v]
         if len(named) != 1:
             out.append(f"{at} must name exactly one of route, value and fact")

@@ -228,6 +228,23 @@ def test_csl_ac8_an_environmental_result_still_pauses_environmental(repo: Path) 
     assert out.payload["reason"] == "environmental" and deep_prompts(ex) == []
 
 
+def pass_and_maybe_check(ctx: Any) -> CheckResult:
+    return CheckResult(result="PASS", evidence="ok", findings=[
+        CheckFinding(status="pass", criterion="c-m"), CheckFinding(status="maybe", criterion="c-m", message="unsure")])
+
+
+def test_csl_ac2_a_mechanical_criterion_with_a_maybe_finding_is_still_graded(repo: Path) -> None:  # CSL-AC2 (CHK-B2); AC 2
+    spec = fixture(mech("c-m"), crit("c-any"), check=pass_and_maybe_check)
+    out, ex = run(repo, spec, "full", [judge(verdict_block("MET", "MET"))], "S-pm")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (prompt,) = deep_prompts(ex)
+    assert listed(prompt, "c-m") and listed(prompt, "c-any")
+    assert {"id": "c-m", "status": "MET"} not in record(repo, "S-pm")["statuses"]
+    got = select(gate_of(mech("c-m")), {}, "deep", CheckResult(result="PASS", findings=[
+        CheckFinding(status="maybe", criterion="c-m"), CheckFinding(status="pass", criterion="c-m")]))
+    assert got.decided == () and [c.id for c in got.selected] == ["c-m"]
+
+
 def on_executor(name: str, *criteria: Criterion) -> WorkflowSpec:
     units = {
         "triage": Step(prompt="Triage {request}", tools=["read"], executor=name,

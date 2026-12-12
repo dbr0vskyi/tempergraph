@@ -53,6 +53,8 @@ def _decided(c: Criterion, check: CheckResult | None) -> str | None:
     if not (c.mechanical and c.id and check is not None):
         return None
     found = [f for f in check.findings if f.criterion == c.id]
+    if any(f.status == "maybe" for f in found):  # CHK-B2: a `maybe` finding leaves the criterion to the judge
+        return None
     if found and found[0].status in ("pass", "n_a"):
         return "MET" if found[0].status == "pass" else "N/A"
     return None
