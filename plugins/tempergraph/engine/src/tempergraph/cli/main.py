@@ -643,6 +643,17 @@ def _scheduled(env: Env, a: argparse.Namespace) -> None:
     a.profile = list(ticket["profiles"]) or None
 
 
+def _aims_warnings(spec: Any, env: Env) -> list[dict[str, Any]]:
+    """AIM-B8, AIM-B9: the warnings a workflow's declared aims give in this repository; none when they cannot be read."""
+    from tempergraph.improve import aims
+
+    try:
+        root = _root_or_none(env)
+        return aims.check_warnings(spec, root.parent if root is not None else env.cwd, root)
+    except Exception:  # noqa: BLE001 - a warning never stops the check
+        return []
+
+
 def cmd_run(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.executors.preflight import preflight
     from tempergraph.run.runner import SettingsRefused, settle_start, start
@@ -692,7 +703,8 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             notice = long_commands_notice(env.cwd)  # TRN-B27: a declaration that protects nothing is said, not silent
             doc.update(refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.refusals],
                        warnings=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.warnings]
-                       + ([{"code": "long_commands_unused", "unit": None, "message": notice}] if notice else []),
+                       + ([{"code": "long_commands_unused", "unit": None, "message": notice}] if notice else [])
+                       + _aims_warnings(spec, env),  # AIM-B8, AIM-B9
                        authoring_warnings={"counts": counts, "total": sum(counts.values()),
                                            "command": f"tempergraph validate {spec.name}"},
                        judges=rep.judges, settings_digest=settled.resolved.digest)

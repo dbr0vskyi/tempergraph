@@ -86,6 +86,9 @@ CAUSES: dict[str, Cause] = {
                            remedy="The session's context grew past its usual size: split the step or trim inputs"),
     "declared_unused": Cause(klass="designed", side="workflow",
                              remedy="Recorded only: a declared skill or subagent type is never called"),
+    "unverified_end": Cause(klass="designed", side="workflow",
+                            remedy="Recorded only: the session ended after a failed write, edit or shell call that "
+                                   "nothing after it repaired; the session review reads its end"),
     "subagent_heavy": Cause(klass="designed", side="workflow",
                             remedy="Recorded only: subagents carry most of the session's tokens"),
     "timeout": Cause(klass="fault", side="workflow", remedy="The session timed out: see its shape and split the step"),
@@ -105,6 +108,10 @@ CAUSES: dict[str, Cause] = {
                                    "tighten the gate that serves this unit"),
     "review_repeat": Cause(klass="fault", side="workflow",
                            remedy="A review category was kept in several sessions or runs of this unit: fix what it names"),
+    "artifact_observation": Cause(klass="fault", side="workflow",
+                                  remedy="The artifact review kept this category on this unit and a repeat or a "
+                                         "model-free finding corroborates it: read the kept observations with "
+                                         "`improve review show` and fix what they name"),
     "check_repeat": Cause(klass="fault", side="workflow",
                           remedy="The same check failure twice although the step changed files: "
                                  "a person decides whether the check, the environment or the prompt is wrong"),
@@ -140,6 +147,38 @@ CAUSES: dict[str, Cause] = {
     "input": Cause(klass="designed", side="workflow", remedy="Recorded only: a designed pause for a person's input"),
     "person_stop": Cause(klass="designed", side="workflow", remedy="Recorded only: a person stopped the run"),
     "cost_cap": Cause(klass="designed", side="workflow", remedy="Recorded only: the run cost cap drained the run"),
+    # LCR-B5: the cost lens's rules, one cause each; the figures are on the finding
+    "cost_repeat_share": Cause(klass="fault", side="workflow",
+                               remedy="Retries are a large share of this unit's cost: tighten its prompt or check so "
+                                      "the first attempt passes more often"),
+    "cost_retry_after_check": Cause(klass="fault", side="workflow",
+                                    remedy="Retries after a failed check cost money: say in the prompt what the check "
+                                           "tests, so the step passes it the first time"),
+    "cost_judge_over_step": Cause(klass="fault", side="workflow",
+                                  remedy="The unit's judge costs more than its step: give the judge a smaller model "
+                                         "or a narrower brief, measured on its calibration cases"),
+    "cost_expensive_unblocked": Cause(klass="fault", side="workflow",
+                                      remedy="A large model runs a step whose judge never blocked it: measure the "
+                                             "step on a smaller model"),
+    "cost_recurring_blocker": Cause(klass="fault", side="workflow",
+                                    remedy="The same criterion blocks this unit in several runs: state it in the "
+                                           "prompt or add a check"),
+    "cost_unpriced_gate": Cause(klass="designed", side="workflow",
+                                remedy="Recorded only: sessions of this unit carry no cost"),
+    "cost_first_attempt_share": Cause(klass="fault", side="workflow",
+                                      remedy="This unit's first attempts are a large share of the runs' cost: measure "
+                                             "a cheaper model, a smaller context or a narrower step for it"),
+    "cost_quiet_judge": Cause(klass="fault", side="workflow",
+                              remedy="This judge passes nearly every verdict at a large share of its step's cost. It "
+                                     "may be right to pass: measure it on cases with known faults before any change, "
+                                     "and do not remove it on this count alone"),
+    "route_rare_arm": Cause(klass="fault", side="workflow",
+                            remedy="An arm of this route is taken in few runs. The share may be right: measure whether "
+                                   "the runs of the other arms needed them (for example a sample of them on this arm) "
+                                   "before changing the route, and do not remove the arm on this count alone"),
+    "cost_first_try_check_fail": Cause(klass="fault", side="workflow",
+                                       remedy="The check fails on the first try in most visits of this unit: say in "
+                                              "the prompt what the check tests"),
 }
 
 

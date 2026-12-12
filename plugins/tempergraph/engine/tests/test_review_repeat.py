@@ -255,38 +255,56 @@ def kept_block() -> Any:
     return answer("```json\n" + json.dumps(block) + "\n```", cost=0.01)
 
 
-def test_a_review_alone_files_nothing_in_any_run(tmp_path: Path) -> None:  # SRV-AC11
+def review_ticket(root: Path, task: str, n: str) -> dict[str, Any]:
+    return {**ticket(root, task), "thread": f"demo/{task}", "issue_repository": "team/notes", "ticket_id": n,
+            "fingerprints": [], "lenses": {"friction": False, "outcome": False}, "dry_run": False, "units": {}}
+
+
+def test_a_review_repeat_files_once_and_comments_on_its_second_sight(tmp_path: Path) -> None:  # SRV-AC11
     host = MemoryCodeHost()
-    for n, task in enumerate(("F-1", "F-2")):  # two runs record the same finding
-        build_code_run(tmp_path, task)
-        t = {**ticket(tmp_path, task), "thread": f"demo/{task}", "issue_repository": "team/notes", "ticket_id": f"t{n}",
-             "fingerprints": [], "lenses": {"friction": False, "outcome": False}, "dry_run": False, "units": {}}
-        out = child.process(t, registry(standin("claude", judges=[kept_block()] * 3)), host)
-        assert out["results"] == []
-        assert causes(tmp_path, task) == ["review_repeat:prompt_misread"]  # recorded by the review itself
+    build_code_run(tmp_path, "F-1")
+    out = child.process(review_ticket(tmp_path, "F-1", "t0"), registry(standin("claude", judges=[kept_block()] * 3)),
+                        host)
+    assert causes(tmp_path, "F-1") == ["review_repeat:prompt_misread"]
+    (issue,) = host.issues
+    assert issue["repo"] == "team/notes" and "review_repeat:prompt_misread" in issue["title"]
+    assert "`review:prompt_misread` on unit `code`" in issue["body"]  # the category and the unit
+    assert "sessions `code.1.step`, `code.2.retry`, `code.3.retry`" in issue["body"]
+    assert "misread" not in issue["body"].replace("prompt_misread", "")  # no note text
+    assert [r["op"] for r in out["results"]] == ["filed"]
+    build_code_run(tmp_path, "F-2")  # a later run records the same finding
+    out = child.process(review_ticket(tmp_path, "F-2", "t1"), registry(standin("claude", judges=[kept_block()] * 3)),
+                        host)
+    assert len(host.issues) == 1 and [c["number"] for c in host.comments] == [issue["number"]]
+    assert [r["op"] for r in out["results"]] == ["commented"]
     fps = [f["fingerprint"] for f in read_findings(tmp_path, "demo", "F-2")]
-    later = {**ticket(tmp_path, "F-2"), "thread": "demo/F-2", "issue_repository": "team/notes", "ticket_id": "t9",
-             "fingerprints": fps, "lenses": {"friction": True, "outcome": False}, "dry_run": False, "review": "off"}
-    out = child.process(later, registry(standin("claude", judges=[judge_says(0.9)])), host)  # even a hand-made ticket
-    assert not host.issues and not host.comments
-    assert {r["op"] for r in out["results"]} <= {"recorded"}
+    later = {**review_ticket(tmp_path, "F-2", "t9"), "fingerprints": fps, "lenses": {"friction": True, "outcome": False},
+             "review": "off"}
+    child.process(later, registry(standin("claude", judges=[judge_says(0.9)])), host)  # a ticket that names it again
+    assert len(host.issues) == 1 and len(host.comments) == 1  # files only from the child that recorded it
+
+
+def test_a_person_filed_issue_bound_to_the_repeat_takes_the_comment(tmp_path: Path) -> None:  # SRV-AC11, PBD-AC10
+    host = MemoryCodeHost()
+    host.issues.append({"repo": "team/notes", "number": 7, "state": "open", "url": "u", "labels": [],
+                        "title": "The steps misread their prompt",
+                        "body": "Seen by hand.\ntempergraph:bind=demo/review_repeat:prompt_misread\n"})
+    build_code_run(tmp_path, "H-1")
+    out = child.process(review_ticket(tmp_path, "H-1", "h0"), registry(standin("claude", judges=[kept_block()] * 3)),
+                        host)
+    assert [i["number"] for i in host.issues] == [7]  # no new issue
+    assert [c["number"] for c in host.comments] == [7]
+    assert {r["op"] for r in out["results"]} >= {"prebound"}
 
 
 @pytest.mark.parametrize("runs", [1, 2, 3])
-def test_a_review_repeat_across_runs_files_nothing_in_any_run(tmp_path: Path, runs: int) -> None:  # SRV-AC11
+def test_a_review_repeat_across_runs_files_from_the_third_run(tmp_path: Path, runs: int) -> None:  # SRV-AC11
     host = MemoryCodeHost()
     for n in range(runs):
         task = f"G-{n}"
         build_code_run(tmp_path, task, keys=("code.1.step",))
-        t = {**ticket(tmp_path, task), "thread": f"demo/{task}", "issue_repository": "team/notes", "ticket_id": f"g{n}",
-             "fingerprints": [], "lenses": {"friction": False, "outcome": False}, "dry_run": False, "units": {}}
-        out = child.process(t, registry(standin("claude", judges=[kept_block()])), host)
-        assert out["results"] == []
-    assert causes(tmp_path, "G-2") == (["review_repeat:prompt_misread"] if runs == 3 else [])
-    assert not host.issues and not host.comments
-    fps = [f["fingerprint"] for f in read_findings(tmp_path, "demo", f"G-{runs - 1}")]
-    later = {**ticket(tmp_path, f"G-{runs - 1}"), "thread": f"demo/G-{runs - 1}", "issue_repository": "team/notes",
-             "ticket_id": "g9", "fingerprints": fps, "lenses": {"friction": True, "outcome": False}, "dry_run": False,
-             "review": "off"}
-    child.process(later, registry(standin("claude", judges=[judge_says(0.9)])), host)  # even a hand-made ticket
-    assert not host.issues and not host.comments
+        child.process(review_ticket(tmp_path, task, f"g{n}"), registry(standin("claude", judges=[kept_block()])), host)
+    assert causes(tmp_path, f"G-{runs - 1}") == (["review_repeat:prompt_misread"] if runs == 3 else [])
+    assert len(host.issues) == (1 if runs == 3 else 0) and not host.comments
+    if runs == 3:
+        assert "runs `G-0`, `G-1`, `G-2`" in host.issues[0]["body"]

@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "bench suites and `evals suite check`",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs and new files; no run, setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "EVS-AC8"
+      ],
+      "note": "A package may hold `evals/suites/<name>.json`: the ids of reviewed workflow cases, named setups (a `profile`, a `settings` map, `executor`, `model`, `effort`) and `k` repetitions. `evals suite check <workflow> <suite>` makes no model call and exits 2 naming each fault: no case, an unknown case, a missing base commit, an unknown profile, a repeated setup name, a key or value the settings catalog refuses, a setup that sets the workspace or worktree base, an executor that is not registered (EVS-B19, EVS-B20)."
+    },
+    {
+      "id": "E0.12.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`evals bench run` runs every case of a suite under every setup within one cap",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs and new files; no run, setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "EVS-AC9",
+        "EVS-AC10",
+        "EVS-AC11",
+        "EVS-AC12"
+      ],
+      "note": "Each cell (case, setup, repetition) is a dry-run workflow trial in its own worktree at the case's base, with the setup applied as `--profile` and `--set`; one `bench` row per cell goes to `evals/results.jsonl` with ids, statuses, cost, wall time and digests only. `--check` lists the cells with an estimate from recorded runs and starts nothing; the cap stops before a cell that would pass it, writes `not_run` rows and exits 5; a rerun skips cells that have a row unless `--again`; a paused or infrastructure-failed cell is `paused` or `infra_failed`, never `failed`. `evals report` leaves bench rows out (EVS-B21 to EVS-B26, EVS-B18)."
+    },
+    {
+      "id": "E0.12.0-3",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`evals bench report` compares a suite's setups",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs and new files; no run, setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "EVS-AC13",
+        "EVS-AC14"
+      ],
+      "note": "With no model call it prints per setup the cases run, end-state pass rate, outcome-met share, pass rate, median and total wall time, cost, cost per pass and the spread across repetitions, listing paused, infrastructure-failed, unrun, invalid and waiting cells apart; `--pair <a> <b>` decides b against a on the cases both completed by the paired trial's rule, `not_shown` with the counts under 8 untied pairs; `--json` prints the same figures (EVS-B27 to EVS-B29)."
+    },
+    {
+      "id": "E0.12.0-4",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The loop child applies the cost rules on the cost lens's turn and files their findings, with three rules over a version's last runs",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new findings through the existing filing path; no setting or declaration changes"
+      },
+      "proof": [
+        "LCR-AC1",
+        "LCR-AC2",
+        "LCR-AC3",
+        "LCR-AC4",
+        "LCR-AC5",
+        "LCR-AC6"
+      ],
+      "note": "Every 10th final exit of a version hands a ticket naming the cost lens. The child records each cost rule's finding (lens `cost`, cause `cost_<rule>`, figures as numbers) and files it through the normal path. New rules: `first_attempt_share`, `quiet_judge` (its remedy asks for a measurement, not a removal) and `first_try_check_fail` (files whatever its retries cost). The loop summary lists them under `rules`, and so does `report --loop`."
+    },
+    {
+      "id": "E0.12.0-5",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Route records name their alternatives and the values read; `report` gives each route arm's share per version; the loop flags a rarely reached arm",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "added record fields and report sections; a run recorded before them reads as an unknown arm set"
+      },
+      "proof": [
+        "OBS-AC4",
+        "RAS-AC1",
+        "RAS-AC2",
+        "RAS-AC3",
+        "RAS-AC4",
+        "RAS-AC5"
+      ],
+      "note": "A `route` record carries `alternatives` and `values_read` (names only). `report` and `report --json` (`route_share`) give per workflow version and route unit each arm's runs, share and cost per run. On the cost lens's turn an arm taken in under 0.1 of at least 20 runs is a `route_rare_arm:<arm>` finding that files."
+    },
+    {
+      "id": "E0.12.0-6",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "Review repeats and corroborated artifact observations file as issues; a person's issue that names the category takes the comment",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "more findings file through the existing path, bounded by the cap, the dry run, the hold and the mute"
+      },
+      "proof": [
+        "SRV-AC11",
+        "SRV-AC18",
+        "ALN-AC9",
+        "ALN-AC11",
+        "ALN-AC23",
+        "PBD-AC10"
+      ],
+      "note": "A `review_repeat:<category>` finding files from the loop child that recorded it (SRV-B28). A kept artifact observation corroborated by a repeat of its category on its unit, a review repeat or a model-free fault on its unit becomes an `artifact_observation:<category>` finding that files (ALN-B33); one alone stays local (ALN-B19). The duplicate check matches a person's open issue by the category or by the bind line `<workflow>/<cause code>:<category>` (PBD-B2, PBD-B3)."
+    },
+    {
+      "id": "E0.12.0-7",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "session review flags a step that ends after a failed write, edit or shell call that nothing repaired",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new digest field, a recorded-only cause, a review category and a summary field; a digest or review written by an earlier engine is still read, and no setting or declaration changes"
+      },
+      "proof": [
+        "SRV-AC51",
+        "SRV-AC52",
+        "SRV-AC53",
+        "SRV-AC54",
+        "SRV-AC55"
+      ],
+      "note": "Each session digest holds `ended_on_failure`: the last failed write, edit or shell call (turn, capability, tool, keyed target digest, error class), whether a write, edit or shell call ran after it, whether the same call later succeeded, and the ok flags of the last `digest.end_calls` (5) calls; no text. A step session whose failure was not repaired gets the cause `unverified_end` (designed, recorded only, never filed), a review signal whose slice is the session's last 10 turns. The review catalog gains `false_completion` (remedy classes `prompt` and `lessons`), kept only when the unrepaired failure is at or before a cited turn. The view says how the session ended and whether the text after the failure claims completion, matched against `review.claim_words` (English, `default_no_data`); the match is never stored. `improve review summary` adds `rates`: per workflow, version and category, the sessions reviewed, those that kept it and the share (SRV-B46 to SRV-B50)."
+    },
+    {
+      "id": "E0.12.0-8",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the loop's reviewers see each unit's intermediate criteria and the final criteria they serve",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the reviewer views gain a part built from the declared `outcome.json`; a workflow with no outcome file gets the view it had"
+      },
+      "proof": [
+        "SRV-AC56",
+        "SRV-AC57",
+        "SRV-AC58",
+        "ALN-AC23"
+      ],
+      "note": "The session reviewer's view adds, for a unit with an intermediate outcome, a fenced and datamarked part with the outcome's statement, each criterion with the final criteria it serves, and those final criteria, cut to `review.declaration_chars` (8,000, `default_no_data`) whole lines with a line that says how many are shown. The artifact reviewer's view names beside each criterion the final criteria it serves (SRV-B51 to SRV-B53, ALN-B33)."
+    },
+    {
+      "id": "E0.12.0-9",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "`improvement.aims` in `tempergraph.json`: per-run targets, a purpose and cost share per unit, and invariant patterns",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "an optional manifest block; a package without it loads and runs as before, and one with an unknown key or a value out of range in it is refused with the field's path"
+      },
+      "proof": [
+        "AIM-AC1",
+        "AIM-AC2",
+        "AIM-AC3",
+        "AIM-AC4",
+        "AIM-AC5"
+      ],
+      "note": "The block declares `targets` (`cost_usd`, `wall_minutes`, `touches`, `met_share`), `units.<unit>` (`purpose`, `cost_share`) and `invariants` (glob patterns of the target repository). The cost lens records `run_over_target`, `wall_over_target` and `unit_over_share` against them, and every finding of the lens carries a `provenance` (`declared` with the field and value, or `default_no_data` with the parameters). A unit's purpose and share reach the session reviewer's view; the patterns and the files they match reach the artifact reviewer's view. `run --check` warns `aims_invariant_unmatched` for a pattern that matches nothing and `aims_target_stale` for a target no run of the last 30 days came under (AIM-B1 to AIM-B9)."
+    }
+  ]
+}

@@ -42,6 +42,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [feedback-and-judge-reliability.spec.md](feedback-and-judge-reliability.spec.md) FBK: labels, reliability grades, labelling queue, binding-shift watch.
 - [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
 - [improvement-data.spec.md](improvement-data.spec.md) IMD: the loop's requirements on the shared run store.
+- [improvement-aims.spec.md](improvement-aims.spec.md) AIM: what a workflow declares it aims for (`improvement.aims`): run targets, unit purposes and cost shares, invariant patterns.
 - [session-review.spec.md](session-review.spec.md) SRV: the model-free session digest, review plans and the tool-less reviewer.
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
@@ -102,6 +103,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
+- [review-unit-declaration.spec.md](review-unit-declaration.spec.md) SRV (split from 44): what a session reviewer is told of a unit, with the intermediate outcome it serves.
+- [unverified-session-end.spec.md](unverified-session-end.spec.md) SRV (split from 44): a step session that ended after a failed write, edit or shell call nothing repaired, its signal and the category `false_completion`.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records.
@@ -112,6 +115,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it.
 - [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the registry's previous version: change-note entries, outcome revision notes and unreadable note files.
 - [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host, the filing outbox and the verb that delivers it.
+- [loop-cost-rules.spec.md](loop-cost-rules.spec.md) LCR: the cost lens in the loop child: the rules over a version's last runs (first-attempt share, a quiet judge, first-try check failures), their findings and how they file.
+- [route-arm-share.spec.md](route-arm-share.spec.md) RAS: how often each arm of a route is taken per workflow version, in `report`, and the loop's finding for an arm that is rarely reached.
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records it leaves, and the verb that lists them.
 - [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: a scrubbed view of the run's request, outcome, standards, prompts, criteria and diff.
 - [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names a cluster's cause, every citation is checked without a model, and a local record keeps it.

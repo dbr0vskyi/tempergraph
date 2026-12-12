@@ -156,6 +156,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     lenses = summary.get("lenses") or {}
     friction = bool(lenses.get("friction")) and bool(summary.get("fault_fingerprints"))
     outcome = bool(summary.get("outcome_fingerprints"))  # graded by the outcome gate's own judge: no new session
+    cost = bool(lenses.get("cost"))  # LCR-B1: the cost lens's turn; model-free, it starts no session
     final = "lenses" in summary  # a final exit (SIL-B8)
     prob = review.probation(root, spec.name, spec.version)
     depth = review.effective(spec.session_review, operator_review, spec.improvement_mode, prob, trial) \
@@ -182,7 +183,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     # PRP-B26: a final exit of a workflow with a proposal to watch reads its pull request, a clean exit included
     watch = final and not dry_run and not trial and level != "record" and (
         prp.watching(root, spec.name) or bool(pr_later.pending(root, spec.name)))  # OUT-B23: a recorded pull request too
-    if not (friction or outcome) and depth == "off" and not watch:
+    if not (friction or outcome or cost) and depth == "off" and not watch:
         if final:  # ALN-B24: a final exit that makes no ticket leaves one record; a pause leaves none
             append_jsonl(loop_log(root, spec.name, task_id),
                          {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": "no_ticket"})
@@ -193,7 +194,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
         from tempergraph.model import flow
         from tempergraph.package.manifest import declared_step_files
 
-        criteria = [{"unit": u, "id": str(c["id"]), "text": str(c["text"])}
+        criteria = [{"unit": u, "id": str(c["id"]), "text": str(c["text"]),
+                     **({"serves": list(c["serves"])} if c.get("serves") else {})}  # ALN-B33
                     for u, d in unit_decls(spec).items() for c in d["criteria"]]
         if spec.outcome is not None:
             criteria += [{"unit": flow.OUTCOME_UNIT, "id": str(c.id), "text": str(c.text)}
@@ -207,11 +209,11 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "issue_repository": spec.issue_repository, "mode": spec.improvement_mode, "dry_run": dry_run,
               "executor": judge_executor, "fingerprints": list(summary.get("fingerprints") or []),
               "pause_fingerprints": list(summary.get("pause_fingerprints") or []),  # SIL-B28: judged, never reviewed
-              "lenses": {"friction": friction, "outcome": outcome},
+              "lenses": {"friction": friction, "outcome": outcome, "cost": cost},
               "outcome_calibrated": outcome and has_score(spec, "outcome", root), "at": now_iso(),
               "review": depth, "review_reason": reason, "run_cost_usd": round(float(run_cost_usd or 0.0), 6),
               "units": unit_decls(spec) if depth != "off" else {},
-              "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome) and depth == "off",
+              "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome or cost) and depth == "off",
               "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(spec.package_root) if spec.package_root else None,
@@ -444,6 +446,28 @@ def _retry_usage_limited(t: Mapping[str, Any], registry: Registry, log: Path, li
                            "error": type(exc).__name__, "retry": True})
 
 
+def _cost_lens(t: Mapping[str, Any], root: Path, log: Path) -> list[dict[str, Any]]:
+    """LCR-B1: on the cost lens's turn, its rules over the version's runs, recorded as findings of the thread, and one
+    `loop_lens` record with the window's runs and the findings by rule; a failure is recorded and files nothing."""
+    if not (t.get("lenses") or {}).get("cost"):
+        return []
+    from tempergraph.improve import lenses
+
+    try:
+        doc, lines = lenses.record_cost(root, str(t["workflow"]), t.get("workflow_version"), str(t["task_id"]),
+                                        str(t["thread"]))
+    except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
+        append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "cost", "reason": "error",
+                           "error": type(exc).__name__})
+        return []
+    rules: dict[str, int] = {}
+    for f in lines:
+        rules[str(f["rule"])] = rules.get(str(f["rule"]), 0) + 1
+    append_jsonl(log, {"ts": now_iso(), "kind": "loop_lens", "lens": "cost", "status": doc.get("status"),
+                       "runs": doc.get("runs"), "findings": rules})
+    return lines
+
+
 def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[str, Any]:
     root = Path(str(t["state_root"]))
     wf, task, thread = str(t["workflow"]), str(t["task_id"]), str(t["thread"])
@@ -541,6 +565,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_judged", "lens": "friction", "executor": ex.name,
                            "alias": alias_of(t), "effort": options_of(t).effort, "ok": res.ok, "parsed": bool(got), "usage": dataclasses.asdict(res.usage),
                            "session_id": res.session_id, "answers": answers})
+    reviewed_before = {str(f.get("fingerprint")) for f in read_findings(root, wf, task) if f.get("lens") == "review"}
     limited: list[dict[str, Any]] = []  # SIL-B25: the reviews that failed as `usage_limit`, with the reported reset
     categories: frozenset[str] = frozenset()
     if str(t.get("review") or "off") != "off" and not capped:  # SRV-B13, SRV-B14, SRV-B15, SIL-B17: before deciding and filing
@@ -572,9 +597,26 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     cands: list[filing.Candidate] = []
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor")}
+    kept_lines = [f for f in read_findings(root, wf, task)  # SRV-B28: the review repeats this child recorded
+                  if f.get("lens") == "review" and str(f.get("fingerprint")) not in reviewed_before]
+    if t.get("artifact"):  # ALN-B34: the kept artifact observations a repeat or a model-free finding corroborates
+        try:
+            from tempergraph.improve import kept_findings
+
+            kept_lines += kept_findings.record_artifact(root, wf, task, thread)
+        except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
+            append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "artifact_findings", "reason": "error",
+                               "error": type(exc).__name__})
+    for line in kept_lines:
+        cands.append(filing.Candidate(finding=line, lens=str(line["lens"]), request_digest=line.get("request_digest"),
+                                      issue_labels=t.get("issue_labels"), review_categories=categories, **context))
+    cost_lines = _cost_lens(t, root, log)
+    for line in cost_lines:  # LCR-B1, LCR-B6: the cost lens's findings file through the same path
+        cands.append(filing.Candidate(finding=line, lens="cost", request_digest=line.get("request_digest"),
+                                      issue_labels=t.get("issue_labels"), **context))
     thread_findings = read_findings(root, wf, task)
     for f in mine:
-        if f.get("lens") == "review":  # SRV-B28: a finding made of review observations never files, in any run
+        if f.get("lens") == "review":  # SRV-B28: files once, from the child that recorded it (above)
             continue
         if f.get("lens") == "outcome":  # SIL-B7: files only once the outcome gate's judge is `accepted` (JCL)
             cands.append(filing.Candidate(finding=f, lens="outcome", calibrated=bool(t.get("outcome_calibrated")),
@@ -672,13 +714,21 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                                   issue_cap="none" if (cap_now := _ticket_cap(t)) is None else cap_now,
                                                   sent=sent, waiting=waiting,
                                                   withheld=sum(1 for r in report_rows if r.get("state") == "withheld"),
-                                                  notice=reports.notice(other) if other else None))
+                                                  notice=reports.notice(other) if other else None,
+                                                  lens_rows=_lens_rows(cost_lines, results)))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         pass
     Ledger(path=root / "ledger.jsonl").append({"kind": "loop", "thread_id": thread, "workflow": wf,
                                                "workflow_version": t.get("workflow_version"), "cost": cost,
                                                "ops": sorted({str(r.get("op")) for r in results})})
     return {"ticket": t.get("ticket_id"), "thread": thread, "results": results, "cost": cost, "acted": acted}
+
+
+def _lens_rows(lines: Sequence[Mapping[str, Any]], results: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """LCR-B8: each finding of a cross-run rule this child recorded: its rule, unit and what the filing did."""
+    ops = {str(r.get("fingerprint")): str(r.get("op")) for r in results if r.get("fingerprint")}
+    return [{"rule": f.get("rule"), "unit": f.get("unit"), "op": ops.get(str(f.get("fingerprint")), "recorded")}
+            for f in lines]
 
 
 def _own_repository(t: Mapping[str, Any], root: Path) -> str | None:

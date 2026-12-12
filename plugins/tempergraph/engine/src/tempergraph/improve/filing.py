@@ -233,6 +233,12 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
         return Decision(action="record", reason=str(f.get("class")), candidate=c)
     if repo is None:
         return Decision(action="record", reason="host" if f.get("side") == "host" else "no_repository", candidate=c)
+    if c.lens in ("review", "artifact"):  # SRV-B28, ALN-B34: its thresholds and corroboration were met when recorded
+        return Decision(action="file", reason="review_repeat" if c.lens == "review" else "corroborated", candidate=c,
+                        repo=repo)
+    if c.lens == "cost":  # LCR-B6: a cost rule decides by its own figures; no judge and no count
+        return Decision(action="file", reason="cost_rule", candidate=c, repo=repo) if f.get("files") else \
+            Decision(action="record", reason="below_floor", candidate=c)
     if f.get("repeat_class") in ("polish", "undecided"):  # FFD-B11: recorded before the count and attribution rules
         counts, _ = _pattern(c, history, now)
         return Decision(action="record", reason=str(f["repeat_class"]), candidate=c, counted=counts)
@@ -516,8 +522,25 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
             row += "; " + facts
         if x.counts:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
+        figures = _numbers(f.get("figures"))
+        if figures:  # LCR-B5: the cost rule's figures, names and numbers only
+            row += "; figures " + figures
+        for label in ("runs", "sessions"):  # SRV-B28, ALN-B33: the runs or sessions that kept the category
+            got = sorted(_ids(f.get(label)))
+            if got and not causes.CAUSE_FACTS.get(str(f.get("cause") or "").split(":", 1)[0]):
+                row += f"; {label} " + ", ".join(f"`{r}`" for r in got)
+        if isinstance(f.get("corroborated_by"), str) and _FACT_ID.match(f["corroborated_by"]):
+            row += f"; corroborated by `{f['corroborated_by']}`"
         rows.append(row + ".")
     return rows
+
+
+def _numbers(v: Any) -> str:
+    """Names that are ids, each with a number; nothing else of the mapping."""
+    if not isinstance(v, Mapping):
+        return ""
+    return ", ".join(f"`{k}` {n}" for k, n in sorted(v.items(), key=lambda kv: str(kv[0]))
+                     if _FACT_ID.match(str(k)) and isinstance(n, int | float) and not isinstance(n, bool))
 
 
 _ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text

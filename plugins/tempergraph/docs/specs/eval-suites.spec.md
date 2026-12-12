@@ -6,11 +6,15 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 
 ## Depends on
 
+- `budgets-and-failures.spec.md`: an infrastructure failure ends a run with exit 5 reason `infra` (BUD-B8)
 - `caller-provenance.spec.md`: caller provenance
 - `executor-interface.spec.md`: executor interface
+- `improvement-proposals.spec.md`: the paired trial's decision rule (PRP-B19)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `lifecycle-and-evals.spec.md`: stamp only when clean (LIF-B2); executor conformance in the eval set (LIF-B4)
 - `observability-and-cost.spec.md`: observability and cost
+- `security.spec.md`: what a result row may hold (SEC-B9)
+- `run-settings-and-overrides.spec.md`: setting keys, values and profiles of a bench setup (RST-B8, RST-B17)
 - `supervision-metrics.spec.md`: supervision metrics
 - `workspace-and-concurrency.spec.md`: workspace and concurrency
 
@@ -116,9 +120,78 @@ WHEN results come in for a step suite of 6 cases at `k` = 3 with trials passed 3
 
 ### EVS-B18 Eval verbs
 
-WHEN `evals run <workflow> --kind <kind> [--role <role>] [--trials k] [--executor <name>] [--cap <usd>]`, `evals report <workflow> [--json]` or `evals grade <result> --pass|--fail --reason <text>` runs THE engine SHALL run suites and record results, calling a model only for live kinds; print figures per suite and case, the graduation list, and stale and `needs_person` results with no model call; or record a person's grade for a `needs_person` trial as a row beside the results with no model call.
+WHEN `evals run <workflow> --kind <kind> [--role <role>] [--trials k] [--executor <name>] [--cap <usd>]`, `evals report <workflow> [--json]` or `evals grade <result> --pass|--fail --reason <text>` runs THE engine SHALL run suites and record results, calling a model only for live kinds; print figures per suite and case (bench rows left to `evals bench report`), the graduation list, and stale and `needs_person` results with no model call; or record a person's grade for a `needs_person` trial as a row beside the results with no model call.
 
 - GIVEN `evals report` WHEN run THEN no model is called
+
+### EVS-B19 Bench suites
+
+WHEN a workflow package holds `evals/suites/<name>.json` THE engine SHALL read it as one bench suite: `cases` (ids of the workflow cases of EVS-B12), `setups` (each a `name` and any of a `profile`, a `settings` map of setting keys to values, an `executor`, a `model` and an `effort`, the last three being the settings `steps.executor`, `steps.model` and `steps.effort`, [RST-B8, RST-B17](run-settings-and-overrides.spec.md)) and `k` (repetitions of each case under each setup, 1 by default), one case under one setup once being a cell.
+
+- GIVEN a suite of two cases, setups `a` and `b` and `k` 2 WHEN read THEN it has eight cells
+- GIVEN a suite of one setup WHEN checked THEN it is valid: a baseline of its cases
+
+### EVS-B20 Suite check
+
+WHEN `evals suite check <workflow> <suite>` runs THE engine SHALL make no model call and exit 2 naming each cause for a suite with no case, a case id that is not a reviewed workflow case, a case whose base commit the repository does not hold, a profile that no settings file and not the workflow holds, a setup name given twice, a setup key or value the settings catalog refuses, a setup that sets the workspace or the worktree base, or an executor that is not registered; otherwise it exits 0 and prints the cells.
+
+- GIVEN a setup that sets `steps.colour` WHEN checked THEN it exits 2 naming the setup and the key
+- GIVEN two setups named `a` WHEN checked THEN it exits 2 naming `a`
+
+### EVS-B21 Bench runs
+
+WHEN `evals bench run <workflow> <suite> [--cap <usd>]` runs a suite that passes EVS-B20 but for missing bases THE engine SHALL run each cell, case by case, as a workflow trial of EVS-B12 in a worktree of its own at the case's base, the setup's profile and settings applied as `--profile` and `--set` are, and write one row of kind `bench` per cell to `evals/results.jsonl` naming the suite, the setup and its digest, the repetition, the thread, the status, the cost, the wall time, the exit code, the outcome verdict, the binding and the cap.
+
+- GIVEN setups `small` with `model: small` and `deep` with a profile setting `steps.effort` WHEN a case runs under both THEN the sessions of the first are on alias `small` and those of the second at effort `high`
+- GIVEN a case whose base commit is missing WHEN the bench runs THEN its cells are rows `invalid` and the rest run
+
+### EVS-B22 Bench rows hold no text
+
+WHEN a bench row is written THE engine SHALL hold in it ids, names from the suite, statuses, numbers and digests only, never the case's request, an output or a setting's value ([SEC-B9](security.spec.md)).
+
+- GIVEN a case request holding a marker text WHEN the bench runs THEN no row holds the marker
+
+### EVS-B23 Bench dry run
+
+WHEN `evals bench run --check` runs THE engine SHALL start nothing and print every cell with its case, setup, repetition and whether it is invalid, already has a row, or would run, and an estimate: the median cost of the workflow's ended runs recorded under the state root times the cells that would run, or `unknown` when it has none.
+
+- GIVEN a workflow with recorded runs of median cost 0.04 and three cells to run WHEN checked THEN the estimate is 0.12 and no thread is started
+
+### EVS-B24 Bench cap
+
+WHEN the cost a bench run has spent, plus the median recorded cost of one cell where the workflow has ended runs, would pass the cap (default as EVS-B14) THE engine SHALL start no further cell, write a row `not_run` with reason `cap` for each cell left, and exit 5.
+
+- GIVEN cells of 0.04 each and a cap of 0.10 WHEN two cells have run THEN the third is `not_run` and the verb exits 5
+
+### EVS-B25 A bench rerun skips cells that have a row
+
+WHEN `evals bench run` runs a suite whose cell already has a row on the same setup digest whose status is neither `not_run` nor `invalid` THE engine SHALL skip that cell, unless `--again` is given, when it runs every cell again.
+
+- GIVEN a run stopped by its cap WHEN rerun with a higher cap THEN only the `not_run` cells run
+
+### EVS-B26 A stopped cell is no loss
+
+WHEN a cell's run ends at a pause with no recorded answer left or with exit 5 reason `infra` ([BUD-B8](budgets-and-failures.spec.md)) THE engine SHALL record the cell `paused` or `infra_failed`, counted in no rate.
+
+- GIVEN a cell whose sessions fail for infrastructure WHEN it ends THEN its row is `infra_failed`, not `failed`
+
+### EVS-B27 Bench report
+
+WHEN `evals bench report <workflow> <suite> [--json]` runs THE engine SHALL print with no model call, from the latest row of each cell (one `not_run` only where the cell has no other), for each setup the cases run, the end-state pass rate, the outcome-met share, the median and total wall time, the total cost, the cost per pass, the pass rate of each repetition and the cases whose repetitions differ, each cell `paused`, `infra_failed`, `not_run`, `invalid` or `needs_person` listed apart and counted in no rate.
+
+- GIVEN a setup whose cells passed once, failed once and failed for infrastructure once WHEN reported THEN its end-state pass rate is 0.50 and the third cell is listed apart
+
+### EVS-B28 Paired result of two setups
+
+WHEN `evals bench report` is given `--pair <a> <b>` THE engine SHALL score each case that both setups completed by its share of passing repetitions, count `b` above `a` a win, below a loss and level a tie, and decide `b` against `a` by the paired trial's rule with no guard ([PRP-B19](improvement-proposals.spec.md)): `not_shown` with the counts under 8 non-tied pairs.
+
+- GIVEN two cases that both setups completed, `b` ahead on both WHEN paired THEN the result is `not_shown`, reason `too_few_pairs`, with 2 wins
+
+### EVS-B29 The same rows give the same report
+
+WHEN `evals bench report` reads rows it has read before THE engine SHALL print the same output.
+
+- GIVEN no new row WHEN the report runs twice THEN both outputs are equal
 
 ### EVS-B7 Stamp needs green model-free regression suites
 
@@ -135,6 +208,13 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC5 (EVS-B14): A live suite record contains no request, output or model text, by a canary test
 - EVS-AC6 (EVS-B18): `evals report` and `evals grade` make no model call
 - EVS-AC7 (EVS-B1, EVS-B2, EVS-B6, EVS-B7, EVS-B8, EVS-B9, EVS-B10, EVS-B11, EVS-B12): Fixtures cover a check without a fail case, both line endings, a fixture's git facts, step and workflow trials, each assertion form, graduation, the cap and the stamp refusal
+- EVS-AC8 (EVS-B19, EVS-B20): On an engine fixture workflow `evals suite check` exits 2 naming the cause for each fault of EVS-B20, exits 0 for a suite of one setup, and no executor is called
+- EVS-AC9 (EVS-B21, EVS-B23): On an engine fixture workflow with a stand-in executor, `evals bench run --check` lists every cell with an estimate and starts no thread, and `evals bench run` starts each valid cell in its own worktree under its setup's settings and writes one `bench` row per cell
+- EVS-AC10 (EVS-B24, EVS-B25): A bench run whose cap stops it exits 5 with `not_run` rows for the cells left, and its rerun runs those cells only, all cells with `--again`
+- EVS-AC11 (EVS-B26): A cell that pauses and a cell that fails for infrastructure are rows `paused` and `infra_failed`, neither `failed`
+- EVS-AC12 (EVS-B22, EVS-B18): No bench row holds the case's request, by a canary test, and `evals report` lists no bench row as a suite
+- EVS-AC13 (EVS-B27, EVS-B29): On an engine fixture suite of three setups run by `evals bench run`, `evals bench report` prints each figure of EVS-B27 per setup, lists the `infra_failed` cells apart from every rate, calls no executor and prints the same text and JSON when run twice
+- EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
 
 ## Open questions
 

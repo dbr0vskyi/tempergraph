@@ -110,6 +110,21 @@ def _signals(raw: Any) -> tuple[dict[str, Any], int]:
     return out, clipped
 
 
+def alternatives(spec: WorkflowSpec, unit: str, arm: str) -> list[str]:
+    """OBS-B8: the arms the route or switch of `unit` could have taken instead of `arm`, in declared order."""
+    u = spec.units.get(unit)
+    if u is None:
+        return []
+    arms = list(u.switch.arms) if u.switch is not None else list(u.route_targets)
+    return [a for a in arms if a != arm]
+
+
+def values_read(pick: Mapping[str, Any]) -> list[str]:
+    """OBS-B8: the names of the values a pick read (its signals, or a complexity switch's measures), never a value."""
+    names = {str(k) for k in (pick.get("signals") or {})} | {str(k) for k in (pick.get("measures") or {})}
+    return sorted(names)
+
+
 def _switch_pick(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], view: RouteView) -> dict[str, Any]:
     """A switch's pick with what the predicate would choose (SWM-B5). The operator's arm wins in either mode
     (CMP-B7); shadow mode and any predicate fault take the default; a re-armed pick is never made again."""

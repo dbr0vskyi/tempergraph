@@ -128,6 +128,20 @@ A review can fail, for example because the signed-in account has used up its all
 - When a review failed on a usage limit and the reset the executor reported is within six hours, the background loop waits for the reset and runs that review once more. The retry is recorded, and the loop's summary is written after it.
 - A review that is not retried stays failed: when no reset time was reported, when the reset is more than six hours away, and always when you run `tempergraph improve review` yourself, which never waits. After the reset, run `tempergraph improve review <workflow>/<task>` again.
 
+`tempergraph improve review summary [workflow] [--version <v>]` counts the observations the reviews kept, and under `rates` gives, per workflow version and category, the sessions reviewed and the share that kept the category. One category, `false_completion`, is a step that claimed success after a failed write, edit or shell call that nothing after it repaired; a reviewer reads such a session's last 10 turns because its digest records how it ended (finding `unverified_end`, recorded only). A reviewer also sees what each unit is for: its intermediate outcome in `outcome.json`, each criterion with the final criteria it `serves`, and the unit's declared aims below.
+
+**Declare what the workflow aims for.** An optional block `improvement.aims` in `tempergraph.json` gives the loop your figures in place of the engine's defaults:
+
+```json
+"improvement": {"aims": {
+  "targets": {"cost_usd": 4, "wall_minutes": 60, "touches": 1, "met_share": 0.8},
+  "units": {"plan": {"purpose": "Turn the request into a plan the code can follow", "cost_share": 0.2}},
+  "invariants": ["docs/specs/*.spec.md", "docs/adr/*.adr.md"]
+}}
+```
+
+Every part is optional, and an unknown key or a value out of range refuses the package with the key's path. The cost lens then records `run_over_target`, `wall_over_target` and `unit_over_share`, each with the declared field as its provenance; a unit's purpose and share reach the session reviewer, and the patterns, with the files they match, reach the artifact reviewer as the places your repository declares its boundaries. `tempergraph run <workflow> --check …` warns `aims_invariant_unmatched` for a pattern that matches no file and `aims_target_stale` for a target that no run of the last 30 days came under: set targets from what recent runs achieved, and revise them when they stop being met.
+
 ## 5. Revise the outcome
 
 Runs also collect evidence that the outcome itself is wrong: a criterion that never fails, one people keep overriding, or a gap that keeps showing up. When a run's finalizer opened a pull request, the loop also reads the review of an owner, member or collaborator of the repository through `gh` (not a bot, and not the loop's own marked comments; counts and kinds only; review text stays in the run's local evidence), and a `met` run that was sent back (rerun, a `changes_requested` review, or a follow-up commit on a file the run wrote; the files the run wrote are those that differ between its branch start and its end commit, whatever tool or command changed them) is shown as an escape by `outcome show` and `outcome candidates`. See it with `tempergraph outcome candidates <workflow>`, then revise the outcome as described in [Authoring workflows](authoring-workflows.guide.md#revise-a-workflow).
@@ -176,6 +190,61 @@ compares no line under 20 characters of plain form (an email address or a token 
 outside the thread's checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains
 the control. `evals add` names a reach it left out, and `evals bar` names the reviewed holdout cases that still
 lack a reach.
+
+### Compare setups on the same cases
+
+A bench suite names workflow cases and the setups to run them under, so two models, two efforts or two
+profiles meet the same tasks. It is a file of the package, `evals/suites/<name>.json`:
+
+```json
+{"cases": ["case-a", "case-b"], "k": 1,
+ "setups": [{"name": "small", "model": "small"},
+            {"name": "deep", "profile": "thorough", "effort": "high"}]}
+```
+
+A setup takes a `profile`, a `settings` map of `--set` keys, and the shorthands `executor`, `model` and `effort`
+(`steps.executor`, `steps.model`, `steps.effort`). One setup alone is a baseline. Check it before any spend:
+
+```sh
+tempergraph evals suite check <workflow> <suite>     # no model; exit 2 names each fault
+```
+
+The check refuses a suite with no case, a case that is not a reviewed case of `evals/cases.json`, a case whose
+base commit the repository does not hold, a profile no settings file or the workflow holds, a setup name given
+twice, a key or value the settings catalog refuses, a setup that sets `run.workspace` or the worktree base, and an
+executor that is not registered.
+
+Then run it. Each cell (one case under one setup, once per repetition) is a dry-run workflow trial in a worktree of
+its own at the case's base, with the setup applied as `--profile` and `--set` would apply it:
+
+```sh
+tempergraph evals bench run <workflow> <suite> --check          # the cells and an estimate; starts nothing
+tempergraph evals bench run <workflow> <suite> --cap 60          # spends; exit 5 when the cap stopped it
+```
+
+The estimate is the median cost of the workflow's ended runs times the cells to run, or `unknown` with no run
+recorded. The cap binds the whole run: before each cell, the spend so far plus that median must stay within it, and
+each cell left is a row `not_run`. A rerun of the same suite runs only cells without a row (a `not_run` or
+`invalid` row does not count, and a changed setup is a new cell); `--again` runs them all. A cell that ends at a
+pause with no recorded answer left is `paused`, one that fails for infrastructure `infra_failed`: neither is
+counted as a failed case. Each cell is one row of kind `bench` in `evals/results.jsonl` with ids, the setup's
+name and digest, statuses, cost and wall time, never the case's text; `evals report` leaves these rows out.
+
+Read the comparison with no model call:
+
+```sh
+tempergraph evals bench report <workflow> <suite>                    # one line per setup
+tempergraph evals bench report <workflow> <suite> --pair <a> <b>     # b against a, case by case
+```
+
+For each setup it reads the latest row of each cell and prints the cases run, the end-state pass rate (cells whose
+run finished with every `end_state` assertion holding), the share whose outcome was met, the pass rate, the
+median and total wall time, the cost and the cost per pass, and the spread across repetitions: the pass rate of
+each repetition and the cases whose repetitions disagree. A `paused`, `infra_failed`, `not_run`, `invalid` or
+`needs_person` cell is listed under its setup and counted in no rate. `--pair` scores each case both setups
+completed by its share of passing repetitions and decides `b` against `a` by the rule of `improve trial`: under 8
+cases that are not tied it says `not_shown` and prints the counts, never a verdict. `--json` prints the same
+figures.
 
 ## 7. Promote a workflow
 

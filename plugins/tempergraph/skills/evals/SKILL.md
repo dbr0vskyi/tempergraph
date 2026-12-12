@@ -41,7 +41,13 @@ workflow: read the catalog with `tempergraph list`.
 4. **Steps and whole runs.** `tempergraph evals run <workflow> --kind step --cap <usd>` and
    `--kind workflow`. Add `--role regression` to run only what must keep passing. Report `pass^k` (every
    trial of a case passed) beside the plain pass rate: a step that passes once in three is not working.
-5. **Misses.** When a run showed a judge was wrong, `tempergraph evals harvest <workflow> <gate>` writes a
+5. **Comparing setups.** To compare models, efforts or profiles on the same cases, write a suite
+   `evals/suites/<name>.json` and check it with `tempergraph evals suite check <workflow> <suite>` (no model).
+   `tempergraph evals bench run <workflow> <suite> --check` lists the cells and an estimate; state the cap
+   before `tempergraph evals bench run <workflow> <suite> --cap <usd>`. Read it with
+   `tempergraph evals bench report <workflow> <suite> [--pair <a> <b>]`; a pair under 8 untied cases is
+   `not_shown`, so report the counts, not a winner.
+6. **Misses.** When a run showed a judge was wrong, `tempergraph evals harvest <workflow> <gate>` writes a
    local case candidate for each recorded disagreement. For the `outcome` gate it also writes one for each
    escape (a `met` run a person sent back), holding the pull request's identity and counts and no text, and
    one for each trip back (a later gate sent the run back). A candidate holds ids only; it is no label and not
@@ -54,7 +60,7 @@ workflow: read the catalog with `tempergraph list`.
    out. The comparison is a net for copied text and no proof that a rewrite is neutral: it compares no line
    under 20 characters of plain form (an email address or a token among them) and no record outside the
    checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains the control.
-6. **Drift.** `tempergraph evals replay <workflow> --cap <usd>` reruns the judges on the kept cases and shows
+7. **Drift.** `tempergraph evals replay <workflow> --cap <usd>` reruns the judges on the kept cases and shows
    where today's statuses differ from the recorded score. A change means the judge moved: re-score it.
 
 ## Reading results
@@ -65,5 +71,6 @@ workflow: read the catalog with `tempergraph list`.
 | `needs_person` | No grader could decide; counts in no rate | Ask the person, then `evals grade` |
 | `paused` | The trial stopped for a person and the case recorded no answer | Say which case; the author adds an answer or fixes the case |
 | `invalid` | The case cannot run (a missing base commit, a check without fixtures) | Report the reason |
+| `infra_failed`, `not_run` | A bench cell that failed for infrastructure, or that the cap left unrun; counts in no rate | Say how many; rerun the bench, which runs only cells without a row |
 | suite `incomplete` | A regression suite with a result still waiting | Not a pass: say what waits |
 | suite `stale` | The prompt, model or judge changed since the run | Offer to run it again |

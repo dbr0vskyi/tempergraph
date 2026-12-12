@@ -189,7 +189,7 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
     assert a["step_files"] == []
     units = {c["unit"] for c in a["criteria"]}
     assert {"draft", "review", "outcome"} <= units
-    assert {"unit", "id", "text"} == set(a["criteria"][0])
+    assert {"unit", "id", "text"} <= set(a["criteria"][0]) <= {"unit", "id", "text", "serves"}  # ALN-B33
     assert "request" not in json.dumps(a).lower() or "request" not in set(a)
 
 
@@ -639,8 +639,8 @@ def test_aln_ac9_the_record_holds_no_note_and_the_evidence_file_holds_it(tmp_pat
     assert rec["cost_usd"] == pytest.approx(0.07) and rec["reported"] is True
     assert [o["check"] for o in rec["observations"]] == ["kept", "unsupported"]
     for o in rec["observations"]:
-        assert set(o) == {"category", "remedy_class", "confidence", "check", "files", "criterion", "unit"}
-        assert o["unit"] is None
+        assert set(o) == {"category", "remedy_class", "confidence", "check", "files", "criterion", "unit", "units"}
+        assert o["unit"] is None and o["units"] == []  # no session of the run recorded writing the cited file
     assert rec["observations"][0]["files"] == ["docs/style.md", "out/a.txt"]
     doc = json.loads(w.evidence.read_text())
     assert doc["schema_version"] == 1 and doc["thread"] == "demo/E-1"
@@ -798,7 +798,7 @@ def _finding() -> dict[str, Any]:
             "side": "workflow", "count": 3}
 
 
-def test_aln_ac11_a_kept_observation_files_nothing_and_changes_no_finding(tmp_path: Path) -> None:
+def test_aln_ac11_a_kept_observation_alone_files_nothing_and_changes_no_finding(tmp_path: Path) -> None:
     three = [kept_obs(),
              kept_obs(category="standard_ungraded", remedy_class="criterion", diff=[],
                       standard={"file": "docs/style.md", "line": 2}),
@@ -809,8 +809,8 @@ def test_aln_ac11_a_kept_observation_files_nothing_and_changes_no_finding(tmp_pa
     control_host = Recording()
     control.run(standin("claude"), control_host)
     w = World(tmp_path / "w", "G-1")
-    write_findings(w.root, "demo", "G-1", "demo/G-1", [_finding()])
-    before = read_findings(w.root, "demo", "G-1")
+    w.ticket["issue_repository"] = "acme/notes"
+    before = read_findings(w.root, "demo", "G-1")  # no other finding corroborates them (ALN-B19)
     host = Recording()
     w.run(standin("claude", judges=[reply(*three)]), host)
     (rec,) = w.artifact_records()
@@ -819,6 +819,45 @@ def test_aln_ac11_a_kept_observation_files_nothing_and_changes_no_finding(tmp_pa
     assert not {"create", "comment", "reopen", "create_draft_pr"} & set(host.calls)
     after = read_findings(w.root, "demo", "G-1")
     assert after == before and not any(f.get("review") or f.get("review_weight") for f in after)
+
+
+def test_aln_ac23_an_observation_corroborated_by_a_model_free_fault_files(tmp_path: Path) -> None:
+    # ALN-AC23 (ALN-B33, ALN-B17)
+    w = World(tmp_path, "K-1")
+    w.ticket["issue_repository"] = "acme/notes"
+    _wrote(w)  # the unit `draft` wrote the cited file
+    write_findings(w.root, "demo", "K-1", "demo/K-1", [_finding()])  # a model-free fault of the run on `draft`
+    host = MemoryCodeHost()
+    out = w.run(standin("claude", judges=[reply(kept_obs())]), host)
+    (rec,) = w.artifact_records()
+    assert rec["observations"][0]["units"] == ["draft"]
+    (f,) = [x for x in read_findings(w.root, "demo", "K-1") if x.get("lens") == "artifact"]
+    assert f["cause"] == "artifact_observation:output_below_standard" and f["unit"] == "draft"
+    assert f["corroborated_by"] == "finding:tool_repeat" and f["category"] == "output_below_standard"
+    (issue,) = host.issues
+    assert "artifact_observation:output_below_standard" in issue["title"] and NOTEWORD not in issue["body"]
+    assert "corroborated by `finding:tool_repeat`" in issue["body"]
+    assert {"op": "filed"}.items() <= next(r for r in out["results"] if r["fingerprint"] == f["fingerprint"]).items()
+
+
+def test_aln_ac23_the_same_category_kept_on_a_unit_in_three_runs_files_from_the_third(tmp_path: Path) -> None:
+    # ALN-AC23 (ALN-B33)
+    import shutil
+
+    host = MemoryCodeHost()
+    earlier: list[Path] = []
+    for n in range(3):
+        w = World(tmp_path / str(n), f"M-{n}")
+        for d in earlier:  # the workflow's earlier runs, as their loop children left them
+            shutil.copytree(d, run_dir(w.root, "demo", d.name))
+        w.ticket["issue_repository"] = "acme/notes"
+        _wrote(w)
+        w.run(standin("claude", judges=[reply(kept_obs())]), host)
+        mine = [x for x in read_findings(w.root, "demo", w.task) if x.get("lens") == "artifact"]
+        assert len(mine) == (1 if n == 2 else 0)
+        assert len(host.issues) == (1 if n == 2 else 0)
+        earlier.append(run_dir(w.root, "demo", w.task))
+    assert mine[0]["runs"] == ["M-0", "M-1", "M-2"] and mine[0]["corroborated_by"] == "repeat"
 
 
 def test_aln_ac11_a_none_found_answer_leaves_every_finding_in_place(tmp_path: Path) -> None:
