@@ -232,10 +232,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
-                "evidence": "ok ok"
+                "evidence":"ok ok"
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -356,10 +357,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
-                "evidence": "ok ok"
+                "evidence":"ok ok"
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -480,10 +482,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
-                "evidence": "ok ok"
+                "evidence":"ok ok"
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -558,7 +561,8 @@ export const detailPaused = {
         "completeness": "complete"
       },
       "duration_s": 0.767,
-      "share": 0.6
+      "share": 0.6,
+      "answered_pauses": []
     },
     {
       "name": "review",
@@ -618,10 +622,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
-                "evidence": null
+                "evidence":null
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -748,10 +753,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
-                "evidence": null
+                "evidence":null
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -832,7 +838,8 @@ export const detailPaused = {
         "completeness": "complete"
       },
       "duration_s": 0.138,
-      "share": 0.4
+      "share": 0.4,
+      "answered_pauses": []
     }
   ],
   "pause": {
