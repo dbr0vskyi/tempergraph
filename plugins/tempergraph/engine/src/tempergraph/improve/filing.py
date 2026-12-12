@@ -1624,6 +1624,10 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
     if p.get("op") == "create":
         counts[repo] = counts.get(repo, 0) + 1
     _refresh(listed, repo, sent, url)
+    if p.get("op") == "comment" and p.get("analysis_id"):  # LAR-B3: a queued analysis comment is written once sent
+        results.append({"op": "analysis_commented", "repo": repo, "number": p.get("number"),
+                        "analysis_id": str(p["analysis_id"]), "url": url, "fingerprint": p.get("fingerprint")})
+        return
     results.append({"op": "redelivered", "url": url, "fingerprint": p.get("fingerprint")})
 
 
@@ -1991,11 +1995,12 @@ def _write_analyses(opened: Sequence[tuple[str, int, Sequence[Decision]]], host:
                             "analysis_id": aid, "reason": ds[0].reason, **where})
             written.add((repo, number, aid))
             continue
-        p = {"op": "comment", "repo": repo, "number": number, "fingerprint": fp, "body": text}
+        p = {"op": "comment", "repo": repo, "number": number, "fingerprint": fp, "body": text, "analysis_id": aid}
         try:
             url = _deliver(host, p)
         except CodeHostError:
-            outbox.add(p)
+            outbox.add(p)  # LAR-B3: it carries its analysis id, so the outbox's send marks it and no second copy waits
+            written.add((repo, number, aid))
             results.append({"op": "queued", "fingerprint": fp})
             continue
         written.add((repo, number, aid))
@@ -2103,5 +2108,10 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
-    _write_analyses(opened, host, outbox, results, set(analyses_written or ()), dry_run, drafts)  # LAR-B1
+    written = set(analyses_written or ())  # LAR-B3: the loop logs' marks, the outbox's sends of this call and its waiting copies
+    written |= {(str(r.get("repo")), int(r.get("number") or 0), str(r.get("analysis_id")))
+                for r in results if r.get("op") == "analysis_commented"}
+    written |= {(str(e.get("repo")), int(e.get("number") or 0), str(e.get("analysis_id")))
+                for e in outbox.entries() if e.get("op") == "comment" and e.get("analysis_id")}
+    _write_analyses(opened, host, outbox, results, written, dry_run, drafts)  # LAR-B1
     return results

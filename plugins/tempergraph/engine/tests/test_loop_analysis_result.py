@@ -27,10 +27,12 @@ FINDING = finding()
 
 @dataclass(kw_only=True)
 class NoAnalysisComment(MemoryCodeHost):
-    """A host that refuses the analysis comment and takes every other write."""
+    """A host that refuses the analysis comment (until `refuse` is cleared) and takes every other write."""
+
+    refuse: bool = True
 
     def comment(self, repo: str, number: int, body: str) -> str:
-        if MARK in body:
+        if self.refuse and MARK in body:
             raise CodeHostError("unreachable")
         return super().comment(repo, number, body)
 
@@ -143,6 +145,21 @@ def test_a_refused_delivery_goes_to_the_outbox(tmp_path: Path) -> None:  # LAR-A
     results = run(host, tmp_path, root)
     assert not analysis_comments(host) and not marks(results)
     assert any(MARK in str(e.get("body")) for e in Outbox.at(tmp_path).entries())
+
+
+def test_a_queued_analysis_comment_is_not_queued_again_and_is_marked_when_redelivered(tmp_path: Path) -> None:  # LAR-AC1; AC 4
+    root, host = world(tmp_path), NoAnalysisComment()
+    record(root)
+    run(host, tmp_path, root)
+    run(host, tmp_path, root)  # the next pass: the first copy is still queued, so no second one waits
+    queued = [e for e in Outbox.at(tmp_path).entries() if MARK in str(e.get("body"))]
+    assert len(queued) == 1 and queued[0]["analysis_id"] == "a1b2c3d4e5f6"
+    host.refuse = False
+    results = run(host, tmp_path, root)  # the host takes it: the outbox sends it, once, and marks it written
+    assert len(analysis_comments(host)) == 1 and not Outbox.at(tmp_path).entries()
+    assert marks(results) == {(REPO, 1, "a1b2c3d4e5f6")}
+    run(host, tmp_path, root, marks(results))
+    assert len(analysis_comments(host)) == 1
 
 
 def test_no_analysis_a_refused_or_no_cause_one_writes_nothing(tmp_path: Path) -> None:  # LAR-AC2; AC 4

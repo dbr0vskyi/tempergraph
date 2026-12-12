@@ -735,7 +735,7 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
         before = [dict(e) for e in box.entries()]
         results = (filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC), confirmation="by hand")
                    if before else [])  # LIT-B1: a person or an agent sends it after the loop built it
-        sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
+        sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented", "analysis_commented"))
         dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
         doc: dict[str, Any] = {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
                                "caller": caller}
