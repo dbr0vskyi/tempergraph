@@ -27,6 +27,7 @@ specs: [plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md, plug
   - A repository with no triage note recorded: the notes' folder is `docs/tasks`, as `_preview_handoff` does. A plan or quick note that lists no command: the existing finding stays. Two visits of the outcome gate: the tally counts the whole run each time. None needs a row of its own.
   - U2 of the triage (a thread on the older order): the engine's rule, stated in `thread-package-content.spec.md`; no row.
   - `outcome.json`: no row. The `ts-verify` text and check method stay true; VCG-B4 and OGT-B13 state the list comparison, and a change there would need an outcome revision entry that no criterion asks for.
+- Why `complex`: phase 1 is heavy (large-context). Its rows read and change `checks.py` (3,069 lines: `_run_commands`, `_verify`, `_compared`, `code_check`, `phase_check`, `outcome_check`, `_gap_facts`) and the engine's check context, and the tests that pin its facts; phase 2 changes `checks.py` again beside `__init__.py` and `regeneration.py`. A `simple` plan would also hold more than 12 rows and name more than 10 files.
 - New test files the expand step creates: `plugins/temperspec-tgraph/tests/test_verification_commands.py` (the note list, the comparison, the tally, the evidence) and `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` (fixture runs with a declared script that counts its starts, on each arm and in the quick lane).
 
 ## 1. Requirements
@@ -48,7 +49,7 @@ specs: [plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md, plug
 ### Phase 1: The notes left out, the evidence, the list and the tally
 
 Goal: both gates ask for every verification command with the five notes left out, the outcome gate starts no process for a command the code gate passed on a tree that differs in no more than those notes, its evidence names each command, a changed list of commands pauses the run, and the starts and seconds are recorded as facts of the outcome check.
-Weight: medium
+Weight: heavy (large-context)
 
 ### Phase 2: The regenerations before the code gate
 
