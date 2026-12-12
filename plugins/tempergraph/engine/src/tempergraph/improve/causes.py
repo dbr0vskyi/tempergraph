@@ -105,6 +105,10 @@ CAUSES: dict[str, Cause] = {
                                    "tighten the gate that serves this unit"),
     "review_repeat": Cause(klass="fault", side="workflow",
                            remedy="A review category was kept in several sessions or runs of this unit: fix what it names"),
+    "artifact_observation": Cause(klass="fault", side="workflow",
+                                  remedy="The artifact review kept this category on this unit and a repeat or a "
+                                         "model-free finding corroborates it: read the kept observations with "
+                                         "`improve review show` and fix what they name"),
     "check_repeat": Cause(klass="fault", side="workflow",
                           remedy="The same check failure twice although the step changed files: "
                                  "a person decides whether the check, the environment or the prompt is wrong"),

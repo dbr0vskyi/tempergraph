@@ -1,5 +1,7 @@
 # A review category kept in several sessions of one unit is a finding that never files alone
 
+Replaced by [ADR `review-repeats-and-corroborated-artifact-observations-file`](review-repeats-and-corroborated-artifact-observations-file.adr.md).
+
 ## Context
 
 [ADR `review-observations-are-candidates-corroborated-before-they-file`](review-observations-are-candidates-corroborated-before-they-file.adr.md) keeps a session review's observation local: it files nothing on its own and weights only the cluster of a model-free finding on the same unit and run. This record refines ADR `review-observations-are-candidates-corroborated-before-they-file` and does not change it. Its decision stands: no issue rests on a model's reading alone.

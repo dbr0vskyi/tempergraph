@@ -77,5 +77,10 @@
     "date": "2026-12-09",
     "title": "A repository's long_commands that protect nothing are reported",
     "intro": "`run --check` now warns when a `tempergraph.commands.json` holds a typo, an unreadable file or an entry that is dropped, so a long-command declaration no longer fails silently."
+  },
+  "0.12.0": {
+    "date": "2026-12-11",
+    "title": "The loop reports what goes well and costs a lot, and files the findings it kept",
+    "intro": "The loop applies its cost rules after a run, counts how often each route arm is taken, and files review repeats and corroborated artifact observations through its normal filing path."
   }
 }

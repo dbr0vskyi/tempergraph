@@ -1,0 +1,28 @@
+{
+  "summary": "The loop files findings on cost, on rarely reached route arms and on review readings it kept. Nothing needs doing on upgrade.",
+  "highlights": [
+    "The cost lens runs in the loop child every 10th final exit of a version, with three new rules: a unit's first-attempt share of cost, a judge that passes nearly always at a large share of its step's cost, and a check that fails on the first try in most visits.",
+    "`report` gives each route arm's share and cost per run per workflow version; the loop flags an arm taken in under a tenth of at least 20 runs.",
+    "Review repeats and corroborated artifact observations file as issues; a person's open issue that names the category takes the comment."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Self-improvement loop",
+      "lines": [
+        {
+          "text": "The loop child applies the cost rules and files their findings",
+          "id": "E0.12.0-1"
+        },
+        {
+          "text": "Route arm share per version and the rare-arm finding",
+          "id": "E0.12.0-2"
+        },
+        {
+          "text": "Review repeats and corroborated artifact observations file as issues",
+          "id": "E0.12.0-3"
+        }
+      ]
+    }
+  ]
+}

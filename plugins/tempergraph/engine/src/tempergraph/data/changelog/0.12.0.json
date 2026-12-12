@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The loop child applies the cost rules on the cost lens's turn and files their findings, with three rules over a version's last runs",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "new findings through the existing filing path; no setting or declaration changes"},
+      "proof": ["LCR-AC1", "LCR-AC2", "LCR-AC3", "LCR-AC4", "LCR-AC5", "LCR-AC6"],
+      "note": "Every 10th final exit of a version hands a ticket naming the cost lens. The child records each cost rule's finding (lens `cost`, cause `cost_<rule>`, figures as numbers) and files it through the normal path. New rules: `first_attempt_share`, `quiet_judge` (its remedy asks for a measurement, not a removal) and `first_try_check_fail` (files whatever its retries cost). The loop summary lists them under `rules`, and so does `report --loop`."
+    },
+    {
+      "id": "E0.12.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Route records name their alternatives and the values read; `report` gives each route arm's share per version; the loop flags a rarely reached arm",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "added record fields and report sections; a run recorded before them reads as an unknown arm set"},
+      "proof": ["OBS-AC4", "RAS-AC1", "RAS-AC2", "RAS-AC3", "RAS-AC4", "RAS-AC5"],
+      "note": "A `route` record carries `alternatives` and `values_read` (names only). `report` and `report --json` (`route_share`) give per workflow version and route unit each arm's runs, share and cost per run. On the cost lens's turn an arm taken in under 0.1 of at least 20 runs is a `route_rare_arm:<arm>` finding that files."
+    },
+    {
+      "id": "E0.12.0-3",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "Review repeats and corroborated artifact observations file as issues; a person's issue that names the category takes the comment",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "more findings file through the existing path, bounded by the cap, the dry run, the hold and the mute"},
+      "proof": ["SRV-AC11", "SRV-AC18", "ALN-AC9", "ALN-AC11", "ALN-AC23", "PBD-AC10"],
+      "note": "A `review_repeat:<category>` finding files from the loop child that recorded it (SRV-B28). A kept artifact observation corroborated by a repeat of its category on its unit, a review repeat or a model-free fault on its unit becomes an `artifact_observation:<category>` finding that files (ALN-B33); one alone stays local (ALN-B19). The duplicate check matches a person's open issue by the category or by the bind line `<workflow>/<cause code>:<category>` (PBD-B2, PBD-B3)."
+    }
+  ]
+}

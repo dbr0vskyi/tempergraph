@@ -564,6 +564,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_judged", "lens": "friction", "executor": ex.name,
                            "alias": alias_of(t), "effort": options_of(t).effort, "ok": res.ok, "parsed": bool(got), "usage": dataclasses.asdict(res.usage),
                            "session_id": res.session_id, "answers": answers})
+    reviewed_before = {str(f.get("fingerprint")) for f in read_findings(root, wf, task) if f.get("lens") == "review"}
     limited: list[dict[str, Any]] = []  # SIL-B25: the reviews that failed as `usage_limit`, with the reported reset
     categories: frozenset[str] = frozenset()
     if str(t.get("review") or "off") != "off" and not capped:  # SRV-B13, SRV-B14, SRV-B15, SIL-B17: before deciding and filing
@@ -595,13 +596,26 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     cands: list[filing.Candidate] = []
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor")}
+    kept_lines = [f for f in read_findings(root, wf, task)  # SRV-B28: the review repeats this child recorded
+                  if f.get("lens") == "review" and str(f.get("fingerprint")) not in reviewed_before]
+    if t.get("artifact"):  # ALN-B34: the kept artifact observations a repeat or a model-free finding corroborates
+        try:
+            from tempergraph.improve import kept_findings
+
+            kept_lines += kept_findings.record_artifact(root, wf, task, thread)
+        except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
+            append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "artifact_findings", "reason": "error",
+                               "error": type(exc).__name__})
+    for line in kept_lines:
+        cands.append(filing.Candidate(finding=line, lens=str(line["lens"]), request_digest=line.get("request_digest"),
+                                      issue_labels=t.get("issue_labels"), review_categories=categories, **context))
     cost_lines = _cost_lens(t, root, log)
     for line in cost_lines:  # LCR-B1, LCR-B6: the cost lens's findings file through the same path
         cands.append(filing.Candidate(finding=line, lens="cost", request_digest=line.get("request_digest"),
                                       issue_labels=t.get("issue_labels"), **context))
     thread_findings = read_findings(root, wf, task)
     for f in mine:
-        if f.get("lens") == "review":  # SRV-B28: a finding made of review observations never files, in any run
+        if f.get("lens") == "review":  # SRV-B28: files once, from the child that recorded it (above)
             continue
         if f.get("lens") == "outcome":  # SIL-B7: files only once the outcome gate's judge is `accepted` (JCL)
             cands.append(filing.Candidate(finding=f, lens="outcome", calibrated=bool(t.get("outcome_calibrated")),
