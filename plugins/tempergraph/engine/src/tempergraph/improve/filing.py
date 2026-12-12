@@ -798,6 +798,8 @@ def _pair_line(p: Mapping[str, Any], collector: Gate = None) -> str:
             if m.startswith("defect_in:"):
                 _emit(collector, section, "defect_in", m.partition(":")[2])
                 words.append(f"defect_in `{m.partition(':')[2]}`")
+            elif m == "defect_in":
+                words.append(f"defect_in {_fixed(collector, 'marks_word', 'not_recorded')}")
             else:
                 _emit(collector, section, "mark", m, allowed=report_sets.closed("mark"))
                 words.append(m.replace("_", " "))

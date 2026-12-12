@@ -185,7 +185,7 @@ def test_lff_ac16_the_marks_of_the_later_judgement_admit_a_defect_in_only_as_a_d
     got = _one(tmp_path / "a", [first, _judgement(2, visit=1, marks={"c1": {"defect_in": "report"}})])
     assert "defect_in `report`" in got
     got = _one(tmp_path / "b", [first, _judgement(2, visit=1, marks={"c1": {"defect_in": "elsewhere"}})])
-    assert "elsewhere" not in got and "marks none" in got
+    assert "elsewhere" not in got and f"defect_in {NR}" in got and "marks none" not in got
     got = _one(tmp_path / "c", [first, _judgement(2, visit=1, marks={"c1": {"no_change": True, "unread": True}})])
     assert "no change" in got and "unread" in got
     got = _one(tmp_path / "d", [first, _judgement(2, visit=1, marks={})])

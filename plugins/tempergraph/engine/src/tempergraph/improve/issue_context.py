@@ -733,14 +733,20 @@ def _changes(before: Mapping[str, Any], after: Mapping[str, Any], names: frozens
 
 def _marks(r: Mapping[str, Any], cid: str, outputs: frozenset[str], names: frozenset[str]) -> list[str] | None:
     """LFF-B20: the marks of the judgement on the criterion (`defect_in:<output>`, `no_change`, `unread`); an empty
-    list when it holds none; None when the record holds no `marks`. A `defect_in` is shown only as a declared output."""
+    list when it holds none; None when the record holds no `marks`. A `defect_in` is shown only as a declared output; one
+    that names another is the bare `defect_in` (shown as `not recorded`)."""
     marks = r.get("marks")
     if not isinstance(marks, Mapping):
         return None
     m = marks.get(cid)
     m = m if isinstance(m, Mapping) else {}
-    out = [f"defect_in:{m['defect_in']}"] if isinstance(m.get("defect_in"), str) and m["defect_in"] in outputs \
-        and report_fields.admit("id", m["defect_in"], names) is not None else []
+    d = m.get("defect_in")
+    if d is None or d == "":
+        out: list[str] = []
+    elif isinstance(d, str) and d in outputs and report_fields.admit("id", d, names) is not None:
+        out = [f"defect_in:{d}"]
+    else:
+        out = ["defect_in"]  # names no declared output: shown as `defect_in not recorded`, the name never
     return out + [w for w in ("no_change", "unread") if m.get(w) is True]
 
 
