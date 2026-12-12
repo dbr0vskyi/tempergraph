@@ -8,6 +8,7 @@ A check can say that it did not decide, about one requirement it checked or abou
 
 - `budgets-and-failures.spec.md`: causes that escalate at once (BUD-B11)
 - `check-contract-and-command-runs.spec.md`: what a check returns (CHK-B14); a command run that did not start or finish (CHK-B12)
+- `criterion-selection.spec.md`: a criterion that was not selected for a judge, and where a not-decided finding on it goes (CSL-B11)
 - `gate-and-human.spec.md`: what pauses as an escalation (HUM-B7); the failing findings an environmental pause lists (HUM-B21)
 - `judge-and-verdict.spec.md`: the criteria a judge grades (JDG-B12)
 - `map-unit.spec.md`: the joined check of a map (MAP-B12, MAP-B13)
@@ -34,10 +35,10 @@ WHEN a check returns ([CHK-B14](check-contract-and-command-runs.spec.md)) a find
 
 ### NDC-B2 One rule for what a gate does with it
 
-WHEN a gate reads a check result `MAYBE` THE gate SHALL take the first route that applies: the environmental route when the result is marked environmental or a command run of it did not start or did not finish ([CHK-B12](check-contract-and-command-runs.spec.md)); the judge route when the gate has a judge that grades the criterion of each of the result's `maybe` findings, and there is one at least ([JDG-B12](judge-and-verdict.spec.md)); the person route otherwise.
+WHEN a gate reads a check result `MAYBE` THE gate SHALL take the first route that applies: the environmental route when the result is marked environmental or a command run of it did not start or did not finish ([CHK-B12](check-contract-and-command-runs.spec.md)); the judge route when the gate has a judge that grades the criterion of each `maybe` finding, and there is one at least ([JDG-B12](judge-and-verdict.spec.md), [CSL-B11](criterion-selection.spec.md)); the person route otherwise.
 
 - GIVEN a result `MAYBE` whose command run did not start and a gate whose judge grades the criterion of its finding WHEN the gate reads it THEN the environmental route applies
-- GIVEN a gate with a judge and a result `MAYBE` whose only `maybe` finding names a criterion of that gate WHEN the gate reads it THEN the judge route applies
+- GIVEN a gate with a judge and a result `MAYBE` whose only `maybe` finding names a criterion that the judge grades WHEN the gate reads it THEN the judge route applies
 - GIVEN a gate with a judge and a result `MAYBE` whose `maybe` finding names no criterion WHEN the gate reads it THEN the person route applies
 
 ### NDC-B3 The environmental route

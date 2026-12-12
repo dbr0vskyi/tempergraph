@@ -10,6 +10,7 @@ A gate's judge grades the criteria that apply to the run at hand and that the ga
 - `contracts.spec.md`: the field in which a criterion declares its conditions (CON-B18)
 - `durability-and-resume.spec.md`: the judge session that a usage limit ended runs on resume (DUR-B12)
 - `judge-and-verdict.spec.md`: the criteria a judge's prompt lists (JDG-B12); the re-ask (JDG-B2); the verdict (JDG-B13); the re-read (JDG-B17)
+- `not-decided-check-results.spec.md`: the environmental route (NDC-B2); the person route (NDC-B5); the findings a pause lists (NDC-B6)
 - `observability-and-cost.spec.md`: the arm a route or switch took (OBS-B8)
 - `run-events.spec.md`: the `judgement` record (EVT-B12)
 - `step-values-and-template-keys.spec.md`: the value a step stores (VAL-B6)
@@ -21,6 +22,7 @@ A gate's judge grades the criteria that apply to the run at hand and that the ga
 - How the outcome record counts a criterion that was not selected: `run-outcome.spec.md`
 - The share of N/A answers that `report` prints for a criterion: `observability-and-cost.spec.md`
 - What the check does with a criterion it decides, and which of its answers decide one: `check-contract-and-command-runs.spec.md`
+- The routes a gate takes for a check result that did not decide, and what the pause of the person route lists: `not-decided-check-results.spec.md`
 
 ## Behaviours
 
@@ -55,6 +57,14 @@ WHEN a gate's judge is about to start a session for an attempt THE engine SHALL 
 - GIVEN a gate whose criteria `c1` and `c2` apply when the route of unit `a` took `x` and `y` respectively, and a criterion `c3` that declares none WHEN a run whose `a` took `x` reaches the judge THEN the prompt lists `c1` and `c3` and not `c2`
 - GIVEN the same gate WHEN a run whose `a` took `y` reaches the judge THEN the prompt lists `c2` and `c3` and not `c1`
 - GIVEN a `mechanical` criterion that the check passed and a criterion that applies WHEN the prompt is rendered THEN it lists the second and not the first
+
+### CSL-B11 A not-decided finding on a criterion that was not selected goes to a person
+
+WHEN a check result `MAYBE` that takes no environmental route ([NDC-B2](not-decided-check-results.spec.md)) holds a `maybe` finding on a criterion that was not selected for the attempt's judge THE engine SHALL pause on the person route ([NDC-B5](not-decided-check-results.spec.md)), the `problem` of that criterion's entry in `blockers` ([NDC-B6](not-decided-check-results.spec.md)) holding the check's reason and, after it, a fixed sentence that the criterion was not selected.
+
+- GIVEN a criterion `c` that applies when the route of unit `a` took `x`, a run whose `a` took `y` and a check that returns `MAYBE` with a `maybe` finding of `c` and the reason "the suite was not run" WHEN the gate decides THEN no judge session starts, the run pauses with kind `escalation` and reason `not_decided`, and the `problem` of the entry for `c` is that reason followed by the sentence that `c` was not selected
+- GIVEN the same gate and check and a run whose `a` took `x` WHEN the gate decides THEN one judge session starts and its prompt shows the finding under `c`
+- GIVEN the same gate and run as the first and a check that returns `MAYBE` marked environmental with the same finding WHEN the gate decides THEN the run pauses with reason `environmental`
 
 ### CSL-B5 A criterion the check decided keeps the status the check gave it
 
@@ -113,3 +123,4 @@ WHEN the engine selects criteria for an attempt THE engine SHALL read only the d
 - CSL-AC5 (CSL-B7, CSL-B8): The `judgement` record of a fixture run holds `not_selected` with each criterion left out and the first condition that did not hold, `unevaluated` with each criterion selected for a condition whose text no route, step or check recorded, and neither key when every criterion was selected on recorded texts
 - CSL-AC6 (CSL-B9): The re-ask prompt and the re-read prompt of a fixture attempt list the criteria of the first prompt under the same numbers, and a scripted answer that grades number 1 is matched to the first criterion the judge was shown when the gate's first criterion was left out
 - CSL-AC7 (CSL-B10): The same fixture gate run on two stand-in executors gives judge prompts that list the same criteria, and a fixture run whose judge session the usage limit ended, resumed with no decision, gives a second judge prompt that lists the criteria of the first
+- CSL-AC8 (CSL-B11): A fixture gate with a judge, a criterion `c` that applies on one arm of a switch only and a check that returns `MAYBE` with a `maybe` finding of `c`, run through `start` with a scripted check and judge on the other arm, starts no judge session and pauses with kind `escalation` and reason `not_decided`, the `problem` of the entry for `c` in `blockers` holding the check's reason and the sentence that `c` was not selected; the same fixture run on the arm where `c` applies starts one judge session whose prompt holds the finding
