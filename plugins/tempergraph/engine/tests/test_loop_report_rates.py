@@ -79,6 +79,17 @@ def test_lrc_ac5_the_rows_of_the_report_equal_the_text_of_the_verb_rows(tmp_path
         assert "`0.10.0`" in lines[0] and "`0.12.0`" in lines[1]
 
 
+def test_lrc_ac5_a_ticket_that_carries_the_current_version_and_no_spec_gives_the_same_rows(tmp_path: Path) -> None:  # LRC-AC5
+    """The detached loop child holds no spec: the version the ticket carries stands for it."""
+    root = tmp_path / "state"
+    _runs(root, "1.0.0", 40, 3, "0.10.0", "03-01")
+    _runs(root, "1.1.0", 12, 0, "0.12.0", "04-01")
+    by_spec = _both(tmp_path / "a", _cand(root))
+    by_ticket = _both(tmp_path / "b", dataclasses.replace(_cand(root), rates_spec=None, rates_version="1.1.0"))
+    assert [_rate_lines(b) for b in by_ticket] == [_rate_lines(b) for b in by_spec]
+    assert all(NR not in ln for b in by_ticket for ln in _rate_lines(b))
+
+
 def test_lrc_ac5_the_first_and_the_last_run_are_times_to_the_second_and_no_thread(tmp_path: Path) -> None:  # LRC-AC5
     root = tmp_path / "state"
     _runs(root, "1.0.0", 12, 1, "0.10.0", "03-01")

@@ -71,7 +71,8 @@ class Candidate:
     declared: Mapping[str, Any] | None = None  # the ticket's declared names: workflow, units, criteria, checks, aliases (LRF-B3)
     own_repository: str | None = None  # the repository the run worked in (SIL-B57); a report to any other withholds text and path (LRRP-B1)
     rates_root: Path | None = None  # the state root whose run logs the rate rows are read from (LRC-B8); none reads `not recorded`
-    rates_spec: Any = None  # the workflow's spec, for its current version (CRV-B9); none reads `not recorded`
+    rates_spec: Any = None  # the workflow's spec, for its current version (CRV-B9); none reads `rates_version`
+    rates_version: str | None = None  # the current version the ticket carries (CRV-B9) when no spec is at hand; none reads `not recorded`
 
 
 @dataclass(kw_only=True)
@@ -943,7 +944,7 @@ def _rate_rows(c: Candidate, f: Mapping[str, Any], cache: dict[Any, Any]) -> lis
             cache[("clusters", wf)] = prp.clusters(Path(c.rates_root), wf)
         fp = str(f.get("fingerprint") or "")
         cluster = next((x for x in cache[("clusters", wf)] if fp in x["findings"]), None)
-        current = rates.current_version(c.rates_spec)
+        current = rates.current_version(c.rates_spec) if c.rates_spec is not None else c.rates_version
         if cluster is None or not cluster.get("unit") or current is None:
             return None
         if ("runs", wf) not in cache:

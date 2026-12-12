@@ -59,7 +59,7 @@ def test_lrc_ac1_the_mode_is_an_enum_of_the_two_modes_and_a_declared_choice_is_o
     assert report_fields.admit("enum", "in_place", allowed=mode) == "in_place"
     assert report_fields.admit("enum", "auto", allowed=mode) is None
     assert report_fields.admit("enum", "zq9canary", allowed=mode) is None
-    assert report_sets.WORKSPACES == {"changed", "unchanged"}  # the pause's list is left alone
+    assert {"changed", "unchanged"} == report_sets.WORKSPACES  # the pause's list is left alone
     words = report_sets.closed("setting_word")
     assert words is not None and {"auto", "high", "on_finish", "sibling"} <= words
     assert report_fields.admit("enum", "terse", allowed=frozenset({"plain", "terse"})) == "terse"

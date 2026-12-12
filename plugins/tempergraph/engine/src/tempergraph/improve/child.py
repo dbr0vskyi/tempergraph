@@ -217,7 +217,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(registered_root(spec)) if spec.package_root else None,  # never a held copy
               "issue_labels": declared_labels(spec), "own_repository": own_repository,
-              "declared": declared_names(spec)}  # LRF-B3: on every ticket, a review `off` included
+              "declared": declared_names(spec),  # LRF-B3: on every ticket, a review `off` included
+              "rates_version": _current_version(spec)}  # LRC-B8: the version the rate rows are read against
     if artifact_block is not None:
         ticket["artifact"] = artifact_block
     path = tickets_dir(home or home_path()) / f"{tid}.json"
@@ -225,6 +226,13 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     if told is not None:  # SIL-B64: what the exit says of the loop that follows it
         told.update({k: ticket[k] for k in ("filing", "watch_only", "issue_repository")})
     return path
+
+
+def _current_version(spec: WorkflowSpec) -> str | None:
+    """CRV-B9: the content version the workflow's package gives now, else None; best effort (SIL-B1)."""
+    from tempergraph.improve import rates
+
+    return rates.current_version(spec)
 
 
 def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
@@ -646,6 +654,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor"),
                                "declared": t.get("declared"),  # LRF-B3: none on a ticket of an earlier engine
+                               "rates_root": root, "rates_version": t.get("rates_version"),  # LRC-B8: none on an earlier ticket
                                "own_repository": _own_repository(t, root)}  # LRRP-B1: the report's destination is read against it
     thread_findings = read_findings(root, wf, task)
     for f in mine:
