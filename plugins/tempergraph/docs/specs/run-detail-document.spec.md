@@ -11,6 +11,7 @@ One versioned JSON document that describes a single thread in full: the declared
 - `commands-left-to-the-gate.spec.md`: the criteria the record of a preview call names as failed (LTG-B9)
 - `contest-unit.spec.md`: pick by rule (CTS-B1)
 - `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24)
+- `criterion-selection.spec.md`: the criteria a gate did not select (CSL-B7)
 - `durability-and-resume.spec.md`: cut-off attempt (DUR-B2)
 - `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the lines of a visit's reason (HUM-B16); the pause's blockers, guard facts and refused tools (HUM-B21 to HUM-B25)
 - `local-observability-store.spec.md`: local observability store
@@ -193,6 +194,13 @@ WHEN the detail is built for an attempt THE engine SHALL give it `self_checks[]`
 - GIVEN an attempt whose step made no call of the preview WHEN the detail is built THEN its `self_checks` is empty
 - GIVEN a call whose record holds no `failed` WHEN the detail is built THEN its entry's `failed` is null
 
+### RDD-B31 An attempt lists the criteria its gate did not select
+
+WHEN the detail is built for an attempt whose `judgement` record holds `not_selected` ([CSL-B7](criterion-selection.spec.md)) THE engine SHALL give the attempt's `judge` the same `not_selected`, so that a gate whose judge was shown no criterion is read as that and not as a gate that passed every one, and no `not_selected` when the record holds none.
+
+- GIVEN a gate whose every criterion was left out by its conditions WHEN the detail is built THEN the attempt's `judge` holds `total` 0 and `not_selected` with each id and the condition that left it out
+- GIVEN a gate whose criteria were all selected WHEN the detail is built THEN the attempt's `judge` has no `not_selected`
+
 ### RDD-B14 Health
 
 WHEN `health` is built THE engine SHALL set `alive` from the lock probe ([DUR](durability-and-resume.spec.md)), `silent_s` since the segment's newest run-log record or activity line, `suspect_stall` when alive and the open session's `last_event_age_s` is at least 80 % of its idle limit, `orphaned` when not alive with state `running` in the checkpoint's last view and no `run_exit` for the segment, `waiting_for_person_s` since the open `pause` record, `burn_usd_per_h` as the segment's estimated cost over its wall time, and `cap_eta_min` until the run cost cap at that burn (null without a cap).
@@ -244,3 +252,4 @@ WHEN the detail of a live run is built 100 times THE engine SHALL leave the stat
 - RDD-AC19 (RDD-B27): A canary token planted in a blocker and in a question of an answered pause is in no part of the detail, and a text of 500 characters in either is cut to 200 characters ending in `…`
 - RDD-AC20 (RDD-B28, RDD-B29): The detail of a fixture thread whose answered pause's blockers and questions cannot be read gives them as null and the rest of the entry as the run log holds it, a fixture approval that held no blocker gives an empty `blockers`, and a pause answered with no `--reason` gives `answer.operator_reason` null
 - RDD-AC21 (RDD-B30): The detail of a thread a real run of a fixture step with `self_check: true` wrote, whose step called the preview twice with the first call failing the criteria `b` and `a`, gives the attempt two `self_checks` entries with those `failed` ids, the counts of findings and a `duration_s` each, an attempt with no call an empty list, and a fixture call whose record holds no `failed` a null `failed`
+- RDD-AC22 (RDD-B31): The detail of a thread a real run of a fixture gate whose only criterion applies on a switch arm the run did not take, run through `start` with a scripted judge that grades nothing, gives the attempt a `judge` with `total` 0 and `not_selected` holding that criterion and its condition, and the detail of a run whose criteria were all selected has none

@@ -346,6 +346,10 @@ class _Fold:
                             blockers=[{"id": b, "evidence": None, "fix": None} for b in r.get("blockers") or []],
                             confidence=r.get("confidence"), confidence_source=r.get("confidence_source"),
                             guard=r.get("guard"))
+        left = r.get("not_selected")  # RDD-B31: each criterion the gate left out, with the condition that left it out
+        att["judge"].pop("not_selected", None)
+        if isinstance(left, Mapping) and left:
+            att["judge"]["not_selected"] = {str(k): v for k, v in left.items()}
 
     def _on_gate(self, r: Mapping[str, Any], unit: str | None) -> None:
         att = self._open(unit, r.get("item")) if unit else None
