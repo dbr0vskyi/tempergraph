@@ -757,8 +757,10 @@ class Stand:
 
         unit = req.session_key.split(".")[0]
         self.sessions.append({"kind": "judge", "unit": unit, "prompt": req.prompt})
-        criteria = SPEC.units[unit].gate.criteria if unit in SPEC.units else ()
-        count = len(re.findall(r"^\d+\. \[", req.prompt, re.MULTILINE)) if unit == "outcome" else max(len(criteria), 1)
+        # the criteria the prompt lists, as the engine numbers them: one the check decided is not listed (CSL-B5, CSL-B9)
+        shown = [(int(n), cid) for n, cid in
+                 re.findall(r"^(\d+)\. \[([^\]]*)\]", req.prompt.rpartition("## Criteria\n")[2], re.MULTILINE)]
+        count = len(re.findall(r"^\d+\. \[", req.prompt, re.MULTILINE)) if unit == "outcome" else max(len(shown), 1)
         rows = [{"n": i, "status": "MET", "evidence": "stand-in", "defect_in": None, "no_change": False}
                 for i in range(1, count + 1)]
         failing: dict[str, Any] | None = None
@@ -771,9 +773,9 @@ class Stand:
                 failing = {"id": "ts-rev-blockers", "evidence": review.reason_text(blocking),
                            "defect_in": "plan" if step.group(1) == "plan" else "code_report"}
         elif unit == "code" and self.back_to_triage and self.units("judge").count("code") == 1:
-            failing = {"id": criteria[0].id, "evidence": "the task is larger than the quick lane", "defect_in": "triage_note"}
+            failing = {"id": SPEC.units[unit].gate.criteria[0].id, "evidence": "the task is larger than the quick lane", "defect_in": "triage_note"}
         if failing is not None:
-            at = next((i for i, c in enumerate(criteria) if c.id == failing["id"]), 0)
+            at = next((i for i, (_, cid) in enumerate(shown) if cid == failing["id"]), 0)
             rows[at] = {"n": at + 1, "id": failing["id"], "status": "UNMET", "evidence": failing["evidence"],
                         "place": "docs/tasks", "fix": "address each point", "defect_in": failing["defect_in"],
                         "no_change": False}

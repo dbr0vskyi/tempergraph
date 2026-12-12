@@ -48,7 +48,16 @@ from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
 from tempergraph.render.prompt import AttemptContext, Blocker, render_step
-from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access, unopened
+from tempergraph.run import (
+    asking,
+    complexity,
+    mapping,
+    reserve,
+    scriptcache,
+    selection,
+    tool_access,
+    unopened,
+)
 from tempergraph.run import audit as auditmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
@@ -1841,6 +1850,12 @@ class EngineNodes:
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
                                               "blockers": checkmod.not_decided_blockers(cres)}}
                 return write
+            if g.judge is not None:  # CSL-B11: a finding on a criterion not selected is for a person
+                left_out = selection.select(judged(g), state, unit, cres).not_selected
+                if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
+                    write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
+                                                  "blockers": checkmod.not_decided_blockers(cres, left_out)}}
+                    return write
             if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
                                               "blockers": checkmod.not_decided_blockers(cres)}}
@@ -2237,10 +2252,13 @@ class EngineNodes:
         st = u.step if u.step is not None else StepSpec()  # a sub-workflow unit has no step: its judge reads what `produces` exposes
         assert g.judge is not None
         j = g.judge
+        sel = None
         if claim:  # one engine criterion replaces the gate's own; the subject is the claimed unit's output
             g = dataclasses.replace(g, criteria=(claim_criterion(*claim),))
         else:  # OUT-B10, OUT-B12: a judge grades no criterion a person signs or nobody verifies
             g = judged(g)
+            sel = selection.select(g, state, unit, cres)  # CSL-B4, CSL-B9: one set serves the whole attempt
+            g = dataclasses.replace(g, criteria=sel.selected)
         step_ex = st.executor or spec.default_executor
         judge_name = self.ctx.judges.get(unit) or self.ctx.registry.judge_executor(step_ex, j.executor,
                                                                                   self.ctx.judge_override)
@@ -2425,7 +2443,13 @@ class EngineNodes:
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
-                         workspace=workdir)
+                         workspace=workdir, decided=sel.decided if sel is not None else ())
+        left: dict[str, Any] = {}  # CSL-B7, CSL-B8: no key when empty
+        if sel is not None:
+            if sel.not_selected:
+                left["not_selected"] = sel.not_selected
+            if sel.unevaluated:
+                left["unevaluated"] = sel.unevaluated
         cited: dict[str, dict[str, int]] = {}
         not_opened: list[dict[str, Any]] = []
         ids = {str(b["criterion"]) for b in outcome.blockers}
@@ -2465,6 +2489,7 @@ class EngineNodes:
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
             criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
+            **left,
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
             **({"reread_trigger": trigger} if reread is not None and trigger is not None else {}),
@@ -2476,6 +2501,7 @@ class EngineNodes:
             **({"level": risk["level"]} if risk is not None else {}))
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
+        out.update(left)
         out["guard"] = gr.status
         if not_opened:
             out["not_opened"] = not_opened

@@ -90,6 +90,54 @@ def test_out_ac16_wrong_check_reads_is_refused() -> None:  # OUT-AC16
     assert isinstance(out, list) and "outcome-criterion-invalid" in {f.code for f in out}
 
 
+def test_out_ac17_applies_is_read_onto_gate_criteria() -> None:  # OUT-AC17
+    data = copy.deepcopy(MINIMAL)
+    cond = {"route": "mode", "in": ["full", "light"]}
+    data["final"][0]["applies"] = [cond]
+    data["intermediate"]["draft"]["criteria"][1]["applies"] = [{"fact": "draft.size", "in": ["big"]}]
+    out = parse_outcome(data)
+    assert isinstance(out, OutcomeSpec)
+    c = out.final[0].applies[0]
+    assert (c.route, c.value, c.fact, c.in_) == ("mode", None, None, ("full", "light"))
+    inter = gate_criteria(out, "draft")
+    assert inter[1].applies[0].fact == "draft.size" and inter[1].applies[0].in_ == ("big",)
+    assert inter[0].applies == ()
+
+
+def test_out_ac17_malformed_applies_is_refused() -> None:  # OUT-AC17
+    for bad in ("full", [{"route": "mode"}], ["x"], [{"route": "mode", "in": "full"}]):
+        out = parse_outcome(broken("final.0.applies", bad))
+        assert isinstance(out, list) and "outcome-criterion-invalid" in {f.code for f in out}
+
+
+def test_out_ac17_condition_naming_an_arm_the_switch_lacks_is_invalid_once() -> None:  # OUT-AC17
+    from .fixtures.workflows import switched
+
+    data = copy.deepcopy(MINIMAL)
+    data["intermediate"] = {"triage": {"statement": "s", "criteria": [
+        {"id": "t1", "text": "T", "verified_by": "judge", "applies": [{"route": "mode", "in": ["nowhere"]}]}]},
+        "deep": {"statement": "d", "criteria": [{"id": "d1", "text": "D", "verified_by": "judge"}]}}
+    data["final"][0]["applies"] = [{"route": "mode", "in": ["full"]}]
+    out = parse_outcome(data)
+    assert isinstance(out, OutcomeSpec)
+    bad = [f for f in check_against(out, switched()) if f.code == "outcome-criterion-invalid"]
+    assert len(bad) == 1 and bad[0].unit == "triage"
+    ok = copy.deepcopy(data)
+    ok["intermediate"]["triage"]["criteria"][0]["applies"][0]["in"] = ["full"]
+    out2 = parse_outcome(ok)
+    assert isinstance(out2, OutcomeSpec)
+    assert [f for f in check_against(out2, switched()) if f.code == "outcome-criterion-invalid"] == []
+
+
+def test_out_ac17_condition_on_a_check_criterion_is_invalid() -> None:  # OUT-AC17 (CON-B21)
+    from .fixtures.workflows import two_step
+
+    data = broken("intermediate.draft.criteria.0.applies", [{"value": "verdict", "in": ["ok"]}])
+    out = parse_outcome(data)
+    assert isinstance(out, OutcomeSpec)
+    assert "outcome-criterion-invalid" in {f.code for f in check_against(out, two_step())}
+
+
 def test_unit_errors_have_their_own_code() -> None:
     extra = parse_outcome(broken("intermediate.ghost", {"criteria": []}))
     assert isinstance(extra, OutcomeSpec)

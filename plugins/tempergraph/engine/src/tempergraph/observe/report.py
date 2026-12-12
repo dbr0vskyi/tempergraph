@@ -291,19 +291,26 @@ def criteria(ts: list[Thread]) -> list[dict[str, Any]]:
     """Pass, fail and UNVERIFIABLE counts per criterion id, and gate escapes (OBS-B15)."""
     counts: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
     escapes: dict[tuple[str, str], int] = defaultdict(int)
+    held: dict[tuple[str, str], int] = defaultdict(int)  # OBS-B21: records that hold a status of the criterion
     for t in ts:
         passed: set[str] = set()
         for j in t.judgements:
+            raw_left = j.get("not_selected")
+            left_out: dict[str, Any] = raw_left if isinstance(raw_left, dict) else {}
             for c in j.get("statuses") or []:
                 cid = str(c.get("id") or c.get("n"))
+                if cid in left_out:  # not selected: in no figure
+                    continue
                 st = str(c.get("status") or "?")
+                held[(t.workflow, cid)] += 1
                 counts[(t.workflow, cid)][st] += 1
                 if st == "MET" and j.get("gate_verdict") == "PROCEED":
                     passed.add(cid)
                 elif st in ("UNMET", "PARTIAL") and cid in passed:
                     escapes[(t.workflow, cid)] += 1
                     passed.discard(cid)
-    return [{"workflow": wf, "criterion": cid, "statuses": dict(st), "escapes": escapes.get((wf, cid), 0)}
+    return [{"workflow": wf, "criterion": cid, "statuses": dict(st), "escapes": escapes.get((wf, cid), 0),
+             "records": held[(wf, cid)], "n_a": st.get("N/A", 0), "share": round(st.get("N/A", 0) / held[(wf, cid)], 4)}
             for (wf, cid), st in sorted(counts.items())]
 
 

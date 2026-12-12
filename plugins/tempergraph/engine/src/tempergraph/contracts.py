@@ -78,6 +78,17 @@ ProducesKind = ArtifactKind | ValueKind
 
 
 @dataclass(frozen=True, kw_only=True)
+class Condition:
+    """CON-B18: one fact a criterion's applying depends on, named by exactly one of `route` (a unit with a route or
+    a switch), `value` (a step's value key) or `fact` (`<unit>.<key>`), and the texts at which it holds (`in_`)."""
+
+    route: str | None = None
+    value: str | None = None
+    fact: str | None = None
+    in_: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class Criterion:
     text: str
     check_method: str = ""
@@ -95,6 +106,7 @@ class Criterion:
     consumer: str | None = None
     check_reads: Literal["field", "prose"] | None = None
     about_package: bool = False
+    applies: tuple[Condition, ...] = ()  # CON-B18: empty means it applies on every run
 
 
 @dataclass(frozen=True, kw_only=True)

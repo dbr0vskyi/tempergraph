@@ -590,6 +590,37 @@
       "line": "A loop report states the settings that differ from default, workspace mode, killed-command facts, input sizes, over-size counts and the cause's rate by workflow version.",
       "group": "Improvement loop",
       "note": "A loop report's `## Environment` holds the settings that differ from their default and the workspace mode, `## Run` the facts of a killed command, and `## Evidence` the characters of each input, the values over their declared size and the rate rows of the cause by workflow version (counts alone under `rate.min_runs`). `not recorded` stands where a record is missing, and a \"seen again\" comment holds the same blocks. Proof: LRC-AC1 to LRC-AC7."
+    },
+    {
+      "id": "E0.12.0-28",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A gate's criterion may declare when it applies, and a judge is shown only the criteria that apply, chosen before it starts and the same on every executor and at a resume.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a criterion that declares no `applies` is selected on every run; only a `mechanical` criterion that the gate's check decides with a `pass` or `n_a` finding is no longer listed for the judge, which is given the finding as evidence"
+      },
+      "proof": [
+        "CSL-AC1",
+        "CSL-AC2",
+        "CSL-AC3",
+        "CSL-AC4",
+        "CSL-AC5",
+        "CSL-AC6",
+        "CSL-AC7",
+        "CSL-AC8",
+        "CON-AC12",
+        "CON-AC13",
+        "OUT-AC17",
+        "OBS-AC8",
+        "NDC-AC3"
+      ],
+      "line": "A criterion may declare conditions on routes, values and facts; a judge is shown only the criteria that apply.",
+      "group": "Checks",
+      "note": "A criterion's `applies` lists conditions read from the recorded route, value or fact text, trimmed and lower-cased; every condition must hold. The selection is made before the judge starts, serves the prompt, the re-ask and the answer, and is recorded with the criteria left out and those that could not be evaluated. A criterion left out is neither passed nor failed, and a `maybe` finding on one goes to a person."
     }
   ],
   "release": {

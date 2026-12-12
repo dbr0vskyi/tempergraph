@@ -32,7 +32,6 @@ ENGINE_BRIEF = (
     "could not confirm for one criterion does not lower another.")
 CHECK_EVIDENCE = ("Check evidence (the engine ran the workflow's deterministic check after the step; it is not "
                   "the step's claim. Take what it lists as given, and do not count it as out of reach):")
-MECHANICAL_SENTENCE = "The deterministic check verified this criterion; take its evidence as given."
 NOT_DECIDED_SENTENCE = "The check could not decide this criterion; judge it yourself and give the reason for your grade."
 OUT_OF_REACH = ("You cannot read {key} with your tools. Report UNVERIFIABLE for criteria that depend on it; "
                 "do not accept the step's word for it.")
@@ -166,9 +165,6 @@ def _criterion_line(i: int, c: Criterion, check: CheckResult | None) -> str:
     if undecided:  # NDC-B4: the check could not decide it, so its evidence is not taken as given
         f = undecided[0]
         line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {NOT_DECIDED_SENTENCE}"
-    elif c.mechanical and found:
-        f = found[0]
-        line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {MECHANICAL_SENTENCE}"
     elif found and found[0].status == "n_a":
         line += f"\n   The check found this not applicable: {found[0].message}"
     return line
@@ -392,9 +388,11 @@ def reread_prompt(first_prompt: str, judgement: Judgement, marked: Sequence[int]
 
 def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | None,
            back_units: Mapping[str, str] | None = None, *, opened: frozenset[str] | None = None,
-           changed: Sequence[str] = (), workspace: Path | None = None) -> Outcome:
+           changed: Sequence[str] = (), workspace: Path | None = None,
+           decided: Sequence[Mapping[str, str]] = ()) -> Outcome:
     """JDG-B13, JDG-B26. ``back_units``: artifact key -> producing unit, for the allowed back targets on this path.
-    The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing."""
+    The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing. ``decided``: the
+    criteria the check decided (CSL-B5), kept in `statuses` with no number and adding no blocker or note."""
     if judgement is None:
         return Outcome(verdict=Verdict.ESCALATE, gap=True, confidence=0.0, confidence_source="engine_placeholder",
                        reason="unparsed")
@@ -402,6 +400,7 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     escalate = False
     out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence,
                   remarks=list(judgement.remarks))
+    out.statuses.extend({"id": d["id"], "status": d["status"]} for d in decided)
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
         if status in ("MET", "N/A"):

@@ -43,6 +43,11 @@ def _status(raw: Any) -> str:
     return "n_a" if s == "N/A" else s
 
 
+def _not_selected(record: Mapping[str, Any] | None) -> set[str]:
+    left = (record or {}).get("not_selected")
+    return {str(k) for k in left} if isinstance(left, Mapping) else set()
+
+
 def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: str | None = None
           ) -> dict[str, Any] | None:
     """The `OutcomeRecord` of a thread so far; None for a workflow with no final criteria. `child` names the
@@ -55,6 +60,7 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
     judged = (values.get("judgements") or {}).get(unit)
     att = (values.get("attempts") or {}).get(unit) or {}
     statuses = {s["id"]: _status(s.get("status")) for s in (judged or {}).get("statuses") or [] if s.get("id")}
+    left_out = _not_selected(judged)  # OUT-B36: a criterion its gate did not select counts as n_a
     check_failed = ((att.get("check") or {}).get("result")) == "FAIL"
     humans = [r for r in _jsonl(log_path) if r.get("kind") == "human" and r.get("unit") == unit
               and r.get("child") == child]
@@ -75,15 +81,16 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
             status = "signed" if word == "proceed" else "declined" if word == "stop" else "not_judged"
             grader = (last or {}).get("caller") if status != "not_judged" else None
         else:
-            status = statuses.get(c.id) or ("UNMET" if check_failed else "not_judged")
+            status = statuses.get(c.id) or ("n_a" if c.id in left_out else "UNMET" if check_failed else "not_judged")
             grader = (c.verifier or {}).get("check") if c.verified_by == "check" else {
                 "executor": (judged or {}).get("judge_executor"), "alias": (judged or {}).get("alias")}
         criteria.append({"id": c.id, "class": c.verified_by or "none", "severity": c.severity, "trust": trust(c, "outcome", held_content.registered_root(spec), accepted),
                          "status": status, "grader": grader})
     intermediate = []
     for name, io in o.intermediate.items():
-        got = {s["id"]: _status(s.get("status")) for s in
-               ((values.get("judgements") or {}).get(name) or {}).get("statuses") or [] if s.get("id")}
+        unit_record = (values.get("judgements") or {}).get(name) or {}
+        got = {s["id"]: _status(s.get("status")) for s in unit_record.get("statuses") or [] if s.get("id")}
+        got.update({cid: "n_a" for cid in _not_selected(unit_record) if cid not in got})
         for c in io.criteria:
             if c.id in got:
                 intermediate.append({"unit": name, "id": c.id, "status": got[c.id]})

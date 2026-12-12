@@ -20,7 +20,6 @@ from tempergraph.contracts import CheckFinding, WorkflowSpec
 from tempergraph.executors.standins import answer, standin
 from tempergraph.run import checks as checkmod
 from tempergraph.run.commands import CommandRun
-from tempergraph.run.judging import MECHANICAL_SENTENCE
 from tempergraph.run.runner import resume
 
 from .fixtures.workflows import crit, named
@@ -210,18 +209,19 @@ def test_ndc_ac3_the_judge_is_given_the_finding_its_reason_and_the_sentence(repo
     assert kinds(ex) == ["step", "judge"]  # exactly one judge session
     prompt = ex.calls[1].request.prompt
     assert "the log was unreadable" in prompt and "build.log" in prompt and "could not decide" in prompt
-    assert MECHANICAL_SENTENCE not in prompt  # the check's evidence is not taken as given
+    assert "take its evidence as given" not in prompt  # the check's evidence is not taken as given
     assert_no_retry_no_back(repo, ex)
 
 
-def test_ndc_ac3_a_passing_mechanical_finding_keeps_its_sentence(repo: Path) -> None:  # NDC-AC3 (NDC-B4)
+def test_ndc_ac3_a_passing_mechanical_criterion_is_not_listed_in_the_prompt(repo: Path) -> None:  # NDC-AC3 (NDC-B4)
     mech = dataclasses.replace(crit("c-m"), mechanical=True)
     out, ex = pause_at_a(repo, judged_fixture(crit("c-a"), mech), {
         "result": "PASS", "findings": [{"status": "pass", "criterion": "c-m", "message": "fine"}]},
         judges=[judge(verdict_block("MET", "MET"))])
     assert out.exit_code is ExitCode.FINISHED, out.message
     prompt = ex.calls[1].request.prompt
-    assert MECHANICAL_SENTENCE in prompt and "could not decide" not in prompt
+    criteria = prompt.split("## Criteria", 1)[1]
+    assert "[c-a]" in criteria and "[c-m]" not in criteria and "could not decide" not in prompt
 
 
 def test_ndc_ac3_a_criterion_the_judge_cannot_verify_pauses_with_unresolved_gap(repo: Path) -> None:  # NDC-AC3 (NDC-B4)

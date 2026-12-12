@@ -147,13 +147,14 @@ WHEN a check FAILs a `mechanical` criterion THE engine SHALL start no judge sess
 
 ### CHK-B2 Mechanical pass is given
 
-WHEN a check passes a `mechanical` criterion THE judge brief SHALL show the criterion with the check's finding and the fixed sentence that the check verified it and its evidence is to be taken as given, the judge grading only what the check does not cover.
+WHEN a check decides a `mechanical` criterion, by a finding that names it with status `pass` or `n_a` and none with status `maybe`, THE engine SHALL give the judge that finding as evidence and not ask the judge to grade the criterion.
 
-- GIVEN a passed mechanical criterion WHEN the judge runs THEN its brief marks the criterion verified by the check
+- GIVEN a passed `mechanical` criterion WHEN the prompt is rendered THEN it is not listed and its finding is given as evidence
+- GIVEN a `mechanical` criterion with a `maybe` finding WHEN the prompt is rendered THEN it is listed for grading
 
 ### CHK-B3 Not applicable
 
-WHEN a check marks a criterion `n_a` with a reason THE judge SHALL be shown the criterion as N/A with that reason, and an N/A from the judge on it SHALL count as reasoned ([JDG](judge-and-verdict.spec.md)).
+WHEN a check marks a criterion that is not `mechanical` `n_a` with a reason THE judge SHALL be shown the criterion as N/A with that reason, and an N/A from the judge on it SHALL count as reasoned ([JDG](judge-and-verdict.spec.md)).
 
 - GIVEN no plan folder and `{criterion: plan-search, status: n_a, message: "no plan folder"}` WHEN the judge grades THEN the criterion shows as N/A with that reason
 
