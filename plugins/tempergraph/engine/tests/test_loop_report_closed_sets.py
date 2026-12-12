@@ -134,6 +134,10 @@ def test_lrf_ac9_every_enum_model_name_and_tool_name_field_of_the_table_is_put_t
                  "comment.cause_detail", "summary.executor", "comment.executor", "summary.model", "comment.model",
                  "comment.class", "comment.verdict", "comment.decision", "comment.operator_reason", "summary.decision",
                  "run.facts"}
+    # the rule line's id and field names are words of a closed table of the engine (`remedy_rules`), and the analysis
+    # comment's class and place are built by `analysis_result.comment`, not by `filing.body`: no record of a loop
+    # report reaches them, and `test_report_canary.py` (LRR-AC1, LAR-AC3) puts each to the test with a canary
+    own_words |= {"remedy.rule_id", "remedy.rule_field", "comment.analysis_remedy_class", "comment.analysis_place"}
     # the fixed words of the requirement, place and pair lines: the engine's own words, closed by FIXED_WORDS
     fixed = {"summary.text_word", "comment.text_word", "summary.path_word", "comment.path_word",
              "summary.digest_word", "comment.digest_word", "evidence.finding_comparison",
