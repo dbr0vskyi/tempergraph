@@ -382,3 +382,80 @@ def test_vcg_ac5_a_command_that_failed_and_was_started_at_the_base_commit_counts
     assert starts == 2 and seconds > 0  # at the gate and at the run's base commit
     rows = json.loads((env.root / ".tempergraph" / "verification" / "tally.json").read_text())["rows"]
     assert sorted(r["at_base"] for r in rows) == [False, True]
+
+
+# -- the regenerations run before the code gate (RGN-B1, RGN-B21) --------------------------------------------------
+
+SEEN_FILE = "gate-seen.jsonl"  # beside the repository: the engine may load this module twice, so no module state
+
+
+def seen_at_the_code_gate(ctx: Any) -> Any:
+    """The code gate's check of these runs: it records what the tree holds when the gate starts, and passes."""
+    from tempergraph.api import CheckResult
+
+    work = Path(ctx.workdir)
+    row = {"subjects": _git(work, "log", "--format=%s").splitlines(), "generated": (work / "gen.txt").is_file()}
+    with (work.parent.parent / SEEN_FILE).open("a", encoding="utf-8") as seen:
+        seen.write(json.dumps(row) + "\n")
+    return CheckResult(result="PASS", evidence="stand-in")
+
+
+def _regenerating_spec() -> Any:
+    import dataclasses
+
+    from tempergraph.contracts import CallableRef
+
+    rr = _sibling("test_regeneration_run")
+    spec = rr._spec()
+    units = dict(spec.units)
+    gate = dataclasses.replace(units["code"].gate, check=CallableRef(module=__name__, qualname="seen_at_the_code_gate",
+                                                                     func=seen_at_the_code_gate))
+    units["code"] = dataclasses.replace(units["code"], gate=gate)
+    return dataclasses.replace(spec, units=units)
+
+
+def _sibling(name: str) -> Any:
+    import sys
+
+    here = str(ROOT / "tests")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    return importlib.import_module(name)
+
+
+@pytest.mark.parametrize("arm", ["single", "phases"])
+def test_rgn_ac1_ac21_a_due_regeneration_runs_and_commits_before_the_code_gate_once_on_each_arm(
+        tmp_path: Path, arm: str) -> None:
+    # RGN-AC1, RGN-AC21, AC 3: the first attempt of the code gate sees the regenerated tree
+    from tempergraph.constants import ExitCode
+    from tempergraph.executors.registry import Registry
+    from tempergraph.run.runner import RunSettings, start
+
+    rr = _sibling("test_regeneration_run")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.invalid"),
+                 ("config", "user.name", "Test")):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    _write(repo, "README.md", "scratch\n")
+    _commit(repo, "init")
+    rr._declare_flaky(repo, rr._flaky("gen", ""))
+    stand = rr.PhasedStand()
+    registry = Registry()
+    registry.register(stand)
+    out = start(_regenerating_spec(), rr.TASK, {"request": "x"}, repo, registry,
+                RunSettings(sleep=lambda s: None, flags={"code_mode.arm": arm}))
+    assert out.exit_code is ExitCode.FINISHED, json.dumps(out.payload, default=str)[:1500]
+    work = rr._work(repo)
+    rows = [json.loads(line) for line in (tmp_path / SEEN_FILE).read_text().splitlines()]
+    assert len(rows) == 1  # the first attempt of the code gate passed: no trip back
+    seen = rows[0]
+    named = f"docs(temperspec): regeneration for {rr.TASK}"
+    assert seen["generated"] and seen["subjects"].count(named) == 1
+    assert seen["subjects"].index(named) < next(i for i, s in enumerate(seen["subjects"]) if s.startswith("feat(temperspec): code"))
+    assert [s for s in rr._subjects(work) if "regeneration for" in s] == [named]
+    assert int((work / ".tempergraph" / "regeneration" / "gen").read_text()) == 1  # one start, the unit started none
+    assert stand.units().count("code") == 1 and ("expand" in stand.units()) is (arm == "phases")
+    entered = [r["unit"] for r in rr.irv._records(repo, "gate")]
+    assert entered.index("code") < entered.index("regeneration") < entered.index("independent_review")
+    assert "gen.txt" in _git(work, "ls-tree", "-r", "--name-only", "HEAD").splitlines()

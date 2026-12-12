@@ -393,6 +393,69 @@ def test_rgf_ac8_a_python_path_the_workspace_lacks_pauses_at_once_and_sends_noth
     assert stand.units().count("code") == 1
 
 
+# -- the pass runs before the code gate and the unit judges it (RGN-B21, RGF-B6 to RGF-B8) -------------------------
+
+
+def _passes_started(repo: Path, marker: str = "gen") -> int:
+    return int((_work(repo) / ".tempergraph" / "regeneration" / marker).read_text())
+
+
+def test_rgf_ac7_a_failed_pass_before_the_gate_is_put_back_the_code_gate_fails_nothing_for_it_and_the_run_goes_back_once(
+        repo: Path) -> None:
+    # RGF-AC7 (RGF-B1, RGF-B6), RGF-AC8 (RGF-B7), AC 3: pass 1 fails after the code step, the gate of the code step
+    # passes on the tree as left, the unit judges the failure and sends the run back; pass 2 runs after the second visit
+    _declare_flaky(repo, _flaky("gen", "1", "tools/three.json"), reports={"three.json": THREE})
+    stand = irv.Stand()
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert stand.units().count("code") == 2 and _gate_units(repo).count("code") == 2
+    assert _gate_units(repo).count("regeneration") == 2
+    assert _passes_started(repo) == 2  # the unit judged pass 1 and started nothing; each pass is one start
+    assert [s for s in _subjects(_work(repo)) if "regeneration for" in s] == [f"docs(temperspec): regeneration for {TASK}"]
+    assert (_work(repo) / "gen.txt").is_file()
+
+
+def test_rgf_ac6_a_second_failing_pass_pauses_with_kind_budget_after_two_starts_and_no_third(repo: Path) -> None:
+    # RGF-AC6 (RGF-B7), RGF-AC8, AC 3
+    bad = _verify_report(("still-wrong", "code", "this one is still wrong", "fix it"))
+    _declare_flaky(repo, _flaky("gen", "1,2", "tools/bad.json"), reports={"bad.json": bad})
+    out = _go(repo, irv.Stand())
+    assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
+    assert _passes_started(repo) == 2 and not (_work(repo) / "gen.txt").exists()  # the workspace is put back
+
+
+def test_rgf_ac8_a_refused_pass_before_the_gate_pauses_after_the_code_gate_ran_on_the_tree_as_left(repo: Path) -> None:
+    # RGF-AC8 (RGF-B8), RGF-B1, AC 3
+    _declare_flaky(repo, {**_entry("make docs && make site"), "name": "env"})
+    stand = irv.Stand()
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "escalation", out.message
+    assert _gate_units(repo)[-2:] == ["code", "regeneration"] and stand.units().count("code") == 1
+
+
+def test_rgf_ac6_a_pass_already_judged_or_none_makes_the_call_run_the_commands_again(tmp_path: Path) -> None:
+    # RGF-AC6 (RGF-B6), AC 3: before the gate the pass is written as not yet judged; the unit's call marks it judged and
+    # starts nothing; a call after that, or with no report, runs the regenerations (a retry at the unit's pause)
+    rg = _load("test_regeneration")
+    repo = rg._repo(tmp_path, rg._declaration(rg._entry("a", "python3 tools/gen.py")))
+    reg = importlib.import_module("tgwf_temperspec.regeneration")
+    reg.regenerate_before_gate(rg._ctx(repo))  # each call is given a context of its own, as the engine gives one
+    report = repo / ".tempergraph" / "regeneration" / "report.json"
+    assert json.loads(report.read_text())["judged"] is False and len(json.loads(report.read_text())["runs"]) == 1
+    subject = rg._git(repo, "log", "-1", "--format=%s").strip()
+    assert subject == f"docs(temperspec): regeneration for {rg.TASK}"  # the commit names the regeneration
+    rg._commit(repo, f"docs(temperspec): review for {rg.TASK}", {"out.txt": "tampered\n"})  # a run commit: the base stays
+    assert "regeneration_report" in reg.regenerate(rg._ctx(repo))
+    assert (repo / "out.txt").read_text() == "tampered\n"  # judged: no command was started
+    assert json.loads(report.read_text())["judged"] is True
+    reg.regenerate(rg._ctx(repo))
+    assert (repo / "out.txt").read_text() != "tampered\n"  # a judged report: the pass runs again
+    report.unlink()
+    rg._commit(repo, f"docs(temperspec): review for {rg.TASK}", {"out.txt": "tampered\n"})
+    reg.regenerate(rg._ctx(repo))
+    assert (repo / "out.txt").read_text() != "tampered\n"  # no report: the pass runs
+
+
 def test_rgn_ac2_a_repository_with_no_declaration_passes_the_unit_with_nothing_run(repo: Path) -> None:
     # AC 1, RGN-AC8 (RGN-B8)
     out = irv._go(repo, irv.Stand())
