@@ -50,17 +50,17 @@ WHEN the list of report fields gives a field its type THE loop SHALL give it one
 
 ### LRF-B3 An id names what the workflow declares or the engine assigns
 
-WHEN the loop builds a report that shows a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, an output of a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
+WHEN the loop builds a report that shows a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, an output, a criterion, a check, a setting or a model alias that the run's workflow declares or the run's settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a sub-workflow's unit also hold one `/`).
 
-- GIVEN a criterion that a gate declares and a check record that names it as failed, and an output that a unit declares WHEN the report is built THEN the criterion's id is written, and the output's name where a judgement names it
+- GIVEN a criterion that a gate declares and a check record that names it as failed, an output that a unit declares and a setting that a flag gave a value WHEN the report is built THEN the criterion's id is written, the output's name where a judgement names it and the setting's key
 - GIVEN an item, a failed id, a blocker, an output that no unit declares or another word of letters and digits that only a record, a request, a step output or a judge's answer holds, and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field of the report, and a finding that holds it as a failed id keeps it ([FFD-B20](friction-filing-decisions.spec.md))
 - GIVEN a unit that the workflow declares with a name of 64 characters and one with a name of 65 WHEN the report is built THEN the first name is written and the second is left out
 
-### LRF-B4 An enum is a word of a closed list of the engine
+### LRF-B4 An enum is a word of a closed list that the engine or the workflow gives
 
-WHEN the loop writes a value of type `enum` THE loop SHALL write it only when it is a word of the closed list that the engine defines for that field, or, for the name of the operating system and the architecture, a word that the machine it runs on reports, in at most 64 characters of letters, digits and `_ . : + -`.
+WHEN the loop writes a value of type `enum` THE loop SHALL write it only when it is a word of the closed list that the engine defines for that field, a choice that the run's workflow declares for a setting, or, for the name of the operating system and the architecture, a word that the machine it runs on reports, in at most 64 characters of letters, digits and `_ . : + -`.
 
-- GIVEN a gate record whose verdict is `RETRY` and a machine whose architecture is `x86_64` WHEN the verdict and the architecture are written THEN both are written
+- GIVEN a gate record whose verdict is `RETRY`, a machine whose architecture is `x86_64` and a setting whose choices `one` and `two` its workflow declares, set to `one`, WHEN each is written THEN all three are written
 - GIVEN a decision whose operator reason is a single word of letters and digits that no closed list of the engine holds WHEN what answered it is written THEN the word is in no report and the reason reads `not recorded` (LRF-B17)
 - GIVEN a record whose `reason` is free text of two words and a canary WHEN the reason is written THEN it is left out
 
@@ -189,11 +189,11 @@ WHEN the loop writes a thread, the machine or a session as an `id` THE loop SHAL
 - GIVEN a session of a unit that is no map unit WHEN the report is built THEN the session is written by its name
 - GIVEN a session of a unit of a map, whose name holds the item that the unit ran on WHEN the report is built THEN the session's name is in no field
 
-### LRF-B22 A tool name is a tool the engine maps or the workflow grants
+### LRF-B22 A tool name is a tool the engine maps, or a tool or a command prefix the workflow gives a unit
 
-WHEN the loop writes a value of type `tool name` THE loop SHALL write it only when it names a tool or a capability that the view catalog of the run's executor maps ([SIL-B4](self-improvement.spec.md)) or that the run's workflow grants to a unit, in at most 64 characters of letters, digits and `_ . : + -`, and write no name that only a call of a model holds.
+WHEN the loop writes a value of type `tool name` THE loop SHALL write it only when it names a tool or a capability that the view catalog of the run's executor maps ([SIL-B4](self-improvement.spec.md)) or that the run's workflow grants to a unit, or a command prefix that the run's workflow declares for a unit, in at most 64 characters of letters, digits and `_ . : + -` (the words of a prefix joined by single spaces), and write no name that only a call of a model holds.
 
-- GIVEN a capability that the view catalog maps and a capability that a unit of the workflow grants WHEN each is written THEN both are written
+- GIVEN a capability that the view catalog maps, a capability that a unit of the workflow grants and a command prefix of two words that a unit declares WHEN each is written THEN all three are written
 - GIVEN a cause `unknown_tool_name` whose tool a session called and no view catalog maps and no unit grants WHEN its title and `## Summary` are written THEN the fixed word of LIT-B3 stands where the name would
 - GIVEN a tool name of 65 characters WHEN it is written THEN it is left out
 
