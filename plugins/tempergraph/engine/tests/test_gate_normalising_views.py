@@ -102,6 +102,7 @@ def _thread(repo: Path, task: str, write: Any) -> dict[str, Any]:
 
 
 def test_nrm_ac10_the_detail_document_counts_repaired_lines_and_refusals_per_kind(repo: Path) -> None:
+    # NRM-AC10
     def write(log: RunLog) -> None:
         _repair(log, "a", "repaired", 3, attempt=1)
         _repair(log, "a", "repaired", 2, attempt=2)
@@ -113,6 +114,7 @@ def test_nrm_ac10_the_detail_document_counts_repaired_lines_and_refusals_per_kin
 
 
 def test_nrm_ac10_a_thread_with_no_repair_record_holds_no_repairs(repo: Path) -> None:
+    # NRM-AC10
     assert "repairs" not in _thread(repo, "T-1", lambda log: None)
     fresh = go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()]), task="T-2")
     assert fresh.exit_code is ExitCode.FINISHED
@@ -127,6 +129,7 @@ def _log_thread(repo: Path, task: str, write: Any) -> None:
 
 
 def test_nrm_ac11_report_shows_the_period_and_each_thread_per_kind(repo: Path) -> None:
+    # NRM-AC11
     def first(log: RunLog) -> None:
         _repair(log, "a", "repaired", 5)
 
@@ -150,6 +153,7 @@ def test_nrm_ac11_report_shows_the_period_and_each_thread_per_kind(repo: Path) -
 
 
 def test_nrm_ac11_a_period_with_no_repair_record_shows_no_repair_figure(repo: Path) -> None:
+    # NRM-AC11
     _log_thread(repo, "T-1", lambda log: None)
     assert "repairs" not in rep.report(state_root_path(repo), None)
     code, text, _ = cli(repo, None, "report", "all")
