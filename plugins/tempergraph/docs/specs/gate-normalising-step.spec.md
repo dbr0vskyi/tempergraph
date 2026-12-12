@@ -60,10 +60,11 @@ WHEN a second pass of the artifact's kinds over the repaired text, run as NRM-B2
 
 ### NRM-B5 A repair that fails is refused
 
-WHEN a kind's `repair` raises, or returns anything but text, THE engine SHALL leave the artifact as the earlier kinds left it and record a refusal with the reason `failed`, and for a raise the type of the exception and never its message.
+WHEN a kind's `repair` raises, returns anything but text, or its change cannot be written to the file, THE engine SHALL leave the artifact as the earlier kinds left it and record a refusal with the reason `failed`, and for a raise the type of the exception and never its message.
 
 - GIVEN a `repair` that raises an error whose message holds a planted word WHEN the step runs THEN the file is as it was, the record names the error's type and no field of it holds the word
 - GIVEN a `repair` that returns no text WHEN the step runs THEN the file is as it was and the reason is `failed`
+- GIVEN a repair whose write to the file fails WHEN the step runs THEN the file is as it was, no temporary file is left and the reason is `failed` with the error type `OSError`
 
 ### NRM-B6 No repair when the meaning of the text cannot be read
 

@@ -329,6 +329,24 @@ def test_nrm_ac5_a_repair_returning_no_text_is_failed(tmp_path: Path) -> None:
     assert (o.outcome, o.reason, o.place, o.count) == ("refused", "failed", None, 0)
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="a read-only folder does not stop the superuser")
+def test_nrm_ac5_a_write_that_fails_leaves_the_file_and_is_recorded_as_failed(tmp_path: Path) -> None:
+    # NRM-AC5: a change is never left unrecorded; the file is as it was
+    folder = tmp_path / "ro"
+    folder.mkdir()
+    p = _file(folder, "a  \n")
+    folder.chmod(0o500)
+    try:
+        got = repairs.run_step([_k("trim", strip_ends, lines_of)], {"doc": str(p)}, tmp_path, 60, None)
+    finally:
+        folder.chmod(0o700)
+    assert p.read_text() == "a  \n"
+    assert not [f for f in folder.iterdir() if f.name.startswith(".repair-")]
+    [o] = got.artifacts["doc"].outcomes
+    assert (o.outcome, o.reason, o.error) == ("refused", "failed", "OSError")
+    assert got.artifacts["doc"].text is None
+
+
 def test_nrm_ac5_an_extract_that_raises_gives_no_record_and_no_message(tmp_path: Path) -> None:
     # NRM-AC5
     p = _file(tmp_path, "a  \n")

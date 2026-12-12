@@ -168,7 +168,12 @@ def apply_kinds(doc: dict[str, Any]) -> dict[str, Any]:
             text = original
         repaired = text if text != original else None
         if repaired is not None and doc.get("write", True):
-            _write(path, repaired)
+            try:
+                _write(path, repaired)
+            except OSError:  # the file is as it was (the write is a rename); the refusal is recorded, no change is unrecorded
+                outcomes = [KindOutcome(o.kind, "refused", "failed", "OSError", o.place, o.count)
+                            if o.outcome == "repaired" else o for o in outcomes]
+                repaired = None
         result[key] = {"text": repaired, "outcomes": [o.to_json() for o in outcomes]}
     return {"artifacts": result}
 
