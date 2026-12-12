@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/q4",
+  "message": "temperspec/q4 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "read_gap",
+    "item": "U10",
+    "reason": "unread_place",
+    "artifacts": [
+      "gap_finding",
+      "gap_finding[G1]",
+      "gap_finding[G2]",
+      "gap_finding[G3]",
+      "gap_finding[G4]",
+      "gap_finding[G5]",
+      "gap_finding[G6]",
+      "gap_finding[G7]",
+      "gap_finding[U10]",
+      "gap_finding[U1]",
+      "gap_finding[U2]",
+      "gap_finding[U3]",
+      "gap_finding[U4]",
+      "gap_finding[U5]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rdg-answers",
+        "text": "The findings of a gap's reading answer the gap, or state what was searched",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rdg-cited",
+        "text": "The findings name each file they rest on with its line ranges or ids",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rdg-answers",
+        "place": "gap_finding[U10]: the search and resume clauses (point 3)",
+        "problem": "PARTIAL: Claims checked and correct: judge-and-verdict.spec.md:139 (JDG-B18) \"on the executor, model, effort and views of the attempt's first judge session ... then grade every criterion of the gate\"; :175 (JDG-B23) \"a criterion's number when it has no id\"; judging.py:130-136 `judged()` drops person/none; nodes.py:2227 `g = judged(g)`. My grep for not_selected|selected_criteria in plugins/tempergraph: 0 matches. But the finding's own search term `selection` had 23 file hits that were never opened, and it never traced how a resume reaches the judge node, though U10 asks about resume.",
+        "fix": "Open the files that matched 'selection' (or narrow the search) and trace a resume to the judge node in run/nodes.py near lines 1654, 1836 and 1947, then restate the Not answered.",
+        "unread": true
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q4",
+    "resume": "tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "slot": "read_gap.U10",
+    "question": "no retry was started: the judge did not open the places its grades rest on",
+    "not_opened": [
+      {
+        "criterion": "ts-rdg-answers",
+        "files": []
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 51 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/q4 --detail --unit read_gap",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/q4",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.0+5ade15a088d6",
+    "registered_version": "0.9.0+5ade15a088d6",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "read_gap",
+    "item": "U10",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "unread_place",
+      "decisions": [
+        "proceed",
+        "retry",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-rdg-answers] gap_finding[U10]: the search and resume clauses (point 3): PARTIAL: Claims checked and correct: judge-and-verdict.spec.md:139 (JDG-B18) \"on the executor, model, effort and views of t\u2026"
+      ],
+      "question": "no retry was started: the judge did not open the places its grades rest on",
+      "not_opened": [
+        {
+          "criterion": "ts-rdg-answers",
+          "files": []
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 1,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": null,
+        "output": null
+      },
+      "judge": {
+        "met": 1,
+        "total": 2,
+        "not_applicable": 0,
+        "unmet": [
+          {
+            "id": "ts-rdg-answers",
+            "status": "PARTIAL"
+          }
+        ],
+        "gap_statement": "U10's cited spec and code claims are accurate and cited; PARTIAL because the 23 'selection' hits were unopened and the resume path was not traced. I did not check nodes.py near 1654, 1836 and 1947."
+      },
+      "gate": {
+        "verdict": "ESCALATE",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 5.387765,
+      "estimated": 3.914476,
+      "incomplete": false,
+      "sessions": 36
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 4.986528,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.401237,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.0",
+      "segment": 0,
+      "last_seq": 187
+    },
+    "events": [
+      "184 2026-12-12T13:44:55.470Z gate read_gap[U7]: PROCEED -> read_gap",
+      "183 2026-12-12T13:44:55.470Z paused at read_gap[U10] (escalation): tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment\u2026",
+      "182 2026-12-12T13:44:55.469Z gate read_gap[U10]: ESCALATE -> human",
+      "181 2026-12-12T13:44:55.467Z gate read_gap[U6]: PROCEED -> read_gap",
+      "168 2026-12-12T13:44:29.131Z check read_gap[U6]#1: PASS",
+      "167 2026-12-12T13:44:29.106Z check read_gap[U7]#1: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/q4 --since 166",
+    "resume": [
+      "tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "left_out": {}
+  }
+}
+temperspec/q4: temperspec/q4 is waiting for a person
+  tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/q4 (temperspec)
+state: paused
+version: 0.9.0+5ade15a088d6 registered: 0.9.0+5ade15a088d6
+exit: 3 reason: escalation
+stopped at: read_gap item U10
+pause: escalation, reason unread_place
+decisions: proceed, retry, stop
+question: no retry was started: the judge did not open the places its grades rest on
+blockers:
+  1. [ts-rdg-answers] gap_finding[U10]: the search and resume clauses (point 3): PARTIAL: Claims checked and correct: judge-and-verdict.spec.md:139 (JDG-B18) "on the executor, model, effort and views of t…
+not opened, ts-rdg-answers: no file cited
+attempt: 1
+check: PASS, environmental False
+judged: 1 of 2 met, 0 not applicable
+unmet criteria:
+  ts-rdg-answers PARTIAL
+gap statement: U10's cited spec and code claims are accurate and cited; PARTIAL because the 23 'selection' hits were unopened and the resume path was not traced. I did not check nodes.py near 1654, 1836 and 1947.
+gate: ESCALATE -> human
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+units by cost:
+  read_gap: 4.986528 (complete)
+  triage: 0.401237 (complete)
+cost: reported 5.387765, estimated 3.914476, incomplete False, sessions 36
+run: engine 0.12.0, segment 0, last seq 187
+last records:
+  184 2026-12-12T13:44:55.470Z gate read_gap[U7]: PROCEED -> read_gap
+  183 2026-12-12T13:44:55.470Z paused at read_gap[U10] (escalation): tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment…
+  182 2026-12-12T13:44:55.469Z gate read_gap[U10]: ESCALATE -> human
+  181 2026-12-12T13:44:55.467Z gate read_gap[U6]: PROCEED -> read_gap
+  168 2026-12-12T13:44:29.131Z check read_gap[U6]#1: PASS
+  167 2026-12-12T13:44:29.106Z check read_gap[U7]#1: PASS
+read on with: tempergraph events temperspec/q4 --since 166
+resume:
+  tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q4 --detail --unit read_gap
+        tempergraph attention
