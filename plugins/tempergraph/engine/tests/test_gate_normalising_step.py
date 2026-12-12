@@ -4,19 +4,23 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tempergraph.api import Gate, Judge, Normalise, Routing, Script, Step, Workflow
-from tempergraph.contracts import GateSpec, NormaliseKind, WorkflowSpec
+from tempergraph.api import CheckResult, Gate, Judge, Normalise, Routing, Script, Step, Workflow
+from tempergraph.constants import ExitCode
+from tempergraph.contracts import CheckFinding, GateSpec, NormaliseKind, SessionResult, WorkflowSpec
 from tempergraph.executors.capabilities import CLAUDE
+from tempergraph.executors.standins import answer, standin
 from tempergraph.model.validate import errors, validate
 from tempergraph.package.inventory import canonical
 from tempergraph.run import check_worker, repairs
 
 from .fixtures.workflows import crit, draft_check, named
+from .test_run import go, judge, records
 
 CAPS = {"claude": CLAUDE}
 
@@ -307,3 +311,123 @@ def test_nrm_ac13_a_step_that_never_returns_is_ended_at_the_limit_plus_grace(
     assert time.monotonic() - t0 < 30
     assert p.read_text() == text
     assert got.artifacts == {}
+
+
+# ---- the step in the run (NRM-AC1, NRM-AC2, NRM-AC6, NRM-AC7, NRM-AC8, NRM-AC13) ----
+
+DRAFTED = answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s-draft")
+
+
+def notes_check(ctx: Any) -> CheckResult:
+    """Reads the file as it stands when the check runs (the check runs in a worker process, so the text it saw
+    goes out as its evidence); fails on the word BAD, which no kind repairs."""
+    text = (Path(ctx.workdir) / "notes.md").read_text()
+    seen = "seen " + json.dumps(text)
+    if "BAD" in text:
+        return CheckResult(result="FAIL", evidence=seen, findings=[
+            CheckFinding(status="fail", criterion="c-file", place="notes.md", fix="remove it", message="has BAD")])
+    return CheckResult(result="PASS", evidence=seen, findings=[CheckFinding(status="pass", criterion="c-file")])
+
+
+def seen(repo: Path, task: str) -> list[str]:
+    """The text of notes.md as each run of the check read it."""
+    return [json.loads(r["evidence"].split("\n")[0][len("seen "):])
+            for r in records(repo, task) if r["kind"] == "check" and str(r.get("evidence", "")).startswith("seen ")]
+
+
+def run_spec(kinds: list[NormaliseKind], *, retry_budget: int = 2, limit: int | None = None) -> WorkflowSpec:
+    over: dict[str, Any] = {} if limit is None else {"check_timeout_s": limit}
+    gate = Gate(check=notes_check, criteria=[crit("c-file")], normalise=kinds, retry_budget=retry_budget,
+                judge=Judge(stance="Verify.", brief="Read notes.md"), **over)
+    step = Step(prompt="Write the notes for {request} into notes.md", tools=["read", "write"],
+                produces={"notes": "file"}, gate=gate)
+    return named(Workflow(order=["draft"], units={"draft": step}, issue_repository="acme/x",
+                          routing=Routing(description="Draft notes")))
+
+
+def writing(*texts: str) -> Callable[[Any], SessionResult]:
+    """A step session that writes the next text into notes.md (the last one again when they run out)."""
+    n = {"i": 0}
+
+    def reply(req: Any) -> SessionResult:
+        (Path(req.workdir) / "notes.md").write_text(texts[min(n["i"], len(texts) - 1)])
+        (Path(req.workdir) / f"extra{n['i']}.txt").write_text("x\n")  # the attempt `changed` files (BUD-B16)
+        n["i"] += 1
+        return DRAFTED
+    return reply
+
+
+def repair_records(repo: Path, task: str) -> list[dict[str, Any]]:
+    return [r for r in records(repo, task) if r["kind"] == "repair"]
+
+
+def test_nrm_ac1_ac2_ac7_ac8_a_repaired_form_is_checked_repaired_with_one_session(repo: Path) -> None:
+    ex = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
+    out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-1")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert seen(repo, "N-1") == ["a\nb\n"]  # the check read the repaired file
+    assert [c.kind for c in ex.calls if c.kind == "step"] == ["step"]  # no retry, no second step session
+    [rec] = repair_records(repo, "N-1")
+    assert (rec["unit"], rec["artifact"]) == ("draft", "notes")
+    fields = {k: rec.get(k) for k in ("outcome", "reason", "error", "place", "count")}
+    assert fields == {"outcome": "repaired", "reason": None, "error": None, "place": 1, "count": 1}
+    assert "a  " not in json.dumps(rec)  # no text of the artifact
+
+
+def test_nrm_ac1_a_gate_with_no_kind_runs_no_step_and_writes_no_record(repo: Path) -> None:
+    ex = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
+    out = go(repo, ex, run_spec([]), task="N-2")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert seen(repo, "N-2") == ["a  \nb\n"] and repair_records(repo, "N-2") == []
+
+
+def test_nrm_ac2_the_judge_reads_the_repaired_file(repo: Path) -> None:
+    read: list[str] = []
+
+    def judging(req: Any) -> SessionResult:
+        read.append((Path(req.workdir) / "notes.md").read_text())
+        return judge()
+    ex = standin("claude", steps=[writing("a  \nb\n")], judges=[judging])
+    out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-3")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert read == ["a\nb\n"]
+
+
+def test_nrm_ac8_a_defect_no_kind_repairs_is_retried_alone(repo: Path) -> None:
+    ex = standin("claude", steps=[writing("a  \nBAD\n", "a\nb\n"), writing("a\nb\n")], judges=[judge()])
+    out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-4")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert seen(repo, "N-4") == ["a\nBAD\n", "a\nb\n"]
+    assert [c.kind for c in ex.calls if c.kind == "step"] == ["step", "step"]
+    retry_prompt = ex.calls[1].request.prompt
+    assert "has BAD" in retry_prompt and "repair trim" not in retry_prompt
+
+
+def test_nrm_ac6_ac7_a_refusal_fails_a_passing_check_and_repeats_as_check_repeat(repo: Path) -> None:
+    w = writing("a  \nb\nc\n", "a  \nb\nd\n")
+    ex = standin("claude", steps=[w, w, w])
+    out = go(repo, ex, run_spec([_k("drop", strip_and_drop, lines_of, "notes")]), task="N-5")
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "check_repeat"
+    assert [c.kind for c in ex.calls] == ["step", "step"]
+    assert [f["message"] for f in out.payload["repeated"]] == ["repair drop refused: meaning"]
+    refused = repair_records(repo, "N-5")
+    assert [(r["artifact"], r["outcome"], r["reason"]) for r in refused] == [("notes", "refused", "meaning")] * 2
+
+
+def test_nrm_ac6_a_refusal_comes_after_the_checks_own_failing_findings(repo: Path) -> None:
+    w = writing("a  \nBAD\n", "a  \nBAD\nx\n")
+    ex = standin("claude", steps=[w, w, w])
+    out = go(repo, ex, run_spec([_k("drop", strip_and_drop, lines_of, "notes")]), task="N-6")
+    assert out.payload["reason"] == "check_repeat"
+    assert [f["message"] for f in out.payload["repeated"]] == ["has BAD", "repair drop refused: meaning"]
+
+
+def test_nrm_ac13_a_step_that_never_returns_pauses_environmental_with_no_retry(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(check_worker, "WORKER_GRACE_S", 1)
+    ex = standin("claude", steps=[writing("a  \n"), DRAFTED])
+    out = go(repo, ex, run_spec([_k("hang", hang, lines_of, "notes")], limit=1), task="N-7")
+    assert out.exit_code is ExitCode.PAUSED
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "environmental"
+    assert [c.kind for c in ex.calls] == ["step"]
+    assert seen(repo, "N-7") == []  # the check never ran
