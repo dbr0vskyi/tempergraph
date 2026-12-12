@@ -50,6 +50,20 @@ def test_val_ac10_attempt_start_holds_the_characters_of_each_value_a_prompt_name
     ]
 
 
+def test_val_ac10_a_reask_session_whose_prompt_names_no_value_holds_an_empty_input_chars(repo: Path) -> None:
+    """VAL-AC10 (VAL-B14), AC 3: a judge answer with no block is re-asked; the re-ask prompt names no value, so its
+    record holds `{}` while the judge's own holds the values; `agent_run` does not carry `input_chars`."""
+    ex = standin("claude", steps=[_say(a=SECRET, b="b" * 40), _say(c="y" * 100)],
+                 judges=[judge("no block"), judge(MET), judge(MET)])
+    assert go(repo, ex, _wf(), task="IC-3").exit_code is ExitCode.FINISHED
+    starts = _starts(repo, "IC-3")
+    reask = [r for r in starts if r["session_kind"] == "judge_reask"]
+    judged = [r for r in starts if r["session_kind"] == "judge"]
+    assert reask and all(r["input_chars"] == {} for r in reask)
+    assert judged[0]["input_chars"] == {"a": 120, "b": 40}
+    assert all("input_chars" not in r for r in records(repo, "IC-3") if r["kind"] == "agent_run")
+
+
 def test_val_ac10_no_record_holds_the_text_of_a_value(repo: Path) -> None:
     """VAL-AC10 (VAL-B14), AC 3: a planted string in a value is in no field of an `attempt_start`."""
     ex = standin("claude", steps=[_say(a=SECRET, b="b" * 40), _say(c="y" * 100)], judges=[judge(MET), judge(MET)])

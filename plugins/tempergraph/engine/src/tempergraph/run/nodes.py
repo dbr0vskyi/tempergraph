@@ -520,7 +520,7 @@ class EngineNodes:
                                    **({"lessons_digest": lessons_digest} if lessons_digest else {}),
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),
-                                   **dict(extra or {}))
+                                   **{k: v for k, v in (extra or {}).items() if k != "input_chars"})  # EVT-B16 only
                 if hold is not None:
                     spent = CostTotals()
                     spent.add(res.usage)
@@ -2266,8 +2266,10 @@ class EngineNodes:
         value_keys = _value_keys(state)
         input_chars = {k: len(v) for k, v in {**refs, **subject}.items() if k in value_keys}  # VAL-B14
 
-        def session(r: SessionRequest, **kw: Any) -> tuple[SessionResult, list[SessionResult]]:
-            kw["extra"] = {**(kw.get("extra") or {}), "input_chars": input_chars}
+        def session(r: SessionRequest, chars: Mapping[str, int] = input_chars,
+                    **kw: Any) -> tuple[SessionResult, list[SessionResult]]:
+            # VAL-B14: the characters of the values the session's own prompt names; a re-ask prompt names none
+            kw["extra"] = {**(kw.get("extra") or {}), "input_chars": dict(chars)}
             try:
                 return self._session(ex, r, views, hold=hold, **kw)
             except Drain as d:  # OBS-B20: the sessions of this attempt that ran before the stop are still spent
@@ -2294,7 +2296,7 @@ class EngineNodes:
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
                                       options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
-                res2, r2 = session(rreq)
+                res2, r2 = session(rreq, {})
                 all_results += r2
                 if not res2.ok and res2.usage_limit:
                     return self._judge_limited(out, res2, state, all_results)
@@ -2346,7 +2348,7 @@ class EngineNodes:
                                            plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
-                    res4, r4 = session(r3req)
+                    res4, r4 = session(r3req, {})
                     all_results += r4
                     if not res4.ok and res4.usage_limit:
                         return self._judge_limited(out, res4, state, all_results)

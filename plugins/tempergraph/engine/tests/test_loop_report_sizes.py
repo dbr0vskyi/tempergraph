@@ -68,6 +68,16 @@ def test_lrc_ac4_each_key_of_the_latest_attempts_step_and_judge_sessions_is_writ
         assert _line(body, "input characters") == "- `draft` input characters: step `a` 120, `b` 40; judge `a` 120"
 
 
+def test_lrc_ac4_a_judge_reask_and_reread_do_not_replace_the_steps_or_the_judges_sizes(
+        tmp_path: Path) -> None:  # LRC-AC4, AC 3
+    """A re-ask session names no value and writes `{}`; it is neither the unit's step row nor its judge row. A re-read
+    holds the judge's values again."""
+    records = _records(_start("step", {"a": 120, "b": 40}), _start("judge", {"a": 120}),
+                       _start("judge_reread", {"a": 120}), _start("judge_reask", {}))
+    for body in _both(tmp_path, _cand_of(records)):
+        assert _line(body, "input characters") == "- `draft` input characters: step `a` 120, `b` 40; judge `a` 120"
+
+
 def test_lrc_ac4_at_most_20_keys_of_a_session_are_written(tmp_path: Path) -> None:  # LRC-AC4
     keys = [f"k{n:02d}" for n in range(25)]
     records = _records(_start("step", {k: n + 1 for n, k in enumerate(keys)}))

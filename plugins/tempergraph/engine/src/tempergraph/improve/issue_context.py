@@ -973,7 +973,10 @@ def sizes(seg: Sequence[Mapping[str, Any]], units: Sequence[str], names: frozens
                   and r.get("item") == starts[-1].get("item")] if starts else []
         sessions: list[dict[str, Any]] = []
         for role in ("step", "judge"):
-            mine = [r for r in latest if (r.get("session_kind") == "judge") == (role == "judge")]
+            # the sessions whose prompts hold the values: a step or its retry, a judge or its re-read; a re-ask
+            # session (`judge_reask`) names none and is not a row of the unit
+            kinds = ("judge", "judge_reread") if role == "judge" else ("step", "retry", None)
+            mine = [r for r in latest if r.get("session_kind") in kinds]
             if mine:
                 sessions.append({"session": role, "keys": _input_keys(mine[-1].get("input_chars"), names)})
         known = any(s["keys"] is not None for s in sessions)
