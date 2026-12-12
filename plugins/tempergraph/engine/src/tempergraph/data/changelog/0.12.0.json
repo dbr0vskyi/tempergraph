@@ -615,7 +615,7 @@
         "CFF-AC1",
         "LRC-AC8"
       ],
-      "line": "A loop issue's remedy line comes from a named rule over recorded facts or says it is not determined; a recorded cause analysis is written once to the open issue.",
+      "line": "A loop issue's remedy line comes from a named rule or reads not determined; a recorded cause analysis is written once to the issue.",
       "group": "Improvement loop",
       "note": "The `## Suggested remedy` section of a loop issue holds one line: the id of the first rule of a closed table whose condition the report's facts meet, its fixed words and the fields it reads, or `not determined from the recorded facts`; it no longer rests on the cause code alone. A check that fails two or more criteria gives one finding for each id. An issue's `## Run` names the cause keys of the other causes of the same pause. The typed result of a newest `recorded` cause analysis (remedy class, place word, confidence and the class, place and share of each sub-cause, never its sentences) is one comment on the cause's open issue, once for each analysis. Proof: LRR-AC1 to LRR-AC4, LAR-AC1 to LAR-AC4, CFF-AC1, LRC-AC8."
     }
