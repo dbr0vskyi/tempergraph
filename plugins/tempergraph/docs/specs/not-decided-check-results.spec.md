@@ -9,7 +9,7 @@ A check can say that it did not decide, about one requirement it checked or abou
 - `budgets-and-failures.spec.md`: causes that escalate at once (BUD-B11)
 - `check-contract-and-command-runs.spec.md`: what a check returns (CHK-B14); a command run that did not start or finish (CHK-B12)
 - `gate-and-human.spec.md`: what pauses as an escalation (HUM-B7); the failing findings an environmental pause lists (HUM-B21)
-- `judge-and-verdict.spec.md`: the criteria a judge grades and the sentence of a mechanical one (JDG-B12)
+- `judge-and-verdict.spec.md`: the criteria a judge grades (JDG-B12)
 - `map-unit.spec.md`: the joined check of a map (MAP-B12, MAP-B13)
 - `run-events.spec.md`: the `check` record (EVT-B12)
 - `security.spec.md`: scrubbing (SEC-B8)
@@ -49,10 +49,10 @@ WHEN the environmental route applies THE gate SHALL pause with kind `escalation`
 
 ### NDC-B4 The judge route puts the finding to the judge with its reason
 
-WHEN the judge route applies THE engine SHALL show the judge, under the criterion of each not-decided finding, the finding with its place and reason and a fixed sentence that the check could not decide the criterion, and no sentence that the check's evidence for it is given ([JDG-B12](judge-and-verdict.spec.md)).
+WHEN the judge route applies THE engine SHALL show the judge, under the criterion of each not-decided finding, the finding with its place and reason and a fixed sentence that the check could not decide the criterion ([JDG-B12](judge-and-verdict.spec.md)).
 
-- GIVEN a mechanical criterion with a `maybe` finding whose reason is "the suite was not run" WHEN the judge prompt is rendered THEN under the criterion it shows that reason and the sentence that the check could not decide it, and not the sentence that the check's evidence is given
-- GIVEN a mechanical criterion whose finding passed WHEN the same prompt is rendered THEN the criterion carries the sentence that the check's evidence is given
+- GIVEN a mechanical criterion with a `maybe` finding whose reason is "the suite was not run" WHEN the judge prompt is rendered THEN under the criterion it shows that reason and the sentence that the check could not decide it
+- GIVEN a mechanical criterion whose finding passed WHEN the same prompt is rendered THEN the criterion is not listed for the judge to grade ([CHK-B2](check-contract-and-command-runs.spec.md))
 - GIVEN a not-decided finding of a criterion that is not mechanical WHEN the judge prompt is rendered THEN under the criterion it shows the finding, its reason and the sentence that the check could not decide it
 
 ### NDC-B5 The person route
@@ -88,6 +88,6 @@ WHEN the joined check of a concurrent map ([MAP-B12](map-unit.spec.md)) returns 
 
 - NDC-AC1 (NDC-B1, NDC-B7): A fixture check that returns a `maybe` finding with a message, one that returns `MAYBE` with a `reason` and no finding, one that returns `MAYBE` with neither and one that returns `PASS` leave `check` records whose `not_decided` holds the first two reasons and `no reason given`, and the `PASS` record has no `not_decided`
 - NDC-AC2 (NDC-B2, NDC-B3): A fixture whose check returns `MAYBE` with a command run that did not start, one with a command run that did not finish and one marked environmental each pause with kind `escalation` and reason `environmental`, start no judge session and leave the retry budget unchanged
-- NDC-AC3 (NDC-B2, NDC-B4): A fixture whose check returns `MAYBE` with a `maybe` finding of a criterion that its judge grades starts one judge session whose prompt holds the finding, its reason and the sentence that the check could not decide the criterion, and for a mechanical criterion not the sentence that the check's evidence is given, and one whose judge grades that criterion UNVERIFIABLE pauses with reason `unresolved_gap`
+- NDC-AC3 (NDC-B2, NDC-B4): A fixture whose check returns `MAYBE` with a `maybe` finding of a criterion that its judge grades starts one judge session whose prompt holds the finding, its reason and the sentence that the check could not decide the criterion, and one whose judge grades that criterion UNVERIFIABLE pauses with reason `unresolved_gap`
 - NDC-AC4 (NDC-B2, NDC-B5, NDC-B6): A fixture whose gate has no judge, and one whose `maybe` finding names no criterion, each pause with kind `escalation` and reason `not_decided`, start no judge session, spend no retry, send nothing back and list in `blockers` each `maybe` finding with its reason as `problem`
 - NDC-AC5 (NDC-B8): A map fixture whose joined check returns `MAYBE` pauses at the map with reason `not_decided`, spends no retry and starts no item and no model session

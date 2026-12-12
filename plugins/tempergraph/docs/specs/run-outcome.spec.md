@@ -11,7 +11,8 @@ Every workflow states what a good outcome of one run is, and everything that gra
 - `check-contract-and-command-runs.spec.md`: check failures (CHK-B15)
 - `check-time-limit.spec.md`: the outcome gate's check limit (CLIM-B4)
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10)
-- `contracts.spec.md`: workflow fields (CON-B4); optional criterion fields (CON-B16)
+- `contracts.spec.md`: workflow fields (CON-B4); optional criterion fields (CON-B16); a criterion's conditions (CON-B18 to CON-B21)
+- `criterion-selection.spec.md`: a criterion a gate did not select (CSL-B7)
 - `eval-suites.spec.md`: check cases (EVS-B9); judge-graded rates carry the judge's error (EVS-B15)
 - `feedback-and-judge-reliability.spec.md`: feedback labels and judge reliability
 - `gate-and-human.spec.md`: gate and human nodes
@@ -173,16 +174,30 @@ WHEN `outcome show` and `outcome candidates` count the escapes of a workflow THE
 
 ### OUT-B33 Optional criterion fields in the outcome file
 
-WHEN a criterion of `outcome.json` declares `consumer`, `check_reads` or `about_package` THE engine SHALL read each onto the criterion of the gate that carries it, as [CON-B16](contracts.spec.md) reads them.
+WHEN a criterion of `outcome.json` declares `consumer`, `check_reads`, `about_package` or `applies` THE engine SHALL read each onto the criterion of the gate that carries it, as [CON-B16, CON-B18](contracts.spec.md) read them.
 
 - GIVEN an intermediate criterion that declares `consumer` and `about_package: true` WHEN its unit's gate is built THEN the gate's criterion holds both
 - GIVEN a final criterion that declares `check_reads: prose` WHEN the outcome gate is built THEN the gate's criterion holds `check_reads` as `prose`
+- GIVEN a final criterion that declares `applies` with one condition WHEN the outcome gate is built THEN the gate's criterion holds that condition
 
 ### OUT-B34 An unknown check source is an invalid criterion
 
 WHEN a criterion of `outcome.json` declares `check_reads` as a word other than `field` or `prose` THE engine SHALL report `outcome-criterion-invalid` for it, as OUT-B22 does for an unknown `verified_by`.
 
 - GIVEN a criterion with `check_reads: robot` WHEN the package validates THEN it reports `outcome-criterion-invalid`
+
+### OUT-B35 An unusable condition is an invalid criterion
+
+WHEN a criterion of `outcome.json` declares an `applies` that [CON-B19, CON-B20 or CON-B21](contracts.spec.md) refuse THE engine SHALL report `outcome-criterion-invalid` for it, as OUT-B22 does for an unknown `verified_by`.
+
+- GIVEN a final criterion whose condition lists an arm that its switch does not declare WHEN the package validates THEN it reports `outcome-criterion-invalid`
+
+### OUT-B36 A criterion that was not selected is not applicable
+
+WHEN the outcome record counts a criterion, final or intermediate, that the gate holding it did not select ([CSL-B7](criterion-selection.spec.md)) THE engine SHALL give it the status `n_a`, so that it neither fails the verdict nor leaves it `met_with_open`.
+
+- GIVEN a final judged criterion that applies only when switch `a` took `x`, a run whose `a` took `y` and every other final criterion MET WHEN the outcome record is written THEN the criterion is `n_a` and the verdict is `met`
+- GIVEN an intermediate criterion that its unit's gate did not select WHEN the record is written THEN its entry in `intermediate[]` has the status `n_a`
 
 ## Acceptance criteria
 
@@ -194,6 +209,7 @@ WHEN a criterion of `outcome.json` declares `check_reads` as a word other than `
 - OUT-AC6 (OUT-B17): The outcome lens of self-improvement reads the outcome record and starts no judge of its own when the record has a judged verdict
 - OUT-AC10 (OUT-B26): A fixture workflow with a `met` run that was rerun, a `met_with_open` run that was rerun, a `met` run whose `later[]` holds an entry with a review in state `changes_requested`, a `met` run whose `later[]` holds an entry with a follow-up commit that changed a file it wrote, a `met_with_open` run whose `later[]` holds an entry with a review in state `changes_requested`, and a `met` run with none of these shows exactly the first four as escapes in `outcome show` and `outcome candidates`
 - OUT-AC16 (OUT-B33, OUT-B34): An `outcome.json` whose intermediate and final criteria declare `consumer`, `check_reads` and `about_package` gives the gates criteria that hold the three, and one whose `check_reads` is another word than `field` or `prose` is `outcome-criterion-invalid`
+- OUT-AC17 (OUT-B33, OUT-B35, OUT-B36): An `outcome.json` whose criteria declare `applies` gives the gates criteria that hold the conditions, one whose condition lists an arm its switch lacks is `outcome-criterion-invalid`, and the outcome record of a fixture run whose gates did not select a final and an intermediate criterion gives each `n_a` and the verdict `met`
 
 ## Open questions
 

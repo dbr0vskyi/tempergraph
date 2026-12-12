@@ -13,6 +13,7 @@ The workflow declaration every workflow package writes and the engine reads ([AD
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10); step-node forms (CMP-B16)
 - `contest-unit.spec.md`: contest unit
 - `council-unit.spec.md`: council unit
+- `criterion-selection.spec.md`: when a criterion applies and is selected (CSL-B1, CSL-B3)
 - `durability-and-resume.spec.md`: durability and resume
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `engine-cli.spec.md`: engine cli
@@ -160,6 +161,37 @@ WHEN a gate is declared THE engine SHALL read, besides the fields of CON-B7, the
 - GIVEN a gate that declares two kinds WHEN the workflow is loaded THEN the gate holds both, each with its name, artifact, repair and extract
 - GIVEN a gate that declares none WHEN the workflow is loaded THEN it has no normalising step
 
+### CON-B18 A criterion's conditions
+
+WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7 and CON-B16, the optional `applies`: a list of conditions, each naming one fact by `route` (a unit with a route or a switch), `value` (a step's value key) or `fact` (`<unit>.<key>`, a fact that unit's check records) and the texts at which it holds as `in`, and SHALL read a criterion that declares none as one that applies on every run ([CSL](criterion-selection.spec.md)).
+
+- GIVEN a criterion that declares `applies` with a condition on `route` `a` that lists `x` in `in` WHEN the workflow loads THEN the criterion holds that condition
+- GIVEN a criterion that declares no `applies` WHEN the workflow loads THEN it holds no condition and applies on every run
+
+### CON-B19 A condition names one source and lists texts
+
+WHEN a workflow is validated THE engine SHALL refuse a criterion whose `applies` is not a list of conditions that each name exactly one of `route`, `value` and `fact` and list at least one text in `in`.
+
+- GIVEN a condition that names both `route` and `value` WHEN the workflow is validated THEN it fails
+- GIVEN a condition whose `in` is empty WHEN the workflow is validated THEN it fails
+- GIVEN two conditions that each name one source and list a text WHEN the workflow is validated THEN the criterion's `applies` is accepted
+
+### CON-B20 A condition names what the workflow declares
+
+WHEN a workflow is validated THE engine SHALL refuse a condition that names what the workflow does not declare: a `route` unit that has no route and is no switch, a text in `in` that is no arm of that unit (for a route, no target), a `value` key that no unit produces as a value, or a `fact` unit the workflow lacks.
+
+- GIVEN a condition on the route of a switch `a` with arms `x` and `y` that lists `z` WHEN the workflow is validated THEN it fails
+- GIVEN a condition on the value `k` and no unit that produces `k` as a value WHEN the workflow is validated THEN it fails
+- GIVEN a condition on the route of a switch `a` with arms `x` and `y` that lists `x` WHEN the workflow is validated THEN it passes
+
+### CON-B21 A condition sits on a criterion a judge grades
+
+WHEN a workflow is validated THE engine SHALL refuse a criterion that declares `applies` and has no `id`, or that is `mechanical` or verified by `check`, `person` or `none`, so that conditions sit only on criteria that a judge grades and a record can name.
+
+- GIVEN a judged criterion that declares `applies` and no `id` WHEN the workflow is validated THEN it fails
+- GIVEN a `mechanical` criterion that declares `applies` WHEN the workflow is validated THEN it fails
+- GIVEN a judged criterion with an `id` that declares `applies` WHEN the workflow is validated THEN it passes
+
 ## Acceptance criteria
 
 - CON-AC1 (CON-B4, CON-B5, CON-B6, CON-B7): Every field these behaviours name is accepted by the builders of `tempergraph.api`, and a field outside them is refused at load
@@ -173,3 +205,5 @@ WHEN a gate is declared THE engine SHALL read, besides the fields of CON-B7, the
 - CON-AC9 (CON-B16): The builders of `tempergraph.api` accept a criterion that declares `consumer`, `check_reads` and `about_package` and the criterion holds the three, a criterion that declares none holds no `consumer`, no `check_reads` and `about_package` false, and a `check_reads` other than `field` or `prose` fails validation
 - CON-AC10 (CON-B13): `wait --timeout 5` over a fixture thread that stays running exits 124 after 5 s, `wait` over a fixture thread whose run ended in an infrastructure failure exits 5, and a fixture run that finishes, one that pauses, one that is stopped, one that spends its budget and one that fails for infrastructure each end with an exit code other than 124
 - CON-AC11 (CON-B17): The builders of `tempergraph.api` accept a gate that declares `normalise` with two kinds, the gate holds both with their `name`, `artifact`, `repair` and `extract`, and a gate that declares none holds no kind
+- CON-AC12 (CON-B18): The builders of `tempergraph.api` accept a criterion that declares `applies` with one condition of each source and the criterion holds the three, and a criterion that declares none holds none and applies on every run
+- CON-AC13 (CON-B19, CON-B20, CON-B21): Validation refuses a criterion whose conditions are malformed, a condition that names a route, an arm, a value key or a unit the workflow lacks, and a condition on a criterion with no id or one that no judge grades, and accepts the same workflow with each mended

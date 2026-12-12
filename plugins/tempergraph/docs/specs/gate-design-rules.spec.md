@@ -7,7 +7,7 @@ The gate design rules are the versioned rules of how a gate is built: what a che
 ## Depends on
 
 - `audit-rule-catalog.spec.md`: the rule record (ARC-B6)
-- `check-contract-and-command-runs.spec.md`: a passed mechanical criterion is shown to the judge (CHK-B2)
+- `check-contract-and-command-runs.spec.md`: a mechanical criterion that the check decides is not graded by the judge (CHK-B2)
 - `contracts.spec.md`: a criterion's fields (CON-B7, CON-B16)
 - `engine-workflow-boundary.spec.md`: the identifiers a package declares (EWB-B2, EWB-B3)
 - `judge-and-verdict.spec.md`: the criteria a judge's prompt lists (JDG-B12)
@@ -125,7 +125,7 @@ WHEN the definition layer runs THE audit SHALL fire `judge-own-criteria-over-lim
 
 WHEN the definition layer runs THE audit SHALL fire `judge-shown-check-criterion` (C1, info/high, `judge_shown_check_criterion`) on the unit of each gate that has a judge and lists a check criterion, naming the criterion.
 
-- GIVEN a gate with a judge and a `mechanical` criterion, which the judge's prompt lists with the check's finding ([JDG-B12](judge-and-verdict.spec.md), [CHK-B2](check-contract-and-command-runs.spec.md)) WHEN the audit runs THEN the rule fires on its unit naming the criterion
+- GIVEN a gate with a judge and a `mechanical` criterion, which the judge's prompt lists only when the check does not decide it ([JDG-B12](judge-and-verdict.spec.md), [CHK-B2](check-contract-and-command-runs.spec.md)) WHEN the audit runs THEN the rule fires on its unit naming the criterion
 - GIVEN a gate with a check, no judge and a `mechanical` criterion WHEN the audit runs THEN the rule does not fire
 - GIVEN a gate with a judge whose criteria all declare `verified_by: judge` WHEN the audit runs THEN the rule does not fire
 
