@@ -219,3 +219,242 @@ resume:
   tempergraph resume temperspec q4 --unit read_gap.U10 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/q4 --detail --unit read_gap
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/q4",
+  "message": "temperspec/q4 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "plan",
+    "item": null,
+    "reason": "no_place",
+    "artifacts": [
+      "complexity",
+      "plan"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-plan-form",
+        "text": "The plan has each section the plan rule requires, with the status `planned` and a completed mark only on a row that kept its mark through a trip back (KMK-B1 to KMK-B4), and every task row of a simple plan passes the row rules of PRW-B1 to PRW-B5",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-plan-trace",
+        "text": "Every acceptance criterion in the triage note is named by at least one plan requirement, and in a simple plan by a proof row with its test file and command",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-plan-links",
+        "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document that an item under Docs to update begins with is the file of a docs row, so that a document made false by the work is not left as it was (PDL-B1 to PDL-B3)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-plan-size",
+        "text": "The complexity value matches the plan's measured signs",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-plan-scope",
+        "text": "No requirement or task row says it does less than asked (a stub, a placeholder, for now, a later task)",
+        "severity": "warning"
+      },
+      {
+        "n": 6,
+        "id": "ts-plan-ruleread",
+        "text": "Each rule file the plan prompt names (plan.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-plan-commit",
+        "text": "Every file the plan step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-plan-spec",
+        "text": "No plan requirement contradicts a behaviour of a spec the plan references",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-plan-spec",
+        "place": "docs/plans/q4.plan.md:43 (R11); gap in not-decided-check-results.spec.md NDC-B2 and criterion-selection.spec.md CSL-B4",
+        "problem": "PARTIAL: R1-R10 and R12-R14 each follow from a behaviour, for example R7 from CSL-B8 (criterion-selection.spec.md:85) and R10 from OUT-B36 (run-outcome.spec.md:197). R11 sends a `maybe` finding on a criterion that was not selected to the person route. NDC-B2 (not-decided-check-results.spec.md:37) only says the judge route applies when the judge 'grades the criterion of each ... finding'. No spec states what happens for a criterion that was not selected.",
+        "fix": "State this case as a behaviour in discovery (NDC-B2 or CSL-B4), or drop R11 or mark it as an interpretation for the owner",
+        "owner_unknown": true
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:discovery",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q4",
+    "resume": "tempergraph resume temperspec q4 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/q4 --detail --unit plan",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/q4",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.0+5ade15a088d6",
+    "registered_version": "0.9.0+5ade15a088d6",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "plan",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "no_place",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:discovery",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-plan-spec] docs/plans/q4.plan.md:43 (R11); gap in not-decided-check-results.spec.md NDC-B2 and criterion-selection.spec.md CSL-B4: PARTIAL: R1-R10 and R12-R14 each follow from a behaviour, for ex\u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 1,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": "7 checked 7 checked Changed paths since the run's base: docs/plans/q4.plan.md, docs/tasks/q4.handoff.md, docs/tasks/q4.triage.md, plugins/tempergraph/docs/specs/README.md, plugins/tempergraph/docs/sp\u2026",
+        "output": null
+      },
+      "judge": {
+        "met": 6,
+        "total": 8,
+        "not_applicable": 1,
+        "unmet": [
+          {
+            "id": "ts-plan-spec",
+            "status": "PARTIAL"
+          }
+        ]
+      },
+      "gate": {
+        "verdict": "ESCALATE",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 15.239261,
+      "estimated": 12.526355,
+      "incomplete": false,
+      "sessions": 42
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 8.059526,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 5.288231,
+        "completeness": "complete"
+      },
+      {
+        "name": "plan",
+        "figure": 1.490267,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.401237,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.0",
+      "segment": 1,
+      "last_seq": 238
+    },
+    "events": [
+      "235 2026-12-12T14:20:42.756Z paused at plan (escalation): tempergraph resume temperspec q4 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|\u2026",
+      "234 2026-12-12T14:20:42.755Z gate plan: ESCALATE -> human",
+      "229 2026-12-12T14:20:15.113Z check plan: PASS",
+      "224 2026-12-12T14:16:26.503Z entered plan (visit 1, from proceed)",
+      "223 2026-12-12T14:16:26.474Z route discovery -> plan",
+      "222 2026-12-12T14:16:26.473Z gate discovery: PROCEED -> plan"
+    ],
+    "events_command": "tempergraph events temperspec/q4 --since 221",
+    "resume": [
+      "tempergraph resume temperspec q4 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "left_out": {}
+  }
+}
+temperspec/q4: temperspec/q4 is waiting for a person
+  tempergraph resume temperspec q4 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/q4 (temperspec)
+state: paused
+version: 0.9.0+5ade15a088d6 registered: 0.9.0+5ade15a088d6
+exit: 3 reason: escalation
+stopped at: plan
+pause: escalation, reason no_place
+decisions: proceed, retry, back:discovery, stop
+blockers:
+  1. [ts-plan-spec] docs/plans/q4.plan.md:43 (R11); gap in not-decided-check-results.spec.md NDC-B2 and criterion-selection.spec.md CSL-B4: PARTIAL: R1-R10 and R12-R14 each follow from a behaviour, for ex…
+attempt: 1
+check: PASS, environmental False
+evidence: 7 checked 7 checked Changed paths since the run's base: docs/plans/q4.plan.md, docs/tasks/q4.handoff.md, docs/tasks/q4.triage.md, plugins/tempergraph/docs/specs/README.md, plugins/tempergraph/docs/sp…
+judged: 6 of 8 met, 1 not applicable
+unmet criteria:
+  ts-plan-spec PARTIAL
+gate: ESCALATE -> human
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+units by cost:
+  discovery: 8.059526 (complete)
+  read_gap: 5.288231 (complete)
+  plan: 1.490267 (complete)
+  triage: 0.401237 (complete)
+cost: reported 15.239261, estimated 12.526355, incomplete False, sessions 42
+run: engine 0.12.0, segment 1, last seq 238
+last records:
+  235 2026-12-12T14:20:42.756Z paused at plan (escalation): tempergraph resume temperspec q4 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|…
+  234 2026-12-12T14:20:42.755Z gate plan: ESCALATE -> human
+  229 2026-12-12T14:20:15.113Z check plan: PASS
+  224 2026-12-12T14:16:26.503Z entered plan (visit 1, from proceed)
+  223 2026-12-12T14:16:26.474Z route discovery -> plan
+  222 2026-12-12T14:16:26.473Z gate discovery: PROCEED -> plan
+read on with: tempergraph events temperspec/q4 --since 221
+resume:
+  tempergraph resume temperspec q4 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q4 --detail --unit plan
+        tempergraph attention
