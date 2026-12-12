@@ -68,6 +68,7 @@ def _kind(name: str = "trim", artifact: str = "doc", **over: Any) -> Any:
 
 
 def test_nrm_ac12_a_gate_declares_kinds_through_the_builders() -> None:
+    # NRM-AC12
     g = Gate(check=draft_check, normalise=[_kind("a"), _kind("b")])
     assert [k.name for k in g.normalise] == ["a", "b"]
     assert isinstance(g.normalise[0], NormaliseKind)
@@ -77,6 +78,7 @@ def test_nrm_ac12_a_gate_declares_kinds_through_the_builders() -> None:
 
 
 def test_nrm_ac12_a_valid_declaration_validates_and_the_digest_computes() -> None:
+    # NRM-AC12
     spec = _workflow(Gate(check=draft_check, judge=Judge(stance="V."), criteria=[crit("c-file")],
                           normalise=[_kind("a"), _kind("b-2")]))
     assert _codes(spec) == set()
@@ -87,26 +89,31 @@ def test_nrm_ac12_a_valid_declaration_validates_and_the_digest_computes() -> Non
 
 
 def test_nrm_ac12_an_artifact_an_after_script_produces_validates() -> None:
+    # NRM-AC12
     after = [Script(run=["true"], produces={"extra": "file"})]
     spec = _workflow(Gate(check=draft_check, normalise=[_kind(artifact="extra")]), after=after)
     assert _codes(spec) == set()
 
 
 def test_nrm_ac12_normalise_without_a_check_is_refused() -> None:
+    # NRM-AC12
     assert "normalise-without-check" in _codes(_workflow(Gate(normalise=[_kind()])))
 
 
 @pytest.mark.parametrize("bad", ["Trim", "has space", "", "-x"])
 def test_nrm_ac12_a_name_that_is_no_slug_is_refused(bad: str) -> None:
+    # NRM-AC12
     assert "normalise-name-invalid" in _codes(_workflow(Gate(check=draft_check, normalise=[_kind(bad)])))
 
 
 def test_nrm_ac12_a_repeated_name_is_refused() -> None:
+    # NRM-AC12
     codes = _codes(_workflow(Gate(check=draft_check, normalise=[_kind("a"), _kind("a")])))
     assert "normalise-name-repeated" in codes
 
 
 def test_nrm_ac12_a_kind_with_no_repair_or_no_extract_is_refused() -> None:
+    # NRM-AC12
     no_repair = NormaliseKind(name="a", artifact="doc", repair=None, extract=Normalise(
         name="x", artifact="doc", repair=tidy, extract=read_json).extract)
     no_extract = NormaliseKind(name="b", artifact="doc", repair=no_repair.extract, extract=None)
@@ -115,6 +122,7 @@ def test_nrm_ac12_a_kind_with_no_repair_or_no_extract_is_refused() -> None:
 
 
 def test_nrm_ac12_an_artifact_that_is_not_a_produced_file_is_refused() -> None:
+    # NRM-AC12
     value = _workflow(Gate(check=draft_check, normalise=[_kind(artifact="note")]), produces={"note": "value"})
     assert "normalise-artifact-not-file" in _codes(value)
     unknown = _workflow(Gate(check=draft_check, normalise=[_kind(artifact="nothing")]))
@@ -200,6 +208,7 @@ def _none(got: repairs.StepResult) -> bool:
 
 
 def test_nrm_ac7_a_repair_that_keeps_the_extract_is_applied_with_place_and_count(tmp_path: Path) -> None:
+    # NRM-AC7
     p = _file(tmp_path, "a\nb\nc\nd  \ne  \nf\n")
     got = _step(tmp_path, [_k("trim", strip_ends, lines_of)], p)
     assert p.read_text() == "a\nb\nc\nd\ne\nf\n"
@@ -211,6 +220,7 @@ def test_nrm_ac7_a_repair_that_keeps_the_extract_is_applied_with_place_and_count
 
 
 def test_nrm_ac7_a_removed_line_gives_place_2_and_count_1(tmp_path: Path) -> None:
+    # NRM-AC7
     p = _file(tmp_path, "a\nb\nc\n")
     got = _step(tmp_path, [_k("drop", remove_second, ignore)], p)
     assert p.read_text() == "a\nc\n"
@@ -219,6 +229,7 @@ def test_nrm_ac7_a_removed_line_gives_place_2_and_count_1(tmp_path: Path) -> Non
 
 
 def test_nrm_ac3_a_repair_that_also_deletes_a_line_is_refused_as_meaning(tmp_path: Path) -> None:
+    # NRM-AC3
     text = "a  \nb\nc\n"
     p = _file(tmp_path, text)
     got = _step(tmp_path, [_k("trim", strip_and_drop, lines_of)], p)
@@ -229,6 +240,7 @@ def test_nrm_ac3_a_repair_that_also_deletes_a_line_is_refused_as_meaning(tmp_pat
 
 
 def test_nrm_ac3_text_the_extract_cannot_read_is_refused_as_meaning(tmp_path: Path) -> None:
+    # NRM-AC3
     text = '{"a": 1}\n'
     p = _file(tmp_path, text)
     got = _step(tmp_path, [_k("bad", unreadable, strict_json)], p)
@@ -238,6 +250,7 @@ def test_nrm_ac3_text_the_extract_cannot_read_is_refused_as_meaning(tmp_path: Pa
 
 
 def test_nrm_ac3_a_refused_first_kind_leaves_the_second_the_text_before_it(tmp_path: Path) -> None:
+    # NRM-AC3
     p = _file(tmp_path, "a  \nb\nc\n")
     got = _step(tmp_path, [_k("first", strip_and_drop, lines_of), _k("second", strip_ends, lines_of)], p)
     assert p.read_text() == "a\nb\nc\n"
@@ -245,6 +258,7 @@ def test_nrm_ac3_a_refused_first_kind_leaves_the_second_the_text_before_it(tmp_p
 
 
 def test_nrm_ac3_a_file_the_extract_cannot_read_gets_no_change_and_no_outcome(tmp_path: Path) -> None:
+    # NRM-AC3
     text = "not json  \n"
     p = _file(tmp_path, text)
     got = _step(tmp_path, [_k("trim", pad_json, strict_json)], p)
@@ -253,6 +267,7 @@ def test_nrm_ac3_a_file_the_extract_cannot_read_gets_no_change_and_no_outcome(tm
 
 
 def test_nrm_ac3_a_file_that_is_no_utf8_text_gets_no_change_and_no_outcome(tmp_path: Path) -> None:
+    # NRM-AC3
     p = tmp_path / "doc.md"
     p.write_bytes(b"\xff\xfe a  \n")
     got = _step(tmp_path, [_k("trim", strip_ends, lines_of)], p)
@@ -261,6 +276,7 @@ def test_nrm_ac3_a_file_that_is_no_utf8_text_gets_no_change_and_no_outcome(tmp_p
 
 
 def test_nrm_ac3_an_artifact_leaving_the_workspace_gets_no_change_and_no_outcome(tmp_path: Path) -> None:
+    # NRM-AC3
     ws = tmp_path / "ws"
     ws.mkdir()
     outside = _file(tmp_path, "a  \n", "outside.md")
@@ -273,6 +289,7 @@ def test_nrm_ac3_an_artifact_leaving_the_workspace_gets_no_change_and_no_outcome
 
 
 def test_nrm_ac4_a_repair_that_appends_each_time_is_unstable_and_writes_nothing(tmp_path: Path) -> None:
+    # NRM-AC4
     p = _file(tmp_path, "a\n")
     got = _step(tmp_path, [_k("grow", append_line, ignore)], p)
     assert p.read_text() == "a\n"
@@ -282,6 +299,7 @@ def test_nrm_ac4_a_repair_that_appends_each_time_is_unstable_and_writes_nothing(
 
 
 def test_nrm_ac4_a_second_step_over_a_repaired_file_changes_nothing(tmp_path: Path) -> None:
+    # NRM-AC4
     p = _file(tmp_path, "a  \nb\n")
     kinds = [_k("trim", strip_ends, lines_of)]
     _step(tmp_path, kinds, p)
@@ -291,6 +309,7 @@ def test_nrm_ac4_a_second_step_over_a_repaired_file_changes_nothing(tmp_path: Pa
 
 
 def test_nrm_ac5_a_raise_is_failed_with_the_type_only(tmp_path: Path) -> None:
+    # NRM-AC5, NRM-AC7
     text = "a  \n"
     p = _file(tmp_path, text)
     got = _step(tmp_path, [_k("boom", boom, lines_of)], p)
@@ -301,6 +320,7 @@ def test_nrm_ac5_a_raise_is_failed_with_the_type_only(tmp_path: Path) -> None:
 
 
 def test_nrm_ac5_a_repair_returning_no_text_is_failed(tmp_path: Path) -> None:
+    # NRM-AC5
     text = "a  \n"
     p = _file(tmp_path, text)
     got = _step(tmp_path, [_k("none", no_text, lines_of)], p)
@@ -310,6 +330,7 @@ def test_nrm_ac5_a_repair_returning_no_text_is_failed(tmp_path: Path) -> None:
 
 
 def test_nrm_ac5_an_extract_that_raises_gives_no_record_and_no_message(tmp_path: Path) -> None:
+    # NRM-AC5
     p = _file(tmp_path, "a  \n")
     got = _step(tmp_path, [_k("trim", strip_ends, never_reads)], p)
     assert p.read_text() == "a  \n"
@@ -319,6 +340,7 @@ def test_nrm_ac5_an_extract_that_raises_gives_no_record_and_no_message(tmp_path:
 
 def test_nrm_ac13_a_step_that_never_returns_is_ended_at_the_limit_plus_grace(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # NRM-AC13
     monkeypatch.setattr(check_worker, "WORKER_GRACE_S", 1)
     text = "a  \n"
     p = _file(tmp_path, text)
@@ -382,6 +404,7 @@ def repair_records(repo: Path, task: str) -> list[dict[str, Any]]:
 
 
 def test_nrm_ac1_ac2_ac7_ac8_a_repaired_form_is_checked_repaired_with_one_session(repo: Path) -> None:
+    # NRM-AC1, NRM-AC2, NRM-AC7, NRM-AC8
     ex = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
     out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-1")
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -395,6 +418,7 @@ def test_nrm_ac1_ac2_ac7_ac8_a_repaired_form_is_checked_repaired_with_one_sessio
 
 
 def test_nrm_ac1_a_gate_with_no_kind_runs_no_step_and_writes_no_record(repo: Path) -> None:
+    # NRM-AC1, NRM-AC7
     ex = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
     out = go(repo, ex, run_spec([]), task="N-2")
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -402,6 +426,7 @@ def test_nrm_ac1_a_gate_with_no_kind_runs_no_step_and_writes_no_record(repo: Pat
 
 
 def test_nrm_ac2_the_judge_reads_the_repaired_file(repo: Path) -> None:
+    # NRM-AC2
     read: list[str] = []
 
     def judging(req: Any) -> SessionResult:
@@ -414,6 +439,7 @@ def test_nrm_ac2_the_judge_reads_the_repaired_file(repo: Path) -> None:
 
 
 def test_nrm_ac8_a_defect_no_kind_repairs_is_retried_alone(repo: Path) -> None:
+    # NRM-AC8
     ex = standin("claude", steps=[writing("a  \nBAD\n", "a\nb\n"), writing("a\nb\n")], judges=[judge()])
     out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-4")
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -424,6 +450,7 @@ def test_nrm_ac8_a_defect_no_kind_repairs_is_retried_alone(repo: Path) -> None:
 
 
 def test_nrm_ac6_ac7_a_refusal_fails_a_passing_check_and_repeats_as_check_repeat(repo: Path) -> None:
+    # NRM-AC6, NRM-AC7
     w = writing("a  \nb\nc\n", "a  \nb\nd\n")
     ex = standin("claude", steps=[w, w, w])
     out = go(repo, ex, run_spec([_k("drop", strip_and_drop, lines_of, "notes")]), task="N-5")
@@ -435,6 +462,7 @@ def test_nrm_ac6_ac7_a_refusal_fails_a_passing_check_and_repeats_as_check_repeat
 
 
 def test_nrm_ac6_a_refusal_comes_after_the_checks_own_failing_findings(repo: Path) -> None:
+    # NRM-AC6
     w = writing("a  \nBAD\n", "a  \nBAD\nx\n")
     ex = standin("claude", steps=[w, w, w])
     out = go(repo, ex, run_spec([_k("drop", strip_and_drop, lines_of, "notes")]), task="N-6")
@@ -444,6 +472,7 @@ def test_nrm_ac6_a_refusal_comes_after_the_checks_own_failing_findings(repo: Pat
 
 def test_nrm_ac13_a_step_that_never_returns_pauses_environmental_with_no_retry(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # NRM-AC13
     monkeypatch.setattr(check_worker, "WORKER_GRACE_S", 1)
     ex = standin("claude", steps=[writing("a  \n"), DRAFTED])
     out = go(repo, ex, run_spec([_k("hang", hang, lines_of, "notes")], limit=1), task="N-7")
@@ -454,6 +483,7 @@ def test_nrm_ac13_a_step_that_never_returns_pauses_environmental_with_no_retry(
 
 
 def test_nrm_ac1_a_session_that_ended_not_ok_runs_no_step_and_writes_no_record(repo: Path) -> None:
+    # NRM-AC1
     def broken(req: Any) -> SessionResult:
         (Path(req.workdir) / "notes.md").write_text("a  \nb\n")
         return SessionResult(ok=False, error_kind="auth", usage=Usage())  # type: ignore[arg-type]
@@ -466,6 +496,7 @@ def test_nrm_ac1_a_session_that_ended_not_ok_runs_no_step_and_writes_no_record(r
 
 
 def test_nrm_ac2_the_check_is_handed_the_same_state_with_a_step_as_without_one(repo: Path) -> None:
+    # NRM-AC2
     dirty = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
     first = go(repo, dirty, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-9")
     assert first.exit_code is ExitCode.FINISHED
@@ -480,6 +511,7 @@ def test_nrm_ac2_the_check_is_handed_the_same_state_with_a_step_as_without_one(r
 
 
 def test_nrm_ac2_a_later_unit_reads_the_repaired_file(repo: Path) -> None:
+    # NRM-AC2
     read: list[str] = []
 
     def later(req: Any) -> SessionResult:
@@ -495,6 +527,7 @@ def test_nrm_ac2_a_later_unit_reads_the_repaired_file(repo: Path) -> None:
 
 
 def test_nrm_ac2_the_checkpoint_commit_of_a_following_writer_block_holds_the_repaired_lines(repo: Path) -> None:
+    # NRM-AC2
     spec = run_spec([_k("trim", strip_ends, lines_of, "notes")])
     branch = Gate(judge=Judge(stance="V."), criteria=[crit("c1")])
     units = {**spec.units,
@@ -543,6 +576,7 @@ def map_check(ctx: Any) -> CheckResult:
 
 def test_nrm_ac1_ac2_a_map_items_check_and_its_joined_check_are_preceded_by_the_step(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # NRM-AC1, NRM-AC2
     mark = tmp_path / "mark"
     monkeypatch.setenv("NRM_MARK", str(mark))
     gate = Gate(check=map_check, criteria=[crit("c-file")], judge=Judge(stance="V."),
