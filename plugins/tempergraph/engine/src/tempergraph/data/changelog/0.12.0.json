@@ -458,7 +458,7 @@
     {
       "id": "E0.12.0-23",
       "audience": "operator",
-      "kind": "fixed",
+      "kind": "behaviour",
       "breaking": false,
       "surface": "cli",
       "subject": "A stop on a map's list now names the unit, the value and the problem, and a pause of a unit that published no list no longer offers `proceed`.",
