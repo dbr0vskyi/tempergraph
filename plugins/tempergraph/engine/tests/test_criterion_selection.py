@@ -38,13 +38,13 @@ def mech(cid: str) -> Criterion:
     return dataclasses.replace(crit(cid), mechanical=True)
 
 
-def fixture(*criteria: Criterion) -> WorkflowSpec:
+def fixture(*criteria: Criterion, check: Any = deep_check) -> WorkflowSpec:
     units = {
         "triage": Step(prompt="Triage {request}", tools=["read"], produces={"mode": Value(choices=["full", "light"])},
                        gate=Gate(judge=Judge(stance="Verify."), criteria=[crit("c0")])),
         "mode": Switch(predicate=pick_arm, arms={"full": "deep", "light": "deep"}, default="full"),
         "deep": Step(prompt="Deep work", tools=["read"],
-                     gate=Gate(check=deep_check, judge=Judge(stance="Verify."), criteria=list(criteria))),
+                     gate=Gate(check=check, judge=Judge(stance="Verify."), criteria=list(criteria))),
     }
     return named(Workflow(order=["triage", "mode", "deep"], units=units, issue_repository="acme/x",
                           routing=Routing(description="Criteria that apply on one arm")))
@@ -180,6 +180,43 @@ def test_csl_ac6_one_set_serves_the_prompt_the_reask_and_the_answer(repo: Path) 
     first, again = deep_prompts(ex)
     assert "1. [c-any]" in first and "1. [c-any]" in again and "c-full" not in again
     assert record(repo)["statuses"] == [{"n": 1, "id": "c-any", "status": "MET"}]
+
+
+def maybe_check(ctx: Any) -> CheckResult:
+    return CheckResult(result="MAYBE", evidence="e", findings=[
+        CheckFinding(status="maybe", criterion="c-full", message="log unreadable", place="a.log")])
+
+
+def maybe_env_check(ctx: Any) -> CheckResult:
+    return CheckResult(result="MAYBE", evidence="e", environmental=True, findings=[
+        CheckFinding(status="maybe", criterion="c-full", message="log unreadable", place="a.log")])
+
+
+def maybe_fixture(check: Any) -> WorkflowSpec:
+    return fixture(on_arm("c-full", "full"), crit("c-any"), check=check)
+
+
+def test_csl_ac8_a_maybe_finding_on_a_criterion_not_selected_goes_to_a_person(repo: Path) -> None:  # CSL-AC8 (CSL-B11); AC 2
+    out, ex = run(repo, maybe_fixture(maybe_check), "light", [judge(verdict_block("MET"))])
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "not_decided"
+    (b,) = out.payload["blockers"]
+    assert b["criterion"] == "c-full" and b["place"] == "a.log"
+    assert b["problem"].startswith("log unreadable") and "not selected" in b["problem"]
+    assert deep_prompts(ex) == []  # no judge session on the deep unit
+
+
+def test_csl_ac8_a_maybe_finding_on_a_selected_criterion_reaches_the_judge(repo: Path) -> None:  # CSL-AC8 (CSL-B11)
+    out, ex = run(repo, maybe_fixture(maybe_check), "full", [judge(verdict_block("MET", "MET"))], "S-sel")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (prompt,) = deep_prompts(ex)
+    assert "log unreadable" in prompt
+
+
+def test_csl_ac8_an_environmental_result_still_pauses_environmental(repo: Path) -> None:  # CSL-AC8 (NDC-B2)
+    out, ex = run(repo, maybe_fixture(maybe_env_check), "light", [judge(verdict_block("MET"))], "S-env")
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "environmental" and deep_prompts(ex) == []
 
 
 def test_csl_ac6_the_answer_and_the_reread_use_the_numbers_the_judge_saw() -> None:  # CSL-AC6 (CSL-B9)

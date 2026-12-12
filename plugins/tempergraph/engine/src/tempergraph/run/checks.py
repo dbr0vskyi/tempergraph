@@ -969,10 +969,18 @@ def environmental_route(res: CheckResult) -> bool:
     return bool(res.environmental) or any(r.get("not_started") or not r.get("finished", True) for r in res.runs)
 
 
-def not_decided_blockers(res: CheckResult) -> list[dict[str, Any]]:
+NOT_SELECTED_SENTENCE = "This criterion was not selected for this run, so no judge grades it."
+
+
+def not_decided_blockers(res: CheckResult, not_selected: Any = ()) -> list[dict[str, Any]]:
     """NDC-B5, HUM-B21: a blocker row for each `maybe` finding (criterion, place, the reason as the problem, fix), or one
-    row of criterion `check` with the result's reason when no finding has that status."""
-    rows = [{"criterion": f.criterion or "check", "place": f.place, "problem": _one_line(f.message) or "no reason given",
+    row of criterion `check` with the result's reason when no finding has that status. CSL-B11: the problem of a row
+    whose criterion is in `not_selected` ends with a fixed sentence that it was not selected."""
+    def problem(f: Any) -> str:
+        text = _one_line(f.message) or "no reason given"
+        return f"{text} {NOT_SELECTED_SENTENCE}" if f.criterion and f.criterion in not_selected else text
+
+    rows = [{"criterion": f.criterion or "check", "place": f.place, "problem": problem(f),
              "fix": f.fix} for f in res.findings if f.status == "maybe"]
     return rows[:MAX_NOT_DECIDED] or [{"criterion": "check", "problem": _one_line(res.reason) or "no reason given"}]
 

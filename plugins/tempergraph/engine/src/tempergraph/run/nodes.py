@@ -1825,6 +1825,12 @@ class EngineNodes:
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
                                               "blockers": checkmod.not_decided_blockers(cres)}}
                 return write
+            if g.judge is not None:  # CSL-B11: a finding on a criterion not selected is for a person
+                left_out = selection.select(judged(g), state, unit, cres).not_selected
+                if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
+                    write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
+                                                  "blockers": checkmod.not_decided_blockers(cres, left_out)}}
+                    return write
             if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
                                               "blockers": checkmod.not_decided_blockers(cres)}}
