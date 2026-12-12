@@ -193,7 +193,14 @@ def workflow() -> Any:
                     "takes a default for each owner decision, no step stops for one, and the pull request lists the "
                     "defaults as assumptions to confirm. `blocking` sorts the same way and pauses the run once, after "
                     "the reading sessions, for the owner decisions, each with its default. `always` pauses once in the same way and "
-                    "also asks whether the reading of each findable gap is right")},
+                    "also asks whether the reading of each findable gap is right"),
+                  "base_failures": Setting(
+            kind="choice", default="answer_once", choices=["answer_once", "each_gate"],
+            meaning="How often a run asks about a verification command that fails the same way at the run's base "
+                    "commit. `answer_once`: a `proceed` answer at the code gate's pause stands for the same command, "
+                    "exit code and failure at the later gates of the run. `each_gate`: every gate whose command "
+                    "fails so pauses again; `--set settings.base_failures=each_gate` on a resume revokes the "
+                    "standing answer")},
         units={
             "prepare": Script(
                 call=prepare, summary="Install rules and the project note; see if setup is due",

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import fnmatch
+import hashlib
 import json
 import os
 import posixpath
@@ -631,7 +632,8 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     environmental = any(isinstance(f, _Environmental) and f.status == "fail" for f in found) and (
         pause or not any(f.status == "fail" and not isinstance(f, _Environmental) for f in found))
     specs, _ = _edited_specs(ctx)
-    head = [bad or f"{len(found)} checked"] + (facts or [])
+    stood = [f"{f.criterion}: {f.message}" for f in found if isinstance(f, _Answered)]  # ts-code-answered
+    head = [bad or f"{len(found)} checked"] + stood + (facts or [])
     # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview
     lines = (head + [*(commands or [])] if lead else [*(commands or []), *head]) + (reading or [])
     changed = [p for p in ctx.git.changed_paths if not p.startswith(".claude/rules/")]
@@ -2423,10 +2425,68 @@ def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
 @dataclass(frozen=True, kw_only=True)
 class _Environmental(CheckFinding):
     """A command that fails at the gate for a reason the code step cannot fix: it fails the same at the run's base,
-    or no file the run changed is named in its output (ts-code-base, ts-code-touch)."""
+    or no file the run changed is named in its output (ts-code-base, ts-code-touch). `record` is the fact the code
+    gate keeps for it (ts-code-signature)."""
+
+    record: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Answered(CheckFinding):
+    """A command judged environmental at a later gate that passes on the code gate's record of the same failure, which
+    a person answered `proceed` (ts-code-answered); the evidence names it after its first line."""
 
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
+FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
+             "usage line it printed, and correct the test paths, the folder or the test file it stopped at)")
+FIX_STANDS = ("the change cannot fix this: `proceed` stands for this command and failure at the run's later gates; "
+              "`--set settings.base_failures=each_gate` asks at each gate")
+
+# ts-code-empty: the last lines of a command that ran no test, unless they also count passed or failed tests
+RAN_NOTHING = re.compile(r"no tests? (?:ran|found|collected)|collected 0 items|errors? during collection|^usage:|"
+                         r"unrecognized arguments|file or directory not found|no test files", re.I | re.M)
+RAN_SOME = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+# ts-code-signature: failing test ids (pytest's summary lines, go's), else the first error line, its numbers left out
+FAILED_ID = re.compile(r"^(?:FAILED|ERROR) +(\S+)|^--- FAIL: (\S+)", re.M)
+BASE_FAILURES = "base_failures"  # the setting: `answer_once` (the default) or `each_gate` (ts-code-eachgate)
+BASE_FACT = "base-failure-"
+
+
+def _ran_nothing(tail: Any) -> bool:
+    text = str(tail or "")
+    return RAN_NOTHING.search(text) is not None and RAN_SOME.search(text) is None
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def _signature(tail: Any) -> str:
+    """A digest of the failing test ids the last lines name, else of their first error line with its numbers left out,
+    else of their last line so; never the text itself (ts-code-signature)."""
+    text = str(tail or "")
+    ids = sorted({a or b for a, b in FAILED_ID.findall(text)})
+    if ids:
+        return _digest("\n".join(ids))
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    line = next((ln for ln in lines if "error" in ln.lower()), lines[-1] if lines else "")
+    return _digest(re.sub(r"\d+", "0", line))
+
+
+def _base_record(cmd: str, exit_code: Any, signature: str) -> str:
+    return f"{_digest(cmd)} {exit_code} {signature} {cmd[:150]}"
+
+
+def _answered(ctx: Any, record: str) -> str | None:
+    """The key of the code gate's fact that holds `record`, read at a later gate while `base_failures` is not
+    `each_gate` (ts-code-answered, ts-code-eachgate). The code gate's own facts are from an earlier attempt of its
+    visit, which a person answered with `retry`, so it reads none."""
+    if ctx.unit == "code" or (getattr(ctx, "settings", None) or {}).get(BASE_FAILURES) == "each_gate":
+        return None
+    held = (getattr(ctx, "facts", None) or {}).get("code") or {}
+    key = record.split(" ", 3)[:3]
+    return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
 
 
 def _named_in(tail: str, path: str) -> bool:
@@ -2460,6 +2520,9 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
             why = "not compared: the command did not finish at the base commit"
         elif base.exit_code == 0:
             why = "caused by the change: the command exits 0 at the base commit"
+        elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
+            at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""
+            why = f"verified nothing: its last lines show that it ran no test{at_base}"
         elif base.exit_code == run.exit_code:
             why, verdict = "environmental: it fails the same at the base commit", "environmental"
         elif (named := _touches(ctx, cmd, str(run.tail or ""))) is not None:
@@ -2469,8 +2532,16 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     tail = " ".join(str(run.tail or "").split())[-120:]
     message = f"`{cmd[:60]}` exit {run.exit_code} at the gate, {there} at the base: {why}"
     if verdict == "environmental":
-        return _Environmental(status="fail", criterion=criterion, place=place, message=message)
-    return _find("fail", criterion, place, f"{message}: {tail}", FIX_COMMAND)
+        record = _base_record(cmd, run.exit_code, _signature(run.tail))
+        held = _answered(ctx, record)
+        if held is not None:
+            return _Answered(status="pass", criterion=criterion, place=place, message=(
+                f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
+                f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
+        return _Environmental(status="fail", criterion=criterion, place=place, message=message, fix=FIX_STANDS,
+                              record=record)
+    return _find("fail", criterion, place, f"{message}: {tail}",
+                 FIX_EMPTY if why.startswith("verified nothing") else FIX_COMMAND)
 
 
 def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False
@@ -2643,7 +2714,18 @@ def code_check(ctx: Any) -> Any:
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    return _result(ctx, found, plan, links, reading=reading, commands=lines, step="code")
+    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code")
+    res.facts = _base_facts(ctx, res, found)
+    return res
+
+
+def _base_facts(ctx: Any, res: Any, found: list[CheckFinding]) -> dict[str, str]:
+    """ts-code-signature: the facts of an environmental result of the code gate, one for each command judged
+    environmental, which a `proceed` answer to its pause stands for at the later gates of the run (ts-code-answered)."""
+    if not res.environmental or ctx.preview:
+        return {}
+    records = [f.record for f in found if isinstance(f, _Environmental) and f.record]
+    return {f"{BASE_FACT}{n}": r for n, r in enumerate(records[:20], start=1)}
 
 
 # ---------------------------------------------------------------------------------------------
