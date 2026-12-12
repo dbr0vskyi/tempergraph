@@ -481,8 +481,16 @@ def cmd_attention(env: Any, a: argparse.Namespace) -> int:
         return 0
     if not doc["items"] and not doc["loop"] and "trigger_stale" not in doc:
         env.out.write("Nothing is waiting on a person.\n")
+    shown: set[str] = set()  # SDD-B4: a thread's stop document once, beneath the first of its items
     for i in doc["items"]:
         env.out.write(line(i) + "\n")
+        tid = i.get("thread_id")
+        if tid and tid not in shown and isinstance(i.get("stop"), dict):
+            shown.add(tid)
+            from tempergraph.observe import stop_document
+
+            model = {k: v for k, v in i["stop"].items() if k != "schema_version"}  # the model `fit` made, as built
+            env.out.write(stop_document.to_text(model).rstrip("\n") + "\n")
     if "trigger_stale" in doc:  # TCK-B7
         env.out.write(stale_line(doc["trigger_stale"]) + "\n")
     for s in doc["loop"]:  # CLI-B20: the loop's summaries after the items, never among them

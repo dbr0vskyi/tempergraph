@@ -63,6 +63,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 
 - What `--help` and `help --json` print: `cli-help.spec.md`
 - Delivering the filing outbox by hand, and the mark a listed entry carries when the daily issue cap kept it: `loop-issue-cap.spec.md`
+- The stop document that `run`, `resume`, `rerun` and `attention` print with a pause or a stop: `stop-document-delivery.spec.md`
 
 ## Behaviours
 

@@ -128,6 +128,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [stop-document-bound.spec.md](stop-document-bound.spec.md) STD (split from stop-document): the 4,000-character bound of the text form, the order in which lists give items up, and the counts of what is left out.
 - [stop-document-run-facts.spec.md](stop-document-run-facts.spec.md) SDR: the budgets used, the cost by unit, the engine, the place of the run log, the last records with the command that reads on, and the last answered pause.
 - [stop-document-attempt-history.spec.md](stop-document-attempt-history.spec.md) SDH: the gate verdict and route of the newest attempt, the repeat cause, and the earlier attempts of its visit.
+- [stop-document-delivery.spec.md](stop-document-delivery.spec.md) SDD: where the stop document is printed besides `why` and `wait`: the output of `run`, `resume` and `rerun` at exit 3, 4 and 5, and each paused thread in `attention`, in the text and the JSON form.
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.

@@ -477,6 +477,36 @@
       "line": "A stop on a map's list names the unit, value and problem; a pause of a unit with no published list no longer offers `proceed`.",
       "group": "Run state",
       "note": "A run that stops because the list a map reads is missing or malformed now says which unit published it, what value it held and what is wrong, in the stop and detail documents. At an escalation, budget or approval pause of a unit whose published list a map reads, when the unit has published none, `proceed` is absent from `payload.decisions`, because going on would stop the map. The run skill's pauses reference and the running guide say so. Proof: MAP-AC16, MAP-AC17, STD-AC21, RDD-AC16, HUM-AC20."
+    },
+    {
+      "id": "E0.12.0-24",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A stop is read where it happens: `run`, `resume`, `rerun` and `attention` print the stop document, and `status --detail` reads back answered pauses, check seconds and preview failures.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new output and new keys; a thread recorded before the change gives null for the facts its records lack"
+      },
+      "proof": [
+        "SDD-AC1",
+        "SDD-AC2",
+        "SDD-AC3",
+        "SDD-AC4",
+        "SDD-AC5",
+        "RDD-AC17",
+        "RDD-AC18",
+        "RDD-AC19",
+        "RDD-AC20",
+        "RDD-AC21",
+        "CLI-AC26",
+        "LTG-AC9"
+      ],
+      "line": "`run`, `resume` and `rerun` now print why they stopped, and `status --detail` reads back answered pauses, check seconds and preview failures.",
+      "group": "Run state",
+      "note": "At exit 3, 4 and 5 `run`, `resume` and `rerun` print the stop document after the resume command and before the `next` reads, and give it as `stop` with `--json`; `attention` prints each paused thread's stop document once, as `stop` on each item with `--json`. The `human` record holds `operator_reason`, the `check` record `duration_s` and the `self_check` record `failed`. `status <thread> --detail` gives each unit `answered_pauses` and each attempt `check.duration_s` and `self_checks`."
     }
   ],
   "release": {

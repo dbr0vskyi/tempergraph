@@ -37,6 +37,16 @@ def items(state_root: Path, specs: Mapping[str, WorkflowSpec], now: float | None
             for r in records(run_dir(state_root, wf, task) / "run.jsonl"):
                 if r.get("kind") == "pause" and r.get("unit"):
                     pauses[str(r["unit"])] = r
+            stop: dict[str, Any] | None = None
+            try:  # SDD-B4, SDD-B5: one document for the thread, built from files opened read-only
+                import json
+
+                from tempergraph.observe import stop_document
+
+                stop = json.loads(stop_document.to_json(
+                    stop_document.fit(stop_document.build(state_root, specs[wf], str(row["thread_id"])))))
+            except Exception:  # noqa: BLE001 - a document that cannot be built leaves the item without one
+                stop = None
             for g in gates:
                 p = pauses.get(str(g.get("unit"))) or {}
                 since = _since(p.get("ts"))
@@ -46,7 +56,8 @@ def items(state_root: Path, specs: Mapping[str, WorkflowSpec], now: float | None
                             "waiting_since": p.get("ts"), "age_s": round(now - since, 1) if since else None,
                             "reason": reason, "decisions": p.get("decisions"), "command": g.get("resume"),
                             "state_root": str(state_root),
-                            **({"schedule": row["schedule"]} if row.get("schedule") else {})})  # TCK-B4: a scheduled run's pause
+                            **({"schedule": row["schedule"]} if row.get("schedule") else {}),  # TCK-B4: a scheduled run's pause
+                            **({"stop": stop} if stop is not None else {})})
         elif row.get("carry") == "delete_failed":  # CAR-B11: remote refused the state-branch deletion at finish
             wf, _, task = str(row["thread_id"]).partition("/")
             branch = carrymod.branch_name(wf, task)

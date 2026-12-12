@@ -750,8 +750,8 @@ class EngineNodes:
 
                 for call in selfcheck.close(self.ctx.state_root, ticket):
                     self.ctx.log.write("self_check", unit=unit, item=iid, attempt=attempt, result=call.get("result"),
-                                       findings=call.get("findings"), duration_s=call.get("duration_s"),
-                                       commands=call.get("commands"))
+                                       findings=call.get("findings"), failed=call.get("failed"),
+                                       duration_s=call.get("duration_s"), commands=call.get("commands"))
         if res.partial and not res.ok:  # RCT-B11: a session the stop request ended is no failed attempt; none is recorded,
             reason = self.ctx.drain_requested()  # so no retry is charged and a resume runs the attempt again
             if reason:
@@ -1235,7 +1235,9 @@ class EngineNodes:
         """MAP-B12, MAP-B13, KIL-B4: the map's check over the joined result, with no item. A failing check or a killed
         command sets `escalate` on `record`; the gate then asks a person. A `retry` at a command_killed pause runs this
         again after the killed commands ran alone (KIL-B9 to KIL-B11)."""
+        t0 = time.monotonic()
         cres, notes = self._check(unit, state, {**record, "item": None}, workdir)
+        check_s = round(time.monotonic() - t0, 3)
         notes = [*(record.get("alone_notes") or []), *notes]
         record["alone_notes"] = []
         record["check"] = checkmod.to_json(cres)
@@ -1243,7 +1245,7 @@ class EngineNodes:
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9
             cres.runs, self.ctx.command_turn_wait_s)
         longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
-        self.ctx.log.write("check", unit=unit, item=None, attempt=None,
+        self.ctx.log.write("check", unit=unit, item=None, attempt=None, duration_s=check_s,
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
@@ -1725,7 +1727,9 @@ class EngineNodes:
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "council_dissent",
                                           "blockers": [council_dissent_blocker(unit)]}}}
         workdir = self._workdir(state, unit)
+        t0 = time.monotonic()
         cres, notes = self._check(unit, state, att, workdir)
+        check_s = round(time.monotonic() - t0, 3)
         notes = [*(att.get("alone_notes") or []), *notes]
         att["alone_runs"], att["alone_notes"] = [], []  # KIL-B10: the runs alone answered this check only
         att["check"] = checkmod.to_json(cres)
@@ -1742,7 +1746,7 @@ class EngineNodes:
             cres.runs, self.ctx.command_turn_wait_s)
         longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
-                           result="FAIL" if killed or busy else cres.result,
+                           duration_s=check_s, result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
@@ -2578,7 +2582,9 @@ class EngineNodes:
         payload = decision if isinstance(decision, dict) else {"decision": str(decision)}
         w = gatemod.apply_decision(self.ctx.spec, unit, state, payload)
         self.ctx.log.write("human", unit=unit, decision=payload.get("decision"), caller=payload.get("caller"),
-                           feedback=bool(payload.get("feedback")) and not payload.get("ruling"))
+                           feedback=bool(payload.get("feedback")) and not payload.get("ruling"),
+                           operator_reason=payload.get("operator_reason"),
+                           item=((state.get("attempts") or {}).get(unit) or {}).get("item"))  # which item's pause it answers
         if payload.get("council_decision") is not None:  # CNL-B13, EVT-B15: the person's answer is the council's outcome
             held = (state.get("attempts") or {}).get(unit) or {}
             tally = held.get("council", {}).get("tally") or {}

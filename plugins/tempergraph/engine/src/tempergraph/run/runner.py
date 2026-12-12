@@ -1085,7 +1085,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             return _refuse("decision_invalid", "--escalate goes with a retry, not another decision", tid=tid)
         d = Decision.parse("retry")
     human_payload: dict[str, Any] = {"feedback": feedback, "caller": dict(settings.caller),
-                                     "escalate": settings.escalate,
+                                     "escalate": settings.escalate, "operator_reason": settings.operator_reason,
                                      "ruling": {"applies_to": list(settings.ruling_for)} if settings.ruling else None,
                                      "revoke": list(settings.revoke_rulings)}
     declared = spec
@@ -1198,7 +1198,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if d.word == "stop":  # the segment ends; the thread stays unfinished and a resume continues it
                 intervention(root, spec, task_id, touch, d, feedback, settings, settled)
                 stop_log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
-                stop_log.write("human", unit=unit, decision="stop", caller=dict(settings.caller), feedback=False)
+                stop_log.write("human", unit=unit, decision="stop", caller=dict(settings.caller), feedback=False,
+                               operator_reason=settings.operator_reason)
                 write_json(exit_file(root, spec.name, task_id), {"schema_version": 1,
                                                                   "exit_code": int(ExitCode.STOPPED),
                                                                   "reason": "person"})

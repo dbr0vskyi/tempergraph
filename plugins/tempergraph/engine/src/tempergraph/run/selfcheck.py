@@ -108,7 +108,8 @@ def run(state_root: Path, ticket: str, out: IO[str]) -> int:
     res, _ = run_doc(doc, workdir, int(doc.get("check_timeout_s") or 1800), f"preview-{c['unit']}-{c.get('attempt')}")
     counts = {s: sum(1 for f in res.findings if f.status == s) for s in ("pass", "fail", "maybe")}
     store = Path(c["reuse_store"]) if c.get("reuse_store") else None
-    calls.append({"result": res.result, "findings": counts, "duration_s": round(time.monotonic() - t0, 3),
+    calls.append({"result": res.result, "findings": counts, "failed": checkmod.failed_ids(res),
+                  "duration_s": round(time.monotonic() - t0, 3),
                   "environmental": bool(res.environmental), "commands": checkmod.command_counts(res.runs)})
     if path is not None and path.exists():  # an attempt that ended meanwhile keeps its ticket closed
         write_json(path, {**t, "calls": calls})

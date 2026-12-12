@@ -593,11 +593,41 @@ def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
         return None
 
 
-def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
+def _stop_model(env: Env, out: Any, spec: WorkflowSpec | None) -> dict[str, Any] | None:
+    """SDD-B1 to SDD-B3: the stop document of the thread an exit 3, 4 or 5 ended, as `why` makes it (after the run
+    released its lock); None when it cannot be built, and nothing else of the output changes."""
+    if spec is None or not out.thread_id or out.exit_code not in (ExitCode.PAUSED, ExitCode.STOPPED,
+                                                                   ExitCode.BUDGET_OR_INFRA):
+        return None
+    try:
+        from tempergraph.observe import stop_document
+
+        root = _root_or_none(env)
+        if root is None:
+            return None
+        return stop_document.fit(stop_document.build(root, spec, str(out.thread_id)))
+    except Exception:  # noqa: BLE001 - the exit's own result stands
+        return None
+
+
+def _report(env: Env, out: Any, as_json: bool, since: str | None = None, *,
+            spec: WorkflowSpec | None = None) -> int:
     after = next_commands(out)
-    doc = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason, "thread_id": out.thread_id,
-           "message": out.message, "payload": out.payload, "refusals": out.refusals, "warnings": out.warnings,
-           "next": after}
+    doc: dict[str, Any] = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason,
+                           "thread_id": out.thread_id, "message": out.message, "payload": out.payload,
+                           "refusals": out.refusals, "warnings": out.warnings, "next": after}
+    stop_text: str | None = None
+    model = _stop_model(env, out, spec)
+    if model is not None:
+        try:
+            from tempergraph.observe import stop_document
+
+            stop_json = json.loads(stop_document.to_json(model))
+            stop_text = stop_document.to_text(model)
+            doc["stop"] = stop_json
+        except Exception:  # noqa: BLE001
+            stop_text = None
+            doc.pop("stop", None)
     loop = _loop_exit(env, out, since)
     later: str | None = None
     if loop is not None:
@@ -630,6 +660,8 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
             env.err.write(f"  {later}\n")
     if out.payload and out.payload.get("resume"):
         env.err.write(f"  {out.payload['resume']}\n")
+    if stop_text:  # SDD-B1: after the resume command, before the `next` reads
+        env.err.write(stop_text if stop_text.endswith("\n") else stop_text + "\n")
     for i, cmd in enumerate(after):  # CLI-B27
         env.err.write(f"  {'next: ' if i == 0 else '      '}{cmd}\n")
     return int(out.exit_code)
@@ -750,7 +782,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
 
     since = now_iso()
     out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings)
-    return _report(env, out, a.json, since)
+    return _report(env, out, a.json, since, spec=spec)
 
 
 def cmd_resume(env: Env, a: argparse.Namespace) -> int:
@@ -808,7 +840,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         root = _root_or_none(env)
         if root is not None:
             engine_file.unpin(root, spec.name, task)
-    return _report(env, out, a.json, since)
+    return _report(env, out, a.json, since, spec=spec)
 
 
 def _pinned_engine(env: Env, spec: WorkflowSpec, task: str, a: argparse.Namespace) -> int | None:
@@ -862,7 +894,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
         _emit(env, {"schema_version": 1, "status": "error", "reason": out.reason, "message": out.message,
                     "refusals": out.refusals or [out.message]})
         return int(out.exit_code)
-    return _report(env, out, a.json, since)
+    return _report(env, out, a.json, since, spec=spec)
 
 
 def _root(env: Env) -> Path:
