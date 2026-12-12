@@ -489,7 +489,9 @@ def test_lff_ac7_a_fact_that_is_not_held_is_not_recorded(tmp_path: Path) -> None
             assert "not recorded" in text, cause
     for n, cause in enumerate(("gap_escalation", "declared_unused:helper")):
         for text in _evidence(tmp_path / f"g{n}", cause=cause):
-            assert "not recorded" not in text, cause
+            # the cause's own line: the size and rate blocks of LRC-B6 to LRC-B8 read `not recorded` for a log with no records
+            own = [ln for ln in text.splitlines() if not ln.startswith(("- `plan` input characters", "- `plan` values over", "- `plan` rate"))]
+            assert own and "not recorded" not in "\n".join(own), cause
 
 
 def test_lff_ac7_a_judgement_record_with_no_statuses_says_not_recorded_never_zero(tmp_path: Path) -> None:
