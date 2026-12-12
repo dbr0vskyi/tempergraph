@@ -1,0 +1,178 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/l4",
+  "message": "temperspec/l4 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--l4",
+    "resume": "tempergraph resume temperspec l4 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g3",
+        "text": "G3: Criterion 3 makes one pause one report with a row per cause, but ISS-B7 and the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` state one issue per cause key. Which applies? a) follow the criterion: one issue per pause, rows per cause, change ISS-B7 and write a new record beside or r\u2026 b) keep ISS-B7 and the record, deliver only criteria 1, 2, 4, 5 and the per-check-id split, and stop for a changed request on the rest",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: Which key opens an issue once criterion 3 holds (cause key, or thread + segment end + pause reason), and what a later pause of the same cause does? a) key stays the cause; the pause's report is one comment or issue naming the cause rows b) key becomes thread, segment end and pause reason, fingerprints and cause lines unchanged",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-13T15:12:32+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 51 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/l4 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/l4",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.0+5ade15a088d6",
+    "registered_version": "0.9.0+5ade15a088d6",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g3",
+          "text": "G3: Criterion 3 makes one pause one report with a row per cause, but ISS-B7 and the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u1",
+          "text": "U1: Which key opens an issue once criterion 3 holds (cause key, or thread + segment end + pause reason), and what a later pause of the same cause does? a) key stays the cause; the pause's report is o\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 3.68953,
+      "estimated": 2.671964,
+      "incomplete": false,
+      "sessions": 22
+    },
+    "budgets": [],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 3.270988,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.418542,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.0",
+      "segment": 0,
+      "last_seq": 131
+    },
+    "events": [
+      "128 2026-12-12T15:12:32.105Z paused at ask_owner (input): tempergraph resume temperspec l4 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_\u2026",
+      "127 2026-12-12T15:12:32.103Z gate ask_owner: ESCALATE -> human",
+      "126 2026-12-12T15:12:32.100Z entered ask_owner (visit 1, from proceed)",
+      "125 2026-12-12T15:12:32.044Z route ask_route -> ask_owner",
+      "124 2026-12-12T15:12:32.042Z gate ask_route: PROCEED -> ask_owner",
+      "123 2026-12-12T15:12:32.039Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/l4 --since 122",
+    "resume": [
+      "tempergraph resume temperspec l4 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "left_out": {}
+  }
+}
+temperspec/l4: temperspec/l4 is waiting for a person
+  tempergraph resume temperspec l4 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/l4 (temperspec)
+state: paused
+version: 0.9.0+5ade15a088d6 registered: 0.9.0+5ade15a088d6
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g3: G3: Criterion 3 makes one pause one report with a row per cause, but ISS-B7 and the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate…; choices: a, b; default: b; required
+  u1: U1: Which key opens an issue once criterion 3 holds (cause key, or thread + segment end + pause reason), and what a later pause of the same cause does? a) key stays the cause; the pause's report is o…; choices: a, b; default: a; required
+attempt: none recorded
+budgets: none charged
+units by cost:
+  read_gap: 3.270988 (complete)
+  triage: 0.418542 (complete)
+cost: reported 3.68953, estimated 2.671964, incomplete False, sessions 22
+run: engine 0.12.0, segment 0, last seq 131
+last records:
+  128 2026-12-12T15:12:32.105Z paused at ask_owner (input): tempergraph resume temperspec l4 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_…
+  127 2026-12-12T15:12:32.103Z gate ask_owner: ESCALATE -> human
+  126 2026-12-12T15:12:32.100Z entered ask_owner (visit 1, from proceed)
+  125 2026-12-12T15:12:32.044Z route ask_route -> ask_owner
+  124 2026-12-12T15:12:32.042Z gate ask_route: PROCEED -> ask_owner
+  123 2026-12-12T15:12:32.039Z check ask_route: PASS
+read on with: tempergraph events temperspec/l4 --since 122
+resume:
+  tempergraph resume temperspec l4 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/l4 --detail --unit ask_owner
+        tempergraph attention
