@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -1348,6 +1348,61 @@
             "check": "tgwf_temperspec.checks:plan_check"
           },
           "severity": "warning"
+        },
+        {
+          "id": "ts-plan-pins",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The verification list of a simple plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B1 to VFL-B4, VFL-B7)",
+          "check_method": "From the file-to-spec index of the files the plan edits, fail each test that carries an edited spec's id, tests its form or names an edited file by path and that no verification command runs, the last unless the plan names it; N/A for a complex plan",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:plan_check"
+          },
+          "serves": [
+            "ts-verify"
+          ]
+        },
+        {
+          "id": "ts-plan-budget",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "No spec the plan edits is over 400 lines or 30,720 bytes when the plan check runs (VFL-B5)",
+          "check_method": "Measure the lines and bytes of each spec the plan edits against 400 lines and 30,720 bytes",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:plan_check"
+          },
+          "serves": [
+            "ts-spec-cap"
+          ]
+        },
+        {
+          "id": "ts-plan-arch",
+          "severity": "blocker",
+          "verified_by": "judge",
+          "text": "No plan row contradicts an architectural behaviour, a `Does not own` row or an accepted decision record of a spec that owns the file the row changes, as the plan check gives them from the file-to-spec index (ABH-B23 to ABH-B25)",
+          "check_method": "Read the check evidence `Architecture of the files the plan's rows change`, open each spec and record it names, and read each row's Change against them",
+          "source": "interview",
+          "verifier": {
+            "references": [
+              "triage_note"
+            ],
+            "scale": {
+              "met": "no row's change makes false a behaviour, a `Does not own` row or an accepted record given for its file",
+              "partial": "no row contradicts one, but a row's Change leaves unclear whether it keeps one given for its file",
+              "unmet": "a row's change would make false an architectural behaviour, put into its file a rule a `Does not own` row gives to another spec, or go against an accepted decision record given for its file",
+              "evidence": "per row the check evidence names: the row id, its file and the behaviour id or record path it keeps, quoted",
+              "n_a": "the check found it not applicable: no spec that owns a file of the plan's rows is marked, has a `Does not own` row or names a record, or the plan has no task rows yet",
+              "seeds": [
+                "met-ts-plan-arch",
+                "unmet-ts-plan-arch"
+              ]
+            }
+          },
+          "serves": [
+            "ts-accepted"
+          ]
         }
       ]
     },
@@ -1481,6 +1536,20 @@
           },
           "serves": [
             "ts-accepted"
+          ]
+        },
+        {
+          "id": "ts-exp-pins",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The verification list of the expanded plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B6)",
+          "check_method": "The reading of `ts-plan-pins` on the expanded plan",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:expand_check"
+          },
+          "serves": [
+            "ts-verify"
           ]
         }
       ]
@@ -2141,6 +2210,17 @@
           "serves": [
             "ts-accepted"
           ]
+        },
+        {
+          "id": "ts-code-covered",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A file the run changed that a test of a spec the run did not touch reads is listed as a lead that names the spec, the file and the test, and fails nothing (FSI-B9)",
+          "check_method": "Compute the file-to-spec index for each changed file that is not a test or a document; for each spec that owns it through a test that reads it (by path or module name) and that the run did not edit, the plan's front matter does not name and no plan row or requirement names an id of, report a maybe naming the spec, the file and the test",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
         }
       ]
     },
@@ -2526,6 +2606,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-11T12:00:00.000Z",
+      "note": "issues 128, 464 and 562: the file-to-spec index, computed at each check from the specs, the plan's rows and the ids the tests carry, never stored (spec file-spec-index); the plan check asks the verification list for the tests that pin each spec and file the plan edits and fails a spec over the budget (ts-plan-pins, ts-plan-budget; ts-exp-pins at expand; spec verification-list); the plan judge grades each row against the architectural behaviours, `Does not own` rows and records of the specs that own its file (ts-plan-arch; spec architectural-behaviours); the code check reports a changed file a test of an untouched spec reads as a lead (ts-code-covered); the related specs include the specs that depend on an edited spec; the outcome check records the fact `collateral-edits`. The plan gate holds 10 blocker criteria and the expand gate 9, so the audit reports `oversized-step` at both, as at triage, discovery and code"
     }
   ]
 }
