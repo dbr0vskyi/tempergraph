@@ -495,20 +495,41 @@ def _differing_settings(seg: Sequence[Mapping[str, Any]], declared: Any, names: 
     return found[:MAX_SETTINGS], max(0, len(found) - MAX_SETTINGS)
 
 
-def _workspace_mode(records: Sequence[Mapping[str, Any]]) -> str:
-    """LRC-B3, LRC-B11: the `mode` of the latest `workspace` record of the run log when the closed list of modes
-    holds it, else `not recorded`."""
-    rec = next((r for r in reversed(records) if r.get("kind") == "workspace" and "mode" in r), None)
-    got = report_fields.admit("enum", rec.get("mode"), allowed=report_sets.closed("workspace_mode")) if rec else None
-    return str(got) if got is not None else NOT_RECORDED
+def _through_segment(records: Sequence[Mapping[str, Any]], started: str | None) -> Sequence[Mapping[str, Any]]:
+    """The records up to the end of the segment that starts at `started` (the whole log when None or not found): what
+    a later segment wrote is no fact of a finding of this one."""
+    starts = [i for i, r in enumerate(records) if r.get("kind") == "run_started"]
+    if started:
+        for n, i in enumerate(starts):
+            if str(records[i].get("ts") or "") == started:
+                return records[:starts[n + 1]] if n + 1 < len(starts) else records
+    return records
 
 
-def _killed_facts(seg: Sequence[Mapping[str, Any]], declared: Any) -> list[dict[str, Any]]:
-    """LRC-B4, LRC-B5, LRC-B11: when the segment's latest `pause` is for a killed command, the facts of each command it
-    names (at most `MAX_COMMANDS`): the seconds given, run, of the last finished run and waited (numbers, None when the
-    entry holds none), whether another run held the turn (a flag, None when not held in the entry) and the prefix
-    when the workflow declares it (None otherwise). The arguments and the folder of a command are never read."""
-    pause = next((r for r in reversed(seg) if r.get("kind") == "pause"), None)
+def _workspace_mode(records: Sequence[Mapping[str, Any]], started: str | None = None) -> str:
+    """LRC-B3, LRC-B11: the `mode` of the latest `workspace` record of the run log, up to the end of the finding's
+    segment, that names one the closed list of modes holds, else `not recorded`. A record of a session that left a
+    worktree it does not own (`action` `foreign`, written with the fixed mode `worktree`) says nothing of the thread's
+    own workspace, and a record with no mode (absent or None) leaves the earlier one in place."""
+    modes = report_sets.closed("workspace_mode")
+    for r in reversed(_through_segment(records, started)):
+        if r.get("kind") != "workspace" or r.get("action") == "foreign" or r.get("mode") is None:
+            continue
+        got = report_fields.admit("enum", r.get("mode"), allowed=modes)
+        return str(got) if got is not None else NOT_RECORDED
+    return NOT_RECORDED
+
+
+def _killed_facts(seg: Sequence[Mapping[str, Any]], declared: Any, finding: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """LRC-B4, LRC-B5, LRC-B11: when the pause of the finding's segment is for a killed command, the facts of each
+    command it names (at most `MAX_COMMANDS`): the seconds given, run, of the last finished run and waited (numbers,
+    None when the entry holds none), whether another run held the turn (a flag, None when not held in the entry) and
+    the prefix when the workflow declares it (None otherwise). The pause is the one `pause_facts.pause_reason` reads:
+    the latest at the finding's unit (and child), else the segment's last. The arguments and the folder of a command
+    are never read."""
+    pauses = [r for r in seg if r.get("kind") == "pause"]
+    pause = next((p for p in reversed(pauses) if str(p.get("unit") or "") == str(finding.get("unit") or "")
+                  and str(p.get("child") or "") == str(finding.get("child") or "")), pauses[-1] if pauses else None)
     if pause is None or pause.get("reason") != "command_killed" or not isinstance(pause.get("command_killed"), list):
         return []
     prefixes = declared_prefixes(declared)
@@ -549,7 +570,7 @@ def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode
     release = typed("version", platform.release())
     shown, left_out = _differing_settings(seg, declared, names)
     out: dict[str, Any] = {
-        "settings": shown, "settings_left_out": left_out, "workspace_mode": _workspace_mode(records),
+        "settings": shown, "settings_left_out": left_out, "workspace_mode": _workspace_mode(records, segment_started),
         "engine_version": typed("version", started.get("engine_version")) or ENGINE_VERSION,
         "loop_engine_version": ENGINE_VERSION,
         "workflow_version": typed("version", started.get("workflow_version")),
@@ -594,7 +615,7 @@ def run_facts(records: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
         "rerun_of": typed("id", finding.get("rerun_of") or ""),
         "machine": typed("id", finding.get("machine")),
         "facts": _facts_line(facts, names) if facts else None,
-        "killed": _killed_facts(seg, declared),
+        "killed": _killed_facts(seg, declared, finding),
     }
     return {k: v for k, v in out.items() if v not in (None, "", {}, [])}
 

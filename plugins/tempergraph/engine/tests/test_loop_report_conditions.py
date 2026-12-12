@@ -137,6 +137,51 @@ def test_lrc_ac2_the_workspace_mode_is_the_mode_of_the_latest_workspace_record(t
             assert _line(body, "Workspace mode") == f"- Workspace mode: `{mode}`"
 
 
+def test_lrc_ac2_a_foreign_worktree_record_does_not_replace_the_mode_of_a_thread_that_ran_in_place(tmp_path: Path) -> None:  # LRC-AC2
+    # the engine writes `action="foreign", mode="worktree"` when a session leaves a worktree it does not own (run/nodes.py)
+    foreign = {"kind": "workspace", "action": "foreign", "unit": "draft", "mode": "worktree", "path": "w", "branch": "b"}
+    for body in _both(tmp_path, _cand(_records([], "in_place", [foreign]))):
+        assert _line(body, "Workspace mode") == "- Workspace mode: `in_place`"
+
+
+def test_lrc_ac2_a_later_workspace_record_with_no_mode_leaves_the_earlier_mode(tmp_path: Path) -> None:  # LRC-AC2
+    # `runner.workspace_record` writes `mode=ws.get("mode")`: a key holding None, or no key at all in a record of an old engine
+    for n, later in enumerate(({"kind": "workspace", "action": "kept", "mode": None}, {"kind": "workspace", "action": "kept"})):
+        for body in _both(tmp_path / str(n), _cand(_records([], "worktree", [later]))):
+            assert _line(body, "Workspace mode") == "- Workspace mode: `worktree`"
+
+
+def test_lrc_ac6_a_thread_with_no_usable_workspace_record_reads_not_recorded(tmp_path: Path) -> None:  # LRC-AC6
+    foreign = {"kind": "workspace", "action": "foreign", "unit": "draft", "mode": "worktree"}
+    for n, extra in enumerate(([foreign], [{"kind": "workspace", "action": "kept", "mode": None}],
+                               [foreign, {"kind": "workspace", "action": "kept"}])):
+        for body in _both(tmp_path / str(n), _cand(_records([], None, extra))):
+            assert _line(body, "Workspace mode") == f"- Workspace mode: {NR}"
+
+
+def test_lrc_ac2_a_workspace_record_of_a_later_segment_does_not_replace_the_mode_of_the_findings_segment(tmp_path: Path) -> None:  # LRC-AC2
+    first = "2026-11-24T10:00:00+00:00"
+    records = [*_records([], "in_place"),
+               {"kind": "run_started", "ts": "2026-11-25T10:00:00+00:00", "engine_version": "1.4.0"},
+               {"kind": "workspace", "mode": "worktree", "action": "prepared"}]
+    cand = _cand(records)
+    cand = dataclasses.replace(cand, finding={**cand.finding, "segment_started": first})
+    for body in _both(tmp_path, cand):
+        assert _line(body, "Workspace mode") == "- Workspace mode: `in_place`"
+
+
+def test_lrc_ac1_the_settings_of_a_later_segment_do_not_replace_those_of_the_findings_segment(tmp_path: Path) -> None:  # LRC-AC1
+    first = "2026-11-24T10:00:00+00:00"
+    records = [*_records([_row("settings.depth", 5)], "in_place"),
+               {"kind": "run_started", "ts": "2026-11-25T10:00:00+00:00", "engine_version": "1.4.0"},
+               {"kind": "settings_resolved", "rows": [_row("settings.keep", False)], "changed_keys": [], "stage": "run"}]
+    cand = _cand(records)
+    cand = dataclasses.replace(cand, finding={**cand.finding, "segment_started": first})
+    for body in _both(tmp_path, cand):
+        line = _line(body, "Settings that differ from the default")
+        assert "`settings.depth` 5" in line and "settings.keep" not in line
+
+
 def test_lrc_ac6_a_thread_with_neither_record_reads_not_recorded_and_still_files(tmp_path: Path) -> None:  # LRC-AC6
     for body in _both(tmp_path, _cand(_records(None))):
         assert _line(body, "Settings that differ from the default") == f"- Settings that differ from the default: {NR}"

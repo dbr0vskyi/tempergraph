@@ -4,6 +4,7 @@ Engine fixture workflows that name no workflow (EWB)."""
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -66,6 +67,19 @@ def test_lrc_ac4_each_key_of_the_latest_attempts_step_and_judge_sessions_is_writ
                        _start("judge", {"a": 120}, 2))
     for body in _both(tmp_path, _cand_of(records)):
         assert _line(body, "input characters") == "- `draft` input characters: step `a` 120, `b` 40; judge `a` 120"
+
+
+def test_lrc_ac4_the_sizes_and_overflows_of_a_later_segment_do_not_replace_those_of_the_findings_segment(
+        tmp_path: Path) -> None:  # LRC-AC4, AC 3
+    first = "2026-11-24T10:00:00+00:00"
+    records = [*_records(_start("step", {"a": 120}), _over("a", "kept")),
+               {"kind": "run_started", "ts": "2026-11-25T10:00:00+00:00", "engine_version": "1.4.0"},
+               _start("step", {"a": 7, "z": 1}, 2), _over("a", "failed", 900, 800)]
+    cand = _cand_of(records)
+    cand = dataclasses.replace(cand, finding={**cand.finding, "segment_started": first})
+    for body in _both(tmp_path, cand):
+        assert _line(body, "input characters") == "- `draft` input characters: step `a` 120"
+        assert "900" not in "\n".join(_evidence(body)) and "`z`" not in "\n".join(_evidence(body))
 
 
 def test_lrc_ac4_a_judge_reask_and_reread_do_not_replace_the_steps_or_the_judges_sizes(

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +68,30 @@ def test_lrc_ac3_a_prefix_only_the_repositorys_commands_file_declares_reads_not_
 def test_lrc_ac3_a_segment_that_ended_in_another_pause_leaves_none_of_the_facts(tmp_path: Path) -> None:  # LRC-AC3
     for body in _filed(tmp_path, _entry(), reason="approval"):
         assert _killed(body) == []
+
+
+def test_lrc_ac3_the_pause_of_the_findings_unit_is_the_one_read_not_the_latest_pause_of_another_unit(tmp_path: Path) -> None:  # LRC-AC3
+    # two units paused in one segment: the finding of `draft` reads the pause at `draft`, as its exit reason does
+    killed = _pause(_entry())
+    other = {**_pause(_entry("pytest", limit_s=7), reason="approval"), "unit": "review"}
+    for body in _both(tmp_path / "a", _cand(_records([], "in_place", [killed, other]), DECLARED)):
+        (line,) = _killed(body)
+        assert "given `100` s" in line and "prefix `make test`" in line
+    later_killed = {**_pause(_entry("pytest", limit_s=7)), "unit": "review"}
+    for body in _both(tmp_path / "b", _cand(_records([], "in_place", [_pause(_entry(), reason="approval"), later_killed]),
+                                            DECLARED)):
+        assert _killed(body) == []  # the killed command of another unit is not a fact of this finding
+
+
+def test_lrc_ac3_a_pause_of_a_later_segment_is_not_read(tmp_path: Path) -> None:  # LRC-AC3
+    records = _records([], "in_place", [_pause(_entry())])
+    later = [{"kind": "run_started", "ts": "2026-11-25T10:00:00+00:00", "engine_version": "1.4.0"},
+             _pause(_entry(limit_s=7), reason="approval")]
+    cand = _cand([*records, *later], DECLARED)
+    cand = dataclasses.replace(cand, finding={**cand.finding, "segment_started": "2026-11-24T10:00:00+00:00"})
+    for body in _both(tmp_path, cand):
+        (line,) = _killed(body)
+        assert "given `100` s" in line
 
 
 def test_lrc_ac3_at_most_20_commands_are_written(tmp_path: Path) -> None:  # LRC-B4
