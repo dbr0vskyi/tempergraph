@@ -444,6 +444,33 @@ class _Validator:
                 elif part not in ("", "."):
                     depth += 1
 
+    def _normalise(self, name: str, u: UnitSpec) -> None:
+        """NRM-B15: the declared kinds of a gate's normalising step."""
+        kinds = u.gate.normalise
+        if not kinds:
+            return
+        if u.gate.check is None:
+            self.err("normalise-without-check", name, "`normalise` needs a gate `check`")
+        files = _produced_files(u)
+        seen: set[str] = set()
+        for k in kinds:
+            if not isinstance(k.name, str) or not SLUG_RE.match(k.name):
+                self.err("normalise-name-invalid", name, f"normalise kind name {k.name!r} is no slug")
+            elif k.name in seen:
+                self.err("normalise-name-repeated", name, f"normalise kind {k.name!r} is declared twice")
+            seen.add(k.name)
+            if k.repair is None:
+                self.err("normalise-repair-missing", name, f"normalise kind {k.name!r} has no `repair`")
+            else:
+                self._callable(name, k.repair, "normalise repair")
+            if k.extract is None:
+                self.err("normalise-extract-missing", name, f"normalise kind {k.name!r} has no `extract`")
+            else:
+                self._callable(name, k.extract, "normalise extract")
+            if k.artifact not in files:
+                self.err("normalise-artifact-not-file", name,
+                         f"normalise kind {k.name!r} names {k.artifact!r}, which the unit does not produce as a `file`")
+
     def _routing(self) -> None:
         if not self.spec.routing.description.strip():
             self.err("routing-description-missing", None, "routing metadata needs a one-line description")
@@ -461,6 +488,7 @@ class _Validator:
             self.err("timeout-invalid", name, "`check_timeout_s` must be a whole number of seconds from 1 to 14400")
         if g.check is not None:
             self._callable(name, g.check, "check")
+        self._normalise(name, u)
         self._may_skip(name, g)
         self._back(name, g)
         self._fallback(name, u)
@@ -1130,6 +1158,20 @@ def _aliases(model: str | tuple[str, ...] | None) -> list[str]:
     if isinstance(model, str):
         return [model]
     return [m for m in model if isinstance(m, str)]
+
+
+def _produced_files(u: UnitSpec) -> set[str]:
+    """The keys a unit's step, script unit or `before`/`after` scripts produce as `file`."""
+    keys: set[str] = set()
+    sources: list[Mapping[str, object]] = []
+    if u.step is not None:
+        sources.append(u.step.produces)
+        sources.extend(sc.produces for sc in u.step.before + u.step.after)
+    if u.script is not None:
+        sources.append(u.script.produces)
+    for src in sources:
+        keys |= {k for k, kind in src.items() if kind == "file"}
+    return keys
 
 
 def _produced(u: UnitSpec) -> set[str]:

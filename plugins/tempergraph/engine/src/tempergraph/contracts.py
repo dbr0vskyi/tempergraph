@@ -164,6 +164,16 @@ class JudgeSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
+class NormaliseKind:
+    """CON-B17: one declared kind of form-only repair of a file artifact, with its extract function."""
+
+    name: str
+    artifact: str
+    repair: CallableRef | None = None
+    extract: CallableRef | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class GateSpec:
     check: CallableRef | None = None
     check_timeout_s: int = 1800
@@ -177,6 +187,7 @@ class GateSpec:
     loop_budget: int = 1
     retry_budget: int = 2
     judge_may_skip: tuple[str, ...] = ()
+    normalise: tuple[NormaliseKind, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
