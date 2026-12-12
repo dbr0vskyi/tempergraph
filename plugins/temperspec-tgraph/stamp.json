@@ -2,7 +2,7 @@
   "schema_version": 1,
   "engine_version": "0.12.0",
   "workflow_api": 1,
-  "workflow_version": "0.8.0+c25945c51b83",
+  "workflow_version": "0.8.1+227526f83520",
   "docs_digest": "81707889b26eceb0a2d0006bb693c228092f5ebfe3ae1934231e21693fd356fc",
   "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
@@ -97,6 +97,10 @@
     {
       "id": "E0.6.0-2",
       "by": "none"
+    },
+    {
+      "id": "E0.12.0-3",
+      "by": "none"
     }
   ],
   "tool_set": {
@@ -164,5 +168,5 @@
     "warning": 54
   },
   "upgrade_id": "temperspec-0.12.0",
-  "stamped_at": "2026-12-11T23:00:00.000Z"
+  "stamped_at": "2026-12-11T23:16:30.128Z"
 }

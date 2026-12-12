@@ -20,5 +20,22 @@
         "reason": "A phase session runs the same verification commands as the code step, as the repository's instructions write them; `cd <folder> && <command>` is the one chain the workflow resolves (RCM-B1 of docs/specs/repository-commands.spec.md)."
       }
     ]
+  },
+  "improvement": {
+    "aims": {
+      "targets": {
+        "cost_usd": 18.66,
+        "wall_minutes": 211.5,
+        "met_share": 0.86
+      },
+      "units": {
+        "discovery": {
+          "cost_share": 0.324
+        },
+        "code": {
+          "cost_share": 0.125
+        }
+      }
+    }
   }
 }

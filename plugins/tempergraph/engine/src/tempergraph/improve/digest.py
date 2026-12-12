@@ -304,6 +304,7 @@ def build(session_dir: Path, run_rec: Mapping[str, Any], unit_decl: Mapping[str,
         "cd_before_git": sum(1 for s in shell if CD_BEFORE_GIT.search(s)),
         "outside_workspace": sum(1 for _, c in calls if OUTSIDE in str(c.summary or "")),
         "end": _end(run_rec, tl),
+        "ended_on_failure": _ended_on_failure(calls),
     }
     if doc["kind"] in JUDGE_KINDS:
         opened = {p for p in read_paths if p}
@@ -318,6 +319,23 @@ def build(session_dir: Path, run_rec: Mapping[str, Any], unit_decl: Mapping[str,
         b = set(doc["_commands"]) | set(doc["_wrote"])
         doc["prior_overlap"] = round(len(a & b) / len(a), 3) if a else 0.0
     return doc
+
+
+ACTING_CAPS = WRITE_CAPS | {"shell"}  # SRV-B46: the calls a claim of success rests on
+
+
+def _ended_on_failure(calls: Sequence[tuple[int, Call]]) -> dict[str, Any] | None:
+    """SRV-B46: the last failed write, edit or shell call and what ran after it; names and numbers, no text."""
+    last = max((i for i, (_, c) in enumerate(calls) if c.ok is False and c.capability in ACTING_CAPS), default=None)
+    if last is None:
+        return None
+    n, failed = calls[last]
+    after = [c for _, c in calls[last + 1:]]
+    k = int(params.value("digest.end_calls"))
+    return {"turn": n, "capability": failed.capability, "tool": failed.name, "target": _target(failed),
+            "error_class": failed.error_class, "acted_after": any(c.capability in ACTING_CAPS for c in after),
+            "recovered": any(c.ok and (c.name, c.summary) == (failed.name, failed.summary) for c in after),
+            "last_ok": [c.ok for _, c in calls[-k:]]}
 
 
 def _counts(xs: Iterable[str]) -> dict[str, int]:
@@ -467,6 +485,9 @@ def causes(digests: Sequence[Mapping[str, Any]], *, root: Path | None = None, wo
             gave = (mine or {}).get("gave") or ()
             if 1 <= read < float(params.value("digest.judge_read_share")) * total and int(d.get("attempt") or 1) in gave:
                 add(unit, "judge_partial_read", d, changed_read=read, changed_total=total)
+        ended = d.get("ended_on_failure")
+        if step and isinstance(ended, Mapping) and not ended.get("recovered"):  # SRV-B47: a review signal, recorded only
+            add(unit, "unverified_end", d)
         if kind == "retry" and float(d.get("prior_overlap") or 0) >= float(params.value("digest.retry_overlap")):
             add(unit, "retry_same_path", d, prior_overlap=float(d.get("prior_overlap") or 0))
     if root is not None:

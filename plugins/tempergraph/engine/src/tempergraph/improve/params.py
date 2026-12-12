@@ -12,9 +12,16 @@ class Param:
     value: float
     provenance: Literal["default_no_data", "fitted", "owner_decision"] = "default_no_data"
     source: str = ""
+    words: tuple[str, ...] = ()  # a word list parameter: `value` is its length
 
     def to_json(self) -> dict[str, object]:
-        return {"name": self.name, "value": self.value, "provenance": self.provenance, "source": self.source}
+        return {"name": self.name, "value": self.value, "provenance": self.provenance, "source": self.source,
+                **({"words": list(self.words)} if self.words else {})}
+
+
+# SRV-B49: words that read as a claim of completion; English only, matched while a review's view is built
+CLAIM_WORDS = ("done", "complete", "completed", "finished", "fixed", "implemented", "resolved", "succeeded",
+               "all tests pass", "tests pass", "ready")
 
 
 PARAMS = {p.name: p for p in (
@@ -58,7 +65,10 @@ PARAMS = {p.name: p for p in (
     Param(name="digest.retry_overlap", value=0.8, source="SRV-B12"),
     Param(name="digest.unused_runs", value=5, source="SRV-B12"),
     Param(name="digest.judge_read_share", value=0.25, source="SRV-B31"),
+    Param(name="digest.end_calls", value=5, source="SRV-B46"),
+    Param(name="review.claim_words", value=len(CLAIM_WORDS), source="SRV-B49", words=CLAIM_WORDS),
     Param(name="review.max_input_tokens", value=60_000, source="SRV-B17"),
+    Param(name="review.declaration_chars", value=8_000, source="SRV-B53"),
     Param(name="review.max_sessions.signals", value=3, source="SRV-B21"),
     Param(name="review.run_share.dev", value=0.25, source="SRV-B21"),
     Param(name="review.run_share.stable", value=0.10, source="SRV-B21"),
@@ -109,3 +119,8 @@ def value(name: str) -> float:
 def max_sessions(depth: str) -> int:
     """SRV-B21: `review.max_sessions.<depth>`, the sessions a review of that depth may read in one run."""
     return int(PARAMS[f"review.max_sessions.{depth}"].value)
+
+
+def words(name: str) -> tuple[str, ...]:
+    """A word list parameter's words (SRV-B49)."""
+    return PARAMS[name].words

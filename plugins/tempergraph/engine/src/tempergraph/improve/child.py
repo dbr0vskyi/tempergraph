@@ -194,7 +194,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
         from tempergraph.model import flow
         from tempergraph.package.manifest import declared_step_files
 
-        criteria = [{"unit": u, "id": str(c["id"]), "text": str(c["text"])}
+        criteria = [{"unit": u, "id": str(c["id"]), "text": str(c["text"]),
+                     **({"serves": list(c["serves"])} if c.get("serves") else {})}  # ALN-B33
                     for u, d in unit_decls(spec).items() for c in d["criteria"]]
         if spec.outcome is not None:
             criteria += [{"unit": flow.OUTCOME_UNIT, "id": str(c.id), "text": str(c.text)}

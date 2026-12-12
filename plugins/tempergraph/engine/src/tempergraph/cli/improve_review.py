@@ -76,6 +76,9 @@ def _text(doc: dict[str, Any]) -> str:
                              f" criterion {o.get('criterion')}: {o.get('note') or ''}")
     for r in doc.get("rows") or []:
         lines.append(f"{r['workflow']} {r['unit']} {r['category']} {r['check']}: {r['count']}")
+    for r in doc.get("rates") or []:  # SRV-B50
+        lines.append(f"{r['workflow']} {r['version'] or '-'} {r['category']}: {r['kept']} of {r['sessions']} "
+                     f"sessions reviewed ({r['rate']})")
     return "\n".join(lines) + "\n"
 
 

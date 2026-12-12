@@ -6,7 +6,10 @@
     "Read pass rates, time, cost and the spread across repetitions per setup with `evals bench report`, and `--pair <a> <b>` for a paired result.",
     "The cost lens runs in the loop child every 10th final exit of a version, with three new rules: a unit's first-attempt share of cost, a judge that passes nearly always at a large share of its step's cost, and a check that fails on the first try in most visits.",
     "`report` gives each route arm's share and cost per run per workflow version; the loop flags an arm taken in under a tenth of at least 20 runs.",
-    "Review repeats and corroborated artifact observations file as issues; a person's open issue that names the category takes the comment."
+    "Review repeats and corroborated artifact observations file as issues; a person's open issue that names the category takes the comment.",
+    "Session review flags a session that ends after an unrepaired failed call as `false_completion`.",
+    "Reviewers get each unit's intermediate criteria and the final criteria they serve.",
+    "`improvement.aims` declares per-run targets, unit purposes and cost shares, and invariant globs."
   ],
   "upgrade": [],
   "groups": [
@@ -41,6 +44,23 @@
         {
           "text": "Review repeats and corroborated artifact observations file as issues",
           "id": "E0.12.0-6"
+        }
+      ]
+    },
+    {
+      "title": "Session review and aims",
+      "lines": [
+        {
+          "text": "Session review flags a session that ends after an unrepaired failed call",
+          "id": "E0.12.0-7"
+        },
+        {
+          "text": "Reviewers see what each unit serves",
+          "id": "E0.12.0-8"
+        },
+        {
+          "text": "A workflow can declare its aims in improvement.aims",
+          "id": "E0.12.0-9"
         }
       ]
     }

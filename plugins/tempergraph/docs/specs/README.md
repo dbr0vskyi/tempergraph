@@ -42,6 +42,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [feedback-and-judge-reliability.spec.md](feedback-and-judge-reliability.spec.md) FBK: labels, reliability grades, labelling queue, binding-shift watch.
 - [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
 - [improvement-data.spec.md](improvement-data.spec.md) IMD: the loop's requirements on the shared run store.
+- [improvement-aims.spec.md](improvement-aims.spec.md) AIM: what a workflow declares it aims for (`improvement.aims`): run targets, unit purposes and cost shares, invariant patterns.
 - [session-review.spec.md](session-review.spec.md) SRV: the model-free session digest, review plans and the tool-less reviewer.
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
@@ -102,6 +103,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
+- [review-unit-declaration.spec.md](review-unit-declaration.spec.md) SRV (split from 44): what a session reviewer is told of a unit, with the intermediate outcome it serves.
+- [unverified-session-end.spec.md](unverified-session-end.spec.md) SRV (split from 44): a step session that ended after a failed write, edit or shell call nothing repaired, its signal and the category `false_completion`.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records.

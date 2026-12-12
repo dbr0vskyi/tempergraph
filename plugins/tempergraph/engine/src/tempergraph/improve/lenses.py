@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
+from tempergraph.improve import aims as aimsmod
 from tempergraph.improve import causes as causemod
 from tempergraph.improve import params
 from tempergraph.model import flow
@@ -132,10 +133,11 @@ COST_PARAMS = ("cost.window_days", "cost.min_runs", "cost.repeat_share", "cost.m
 
 def cost_rules(spec: WorkflowSpec, root: Path, version: str | None, now: datetime | None = None) -> dict[str, Any]:
     """The model-free cost lens over a 30-day window of one version (SIL-B10, LCR-B1 to LCR-B5)."""
-    return cost_findings(root, spec.name, version, now)
+    return cost_findings(root, spec.name, version, now, spec)
 
 
-def cost_findings(root: Path, workflow: str, version: str | None, now: datetime | None = None) -> dict[str, Any]:
+def cost_findings(root: Path, workflow: str, version: str | None, now: datetime | None = None,
+                  spec: WorkflowSpec | None = None) -> dict[str, Any]:
     """The cost lens of one workflow version, read from the ledger and the run logs only (SIL-B10, LCR-B1 to LCR-B5):
     the release 1 rules over the window, then the rules over the version's last `cost.recent_runs` runs."""
     now = now or datetime.now(UTC)
@@ -187,7 +189,8 @@ def cost_findings(root: Path, workflow: str, version: str | None, now: datetime 
     def add(rule: str, unit: str, usd: float, **extra: Any) -> None:
         saving = round(usd * lever * scale, 2)
         found.append({"rule": rule, "unit": unit, "monthly_saving_usd": saving, "filed": saving >= floor,
-                      "basis": "reported, else estimated", **extra})
+                      "basis": "reported, else estimated", **extra,
+                      "provenance": aimsmod.engine_default("cost.max_lever_share", "cost.min_monthly_usd")})  # AIM-B5
 
     for unit, p in per.items():
         total = p["step"] + p["retry"] + p["judge"]
@@ -206,7 +209,9 @@ def cost_findings(root: Path, workflow: str, version: str | None, now: datetime 
             add("recurring_blocker", unit, float(p.get("retry", 0.0)), criterion=cid, runs=len(ts))
     for unit, n_unpriced in unpriced.items():
         found.append({"rule": "unpriced_gate", "unit": unit, "sessions": n_unpriced, "monthly_saving_usd": None,
-                      "filed": False, "basis": "unpriced"})
+                      "filed": False, "basis": "unpriced", "provenance": aimsmod.engine_default()})
+    if spec is not None:
+        found += _aimed(spec, root, rows, per, scale, floor)  # AIM-B3, AIM-B4: the workflow's declared aims
     recent = threads[-int(params.value("cost.recent_runs")):]
     shares, more = _recent_rules(root, workflow, recent, scale, floor)
     routes = _route_rules(root, workflow, threads[-int(params.value("route.recent_runs")):])
@@ -306,6 +311,22 @@ def _recent_rules(root: Path, workflow: str, threads: Sequence[str], scale: floa
             found.append({"rule": "first_try_check_fail", "unit": unit, "visits": len(fails),
                           "share": round(sum(fails) / len(fails), 3), "filed": True, "basis": "check records"})
     return shares, found
+
+
+def _aimed(spec: WorkflowSpec, root: Path, rows: Sequence[Mapping[str, Any]], per: Mapping[str, Mapping[str, float]],
+           scale: float, floor: float) -> list[dict[str, Any]]:
+    """The cost lens's findings that the workflow's `improvement.aims` decide (AIM-B3 to AIM-B5)."""
+    declared = aimsmod.of(spec)
+    if declared is None:
+        return []
+    runs: dict[str, float] = {}
+    for r in rows:
+        runs[str(r.get("thread_id"))] = runs.get(str(r.get("thread_id")), 0.0) + _cost(r)
+    walls = [w for t in runs if (w := aimsmod.wall_minutes(root, spec.name, t)) is not None] \
+        if aimsmod.target(declared, "wall_minutes") is not None else []
+    units = {u: p["step"] + p["retry"] + p["judge"] for u, p in per.items()}
+    return [{**f, "filed": f["monthly_saving_usd"] is not None and f["monthly_saving_usd"] >= floor}
+            for f in aimsmod.cost_findings(declared, list(runs.values()), walls, units, scale)]
 
 
 def cause_class(code: str) -> str:

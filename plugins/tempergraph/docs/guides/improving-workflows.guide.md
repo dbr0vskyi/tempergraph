@@ -128,6 +128,20 @@ A review can fail, for example because the signed-in account has used up its all
 - When a review failed on a usage limit and the reset the executor reported is within six hours, the background loop waits for the reset and runs that review once more. The retry is recorded, and the loop's summary is written after it.
 - A review that is not retried stays failed: when no reset time was reported, when the reset is more than six hours away, and always when you run `tempergraph improve review` yourself, which never waits. After the reset, run `tempergraph improve review <workflow>/<task>` again.
 
+`tempergraph improve review summary [workflow] [--version <v>]` counts the observations the reviews kept, and under `rates` gives, per workflow version and category, the sessions reviewed and the share that kept the category. One category, `false_completion`, is a step that claimed success after a failed write, edit or shell call that nothing after it repaired; a reviewer reads such a session's last 10 turns because its digest records how it ended (finding `unverified_end`, recorded only). A reviewer also sees what each unit is for: its intermediate outcome in `outcome.json`, each criterion with the final criteria it `serves`, and the unit's declared aims below.
+
+**Declare what the workflow aims for.** An optional block `improvement.aims` in `tempergraph.json` gives the loop your figures in place of the engine's defaults:
+
+```json
+"improvement": {"aims": {
+  "targets": {"cost_usd": 4, "wall_minutes": 60, "touches": 1, "met_share": 0.8},
+  "units": {"plan": {"purpose": "Turn the request into a plan the code can follow", "cost_share": 0.2}},
+  "invariants": ["docs/specs/*.spec.md", "docs/adr/*.adr.md"]
+}}
+```
+
+Every part is optional, and an unknown key or a value out of range refuses the package with the key's path. The cost lens then records `run_over_target`, `wall_over_target` and `unit_over_share`, each with the declared field as its provenance; a unit's purpose and share reach the session reviewer, and the patterns, with the files they match, reach the artifact reviewer as the places your repository declares its boundaries. `tempergraph run <workflow> --check …` warns `aims_invariant_unmatched` for a pattern that matches no file and `aims_target_stale` for a target that no run of the last 30 days came under: set targets from what recent runs achieved, and revise them when they stop being met.
+
 ## 5. Revise the outcome
 
 Runs also collect evidence that the outcome itself is wrong: a criterion that never fails, one people keep overriding, or a gap that keeps showing up. When a run's finalizer opened a pull request, the loop also reads the review of an owner, member or collaborator of the repository through `gh` (not a bot, and not the loop's own marked comments; counts and kinds only; review text stays in the run's local evidence), and a `met` run that was sent back (rerun, a `changes_requested` review, or a follow-up commit on a file the run wrote; the files the run wrote are those that differ between its branch start and its end commit, whatever tool or command changed them) is shown as an escape by `outcome show` and `outcome candidates`. See it with `tempergraph outcome candidates <workflow>`, then revise the outcome as described in [Authoring workflows](authoring-workflows.guide.md#revise-a-workflow).

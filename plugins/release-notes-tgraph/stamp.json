@@ -97,6 +97,10 @@
     {
       "id": "E0.6.0-2",
       "by": "none"
+    },
+    {
+      "id": "E0.12.0-3",
+      "by": "none"
     }
   ],
   "tool_set": {
@@ -118,5 +122,5 @@
     "warning": 0
   },
   "upgrade_id": "release-notes-0.12.0",
-  "stamped_at": "2026-12-11T23:00:00.000Z"
+  "stamped_at": "2026-12-11T23:42:08.468Z"
 }
