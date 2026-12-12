@@ -134,7 +134,7 @@ def test_trn_ac5_a_callables_context_takes_the_turn(
     # TRN-AC5 (TRN-B5, TRN-B15), AC 3: the callable's `ctx.run` waits, starts after the holder ends, and is recorded
     SEEN.clear()
     out, _, log, _ = _run(repo, tmp_path, monkeypatch, _flow(Script(call=asking_callable, gate=Gate())),
-                          {"c1": "0.1"})
+                          {"c1": "0.1"}, hold_s=6.0)  # the holder outlasts a slow start of the run on a loaded machine
     assert out.exit_code is ExitCode.FINISHED, out.message
     (got,) = SEEN
     assert got.finished and got.exit_code == 0 and got.waited_s > 0
@@ -147,7 +147,7 @@ def test_trn_ac5_a_callable_that_set_its_own_deadline_keeps_the_seconds_after_a_
     # TRN-AC5 (TRN-B5, TRN-B8, TRN-B15), AC 3: the wait moves the callable's own clock, so its seconds are not spent
     SEEN.clear()
     out, _, _, _ = _run(repo, tmp_path, monkeypatch, _flow(Script(call=deadline_callable, gate=Gate())),
-                        {"c1": "0.1"})
+                        {"c1": "0.1"}, hold_s=6.0)  # the holder outlasts a slow start of the run on a loaded machine
     assert out.exit_code is ExitCode.FINISHED, out.message
     ((got, left, took),) = SEEN
     assert got.waited_s > 0 and not got.timed_out
