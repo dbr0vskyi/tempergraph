@@ -364,12 +364,28 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
     public = [{"category": o["category"], "remedy_class": o["remedy_class"], "confidence": o["confidence"],
                "check": o["check"], "files": sorted({d["file"] for d in o["diff"]}
                                                     | ({o["standard"]["file"]} if o["standard"] else set())),
-               "criterion": o["criterion"], "unit": o["prompt"]["unit"] if o["prompt"] else None} for o in found]
+               "criterion": o["criterion"], "unit": o["prompt"]["unit"] if o["prompt"] else None,
+               "units": _units_of(o, root, wf, task, criteria)} for o in found]
     append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_done", "observations": public,
                        "kept": sum(1 for o in found if o["check"] == "kept"),
                        "none_found": bool(block.get("none_found")),
                        **({"request_cut": view.request_cut} if view.request_cut else {}), **money})
     return {"cost": cost, "record": "artifact_review_done"}
+
+
+def _units_of(o: Mapping[str, Any], root: Path, workflow: str, task: str,
+              criteria: Sequence[Mapping[str, Any]]) -> list[str]:
+    """ALN-B33: the units an observation is about: its prompt's unit, the units whose sessions wrote a diff file it
+    cites, and the unit of the criterion it cites."""
+    from tempergraph.improve import escape
+
+    units = {str(o["prompt"]["unit"])} if o.get("prompt") else set()
+    files = sorted({str(d["file"]) for d in o.get("diff") or ()})
+    if files:
+        units |= set(escape._writers(root, workflow, task, files))
+    if o.get("criterion"):
+        units |= {str(c.get("unit")) for c in criteria if str(c.get("id")) == str(o["criterion"]) and c.get("unit")}
+    return sorted(units)
 
 
 def shown(root: Path, workflow: str, task: str) -> dict[str, Any] | None:

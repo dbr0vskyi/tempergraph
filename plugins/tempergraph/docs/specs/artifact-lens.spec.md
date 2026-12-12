@@ -9,6 +9,7 @@ How the self-improvement loop reads what a run delivered, not how the run went. 
 - `artifact-review-view.spec.md`: the prompt of a writer and a prompt shown with no text (ALN-B25, ALN-B26); the commits the diff is taken between (ALN-B27) and when each is known (ALN-B31)
 - `session-review.spec.md`: the review setting (SRV-B13) and probation (SRV-B14); the reviewer's launch (SRV-B18); the re-ask (SRV-B20); failure classes and a spent usage allowance (SRV-B29, SRV-B30); the money caps and the estimate of a review (SRV-B21, SRV-B25); review evidence (SRV-B22); the review verbs (SRV-B23); injected text (SRV-B8)
 - `self-improvement.spec.md`: the exits that are final (SIL-B9); the hand-off ticket (SIL-B1)
+- `review-repeats.spec.md`: review repeats and how they file (SRV-B26, SRV-B28, SRV-B32)
 - `pull-request-read.spec.md`: the read of a recorded pull request (OUT-B23)
 - `session-contract.spec.md`: the confidence scale (SSN-B8)
 - `improvement-proposals.spec.md`: the change classes that name a remedy (PRP-B14)
@@ -124,7 +125,7 @@ WHEN an artifact review ends THE loop child SHALL count its cost as review spend
 
 ### ALN-B17 A finished review leaves a record with no note
 
-WHEN an artifact review ends with a readable block THE loop child SHALL write one `artifact_review_done` record in the run's `loop.jsonl` holding, for each observation, its category, remedy class, confidence, check result (`kept` or `unsupported`), the file paths it cites, the unit whose prompt it cites and its criterion, and no note.
+WHEN an artifact review ends with a readable block THE loop child SHALL write one `artifact_review_done` record in the run's `loop.jsonl` holding, for each observation, its category, remedy class, confidence, check result (`kept` or `unsupported`), the file paths it cites, the unit whose prompt it cites, its criterion and `units` (the unit whose prompt it cites, the units whose step or retry sessions wrote a diff file it cites and the unit of the criterion it cites), and no note.
 
 - GIVEN an answer of two observations, one `kept` and one that names an undeclared file as its standard WHEN the review ends THEN the record lists both with their check results and holds no note text
 - GIVEN a `prompt_gap` that cites a line of a unit's prompt and a line of a declared standard file WHEN the review ends THEN the record lists the unit and the file and holds no note text
@@ -137,11 +138,18 @@ WHEN an artifact review ends with a readable block THE engine SHALL keep the blo
 - GIVEN a filing module that opens the artifact review evidence file WHEN the source test runs THEN it fails
 - GIVEN a view that left out a diff file and a prompt WHEN the review ends THEN the evidence file names the file and the prompt each under the list of its kind and holds the commit the diff starts from
 
-### ALN-B19 An artifact observation files nothing
+### ALN-B19 An artifact observation files nothing alone
 
-WHEN an artifact review keeps an observation THE loop SHALL keep it local: it files no issue, comments on none and adds no review category or weight to any finding.
+WHEN an artifact review keeps an observation that ALN-B33 does not corroborate THE loop SHALL keep it local: it files no issue, comments on none, adds no review category or weight to any finding and stays listed by `improve review show` (ALN-B20).
 
-- GIVEN a review that kept three observations and a code host that records its calls WHEN the loop child ends THEN the review made no call to the host and no finding carries a review category or weight
+- GIVEN a review that kept three observations on a run with no other finding and a code host that records its calls WHEN the loop child ends THEN the review made no call to the host and no finding carries a review category or weight
+
+### ALN-B33 A corroborated artifact observation is a finding that files
+
+WHEN an artifact review keeps an observation on a unit of `units` and it is corroborated, by the same category kept on that unit by the artifact reviews of at least `review.repeat_runs` runs of the workflow this run included, by a `review_repeat` finding of the run on that unit ([SRV-B26, SRV-B32](review-repeats.spec.md)), or by a model-free fault of the run on that unit, THE loop SHALL record one finding `artifact_observation:<category>` on that unit, once per unit and category in the run, carrying the category, the runs that kept it and what corroborated it and no note text, and file it through the loop's filing path as [SRV-B28](review-repeats.spec.md) files a review repeat.
+
+- GIVEN a kept `output_below_standard` whose cited file the unit `a` wrote and a `tool_repeat` fault of the run on `a` WHEN the loop child ends THEN one `artifact_observation:output_below_standard` finding on `a` names `finding:tool_repeat` and one issue is opened for it with no note text
+- GIVEN the same category kept on `a` by the artifact reviews of three runs and no other finding WHEN the third run's loop child ends THEN its finding names the three runs and files
 
 ### ALN-B20 The review verb lists the artifact review
 
@@ -190,7 +198,8 @@ WHEN the loop handles a final exit (SIL-B9) that writes no hand-off ticket (SIL-
 - ALN-AC8 (ALN-B15, ALN-B16): A fixture whose session reviews have spent the cap leaves one `artifact_review_skipped` record with the reason `budget`, and a fixture whose estimate fits leaves the artifact review's cost in its record and in the `loop` ledger row, none in the run's own cost, and in the spend a later session-review retry is decided against
 - ALN-AC9 (ALN-B17, ALN-B18): A fixture review leaves one `artifact_review_done` record that holds, for each observation, its category, remedy class, confidence, check result, cited file paths, cited unit and criterion and no note text, and an `evidence/artifact-review.json` that holds the block with its notes, the two commits its diff is taken between and, for a fixture view that left out a diff file, a prompt and a standard file, each part named under the list of its kind
 - ALN-AC10 (ALN-B18): A source test fails if any module other than the artifact review's writer and the review report, the filing module included, names `evidence/artifact-review.json`
-- ALN-AC11 (ALN-B19): Against a code host that records its calls, a fixture review that kept three observations leaves no call from the review, no issue, no comment and no finding with a review category or weight
+- ALN-AC11 (ALN-B19): Against a code host that records its calls, a fixture review that kept three observations on a run with no other finding leaves no call from the review, no issue, no comment and no finding with a review category or weight
+- ALN-AC23 (ALN-B33, ALN-B17): Against a fake code host, a fixture review whose kept observation is on a unit with a model-free fault of the run records one `artifact_observation:<category>` finding on that unit naming what corroborated it and opens one issue with no note text, the `artifact_review_done` record lists the observation's `units`, and the same category kept on that unit in three runs files from the third run
 - ALN-AC12 (ALN-B20): `improve review show` for a fixture thread lists, beside the session reviews, the kept observations of its artifact review with their citations, a `prompt_gap`'s unit and lines among them, and notes and the number marked `unsupported`, or its skipped record, with the unknown commits of a `no_commit` record, or its failed record, and lists none for a thread with no record
 - ALN-AC13 (ALN-B21): A fixture diff or a fixture prompt that holds an instruction to report nothing still yields the scripted observations, checked as ALN-B9 says, and a `none_found` answer leaves every finding of the run in place
 - ALN-AC14 (ALN-B22): With a scripted reviewer and no model call, a fixture run whose step prompt lacks a requirement of a declared standard keeps one `prompt_gap`, and a `prompt_gap` that cites a line past the end of a prompt, a unit that wrote no file of the diff, a writer whose prompt is the default or cannot be read, a line past the end of a standard file or of the request, a standard file the view left out, or that names the remedy class `lessons`, is `unsupported`

@@ -2438,6 +2438,8 @@ class EngineNodes:
             p = (rr or {}).get("pick")
             if p and (name == unit or p.get("chosen_by") == "rearm"):
                 self.ctx.log.write("route", unit=name, arm=p["arm"], target=p["target"], chosen_by=p["chosen_by"],
+                                   alternatives=gatemod.alternatives(self.ctx.spec, name, str(p["arm"])),
+                                   values_read=gatemod.values_read(p),
                                    **{k: p[k] for k in ("shadow", "would_choose", "signals", "signals_clipped",
                                                         "fault", "rearmed_from", "rearm_unit", "rearm_cause",
                                                         *gatemod.COMPLEXITY_FIELDS)

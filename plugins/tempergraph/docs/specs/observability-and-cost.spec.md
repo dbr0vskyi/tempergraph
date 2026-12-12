@@ -79,9 +79,10 @@ WHEN a run reaches each of these points THE engine SHALL write the record named:
 
 ### OBS-B8 Route record
 
-WHEN a route or switch picks a target THE engine SHALL record the unit, the arm and `chosen_by` (`predicate`, `default`, `operator` or `rearm`); for a switch also `shadow`, `would_choose` and `signals`; for a step's route the step values it read in `signals` (at most 10, as [SWM](measured-switches.spec.md)); and for a complexity switch `zone`, `measures`, `rules_digest` and `rules_source` ([CMP](compiler-and-flow.spec.md), [CXR-B7](complexity-routing.spec.md)).
+WHEN a route or switch picks a target THE engine SHALL record the unit, the arm, `chosen_by` (`predicate`, `default`, `operator` or `rearm`), `alternatives` (the other arms it could have taken, in declared order) and `values_read` (the names of the values the pick read, never their values), once per pick; for a switch also `shadow`, `would_choose` and `signals`; for a step's route the step values it read in `signals` (at most 10, as [SWM](measured-switches.spec.md)); and for a complexity switch `zone`, `measures`, `rules_digest` and `rules_source` ([CMP](compiler-and-flow.spec.md), [CXR-B7](complexity-routing.spec.md)).
 
 - GIVEN a complexity switch that picks its detailed arm WHEN the route record is written THEN it carries the zone, the measures and the rules digest
+- GIVEN a step's route with the targets `b` and `c` that reads the value `mode` and picks `c` WHEN the route record is written THEN it carries `alternatives` `["b"]` and `values_read` `["mode"]` and not the value of `mode`
 
 ### OBS-B9 Human and audit records
 

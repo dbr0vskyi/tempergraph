@@ -622,3 +622,18 @@ def test_pbd_ac9_the_replay_over_four_issues_and_four_groups(tmp_path: Path, mon
     assert [r["number"] for r in results if r["op"] == "prebound"] == [one, two]
     assert [r["related"] for r in results if r["op"] == "filed"] == [[], []]
     assert len(host.issues) == 6
+
+
+@pytest.mark.parametrize("code", ["review_repeat", "artifact_observation"])
+def test_pbd_ac10_a_cause_that_names_a_review_category_is_matched_by_its_category(code: str) -> None:
+    # PBD-AC10 (PBD-B2, PBD-B3)
+
+    f = {"workflow": "demo", "cause": f"{code}:tool_thrash", "unit": "a"}
+    by_token = prebinding.candidates([_issue(1, body="the steps keep tool_thrash"), _issue(2, body=f"see {code}")],
+                                     f, lambda n: [])
+    assert by_token.rule == "token" and [i["number"] for i in by_token.issues] == [1]
+    lines = [_issue(3, body=f"x\ntempergraph:bind=demo/{code}:tool_thrash\n"),
+             _issue(4, body=f"x\ntempergraph:bind=demo/{code}:prompt_misread\n"),
+             _issue(5, body=f"x\ntempergraph:bind=demo/{code}\n")]
+    by_line = prebinding.candidates(lines, f, lambda n: [])
+    assert by_line.rule == "line" and [i["number"] for i in by_line.issues] == [3]

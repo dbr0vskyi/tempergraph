@@ -63,7 +63,8 @@ def _held_back(results: Sequence[Mapping[str, Any]]) -> dict[str, int]:
 def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
           filing: str | None = None, filing_source: str | None = None,
           issue_cap: int | str | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
-          withheld: int = 0, notice: str | None = None) -> dict[str, Any]:
+          withheld: int = 0, notice: str | None = None,
+          lens_rows: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
 
     `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's cap or the word `none` for no cap (SIL-B53).
@@ -83,6 +84,8 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
         out["list_unreadable"] = unread
     if notice:
         out["notice"] = notice
+    if lens_rows:  # LCR-B8: the cross-run rules' findings of this child, held only when any
+        out["rules"] = [dict(r) for r in lens_rows]
     if issue_cap is not None:
         out["issue_cap"] = issue_cap
     if filing is not None:

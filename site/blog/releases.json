@@ -80,7 +80,7 @@
   },
   "0.12.0": {
     "date": "2026-12-11",
-    "title": "compare setups on the same cases",
-    "intro": "A bench suite names workflow cases and the setups to compare, such as two models, two efforts or two profiles. `evals suite check` checks it with no model call, `evals bench run` runs each case under each setup within one cap, and `evals bench report` prints each setup's pass rates, time and cost and a paired result of two setups."
+    "title": "Compare setups on the same cases, and a loop that reports cost, routes and what its reviewers serve",
+    "intro": "A bench suite names workflow cases and the setups to compare, such as two models, two efforts or two profiles. `evals suite check` checks it with no model call, `evals bench run` runs each case under each setup within one cap, and `evals bench report` prints each setup's pass rates, time and cost and a paired result of two setups. The loop applies its cost rules after a run, counts how often each route arm is taken, and files review repeats and corroborated artifact observations through its normal filing path."
   }
 }
