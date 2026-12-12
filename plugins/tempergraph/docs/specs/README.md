@@ -102,6 +102,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [loop-failure-facts.spec.md](loop-failure-facts.spec.md) LFF: the facts a finding and its issue give of what failed.
 - [loop-report-fields.spec.md](loop-report-fields.spec.md) LRF: the declared fields and types of a loop report, the refusal of an undeclared field and the six questions every report answers.
 - [loop-report-gate.spec.md](loop-report-gate.spec.md) LRG: the check of the values of a built loop report before it leaves, a credential shape refused, and the report withheld for a refused value.
+- [loop-report-conditions.spec.md](loop-report-conditions.spec.md) LRC: the blocks of a loop report that state its conditions and its frequency: the settings an operator changed, the workspace mode, the facts of a command ended at its limit, the sizes of the values a session was given, the values over their declared size and the rate of the cause on each workflow version.
 - [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate binds its cause to the issue it names; what a closed target decides.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.

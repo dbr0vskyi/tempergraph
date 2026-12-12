@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -217,7 +218,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(registered_root(spec)) if spec.package_root else None,  # never a held copy
               "issue_labels": declared_labels(spec), "own_repository": own_repository,
-              "declared": declared_names(spec)}  # LRF-B3: on every ticket, a review `off` included
+              "declared": declared_names(spec),  # LRF-B3: on every ticket, a review `off` included
+              "rates_version": _current_version(spec)}  # LRC-B8: the version the rate rows are read against
     if artifact_block is not None:
         ticket["artifact"] = artifact_block
     path = tickets_dir(home or home_path()) / f"{tid}.json"
@@ -225,6 +227,13 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     if told is not None:  # SIL-B64: what the exit says of the loop that follows it
         told.update({k: ticket[k] for k in ("filing", "watch_only", "issue_repository")})
     return path
+
+
+def _current_version(spec: WorkflowSpec) -> str | None:
+    """CRV-B9: the content version the workflow's package gives now, else None; best effort (SIL-B1)."""
+    from tempergraph.improve import rates
+
+    return rates.current_version(spec)
 
 
 def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
@@ -265,9 +274,52 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
             texts.update({str(c["id"]): str(c["text"]) for c in d["criteria"] if str(c.get("text") or "").strip()})
         if s.outcome is not None:
             texts.update({str(c.id): str(c.text) for c in s.outcome.final if str(c.text or "").strip()})
+    settings, defaults, choices, digests = _declared_settings(spec)
+    prefixes = [c for u in spec.units.values() if u.step for c in u.step.commands] + list(spec.allow_commands)
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
             "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
-            "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs))}
+            "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs)),
+            "settings": settings, "setting_defaults": defaults, "setting_choices": choices,  # LRC-B1: keys are ids
+            "setting_digests": digests,
+            "prefixes": list(dict.fromkeys(str(p) for p in prefixes if str(p)))}  # LRC-B5: never ids (LRF-B22)
+
+
+def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], dict[str, list[str]], dict[str, str]]:
+    """LRC-B1: the concrete keys a run's `settings_resolved` rows use (`run.<name>`, `<unit>.<name>`,
+    `judge:<unit>.<name>`, `settings.<name>`; `settings.targets`), the value each takes when no operator layer sets it
+    (what the workflow declares, else the catalog's; RST-B22) where that is a number, a boolean or a word of a closed
+    list, the closed list of each key that takes one, and, for a key whose declared value is text, a list or a path,
+    a digest of it (`issue_context.value_digest`): the value itself is never carried, so that the reader decides
+    whether a set value equals the declared one and nothing a workflow or an operator typed is published."""
+    from tempergraph import settings as st
+    from tempergraph.contracts import RunOptions
+    from tempergraph.improve import issue_context, report_sets
+
+    try:
+        base: Any = st.resolve(spec, RunOptions()).values  # no operator layer: the declared value of every key
+    except Exception:  # best effort (SIL-B1): the ticket then holds the keys and no default
+        base = {}
+    keys: list[str] = []
+    defaults: dict[str, Any] = {}
+    choices: dict[str, list[str]] = {}
+    digests: dict[str, str] = {}
+    text_keys = {f"settings.{n}" for n, decl in spec.settings.items() if decl.kind == "text"}  # a row holds their digest
+    for target, name, _ in st.targets(spec):
+        keys.append(target)
+        words: list[str] = list(report_sets.SETTING_CHOICES.get(name, ()))
+        if not name and target.removeprefix("settings.") in spec.settings:
+            decl = spec.settings[target.removeprefix("settings.")]
+            words = [str(c) for c in decl.choices or ()] if decl.kind == "choice" else []
+        if words:
+            choices[target] = words
+        d = base.get(target)
+        if isinstance(d, bool | int | float) or (isinstance(d, str) and d in words):
+            defaults[target] = d
+        elif isinstance(d, str | list | tuple):  # a text, a path or a list: only a digest of the row's form is carried
+            shown: Any = hashlib.sha256(d.encode()).hexdigest()[:16] \
+                if isinstance(d, str) and target in text_keys else d  # as `resolve` shows it
+            digests[target] = issue_context.value_digest(shown)
+    return list(dict.fromkeys(keys)), defaults, choices, digests
 
 
 def started_for(root: Path, workflow: str, task_id: str, thread: str, trigger: str, home: Path | None = None) -> bool:
@@ -618,6 +670,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor"),
                                "declared": t.get("declared"),  # LRF-B3: none on a ticket of an earlier engine
+                               "rates_root": root, "rates_version": t.get("rates_version"),  # LRC-B8: none on an earlier ticket
                                "own_repository": _own_repository(t, root)}  # LRRP-B1: the report's destination is read against it
     thread_findings = read_findings(root, wf, task)
     for f in mine:

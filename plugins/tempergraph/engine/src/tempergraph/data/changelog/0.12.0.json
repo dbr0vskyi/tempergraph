@@ -565,6 +565,31 @@
       "line": "A gate may declare a normalising step of declared kinds that repairs form before the check; `status --detail` and `report` count repairs per kind.",
       "group": "Checks",
       "note": "A gate's `normalise` lists kinds built with `Normalise(name, artifact, repair, extract)`. After the session and its `after` scripts, and before the check, the step repairs the named file artifacts, refuses a repair that is not stable, and writes one `repair` record for each repair or refusal. A refusal is a failing finding of the check. `status --detail` gives a thread `repairs` and `report` shows each kind's `repaired` and `refused` counts for the period and each thread."
+    },
+    {
+      "id": "E0.12.0-27",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A loop report states the settings that differ from the default, the workspace mode, a killed command's facts, input sizes and the cause's rate by workflow version.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new blocks in the text of the loop's new issues and comments; a record written before them reads `not recorded` and still files, and no setting, verb or declaration of a workflow changes"
+      },
+      "proof": [
+        "LRC-AC1",
+        "LRC-AC2",
+        "LRC-AC3",
+        "LRC-AC4",
+        "LRC-AC5",
+        "LRC-AC6",
+        "LRC-AC7"
+      ],
+      "line": "A loop report states the settings that differ from default, workspace mode, killed-command facts, input sizes, over-size counts and the cause's rate by workflow version.",
+      "group": "Improvement loop",
+      "note": "A loop report's `## Environment` holds the settings that differ from their default and the workspace mode, `## Run` the facts of a killed command, and `## Evidence` the characters of each input, the values over their declared size and the rate rows of the cause by workflow version (counts alone under `rate.min_runs`). `not recorded` stands where a record is missing, and a \"seen again\" comment holds the same blocks. Proof: LRC-AC1 to LRC-AC7."
     }
   ],
   "release": {

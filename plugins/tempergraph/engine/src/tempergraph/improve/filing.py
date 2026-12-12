@@ -70,6 +70,9 @@ class Candidate:
     threads_final: int | None = None  # FFD-B14: the workflow's threads that reached a final exit; None counts as none
     declared: Mapping[str, Any] | None = None  # the ticket's declared names: workflow, units, criteria, checks, aliases (LRF-B3)
     own_repository: str | None = None  # the repository the run worked in (SIL-B57); a report to any other withholds text and path (LRRP-B1)
+    rates_root: Path | None = None  # the state root whose run logs the rate rows are read from (LRC-B8); none reads `not recorded`
+    rates_spec: Any = None  # the workflow's spec, for its current version (CRV-B9); none reads `rates_version`
+    rates_version: str | None = None  # the current version the ticket carries (CRV-B9) when no spec is at hand; none reads `not recorded`
 
 
 @dataclass(kw_only=True)
@@ -486,6 +489,76 @@ def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any], collector: Gate = No
             allowed = (ctx.get("closed") or {}).get("models", frozenset())
         for v in env[k] if isinstance(env[k], list) else [env[k]]:
             _emit(collector, "environment", k, v, allowed=allowed)
+    return rows + _condition_rows(ctx, collector)
+
+
+def _setting_part(e: Mapping[str, Any], collector: Gate) -> str:
+    """LRC-B2: a differing setting's key, and its value when it is a number, a flag or a word of a closed list."""
+    _emit(collector, "environment", "setting_key", e["key"])
+    kind, value = e.get("kind"), e.get("value")
+    if kind == "flag":
+        _emit(collector, "environment", "setting_flag", value)
+        return f"`{e['key']}` {'true' if value else 'false'}"
+    if kind == "number":
+        _emit(collector, "environment", "setting_number", value)
+        return f"`{e['key']}` {value}"
+    if kind == "word":
+        _emit(collector, "environment", "setting_word", value, allowed=e.get("allowed"))
+        return f"`{e['key']}` `{value}`"
+    return f"`{e['key']}`"
+
+
+def _condition_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """LRC-B1 to LRC-B3, LRC-B11: the settings that differ from their default and the workspace mode, each
+    `not recorded` where the run log lacks the record and `none` where it holds no differing setting."""
+    env = ctx.get("environment") or {}
+    got = env.get("settings")
+    label = "Settings that differ from the default"
+    if isinstance(got, list) and got:
+        rows = [f"- {label}: " + ", ".join(_setting_part(e, collector) for e in got)]
+        if env.get("settings_left_out"):
+            _emit(collector, "environment", "setting_left_out", env["settings_left_out"])
+            rows.append(f"- Settings left out: `{env['settings_left_out']}`")
+    else:
+        rows = [f"- {label}: {got if got == 'none' else 'not recorded'}"]
+    mode = env.get("workspace_mode")
+    if mode in (report_sets.closed("workspace_mode") or frozenset()):
+        _emit(collector, "environment", "workspace_mode", mode, allowed=report_sets.closed("workspace_mode"))
+        rows.append(f"- Workspace mode: `{mode}`")
+    else:
+        rows.append("- Workspace mode: not recorded")
+    return rows
+
+
+def _secs(name: str, field: str, v: Any, collector: Gate) -> str:
+    if v is None:
+        return f"{name} not recorded"
+    _emit(collector, "run", field, v)
+    return f"{name} `{v}` s"
+
+
+def _killed_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """LRC-B4, LRC-B5, LRC-B11: one row for each killed command of the segment's pause: the seconds given, run, of
+    the last finished run and waited, whether another run held the turn, and the declared prefix."""
+    rows = []
+    for n, e in enumerate((ctx.get("run") or {}).get("killed") or [], 1):
+        turn = e.get("overlapped")
+        if turn is None:
+            held = "not recorded"
+        else:
+            _emit(collector, "run", "command_turn_held", turn)
+            held = f"`{'true' if turn else 'false'}`"
+        prefix = e.get("prefix")
+        if prefix:
+            _emit(collector, "environment", "command_prefix", prefix,
+                  allowed=(ctx.get("closed") or {}).get("tools") or frozenset())  # LRF-B22: a declared prefix is granted
+        parts = [_secs("given", "command_limit_s", e.get("limit_s"), collector),
+                 _secs("ran", "command_ran_s", e.get("elapsed_s"), collector),
+                 _secs("last finished run", "command_last_finished_s", e.get("last_finished_s"), collector),
+                 _secs("waited", "command_waited_s", e.get("waited_s"), collector),
+                 f"another run held the turn {held}",
+                 f"prefix `{prefix}`" if prefix else "prefix not recorded"]
+        rows.append(f"- Killed command {n}: " + ", ".join(parts))
     return rows
 
 
@@ -541,7 +614,7 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
     if not rows:
         _emit(collector, "run", "no_run_record", NO_RUN_RECORD)
-    return rows
+    return rows + _killed_rows(ctx, collector)
 
 
 def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
@@ -812,10 +885,115 @@ def _pair_line(p: Mapping[str, Any], collector: Gate = None) -> str:
     return f"{head}: {finding}; {artifact}; statuses changed {changed}; files {files}; marks {shown}; confidence {conf}."
 
 
+NR = "not recorded"  # LRC-B11: the words for a fact the records lack
+RATE_ROWS = 20  # LRC-B8: the most rate rows one unit shows
+COUNTED = frozenset({"runs", "judgements"})  # what a rate row's denominator counts (CRV-B8)
+
+
+def _size_lines(label: str, got: Mapping[str, Any], collector: Gate) -> list[str]:
+    """LRC-B6, LRC-B7, LRC-B11: the characters of each input of the unit's latest attempt, by session, and the values
+    over their declared size; `not recorded` where the records hold no `input_chars`, `none` for an empty list."""
+    section = SECTION_FIGURES
+    inputs, over = got.get("inputs", NR), got.get("over", NR)
+    if isinstance(inputs, str):
+        shown = inputs
+    else:
+        parts = []
+        for s in inputs:
+            keys = s.get("keys")
+            if keys is None:
+                parts.append(f"{s['session']} {NR}")
+            elif not keys:
+                parts.append(f"{s['session']} none")
+            else:
+                for k, n in keys:
+                    _emit(collector, section, "input_key", k)
+                    _emit(collector, section, "input_chars", n)
+                parts.append(f"{s['session']} " + ", ".join(f"`{k}` {n}" for k, n in keys))
+        shown = "; ".join(parts)
+    lines = [f"- {label}input characters: {shown}"]
+    if isinstance(over, str):
+        text = over
+    else:
+        parts = []
+        for e in over:
+            _emit(collector, section, "input_key", e["key"])
+            for field_name, name in (("limit", "over_limit"), ("count", "over_count"), ("refused", "refused_count"),
+                                     ("kept", "kept_whole_count")):
+                _emit(collector, section, name, e.get(field_name))
+            size = e["limit"] if e.get("limit") is not None else NR
+            parts.append(f"`{e['key']}` size {size}, went over {e['count']}, refused {e['refused']}, "
+                         f"kept whole {e['kept']}")
+        text = ", ".join(parts)
+    return [*lines, f"- {label}values over their size: {text}"]
+
+
+def _rate_rows(c: Candidate, f: Mapping[str, Any], cache: dict[Any, Any]) -> list[dict[str, Any]] | None:
+    """LRC-B8, LRC-B11: the rows `improve rates` gives for the cluster that holds the finding, read through the same
+    functions (`rates.cluster_rows` over one `rates.scan` of the workflow's logs for the filing); None when the state
+    root or the workflow is unknown, no cluster holds the finding, the cluster names no unit, the workflow has no
+    current version or a log cannot be read."""
+    from tempergraph.improve import proposals as prp
+    from tempergraph.improve import rates
+
+    wf = str(f.get("workflow") or "")
+    if c.rates_root is None or not wf:
+        return None
+    try:
+        if ("clusters", wf) not in cache:
+            cache[("clusters", wf)] = prp.clusters(Path(c.rates_root), wf)
+        fp = str(f.get("fingerprint") or "")
+        cluster = next((x for x in cache[("clusters", wf)] if fp in x["findings"]), None)
+        current = rates.current_version(c.rates_spec) if c.rates_spec is not None else c.rates_version
+        if cluster is None or not cluster.get("unit") or current is None:
+            return None
+        if ("runs", wf) not in cache:
+            cache[("runs", wf)] = rates.scan(Path(c.rates_root), wf)
+        return rates.cluster_rows(cache[("runs", wf)], cluster, current)
+    except Exception:  # noqa: BLE001 - a block that cannot be read holds no report back (LRC-B12)
+        return None
+
+
+def _rate_lines(label: str, rows: Sequence[Mapping[str, Any]] | None, collector: Gate) -> list[str]:
+    """LRC-B8 to LRC-B10: one line for each of the last `RATE_ROWS` rows: the text of the verb's row (version, `n of d`
+    and what is counted, the rate only for a version of enough runs), the engine versions, and the times, to the
+    second, of the first and last run of the version, never a thread."""
+    from tempergraph.improve import rates
+
+    if not rows:
+        return [f"- {label}rate: {NR}"]
+    section = SECTION_FIGURES
+    lines = []
+    for row in list(rows)[-RATE_ROWS:]:
+        version = _kind(row.get("version"), "version")
+        _emit(collector, section, "rate_workflow_version", version or None)
+        text = rates.row_text(row if version else {**row, "version": f"version {NR}"})
+        for name, key in (("rate_occurrences", "occurrences"), ("rate_denominator", "denominator"), ("rate_runs", "runs")):
+            _emit(collector, section, name, row.get(key))
+        _emit(collector, section, "rate_counted", row.get("per"), allowed=COUNTED)
+        engines = [e for e in (_kind(e, "version") for e in row.get("engine_versions") or ()) if e]
+        for e in engines:
+            _emit(collector, section, "rate_engine_version", e)
+        tail = ""
+        if engines:
+            tail += "; engines " + ", ".join(f"`{e}`" for e in engines)
+        elif row.get("runs"):
+            tail += f"; engines {NR}"
+        first, last = row.get("first_run"), row.get("last_run")
+        if first and last:
+            times = [_kind(str((r or {}).get("ended_at") or "")[:19], "time") for r in (first, last)]
+            for name, t in zip(("rate_first", "rate_last"), times, strict=True):
+                _emit(collector, section, name, t or None)
+            tail += "; first " + (f"`{times[0]}`" if times[0] else NR) + ", last " + (f"`{times[1]}`" if times[1] else NR)
+        lines.append(f"- {label}rate {text}{tail}")
+    return lines
+
+
 def _figures(ds: Sequence[Decision], collector: Gate = None, ctx: Mapping[str, Any] | None = None) -> list[str]:
     section = SECTION_FIGURES
     rows = []
     names = _ds_names(ds)
+    cache: dict[Any, Any] = {}
     for x in ds:
         f = x.candidate.finding
         unit = _unit(f, names)
@@ -839,6 +1017,10 @@ def _figures(ds: Sequence[Decision], collector: Gate = None, ctx: Mapping[str, A
                 _emit(collector, section, "pattern", k, allowed=report_sets.closed("pattern"))
                 _emit(collector, section, "pattern_count", v)
         rows.append(row + ".")
+        if unit:  # LRC-B6 to LRC-B8: a unit the `id` type refuses is not shown; a finding with no unit has no label
+            label = f"`{unit}` " if unit != "-" else ""
+            rows += _size_lines(label, ((ctx or {}).get("sizes") or {}).get(unit) or {}, collector)
+            rows += _rate_lines(label, _rate_rows(x.candidate, f, cache), collector)
     rows += [_pair_line(p, collector) for p in (ctx or {}).get("pairs") or ()]  # LFF-B14: the latest 20 pairs
     return rows
 

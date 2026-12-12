@@ -133,6 +133,20 @@ def _output_blocker(issue: str) -> dict[str, Any]:
     return {"criterion": "output", "problem": issue}
 
 
+def _value_keys(state: Mapping[str, Any]) -> set[str]:
+    """The keys of the values any unit holds (VAL-B14)."""
+    return {k for vals in (state.get("values") or {}).values() if isinstance(vals, dict) for k in vals}
+
+
+def _template_value_chars(template: str, fields: Mapping[str, str | None], state: Mapping[str, Any]) -> dict[str, int]:
+    """VAL-B14: the characters of each value a step template names, by key; numbers only, never a text."""
+    from tempergraph.render.template import fields as template_fields
+
+    keys = _value_keys(state)
+    return {k: len(fields[k] or "") for k in dict.fromkeys(template_fields(template))
+            if k in keys and fields.get(k) is not None}
+
+
 def _skip_match(path: str, pattern: str) -> bool:
     """SRV-B42: a whole-path, case-sensitive match; `*` and `**` cross directories."""
     return fnmatch.fnmatchcase(path, posixpath.normpath(pattern))
@@ -479,6 +493,7 @@ class EngineNodes:
                 self.ctx.log.write("attempt_start", session_key=req.session_key, kind=req.kind, executor=ex.name,
                                    alias=req.alias, timeout_s=req.timeout_s,
                                    prompt_digest=hashlib.sha256((req.prompt or "").encode()).hexdigest()[:16],
+                                   input_chars=dict((extra or {}).get("input_chars") or {}),  # VAL-B14: numbers only
                                    **{k: extra[k] for k in ("sources", "ladder") if extra and k in extra})
                 try:
                     if judge_views is None:
@@ -507,7 +522,7 @@ class EngineNodes:
                                    **({"lessons_digest": lessons_digest} if lessons_digest else {}),
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),
-                                   **dict(extra or {}))
+                                   **{k: v for k, v in (extra or {}).items() if k != "input_chars"})  # EVT-B16 only
                 if hold is not None:
                     spent = CostTotals()
                     spent.add(res.usage)
@@ -760,6 +775,7 @@ class EngineNodes:
             if up:
                 climb["taken_by"] = up.get("taken_by")
         extra: dict[str, Any] = {"sources": sources} if sources else {}
+        extra["input_chars"] = _template_value_chars(ctx.template, fields, state)  # VAL-B14
         if climb:
             extra["ladder"] = climb
         before = gitmod.fingerprint(workdir)
@@ -2300,7 +2316,13 @@ class EngineNodes:
         hold = self._hold(unit, state)
         all_results: list[SessionResult] = []
 
-        def session(r: SessionRequest, **kw: Any) -> tuple[SessionResult, list[SessionResult]]:
+        value_keys = _value_keys(state)
+        input_chars = {k: len(v) for k, v in {**refs, **subject}.items() if k in value_keys}  # VAL-B14
+
+        def session(r: SessionRequest, chars: Mapping[str, int] = input_chars,
+                    **kw: Any) -> tuple[SessionResult, list[SessionResult]]:
+            # VAL-B14: the characters of the values the session's own prompt names; a re-ask prompt names none
+            kw["extra"] = {**(kw.get("extra") or {}), "input_chars": dict(chars)}
             try:
                 return self._session(ex, r, views, hold=hold, **kw)
             except Drain as d:  # OBS-B20: the sessions of this attempt that ran before the stop are still spent
@@ -2327,7 +2349,7 @@ class EngineNodes:
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
                                       options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
-                res2, r2 = session(rreq)
+                res2, r2 = session(rreq, {})
                 all_results += r2
                 if not res2.ok and res2.usage_limit:
                     return self._judge_limited(out, res2, state, all_results)
@@ -2379,7 +2401,7 @@ class EngineNodes:
                                            plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
-                    res4, r4 = session(r3req)
+                    res4, r4 = session(r3req, {})
                     all_results += r4
                     if not res4.ok and res4.usage_limit:
                         return self._judge_limited(out, res4, state, all_results)

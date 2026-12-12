@@ -47,6 +47,15 @@ CALLERS = frozenset({"person", "agent", "hook", "schedule", "cli", "host", "sche
 GIVEN = frozenset({"given", "not given", "not_given", "not recorded", "not_recorded"})
 TOUCHES = frozenset({"designed", "rescue", "steer", "engine"})
 WORKSPACES = frozenset({"changed", "unchanged"})
+WORKSPACE_MODES = frozenset({"in_place", "worktree"})  # the mode a `workspace` record names (LRC-B3)
+# the words of each catalog setting that takes one of a list (`settings.CATALOG`; a test holds the two together)
+SETTING_CHOICES: dict[str, tuple[str, ...]] = {
+    "effort": ("low", "medium", "high", "xhigh", "max"), "loop_effort": ("low", "medium", "high", "xhigh", "max"),
+    "on_budget_spent": ("stop", "ask", "fallback"), "loop_autonomy": ("record", "file", "propose", "trial"),
+    "workspace": ("auto", "in_place", "worktree"), "session_review": ("auto", "full", "signals", "off"),
+    "worktree.cleanup": ("never", "on_finish"), "worktree.root": ("sibling", "in_repo"),
+    "worktree.base": ("head", "default_branch")}
+SETTING_WORDS = frozenset(w for words in SETTING_CHOICES.values() for w in words)  # the catalog's choice words
 CHECK_RESULTS = _both({"PASS", "MAYBE", "FAIL"})
 STATUSES = frozenset({"MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"})
 CONFIDENCE_SOURCES = frozenset({"judge", "engine_placeholder", "calibrated", "engine", "council"})
@@ -100,6 +109,7 @@ _BY_KEY: dict[str, frozenset[str]] = {
     "decision": DECISIONS, "decisions": DECISIONS, "operator_reason": OPERATOR_REASONS, "reason_word": OPERATOR_REASONS,
     "reasons": OPERATOR_REASONS, "status": STATUSES, "error_class": ERROR_CLASSES | ERROR_KINDS,
     "improvement_mode": frozenset({"dev", "stable"}),
+    "workspace_mode": WORKSPACE_MODES, "setting_word": SETTING_WORDS,
     "caller": CALLERS, "ruling": GIVEN, "feedback": GIVEN, "touch": TOUCHES, "workspace": WORKSPACES,
     "next_gate": VERDICTS | {"none", "not recorded"}, "pause": PAUSE_REASONS, "reread_trigger": REREAD_TRIGGERS,
     "text_word": FIXED_WORDS, "path_word": FIXED_WORDS, "digest_word": FIXED_WORDS, "finding_comparison": FIXED_WORDS,

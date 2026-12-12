@@ -9,6 +9,8 @@ note or check output can reach an issue.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import platform
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -48,7 +50,8 @@ def _strings(v: Any) -> Iterable[str]:
             yield from _strings(x)
 
 
-DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs")  # the ticket keys of ids
+DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs",
+                    "settings")  # the ticket keys of ids (a setting key is one; a command prefix is never)
 
 
 def declared_texts(declared: Any) -> dict[str, str]:
@@ -79,7 +82,40 @@ def declared_tools(declared: Any) -> frozenset[str]:
             got.update(capabilities.tool_names(capabilities.CLAUDE, cap))
         except (ValueError, KeyError):
             continue
-    return frozenset(got)
+    return frozenset(got) | declared_prefixes(declared)  # a command prefix the workflow declares counts as granted
+
+
+def declared_prefixes(declared: Any) -> frozenset[str]:
+    """LRC-B5, LRF-B22: the command prefixes the run's units and workflow declare, as the ticket's `prefixes` holds
+    them; none for a ticket of an earlier engine. A prefix is a `tool name`, never an id."""
+    got = declared.get("prefixes") if isinstance(declared, Mapping) else None
+    return frozenset(s for s in _strings(got) if s)
+
+
+def value_digest(value: Any) -> str:
+    """LRC-B1: a short digest of a setting's value as a run log row shows it, so that a text, a list or a path is
+    compared with the declared one where both are at hand and only the result of the comparison is carried: the ticket
+    holds this digest, never the value, and no report shows either."""
+    shown = list(value) if isinstance(value, tuple) else value
+    return hashlib.sha256(json.dumps(shown, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def declared_settings(declared: Any) -> dict[str, Any]:
+    """LRC-B1: the setting `keys` the run's workflow knows, the `defaults` it declares (numbers, booleans and words),
+    the `digests` of the declared value of each key whose value is text, a list or a path (`value_digest`, never the
+    value) and the `choices` of each key that takes one of a list, as the ticket holds them; all empty for a ticket of
+    an earlier engine."""
+    d = declared if isinstance(declared, Mapping) else {}
+    raw_defaults, raw_choices = d.get("setting_defaults"), d.get("setting_choices")
+    raw_digests = d.get("setting_digests")
+    digests = {k: v for k, v in raw_digests.items() if isinstance(k, str) and isinstance(v, str)} \
+        if isinstance(raw_digests, Mapping) else {}
+    defaults = {k: v for k, v in raw_defaults.items() if isinstance(k, str) and isinstance(v, bool | int | float | str)} \
+        if isinstance(raw_defaults, Mapping) else {}
+    choices = {k: [str(c) for c in v if isinstance(c, str)] for k, v in raw_choices.items()
+               if isinstance(k, str) and isinstance(v, list | tuple)} if isinstance(raw_choices, Mapping) else {}
+    return {"keys": [s for s in _strings(d.get("settings")) if s], "defaults": defaults, "choices": choices,
+            "digests": digests}
 
 
 def reported_models(records: Sequence[Mapping[str, Any]], declared: Any = None) -> frozenset[str]:
@@ -413,6 +449,101 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
     return [rows[i][1] for i in sorted(keep)], left
 
 
+MAX_SETTINGS = 20  # LRC-B1: the most differing settings one report names
+MAX_COMMANDS = 20  # LRC-B4: the most killed commands one report names
+
+
+def _differing_settings(seg: Sequence[Mapping[str, Any]], declared: Any, names: frozenset[str]
+                        ) -> tuple[list[dict[str, Any]] | str, int]:
+    """LRC-B1, LRC-B2, LRC-B11: the settings of the segment's latest `settings_resolved` record to which an operator's
+    layer gave a value other than the declared default (the catalog's when the workflow declares none), each as
+    `{key, kind, value}` (a number, a flag or a word of a closed list; a text, a list or a path has no value), at most
+    `MAX_SETTINGS`, and how many were left out. No such record reads `not recorded`, none that differs reads `none`.
+    The text of a setting is never read: a value is kept only when its type admits it."""
+    from tempergraph.settings import OPERATOR_LAYERS
+
+    rec = next((r for r in reversed(seg) if r.get("kind") == "settings_resolved" and isinstance(r.get("rows"), list)),
+               None)
+    if rec is None:
+        return NOT_RECORDED, 0
+    known = declared_settings(declared)
+    found: list[dict[str, Any]] = []
+    for row in rec["rows"]:
+        if not isinstance(row, Mapping) or row.get("layer") not in OPERATOR_LAYERS:
+            continue
+        key, value = row.get("key"), row.get("value")
+        if report_fields.admit("id", key, names) is None:
+            continue
+        if isinstance(key, str) and key in known["defaults"] and value == known["defaults"][key] \
+                and isinstance(value, bool) == isinstance(known["defaults"][key], bool):
+            continue
+        if isinstance(key, str) and key in known["digests"] and value_digest(value) == known["digests"][key]:
+            continue  # a text, a list or a path equal to its declared value: decided here, the value itself is not read
+        entry: dict[str, Any] = {"key": key, "kind": "", "value": None}
+        if isinstance(value, bool):
+            entry.update(kind="flag", value=value)
+        elif isinstance(value, int | float) and report_fields.admit("number", value) is not None:
+            entry.update(kind="number", value=value)
+        elif isinstance(value, str):
+            words = frozenset(known["choices"].get(str(key), ()))  # the ticket's list of this concrete key
+            if report_fields.admit("enum", value, allowed=words) is not None:
+                entry.update(kind="word", value=value, allowed=words)
+        if all(e["key"] != key for e in found):
+            found.append(entry)
+    if not found:
+        return "none", 0
+    return found[:MAX_SETTINGS], max(0, len(found) - MAX_SETTINGS)
+
+
+def _through_segment(records: Sequence[Mapping[str, Any]], started: str | None) -> Sequence[Mapping[str, Any]]:
+    """The records up to the end of the segment that starts at `started` (the whole log when None or not found): what
+    a later segment wrote is no fact of a finding of this one."""
+    starts = [i for i, r in enumerate(records) if r.get("kind") == "run_started"]
+    if started:
+        for n, i in enumerate(starts):
+            if str(records[i].get("ts") or "") == started:
+                return records[:starts[n + 1]] if n + 1 < len(starts) else records
+    return records
+
+
+def _workspace_mode(records: Sequence[Mapping[str, Any]], started: str | None = None) -> str:
+    """LRC-B3, LRC-B11: the `mode` of the latest `workspace` record of the run log, up to the end of the finding's
+    segment, that names one the closed list of modes holds, else `not recorded`. A record of a session that left a
+    worktree it does not own (`action` `foreign`, written with the fixed mode `worktree`) says nothing of the thread's
+    own workspace, and a record with no mode (absent or None) leaves the earlier one in place."""
+    modes = report_sets.closed("workspace_mode")
+    for r in reversed(_through_segment(records, started)):
+        if r.get("kind") != "workspace" or r.get("action") == "foreign" or r.get("mode") is None:
+            continue
+        got = report_fields.admit("enum", r.get("mode"), allowed=modes)
+        return str(got) if got is not None else NOT_RECORDED
+    return NOT_RECORDED
+
+
+def _killed_facts(seg: Sequence[Mapping[str, Any]], declared: Any, finding: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """LRC-B4, LRC-B5, LRC-B11: when the pause of the finding's segment is for a killed command, the facts of each
+    command it names (at most `MAX_COMMANDS`): the seconds given, run, of the last finished run and waited (numbers,
+    None when the entry holds none), whether another run held the turn (a flag, None when not held in the entry) and
+    the prefix when the workflow declares it (None otherwise). The pause is the one `pause_facts.pause_reason` reads:
+    the latest at the finding's unit (and child), else the segment's last. The arguments and the folder of a command
+    are never read."""
+    pauses = [r for r in seg if r.get("kind") == "pause"]
+    pause = next((p for p in reversed(pauses) if str(p.get("unit") or "") == str(finding.get("unit") or "")
+                  and str(p.get("child") or "") == str(finding.get("child") or "")), pauses[-1] if pauses else None)
+    if pause is None or pause.get("reason") != "command_killed" or not isinstance(pause.get("command_killed"), list):
+        return []
+    prefixes = declared_prefixes(declared)
+    out: list[dict[str, Any]] = []
+    for e in pause["command_killed"][:MAX_COMMANDS]:
+        if not isinstance(e, Mapping):
+            continue
+        facts: dict[str, Any] = {k: _number_of(e.get(k)) for k in ("limit_s", "elapsed_s", "last_finished_s", "waited_s")}
+        facts["overlapped"] = e["overlapped"] if isinstance(e.get("overlapped"), bool) else None
+        facts["prefix"] = report_fields.admit("tool name", e.get("prefix"), allowed=prefixes)
+        out.append(facts)
+    return out
+
+
 def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode: str | None = None,
                 judge_executor: str | None = None, *, segment_started: str | None = None,
                 facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
@@ -437,7 +568,9 @@ def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode
     efforts = sorted({x for r in mine if (x := typed("enum", r.get("effort"), report_sets.closed("effort")))})
     system = typed("enum", platform.system(), report_sets.machine_words())
     release = typed("version", platform.release())
+    shown, left_out = _differing_settings(seg, declared, names)
     out: dict[str, Any] = {
+        "settings": shown, "settings_left_out": left_out, "workspace_mode": _workspace_mode(records, segment_started),
         "engine_version": typed("version", started.get("engine_version")) or ENGINE_VERSION,
         "loop_engine_version": ENGINE_VERSION,
         "workflow_version": typed("version", started.get("workflow_version")),
@@ -482,6 +615,7 @@ def run_facts(records: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
         "rerun_of": typed("id", finding.get("rerun_of") or ""),
         "machine": typed("id", finding.get("machine")),
         "facts": _facts_line(facts, names) if facts else None,
+        "killed": _killed_facts(seg, declared, finding),
     }
     return {k: v for k, v in out.items() if v not in (None, "", {}, [])}
 
@@ -818,6 +952,60 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
     return out[-PAIRS_SHOWN:]
 
 
+MAX_KEYS = 20  # LRC-B6, LRC-B7: the most keys one session or one unit shows
+
+
+def _input_keys(chars: Any, names: frozenset[str]) -> list[tuple[str, int | float]] | None:
+    """The (key, characters) pairs of an `input_chars` map, keys the `id` type admits and numbers only, at most
+    `MAX_KEYS`; None when the record holds no map."""
+    if not isinstance(chars, Mapping):
+        return None
+    return [(k, n) for k, n in chars.items()
+            if isinstance(k, str) and report_fields.admit("id", k, names) is not None
+            and _number_of(n) is not None][:MAX_KEYS]
+
+
+def _overflows(seg: Sequence[Mapping[str, Any]], unit: str, names: frozenset[str]) -> list[dict[str, Any]]:
+    """LRC-B7: for each key of a value of the unit that went over its declared size in the segment, that size (the
+    latest record's), how many values went over, were refused (`failed`) and were kept whole (`kept`)."""
+    got: dict[str, dict[str, Any]] = {}
+    for r in seg:
+        key = r.get("key")
+        if r.get("kind") != "value_overflow" or _unit_of(r) != unit or not isinstance(key, str) \
+                or report_fields.admit("id", key, names) is None:
+            continue
+        e = got.setdefault(key, {"key": key, "limit": None, "count": 0, "refused": 0, "kept": 0})
+        e["limit"] = _number_of(r.get("max_chars"))
+        e["count"] += 1
+        e["refused"] += r.get("outcome") == "failed"
+        e["kept"] += r.get("outcome") == "kept"
+    return list(got.values())[:MAX_KEYS]
+
+
+def sizes(seg: Sequence[Mapping[str, Any]], units: Sequence[str], names: frozenset[str]) -> dict[str, dict[str, Any]]:
+    """LRC-B6, LRC-B7, LRC-B11: for each unit, the characters of each value the prompts of the step's and the judge's
+    session of the unit's latest `attempt_start` (and its item) named, and the values over their declared size. A unit
+    whose latest attempt holds no `input_chars` reads `not recorded` for both; an empty map reads `none`. Numbers and
+    declared keys only: no text of a value is read."""
+    out: dict[str, dict[str, Any]] = {}
+    for u in units:
+        starts = [r for r in seg if r.get("kind") == "attempt_start" and _unit_of(r) == u]
+        latest = [r for r in starts if r.get("attempt") == starts[-1].get("attempt")
+                  and r.get("item") == starts[-1].get("item")] if starts else []
+        sessions: list[dict[str, Any]] = []
+        for role in ("step", "judge"):
+            # the sessions whose prompts hold the values: a step or its retry, a judge or its re-read; a re-ask
+            # session (`judge_reask`) names none and is not a row of the unit
+            kinds = ("judge", "judge_reread") if role == "judge" else ("step", "retry", None)
+            mine = [r for r in latest if r.get("session_kind") in kinds]
+            if mine:
+                sessions.append({"session": role, "keys": _input_keys(mine[-1].get("input_chars"), names)})
+        known = any(s["keys"] is not None for s in sessions)
+        out[u] = {"inputs": sessions if known else NOT_RECORDED,
+                  "over": (_overflows(seg, u, names) or "none") if known else NOT_RECORDED}
+    return out
+
+
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
           facts: Mapping[str, str] | None = None, declared: Any = None, repo: str | None = None,
@@ -834,7 +1022,9 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
                             declared=declared)
     got_answers = answers(records, findings, units, segment_started=segment_started, facts=facts, declared=declared,
                           repo=repo, own_repository=own_repository, emits=emits)
-    return {"environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
+    all_names = names_of(records, declared, findings=findings, units=units)
+    return {"sizes": sizes(segment(records, segment_started), units, all_names),
+            "environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
             "log": lines, "log_left_out": left,
@@ -842,5 +1032,4 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
                        "tools": report_sets.tool_catalog() | declared_tools(declared),
                        "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
             "answers": got_answers, "answer_emits": emits,
-            "pairs": pairs(segment(records, segment_started), findings, units,
-                           names_of(records, declared, findings=findings, units=units), declared)}
+            "pairs": pairs(segment(records, segment_started), findings, units, all_names, declared)}
