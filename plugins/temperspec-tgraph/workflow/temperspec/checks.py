@@ -592,8 +592,9 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
         pause or not any(f.status == "fail" and not isinstance(f, _Environmental) for f in found))
     specs, _ = _edited_specs(ctx)
     head = [bad or f"{len(found)} checked"] + (facts or [])
-    # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview
-    lines = (head + [*(commands or [])] if lead else [*(commands or []), *head]) + (reading or [])
+    # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview, except
+    # at the outcome check (`pause`), whose first line and push line keep their place and the command lines follow
+    lines = (head + [*(commands or [])] if lead or pause else [*(commands or []), *head]) + (reading or [])
     changed = [p for p in ctx.git.changed_paths if not p.startswith((".claude/rules/", traceability.DIRECTORY))]
     prepared = [p for p in changed if p in CONTEXT_FILES and _block_only(ctx, p)]
     commands_file = [routing.COMMANDS_FILE] if _prepared_commands(ctx) else []
