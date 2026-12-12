@@ -21,6 +21,7 @@ The workflow declaration every workflow package writes and the engine reads ([AD
 - `finalizer-contract.spec.md`: what it returns (FIN-B8)
 - `flow-extensions.spec.md`: fallback target (FLX-B9)
 - `gate-and-human.spec.md`: a failed check goes back when the gate declares it (HUM-B15)
+- `gate-normalising-step.spec.md`: what the engine does with a gate's kinds of repair (NRM)
 - `improvement-proposals.spec.md`: improvement proposals and trials
 - `local-observability-store.spec.md`: local observability store
 - `loop-filing-state.spec.md`: the dry run as a run setting (LFS-B1)
@@ -152,6 +153,13 @@ WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7
 - GIVEN a criterion that declares none of the three WHEN the workflow loads THEN it holds no `consumer`, no `check_reads` and `about_package` false
 - GIVEN a criterion that declares `check_reads` as a word other than `field` or `prose` WHEN the workflow is validated THEN it fails
 
+### CON-B17 A gate's normalising step
+
+WHEN a gate is declared THE engine SHALL read, besides the fields of CON-B7, the optional `normalise`: kinds of repair, each with a `name`, the `artifact` key it repairs, a `repair` and an `extract`, the two being model-free callables that write no state, `(text: str) -> str` and `(text: str) -> Any` returning a JSON value, and SHALL read a gate that declares none as one with no normalising step ([NRM](gate-normalising-step.spec.md)).
+
+- GIVEN a gate that declares two kinds WHEN the workflow is loaded THEN the gate holds both, each with its name, artifact, repair and extract
+- GIVEN a gate that declares none WHEN the workflow is loaded THEN it has no normalising step
+
 ## Acceptance criteria
 
 - CON-AC1 (CON-B4, CON-B5, CON-B6, CON-B7): Every field these behaviours name is accepted by the builders of `tempergraph.api`, and a field outside them is refused at load
@@ -164,3 +172,4 @@ WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7
 - CON-AC8 (CON-B12): A fresh `run` on a thread not in state `none` exits 2, and every recorded state and decision is one CON-B12 names
 - CON-AC9 (CON-B16): The builders of `tempergraph.api` accept a criterion that declares `consumer`, `check_reads` and `about_package` and the criterion holds the three, a criterion that declares none holds no `consumer`, no `check_reads` and `about_package` false, and a `check_reads` other than `field` or `prose` fails validation
 - CON-AC10 (CON-B13): `wait --timeout 5` over a fixture thread that stays running exits 124 after 5 s, `wait` over a fixture thread whose run ended in an infrastructure failure exits 5, and a fixture run that finishes, one that pauses, one that is stopped, one that spends its budget and one that fails for infrastructure each end with an exit code other than 124
+- CON-AC11 (CON-B17): The builders of `tempergraph.api` accept a gate that declares `normalise` with two kinds, the gate holds both with their `name`, `artifact`, `repair` and `extract`, and a gate that declares none holds no kind

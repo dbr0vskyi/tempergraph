@@ -24,6 +24,7 @@ from typing import Any
 from tempergraph import git as gitmod
 from tempergraph.compiler.state import Move, RunState, fold, item_view, own_keys, slot_writes
 from tempergraph.contracts import (
+    CheckFinding,
     CheckResult,
     Executor,
     MapItem,
@@ -53,6 +54,7 @@ from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
+from tempergraph.run import repairs as repairsmod
 from tempergraph.run.check_worker import WorkerStopped, run_in_worker
 from tempergraph.run.commands import CommandRun, ResolvedCommand
 from tempergraph.run.commands import expand as expand_commands
@@ -1964,6 +1966,57 @@ class EngineNodes:
 
     def _check(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path
                ) -> tuple[CheckResult, list[str]]:
+        u = self.ctx.spec.units[unit]
+        refusals: list[CheckFinding] = []
+        if u.gate.normalise and att.get("ok") is not False:  # NRM-B1: the step runs before every check of the gate
+            ended, refusals = self._normalise(unit, state, att, workdir)
+            if ended is not None:  # NRM-B16: decided as a check past its limit
+                return ended, ["normalise_limit"]
+        got_check, notes = self._check_run(unit, state, att, workdir)
+        if refusals:  # NRM-B7: one failing finding for each refusal, after the check's own
+            got_check = dataclasses.replace(
+                got_check, result="FAIL" if got_check.result != "FAIL" else got_check.result,
+                findings=[*got_check.findings, *refusals])
+        return got_check, notes
+
+    def _normalise(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path,
+                   ) -> tuple[CheckResult | None, list[CheckFinding]]:
+        """NRM-B1 to NRM-B9, NRM-B16: run the gate's kinds on the unit's file artifacts they name, write one `repair`
+        record for each repair or refusal, and return the failing findings of the refusals (or, for a step past
+        its limit, the result that decides the gate)."""
+        gate = self.ctx.spec.units[unit].gate
+        held = (state.get("artifacts") or {}).get(unit) or {}
+        named = {k.artifact for k in gate.normalise}
+        paths = {k: v for k, v in held.items() if k in named and isinstance(v, str)}
+        if not paths:
+            return None, []
+        try:
+            res = repairsmod.run_step(gate.normalise, paths, workdir, gate.check_timeout_s, self.ctx.stop,
+                                      key=f"repair-{unit}-{att.get('attempt', 1)}")
+        except WorkerStopped:  # as for the check worker: a resume runs the attempt again
+            raise Drain(self.ctx.drain_requested() or "stopped_by_request") from None
+        if res.timed_out or res.error is not None:
+            why = f"the normalising step ended at its limit of {gate.check_timeout_s} s" if res.timed_out \
+                else f"the normalising step failed: {res.error}"
+            return CheckResult(result="FAIL", evidence=why, environmental=True), []
+        refusals: list[CheckFinding] = []
+        for key in paths:
+            one = res.artifacts.get(key)
+            if one is None:
+                continue
+            for o in one.outcomes:
+                self.ctx.log.write("repair", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
+                                   artifact=key, kind=o.kind, outcome=o.outcome, reason=o.reason, error=o.error,
+                                   place=o.place, count=o.count)
+                if o.outcome == "refused":
+                    where = f"{paths[key]}:{o.place}" if o.place else paths[key]
+                    refusals.append(CheckFinding(
+                        status="fail", place=where, message=f"repair {o.kind} refused: {o.reason}",
+                        fix="fix the form of the artifact by hand"))
+        return None, refusals
+
+    def _check_run(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path
+                   ) -> tuple[CheckResult, list[str]]:
         u = self.ctx.spec.units[unit]
         ctx = self._check_context(unit, state, att, workdir)
         skey = att.get("session_key")
