@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/u1",
+  "message": "temperspec/u1 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--u1",
+    "resume": "tempergraph resume temperspec u1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g1",
+        "text": "G1: Does every feedback given at a pause become a kept ruling for the whole run (criterion 1), or does a lasting ruling stay opt-in as the accepted record `plugins/tempergraph/docs/adr/feedback-can-be-a-lasting-ruling.adr.md` and RRN-B2, RRN-B15 say? a) follow the criterion: replace the record whole with a new one in the same run (restating what still holds) and change RRN-B2, RRN-B14, RRN-B15 and PRM-B10 b) keep the record and the behaviours and stop for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: Which ask-unit answers count as limiting what the run builds? a) every answer of an ask unit reaches the gates as an answer of the operator, and the judge decides what it covers b) only answers the person marks as limiting c) only answers to questions a unit declares as scope questions",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-13T23:14:29+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 51 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/u1 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/u1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.0+328e368f3d40",
+    "registered_version": "0.9.0+328e368f3d40",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g1",
+          "text": "G1: Does every feedback given at a pause become a kept ruling for the whole run (criterion 1), or does a lasting ruling stay opt-in as the accepted record `plugins/tempergraph/docs/adr/feedback-can-b\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u1",
+          "text": "U1: Which ask-unit answers count as limiting what the run builds? a) every answer of an ask unit reaches the gates as an answer of the operator, and the judge decides what it covers b) only answers t\u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 4.009575,
+      "estimated": 2.952206,
+      "incomplete": false,
+      "sessions": 25
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 3.324767,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.684808,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.0",
+      "segment": 0,
+      "last_seq": 149
+    },
+    "events": [
+      "146 2026-12-12T23:14:29.450Z paused at ask_owner (input): tempergraph resume temperspec u1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_\u2026",
+      "145 2026-12-12T23:14:29.449Z gate ask_owner: ESCALATE -> human",
+      "144 2026-12-12T23:14:29.447Z entered ask_owner (visit 1, from proceed)",
+      "143 2026-12-12T23:14:29.414Z route ask_route -> ask_owner",
+      "142 2026-12-12T23:14:29.414Z gate ask_route: PROCEED -> ask_owner",
+      "141 2026-12-12T23:14:29.413Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/u1 --since 140",
+    "resume": [
+      "tempergraph resume temperspec u1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "left_out": {}
+  }
+}
+temperspec/u1: temperspec/u1 is waiting for a person
+  tempergraph resume temperspec u1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/u1 (temperspec)
+state: paused
+version: 0.9.0+328e368f3d40 registered: 0.9.0+328e368f3d40
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g1: G1: Does every feedback given at a pause become a kept ruling for the whole run (criterion 1), or does a lasting ruling stay opt-in as the accepted record `plugins/tempergraph/docs/adr/feedback-can-b…; choices: a, b; default: b; required
+  u1: U1: Which ask-unit answers count as limiting what the run builds? a) every answer of an ask unit reaches the gates as an answer of the operator, and the judge decides what it covers b) only answers t…; choices: a, b, c; default: a; required
+attempt: none recorded
+budgets:
+  triage.retries: used 1 of 2, cause check_fail
+units by cost:
+  read_gap: 3.324767 (complete)
+  triage: 0.684808 (complete)
+cost: reported 4.009575, estimated 2.952206, incomplete False, sessions 25
+run: engine 0.12.0, segment 0, last seq 149
+last records:
+  146 2026-12-12T23:14:29.450Z paused at ask_owner (input): tempergraph resume temperspec u1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_…
+  145 2026-12-12T23:14:29.449Z gate ask_owner: ESCALATE -> human
+  144 2026-12-12T23:14:29.447Z entered ask_owner (visit 1, from proceed)
+  143 2026-12-12T23:14:29.414Z route ask_route -> ask_owner
+  142 2026-12-12T23:14:29.414Z gate ask_route: PROCEED -> ask_owner
+  141 2026-12-12T23:14:29.413Z check ask_route: PASS
+read on with: tempergraph events temperspec/u1 --since 140
+resume:
+  tempergraph resume temperspec u1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/u1 --detail --unit ask_owner
+        tempergraph attention
