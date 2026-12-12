@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -448,6 +448,39 @@
           "verified_by": "check",
           "text": "Each rule file the triage prompt names (task-notes.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
           "check_method": "Read the session record the engine gives the check: a read call without an error whose target ends in the rule file's name; a search or a failed read does not count",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-preview",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The engine's check preview is declared on the triage step, and the triage prompt tells the session to call it after the note is written, to end when the preview lists no failing finding or says that its limit for the attempt is reached, and that the preview changes no verdict because the gate's check grades the note after the session (CHK-B17)",
+          "check_method": "Read the triage prompt file of the package for the instructions, phrase by phrase; the step declaration is read by the package's tests",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-previewed",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A preview of the triage gate's check reads the note the session wrote at `<task id>.triage.md` before it is handed over, lists each failing finding of `ts-tri-route` that the gate's check gives on the same note, and lists no failure for the commit that follows the session",
+          "check_method": "Recorded n_a by the gate and by a preview: the session's own preview is not visible to the gate; the package's tests prove it",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-example",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The triage prompt holds one worked `## Change` section whose `Specs:` line names each spec file by its path and whose `Verify:` command starts with a command the repository declares, and that section passes the quick lane's limits",
+          "check_method": "Recorded n_a: the package's tests parse the worked Change section of the triage prompt and measure it against the quick lane limits",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:triage_check"
@@ -2526,6 +2559,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-11T12:00:00.000Z",
+      "note": "issue 566: the triage step previews its gate's check: ts-tri-preview, ts-tri-previewed and ts-tri-example (check; spec triage)"
     }
   ]
 }

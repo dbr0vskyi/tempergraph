@@ -2,8 +2,8 @@
   "schema_version": 1,
   "engine_version": "0.11.4",
   "workflow_api": 1,
-  "workflow_version": "0.8.0+c25945c51b83",
-  "docs_digest": "81707889b26eceb0a2d0006bb693c228092f5ebfe3ae1934231e21693fd356fc",
+  "workflow_version": "0.9.0+87157f41f502",
+  "docs_digest": "10dd283364df18703b4a9b03f702172b52f09cc5cdcc4c9205ffffd8cecb3d63",
   "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
     {
@@ -111,6 +111,7 @@
       "Write"
     ]
   },
+  "revisit": {},
   "audit": [
     "hold-time-exposure|code||workflow/temperspec/__init__.py",
     "hold-time-exposure|discovery||workflow/temperspec/__init__.py",
@@ -158,11 +159,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 38,
+  "outcome_revision": 39,
   "baseline": {
     "error": 0,
     "warning": 54
   },
-  "upgrade_id": "temperspec-0.11.4",
-  "stamped_at": "2026-12-09T22:34:18.550Z"
+  "stamped_at": "2026-12-11T22:37:30.211Z"
 }

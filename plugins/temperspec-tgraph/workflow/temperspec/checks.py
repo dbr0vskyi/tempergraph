@@ -74,6 +74,8 @@ PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ts-dis-narrow": ("discovery*.md", ("search for ids and names", "line ranges you need instead of whole files",
                                         "stop reading once each gap has its answer")),
+    "ts-tri-preview": ("triage.md", ("after the note is written", "no failing finding",
+                                     "its limit for the attempt", "changes nothing: the gate still grades the note")),
     "ts-dis-preview": ("discovery.md", ("after the last document and the hand-off are written",
                                         "no failing finding",
                                         "its limit for the attempt",
@@ -798,8 +800,11 @@ def _setup_evidence(ctx: Any, note: str, note_path: str, specs: list[str]) -> li
 
 
 def triage_check(ctx: Any) -> Any:
-    """ts-tri-form, ts-tri-route, ts-tri-covered, ts-tri-ruleread, ts-tri-owner, ts-tri-commit."""
-    text, path = _read(ctx, "triage_note")
+    """ts-tri-form, ts-tri-route, ts-tri-covered, ts-tri-ruleread, ts-tri-owner, ts-tri-preview, ts-tri-commit.
+
+    In a preview (the session's own call, before it hands the note over and before the commit that follows it) the
+    note is read from `<task id>.triage.md` in the tasks folder and the commit is left out (ts-tri-previewed)."""
+    text, path = _preview_note(ctx) if getattr(ctx, "preview", False) else _read(ctx, "triage_note")
     if text is None:
         return checks.result([_find("fail", "ts-tri-form", path, "the triage note cannot be read",
                                     "write the note and name its path")])
@@ -850,8 +855,30 @@ def triage_check(ctx: Any) -> Any:
     found += _architectural(ctx, note, path)
     found += _ruleread(ctx, "triage", "ts-tri-ruleread")
     found += _owner(ctx, note, path)
-    found.append(_committed(ctx, "ts-tri-commit"))
+    found += _prompt_says("ts-tri-preview")
+    found.append(_find("n_a", "ts-tri-previewed", message="the session's own preview is not visible to the gate; "
+                       "the package's tests prove it"))
+    found.append(_find("n_a", "ts-tri-example", message="the prompt's worked Change section is measured by the "
+                       "package's tests"))
+    if not getattr(ctx, "preview", False):
+        found.append(_committed(ctx, "ts-tri-commit"))
     return checks.result(found)
+
+
+def _preview_note(ctx: Any) -> tuple[str | None, str]:
+    """(text, path) of the triage note in a preview: the path the state holds, else `<task id>.triage.md` in
+    `docs/tasks/`, else in the first `docs/tasks/` folder one or two levels down that holds it."""
+    text, path = _read(ctx, "triage_note")
+    if path != "triage_note" or text is not None:
+        return text, path
+    name = f"{(ctx.request or {}).get('task_id') or 'task'}.triage.md"
+    own = f"docs/tasks/{name}"
+    work = Path(ctx.workdir)
+    if not (work / own).is_file():
+        found = sorted(p for pattern in (f"*/docs/tasks/{name}", f"*/*/docs/tasks/{name}") for p in work.glob(pattern))
+        if found:
+            own = found[0].relative_to(work).as_posix()
+    return _read_path(ctx, own), own
 
 
 def _owner(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:

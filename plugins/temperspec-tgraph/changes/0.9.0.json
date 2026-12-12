@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "version": "0.9.0",
+  "entries": [
+    {
+      "id": "E0.9.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "triage previews its gate's check and its prompt shows a worked Change section",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a step declaration, a prompt and the triage check of the package; no setting or stored document changes"
+      },
+      "proof": [
+        "ts-tri-preview",
+        "ts-tri-previewed",
+        "ts-tri-example"
+      ],
+      "note": "The triage step declares the engine's check preview (CHK-B17): its session may run `tempergraph self-check <ticket>` once the note is written, as its one shell command, and mends what the route check would fail before the gate runs. The preview reads the note at `<task id>.triage.md` before it is handed over, lists no failure for the commit that follows the session, and changes no verdict: the gate's check still grades the note. The triage prompt holds one worked `## Change` section: `Specs:` as paths from the repository root, a `Verify:` command that starts with one `tempergraph.commands.json` declares, and ids within the quick lane's limits. In the recorded runs every quick note failed `ts-tri-route` on its first try (a spec named without its path, an undeclared command, criterion ids over the limit); the first-try pass rate and the triage cost per quick run are to be read from the next runs."
+    }
+  ]
+}
