@@ -38,6 +38,30 @@ def test_lrf_ac1_the_named_fields_have_the_types_of_lrf_b2() -> None:
     assert fields[("labels", "engine_label")] == "engine text"
 
 
+NEW_FIELDS = {  # the fields the conditions, sizes and rate blocks write (LRC-B1 to LRC-B10); one section, one type each
+    ("environment", "setting_key"): "id", ("environment", "setting_number"): "number",
+    ("environment", "setting_flag"): "flag", ("environment", "setting_word"): "enum",
+    ("environment", "setting_left_out"): "number", ("environment", "workspace_mode"): "enum",
+    ("environment", "command_prefix"): "tool name",
+    ("run", "command_limit_s"): "number", ("run", "command_ran_s"): "number",
+    ("run", "command_last_finished_s"): "number", ("run", "command_waited_s"): "number",
+    ("run", "command_turn_held"): "flag",
+    ("evidence", "input_key"): "id", ("evidence", "input_chars"): "number", ("evidence", "over_limit"): "number",
+    ("evidence", "over_count"): "number", ("evidence", "refused_count"): "number",
+    ("evidence", "kept_whole_count"): "number", ("evidence", "rate_workflow_version"): "version",
+    ("evidence", "rate_occurrences"): "number", ("evidence", "rate_denominator"): "number",
+    ("evidence", "rate_runs"): "number", ("evidence", "rate_engine_version"): "version",
+    ("evidence", "rate_first"): "time", ("evidence", "rate_last"): "time", ("evidence", "rate_counted"): "enum",
+}
+
+
+def test_lrf_ac1_the_fields_of_the_conditions_sizes_and_rates_are_declared_with_one_type_each() -> None:
+    # LRF-AC1, LRC-B1 to LRC-B10: the table admits the new fields; each has a section and one type of the list
+    for key, kind in NEW_FIELDS.items():
+        assert report_fields.FIELDS.get(key) == kind, key
+        assert kind in report_fields.TYPES
+
+
 def test_lrf_ac1_no_field_holds_the_free_text_of_a_run() -> None:
     free = ("request", "prompt", "output", "answer", "judge_answer", "remark", "review_remark", "note", "feedback_text")
     for _section, name in report_fields.FIELDS:

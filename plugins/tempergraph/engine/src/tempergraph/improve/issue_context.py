@@ -48,7 +48,8 @@ def _strings(v: Any) -> Iterable[str]:
             yield from _strings(x)
 
 
-DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs")  # the ticket keys of ids
+DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs",
+                    "settings")  # the ticket keys of ids (a setting key is one; a command prefix is never)
 
 
 def declared_texts(declared: Any) -> dict[str, str]:
@@ -79,7 +80,27 @@ def declared_tools(declared: Any) -> frozenset[str]:
             got.update(capabilities.tool_names(capabilities.CLAUDE, cap))
         except (ValueError, KeyError):
             continue
-    return frozenset(got)
+    return frozenset(got) | declared_prefixes(declared)  # a command prefix the workflow declares counts as granted
+
+
+def declared_prefixes(declared: Any) -> frozenset[str]:
+    """LRC-B5, LRF-B22: the command prefixes the run's units and workflow declare, as the ticket's `prefixes` holds
+    them; none for a ticket of an earlier engine. A prefix is a `tool name`, never an id."""
+    got = declared.get("prefixes") if isinstance(declared, Mapping) else None
+    return frozenset(s for s in _strings(got) if s)
+
+
+def declared_settings(declared: Any) -> dict[str, Any]:
+    """LRC-B1: the setting `keys` the run's workflow knows, the `defaults` it declares (numbers, booleans and words)
+    and the `choices` of each key that takes one of a list, as the ticket holds them; all empty for a ticket of an
+    earlier engine."""
+    d = declared if isinstance(declared, Mapping) else {}
+    raw_defaults, raw_choices = d.get("setting_defaults"), d.get("setting_choices")
+    defaults = {k: v for k, v in raw_defaults.items() if isinstance(k, str) and isinstance(v, bool | int | float | str)} \
+        if isinstance(raw_defaults, Mapping) else {}
+    choices = {k: [str(c) for c in v if isinstance(c, str)] for k, v in raw_choices.items()
+               if isinstance(k, str) and isinstance(v, list | tuple)} if isinstance(raw_choices, Mapping) else {}
+    return {"keys": [s for s in _strings(d.get("settings")) if s], "defaults": defaults, "choices": choices}
 
 
 def reported_models(records: Sequence[Mapping[str, Any]], declared: Any = None) -> frozenset[str]:

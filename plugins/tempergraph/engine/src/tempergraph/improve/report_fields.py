@@ -91,6 +91,10 @@ def admit(kind: str, value: Any, names: frozenset[str] = frozenset(),
             and "@" not in value and _LAYOUT.search(value) is None else None
     if kind == "id":
         return value if _id(value, names) else None
+    if kind == "tool name" and isinstance(value, str) and " " in value:  # LRC-B5: a declared command prefix
+        if not all(_WORD.match(w) for w in value.split(" ")) or len(value) > 64 or allowed is None:
+            return None
+        return value if value in allowed else None
     if kind in ("enum", "model name", "tool name"):
         if not (isinstance(value, str) and _WORD.match(value)):
             return None
@@ -141,13 +145,20 @@ def _table() -> dict[tuple[str, str], str]:
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",
                         "models": "model name", "aliases": "id", "efforts": "enum", "judge_executor": "enum",
                         "improvement_mode": "enum", "python": "version", "os": "enum", "os_release": "version",
-                        "arch": "enum"})
+                        "arch": "enum",
+                        # the conditions of a finding (LRC-B1 to LRC-B5)
+                        "setting_key": "id", "setting_number": "number", "setting_flag": "flag",
+                        "setting_word": "enum", "setting_left_out": "number", "workspace_mode": "enum",
+                        "command_prefix": "tool name"})
     add("run", {"thread": "id", "started": "time", "exit_code": "number", "exit_reason": "enum",
                 "fact_pause": "enum", "fact_unit": "id", "fact_decision": "enum", "fact_operator_reason": "enum",
                 "fact_caller": "enum", "fact_ruling": "enum", "fact_feedback": "enum", "fact_touch": "enum",
                 "fact_workspace": "enum", "fact_next_gate": "enum",
                 "run_cost_usd": "number", "unit_cost_usd": "number", "attempt_unit": "id", "attempt_count": "number",
-                "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text"})
+                "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text",
+                # the facts of a command ended at its limit (LRC-B4, LRC-B5)
+                "command_limit_s": "number", "command_ran_s": "number", "command_last_finished_s": "number",
+                "command_waited_s": "number", "command_turn_held": "flag"})
     add("steps", {"thread": "id", "workflow": "id", "unit": "id", "session": "id", "text": "engine text"})
     add("run log", {"left_out": "number", "record_kind": "enum", "unit": "id", "item": "id", "attempt": "number",
                     "visit": "number", "criterion": "id", "status": "enum", "verdict": "enum", "session": "id",
@@ -161,7 +172,13 @@ def _table() -> dict[tuple[str, str], str]:
                      "finding_comparison": "enum", "artifact_comparison": "enum", "marks_word": "enum",
                      "files_word": "enum", "changed_word": "enum", "confidence_word": "enum", "digest_word": "enum",
                      "finding_digest": "digest", "path_digest": "digest", "criterion": "id", "status_from": "enum",
-                     "status_to": "enum", "files": "number", "mark": "enum", "defect_in": "id", "confidence": "number"})
+                     "status_to": "enum", "files": "number", "mark": "enum", "defect_in": "id", "confidence": "number",
+                     # the sizes of the inputs and the rate rows by workflow version (LRC-B6 to LRC-B10)
+                     "input_key": "id", "input_chars": "number", "over_limit": "number", "over_count": "number",
+                     "refused_count": "number", "kept_whole_count": "number", "rate_workflow_version": "version",
+                     "rate_occurrences": "number", "rate_denominator": "number", "rate_runs": "number",
+                     "rate_engine_version": "version", "rate_first": "time", "rate_last": "time",
+                     "rate_counted": "enum"})
     add("what was answered", {"unit": "id", "decision": "enum", "reason": "enum", "criterion": "id",
                               "count": "number", "items": "number", "wait_s_median": "number", "from_unit": "id",
                               "runs": "number", "text": "engine text"})

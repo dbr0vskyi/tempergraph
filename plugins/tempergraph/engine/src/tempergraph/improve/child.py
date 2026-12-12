@@ -265,9 +265,37 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
             texts.update({str(c["id"]): str(c["text"]) for c in d["criteria"] if str(c.get("text") or "").strip()})
         if s.outcome is not None:
             texts.update({str(c.id): str(c.text) for c in s.outcome.final if str(c.text or "").strip()})
+    settings, defaults, choices = _declared_settings(spec)
+    prefixes = [c for u in spec.units.values() if u.step for c in u.step.commands] + list(spec.allow_commands)
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
             "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
-            "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs))}
+            "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs)),
+            "settings": settings, "setting_defaults": defaults, "setting_choices": choices,  # LRC-B1: keys are ids
+            "prefixes": list(dict.fromkeys(str(p) for p in prefixes if str(p)))}  # LRC-B5: never ids (LRF-B22)
+
+
+def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], dict[str, list[str]]]:
+    """LRC-B1: the keys of the catalog and of the settings the workflow declares, each default that is a number, a
+    boolean or a word of a closed list (a text setting's default is never carried), and each declared choice."""
+    from tempergraph import settings as st
+    from tempergraph.improve import report_sets
+
+    keys = list(dict.fromkeys([*st.CATALOG, *spec.settings]))
+    defaults: dict[str, Any] = {}
+    choices: dict[str, list[str]] = {k: list(v) for k, v in report_sets.SETTING_CHOICES.items()}
+    for k, entry in st.CATALOG.items():
+        d = entry.default
+        if isinstance(d, bool | int | float) or (isinstance(d, str) and k in report_sets.SETTING_CHOICES):
+            defaults[k] = d
+    for k, decl in spec.settings.items():
+        d = decl.default
+        if decl.kind == "choice":
+            choices[k] = [str(c) for c in decl.choices or ()]
+        if isinstance(d, bool | int | float) or (decl.kind == "choice" and isinstance(d, str)):
+            defaults[k] = d
+        else:
+            defaults.pop(k, None)
+    return keys, defaults, choices
 
 
 def started_for(root: Path, workflow: str, task_id: str, thread: str, trigger: str, home: Path | None = None) -> bool:
