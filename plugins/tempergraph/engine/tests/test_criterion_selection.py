@@ -11,14 +11,23 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.api import (
-    CheckResult, Condition, Criterion, Gate, Judge, Routing, Step, Switch, Value, Workflow,
+    CheckResult,
+    Condition,
+    Criterion,
+    Gate,
+    Judge,
+    Routing,
+    Step,
+    Switch,
+    Value,
+    Workflow,
 )
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import CheckFinding, WorkflowSpec
 from tempergraph.executors.standins import standin
 from tempergraph.run.judging import Judgement, derive, parse_judgement, reask_prompt, reread_prompt
-from tempergraph.run.selection import select
 from tempergraph.run.runner import start
+from tempergraph.run.selection import select
 
 from .fixtures.workflows import crit, named, pick_arm
 from .test_routing import NO_SLEEP, PLAIN, mode, recs
@@ -146,7 +155,7 @@ def test_csl_ac4_an_unmet_shown_blocker_alone_gives_retry() -> None:  # CSL-AC4 
     assert [n for n in res.notes if "c-w" in n]  # a shown warning is a note; one left out has none
 
 
-def test_csl_ac5_the_record_lists_what_was_left_out_and_what_could_not_be_evaluated(repo: Path) -> None:  # CSL-AC5
+def test_csl_ac5_the_record_lists_what_was_left_out_and_what_could_not_be_evaluated(repo: Path) -> None:  # CSL-AC5; AC 4
     never = dataclasses.replace(crit("c-open"), applies=(Condition(fact="triage.size", in_=("x",)),
                                                            Condition(route="mode", in_=("full",))))
     spec = fixture(on_arm("c-full", "full"), never, crit("c-any"))
@@ -173,7 +182,7 @@ def test_csl_ac5_a_recorded_empty_fact_is_evaluated_and_an_item_keyed_fact_is_mi
     assert [x.id for x in got.selected] == ["k2"] and list(got.unevaluated) == ["k2"] and not got.not_selected
 
 
-def test_csl_ac6_one_set_serves_the_prompt_the_reask_and_the_answer(repo: Path) -> None:  # CSL-AC6 (CSL-B9)
+def test_csl_ac6_one_set_serves_the_prompt_the_reask_and_the_answer(repo: Path) -> None:  # CSL-AC6 (CSL-B9); AC 4
     spec = fixture(on_arm("c-full", "full"), crit("c-any"))
     out, ex = run(repo, spec, "light", [judge("no block here"), judge(verdict_block("MET"))])
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -239,7 +248,7 @@ def listed_ids(prompt: str) -> list[str]:
     return re.findall(r"^\d+\. \[([^\]]+)\]", prompt.split("## Criteria", 1)[1], flags=re.M)
 
 
-def test_csl_ac7_the_same_criteria_on_two_executors_and_after_a_usage_limit_resume(repo: Path) -> None:  # CSL-AC7
+def test_csl_ac7_the_same_criteria_on_two_executors_and_after_a_usage_limit_resume(repo: Path) -> None:  # CSL-AC7; AC 4
     from tempergraph.contracts import SessionResult, Usage
     from tempergraph.run.runner import resume
 

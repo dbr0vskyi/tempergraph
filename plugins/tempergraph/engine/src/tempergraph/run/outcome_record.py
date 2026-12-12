@@ -88,9 +88,9 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
                          "status": status, "grader": grader})
     intermediate = []
     for name, io in o.intermediate.items():
-        record = (values.get("judgements") or {}).get(name) or {}
-        got = {s["id"]: _status(s.get("status")) for s in record.get("statuses") or [] if s.get("id")}
-        got.update({cid: "n_a" for cid in _not_selected(record) if cid not in got})
+        unit_record = (values.get("judgements") or {}).get(name) or {}
+        got = {s["id"]: _status(s.get("status")) for s in unit_record.get("statuses") or [] if s.get("id")}
+        got.update({cid: "n_a" for cid in _not_selected(unit_record) if cid not in got})
         for c in io.criteria:
             if c.id in got:
                 intermediate.append({"unit": name, "id": c.id, "status": got[c.id]})

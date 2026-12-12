@@ -48,7 +48,16 @@ from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
 from tempergraph.render.prompt import AttemptContext, Blocker, render_step
-from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, selection, tool_access, unopened
+from tempergraph.run import (
+    asking,
+    complexity,
+    mapping,
+    reserve,
+    scriptcache,
+    selection,
+    tool_access,
+    unopened,
+)
 from tempergraph.run import audit as auditmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
@@ -2413,8 +2422,12 @@ class EngineNodes:
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
                          workspace=workdir, decided=sel.decided if sel is not None else ())
-        left = {k: v for k, v in (("not_selected", sel.not_selected), ("unevaluated", sel.unevaluated))
-                if sel is not None and v}  # CSL-B7, CSL-B8: no key when empty
+        left: dict[str, Any] = {}  # CSL-B7, CSL-B8: no key when empty
+        if sel is not None:
+            if sel.not_selected:
+                left["not_selected"] = sel.not_selected
+            if sel.unevaluated:
+                left["unevaluated"] = sel.unevaluated
         cited: dict[str, dict[str, int]] = {}
         not_opened: list[dict[str, Any]] = []
         ids = {str(b["criterion"]) for b in outcome.blockers}

@@ -32,7 +32,7 @@ def _invalid(spec: WorkflowSpec) -> list[str]:
     return [f.message for f in errors(validate(spec, CLAUDE_ONLY)) if f.code == "criterion-invalid"]
 
 
-def test_con_ac12_criterion_declares_one_condition_of_each_source() -> None:
+def test_con_ac12_criterion_declares_one_condition_of_each_source() -> None:  # CON-AC12; AC 1
     c = Criterion(id="x", text="Good", applies=(
         Condition(route="mode", in_=("full",)), Condition(value="mode", in_=("light",)),
         Condition(fact="triage.size", in_=("big", "huge"))))
@@ -45,7 +45,7 @@ def test_con_ac12_criterion_with_none_holds_none() -> None:
     assert Criterion(id="x", text="Good").applies == ()
 
 
-def test_con_ac13_good_conditions_are_accepted() -> None:
+def test_con_ac13_good_conditions_are_accepted() -> None:  # CON-AC13; AC 1
     spec = _cond(Condition(route="mode", in_=("full",)), Condition(value="mode", in_=("full",)),
                  Condition(fact="triage.size", in_=("big",)))
     assert _invalid(spec) == []
@@ -64,7 +64,7 @@ def test_con_ac13_good_conditions_are_accepted() -> None:
     Condition(value="nokey", in_=("x",)),  # no unit produces it
     Condition(fact="ghost.size", in_=("x",)),  # unit the workflow lacks
 ])
-def test_con_ac13_malformed_or_unknown_condition_is_refused(cond: Condition) -> None:
+def test_con_ac13_malformed_or_unknown_condition_is_refused(cond: Condition) -> None:  # CON-AC13; AC 1
     assert _invalid(_cond(cond))
 
 

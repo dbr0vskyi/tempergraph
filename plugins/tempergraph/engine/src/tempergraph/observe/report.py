@@ -295,7 +295,8 @@ def criteria(ts: list[Thread]) -> list[dict[str, Any]]:
     for t in ts:
         passed: set[str] = set()
         for j in t.judgements:
-            left_out = j.get("not_selected") if isinstance(j.get("not_selected"), dict) else {}
+            raw_left = j.get("not_selected")
+            left_out: dict[str, Any] = raw_left if isinstance(raw_left, dict) else {}
             for c in j.get("statuses") or []:
                 cid = str(c.get("id") or c.get("n"))
                 if cid in left_out:  # not selected: in no figure
