@@ -1,0 +1,229 @@
+"""The traceability matrix's collection (spec `traceability-matrix.spec.md`, RCM-B10, RCM-B11): the tests that the
+repository's declared collection commands list, read through the check context."""
+
+from __future__ import annotations
+
+import json
+import posixpath
+import re
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, NamedTuple
+
+COMMANDS_FILE = "tempergraph.commands.json"
+_LINE = re.compile(r"^(?P<path>[^\s:][^\s]*?)::(?P<rest>\S.*)$")
+_CD = re.compile(r"^cd\s+([A-Za-z0-9_./-]+)\s*&&\s*")
+
+
+class Collected(NamedTuple):
+    """One collected test: its file relative to the repository and its name."""
+    file: str
+    name: str
+
+
+@dataclass
+class Collection:
+    """What the collection commands listed. `reason` is empty when the collection can be read (TRM-B7); `seconds` is
+    the time the commands ran, a collection that could not be read included (TRM-B13)."""
+    tests: list[Collected] = field(default_factory=list)
+    seconds: float = 0.0
+    reason: str = ""
+
+
+def declared(workdir: Path) -> list[str]:
+    """The `collect_commands` of the repository's commands file; a missing or invalid file declares none."""
+    try:
+        doc = json.loads((workdir / COMMANDS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    got = doc.get("collect_commands") if isinstance(doc, dict) else None
+    if not isinstance(got, list):
+        return []
+    return list(dict.fromkeys(" ".join(c.split()) for c in got if isinstance(c, str) and c.strip()))
+
+
+def parse_lines(text: str, workdir: Path, folder: str = "") -> list[Collected]:
+    """RCM-B11: each line `path::name` is a test; the file is relative to `folder`, the name has no bracketed tail and
+    no part before a further `::`. An absolute path or a path that is no file of the repository is no test."""
+    root = workdir.resolve()
+    found: list[Collected] = []
+    for raw in text.splitlines():
+        m = _LINE.match(raw.strip())
+        if m is None:
+            continue
+        path = m.group("path")
+        if path.startswith("/") or ".." in path.split("/"):
+            continue
+        rel = posixpath.normpath(posixpath.join(folder, path)) if folder else posixpath.normpath(path)
+        target = (workdir / rel).resolve()
+        if not target.is_file() or not target.is_relative_to(root):
+            continue
+        name = m.group("rest").split("[", 1)[0].rsplit("::", 1)[-1].strip()
+        if name:
+            found.append(Collected(rel, name))
+    return found
+
+
+def _output(run: Any) -> str:
+    try:
+        return Path(run.output_path).read_text(encoding="utf-8", errors="replace") if run.output_path else run.tail
+    except OSError:
+        return str(run.tail or "")
+
+
+def read_collection(ctx: Any, quick: bool = False) -> Collection:
+    """Run each declared collection command through the check context under the check's own limit and read the
+    tests its lines list. Runs nothing on the quick lane (TRM-B8)."""
+    if quick:
+        return Collection(reason="the run is on the quick lane")
+    commands = declared(ctx.workdir)
+    if not commands:
+        return Collection(reason="no collection command is declared")
+    out = Collection()
+    seen: set[Collected] = set()
+    for text in commands:
+        run = ctx.run(text)
+        out.seconds += float(run.duration_s or 0)
+        why = _failure(text, run)
+        if why:
+            out.tests, out.reason = [], why
+            return out
+        m = _CD.match(text)
+        for test in parse_lines(_output(run), ctx.workdir, m.group(1) if m else ""):
+            if test not in seen:
+                seen.add(test)
+                out.tests.append(test)
+    if not out.tests:
+        out.reason = "the collection commands printed no line of the form path::name"
+    return out
+
+
+ENTRY_NONE = "no lead found"
+ENTRY_AROUND = "around the entry"
+DIRECTORY = ".tempergraph/traceability"
+COLUMNS = ("Criterion", "Behaviours", "Test", "Entry")
+
+
+@dataclass
+class Row:
+    """One pair of an asked criterion and a collected test that carries it (TRM-B1)."""
+    criterion: str
+    behaviours: list[str]
+    file: str
+    test: str
+    skipped: bool
+    entry: str
+
+
+@dataclass
+class Matrix:
+    rows: list[Row] = field(default_factory=list)
+
+    def proved(self, criterion: str) -> bool:
+        """TRM-B6: a criterion is proved only by a row that is not skipped."""
+        return any(r.criterion == criterion and not r.skipped for r in self.rows)
+
+    def has_row(self, criterion: str) -> bool:
+        return any(r.criterion == criterion for r in self.rows)
+
+
+def behaviours_of(spec_text: str, criterion: str) -> list[str]:
+    """TRM-B3: the ids in the brackets of a spec criterion's line; none for a criterion of the task."""
+    m = re.search(rf"^\s*-\s+{re.escape(criterion)}\s*\(([^)]*)\)", spec_text, re.M)
+    return re.findall(r"[A-Z][A-Z0-9]*-B\d+", m.group(1)) if m else []
+
+
+def _name_pattern(criterion: str) -> re.Pattern[str]:
+    slug = re.sub(r"[^a-z0-9]+", "_", criterion.lower()).strip("_")
+    return re.compile(rf"(?<![a-z0-9]){re.escape(slug)}(?!\d)")
+
+
+def entry_of(lead: tuple[str, str] | None) -> str:
+    """TRM-B4, TRM-B5: `around the entry` naming what makes the test a lead, else `no lead found`."""
+    if lead is None:
+        return ENTRY_NONE
+    kind, what = lead
+    return f"{ENTRY_AROUND} (replaces `{what}`)" if kind == "function" else f"{ENTRY_AROUND} (writes `{what}` by hand)"
+
+
+def build_matrix(asked: dict[str, list[str]], tests: list[Collected], read: Callable[[str], str | None],
+                 spans: Callable[[str, str], list[tuple[str, bool, bool]]],
+                 leads: dict[tuple[str, str], tuple[str, str]],
+                 where: dict[str, set[str]] | None = None) -> Matrix:
+    """TRM-B1 to TRM-B5: a row for each asked criterion (with its behaviours) and each collected test that carries
+    it, in the criterion's files when `where` names them. `spans(text, criterion)` is the checks' reader of a test
+    file; a test whose text is not found carries a criterion only by its name. Nothing is read from a file a step
+    wrote."""
+    matrix = Matrix()
+    texts: dict[str, str | None] = {}
+    for cid, behaviours in asked.items():
+        pattern = _name_pattern(cid)
+        for test in tests:
+            if where is not None and cid in where and test.file not in where[cid]:
+                continue
+            if test.file not in texts:
+                texts[test.file] = read(test.file)
+            text = texts[test.file]
+            named = bool(pattern.search(test.name.lower()))
+            skipped = False
+            if text is not None:
+                mine = [s for s in spans(text, cid) if s[0] == test.name]
+                named = named or any(s[1] for s in mine)
+                skipped = any(s[2] for s in mine) or any(
+                    s[2] for s in spans(text, test.name) if s[0] == test.name)
+            if named:
+                matrix.rows.append(Row(cid, list(behaviours), test.file, test.name, skipped,
+                                       entry_of(leads.get((test.file, test.name)))))
+    return matrix
+
+
+def render(matrix: Matrix) -> str:
+    """TRM-B10: a text table with the columns criterion, behaviours, test and entry."""
+    def cell(x: str) -> str:
+        return x.replace("|", "\\|").replace("\n", " ")
+    out = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
+    for r in matrix.rows:
+        test = f"{r.file}::{r.test}" + (" (skipped)" if r.skipped else "")
+        out.append("| " + " | ".join(cell(x) for x in (r.criterion, ", ".join(r.behaviours) or "-", test, r.entry)) + " |")
+    return "\n".join(out) + "\n"
+
+
+def write_document(workdir: Path, check: str, matrix: Matrix) -> str:
+    """TRM-B10, TRM-B12: write the matrix to `.tempergraph/traceability/<check>.md`, rewriting what is there and
+    reading none of it; returns the path relative to the workspace."""
+    rel = f"{DIRECTORY}/{check}.md"
+    target = workdir / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"# Traceability matrix: {check}\n\n" + render(matrix), encoding="utf-8")
+    return rel
+
+
+def record_time(workdir: Path, check: str, seconds: float, item: str | None = None) -> None:
+    """TRM-B13: add the seconds of a check (and of a phase item) to `.tempergraph/traceability/time.json`, with the
+    total of all entries. An entry of the same key adds up."""
+    target = workdir / DIRECTORY / "time.json"
+    try:
+        doc = json.loads(target.read_text(encoding="utf-8"))
+        entries = {str(k): float(v) for k, v in doc.get("entries", {}).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        entries = {}
+    key = f"{check}:{item}" if item else check
+    entries[key] = round(entries.get(key, 0.0) + float(seconds), 3)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    total = round(sum(entries.values()), 3)
+    target.write_text(json.dumps({"entries": entries, "total_s": total}, indent=2) + "\n", encoding="utf-8")
+
+
+def _failure(text: str, run: Any) -> str:
+    if run.left_to_gate:
+        return f"the collection command `{text}` is left to the gate"
+    if run.not_started:
+        refused = run.extra.get("refused")
+        return f"the collection command `{text}` was refused ({refused})" if refused \
+            else f"the collection command `{text}` did not start"
+    if run.timed_out:
+        return f"the collection command `{text}` timed out"
+    if run.exit_code != 0:
+        return f"the collection command `{text}` exited with code {run.exit_code}"
+    return ""
