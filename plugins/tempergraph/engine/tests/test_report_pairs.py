@@ -211,6 +211,27 @@ def test_lff_ac16_the_confidence_of_the_later_judgement_is_a_number_or_not_recor
     assert f"confidence {NR}" in _one(tmp_path / "b", [_judgement(1, visit=1), _judgement(2, visit=1, confidence=None)])
 
 
+def test_lrf_ac12_the_output_a_defect_in_names_is_written_only_when_a_unit_declares_it(tmp_path: Path) -> None:
+    # LRF-AC12, AC 3
+    def run(name: str, output: str) -> tuple[MemoryCodeHost, str, str]:
+        js = [_judgement(1, visit=1), _judgement(2, visit=1, marks={"c1": {"defect_in": output}})]
+        cand = _cand(_records(js), outputs=("report",))
+        d = filing.decide(cand, [], REPO, now=NOW)
+        assert d.action == "file"
+        host = MemoryCodeHost(clock=lambda: NOW)
+        box = Outbox.at(tmp_path / name)
+        assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["filed"]
+        assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["commented"]
+        return host, host.issues[0]["body"], host.comments[0]["body"]
+
+    _, issue, comment = run("declared", "report")
+    assert "defect_in `report`" in issue and "defect_in `report`" in comment
+    host, _, _ = run("undeclared", "elsewhere")
+    texts = [str(i["title"]) for i in host.issues] + [str(i["body"]) for i in host.issues]
+    texts += [str(lb) for i in host.issues for lb in i.get("labels") or []] + [str(c["body"]) for c in host.comments]
+    assert texts and all("elsewhere" not in t for t in texts)
+
+
 def test_lff_ac17_a_record_without_the_new_keys_gives_not_recorded_and_the_report_is_still_filed(tmp_path: Path) -> None:  # LFF-AC17, AC 3
     bare = [{"kind": "judgement", "unit": "draft", "attempt": n, "visit": 1, "blockers": ["c1"]} for n in (1, 2)]
     (line,) = _pairs(tmp_path, _cand([{"kind": "run_started", "ts": "t"}, *bare]))
