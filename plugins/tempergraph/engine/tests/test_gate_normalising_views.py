@@ -20,7 +20,7 @@ from tempergraph.store.layout import run_dir, state_root_path
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
 from .test_cli import cli
-from .test_run import DRAFT, REVIEW, go, judge, verdict_block
+from .test_run import DRAFT, REVIEW, go, judge
 
 STATE = "state"
 

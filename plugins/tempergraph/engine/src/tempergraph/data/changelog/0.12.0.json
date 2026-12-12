@@ -507,6 +507,37 @@
       "line": "`run`, `resume` and `rerun` now print why they stopped, and `status --detail` reads back answered pauses, check seconds and preview failures.",
       "group": "Run state",
       "note": "At exit 3, 4 and 5 `run`, `resume` and `rerun` print the stop document after the resume command and before the `next` reads, and give it as `stop` with `--json`; `attention` prints each paused thread's stop document once, as `stop` on each item with `--json`. The `human` record holds `operator_reason`, the `check` record `duration_s` and the `self_check` record `failed`. `status <thread> --detail` gives each unit `answered_pauses` and each attempt `check.duration_s` and `self_checks`."
+    },
+    {
+      "id": "E0.12.0-25",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A gate may declare a normalising step of declared kinds that repairs the form of a unit's files before the check, and `status --detail` and `report` count the repairs per kind.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a gate that declares no normalising kind has no step, writes no record and changes nothing"
+      },
+      "proof": [
+        "NRM-AC1",
+        "NRM-AC2",
+        "NRM-AC3",
+        "NRM-AC4",
+        "NRM-AC5",
+        "NRM-AC6",
+        "NRM-AC7",
+        "NRM-AC8",
+        "NRM-AC9",
+        "NRM-AC10",
+        "NRM-AC11",
+        "NRM-AC12",
+        "NRM-AC13"
+      ],
+      "line": "A gate may declare a normalising step of declared kinds that repairs form before the check; `status --detail` and `report` count repairs per kind.",
+      "group": "Checks",
+      "note": "A gate's `normalise` lists kinds built with `Normalise(name, artifact, repair, extract)`. After the session and its `after` scripts, and before the check, the step repairs the named file artifacts, refuses a repair that is not stable, and writes one `repair` record for each repair or refusal. A refusal is a failing finding of the check. `status --detail` gives a thread `repairs` and `report` shows each kind's `repaired` and `refused` counts for the period and each thread."
     }
   ],
   "release": {
