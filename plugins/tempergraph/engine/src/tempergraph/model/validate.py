@@ -31,6 +31,7 @@ from tempergraph.contracts import (
 )
 from tempergraph.improve import lessons
 from tempergraph.model import flow
+from tempergraph.model.conditions import condition_problems
 from tempergraph.model.text import (
     ENGINE_KEYS,
     ITEM_KEYS,
@@ -548,6 +549,9 @@ class _Validator:
                 self.err("criterion-invalid", name, f"criterion severity {c.severity!r}")
             if c.check_reads not in (None, "field", "prose"):
                 self.err("criterion-invalid", name, f"criterion check_reads {c.check_reads!r} is not field or prose")
+            if c.verified_by is None:
+                for problem in condition_problems(c, self.spec):
+                    self.err("criterion-invalid", name, problem)
             if not c.check_method.strip():
                 self.warn("criterion-no-check-method", name, f"criterion {c.id or c.text[:30]!r} has no check method")
 

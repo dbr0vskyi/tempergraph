@@ -23,6 +23,7 @@ from tempergraph.contracts import (
     CheckFinding,
     CheckResult,
     ComplexitySpec,
+    Condition,
     ContestSpec,
     CouncilSpec,
     Criterion,
@@ -60,7 +61,7 @@ from tempergraph.contracts import Param as _ParamType
 from tempergraph.run.finalize import FinalizerContext, FinalizerResult
 
 __all__ = [
-    "CheckFinding", "CheckResult", "Criterion", "FinalizerContext", "FinalizerResult", "Gate", "Input", "Judge", "Param", "ResolveResult", "Route",
+    "CheckFinding", "CheckResult", "Condition", "Criterion", "FinalizerContext", "FinalizerResult", "Gate", "Input", "Judge", "Param", "ResolveResult", "Route",
     "ComplexitySwitch", "Escalation", "Level", "Measure", "Risk", "When", "stock", "Rearm", "RouteView", "Routing", "Script", "SessionOptions", "Setting", "Step", "Switch", "Value", "Workflow",
     "WorktreeDecl", "checks", "text", "Parallel", "Question", "Map", "Ask", "Wait", "Council", "Member", "Chair", "Contest", "Slot", "Subworkflow",
     "Normalise",
