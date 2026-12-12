@@ -1,7 +1,7 @@
 ---
 task: r3p
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md, plugins/temperspec-tgraph/docs/specs/regeneration.spec.md, plugins/temperspec-tgraph/docs/specs/regeneration-failures.spec.md, plugins/temperspec-tgraph/docs/specs/outcome-gate.spec.md, plugins/temperspec-tgraph/docs/specs/code.spec.md, plugins/temperspec-tgraph/docs/specs/pull-request-description.spec.md, plugins/temperspec-tgraph/docs/specs/independent-review.spec.md]
 ---
 

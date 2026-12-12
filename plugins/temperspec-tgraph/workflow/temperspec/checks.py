@@ -2524,7 +2524,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     if ctx.git.base:
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
         _tally(ctx, cmd, base)
-        there ="none" if base.exit_code is None else str(base.exit_code)
+        there = "none" if base.exit_code is None else str(base.exit_code)
         if base.not_started:
             why = "not compared: the command could not start at the base commit"
         elif base.timed_out or not base.finished:
