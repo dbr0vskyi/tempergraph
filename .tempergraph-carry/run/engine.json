@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "started_on": {
+    "engine_version": "0.12.0",
+    "engine": "0.12.0-5ff979dd6cab",
+    "engine_digest": "5ff979dd6cab",
+    "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-5ff979dd6cab/lib/python3.13/site-packages/tempergraph/cli/detached.py"
+  },
+  "last_on": {
+    "engine_version": "0.12.0",
+    "engine": "0.12.0-5ff979dd6cab",
+    "engine_digest": "5ff979dd6cab",
+    "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-5ff979dd6cab/lib/python3.13/site-packages/tempergraph/cli/detached.py"
+  },
+  "pinned": null,
+  "history": [
+    {
+      "engine_version": "0.12.0",
+      "engine": "0.12.0-5ff979dd6cab",
+      "engine_digest": "5ff979dd6cab",
+      "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-5ff979dd6cab/lib/python3.13/site-packages/tempergraph/cli/detached.py",
+      "workflow_version": "0.9.0+328e368f3d40",
+      "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
+      "checkpoint_format": 1,
+      "units": {
+        "prepare": {
+          "kind": "script",
+          "digest": "879c2f8a2ceebb02",
+          "produces": []
+        },
+        "setup_route": {
+          "kind": "route",
+          "digest": "8ff7618ca6f9546b",
+          "produces": []
+        },
+        "list_components": {
+          "kind": "script",
+          "digest": "72a43999601dde9c",
+          "produces": []
+        },
+        "read_component": {
+          "kind": "map",
+          "digest": "67fe4c2015032a5a",
+          "produces": [
+            "component_finding"
+          ]
+        },
+        "setup": {
+          "kind": "step",
+          "digest": "86143ce0bc0aa8b0",
+          "produces": [
+            "overview",
+            "setup_note"
+          ]
+        },
+        "triage": {
+          "kind": "step",
+          "digest": "3941903f9f5f6c37",
+          "produces": [
+            "covered",
+            "gaps",
+            "route",
+            "triage_note"
+          ]
+        },
+        "discovery_short": {
+          "kind": "step",
+          "digest": "fa0d772428a0c304",
+          "produces": [
+            "handoff",
+            "settled"
+          ]
+        },
+        "read_gap": {
+          "kind": "map",
+          "digest": "336ed714d959d3e7",
+          "produces": [
+            "gap_finding"
+          ]
+        },
+        "owner_questions": {
+          "kind": "script",
+          "digest": "295ffcc411917ab2",
+          "produces": []
+        },
+        "ask_route": {
+          "kind": "route",
+          "digest": "58cc609180fb9e4a",
+          "produces": []
+        },
+        "ask_owner": {
+          "kind": "ask",
+          "digest": "65ce6ffaead3528e",
+          "produces": []
+        },
+        "discovery": {
+          "kind": "step",
+          "digest": "d1600a56ecf21429",
+          "produces": [
+            "handoff"
+          ]
+        },
+        "plan": {
+          "kind": "step",
+          "digest": "68a11bb12a759cd9",
+          "produces": [
+            "complexity",
+            "plan"
+          ]
+        },
+        "code_mode": {
+          "kind": "switch",
+          "digest": "b6168736f484bf17",
+          "produces": []
+        },
+        "expand": {
+          "kind": "step",
+          "digest": "1e3d81a2a08a4b0a",
+          "produces": [
+            "phases"
+          ]
+        },
+        "phase": {
+          "kind": "map",
+          "digest": "79239083a579bf7f",
+          "produces": [
+            "phase_note"
+          ]
+        },
+        "code": {
+          "kind": "step",
+          "digest": "858db431081d4ded",
+          "produces": [
+            "code_report",
+            "tests_passed"
+          ]
+        },
+        "regeneration": {
+          "kind": "script",
+          "digest": "522e4b1d3486e444",
+          "produces": []
+        },
+        "code_join": {
+          "kind": "route",
+          "digest": "a197a6e8efe3b00d",
+          "produces": []
+        },
+        "independent_review": {
+          "kind": "step",
+          "digest": "4d0745bec614cde3",
+          "produces": [
+            "findings"
+          ]
+        },
+        "outcome": {
+          "kind": "step",
+          "digest": "f7bd37b063afbe6d",
+          "produces": []
+        }
+      },
+      "started_at": "2026-12-12T23:08:09.433Z"
+    }
+  ]
+}

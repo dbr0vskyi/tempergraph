@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.2.retry",
+  "kind": "retry",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/u1/sessions/triage.2.retry/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-12T23:09:32.633Z",
+  "ended_at": "2026-12-12T23:10:08.048Z",
+  "session_id": "b3646c24-02cd-4c3f-bc88-5c2403a71f85",
+  "model": "claude-sonnet-5-5",
+  "pgid": 504474,
+  "cli_version": "2.1.332"
+}
