@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -10,9 +12,20 @@ from typing import Any
 
 import pytest
 
-from tempergraph.api import CheckResult, Gate, Judge, Normalise, Routing, Script, Step, Workflow
+from tempergraph.api import (
+    CheckResult,
+    Gate,
+    Judge,
+    Map,
+    Normalise,
+    Parallel,
+    Routing,
+    Script,
+    Step,
+    Workflow,
+)
 from tempergraph.constants import ExitCode
-from tempergraph.contracts import CheckFinding, GateSpec, NormaliseKind, SessionResult, WorkflowSpec
+from tempergraph.contracts import CheckFinding, GateSpec, NormaliseKind, SessionResult, Usage, WorkflowSpec
 from tempergraph.executors.capabilities import CLAUDE
 from tempergraph.executors.standins import answer, standin
 from tempergraph.model.validate import errors, validate
@@ -20,7 +33,11 @@ from tempergraph.package.inventory import canonical
 from tempergraph.run import check_worker, repairs
 
 from .fixtures.workflows import crit, draft_check, named
+from .test_map_concurrent import ByItem
+from .test_map_concurrent import go as map_go
+from .test_map_concurrent import recs as map_recs
 from .test_run import go, judge, records
+from .test_writer_branches import git
 
 CAPS = {"claude": CLAUDE}
 
@@ -322,7 +339,10 @@ def notes_check(ctx: Any) -> CheckResult:
     """Reads the file as it stands when the check runs (the check runs in a worker process, so the text it saw
     goes out as its evidence); fails on the word BAD, which no kind repairs."""
     text = (Path(ctx.workdir) / "notes.md").read_text()
-    seen = "seen " + json.dumps(text)
+    held = {u: {k: Path(v).name if isinstance(v, str) else v for k, v in (a or {}).items()}
+            for u, a in ctx.artifacts.items()}
+    state = json.dumps({"artifacts": held, "values": ctx.values, "facts": ctx.facts}, sort_keys=True, default=str)
+    seen = "seen " + json.dumps(text) + "\nstate " + state  # the second line is what the check was handed of the state
     if "BAD" in text:
         return CheckResult(result="FAIL", evidence=seen, findings=[
             CheckFinding(status="fail", criterion="c-file", place="notes.md", fix="remove it", message="has BAD")])
@@ -331,7 +351,7 @@ def notes_check(ctx: Any) -> CheckResult:
 
 def seen(repo: Path, task: str) -> list[str]:
     """The text of notes.md as each run of the check read it."""
-    return [json.loads(r["evidence"].split("\n")[0][len("seen "):])
+    return [json.JSONDecoder().raw_decode(r["evidence"][len("seen "):])[0]
             for r in records(repo, task) if r["kind"] == "check" and str(r.get("evidence", "")).startswith("seen ")]
 
 
@@ -431,3 +451,119 @@ def test_nrm_ac13_a_step_that_never_returns_pauses_environmental_with_no_retry(
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == "environmental"
     assert [c.kind for c in ex.calls] == ["step"]
     assert seen(repo, "N-7") == []  # the check never ran
+
+
+def test_nrm_ac1_a_session_that_ended_not_ok_runs_no_step_and_writes_no_record(repo: Path) -> None:
+    def broken(req: Any) -> SessionResult:
+        (Path(req.workdir) / "notes.md").write_text("a  \nb\n")
+        return SessionResult(ok=False, error_kind="auth", usage=Usage())  # type: ignore[arg-type]
+    ex = standin("claude", steps=[broken])
+    out = go(repo, ex, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-8")
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert repair_records(repo, "N-8") == [] and seen(repo, "N-8") == []
+    notes = [p for p in repo.parent.rglob("notes.md") if "N-8" in str(p)]
+    assert all(p.read_text() == "a  \nb\n" for p in notes)  # the file is as the session left it
+
+
+def test_nrm_ac2_the_check_is_handed_the_same_state_with_a_step_as_without_one(repo: Path) -> None:
+    dirty = standin("claude", steps=[writing("a  \nb\n")], judges=[judge()])
+    first = go(repo, dirty, run_spec([_k("trim", strip_ends, lines_of, "notes")]), task="N-9")
+    assert first.exit_code is ExitCode.FINISHED
+    clean = standin("claude", steps=[writing("a\nb\n")], judges=[judge()])
+    assert go(repo, clean, run_spec([]), task="N-10").exit_code is ExitCode.FINISHED
+
+    def state_line(task: str) -> str:
+        (line,) = [str(r["evidence"]).split(" state ", 1)[1] for r in records(repo, task)
+                   if r["kind"] == "check" and str(r.get("evidence", "")).startswith("seen ")]
+        return line
+    assert state_line("N-9") == state_line("N-10") and state_line("N-9").startswith("{")
+
+
+def test_nrm_ac2_a_later_unit_reads_the_repaired_file(repo: Path) -> None:
+    read: list[str] = []
+
+    def later(req: Any) -> SessionResult:
+        read.append((Path(req.workdir) / "notes.md").read_text())
+        return answer("Read it.", session_id="s-later")
+    spec = run_spec([_k("trim", strip_ends, lines_of, "notes")])
+    step = Step(prompt="Read the notes", tools=["read"], gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-later")]))
+    spec = dataclasses.replace(spec, order=("draft", "later"), units={**spec.units, "later": step})
+    ex = standin("claude", steps=[writing("a  \nb\n"), later], judges=[judge(), judge()])
+    out = go(repo, ex, spec, task="N-11")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert read == ["a\nb\n"]
+
+
+def test_nrm_ac2_the_checkpoint_commit_of_a_following_writer_block_holds_the_repaired_lines(repo: Path) -> None:
+    spec = run_spec([_k("trim", strip_ends, lines_of, "notes")])
+    branch = Gate(judge=Judge(stance="V."), criteria=[crit("c1")])
+    units = {**spec.units,
+             "sec": Step(prompt="Work on sec", tools=["read", "write"], gate=branch),
+             "perf": Step(prompt="Work on perf", tools=["read"], gate=branch),
+             "reviews": Parallel(branches=["sec", "perf"])}
+    spec = dataclasses.replace(spec, order=("draft", "sec", "perf", "reviews"), units=units)
+    ex = standin("claude", steps=[writing("a  \nb\n"), answer("ok"), answer("ok")],
+                 judges=[judge(), judge(), judge()])
+    out = go(repo, ex, spec, task="N-12")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (checkpoint,) = git(repo, "log", "--format=%H", "--grep=checkpoint", "--end-of-options", "tg/demo/N-12").split()
+    assert git(repo, "show", f"{checkpoint}:notes.md") == "a\nb\n"
+
+
+class DirtyItems(ByItem):
+    """A stand-in whose item sessions each write their own notes file with a space at the end of a line."""
+
+    def run_step(self, req: Any, sink: Any) -> SessionResult:
+        unit, item = self.whose(req)
+        if unit != "phase":
+            return super().run_step(req, sink)
+        self._enter("step", req)
+        try:
+            (Path(req.workdir) / f"notes-{item}.md").write_text("a  \nb\n")
+            return answer(f"Did {item}.\nARTIFACT notes: notes-{item}.md", session_id=f"s-{item}")
+        finally:
+            self._leave()
+
+
+def trim_marking(text: str) -> str:
+    """Strips the spaces and marks, with its process id, that a step ran."""
+    with open(os.environ["NRM_MARK"], "a") as fh:
+        fh.write(f"{os.getpid()}\n")
+    return strip_ends(text)
+
+
+def map_check(ctx: Any) -> CheckResult:
+    """An item's check reads its own file; the joined check (no item) reads every item's file."""
+    root = Path(ctx.workdir)
+    files = [root / f"notes-{ctx.item}.md"] if ctx.item else sorted(root.glob("notes-*.md"))
+    seen_files = {p.name: p.read_text() for p in files}
+    return CheckResult(result="PASS", evidence="seen " + json.dumps(seen_files, sort_keys=True),
+                       findings=[CheckFinding(status="pass", criterion="c-file")])
+
+
+def test_nrm_ac1_ac2_a_map_items_check_and_its_joined_check_are_preceded_by_the_step(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    mark = tmp_path / "mark"
+    monkeypatch.setenv("NRM_MARK", str(mark))
+    gate = Gate(check=map_check, criteria=[crit("c-file")], judge=Judge(stance="V."),
+                normalise=[_k("trim", trim_marking, lines_of, "notes")])
+    item = Step(prompt="Do {item_id}: {item}", tools=["read", "write"], produces={"notes": "file"}, gate=gate)
+    plan = Step(prompt="Plan {request}", tools=["read", "write"], produces={"phases": "file"},
+                gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-plan")]))
+    join = Step(prompt="Join", tools=["read"], gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-join")]))
+    spec = named(Workflow(order=["plan", "phase", "join"], issue_repository="acme/x",
+                          units={"plan": plan, "phase": Map(items_from=("plan", "phases"), step=item,
+                                                            mode="concurrent", concurrency=2), "join": join},
+                          routing=Routing(description="Plan, then one session per phase")))
+    spec = dataclasses.replace(spec, workspace="auto")  # type: ignore[arg-type]
+    ex = DirtyItems([{"id": "p1", "text": "First"}, {"id": "p2", "text": "Second"}])
+    out = map_go(repo, spec, ex)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    checks = [r for r in map_recs(repo, "check") if r["unit"] == "phase"]
+    items = {r["item"]: json.loads(r["evidence"][len("seen "):].split("\n")[0]) for r in checks if r["item"]}
+    assert items == {"p1": {"notes-p1.md": "a\nb\n"}, "p2": {"notes-p2.md": "a\nb\n"}}  # each item's file, repaired
+    (joined,) = [r for r in checks if r["item"] is None]
+    assert json.loads(joined["evidence"][len("seen "):].split("\n")[0]) == {
+        "notes-p1.md": "a\nb\n", "notes-p2.md": "a\nb\n"}
+    assert {r["item"] for r in map_recs(repo, "repair")} == {"p1", "p2"}  # an item's step wrote its records
+    assert len(set(mark.read_text().split())) == 3  # three step processes: one per item and one for the joined check
