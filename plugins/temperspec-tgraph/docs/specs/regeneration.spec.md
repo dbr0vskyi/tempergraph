@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What refreshes the files a repository generates, once a run's code step has passed and before anything reads the change: the *regeneration unit*, a unit of the workflow with no session, runs the commands that the repository declares for its generated files (for a workflow package, its stamp, its diagram and its authoring record) when a file they read has changed in the run, and commits what they wrote. A *regeneration* is one entry of the repository's declaration: a command, the inputs it reads and the outputs it writes. A *generated file* is an output of a regeneration. The *regeneration report* is the unit's record of a pass: one row for each due regeneration the pass reached. A regeneration is *due* when one of its inputs has changed in the run (RGN-B6). A *bookkeeping path* is a file that the declaration lists under `bookkeeping`, or a file inside a folder it lists there, because a rule of the repository changes it with other files, such as the file that holds a version number (RGN-B17). The declaration is the repository's own, in `tempergraph.regenerations.json` at its root, beside the commands file that [repository commands](repository-commands.spec.md) owns ([the decision](../adr/the-regenerations-of-a-repository-are-declared-beside-its-commands.adr.md)). No step's session runs these commands, so no plan row builds a generated file. The independent review ([independent review](independent-review.spec.md)) and the outcome gate ([outcome gate](outcome-gate.spec.md)) read the files the unit wrote. The owner who reads a run's pull request, the maintainers of a repository's generated files and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What refreshes the files a repository generates, once the code step's session has ended and before the code gate or anything else reads the change: the *regeneration unit*, the part of the workflow with no session, runs the commands that the repository declares for its generated files (for a workflow package, its stamp, its diagram and its authoring record) when a file they read has changed in the run, and commits what they wrote. The commands run between the code step's session and its gate (RGN-B1), and the unit judges the pass after the code gate (RGN-B21). A *regeneration* is one entry of the repository's declaration: a command, the inputs it reads and the outputs it writes. A *generated file* is an output of a regeneration. The *regeneration report* is the unit's record of a pass: one row for each due regeneration the pass reached. A regeneration is *due* when one of its inputs has changed in the run (RGN-B6). A *bookkeeping path* is a file that the declaration lists under `bookkeeping`, or a file inside a folder it lists there, because a rule of the repository changes it with other files, such as the file that holds a version number (RGN-B17). The declaration is the repository's own, in `tempergraph.regenerations.json` at its root, beside the commands file that [repository commands](repository-commands.spec.md) owns ([the decision](../adr/the-regenerations-of-a-repository-are-declared-beside-its-commands.adr.md)). No step's session runs these commands, so no plan row builds a generated file. The code gate, the independent review ([independent review](independent-review.spec.md)) and the outcome gate ([outcome gate](outcome-gate.spec.md)) read the files the unit wrote. The owner who reads a run's pull request, the maintainers of a repository's generated files and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -19,16 +19,18 @@ What refreshes the files a repository generates, once a run's code step has pass
 - The commands a step's session may run and a plan may list, and the file that declares them: `repository-commands.spec.md`
 - The limits of the quick lane and the route that a quick note takes: `triage.spec.md`
 - The code gate's measure of a quick-lane change, except for bookkeeping paths: `code.spec.md`
+- Which content of the workflow a thread that started before the unit's place changed runs at a resume, and the refusal of a move to the registered content: `../../../tempergraph/docs/specs/thread-package-content.spec.md`
+- Whether a later gate starts a process for a verification command that the code gate ran: `verification-commands.spec.md`
 
 ## Behaviours
 
-### RGN-B1 The regeneration unit follows the code step
+### RGN-B1 The regenerations run before the code gate reads the tree
 
-WHEN a run has passed the code step THE workflow SHALL run the regeneration unit before the independent review and before the outcome gate, whether the plan was built at once or one phase at a time and whatever the lane of the run.
+WHEN the code step's session has ended THE workflow SHALL run the due regenerations and commit what they wrote before the code gate reads the tree, whether the plan was built at once or one phase at a time and whatever the lane of the run.
 
-- GIVEN a run that built its plan at once and passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
-- GIVEN a run that built its plan one phase at a time and passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
-- GIVEN a run in the quick lane that passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
+- GIVEN a run that built its plan at once and a due regeneration WHEN the code step's session ends THEN the regeneration runs and its files are committed, then the code gate starts its first verification command on a tree that holds them
+- GIVEN a run that built its plan one phase at a time WHEN the last phase item has ended and the code step's session ends THEN the regeneration runs once, after that session and after no phase item
+- GIVEN a run in the quick lane and a due regeneration WHEN the code step's session ends THEN the regeneration runs and its files are committed, then the code gate starts its first verification command
 
 ### RGN-B2 The regeneration unit starts no session
 
@@ -173,9 +175,17 @@ WHEN the regeneration unit has run a due regeneration THE workflow SHALL record 
 - GIVEN a due regeneration whose command prints no JSON report WHEN the unit has run it THEN its row holds `not reported` as `engine` and as `source`
 - GIVEN a command whose report holds `engine` and no `source` WHEN the unit has run it THEN its row holds that `engine` and `not reported` as `source`
 
+### RGN-B21 The regeneration unit judges the pass after the code gate
+
+WHEN the code gate has passed THE workflow SHALL run the regeneration unit before the independent review and before the outcome gate, the unit judging the pass that ran before the code gate ([RGF-B1](regeneration-failures.spec.md) and [RGF-B8](regeneration-failures.spec.md) say what the run does when a due regeneration failed or could not run).
+
+- GIVEN a run whose due regeneration passed and whose code gate passed, on either arm or in the quick lane WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
+- GIVEN a run whose due regeneration failed before the code gate and whose code gate passed WHEN it goes on THEN the run goes back to the code step as RGF-B1 says and the review does not run
+- GIVEN a run in which nothing is due WHEN the code gate has passed THEN the regeneration unit passes at once, with no command started and no commit made
+
 ## Acceptance criteria
 
-- RGN-AC1 (RGN-B1): A fixture run on each arm and one in the quick lane enter the regeneration unit after the code step and before the independent review, and each enters the outcome gate after the review
+- RGN-AC1 (RGN-B1): In a fixture run on each arm and in one in the quick lane, a due regeneration's commit is made after the code step's session and before the code gate starts its first verification command, and on the arm that builds the plan one phase at a time the regeneration runs once, after the code step's session and after no phase item
 - RGN-AC2 (RGN-B2): A fixture run with a scripted executor that counts sessions holds the same count before and after the regeneration unit, for a due regeneration and for none
 - RGN-AC3 (RGN-B3): A fixture declaration of two regenerations is read with the command, the inputs and the outputs of each, in the order the file lists them, and with the `python_path` of the one that has one and none for the other
 - RGN-AC4 (RGN-B4): A fixture run pauses at the unit, naming the file, for a declaration that is not valid JSON, for one with `schema_version` 2, for one with a regeneration that lacks a `command`, for one whose `bookkeeping` is not a list of paths and for one whose `python_path` is not a list, lists an empty or blank folder, lists an absolute path or lists a parent path, and does not pause for a repository with no such file, for a file with no `bookkeeping` or for a regeneration with no `python_path`, an empty one or one that lists a folder of the repository
@@ -195,6 +205,7 @@ WHEN the regeneration unit has run a due regeneration THE workflow SHALL record 
 - RGN-AC18 (RGN-B18): A fixture quick-lane run whose bookkeeping files bring its changed lines over the limit fails the code gate for the lines, naming the number and the limit, and the same run under the limit does not fail for the lines
 - RGN-AC19 (RGN-B19): In a stand-in run in a fixture repository whose engine source differs from the installed one in one self-test, a due regeneration whose `python_path` names the folder of that source passes, the same repository with the field removed fails the regeneration, and a `python_path` that names a folder the workspace does not hold starts nothing and refuses the regeneration
 - RGN-AC20 (RGN-B20): A fixture regeneration whose command prints a report with `engine` and `source` leaves a row that holds both, and one whose command prints no JSON report, one that is refused and one whose report names no `source` leave `not reported` for each field the command did not give
+- RGN-AC21 (RGN-B21): A fixture run on each arm and one in the quick lane enter the regeneration unit after the code gate and before the independent review and the outcome gate after the review, a run whose regeneration failed before the code gate is sent back to the code step before the review, and a run with nothing due passes the unit with no command started and no commit made
 - [ ] ts-rgn-declaration The repository's declaration of regenerations is absent or usable
 - [ ] ts-rgn-ran Every regeneration whose input the run changed ran to an end
 - [ ] ts-rgn-passed No regeneration failed

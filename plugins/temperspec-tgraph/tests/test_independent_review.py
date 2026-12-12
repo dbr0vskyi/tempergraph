@@ -1059,7 +1059,7 @@ def _ids(spec: str, prefix: str) -> tuple[set[str], set[str]]:
 def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show_the_unit() -> None:
     # IRV-AC1, RVF-AC1 (AC 1, AC 10)
     for spec, prefix, count in (("independent-review.spec.md", "IRV", 27), ("review-findings.spec.md", "RVF", 7),
-                                ("pull-request-description.spec.md", "PRD", 10)):
+                                ("pull-request-description.spec.md", "PRD", 11)):
         behaviours, criteria = _ids(spec, prefix)
         assert behaviours == {f"{prefix}-B{n}" for n in range(1, count + 1)}, spec
         text = (ROOT / "docs" / "specs" / spec).read_text()

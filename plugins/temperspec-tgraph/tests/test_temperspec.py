@@ -968,6 +968,23 @@ def test_the_description_lists_the_existing_gaps_of_the_last_outcome_result(tmp_
         assert not any(ln.startswith("Existing gaps") for ln in described(facts))
 
 
+def test_the_description_states_the_starts_and_seconds_of_the_verification_commands(tmp_path: Path) -> None:
+    # PRD-AC11 (AC 5)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "report.md").write_text("## Verification\n\n- `pytest`: passed\n")
+
+    def described(facts: dict[str, dict[str, str]]) -> list[str]:
+        ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+        ctx.facts = facts
+        return summary.build(ctx).splitlines()
+
+    lines = described({"outcome": {"verification-starts": "3", "verification-seconds": "42"}})
+    got = [ln for ln in lines if ln.startswith("Verification commands:")]
+    assert len(got) == 1 and "3" in got[0] and "42" in got[0], got
+    for facts in ({"outcome": {}}, {"outcome": {"verification-starts": "3"}}, {}):
+        assert not any(ln.startswith("Verification commands:") for ln in described(facts))
+
+
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------
 
 DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"

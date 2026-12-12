@@ -10,12 +10,14 @@ What the final gate of the temperspec workflow requires of the documents a run l
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: what a check returns and what an environmental result does (CHK-B14); a failed mechanical criterion starts no judge (CHK-B1); a run at the base is reused within a visit (CHK-B20)
 - `../../../tempergraph/docs/specs/gate-and-human.spec.md`: a check result that no step can change pauses with kind `escalation` (HUM-B7); the decision `retry` (HUM-B12)
 - `../../../tempergraph/docs/specs/run-outcome.spec.md`: a failing final criterion sends the run back to the earliest step that serves it (OUT-B16)
+- `verification-commands.spec.md`: the list of verification commands the outcome check accepts (VCG-B4)
 
 ## Does not own
 
 - When `ts-spec-fresh` fails and what its failure names: `side-by-side-runs.spec.md`
 - How the code gate handles a verification command that fails, including what it does when another finding also fails: `code.spec.md`
 - Which step a failing final criterion sends the run back to, and how often: `../../../tempergraph/docs/specs/run-outcome.spec.md`
+- Whether a verification command that the code gate ran is started again at this gate, and how the gate's evidence names each command: `verification-commands.spec.md`
 
 ## Behaviours
 
@@ -107,10 +109,10 @@ WHEN the outcome judge is briefed THE outcome gate SHALL tell it to state, in th
 
 ### OGT-B13 A fact no step can change pauses the gate
 
-WHEN the outcome check fails `ts-spec-fresh`, or fails `ts-verify` on a command judged environmental (OGT-B16), each a fact no step can change, THE outcome gate SHALL pause the run with kind `escalation` ([HUM-B7](../../../tempergraph/docs/specs/gate-and-human.spec.md)) and send it to no step, whatever else the check fails.
+WHEN the outcome check fails `ts-spec-fresh`, or fails `ts-verify` on a command judged environmental (OGT-B16) or on a list of commands that is not the code gate's last passing list ([VCG-B4](verification-commands.spec.md)), each a fact no step can change, THE outcome gate SHALL pause the run with kind `escalation` ([HUM-B7](../../../tempergraph/docs/specs/gate-and-human.spec.md)) and send it to no step, whatever else the check fails.
 
 - GIVEN a spec the run edited and a commit that the base branch gained after the run started and that changed the same spec WHEN the outcome check runs THEN the run pauses with kind `escalation` and no step is entered after the check
-- GIVEN a spec the run edited that the base branch has changed since the run started, and a failing `ts-traced` WHEN the outcome check runs THEN the run pauses and is sent to no step
+- GIVEN a spec the run edited that the base branch has changed since the run started, or a plan that lists a command fewer than the code gate passed, and a failing `ts-traced` WHEN the outcome check runs THEN the run pauses and is sent to no step
 - GIVEN a run paused for a changed spec beside a failing `ts-traced` WHEN an operator brings the head of the base branch into the run's branch and answers `retry` ([HUM-B12](../../../tempergraph/docs/specs/gate-and-human.spec.md)) THEN the check runs a second time and passes `ts-spec-fresh`, and the run goes back for `ts-traced` as [OUT-B16](../../../tempergraph/docs/specs/run-outcome.spec.md) says
 
 ### OGT-B14 A pause starts no outcome judge
@@ -170,7 +172,7 @@ WHEN the outcome check runs a verification command THE outcome check SHALL start
 - OGT-AC21 (OGT-B11): In a stand-in run whose outcome judge states a place and a fix for a failing criterion, the reason for the visit of the step the run goes back to holds that place and that fix word for word
 - OGT-AC22 (OGT-B12): The outcome judge's brief asks that the evidence of each criterion graded PARTIAL or UNMET state the place of the defect and the fix in one line
 - OGT-AC23 (OGT-B13): In a stand-in run whose base branch gains a commit to a spec the run edited, the first invocation ends paused at the outcome gate with kind `escalation` and no step is entered after the check; after the head of the base branch is merged into the run's branch and the operator answers `retry`, the run reaches the finalizer
-- OGT-AC24 (OGT-B13): In a stand-in run whose verification command fails with the same exit code at the run's base commit, the first invocation ends paused at the outcome gate with kind `escalation` and no step is entered after the check
+- OGT-AC24 (OGT-B13): In a stand-in run whose verification command fails with the same exit code at the run's base commit, and in one whose plan lists one command fewer after the code gate passed, the first invocation ends paused at the outcome gate with kind `escalation` and no step is entered after the check
 - OGT-AC25 (OGT-B13): In a stand-in run whose base branch gains a commit to an edited spec and whose `ts-traced` fails, the first invocation ends paused with no step entered after the check, and after the head is merged into the run's branch and the operator answers `retry` the run goes back to the earliest step that serves `ts-traced`
 - OGT-AC26 (OGT-B14): In the stand-in runs of OGT-AC23 to OGT-AC25 the outcome judge has started no session when the run pauses, and in the run of OGT-AC23 it starts one after the answer `retry`
 - OGT-AC27 (OGT-B15): In the stand-in run of OGT-AC25 the outcome check's evidence names `ts-spec-fresh` before `ts-traced`, and in the runs of OGT-AC23 and OGT-AC24 the one failing criterion it names is `ts-spec-fresh` and `ts-verify` respectively

@@ -8,6 +8,7 @@ What the draft pull request's description holds and how it reaches the pull requ
 
 - `delivery-level.spec.md`: the level at which the last stage opens a pull request (DLV-B2)
 - `side-by-side-runs.spec.md`: the existing gaps the outcome check reports (SBS-B7)
+- `verification-commands.spec.md`: the starts and the seconds of the verification commands that the outcome check records (VCG-B5)
 
 ## Does not own
 
@@ -91,6 +92,13 @@ WHEN the last result of the outcome check reported a criterion as an existing ga
 - GIVEN a criterion that an earlier result and the last result both reported as an existing gap WHEN the description is written THEN its id is on the line once
 - GIVEN a last result that reported no existing gap WHEN the description is written THEN the description has no such line
 
+### PRD-B11 The starts and the seconds of the verification commands are on one line
+
+WHEN the last result of the outcome check holds the starts and the seconds of the run's verification commands ([VCG-B5](verification-commands.spec.md)) THE last stage SHALL write one line that starts `Verification commands:` and gives the number of starts and the seconds as that result holds them.
+
+- GIVEN a last result whose facts hold 2 starts and 220 seconds WHEN the description is written THEN one line starts `Verification commands:` and gives 2 starts and 220 seconds
+- GIVEN a last result that holds neither figure WHEN the description is written THEN the description has no such line
+
 ## Acceptance criteria
 
 - PRD-AC1 (PRD-B1): The description built from a triage note with one criterion lists it under `Acceptance criteria of the task`, and from a note whose section holds 15 lines lists the first 14
@@ -103,3 +111,4 @@ WHEN the last result of the outcome check reported a criterion as an existing ga
 - PRD-AC8 (PRD-B8): For a run at level `pull_request` and a branch whose pull request is open, the last stage opens no second pull request and replaces the description of the open one, and its result says that the description was not updated when the replacement is refused; at level `push` it replaces no description
 - PRD-AC9 (PRD-B9): The description built from a findings document with findings 1, blocking, and 2 and 3, not blocking, lists findings 2 and 3 with their files, lines and texts after `Read these` and not finding 1, and has no such heading for a document that says `None` and for a run with no document
 - PRD-AC10 (PRD-B10): The description built from a run whose last outcome check reported existing gaps for more than one criterion has one line that starts `Existing gaps:` and names the id of each of them, each once also when an earlier result reported one of them, and the description of a run whose last result reported none has no such line
+- PRD-AC11 (PRD-B11): The description built from a run whose last outcome check holds 2 starts and 220 seconds of verification commands has one line that starts `Verification commands:` and gives both figures, and the description of a run whose last result holds neither has no such line

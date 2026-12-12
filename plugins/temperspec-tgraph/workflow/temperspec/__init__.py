@@ -82,7 +82,7 @@ from .checks import (
     setup_check,
     triage_check,
 )
-from .regeneration import regenerate, regeneration_check
+from .regeneration import regenerate, regenerate_before_gate, regeneration_check
 from .removal import remove_marked
 from .routing import (
     commit_step,
@@ -298,7 +298,12 @@ def workflow() -> Any:
                 **_sized("code"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=5400,
                 produces={"code_report": "file", "tests_passed": Value(choices=["yes", "no"])},
                 # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
-                after=[_removal(), _commit()], self_check=True,
+                # RGN-B21: the due regenerations run and commit after the step's own commit, so the gate below
+                # sees the regenerated tree; the unit `regeneration` judges that pass.
+                after=[_removal(), _commit(),
+                       Script(call=regenerate_before_gate, name="regeneration_pass", side_effects="workspace",
+                              summary="Regenerate declared files that changed, before the gate")],
+                self_check=True,
                 # The limit is for the whole check, every verification command together. The engine's own
                 # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
                 gate=Gate(check=code_check, check_timeout_s=3600,
@@ -307,9 +312,11 @@ def workflow() -> Any:
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
                                                 "plan": "optional"}, timeout_s=1800),
                           back_targets=["plan", "discovery", "triage"])),
-            # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session runs the
-            # regenerations the repository declares in `tempergraph.regenerations.json` for the files whose inputs the run
-            # changed, and commits what they wrote; its gate's check turns what the call recorded into a verdict.
+            # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session judges
+            # the pass of the regenerations the repository declares in `tempergraph.regenerations.json` for the files
+            # whose inputs the run changed; the pass ran after the code step's session and before its gate (the `after`
+            # script of the step) and committed what the commands wrote; the unit's gate check turns the record into a
+            # verdict, and a call with no pass to judge runs it (a retry).
             # RGF-B1 to RGF-B8: a failure goes back to the code step alone, on both arms, once; a second failure
             # pauses, and a failure of the environment pauses at once.
             "regeneration": Script(
