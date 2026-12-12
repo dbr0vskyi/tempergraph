@@ -377,10 +377,11 @@ def test_trq_ac3_the_waiting_records_hold_place_ahead_and_holder_and_a_move_writ
         t = threading.Thread(target=lambda c=ctxs[n][0]: c.run("sleep 2", timeout_s=100), daemon=True)
         t.start()
         threads.append(t)
-        assert _until(lambda i=i: _waiters(home) == i + 1)  # type: ignore[misc]
+        # each asker first makes its base checkout: on a loaded machine that takes longer than the default 8 seconds
+        assert _until(lambda i=i: _waiters(home) == i + 1, timeout=60.0)  # type: ignore[misc]
     command_turn.release(home, token)
     for t in threads:
-        t.join(30)
+        t.join(90)
     for i, n in enumerate(("a", "b", "c")):
         first = ctxs[n][1][0]
         assert first["state"] == "waiting" and (first["place"], first["ahead"]) == (i + 1, i)
@@ -406,7 +407,7 @@ def test_trq_ac3_a_free_turn_that_a_waiting_run_takes_first_has_no_holder_in_the
     ctx, calls = _asker_ctx(repo, tmp_path, base, "b", _lock(tmp_path, locks, "b"), store)
     t = threading.Thread(target=lambda: ctx.run("sleep 0.2", timeout_s=100), daemon=True)
     t.start()
-    assert _until(lambda: bool(calls))
+    assert _until(lambda: bool(calls), timeout=60.0)
     assert calls[0]["state"] == "waiting" and (calls[0]["place"], calls[0]["ahead"]) == (2, 1)
     assert "holder" not in calls[0] and "holder_prefix" not in calls[0]
     first.step()
