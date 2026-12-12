@@ -46,8 +46,37 @@ def issue(state_root: Path, gate: GateSpec, ctx: checkmod.CheckContext, *, threa
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     write_json(path, {"schema_version": 1, "thread": thread, "unit": ctx.unit, "item": ctx.item,
                       "attempt": ctx.attempt, "limit": int(limit), "calls": [], "base_branch": base_branch,
+                      "normalise": [{"name": k.name, "artifact": k.artifact,
+                                     "repair": {"module": k.repair.module, "qualname": k.repair.qualname},
+                                     "extract": {"module": k.extract.module, "qualname": k.extract.qualname}}
+                                    for k in gate.normalise if k.repair is not None and k.extract is not None],
                       "doc": context_doc(gate, dataclasses.replace(ctx, preview=True))})
     return ticket
+
+
+def _repair_lines(t: dict[str, Any], c: dict[str, Any], workdir: Path, timeout_s: int) -> list[str]:
+    """NRM-B11, NRM-B12: one line for each repair or refusal the gate's normalising step would make on the files the
+    unit's artifacts named when the attempt began; nothing is applied, written or counted."""
+    from tempergraph.contracts import CallableRef, NormaliseKind
+    from tempergraph.run import repairs
+
+    kinds = [NormaliseKind(name=str(k["name"]), artifact=str(k["artifact"]),
+                           repair=CallableRef(module=k["repair"]["module"], qualname=k["repair"]["qualname"]),
+                           extract=CallableRef(module=k["extract"]["module"], qualname=k["extract"]["qualname"]))
+             for k in t.get("normalise") or []]
+    held = (c.get("artifacts") or {}).get(c.get("unit")) or {}
+    named = {k.artifact for k in kinds}
+    paths = {k: v for k, v in held.items() if k in named and isinstance(v, str)} if isinstance(held, dict) else {}
+    if not kinds or not paths:
+        return []
+    res = repairs.preview(kinds, paths, workdir, timeout_s=timeout_s)
+    lines: list[str] = []
+    for key in paths:
+        one = res.artifacts.get(key)
+        for o in one.outcomes if one is not None else ():
+            tail = f"{o.kind} | {key} | place {o.place if o.place is not None else '-'} | count {o.count}"
+            lines.append(f"repair: {tail}" if o.outcome == "repaired" else f"repair refused ({o.reason}): {tail}")
+    return lines
 
 
 def close(state_root: Path, ticket: str) -> list[dict[str, Any]]:
@@ -117,6 +146,8 @@ def run(state_root: Path, ticket: str, out: IO[str]) -> int:
     for f in res.findings:
         parts = [f.status, f.criterion or "-", f.place or "-", f.message or "-"]
         out.write("  " + " | ".join(parts) + (f" | fix: {f.fix}" if f.fix else "") + "\n")
+    for line in _repair_lines(t, c, workdir, int(doc.get("check_timeout_s") or 1800)):
+        out.write(line + "\n")
     for e in checkmod.unfinished_commands(res.runs, store):
         out.write(_unfinished_line(e) + "\n")
     if res.evidence:
