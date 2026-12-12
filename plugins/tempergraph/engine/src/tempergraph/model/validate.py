@@ -544,12 +544,15 @@ class _Validator:
             self.err("switch-invalid", name, "a switch needs a predicate")
         elif u.switch is not None:
             self._callable(name, u.switch.predicate, "switch predicate")  # type: ignore[arg-type]
+        o = self.spec.outcome
+        merged = {id(c) for c in (*(o.final if o else ()), *(c for io in (o.intermediate.values() if o else ())
+                                                              for c in io.criteria))}
         for c in g.criteria:
             if c.severity not in ("blocker", "warning"):
                 self.err("criterion-invalid", name, f"criterion severity {c.severity!r}")
             if c.check_reads not in (None, "field", "prose"):
                 self.err("criterion-invalid", name, f"criterion check_reads {c.check_reads!r} is not field or prose")
-            if c.verified_by is None:
+            if id(c) not in merged:  # CON-B21: whatever its `verified_by`; a merged one is the outcome check's (OUT-B35)
                 for problem in condition_problems(c, self.spec):
                     self.err("criterion-invalid", name, problem)
             if not c.check_method.strip():

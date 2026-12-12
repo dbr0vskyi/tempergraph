@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 from typing import Any
 
 import pytest
 
 from tempergraph.api import Condition, Criterion
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import OutcomeSpec, WorkflowSpec
 from tempergraph.executors.capabilities import CLAUDE
 from tempergraph.model.validate import errors, validate
+from tempergraph.run.outcome import check_against, gate_criteria, parse_outcome
 
 from .fixtures.workflows import single_route, switched
+from .test_outcome import MINIMAL
 
 CLAUDE_ONLY = {"claude": CLAUDE}
 
@@ -79,6 +82,33 @@ def test_con_ac13_condition_on_a_criterion_no_judge_grades_is_refused() -> None:
     assert _invalid(_cond(ok, id=None))
     assert _invalid(_cond(ok, mechanical=True))
     assert _invalid(_cond(ok)) == []
+
+
+@pytest.mark.parametrize("by", ["person", "check", "none"])
+def test_con_ac13_condition_on_a_criterion_verified_by_no_judge_is_refused(by: str) -> None:  # CON-AC13, CON-B21; AC 1
+    ok = Condition(route="mode", in_=("full",))
+    # declared through the builders (inline), not through outcome.json: the `verified_by` the author set decides it
+    problems = _invalid(_cond(ok, verified_by=by))
+    assert problems and all("not graded by a judge" in p for p in problems)
+
+
+def test_con_ac13_condition_on_a_criterion_verified_by_judge_is_accepted() -> None:  # CON-AC13, CON-B21; AC 1
+    ok = Condition(route="mode", in_=("full",))
+    assert _invalid(_cond(ok, verified_by="judge")) == []
+
+
+def test_con_ac13_a_criterion_merged_from_outcome_is_not_reported_by_validation_too() -> None:  # CON-AC13; AC 1
+    # `outcome.json` criteria are merged into the gates before validation and reported once, as `outcome-criterion-invalid`
+    data = copy.deepcopy(MINIMAL)
+    data["intermediate"] = {"deep": {"statement": "d", "criteria": [
+        {"id": "d1", "text": "D", "verified_by": "person", "applies": [{"route": "mode", "in": ["full"]}]}]}}
+    out = parse_outcome(data)
+    assert isinstance(out, OutcomeSpec)
+    base = switched()
+    merged = dataclasses.replace(base, outcome=out, units={**base.units, "deep": dataclasses.replace(
+        base.units["deep"], gate=dataclasses.replace(base.units["deep"].gate, criteria=tuple(gate_criteria(out, "deep"))))})
+    assert _invalid(merged) == []  # validation leaves it to the outcome check, which reports it once
+    assert [f.unit for f in check_against(out, merged) if f.code == "outcome-criterion-invalid"] == ["deep"]
 
 
 def test_con_ac13_an_applies_item_that_is_no_condition_is_refused() -> None:  # CON-AC13; AC 1

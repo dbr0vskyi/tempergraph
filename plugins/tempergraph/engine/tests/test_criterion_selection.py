@@ -291,6 +291,54 @@ def test_csl_ac7_the_same_criteria_on_two_executors_and_after_a_usage_limit_resu
     assert listed_ids(first) == listed_ids(second) == ["c-light", "c-any"]
 
 
+def by_judge(cid: str, *arms: str) -> Criterion:
+    return dataclasses.replace(on_arm(cid, *arms), verified_by="judge")  # the shape an `outcome.json` criterion has
+
+
+def signed(cid: str) -> Criterion:
+    return Criterion(id=cid, text="A person signs this", check_method="Ask", verified_by="person")
+
+
+def unverified(cid: str) -> Criterion:
+    return Criterion(id=cid, text="Nobody verifies this", verified_by="none", verifier={"reason": "no way to tell"})
+
+
+def test_csl_ac2_criteria_that_declare_verified_by_are_selected_like_the_rest(repo: Path) -> None:  # CSL-AC2, CSL-AC5 (CSL-B4, CSL-B7); AC 2
+    spec = fixture(by_judge("c-full", "full"), by_judge("c-light", "light"), signed("c-p"), unverified("c-n"),
+                   crit("c-any"))
+    out, ex = run(repo, spec, "light", [judge(verdict_block("MET", "MET"))], "S-vb")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (prompt,) = deep_prompts(ex)
+    assert listed_ids(prompt) == ["c-light", "c-any"]  # a criterion a person signs or nobody verifies is never shown
+    rec = record(repo, "S-vb")
+    assert rec["not_selected"] == {"c-full": {"route": "mode", "in": ["full"]}}  # nor listed as left out
+    assert "unevaluated" not in rec
+    assert [s["id"] for s in rec["statuses"]] == ["c-light", "c-any"]
+
+
+def person_maybe_check(ctx: Any) -> CheckResult:
+    return CheckResult(result="MAYBE", evidence="e", findings=[
+        CheckFinding(status="maybe", criterion="c-p", message="cannot tell", place="a.log")])
+
+
+def test_csl_ac8_a_judge_criterion_that_declares_verified_by_and_was_not_selected_goes_to_a_person(repo: Path) -> None:  # CSL-AC8 (CSL-B11); AC 2
+    spec = fixture(by_judge("c-full", "full"), crit("c-any"), check=maybe_check)
+    out, ex = run(repo, spec, "light", [judge(verdict_block("MET"))], "S-vj")
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "not_decided" and deep_prompts(ex) == []
+    (b,) = out.payload["blockers"]
+    assert b["criterion"] == "c-full" and "not selected" in b["problem"]
+
+
+def test_csl_ac8_a_maybe_finding_on_a_criterion_a_person_signs_is_not_called_not_selected(repo: Path) -> None:  # CSL-AC8 (NDC-B5); AC 2
+    spec = fixture(by_judge("c-full", "full"), signed("c-p"), crit("c-any"), check=person_maybe_check)
+    out, ex = run(repo, spec, "light", [judge(verdict_block("MET"))], "S-pp")
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "not_decided" and deep_prompts(ex) == []  # a person decides it, as before
+    (b,) = out.payload["blockers"]
+    assert b["criterion"] == "c-p" and b["problem"] == "cannot tell"  # it was never one the judge could select
+
+
 def test_csl_ac6_the_answer_and_the_reread_use_the_numbers_the_judge_saw() -> None:  # CSL-AC6 (CSL-B9)
     g = dataclasses.replace(gate_of(), criteria=(crit("c-any"), crit("c-two")))  # the first declared one was left out
     got = parse_judgement(verdict_block("UNMET", "MET"), g)
