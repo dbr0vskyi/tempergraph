@@ -445,6 +445,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     for ch, u, code, word in _repeat_words(records):  # RPC-B2 to RPC-B9: from the next records of the unit and item
         count((ch, u, code, ""), word)
     failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FFD-B20: the ids a finding names, by finding key
+    check_counts: dict[tuple[str, str, str, str], dict[str, int]] = {}  # CFF-B1: failing checks naming each id
     error_classes: dict[tuple[str, str, str, str], set[str]] = {}  # LFF-B1: the classes of a unit's engine errors
     last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
     last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
@@ -495,6 +496,9 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             if r.get("result") == "FAIL" and not r.get("environmental"):
                 add(unit, f"check_fail:{unit}")
                 failed_ids.setdefault((child, unit, f"check_fail:{unit}", ""), set()).update(ids)
+                per_id = check_counts.setdefault((child, unit, f"check_fail:{unit}", ""), {})
+                for cid in ids:  # CFF-B1: the checks that name each id
+                    per_id[cid] = per_id.get(cid, 0) + 1
         elif kind == "judgement":
             last_blockers[own] = {_id(x) for x in r.get("blockers") or ()} - {""}
             for cid in r.get("blockers") or ():
@@ -591,15 +595,21 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     for g in grants:
         add(str(g.get("unit") or ""), f"grant_missing:{g.get('capability') or g.get('prefix')}" if g.get("used")
             else f"grant_unused:{g.get('capability') or g.get('prefix')}")
-    return [{"unit": u, "cause": code, "count": n, **({"child": ch} if ch else {}),
+    def split(key: tuple[str, str, str, str], n: int) -> list[tuple[int, str]]:
+        """CFF-B1: one (count, id) for each id when the key's failing checks name two or more ids, else the one."""
+        ids = check_counts.get(key, {})
+        return [(c, i) for i, c in sorted(ids.items())] if len(ids) >= 2 else [(n, "")]
+
+    return [{"unit": u, "cause": code, "count": cnt, **({"child": ch} if ch else {}),
             **({"executor": ex} if ex else {}),
             **({"repeat_class": repeat_class(signals[(ch, u, code, ex)]),
                 "signals": dict(sorted(signals[(ch, u, code, ex)].items()))}
                if (ch, u, code, ex) in signals and code.split(":", 1)[0] in REPEAT_CAUSES else {}),
-            **({"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
+            **({"failed": [cid], "check_id": cid} if cid
+               else {"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
                else {}),
             **({"errors": sorted(error_classes[(ch, u, code, ex)])[:MAX_FAILED]}
                if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),
             **({"executor_version": versions[(ch, u, code, ex)]} if (ch, u, code, ex) in versions else {})}
-            for (ch, u, code, ex), n in out.items()] + _answers(records, ivs)
+            for (ch, u, code, ex), n in out.items() for cnt, cid in split((ch, u, code, ex), n)] + _answers(records, ivs)

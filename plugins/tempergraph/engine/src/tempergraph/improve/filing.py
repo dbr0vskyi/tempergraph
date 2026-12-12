@@ -600,7 +600,20 @@ def _emit_facts(c: Gate, line: str) -> None:
                     c.scan("run", f"fact_{key}", w)
 
 
-def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+MAX_OTHER_CAUSES = 20  # LRC-B14
+
+
+def _other_rows(others: Sequence[str] | None, collector: Gate = None) -> list[str]:
+    """LRC-B14: the cause keys of the pause's other causes, `none` when there is no other; with `others` None (a
+    segment that ended in an exit) no row."""
+    if others is None:
+        return []
+    for k in others:
+        _emit(collector, "run", "other_cause_key", k)
+    return ["- Other causes of this pause: " + (", ".join(f"`{k}`" for k in others) if others else "none")]
+
+
+def _run_rows(ctx: Mapping[str, Any], collector: Gate = None, others: Sequence[str] | None = None) -> list[str]:
     """ISS-B11: the `## Run` rows; with none, the one line that says no run record was found."""
     run = ctx.get("run") or {}
     rows = [f"- {name}: {_fmt(run[k])}" for k, name in RUN_NAMES if run.get(k) not in (None, "", {}, [])]
@@ -623,8 +636,8 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
     if not rows:
         _emit(collector, "run", "no_run_record", NO_RUN_RECORD)
-        return _killed_rows(ctx, collector)
-    return rows + _rule_rows(ctx, collector) + _killed_rows(ctx, collector)
+        return _killed_rows(ctx, collector) + _other_rows(others, collector)
+    return rows + _rule_rows(ctx, collector) + _killed_rows(ctx, collector) + _other_rows(others, collector)
 
 
 def _rule_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
@@ -1111,7 +1124,7 @@ CLOSING = "An issue is evidence, not an order: a person decides (SIL-B8)."
 
 
 def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = (),
-         collector: Gate = None) -> str:
+         collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing. With a `collector` each field written is handed to the gate
@@ -1130,7 +1143,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     for n in related:
         _emit(collector, "summary", "related_issue", int(n))
     env = _env_rows(ctx, f, collector)
-    run = _run_rows(ctx, collector)
+    run = _run_rows(ctx, collector, others)
     steps = _steps(ds, collector)
     log = _log_rows(ctx, collector)
     figures = _figures(ds, collector, ctx)
@@ -1158,7 +1171,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     return "\n".join(rows)
 
 
-def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
+def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
     """SIL-B2, ISS-B7: a "seen again" comment with the same context as a new issue (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
@@ -1177,7 +1190,7 @@ def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
     rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
             f"**Seen again**: `{shown}`" + (f" at {units}" if units else "") + ".",
             *six, "", "## Environment", *_env_rows(ctx, f, collector), "",
-            "## Run", *(_run_rows(ctx, collector) or ["- " + NO_RUN_RECORD]), "",
+            "## Run", *(_run_rows(ctx, collector, others) or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *_steps(ds, collector), "", "## Run log", *_log_rows(ctx, collector), "",
             "## Evidence", *_figures(ds, collector, ctx)]
     return "\n".join(rows)
@@ -1704,7 +1717,8 @@ def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Pa
 
 def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str], listed: Listed,
             outbox: Outbox, now: datetime, comments_today: Mapping[tuple[str, int], int] | None,
-            sent_now: dict[tuple[str, int], int], results: list[dict[str, Any]], dry_run: bool) -> _Verdict:
+            sent_now: dict[tuple[str, int], int], results: list[dict[str, Any]], dry_run: bool, *,
+            other_causes: Sequence[str] | None = None) -> _Verdict:
     """LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
     mute, binding, pre-bind and comment bound, and the same payload. The records of a decision that sends nothing
     (`bound` and `prebound` only in a filing) go to `results`. The cap and the delivery follow in the caller."""
@@ -1783,7 +1797,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             return _Verdict("stop")
         names = _ds_names(ds)
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
-        text = comment_body(ds, collector=gate)
+        text = comment_body(ds, collector=gate, others=other_causes)
         problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
@@ -1805,8 +1819,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # the title, the labels and the body, then the comment the create carries
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
-        issue_body = body(ds, regression, related, collector=gate)
-        issue_comment = comment_body(ds, collector=gate)  # ISS-B16: the comment's fields are read too
+        issue_body = body(ds, regression, related, collector=gate, others=other_causes)
+        issue_comment = comment_body(ds, collector=gate, others=other_causes)  # ISS-B16: the comment's fields are read too
         problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
                                            "body": issue_body, "comment": issue_comment})
         if problem is not None:  # LRG-B2: no issue is built, queued or drafted
@@ -1926,6 +1940,24 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                      issue_cap=issue_cap, confirmation=confirmation)
 
 
+def _other_causes(groups: Mapping[tuple[str, str], Sequence[Decision]], repo: str, key: str,
+                  ds: Sequence[Decision]) -> list[str] | None:
+    """LRC-B14: the cause keys of the other groups of this filing whose findings share a thread and segment with the
+    findings of `key` (at most 20); None when that segment ended in an exit and not in a pause (3)."""
+    mine = {(str(d.candidate.finding.get("thread")), str(d.candidate.finding.get("segment_started") or ""))
+            for d in ds if d.candidate.finding.get("segment_exit") == 3}
+    if not mine:
+        return None
+    found: list[str] = []
+    for (r, k), others in groups.items():
+        if (r, k) == (repo, key) or k in found:
+            continue
+        if any((str(d.candidate.finding.get("thread")), str(d.candidate.finding.get("segment_started") or "")) in mine
+               for d in others):
+            found.append(k)
+    return found[:MAX_OTHER_CAUSES]
+
+
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
           now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
           issue_cap: int | None = None, drafts: Drafts | None = None,
@@ -1961,7 +1993,8 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
     for (repo, key), ds in groups.items():
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
-        v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run)
+        v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run,
+                    other_causes=_other_causes(groups, repo, key, ds))
         if v.kind == "stop":
             continue
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write

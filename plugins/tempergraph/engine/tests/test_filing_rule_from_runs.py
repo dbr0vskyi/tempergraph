@@ -103,9 +103,12 @@ def failing_check_run(repo: Path, task: str = "T-1") -> None:
 def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path, dry_run: bool) -> None:
     # FFD-AC21, FFD-AC17, AC 1, AC 3
     failing_check_run(repo)
-    found, got, host = through_the_loop(repo, "T-1", dry_run)
-    assert found["check_fail:draft"]["failed"] == ["c-x", "c-y"] and found["check_fail:draft"]["class"] == "fault"
-    assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
+    _, got, host = through_the_loop(repo, "T-1", dry_run)
+    # CFF-B1: one finding for each id, one issue for their one cause key
+    both = [x for x in read_findings(state_root_path(repo), "demo", "T-1") if x["cause"] == "check_fail:draft"]
+    assert sorted(x["failed"] for x in both) == [["c-x"], ["c-y"]] and {x["class"] for x in both} == {"fault"}
+    # the one issue holds both findings: the second is `grouped` with the first
+    assert got["check_fail:draft"]["op"] in (("would_file",) if dry_run else ("filed", "grouped"))
     assert len(host.issues) == (0 if dry_run else 1)
     no_canary(repo, "T-1", host)
 
