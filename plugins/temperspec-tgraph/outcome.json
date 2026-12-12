@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -2141,6 +2141,46 @@
           "serves": [
             "ts-accepted"
           ]
+        },
+        {
+          "id": "ts-code-onetest",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The code prompt and the phase prompt tell the session to write one test for each behaviour and each class of input, to assert a result a caller can observe and never a private name, a call count or the wording of a prompt or document, to write no test that only searches a document's text, and to extend the case of the first test for a second criterion instead of writing its twin",
+          "check_method": "Read the code and phase prompt files of the package for the instructions, phrase by phrase",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
+        },
+        {
+          "id": "ts-code-lean",
+          "severity": "warning",
+          "verified_by": "judge",
+          "text": "Each test the change adds that duplicates another test, asserts nothing the code could fail, or is pinned to an implementation detail (a private name, a call count, the exact wording of a document or a message) is named with its `path:line` as a lead in an unmet warning that blocks nothing, or graded not applicable when the change adds no test",
+          "check_method": "Read each test function the change adds against the other tests of the change and of the repository, and against the code it calls",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "plan"
+            ],
+            "scale": {
+              "met": "no added test duplicates another, asserts nothing the code could fail or is pinned to an implementation detail",
+              "partial": "an added test was not read against the other tests or the code it calls",
+              "unmet": "an added test duplicates another, asserts nothing the code could fail or is pinned to an implementation detail",
+              "evidence": "per lead: the test with its path:line and its kind (duplicate, tautology or pinned)",
+              "seeds": [
+                "unmet-ts-code-lean-twin-real-run",
+                "unmet-ts-code-lean-twin-copied-id",
+                "unmet-ts-code-lean-tautology-self-compare",
+                "unmet-ts-code-lean-tautology-no-assert",
+                "unmet-ts-code-lean-pinned-wording",
+                "unmet-ts-code-lean-pinned-private",
+                "met-ts-code-lean-clean-classes",
+                "met-ts-code-lean-clean-extended"
+              ]
+            }
+          }
         }
       ]
     },
@@ -2526,6 +2566,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-11T12:00:00.000Z",
+      "note": "issue 567: the code and phase prompts ask for one test per behaviour and input class (ts-code-onetest, check) and the code judge lists duplicate, tautological and pinned added tests as leads (ts-code-lean, judge, warning) (spec code)"
     }
   ]
 }

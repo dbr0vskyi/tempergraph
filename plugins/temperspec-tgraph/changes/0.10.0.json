@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "version": "0.10.0",
+  "entries": [
+    {
+      "id": "E0.10.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "one test per behaviour and input class; the code judge lists duplicate, tautological and pinned tests as leads",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts, the code judge's brief, the code check and two criteria of the package; no setting or stored document changes"
+      },
+      "proof": [
+        "ts-code-onetest",
+        "ts-code-lean"
+      ],
+      "note": "The code and phase prompts ask for one test for each behaviour and each class of input, asserting a result a caller can observe and never a private name, a call count or the wording of a prompt or document, no test that only searches a document's text, and a second criterion's id added to the case that already proves it instead of a twin (`ts-code-onetest`, read from the prompts by the code check). The code judge grades `ts-code-lean`: it names each test the change adds that duplicates another, asserts nothing the code could fail or is pinned to an implementation detail, with its `path:line`, as an unmet warning that blocks nothing, and N/A when the change adds no test. Its eight seeds are synthetic cases of the kinds the graded set showed (research note `lean-test-suites.rsrch.md`). The judge's agreement with the 105 hand-graded tests and its cost per run are not measured yet."
+    }
+  ]
+}

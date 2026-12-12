@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "met-ts-code-lean-clean-classes",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "MET",
+    "reason": "Each added test covers its own class of input through the command: a non-empty file, an empty file and a missing file, each asserting the printed line or the exit code."
+  }
+}
