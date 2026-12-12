@@ -63,7 +63,7 @@ def _line(body: str, label: str) -> str:
     return got
 
 
-def test_lrc_ac1_a_differing_setting_is_listed_with_its_value_where_the_type_admits_one(tmp_path: Path) -> None:  # LRC-AC1
+def test_lrc_ac1_a_differing_setting_is_listed_with_its_value_where_the_type_admits_one(tmp_path: Path) -> None:  # LRC-AC1, AC 1
     rows = [_row("depth", 5), _row("keep", False, "profile"), _row("tone", "terse", "project:overrides"),
             _row("title_text", "zq9canaryTEXT", "user:overrides"), _row("limit_a", 2),  # equal to its default
             _row("worktree.root", ["zq9canaryLIST"], "flag"), _row("depth", 3, "engine")]

@@ -37,7 +37,7 @@ def _filed(tmp_path: Path, *entries: dict[str, Any], declared: dict[str, Any] | 
     return _both(tmp_path, _cand(records, DECLARED if declared is None else declared))
 
 
-def test_lrc_ac3_each_killed_command_gives_its_seconds_its_turn_flag_and_its_declared_prefix(tmp_path: Path) -> None:  # LRC-AC3
+def test_lrc_ac3_each_killed_command_gives_its_seconds_its_turn_flag_and_its_declared_prefix(tmp_path: Path) -> None:  # LRC-AC3, AC 2
     for body in _filed(tmp_path, _entry(), _entry("pytest", limit_s=60, elapsed_s=61.5, last_finished_s=12, waited_s=0,
                                                   overlapped=False)):
         first, second = _killed(body)
@@ -57,7 +57,7 @@ def test_lrc_ac6_a_missing_fact_reads_not_recorded_never_zero_or_false(tmp_path:
         assert "waited `4` s" in second  # the other facts of the entry are written
 
 
-def test_lrc_ac3_a_prefix_only_the_repositorys_commands_file_declares_reads_not_recorded(tmp_path: Path) -> None:  # LRC-AC3
+def test_lrc_ac3_a_prefix_only_the_repositorys_commands_file_declares_reads_not_recorded(tmp_path: Path) -> None:  # LRC-AC3, AC 2
     for body in _filed(tmp_path, _entry("make lint")):
         (line,) = _killed(body)
         assert f"prefix {NR}" in line and "make lint" not in body

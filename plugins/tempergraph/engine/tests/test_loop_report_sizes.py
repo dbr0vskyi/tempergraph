@@ -61,7 +61,7 @@ def _line(body: str, label: str) -> str:
 
 
 def test_lrc_ac4_each_key_of_the_latest_attempts_step_and_judge_sessions_is_written_with_its_characters(
-        tmp_path: Path) -> None:  # LRC-AC4
+        tmp_path: Path) -> None:  # LRC-AC4, AC 3
     records = _records(_start("step", {"a": 999}, 1), _start("step", {"a": 120, "b": 40}, 2),
                        _start("judge", {"a": 120}, 2))
     for body in _both(tmp_path, _cand_of(records)):
@@ -77,7 +77,7 @@ def test_lrc_ac4_at_most_20_keys_of_a_session_are_written(tmp_path: Path) -> Non
 
 
 def test_lrc_ac4_a_value_over_its_declared_size_is_written_with_the_size_and_the_three_counts(
-        tmp_path: Path) -> None:  # LRC-AC4
+        tmp_path: Path) -> None:  # LRC-AC4, AC 3
     records = _records(_start("step", {"a": 150}), _over("a", "failed"), _over("a", "failed"), _over("a", "kept"))
     for body in _both(tmp_path, _cand_of(records)):
         assert _line(body, "values over their size") == \

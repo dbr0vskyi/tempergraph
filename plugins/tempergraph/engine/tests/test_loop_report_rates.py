@@ -62,7 +62,7 @@ def _expected(root: Path, current: str) -> list[dict[str, Any]]:
     return rates.rows(root, spec_at(current), cl)
 
 
-def test_lrc_ac5_the_rows_of_the_report_equal_the_text_of_the_verb_rows(tmp_path: Path) -> None:  # LRC-AC5
+def test_lrc_ac5_the_rows_of_the_report_equal_the_text_of_the_verb_rows(tmp_path: Path) -> None:  # LRC-AC5, AC 4
     root = tmp_path / "state"
     _runs(root, "1.0.0", 40, 3, "0.10.0", "03-01")
     _runs(root, "1.1.0", 12, 0, "0.12.0", "04-01")
@@ -99,7 +99,7 @@ def test_lrc_ac5_the_first_and_the_last_run_are_times_to_the_second_and_no_threa
         assert WF + "/" not in line
 
 
-def test_lrc_ac5_a_version_under_the_minimum_shows_counts_alone_and_one_at_it_shows_a_percentage(tmp_path: Path) -> None:  # LRC-AC5
+def test_lrc_ac5_a_version_under_the_minimum_shows_counts_alone_and_one_at_it_shows_a_percentage(tmp_path: Path) -> None:  # LRC-AC5, AC 4
     root = tmp_path / "state"
     _runs(root, "1.0.0", 4, 2, "0.10.0", "03-01")
     _runs(root, "1.1.0", 10, 2, "0.11.0", "04-01")
