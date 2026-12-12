@@ -35,6 +35,13 @@ def _canary_records() -> list[dict[str, Any]]:
         out.append(r)
     out.append({"kind": "check", "unit": "draft", "attempt": 2, "result": "FAIL", "failed": ["c1"],
                 "evidence": EVIDENCE, "message": FINDING})
+    # the facts the rule line and the new rows read: a loop budget, ids a check failed and a judgement blocked, and a
+    # killed command, each beside a text of the run that must not reach the report
+    out.append({"kind": "budget", "unit": "draft", "counter": "loops:draft", "used": 1, "limit": 1, "message": FINDING})
+    out.append({"kind": "check", "unit": "draft", "attempt": 3, "result": "FAIL", "failed": ["c1"], "evidence": EVIDENCE})
+    out.append({"kind": "judgement", "unit": "draft", "attempt": 3, "blockers": ["c2"], "reason": REASON, "fix": FIX})
+    out.append({"kind": "pause", "unit": "draft", "reason": "command_killed", "message": FINDING,
+                "command_killed": [{"limit_s": 100, "elapsed_s": 100, "last_finished_s": 40, "command": FINDING}]})
     return out
 
 
@@ -75,6 +82,71 @@ def test_lrf_ac3_the_own_repository_may_hold_the_tracked_path_and_still_no_text(
     got = _everything(tmp_path, REPO)
     assert TRACKED in got  # the one allowed place of the record
     assert not any(c in got for c in TEXTS)
+
+
+RULE_CAUSES = ("loop_budget_spent", "retries_spent", "step_timeout")
+
+
+def _rule_everything(tmp_path: Path, own: str, cause: str) -> tuple[str, list[dict[str, Any]]]:
+    """Issue and comments of a filing of `cause` over the canary records, and its results."""
+    from .test_filing import finding
+
+    f = finding(cause=cause, unit="draft")
+    c = dataclasses.replace(_candidate(f, records=_canary_records()), declared=declared_names(f), own_repository=own)
+    d = filing.decide(c, [], REPO, now=NOW)
+    host = MemoryCodeHost(clock=lambda: NOW)
+    results = filing.file([d], host, Outbox.at(tmp_path), now=NOW)
+    parts: list[str] = []
+    for issue in host.issues:
+        parts += [issue["title"], issue["body"], *map(str, issue.get("labels", []))]
+    parts += [x["body"] for x in host.comments]
+    return "\n".join(parts), results
+
+
+@pytest.mark.parametrize("own", [REPO, "other/repo", ""])
+@pytest.mark.parametrize("cause", RULE_CAUSES)
+def test_lrr_ac1_the_rule_line_and_its_rows_hold_no_canary_and_no_tracked_file_name(  # LRR-AC1, AC 5
+        tmp_path: Path, own: str, cause: str) -> None:
+    got, results = _rule_everything(tmp_path, own, cause)
+    assert "## Suggested remedy" in got
+    for canary in TEXTS:
+        assert canary not in got, canary
+    if own != REPO:
+        assert TRACKED not in got
+    assert not [r for r in results if r.get("op") == "undeclared_field"]
+
+
+@pytest.mark.parametrize("own", [REPO, "other/repo", ""])
+def test_lar_ac3_a_filed_analysis_comment_holds_no_canary_and_no_file_name(tmp_path: Path, own: str) -> None:  # LAR-AC3, AC 5
+    from .test_loop_analysis_result import MARK, analysis_comments, candidate, record, run, world
+
+    root, host = world(tmp_path), MemoryCodeHost()
+    record(root, cause=f"sentence {TRACKED} {FINDING}", place=f"src/{TRACKED}.py",
+           candidates=[{"files": [f"src/{TRACKED}.py"], "change": FIX, "test": REASON}])
+    cand = dataclasses.replace(candidate(root), records=_canary_records(), own_repository=own)
+    results = run(host, tmp_path, root, cand=cand)
+    (comment,) = analysis_comments(host)
+    assert MARK in comment["body"] and "`withheld`" in comment["body"]
+    text = "\n".join([*(i["title"] + i["body"] for i in host.issues), *(c["body"] for c in host.comments)])
+    for canary in (*TEXTS, TRACKED):
+        assert canary not in text, canary
+    assert not [r for r in results if r.get("op") == "undeclared_field"]
+
+
+def test_each_new_field_is_declared_only_as_a_type_and_free_text_is_not_a_field() -> None:  # LRR-AC1, LAR-AC3, AC 5
+    from tempergraph.improve import report_fields
+
+    new = {("run", "loop_budget_used"): "number", ("run", "loop_budget_limit"): "number",
+           ("run", "check_failed_id"): "id", ("run", "judge_blocked_id"): "id", ("run", "other_cause_key"): "digest",
+           ("remedy", "rule_id"): "enum", ("remedy", "rule_field"): "enum",
+           ("comment", "analysis_remedy_class"): "enum", ("comment", "analysis_place"): "enum",
+           ("comment", "analysis_confidence"): "number", ("comment", "analysis_share"): "number",
+           ("comment", "analysis_id"): "digest"}
+    for key, kind in new.items():
+        assert report_fields.FIELDS[key] == kind, key
+    assert report_fields.first_undeclared([(s, [n]) for s, n in new]) is None
+    for text_field in ("analysis_cause", "analysis_change", "analysis_test", "analysis_file", "analysis_citation"):
+        assert report_fields.first_undeclared({"comment": [text_field]}) == (text_field, "comment")
 
 
 def test_jdg_ac20_a_digest_is_named_for_what_it_digests_and_is_16_hex_digits(tmp_path: Path) -> None:  # JDG-AC20, LFF-AC17, AC 5

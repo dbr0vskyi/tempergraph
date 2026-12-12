@@ -52,6 +52,13 @@ NEW_FIELDS = {  # the fields the conditions, sizes and rate blocks write (LRC-B1
     ("evidence", "rate_occurrences"): "number", ("evidence", "rate_denominator"): "number",
     ("evidence", "rate_runs"): "number", ("evidence", "rate_engine_version"): "version",
     ("evidence", "rate_first"): "time", ("evidence", "rate_last"): "time", ("evidence", "rate_counted"): "enum",
+    # the rule line, the facts it reads and the analysis comment (LRR-B1, LRR-B4, LAR-B4; AC 1, AC 4, AC 5)
+    ("run", "loop_budget_used"): "number", ("run", "loop_budget_limit"): "number",
+    ("run", "check_failed_id"): "id", ("run", "judge_blocked_id"): "id", ("run", "other_cause_key"): "digest",
+    ("remedy", "rule_id"): "enum", ("remedy", "rule_field"): "enum",
+    ("comment", "analysis_remedy_class"): "enum", ("comment", "analysis_place"): "enum",
+    ("comment", "analysis_confidence"): "number", ("comment", "analysis_share"): "number",
+    ("comment", "analysis_id"): "digest",
 }
 
 
@@ -60,6 +67,19 @@ def test_lrf_ac1_the_fields_of_the_conditions_sizes_and_rates_are_declared_with_
     for key, kind in NEW_FIELDS.items():
         assert report_fields.FIELDS.get(key) == kind, key
         assert kind in report_fields.TYPES
+
+
+def test_lrf_ac1_the_closed_lists_of_the_rule_line_and_the_analysis_comment() -> None:  # LRF-AC1, AC 1, AC 4
+    from tempergraph.improve import analysis, report_sets
+
+    assert report_sets.closed("rule_id") == frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ",
+                                                       "command_limit_environment"})
+    assert report_sets.closed("rule_field") == frozenset({
+        "loop_budget_used", "loop_budget_limit", "check_failed_id", "judge_blocked_id", "command_limit_s",
+        "command_last_finished_s"})
+    classes = report_sets.closed("analysis_remedy_class")
+    assert classes == frozenset(analysis.CLASSES)  # the written-out list and the analysis's own stay together
+    assert report_sets.closed("analysis_place") == frozenset({"engine", "environment", "request", "withheld"})
 
 
 def test_lrf_ac1_no_field_holds_the_free_text_of_a_run() -> None:

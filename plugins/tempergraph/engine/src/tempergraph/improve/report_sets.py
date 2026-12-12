@@ -97,8 +97,19 @@ REREAD_TRIGGERS = frozenset({"mark", "count", "both"})  # what started a judge's
 # shows it with spaces (an `engine text` is no fit: a unit named `none` would withhold the report, LRF-B7)
 FIXED_WORDS = frozenset({"same", "different", "no_earlier_finding", "too_short", "withheld", "none", "not_recorded"})
 
+# the rules of the remedy line and the fields they read (LRR-B1, LRR-B4), and the words of an analysis comment (LAR-B4)
+RULE_IDS = frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ", "command_limit_environment"})
+RULE_FIELDS = frozenset({"loop_budget_used", "loop_budget_limit", "check_failed_id", "judge_blocked_id",
+                         "command_limit_s", "command_last_finished_s"})
+ANALYSIS_CLASSES = frozenset({  # the classes of `analysis.CLASSES` (a test holds the two together)
+    "prompt", "standard", "lessons", "limits", "model", "tools", "flow", "brief", "criterion", "check", "judge_model",
+    "outcome", "weakening", "engine", "environment", "request"})
+ANALYSIS_PLACES = frozenset({"engine", "environment", "request", "withheld"})
+
 
 _BY_KEY: dict[str, frozenset[str]] = {
+    "rule_id": RULE_IDS, "rule_field": RULE_FIELDS, "analysis_remedy_class": ANALYSIS_CLASSES,
+    "analysis_place": ANALYSIS_PLACES,
     "kind": RECORD_KINDS, "record_kind": RECORD_KINDS, "executor": EXECUTORS, "executors": EXECUTORS,
     "judge_executor": EXECUTORS, "effort": EFFORT_WORDS, "efforts": EFFORT_WORDS, "error_kind": ERROR_KINDS,
     "infra_cause": INFRA_CAUSES, "result": CHECK_RESULTS, "verdict": VERDICTS, "route_target": ROUTE_TARGETS,

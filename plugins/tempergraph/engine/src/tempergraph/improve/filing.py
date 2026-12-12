@@ -15,13 +15,23 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, causes, params, prebinding, report_fields, report_gate, report_sets
+from tempergraph.improve import (
+    analysis_result,
+    bindings,
+    causes,
+    params,
+    prebinding,
+    remedy_rules,
+    report_fields,
+    report_gate,
+    report_sets,
+)
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 from tempergraph.improve.loop_text import first_line, place_line
 
@@ -591,7 +601,20 @@ def _emit_facts(c: Gate, line: str) -> None:
                     c.scan("run", f"fact_{key}", w)
 
 
-def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+MAX_OTHER_CAUSES = 20  # LRC-B14
+
+
+def _other_rows(others: Sequence[str] | None, collector: Gate = None) -> list[str]:
+    """LRC-B14: the cause keys of the pause's other causes, `none` when there is no other; with `others` None (a
+    segment that ended in an exit) no row."""
+    if others is None:
+        return []
+    for k in others:
+        _emit(collector, "run", "other_cause_key", k)
+    return ["- Other causes of this pause: " + (", ".join(f"`{k}`" for k in others) if others else "none")]
+
+
+def _run_rows(ctx: Mapping[str, Any], collector: Gate = None, others: Sequence[str] | None = None) -> list[str]:
     """ISS-B11: the `## Run` rows; with none, the one line that says no run record was found."""
     run = ctx.get("run") or {}
     rows = [f"- {name}: {_fmt(run[k])}" for k, name in RUN_NAMES if run.get(k) not in (None, "", {}, [])]
@@ -614,7 +637,32 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
     if not rows:
         _emit(collector, "run", "no_run_record", NO_RUN_RECORD)
-    return rows + _killed_rows(ctx, collector)
+        return _killed_rows(ctx, collector) + _other_rows(others, collector)
+    return rows + _rule_rows(ctx, collector) + _killed_rows(ctx, collector) + _other_rows(others, collector)
+
+
+def _rule_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """LRR-B4: the facts the remedy rules read, each `not recorded` where the records hold none (LRF-B17)."""
+    facts = ctx.get("rule_facts") or {}
+    used, limit = facts.get("loop_budget_used"), facts.get("loop_budget_limit")
+    if used is None or limit is None:
+        rows = ["- Loop budget: not recorded"]
+    else:
+        _emit(collector, "run", "loop_budget_used", used)
+        _emit(collector, "run", "loop_budget_limit", limit)
+        rows = [f"- Loop budget: used `{used}` of `{limit}`"]
+    failed = list(dict.fromkeys(i for part in facts.get("check_failed") or [] for i in part))
+    judged = facts.get("judge_blocked")
+    blocked = list(dict.fromkeys(i for part in judged or [] for i in part))
+    for i in failed:
+        _emit(collector, "run", "check_failed_id", i)
+    for i in blocked:
+        _emit(collector, "run", "judge_blocked_id", i)
+    rows.append("- Failed by a check: " + (", ".join(f"`{i}`" for i in failed) if failed else "not recorded"))
+    rows.append("- Blocked by the judge: " + (", ".join(f"`{i}`" for i in blocked) if blocked else "not recorded"))
+    if judged and judged[-1]:
+        rows.append("- Blocked by the last judgement: " + ", ".join(f"`{i}`" for i in judged[-1]))
+    return rows
 
 
 def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
@@ -1077,7 +1125,7 @@ CLOSING = "An issue is evidence, not an order: a person decides (SIL-B8)."
 
 
 def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = (),
-         collector: Gate = None) -> str:
+         collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing. With a `collector` each field written is handed to the gate
@@ -1096,7 +1144,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     for n in related:
         _emit(collector, "summary", "related_issue", int(n))
     env = _env_rows(ctx, f, collector)
-    run = _run_rows(ctx, collector)
+    run = _run_rows(ctx, collector, others)
     steps = _steps(ds, collector)
     log = _log_rows(ctx, collector)
     figures = _figures(ds, collector, ctx)
@@ -1105,8 +1153,13 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     for fp in fps:
         _emit(collector, "fingerprint", "fingerprint", fp)
     _emit(collector, "fingerprint", "cause_key", key)
-    remedy = _noat(f.get("remedy"))
-    _emit(collector, "remedy", "remedy", remedy)
+    rule = remedy_rules.choose(f.get("cause"), ctx.get("rule_facts"), (ctx.get("run") or {}).get("killed"))
+    remedy = remedy_rules.line(rule)  # LRR-B1: a rule's line or the not-determined words, never the cause's sentence
+    _emit(collector, "remedy", "remedy", rule.words if rule else remedy_rules.NOT_DETERMINED)
+    if rule is not None:
+        _emit(collector, "remedy", "rule_id", rule.id)
+        for name in rule.fields:
+            _emit(collector, "remedy", "rule_field", name)
     _emit(collector, "remedy", "closing", CLOSING)
     rows = [first_line(), *hidden, "", "## Summary", *summary, "",
             *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
@@ -1119,7 +1172,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     return "\n".join(rows)
 
 
-def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
+def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
     """SIL-B2, ISS-B7: a "seen again" comment with the same context as a new issue (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
@@ -1138,7 +1191,7 @@ def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
     rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
             f"**Seen again**: `{shown}`" + (f" at {units}" if units else "") + ".",
             *six, "", "## Environment", *_env_rows(ctx, f, collector), "",
-            "## Run", *(_run_rows(ctx, collector) or ["- " + NO_RUN_RECORD]), "",
+            "## Run", *(_run_rows(ctx, collector, others) or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *_steps(ds, collector), "", "## Run log", *_log_rows(ctx, collector), "",
             "## Evidence", *_figures(ds, collector, ctx)]
     return "\n".join(rows)
@@ -1571,6 +1624,10 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
     if p.get("op") == "create":
         counts[repo] = counts.get(repo, 0) + 1
     _refresh(listed, repo, sent, url)
+    if p.get("op") == "comment" and p.get("analysis_id"):  # LAR-B3: a queued analysis comment is written once sent
+        results.append({"op": "analysis_commented", "repo": repo, "number": p.get("number"),
+                        "analysis_id": str(p["analysis_id"]), "url": url, "fingerprint": p.get("fingerprint")})
+        return
     results.append({"op": "redelivered", "url": url, "fingerprint": p.get("fingerprint")})
 
 
@@ -1665,7 +1722,8 @@ def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Pa
 
 def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str], listed: Listed,
             outbox: Outbox, now: datetime, comments_today: Mapping[tuple[str, int], int] | None,
-            sent_now: dict[tuple[str, int], int], results: list[dict[str, Any]], dry_run: bool) -> _Verdict:
+            sent_now: dict[tuple[str, int], int], results: list[dict[str, Any]], dry_run: bool, *,
+            other_causes: Sequence[str] | None = None) -> _Verdict:
     """LFS-B9: the one decision of a filing and of a dry run for the findings of one cause: the same reads, the same
     mute, binding, pre-bind and comment bound, and the same payload. The records of a decision that sends nothing
     (`bound` and `prebound` only in a filing) go to `results`. The cap and the delivery follow in the caller."""
@@ -1744,7 +1802,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             return _Verdict("stop")
         names = _ds_names(ds)
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
-        text = comment_body(ds, collector=gate)
+        text = comment_body(ds, collector=gate, others=other_causes)
         problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
@@ -1766,8 +1824,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # the title, the labels and the body, then the comment the create carries
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
-        issue_body = body(ds, regression, related, collector=gate)
-        issue_comment = comment_body(ds, collector=gate)  # ISS-B16: the comment's fields are read too
+        issue_body = body(ds, regression, related, collector=gate, others=other_causes)
+        issue_comment = comment_body(ds, collector=gate, others=other_causes)  # ISS-B16: the comment's fields are read too
         problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
                                            "body": issue_body, "comment": issue_comment})
         if problem is not None:  # LRG-B2: no issue is built, queued or drafted
@@ -1834,7 +1892,8 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
          issue_cap: int | None = None, home: Path | None = None, drafts: Drafts | None = None,
-         confirmation: str | None = None) -> list[dict[str, Any]]:
+         confirmation: str | None = None,
+         analyses_written: Collection[tuple[str, int, str]] | None = None) -> list[dict[str, Any]]:
     """ICAP-B12: under a cap a filing works under one lock for each repository it may create in, kept in the
     engine's home folder (`home`, default the engine's home) and taken in repository order before any read, so the
     count and the creates of a repository are one step and filings on other repositories do not wait. A lock not
@@ -1846,7 +1905,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     for the rest."""
     if dry_run:
         return _file(decisions, host, outbox, {}, dry_run=True, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap, drafts=drafts)
+                     issue_cap=issue_cap, drafts=drafts, analyses_written=analyses_written)
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 
@@ -1870,7 +1929,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         with contextlib.ExitStack() as held:
             hold_causes(held)
             return _file(decisions, host, outbox, {}, dry_run=False, now=now, comments_today=comments_today,
-                         issue_cap=None, confirmation=confirmation)
+                         issue_cap=None, confirmation=confirmation, analyses_written=analyses_written)
 
     folder = (home or home_path()) / "locks" / "loop-issue-cap"
     repos = sorted({d.repo for d in decisions if d.action == "file" and d.repo}
@@ -1884,13 +1943,94 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
         hold_causes(stack)
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap, confirmation=confirmation)
+                     issue_cap=issue_cap, confirmation=confirmation, analyses_written=analyses_written)
+
+
+def _analysis_cluster(c: Candidate, f: Mapping[str, Any]) -> str | None:
+    """PRP-B12: the id of the cluster that holds the finding, none when it cannot be read."""
+    from tempergraph.improve import proposals as prp
+
+    wf = str(f.get("workflow") or "")
+    if c.rates_root is None or not wf:
+        return None
+    try:
+        fp = str(f.get("fingerprint") or "")
+        return next((str(x["cluster_id"]) for x in prp.clusters(Path(c.rates_root), wf) if fp in x["findings"]), None)
+    except Exception:  # noqa: BLE001 - a cluster that cannot be read writes no analysis (SIL-B1)
+        return None
+
+
+def _write_analyses(opened: Sequence[tuple[str, int, Sequence[Decision]]], host: CodeHost, outbox: Outbox,
+                    results: list[dict[str, Any]], written: set[tuple[str, int, str]], dry_run: bool,
+                    drafts: Drafts | None) -> None:
+    """LAR-B1 to LAR-B6: for each cause with an open loop issue, the newest `recorded` analysis of its cluster as one
+    comment, once for each analysis and issue. It is no "seen again" comment: it adds nothing to the day's count. A
+    refused delivery goes to the outbox; a dry run keeps a draft."""
+    for repo, number, ds in opened:
+        f = ds[0].candidate.finding
+        cid = _analysis_cluster(ds[0].candidate, f)
+        root = ds[0].candidate.rates_root
+        if cid is None or root is None:
+            continue
+        rec = analysis_result.newest_recorded(Path(root), str(f.get("workflow") or ""), cid)
+        if rec is None or (repo, number, str(rec["analysis_id"])) in written:
+            continue
+        names = _ds_names(ds)
+        gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))
+        text = analysis_result.comment(rec, gate)
+        if text is None:
+            continue
+        problem = report_gate.check(gate, {"comment": text})
+        fp = str(f.get("fingerprint"))
+        if problem is not None:
+            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fp})
+            continue
+        aid = str(rec["analysis_id"])
+        if dry_run:
+            where: dict[str, Any] = {}
+            if drafts is not None:
+                path = drafts.keep({"op": "comment", "repo": repo, "number": number, "body": text})
+                where = {"draft": path} if path else {"draft_failed": True}
+            results.append({"op": "would_comment", "repo": repo, "number": number, "fingerprint": fp,
+                            "analysis_id": aid, "reason": ds[0].reason, **where})
+            written.add((repo, number, aid))
+            continue
+        p = {"op": "comment", "repo": repo, "number": number, "fingerprint": fp, "body": text, "analysis_id": aid}
+        try:
+            url = _deliver(host, p)
+        except CodeHostError:
+            outbox.add(p)  # LAR-B3: it carries its analysis id, so the outbox's send marks it and no second copy waits
+            written.add((repo, number, aid))
+            results.append({"op": "queued", "fingerprint": fp})
+            continue
+        written.add((repo, number, aid))
+        results.append({"op": "analysis_commented", "repo": repo, "number": number, "analysis_id": aid, "url": url,
+                        "fingerprint": fp})
+
+
+def _other_causes(groups: Mapping[tuple[str, str], Sequence[Decision]], repo: str, key: str,
+                  ds: Sequence[Decision]) -> list[str] | None:
+    """LRC-B14: the cause keys of the other groups of this filing whose findings share a thread and segment with the
+    findings of `key` (at most 20); None when that segment ended in an exit and not in a pause (3)."""
+    mine = {(str(d.candidate.finding.get("thread")), str(d.candidate.finding.get("segment_started") or ""))
+            for d in ds if d.candidate.finding.get("segment_exit") == 3}
+    if not mine:
+        return None
+    found: list[str] = []
+    for (r, k), others in groups.items():
+        if (r, k) == (repo, key) or k in found:
+            continue
+        if any((str(d.candidate.finding.get("thread")), str(d.candidate.finding.get("segment_started") or "")) in mine
+               for d in others):
+            found.append(k)
+    return found[:MAX_OTHER_CAUSES]
 
 
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
           now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
           issue_cap: int | None = None, drafts: Drafts | None = None,
-          confirmation: str | None = None) -> list[dict[str, Any]]:
+          confirmation: str | None = None,
+          analyses_written: Collection[tuple[str, int, str]] | None = None) -> list[dict[str, Any]]:
     """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a comment on the open issue that holds one of
     their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate mutes, completed links a
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
@@ -1920,13 +2060,20 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
             continue
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
+    opened: list[tuple[str, int, Sequence[Decision]]] = []  # LAR-B1: the causes with an open loop issue
     for (repo, key), ds in groups.items():
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
-        v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run)
+        v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run,
+                    other_causes=_other_causes(groups, repo, key, ds))
         if v.kind == "stop":
+            last = results[-1] if results else {}
+            if last.get("op") == "comment_capped" and last.get("fingerprint") == fps[0]:  # LAR-B6: the bound is no bar
+                opened.append((repo, int(last["number"]), ds))
             continue
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write
             results += _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, sent_now, drafts)
+            if v.kind == "send" and v.p["op"] == "comment" and v.prebound is None:
+                opened.append((repo, int(v.p["number"]), ds))
             continue
         if v.kind == "muted":
             results += [{"op": "muted", "url": v.url, "fingerprint": fp, **({"note": v.note} if v.note else {})}
@@ -1950,10 +2097,21 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         op = "commented" if p["op"] == "comment" else "filed"
         if op == "commented":
             sent_now[(repo, int(p["number"]))] = sent_now.get((repo, int(p["number"])), 0) + 1
+            if v.prebound is None:
+                opened.append((repo, int(p["number"]), ds))
         else:
             counts[repo] = counts.get(repo, 0) + 1
+            made = re.search(r"/issues/(\d+)/?$", str(url))
+            if made is not None:
+                opened.append((repo, int(made.group(1)), ds))
         where = {"repo": repo, **({"number": int(p["number"])} if op == "commented" else {})}  # FFD-B5
         results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
+    written = set(analyses_written or ())  # LAR-B3: the loop logs' marks, the outbox's sends of this call and its waiting copies
+    written |= {(str(r.get("repo")), int(r.get("number") or 0), str(r.get("analysis_id")))
+                for r in results if r.get("op") == "analysis_commented"}
+    written |= {(str(e.get("repo")), int(e.get("number") or 0), str(e.get("analysis_id")))
+                for e in outbox.entries() if e.get("op") == "comment" and e.get("analysis_id")}
+    _write_analyses(opened, host, outbox, results, written, dry_run, drafts)  # LAR-B1
     return results

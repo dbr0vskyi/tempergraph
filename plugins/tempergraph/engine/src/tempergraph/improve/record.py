@@ -292,7 +292,9 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
                       "segment_started": seg_start,
                       "unit": f["unit"], "cause": f["cause"], "class": f.get("class") or c.klass, "side": side, "count": f["count"],
                       "remedy": c.remedy,
-                      "fingerprint": fingerprint(side, str(owner.get("workflow") or spec.name), f["cause"], f["unit"]),
+                      "fingerprint": fingerprint(side, str(owner.get("workflow") or spec.name), f["cause"],
+                                                 f"{f['unit']}:{f['check_id']}" if f.get("check_id") else f["unit"]),  # CFF-B1
+                      **({"check_id": f["check_id"]} if f.get("check_id") else {}),
                       "at": at, "request_digest": digest,
                       **({"executor_version": f["executor_version"]} if f.get("executor_version") else {}),
                       **({"lens": f["lens"]} if f.get("lens") else {}),

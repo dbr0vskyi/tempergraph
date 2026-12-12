@@ -215,7 +215,7 @@ def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> Non
     for name in SECTIONS:
         assert section(text, name)  # each has text under it
     assert FP in section(text, "## Fingerprint") and "<!--" not in section(text, "## Fingerprint")
-    assert "Three or more retries" in section(text, "## Suggested remedy")
+    assert section(text, "## Suggested remedy").startswith("not determined from the recorded facts")  # LRR-B1
     assert "retry_burst" in section(text, "## Summary") and "draft" in section(text, "## Summary")
     assert "1.2.0" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
     assert "count 3" in section(text, "## Evidence")

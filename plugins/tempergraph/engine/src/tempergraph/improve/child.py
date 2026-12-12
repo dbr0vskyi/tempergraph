@@ -713,10 +713,17 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             today: dict[tuple[str, int], int] | None = filing.comments_by_day(root, None, filed_at)
         except Exception:  # noqa: BLE001 - best effort (SIL-B1)
             today = None
+        try:  # LAR-B3: the analyses written to an issue, over every thread of the state root; a failed read passes none
+            from tempergraph.improve import analysis_result
+
+            analyses: set[tuple[str, int, str]] | None = analysis_result.written(root)
+        except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+            analyses = None
         drafts = filing.Drafts(run_dir(root, wf, task), str(t.get("ticket_id") or "exit")) \
             if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
-                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts)
+                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts,
+                              analyses_written=analyses)
     report_rows: list[dict[str, Any]] = []
     try:  # LFS-B16, LFS-B17: after the send, in a guard of its own; a failure changes nothing that was sent
         from tempergraph.improve import reports
@@ -728,7 +735,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
-        kind = {"filed": "issue_filed", "commented": "issue_commented"}.get(str(r.get("op")), "loop_result")
+        kind = {"filed": "issue_filed", "commented": "issue_commented",
+                                                  "analysis_commented": "analysis_commented"}.get(str(r.get("op")), "loop_result")
         d = by_fp.get(str(r.get("fingerprint")))
         extra: dict[str, Any] = {}
         if d is not None and kind != "loop_result":  # FFD-B5: why the issue was filed or commented

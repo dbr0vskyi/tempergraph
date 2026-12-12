@@ -544,6 +544,23 @@ def _killed_facts(seg: Sequence[Mapping[str, Any]], declared: Any, finding: Mapp
     return out
 
 
+def rule_facts(seg: Sequence[Mapping[str, Any]], finding: Mapping[str, Any], names: frozenset[str]) -> dict[str, Any]:
+    """LRR-B4, LRR-AC2: the facts the remedy rules read, from the segment's records at the finding's unit: the used
+    count and limit of the latest `budget` record of a `loops:` counter (numbers, None when there is none), the ids
+    each failing `check` record names and the blockers each `judgement` record names, each id passed through the `id`
+    type, as lists kept apart and never joined (None when the segment holds no such record). A killed command's facts
+    stay in `run_facts` under `killed`."""
+    unit = _unit_of(finding)
+    mine = [r for r in seg if _unit_of(r) == unit]
+    budgets = [r for r in mine if r.get("kind") == "budget" and str(r.get("counter") or "").startswith("loops:")]
+    used = _number_of(budgets[-1].get("used")) if budgets else None
+    limit = _number_of(budgets[-1].get("limit")) if budgets else None
+    checks = [_ids(r.get("failed"), names) for r in mine if r.get("kind") == "check" and r.get("result") == "FAIL"]
+    judged = [_ids(r.get("blockers"), names) for r in mine if r.get("kind") == "judgement"]
+    return {"loop_budget_used": used, "loop_budget_limit": limit,
+            "check_failed": checks or None, "judge_blocked": judged or None}
+
+
 def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode: str | None = None,
                 judge_executor: str | None = None, *, segment_started: str | None = None,
                 facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
@@ -1027,6 +1044,7 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
             "environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
+            "rule_facts": rule_facts(segment(records, segment_started), first, all_names),
             "log": lines, "log_left_out": left,
             "closed": {"models": reported_models(segment(records, segment_started), declared),
                        "tools": report_sets.tool_catalog() | declared_tools(declared),

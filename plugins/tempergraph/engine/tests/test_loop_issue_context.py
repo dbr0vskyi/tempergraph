@@ -351,6 +351,46 @@ def test_an_enum_is_written_and_a_two_word_reason_is_left_out(monkeypatch: pytes
     assert issue_context.environment(rec, ["plan"])["arch"] == "x86_64"
 
 
+def _rule_records() -> list[dict[str, Any]]:
+    return [{"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00"},
+            {"kind": "budget", "unit": "plan", "counter": "loops:draft", "used": 1, "limit": 2},
+            {"kind": "budget", "unit": "plan", "counter": "loops:draft", "used": 2, "limit": 2},
+            {"kind": "budget", "unit": "other", "counter": "loops:draft", "used": 9, "limit": 9},
+            {"kind": "check", "unit": "plan", "result": "FAIL", "failed": ["a", "b"]},
+            {"kind": "check", "unit": "plan", "result": "FAIL", "failed": ["c"]},
+            {"kind": "judgement", "unit": "plan", "blockers": ["c1"]},
+            {"kind": "judgement", "unit": "plan", "blockers": ["c2", "c3"]}]
+
+
+def test_the_rule_facts_hold_the_budget_the_failed_ids_and_the_blockers_apart() -> None:  # LRR-AC2, AC 1
+    declared = {"criteria": ["a", "b", "c", "c1", "c2", "c3"]}  # an id is written only when the ticket declares it
+    ctx = issue_context.build(_rule_records(), [finding(unit="plan")], declared=declared)
+    facts = ctx["rule_facts"]
+    assert (facts["loop_budget_used"], facts["loop_budget_limit"]) == (2, 2)  # the latest record at the unit
+    assert facts["check_failed"] == [["a", "b"], ["c"]]  # the ids of each failing check, not joined
+    assert facts["judge_blocked"] == [["c1"], ["c2", "c3"]]  # the blockers of each judgement, apart from the above
+
+
+def test_a_part_with_no_record_is_none_in_the_rule_facts() -> None:  # LRR-AC2, AC 1
+    bare = [{"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00"},
+            {"kind": "agent_run", "unit": "plan", "ok": True}]
+    facts = issue_context.build(bare, [finding(unit="plan")])["rule_facts"]
+    assert facts == {"loop_budget_used": None, "loop_budget_limit": None, "check_failed": None, "judge_blocked": None}
+    # a check with no id, a judgement with no blocker: the part is recorded and empty, not missing
+    some = [bare[0], {"kind": "check", "unit": "plan", "result": "FAIL"},
+            {"kind": "judgement", "unit": "plan", "blockers": []}]
+    got = issue_context.build(some, [finding(unit="plan")])["rule_facts"]
+    assert got["check_failed"] == [[]] and got["judge_blocked"] == [[]]
+    assert got["loop_budget_used"] is None and got["loop_budget_limit"] is None
+
+
+def test_the_rule_facts_leave_out_an_id_the_id_type_does_not_admit() -> None:  # LRR-AC2, AC 1
+    recs = [{"kind": "run_started", "ts": "t"},
+            {"kind": "check", "unit": "plan", "result": "FAIL", "failed": ["ok-id", f"two words {CANARY}", "/a/path"]}]
+    got = issue_context.build(recs, [finding(unit="plan")], declared={"criteria": ["ok-id"]})
+    assert got["rule_facts"]["check_failed"] == [["ok-id"]]
+
+
 def test_the_names_a_ticket_declares_admit_an_id_the_records_do_not_name() -> None:  # LRF-AC2
     rec = [{"kind": "run_started", "ts": "t"},
            {"kind": "judgement", "unit": "plan", "blockers": ["declared-one"], "statuses": {"declared-one": "UNMET"}}]

@@ -152,7 +152,9 @@ def test_a_finding_about_a_sub_workflow_unit_keeps_every_failed_id(  # FFD-AC21,
     (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
     record.record_exit(root, spec, "R-1", log, {}, row)
     held = [f for f in record.read_findings(root, spec.name, "R-1") if "failed" in f]
-    assert held and all(FAILED in f["failed"] for f in held)  # the id no declaration names stays in the record
+    # CFF-B1: one finding for each failed id, so the ids are read across the findings
+    assert sorted(i for f in held for i in f["failed"]) == sorted(["c-work", FAILED])
+    assert all(len(f["failed"]) == 1 for f in held)  # the id no declaration names stays in the record
 
 
 def test_lrf_ac2_a_child_that_cannot_be_read_adds_no_unit(monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC2
@@ -176,5 +178,7 @@ def test_a_failed_id_that_no_declaration_names_is_kept_in_a_finding_of_the_exit(
     row = {"thread_id": f"{spec.name}/R-2", "workflow": spec.name, "workflow_version": "v1", "exit_code": 3}
     (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
     record.record_exit(root, spec, "R-2", log, {}, row)
-    (held,) = [f for f in record.read_findings(root, spec.name, "R-2") if f.get("cause") == "check_fail:draft"]
-    assert sorted(held["failed"]) == sorted([FAILED, "draft"])
+    held = [f for f in record.read_findings(root, spec.name, "R-2") if f.get("cause") == "check_fail:draft"]
+    # CFF-B1: a finding for each failed id, each holding that id alone
+    assert sorted(i for f in held for i in f["failed"]) == sorted([FAILED, "draft"])
+    assert all(len(f["failed"]) == 1 for f in held)
