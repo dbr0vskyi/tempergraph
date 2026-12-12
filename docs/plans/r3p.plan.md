@@ -51,21 +51,54 @@ specs: [plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md, plug
 Goal: both gates ask for every verification command with the five notes left out, the outcome gate starts no process for a command the code gate passed on a tree that differs in no more than those notes, its evidence names each command, a changed list of commands pauses the run, and the starts and seconds are recorded as facts of the outcome check.
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 1.1 | test | R1 | `plugins/temperspec-tgraph/tests/test_verification_commands.py` | VCG-AC1 | Tests of the note list: for a task id it holds exactly the five notes (triage, hand-off, plan, code report, review) in the folder of the triage note and falls back to `docs/tasks`; it holds no generated file, spec, test or source path; no path outside the five matches it; changing a plan, note or setting of the run changes nothing in it |  |
+| 1.2 | test | R7 | `plugins/temperspec-tgraph/tests/test_verification_commands.py` | VCG-AC5 | Tests of the tally in `.tempergraph/verification/tally.json`: one row for each started process with its seconds, a base-commit start counted, an answer from an earlier run counted none, and the check facts `verification-starts` and `verification-seconds` state the sums |  |
+| 1.3 | test | R2, R3, R9 | `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` | VCG-AC2, VCG-AC3 | Fixture runs with a declared slow script that counts its starts: 0 starts at the outcome gate when only the run's notes changed after the code gate, 1 start when a source, test or spec file changed; the evidence names each command `reused`, `run` or `not run` and the record holds the paths left out; a repository that declares no regeneration and a quick-lane run start the same commands as before, a command the code gate passed excepted (RGN-AC8) |  |
+| 1.4 | test | R6 | `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` | VCG-AC4, OGT-AC24 | A fixture run whose plan shortens its command list after the code gate fails `ts-verify` with one finding that names each added or removed command, the outcome check pauses with kind `escalation` and goes to no step; a thread whose code gate recorded no list compares nothing |  |
+| 1.5 | test | R7 | `plugins/temperspec-tgraph/tests/test_side_by_side_runs.py` | SBS-AC12 | Extend the test of the 20 facts (line 466): the outcome result's facts hold `verification-starts` and `verification-seconds` beside every existing-gap id, whole and within 20 keys of 200 characters; the existing assertions about the ids and the 12 findings stay as they are |  |
+| 1.6 | code | R1, R7 | `plugins/temperspec-tgraph/workflow/temperspec/verification.py` | | New module: `notes(task, folder)` returns the five note paths named by the task id in the folder of the triage note, a constant of the package read from no file; `digest` of a whole command text and of a list; `record_start` and `totals` of the tally file; the `verified-digest` and `verified-<n>` facts of a passed list (at most 19 commands, each a digest and the command clipped to 170 characters) and the comparison of two lists as sets of whole command texts naming each command added or removed |  |
+| 1.7 | code | R2, R3, R6, R7, R9 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | `_run_commands` asks `ctx.run(cmd, reuse=True, leave_out=notes)` in both gates, records each started process in the tally, and the evidence and record state `reused`, `run` or `not run` with the paths left out; `code_check` puts the `verified-*` facts of the list it passed; `outcome_check` fails `ts-verify` with an environmental finding per differing command (so it pauses with kind `escalation`), puts `verification-starts` and `verification-seconds` first in its facts and `_gap_facts` keeps at most 18 keys |  |
+
 ### Phase 2: The regenerations before the code gate
 
 Goal: a due regeneration runs and commits between the code step's session and its gate, the regeneration unit judges that pass after the gate with its place and routing unchanged, and the first attempt of the code gate passes on the tree the last gate sees.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 2.1 | test | R4, R5 | `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` | RGN-AC1, RGN-AC21 | Fixture runs on the arm `single` and the arm `phases`: a change that makes a declared regeneration due passes the code gate's commands on the first attempt, the regeneration commit comes before the code gate's first command, once on the phases arm, and the last gate reuses the commands; the units still enter in the order code, regeneration, code_join, independent_review; the commit subject names the regeneration |  |
+| 2.2 | test | R4, R5 | `plugins/temperspec-tgraph/tests/test_regeneration_run.py` | RGF-AC6, RGF-AC7, RGF-AC8 | Add tests: a pass already judged, or none, makes the unit's call run the regenerations again at a retry; a failed or refused pass puts the workspace back, the code gate runs on the tree as left and fails nothing for it, and the unit sends the run back once or pauses as RGF-B1, RGF-B7 and RGF-B8 state; the existing tests of this file stay as they are (no existing assertion pins the moment of the pass) |  |
+| 2.3 | code | R4, R5 | `plugins/temperspec-tgraph/workflow/temperspec/regeneration.py` | | Add `regenerate_before_gate`, the pass run after the code step's commit: it runs the due commands as `regenerate` does, commits through a view of the context whose `unit` is `regeneration`, and writes the report marked as not yet judged; `regenerate` marks a pass not yet judged as judged and starts no command, and runs the pass itself when the report is judged or absent; a failed or refused pass restores the workspace as today |  |
+| 2.4 | code | R4, R5, R9 | `plugins/temperspec-tgraph/workflow/temperspec/__init__.py` | | Add `regenerate_before_gate` as an `after` script of the code step, placed after the step's own `_commit()`; the unit `regeneration` keeps its name, place, gate, `back_targets` and budget, and its comment (line 310) says the pass runs before the code gate and the unit judges it |  |
 
 ### Phase 3: The description line, the prompt, the README and the change note
 
 Goal: the pull request description states the starts and seconds, and the code prompt, the package README and the 0.9.0 change notes say what the package now does.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 3.1 | test | R8 | `plugins/temperspec-tgraph/tests/test_temperspec.py` | PRD-AC11 | Add a test beside the one of the existing gaps (line 950): with the facts `verification-starts` and `verification-seconds` in the last outcome result the description has one line starting `Verification commands:` with both figures, and with no such facts it has none |  |
+| 3.2 | code | R8 | `plugins/temperspec-tgraph/workflow/temperspec/summary.py` | | `build` adds one line `Verification commands: <n> starts, <s> seconds.` after the report's Verification lines, read from the outcome facts, and none when the last outcome result holds no such facts |  |
+| 3.3 | docs | R4 | `plugins/temperspec-tgraph/prompts/code.md` | | Line 17: the regeneration commands run after the code step's session and before its gate, and the unit judges that pass |  |
+| 3.4 | docs | R4 | `plugins/temperspec-tgraph/README.md` | | Regeneration row (line 25): the commands run after the code step's session, before its gate, and the unit judges the pass |  |
+| 3.5 | docs | R2, R4, R6, R7 | `plugins/temperspec-tgraph/changes/0.9.0.json` | | Add one entry with a human `line` of at most 25 words and a `group` for the reuse at the last gate, the regenerations before the code gate, the list comparison and the starts and seconds |  |
+
 ## 3. Verification
 
 - `cd plugins/temperspec-tgraph && python -m pytest tests/test_temperspec.py tests/test_regeneration.py tests/test_regeneration_records.py tests/test_outcome_pause.py tests/test_outcome_pause_run.py tests/test_code_base.py tests/test_package_neutrality.py`
 - `cd plugins/temperspec-tgraph && python -m pytest tests/test_verification_commands.py tests/test_verification_commands_run.py tests/test_regeneration_run.py tests/test_independent_review.py tests/test_code_mode.py tests/test_quick_lane_runs.py tests/test_gate_criteria.py tests/test_side_by_side_runs.py tests/test_package_facts.py`
 - `cd plugins/temperspec-tgraph && ruff check .`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` | `cd plugins/temperspec-tgraph && python -m pytest tests/test_verification_commands.py tests/test_verification_commands_run.py tests/test_regeneration_run.py tests/test_independent_review.py tests/test_code_mode.py tests/test_quick_lane_runs.py tests/test_gate_criteria.py tests/test_side_by_side_runs.py tests/test_package_facts.py` |
+| AC 2 | `plugins/temperspec-tgraph/tests/test_verification_commands.py` | `cd plugins/temperspec-tgraph && python -m pytest tests/test_verification_commands.py tests/test_verification_commands_run.py tests/test_regeneration_run.py tests/test_independent_review.py tests/test_code_mode.py tests/test_quick_lane_runs.py tests/test_gate_criteria.py tests/test_side_by_side_runs.py tests/test_package_facts.py` |
+| AC 3 | `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` | `cd plugins/temperspec-tgraph && python -m pytest tests/test_verification_commands.py tests/test_verification_commands_run.py tests/test_regeneration_run.py tests/test_independent_review.py tests/test_code_mode.py tests/test_quick_lane_runs.py tests/test_gate_criteria.py tests/test_side_by_side_runs.py tests/test_package_facts.py` |
+| AC 4 | `plugins/temperspec-tgraph/tests/test_verification_commands_run.py` | `cd plugins/temperspec-tgraph && python -m pytest tests/test_verification_commands.py tests/test_verification_commands_run.py tests/test_regeneration_run.py tests/test_independent_review.py tests/test_code_mode.py tests/test_quick_lane_runs.py tests/test_gate_criteria.py tests/test_side_by_side_runs.py tests/test_package_facts.py` |
+| AC 5 | `plugins/temperspec-tgraph/tests/test_verification_commands.py` | `cd plugins/temperspec-tgraph && python -m pytest tests/test_verification_commands.py tests/test_verification_commands_run.py tests/test_regeneration_run.py tests/test_independent_review.py tests/test_code_mode.py tests/test_quick_lane_runs.py tests/test_gate_criteria.py tests/test_side_by_side_runs.py tests/test_package_facts.py` |
 
 ## 4. Docs to update
 
