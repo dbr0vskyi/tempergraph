@@ -17,7 +17,7 @@ from typing import Any
 
 from tempergraph.api import CheckFinding, checks
 
-from . import regeneration, removal, review, routing, summary, traceability
+from . import regeneration, removal, review, routing, summary, traceability, verification
 from . import specfmt as fmt
 
 SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
@@ -2523,7 +2523,8 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     verdict = "fail"
     if ctx.git.base:
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
-        there = "none" if base.exit_code is None else str(base.exit_code)
+        _tally(ctx, cmd, base)
+        there ="none" if base.exit_code is None else str(base.exit_code)
         if base.not_started:
             why = "not compared: the command could not start at the base commit"
         elif base.timed_out or not base.finished:
@@ -2543,18 +2544,35 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     return _find("fail", criterion, place, f"{message}: {tail}", FIX_COMMAND)
 
 
+def _left_out(ctx: Any) -> list[str]:
+    """VCG-B1: the run's five notes, named by the task id in the folder of the triage note; read from nothing else."""
+    task = str((ctx.request or {}).get("task_id") or "task")
+    return verification.notes(task, verification.folder_of(checks.artifact_path(ctx, "triage_note")))
+
+
+def _tally(ctx: Any, cmd: str, run: Any) -> None:
+    """VCG-B5: one row for a process the command started (the run's base commit included); an answer from an earlier
+    run, a command left to the gate and one that did not start count none."""
+    if run.not_started or run.reused or getattr(run, "left_to_gate", False):
+        return
+    verification.record_start(Path(ctx.workdir), cmd, float(run.duration_s or 0.0), at_base=bool(run.at_base))
+
+
 def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False
                   ) -> tuple[list[CheckFinding], list[str]]:
     """The findings of the plan's verification commands and one evidence line per command: `reused` for a stored
-    result, `run` for a started command, `not run` for one that did not start. With `compare` (the code
-    gate), a command that fails is run once at the run's base commit, and a failure that was there before the change
-    is environmental."""
+    result, `run` for a started command, `not run` for one that did not start. Every command is asked for with the
+    run's five notes left out of the question whether the tree changed (VCG-B1) and each start is added to the tally
+    (VCG-B5). With `compare` (the code gate), a command that fails is run once at the run's base commit, and a
+    failure that was there before the change is environmental."""
     found = _commands(ctx, plan, criterion)
     if found:
         return found, [f"`{cmd}`: not run" for cmd in plan.commands]
     lines: list[str] = []
+    leave_out = _left_out(ctx)
     for cmd in plan.commands:
-        run = ctx.run(cmd, reuse=True)
+        run = ctx.run(cmd, reuse=True, leave_out=leave_out)
+        _tally(ctx, cmd, run)
         if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
             lines.append(f"`{cmd}`: not run")
             found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
@@ -2682,7 +2700,10 @@ def code_check(ctx: Any) -> Any:
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    return _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed
+        res.facts = verification.list_facts(plan.commands)
+    return res
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2902,6 +2923,7 @@ def outcome_check(ctx: Any) -> Any:
     """ts-committed, ts-spec-form, ts-spec-cap, ts-spec-links, ts-spec-fresh, ts-traced, ts-verify, ts-collateral."""
     found = [_committed(ctx, "ts-committed")]
     matrix_lines: list[str] = []
+    command_lines: list[str] = []  # VCG-B3: how each verification command was answered
     found += _spec_form(ctx, "ts-spec-form", "ts-spec-cap")
     specs, _ = _edited_specs(ctx)
     # Only the edited specs: a task note or a plan names ids the task retired on purpose, and is history.
@@ -2914,8 +2936,14 @@ def outcome_check(ctx: Any) -> Any:
     else:
         found += _traced(ctx, specs, _walk(ctx), matrix_lines)
         plan, path = _plan(ctx)
-        found += _verify(ctx, plan, "ts-verify", compare=True) if plan is not None else [
-            _find("fail", "ts-verify", path, "the plan cannot be read")]
+        if plan is None:
+            found.append(_find("fail", "ts-verify", path, "the plan cannot be read"))
+        elif differing := _list_findings(ctx, plan, "ts-verify"):
+            found += differing  # a fact no step can change: the run pauses and no command starts for the refused list
+        else:
+            verified, got_lines = _run_commands(ctx, plan, "ts-verify", compare=True)
+            found += verified
+            command_lines += got_lines
     found += _collateral(ctx, specs)
     push = "The run's branch is pushed." if ctx.git.pushed else "The run's branch is not pushed."
     action = [f"To clear ts-spec-fresh: {FIX_FRESH}."] if any(
@@ -2924,14 +2952,29 @@ def outcome_check(ctx: Any) -> Any:
     gaps = [f.message.split()[0] for f in found if f.criterion == "ts-traced" and f.status == "maybe"]
     found = [f for f in found if not (f.criterion == "ts-traced" and f.status == "maybe")] + [
         f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
-    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True, matrix=matrix_lines)
-    res.facts = _gap_facts(gaps)
+    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True, matrix=matrix_lines,
+                  commands=command_lines)
+    # the starts and the seconds first (VCG-B5), then the gaps: the engine keeps 20 facts of 200 characters
+    res.facts = {**verification.tally_facts(Path(ctx.workdir)), **_gap_facts(gaps)}
     return res
+
+
+def _list_findings(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
+    """VCG-B4, OGT-B13: one environmental finding for each command that is in the plan's list and not in the list the
+    code gate last passed, or the other way round, saying `added` or `removed`; none when the code gate recorded no
+    list."""
+    passed = (ctx.facts or {}).get("code")
+    if not isinstance(passed, dict):
+        return []
+    return [_Environmental(status="fail", criterion=criterion, place=cmd[:80],
+                           message=f"the list of verification commands is not the one the code gate passed: "
+                                   f"`{cmd}` {kind}")
+            for cmd, kind in verification.compare(passed, plan.commands)]
 
 
 def _gap_facts(ids: list[str]) -> dict[str, str]:
     """The existing gaps as facts `existing-gaps-1`, `existing-gaps-2`, ...: whole sorted ids, each key within 190
-    characters, at most 20 keys (the engine keeps 20 facts of 200 characters)."""
+    characters, at most 18 keys (the engine keeps 20 facts of 200 characters; the starts and the seconds take two)."""
     out: dict[str, str] = {}
     line = ""
     for cid in sorted(set(ids)):
@@ -2940,7 +2983,7 @@ def _gap_facts(ids: list[str]) -> dict[str, str]:
         line = f"{line} {cid}".strip()
     if line:
         out[f"existing-gaps-{len(out) + 1}"] = line
-    return dict(list(out.items())[:20])
+    return dict(list(out.items())[:18])
 
 
 # ---------------------------------------------------------------------------------------------
