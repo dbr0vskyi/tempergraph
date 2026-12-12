@@ -454,6 +454,29 @@
       "line": "A command may leave named paths out of its stored-result key, and the stop document and `status --detail` show a reused command as reused.",
       "group": "Checks",
       "note": "A call of `run` with `reuse=True` may name `leave_out`, workspace paths (a folder stands for every file under it); a stored run is returned when every file outside them is as it was, and the paths are part of the key and of the row's `left_out`. The key of a run at the base holds argv, program, Python path and the base commit, with no unit and no visit, so another unit's check of the same thread is answered from it without a checkout. The `check` record gains `commands` (state, prefix, folder, `at_base` and `left_out` where named, no argument text), `command_count` and `command_digest`, written only when the check asked for a command; the stop document counts the commands by state in `attempt.check.commands` and one text line, and `status --detail` gives the attempt's `check` the three keys. Proof: CRR-AC1 to CRR-AC4, STD-AC20, RDD-AC15, CHK-AC9."
+    },
+    {
+      "id": "E0.12.0-23",
+      "audience": "operator",
+      "kind": "fixed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A stop on a map's list now names the unit, the value and the problem, and a pause of a unit that published no list no longer offers `proceed`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the stop and detail documents gain fields and a pause of a unit with no published list drops `proceed` from its decisions; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "MAP-AC16",
+        "MAP-AC17",
+        "STD-AC21",
+        "RDD-AC16",
+        "HUM-AC20"
+      ],
+      "line": "A stop on a map's list names the unit, value and problem; a pause of a unit with no published list no longer offers `proceed`.",
+      "group": "Run state",
+      "note": "A run that stops because the list a map reads is missing or malformed now says which unit published it, what value it held and what is wrong, in the stop and detail documents. At an escalation, budget or approval pause of a unit whose published list a map reads, when the unit has published none, `proceed` is absent from `payload.decisions`, because going on would stop the map. The run skill's pauses reference and the running guide say so. Proof: MAP-AC16, MAP-AC17, STD-AC21, RDD-AC16, HUM-AC20."
     }
   ],
   "release": {

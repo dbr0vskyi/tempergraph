@@ -16,6 +16,7 @@ The stop document says why a thread is not running and what continues it: its st
 - `improvement-data.spec.md`: the lost-runner window (IMD-B23)
 - `judge-and-verdict.spec.md`: the statement a judgement that set the gap flag keeps (JDG-B27)
 - `local-observability-store.spec.md`: the output a check's commands leave in the run folder (LOS-B8); the logs verb (LOS-B14)
+- `map-unit.spec.md`: what the stop of a map names (MAP-B19)
 - `run-control.spec.md`: a drain stop (RCT-B1)
 - `run-detail-document.spec.md`: the records placed on an attempt (RDD-B10); text and clipping (RDD-B15); a contest's winner (RDD-B20); the pause block (RDD-B23)
 - `run-events.spec.md`: the `run_exit` record (EVT-B15)
@@ -232,6 +233,14 @@ WHEN the check that STD-B14 or STD-B23 gives has a record that lists its command
 - GIVEN a gate that has no attempt (STD-B23) whose check asked for one command, answered from an earlier run WHEN built THEN `attempt.check.commands` holds `count` 1 and `reused` 1
 - GIVEN a check whose record lists no commands WHEN built THEN `attempt.check` has no `commands` and the text has no such line
 
+### STD-B29 The list a map could not use
+
+WHEN the stop document names the exit reason `map` (STD-B6) THE engine SHALL give in `map_list` the unit that publishes the map's list as `publisher`, the name of the value the map reads as `value` and the problem as `problem`, as [MAP-B19](map-unit.spec.md) names them.
+
+- GIVEN a thread stopped at a map whose list unit `a` published no value `v` WHEN built THEN `map_list` holds `publisher` `a`, `value` `v` and `problem` `missing`, and the text form says the same
+- GIVEN a thread stopped at a map whose list unit `a` published `v` as a file that holds no JSON array WHEN built THEN `map_list` holds `a`, `v` and `unusable`
+- GIVEN a thread stopped by a spent retry budget WHEN built THEN the document has no `map_list` key
+
 ## Acceptance criteria
 
 - STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version` and which holds each key STD-B1 names; for a fixture running thread it prints one line that says so and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
@@ -251,3 +260,4 @@ WHEN the check that STD-B14 or STD-B23 gives has a record that lists its command
 - STD-AC18 (STD-B26): `why` on a thread whose checkpoint file holds no database prints one line that says the thread is unreadable and names the error, with exit 0 and no traceback; with `--json` it prints a document of `schema_version`, `thread_id`, `workflow`, `state` `unreadable` and `error` only; `status` on the same thread marks its row `unreadable` with the same error name; and no file of the state root changes
 - STD-AC19 (STD-B27, STD-B14): A thread a real run paused inside a sub-workflow's child whose check ran a command gives an `attempt.check.output` command that, run, prints that check's output; the same run with a unit of the parent that bears the child unit's name and also ran a check gives a null `output` and the text `output: not recorded`
 - STD-AC20 (STD-B28): A thread a real run paused at a gate whose check ran one command and answered another from an earlier run gives `attempt.check.commands` with `count` 2, `run` 1 and `reused` 1 and a text line that gives 2 and `1 reused`; a fixture record of a check that lists no commands gives no `commands` key and no such line, and a fixture gate with no attempt whose check record lists a reused command gives `reused` 1
+- STD-AC21 (STD-B29): The document of a thread a real run stopped because its map's list unit published no value, and of one stopped because that unit published a file that holds no JSON array, gives in both forms `map_list` with the unit, the value and the problem `missing` in the first and `unusable` in the second, and the document of a thread stopped by a spent retry budget has no `map_list`

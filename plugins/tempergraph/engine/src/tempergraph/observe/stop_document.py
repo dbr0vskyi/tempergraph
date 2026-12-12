@@ -21,7 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
-from tempergraph.observe.detail import _Fold, _sessions_of, _snapshot, _unit_cost
+from tempergraph.observe.detail import _Fold, _sessions_of, _snapshot, _unit_cost, map_list
 from tempergraph.run.events import NARRATED, narrate, records
 from tempergraph.security.scrub import clip
 from tempergraph.store.layout import run_dir
@@ -452,7 +452,10 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
         left_out["units"] = more_units
     events, events_command = _events(recs, tid) if readable else (None, None)
     counters = cost.get("counters")
-    return {**base,
+    listed = {"map_list": map_list(spec, unit, recs)} if ended.get("reason") == "map" else {}  # STD-B29
+    if listed.get("map_list") is None:
+        listed = {}
+    return {**base, **listed,
             "workflow_version": row.get("workflow_version"),
             "registered_version": row.get("registered_version"),
             "exit_code": code if isinstance(code, int) else None,
@@ -555,6 +558,9 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
     stop = f"stopped at: {model['unit']}" + (f" item {model['item']}" if model.get("item") else "") \
         if model.get("unit") else "stopped at: no unit"
     out.append(stop)
+    if model.get("map_list"):
+        ml = model["map_list"]
+        out.append(f"map list: {ml['publisher']}, {ml['value']}, {_shown(ml.get('problem'))}")
     if model.get("runner_lost"):
         out.append("runner lost: yes" + (f"; hand over with: {model['hand_over']}" if model.get("hand_over") else ""))
     pause = model.get("pause")

@@ -14,6 +14,7 @@ One versioned JSON document that describes a single thread in full: the declared
 - `loop-summary-and-review-retries.spec.md`: the loop's summary (SIL-B22)
 - `run-events.spec.md`: units, sessions, checks and judgements (EVT-B12); ladders, risk, budgets, pauses and scripts (EVT-B13); councils, contests, workspaces, grants, rulings, stops and exits (EVT-B15); live progress file (EVT-B19); reset instant on the `pause` record (EVT-B27)
 - `security.spec.md`: the publish boundary is a file boundary (SEC-B9)
+- `stop-document.spec.md`: the key `map_list` and its members (STD-B29)
 - `subworkflow-unit.spec.md`: a child pause (SWF-B2)
 - `supervision-cost.spec.md`: supervision cost
 - `supervision-metrics.spec.md`: supervision metrics
@@ -151,6 +152,14 @@ WHEN the detail is built for an attempt whose `check` record lists its commands 
 - GIVEN an attempt whose check asked for two commands, the second answered from an earlier run WHEN the detail is built THEN its `check` holds `commands` with two entries whose states are `run` and `reused`, `command_count` 2 and the record's `command_digest`
 - GIVEN an attempt whose check record lists no commands WHEN the detail is built THEN its `check` holds none of the three keys
 
+### RDD-B26 The list a map could not use
+
+WHEN the detail is built for a thread whose newest `run_exit` record has the reason `map` ([EVT-B15](run-events.spec.md)) THE engine SHALL give `run` the key `map_list` holding `publisher`, `value` and `problem` as [STD-B29](stop-document.spec.md) gives them.
+
+- GIVEN a thread stopped at a map whose list unit `a` published no value `v` WHEN the detail is built THEN `run.map_list` holds `publisher` `a`, `value` `v` and `problem` `missing`
+- GIVEN a thread stopped at a map whose list unit `a` published `v` as a file that holds no JSON array WHEN the detail is built THEN `run.map_list` holds `a`, `v` and `unusable`
+- GIVEN a thread stopped by a spent retry budget WHEN the detail is built THEN `run` has no `map_list` key
+
 ### RDD-B14 Health
 
 WHEN `health` is built THE engine SHALL set `alive` from the lock probe ([DUR](durability-and-resume.spec.md)), `silent_s` since the segment's newest run-log record or activity line, `suspect_stall` when alive and the open session's `last_event_age_s` is at least 80 % of its idle limit, `orphaned` when not alive with state `running` in the checkpoint's last view and no `run_exit` for the segment, `waiting_for_person_s` since the open `pause` record, `burn_usd_per_h` as the segment's estimated cost over its wall time, and `cap_eta_min` until the run cost cap at that burn (null without a cap).
@@ -196,3 +205,4 @@ WHEN the detail of a live run is built 100 times THE engine SHALL leave the stat
 - RDD-AC13 (RDD-B23): The detail of a fixture thread paused at any gate escalation that holds blockers, by any check FAIL marked environmental, at an approval, at an input pause, at one item of a concurrent map, inside a sub-workflow's child run and before a unit by an operator's breakpoint holds a `pause` that is not null with `unit`, `kind`, `reason` and `decisions` set, and the detail of a fixture thread whose checkpoint holds no pending payload gives them from the pause the checkpoint's state records for the unit, or when it records none from the thread's latest `pause` record
 - RDD-AC14 (RDD-B24): The detail of a fixture thread paused with two failing findings, the first with a criterion, a place, a problem and a fix and the second with a criterion and a problem only, holds in `pause.lines` two numbered lines, the first with all four parts and the second with its two; that of a thread paused on a judgement the guard discarded holds one line with the values of its `guard`; that of a thread paused for a refused read holds one line with the entry's name, class and `path_class`; and that of a thread paused at an approval holds `lines` empty
 - RDD-AC15 (RDD-B25): The detail of a thread a real run ran with a check that ran one command and answered another from an earlier run holds in the attempt's `check` two `commands` entries with the states `run` and `reused`, `command_count` 2 and the digest of the log record, and that of a fixture attempt whose check record lists no commands holds none of the three keys
+- RDD-AC16 (RDD-B26): The detail of a thread a real run stopped because its map's list unit published no value, and of one stopped because that unit published a file that holds no JSON array, holds `run.map_list` with the unit, the value and the problem `missing` in the first and `unusable` in the second, and the detail of a thread stopped by a spent retry budget holds no `run.map_list`

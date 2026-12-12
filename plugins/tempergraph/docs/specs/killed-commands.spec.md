@@ -144,7 +144,7 @@ WHEN `retry` is answered at a pause with reason `command_killed` and the unit's 
 
 ### KIL-B16 The other answers of the pause
 
-WHEN a gate pauses with reason `command_killed` THE gate SHALL offer `proceed`, `retry`, `back:<unit>` for each of its back targets and `stop`, with `proceed`, `back:<unit>` and `stop` acting as [HUM-B12](gate-and-human.spec.md) says.
+WHEN a gate pauses with reason `command_killed` THE gate SHALL offer `proceed` (unless HUM-B27 omits it), `retry`, `back:<unit>` for each of its back targets and `stop`, with `proceed`, `back:<unit>` and `stop` acting as HUM-B12 says.
 
 - GIVEN a gate whose back target is `a` WHEN it pauses with reason `command_killed` THEN `decisions` lists `proceed`, `retry`, `back:a` and `stop`
 - GIVEN that pause WHEN `back:a` is answered THEN the run goes back to `a` as at any escalation

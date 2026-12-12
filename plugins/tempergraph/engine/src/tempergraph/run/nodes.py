@@ -636,7 +636,7 @@ class EngineNodes:
                     "attempt": attempt, "visit": visit, "item": iid, "ok": False, "text": "", "issues": [],
                           "tools": [], "session_id": None, "error_kind": "item_model", "infra_spent": False,
                           "check": None, "escalate": "workflow_fault", "timed_out": False,
-                          "entry_head": entry_head}
+                          "entry_head": entry_head, "map_fault": None}  # a fault belongs to one visit (MAP-B18)
                 return {"attempts": {unit: record}, "maps": maps}
             alias = chosen
         slot_spec = self._slot_spec(unit, iid) if u.contest is not None else None  # CTS-B6: this slot's own overrides
@@ -803,7 +803,7 @@ class EngineNodes:
             "changed": before != after, "escalate": escalate, "cut_off": res.partial, "check": None,
             "duration_s": res.duration_s, "tool_wall_share": res.tool_wall_share,
             "slow_host": res.timed_out and res.tool_wall_share >= 0.6, "missing_fields": rendered.missing_fields,
-            **({"entry_head": entry_head} if u.map is not None else {}),
+            **({"entry_head": entry_head, "map_fault": None} if u.map is not None else {}),  # a fault belongs to one visit
         }
         if limited:
             record.update(usage_limit_resets_at=res.usage_limit_resets_at, usage_limit_stage="step", reuse=inputs)
@@ -1089,7 +1089,7 @@ class EngineNodes:
         run = {"path": {"units": path_units + [unit]}} if unit not in path_units else {}
         base = {"attempt": int(prev.get("attempt", 0)) + 1, "visit": visit, "ok": True, "text": "", "issues": [],
                 "tools": [], "session_id": None, "escalate": None, "infra_spent": False, "check": None,
-                "item": None, "timed_out": False}
+                "item": None, "timed_out": False, "map_fault": None}
         if m.get("visit") != visit:
             try:
                 items = mapping.read_items(self.ctx.spec, unit, state, workdir)
@@ -1281,7 +1281,8 @@ class EngineNodes:
             "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
             "session_id": None, "error_kind": f"script_failed:{name}", "infra_spent": False, "check": None,
             "escalate": "environmental" if env else None, "timed_out": False, "script_spent": spent,
-            **({"entry_head": entry_head} if entry_head else {})}
+            **({"entry_head": entry_head} if entry_head else {}),
+            **({"map_fault": None} if self.ctx.spec.units[unit].map is not None else {})}  # one visit's fault (MAP-B18)
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
 
@@ -1300,7 +1301,8 @@ class EngineNodes:
             "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
             "session_id": None, "error_kind": "answers_undelivered", "infra_spent": False, "check": None,
             "escalate": "answers_undelivered", "timed_out": False, "answers_problem": problem, "answers_unit": owner,
-            **({"entry_head": entry_head} if entry_head else {})}
+            **({"entry_head": entry_head} if entry_head else {}),
+            **({"map_fault": None} if self.ctx.spec.units[unit].map is not None else {})}  # one visit's fault (MAP-B18)
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "run": run}
 

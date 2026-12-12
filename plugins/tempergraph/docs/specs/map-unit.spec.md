@@ -7,11 +7,18 @@ A map runs one step once per item of a list that an earlier unit produced, gates
 ## Depends on
 
 - `budgets-and-failures.spec.md`: budgets, failures and timeouts
+- `durability-and-resume.spec.md`: a stopped thread re-opens with `back:` and `rewind:` (DUR-B9)
 - `flow-extensions.spec.md`: what is refused (FLX-B11)
 - `gate-and-human.spec.md`: several pending gates (HUM-B3)
 - `judge-and-verdict.spec.md`: check first (JDG-B1)
 - `step-values-and-template-keys.spec.md`: where values are read (VAL-B7); template keys (VAL-B8)
 - `workspace-and-concurrency.spec.md`: shapes of parallel work (WSP-B11)
+
+## Does not own
+
+- The decisions a pause offers at the unit that publishes a map's list: `gate-and-human.spec.md`
+- How the stop document shows the stop of a map: `stop-document.spec.md`
+- How the detail document shows the stop of a map: `run-detail-document.spec.md`
 
 ## Behaviours
 
@@ -34,6 +41,30 @@ WHEN a visit reaches a map THE engine SHALL read the list once per visit, so a s
 WHEN a list is longer than `max_items` THE engine SHALL stop the run naming the map and the count, starting no item.
 
 - GIVEN `max_items: 20` and a list of 25 WHEN the map fans out THEN the run stops with exit 4 naming the map and the count
+
+### MAP-B19 A stop on the list names what could not be used
+
+WHEN the run stops with reason `map` THE engine SHALL name in the stop the unit that publishes the map's list, the name of the value the map reads from that unit and the problem, `missing` when the unit published no such value and `unusable` when it published one.
+
+- GIVEN a map that reads the value `v` of the unit `a`, and `a` published no `v` WHEN the visit reads the list THEN the run stops with exit 4 and reason `map`, naming `a`, `v` and `missing`
+- GIVEN the same map and `a` published `v` as a file that holds no JSON array WHEN the visit reads the list THEN the run stops with exit 4 and reason `map`, naming `a`, `v` and `unusable`
+- GIVEN the same map, `max_items: 20` and a list of 25 WHEN the visit reads the list THEN the stop names `a`, `v` and `unusable`
+
+### MAP-B20 A list that cannot be used is recorded with its cause
+
+WHEN a map's list cannot be used THE engine SHALL record in the visit's `map_items` event the cause as `error`: `map_list_missing` when the unit published no such value, `map_list_unreadable` when what it published is no file or no array of items, `map_extract_raised` when the extractor raises, and `map_empty`, `map_too_many`, `map_item_id` or `map_duplicate_id` when the list is empty under `on_empty: stop`, longer than `max_items`, holds an id that is no slug or repeats one.
+
+- GIVEN a unit `a` that published no `v` WHEN the map reads its list THEN the `map_items` event holds `error` `map_list_missing`
+- GIVEN `v` published as a file that holds no JSON array WHEN the map reads its list THEN `error` is `map_list_unreadable`
+- GIVEN `max_items: 20` and a list of 25 WHEN the map reads its list THEN `error` is `map_too_many` and the event holds the count 25
+
+### MAP-B18 A reading of the list stands alone
+
+WHEN a map reads a list it can use THE engine SHALL run each item through its step, check and judge as it does on a first reading, even when an earlier reading of that map's list in the same thread could not use the list.
+
+- GIVEN a sequential map whose gate lists `a`, the unit that publishes its list, as a back target, and a thread stopped ([DUR-B9](durability-and-resume.spec.md)) because `a` published no list WHEN it is resumed with `back:a` and `a` publishes a list THEN the first item runs its step, and a check and a judgement are recorded for it
+- GIVEN the same thread WHEN it is resumed with `rewind:a` and `a` publishes a list THEN the first item runs its step, and a check and a judgement are recorded for it
+- GIVEN the same thread WHEN it is resumed with `back:a` and `a` publishes no list THEN the run stops with reason `map` naming `a`
 
 ### MAP-B2 No phase heading
 
@@ -123,3 +154,5 @@ WHEN the gate of an item of a sequential map sends the run back to one of its ba
 - MAP-AC9 (MAP-B13): When the gate check run on the joined result of a concurrent map whose step declares `write` fails, the run pauses at the map listing the failing finding, spends no retry, the run branch still holds the merge commits, and no item or model session starts
 - MAP-AC10 (MAP-B6): In a concurrent map where p2 alone is paused and every other item has passed, a resume that names `phase.p2`, or names no item, with `proceed` ends the run as finished after the join, a `retry` runs p2 alone again first, and no other item starts a session
 - MAP-AC15 (MAP-B17, MAP-B3): In an offline run of a sequential map of three items whose gate lists the back target `a` with a loop budget of 1, a judge that places the defect of the second item in the output of `a` sends the run back to `a` with the finding as the reason of its visit, no retry of that item is spent, and when `a` has run the list is read again and the three items run as a new visit; a second such finding pauses the run at the item with kind `budget` and `back:a` among its decisions, and a person's `back:a` there runs the three items as a new visit
+- MAP-AC16 (MAP-B18): In an offline run of a sequential map whose gate lists its list's unit as a back target and whose list unit publishes no list, the thread stops with exit 4 and reason `map`; resumed with `back:` that unit, and in a second thread with `rewind:` that unit, once that unit publishes a list the first item runs its step and a `check` record and a `judgement` record name that item; a list unit that publishes no list in the later visit stops the run with reason `map`
+- MAP-AC17 (MAP-B19, MAP-B20): In an offline run whose map's list unit published no value and in one whose list unit published a file that holds no JSON array, each run stops with exit 4 and reason `map`, the `map_items` record of the visit carries `error` `map_list_missing` in the first run and `map_list_unreadable` in the second, and the stop, read through `why` and `status --detail`, names the list unit, the value and the problem `missing` in the first run and `unusable` in the second
