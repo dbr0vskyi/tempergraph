@@ -534,6 +534,31 @@
       "line": "A loop report shows each blocking criterion's declared text and its tracked path and line, and one line per pair of judgements showing what differed.",
       "group": "Improvement loop",
       "note": "A report to the repository the run worked in shows each criterion's declared text and the path and line of its finding when the path is a tracked file; a report to another repository shows `withheld`, the line and a path digest. Under `## Evidence` one line for each pair of consecutive judgements states the finding same or different by digest, the judged artifact, the criteria whose status changed, the files the judge was given, the marks and the confidence; a record that lacks a part reads `not recorded`. A digest is shown only for a text of 40 characters or more. Proof: LRRP-AC1 to LRRP-AC3, LFF-AC14 to LFF-AC18, SEC-AC11."
+    },
+    {
+      "id": "E0.12.0-26",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A loop report states the settings that differ from the default, the workspace mode, a killed command's facts, input sizes and the cause's rate by workflow version.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new blocks in the text of the loop's new issues and comments; a record written before them reads `not recorded` and still files, and no setting, verb or declaration of a workflow changes"
+      },
+      "proof": [
+        "LRC-AC1",
+        "LRC-AC2",
+        "LRC-AC3",
+        "LRC-AC4",
+        "LRC-AC5",
+        "LRC-AC6",
+        "LRC-AC7"
+      ],
+      "line": "A loop report states the settings that differ from default, workspace mode, killed-command facts, input sizes, over-size counts and the cause's rate by workflow version.",
+      "group": "Improvement loop",
+      "note": "A loop report's `## Environment` holds the settings that differ from their default and the workspace mode, `## Run` the facts of a killed command, and `## Evidence` the characters of each input, the values over their declared size and the rate rows of the cause by workflow version (counts alone under `rate.min_runs`). `not recorded` stands where a record is missing, and a \"seen again\" comment holds the same blocks. Proof: LRC-AC1 to LRC-AC7."
     }
   ],
   "release": {
