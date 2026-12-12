@@ -94,6 +94,7 @@ class Thread:
     humans: list[dict[str, Any]] = field(default_factory=list)
     exit: dict[str, Any] | None = None
     outcome: dict[str, Any] | None = None  # the latest `outcome` record (OUT-B18, OUT-B19)
+    repairs: list[dict[str, Any]] = field(default_factory=list)  # the `repair` records (NRM-B14)
     folder: Path | None = None
 
 
@@ -187,6 +188,8 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
             t.routes.append(r)
         elif kind == "human":
             t.humans.append(r)
+        elif kind == "repair":
+            t.repairs.append(r)
         elif kind == "outcome":
             t.outcome = r
         elif kind == "run_exit":
@@ -325,6 +328,27 @@ def gap_flags(ts: list[Thread]) -> dict[str, Any]:
     return {"period": _flag_figure([j for t in ts for j in t.judgements]), "threads": threads_}
 
 
+def _repair_figure(recs: Iterable[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for r in recs:
+        name = r.get("session_kind")  # the log keeps a record field named `kind` as `session_kind`
+        if not isinstance(name, str):
+            continue
+        fig = out.setdefault(name, {"repaired": 0, "refused": 0})
+        if r.get("outcome") == "repaired":
+            fig["repaired"] += int(r.get("count") or 0)
+        elif r.get("outcome") == "refused":
+            fig["refused"] += 1
+    return dict(sorted(out.items()))
+
+
+def repair_figures(ts: list[Thread]) -> dict[str, Any]:
+    """Per declared kind, the lines repaired and the refusals, for the period and for each thread with a `repair`
+    record (NRM-B14)."""
+    return {"period": _repair_figure(r for t in ts for r in t.repairs),
+            "threads": {t.thread_id: _repair_figure(t.repairs) for t in ts if t.repairs}}
+
+
 def arms(ts: list[Thread]) -> list[dict[str, Any]]:
     """Counts per route and switch arm, and per gate verdict (OBS-B15 per arm)."""
     route: dict[tuple[str, str, str], int] = defaultdict(int)
@@ -440,5 +464,7 @@ def report(root: Path, since: datetime | None = None, by: str = "unit") -> dict[
         "time_profile": profile, "loops": loops, "ladder": ladder(ts),
         "gap_flag": gap_flags(ts),
     }
+    if any(t.repairs for t in ts):
+        doc["repairs"] = repair_figures(ts)
     doc["by"] = by
     return doc

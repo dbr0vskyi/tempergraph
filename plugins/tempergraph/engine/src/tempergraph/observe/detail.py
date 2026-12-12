@@ -132,6 +132,17 @@ class _Fold:
         self.segment_exit: dict[str, Any] | None = None
         self.last_unit: str | None = None
         self.plan_digest: str | None = None
+        self.repairs: dict[str, dict[str, int]] = {}  # NRM-B13: kind name -> repaired lines and refusals
+
+    def _on_repair(self, r: Mapping[str, Any], unit: str | None) -> None:
+        name = r.get("session_kind")  # the log keeps a record field named `kind` as `session_kind`
+        if not isinstance(name, str):
+            return
+        fig = self.repairs.setdefault(name, {"repaired": 0, "refused": 0})
+        if r.get("outcome") == "repaired":
+            fig["repaired"] += int(r.get("count") or 0)
+        elif r.get("outcome") == "refused":
+            fig["refused"] += 1
 
     def _unit(self, name: str) -> dict[str, Any]:
         return self.units.setdefault(name, {"visits": []})
@@ -627,6 +638,8 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         "events_tail": tail(recs),
         "truncated": truncated,
     }
+    if fold.repairs:  # NRM-B13: absent for a thread with no `repair` record
+        doc["repairs"] = fold.repairs
     if (fold.segment_exit or {}).get("reason") == "map":  # RDD-B26
         stopped = ((values.get("run") or {}).get("stopped") or {}).get("unit") or fold.last_unit
         listed = map_list(spec, str(stopped) if stopped else None, recs)

@@ -366,6 +366,13 @@ def report_text(doc: dict[str, Any]) -> str:
 
         out.append(f"gap flag: {_fig(flags['period'])}")
         out += [f"  {tid}: {_fig(f)}" for tid, f in flags["threads"].items()]
+    repairs = doc.get("repairs")
+    if repairs:
+        def _kinds(figs: dict[str, dict[str, int]]) -> str:
+            return ", ".join(f"{k} repaired {v['repaired']} refused {v['refused']}" for k, v in figs.items())
+
+        out.append(f"repairs: {_kinds(repairs['period'])}")
+        out += [f"  {tid}: {_kinds(f)}" for tid, f in repairs["threads"].items()]
     out += [f"  {t['class']}: {t['thread_id']} {t['unit']} attempt {t['attempt']}" for t in doc["timeouts"]]
     out += [f"  loop: {lp['thread_id']} {lp['session_key']} {lp['tool']} ×{lp['repeats']}" for lp in doc["loops"]]
     return "\n".join(out) + "\n"
