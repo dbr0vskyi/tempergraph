@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U10",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Claims checked and correct: judge-and-verdict.spec.md:139 (JDG-B18) \"on the executor, model, effort and views of the attempt's first judge session ... then grade every criterion of the gate\"; :175 (JDG-B23) \"a criterion's number when it has no id\"; judging.py:130-136 `judged()` drops person/none; nodes.py:2227 `g = judged(g)`. My grep for not_selected|selected_criteria in plugins/temperg…",
+      "fix": "Open the files that matched 'selection' (or narrow the search) and trace a resume to the judge node in run/nodes.py near lines 1654, 1836 and 1947, then restate the Not answered.",
+      "status": "PARTIAL",
+      "place": "gap_finding[U10]: the search and resume clauses (point 3)",
+      "marks": {
+        "unread": true
+      },
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U2",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Cited claims are in their files: contracts.py:1018-1024 (RouteView fields), gate.py:57-67 (route_view), nodes.py:1282 (facts update), step-values-and-template-keys.spec.md:40 ('record `value_missing: <key>`... never default'), contracts.py:59 (ArtifactKind). But complexity-routing.spec.md:76 (CXR-B9) states which facts a data-declared rule may read and how each is named: 'MeasureContext …",
+      "fix": "Read plugins/tempergraph/docs/specs/complexity-routing.spec.md CXR-B9 (line 76) and CXR-B10 (line 82) and state what they say about facts and artifact-derived measures as data; revise the 'Not answered' accordingly.",
+      "status": "PARTIAL",
+      "place": "gap_finding[U2]: sentences 'Artifact property ... open for the owner' and 'Complexity-routing.spec.md and CMP-B10 text only partly read'",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

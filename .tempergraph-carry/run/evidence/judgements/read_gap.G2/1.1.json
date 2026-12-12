@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G2",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Core claims check out: judge-and-verdict.spec.md:95 'never a criterion verified by `person` or `none`' (verifier-only filter); :101 JDG-B13 has no not-selected case; run/judging.py:130-136 judged() filters on verified_by; :215-216 and :300-302 walk every criterion with positional numbering, and a missing finding is UNMET. Wrong claim: nodes.py:2445 criteria_digest(g.criteria) is said to …",
+      "fix": "Say the digest at run/nodes.py:2445 covers the judged (verifier-filtered) gate after line 2227, and count JDG-B13 among the N/A mentions.",
+      "status": "PARTIAL",
+      "place": "gap_finding sentence on nodes.py:2445 and the N/A search statement",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
