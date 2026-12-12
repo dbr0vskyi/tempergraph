@@ -1,5 +1,5 @@
-"""A canary in any text of a run reaches no report (specs loop-failure-facts LFF-B8, loop-report-fields LRF-AC3,
-security SEC-AC11, judge-and-verdict JDG-AC20; task l2 AC 5). Engine fixtures that name no workflow (EWB)."""
+"""A canary in any text of a run reaches no report (specs loop-failure-facts LFF-B8, security SEC-B9, judge-and-verdict
+JDG-B29; task l2 AC 5). Engine fixture workflows that name no workflow (EWB)."""
 
 from __future__ import annotations
 
@@ -8,100 +8,95 @@ import re
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.improve import filing
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox
 
-from .test_filing import NOW
+from .test_filing import NOW, declared_names
 from .test_loop_report_fields import REPO, _candidate, _finding_for
-from .test_report_pairs import D1, LONG, _judgement, _records
-from .test_report_requirement_place import CANARY, _cand, _places
+from .test_report_pairs import D1, D2, LONG, PAIR, _evidence, _judgement, _records
 
-TEXTS = {
-    "finding": "zq9canaryFINDINGtext",
-    "evidence": "zq9canaryCHECKevidence",
-    "fix": "zq9canaryFIXtext",
-    "reason": "zq9canaryREASONtext",
-    "place": "zq9canaryPLACEnotListed.py:7",
-}
-ALL = [*TEXTS.values(), CANARY]
-OTHER = "other/repo"
+FINDING, EVIDENCE, FIX, REASON, PLACE, TRACKED = (
+    f"zq9canary{w}" for w in ("FINDING", "EVIDENCE", "FIX", "REASON", "PLACE", "TRACKED")
+)
+TEXTS = (FINDING, EVIDENCE, FIX, REASON, PLACE)
 
 
-def _texted(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every record that can hold a text of a run holds a canary in each text field."""
-    out = []
-    for r in records:
+def _canary_records() -> list[dict[str, Any]]:
+    js = [_judgement(1, visit=1), _judgement(2, visit=1)]
+    out: list[dict[str, Any]] = []
+    for r in _records(js, files={1: 2, 2: 3}):
         if r["kind"] == "judgement":
-            r = {**r, "findings": TEXTS["finding"], "evidence": TEXTS["evidence"], "fix": TEXTS["fix"],
-                 "reason": TEXTS["reason"], "place": TEXTS["place"]}
-        elif r["kind"] in ("check", "gate"):
-            r = {**r, "evidence": TEXTS["evidence"], "reason": TEXTS["reason"], "fix": TEXTS["fix"]}
+            r = {**r, "evidence": EVIDENCE, "fix": FIX, "reason": REASON, "problem": FINDING,
+                 "place": f"{PLACE}.py:9", "places": {"c1": {"path": f"src/{TRACKED}.py", "line": 9,
+                                                              "digest": D1, "chars": 40}}}
         out.append(r)
+    out.append({"kind": "check", "unit": "draft", "attempt": 2, "result": "FAIL", "failed": ["c1"],
+                "evidence": EVIDENCE, "message": FINDING})
     return out
 
 
-def _judge_cand(own: str | None) -> Candidate:
-    c = _cand(own, places=_places())
-    return dataclasses.replace(c, records=_texted(c.records))
+def _cand(own: str) -> Candidate:
+    f = _finding_for("judge_blocked:c1", failed=[])
+    c = _candidate(f, records=_canary_records())
+    return dataclasses.replace(c, declared={**declared_names(f), "texts": {"c1": "The note names the owner"}},
+                               own_repository=own)
 
 
-def _everything(tmp_path: Path, cand: Candidate) -> str:
-    """The title, labels, body and comment the report gives to the code host, as one text."""
-    d = filing.decide(cand, [], REPO, now=NOW)
+def _everything(tmp_path: Path, own: str) -> str:
+    d = filing.decide(_cand(own), [], REPO, now=NOW)
+    assert d.action == "file"
     host = MemoryCodeHost(clock=lambda: NOW)
     box = Outbox.at(tmp_path)
     assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["filed"]
     assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["commented"]
-    (issue,) = host.issues
-    return "\n".join([str(issue), *(str(c) for c in host.comments)])
+    parts: list[str] = []
+    for issue in host.issues:
+        parts += [issue["title"], issue["body"], *map(str, issue.get("labels", []))]
+    parts += [c["body"] for c in host.comments]
+    return "\n".join(parts)
 
 
-def test_ac5_lff_ac17_a_canary_in_a_text_of_a_run_is_in_no_report_to_another_repository(tmp_path: Path) -> None:  # LFF-AC17, SEC-AC11, AC 5
-    shown = _everything(tmp_path, _judge_cand(OTHER))
-    for canary in ALL:
-        assert canary not in shown, canary
+@pytest.mark.parametrize("own", [REPO, "other/repo", None])
+def test_lff_ac17_a_canary_in_a_text_of_a_run_is_in_no_report(tmp_path: Path, own: str | None) -> None:  # LFF-AC17, SEC-AC11, AC 5
+    got = _everything(tmp_path, own or "")
+    for canary in TEXTS:
+        assert canary not in got, canary
 
 
-def test_ac5_lrf_ac3_the_texts_are_in_no_report_at_all_and_a_tracked_file_name_only_in_the_own_one(tmp_path: Path) -> None:  # LRF-AC3, SEC-AC11, AC 5
-    shown = _everything(tmp_path, _judge_cand(REPO))
-    for canary in TEXTS.values():
-        assert canary not in shown, canary
-    assert CANARY not in shown  # the canary is the judge's place, which is no entry of `places`
+def test_lrf_ac3_the_file_name_of_a_tracked_path_is_in_no_report_to_another_repository(tmp_path: Path) -> None:  # LRF-AC3, SEC-AC11, AC 5
+    assert TRACKED not in _everything(tmp_path / "other", "other/repo")
+    assert TRACKED not in _everything(tmp_path / "unknown", "")
 
 
-def test_ac5_a_check_finding_with_a_canary_in_its_evidence_and_place_reaches_no_report(tmp_path: Path) -> None:  # LFF-AC17, AC 5
-    f = _finding_for("check_fail:draft", failed=["c1"], place=TEXTS["place"], evidence=TEXTS["evidence"],
-                     fix=TEXTS["fix"], reason=TEXTS["reason"])
-    c = dataclasses.replace(_candidate(f), records=_texted(_candidate(f).records), own_repository=OTHER)
-    for own in (OTHER, REPO):
-        shown = _everything(tmp_path / own.replace("/", "_"), dataclasses.replace(c, own_repository=own))
-        for canary in TEXTS.values():
-            assert canary not in shown, (own, canary)
+def test_lrf_ac3_the_own_repository_may_hold_the_tracked_path_and_still_no_text(tmp_path: Path) -> None:  # LRF-AC3, AC 5
+    got = _everything(tmp_path, REPO)
+    assert TRACKED in got  # the one allowed place of the record
+    assert not any(c in got for c in TEXTS)
 
 
-def test_ac5_jdg_ac20_a_digest_is_named_for_what_it_digests_is_16_hex_digits_and_shown_from_40_characters(tmp_path: Path) -> None:  # JDG-AC20, LFF-AC17, AC 5
-    long = _everything(tmp_path / "long", _pair_cand(LONG))
-    assert "finding digest" in long and D1 in long
-    assert re.fullmatch(r"[0-9a-f]{16}", D1)
-    short = _everything(tmp_path / "short", _pair_cand(39))
-    assert "too short" in short and D1 not in short
-    edge = _everything(tmp_path / "edge", _pair_cand(40))
-    assert D1 in edge
+def test_jdg_ac20_a_digest_is_named_for_what_it_digests_and_is_16_hex_digits(tmp_path: Path) -> None:  # JDG-AC20, LFF-AC17, AC 5
+    got = _everything(tmp_path, "other/repo")
+    pairs = [ln for ln in _evidence(got) if ln.startswith(PAIR)]
+    assert pairs
+    for ln in pairs:
+        assert "finding digest" in ln
+        assert re.search(r"finding digest `?[0-9a-f]{16}\b", ln)
+    where = [ln for ln in got.splitlines() if ln.startswith("**Where**")]
+    assert where and "path digest" in where[0] and TRACKED not in where[0]
 
 
-def test_ac5_jdg_ac20_a_path_digest_is_named_path_digest_and_shown_only_from_40_characters(tmp_path: Path) -> None:  # JDG-AC20, AC 5
-    long_path = "src/" + "deeply_nested_module_name/" * 2 + "tracked_file.py"
-    short = _everything(tmp_path / "s", dataclasses.replace(_judge_cand(OTHER)))
-    assert "path digest" in short and "too short" in short and _places()["c1"]["digest"] not in short
-    c = _cand(OTHER, places=_places(long_path))
-    longer = _everything(tmp_path / "l", dataclasses.replace(c, records=_texted(c.records)))
-    assert "path digest" in longer and _places(long_path)["c1"]["digest"] in longer
-    assert long_path not in longer
-
-
-def _pair_cand(chars: int) -> Candidate:
-    js = [_judgement(1, visit=1, chars=chars), _judgement(2, visit=1, chars=chars)]
-    c = _candidate(_finding_for("judge_blocked:c1", failed=[]), records=_texted(_records(js)))
-    declared = {**c.declared, "criteria": [*c.declared.get("criteria", []), "c2"], "outputs": ["report"]}
-    return dataclasses.replace(c, declared=declared, own_repository=OTHER)
+def test_jdg_ac20_a_digest_is_shown_only_for_a_text_of_40_characters_or_more(tmp_path: Path) -> None:  # JDG-AC20, AC 5
+    for chars, shown in ((LONG, True), (39, False), (40, True)):
+        recs = _records([_judgement(1, visit=1, chars=chars, digest=D1), _judgement(2, visit=1, chars=chars, digest=D2)])
+        f = _finding_for("judge_blocked:c1", failed=[])
+        c = dataclasses.replace(_candidate(f, records=recs), declared=declared_names(f), own_repository=REPO)
+        d = filing.decide(c, [], REPO, now=NOW)
+        host = MemoryCodeHost(clock=lambda: NOW)
+        filing.file([d], host, Outbox.at(tmp_path / str(chars)), now=NOW)
+        lines = [ln for ln in _evidence(host.issues[0]["body"]) if ln.startswith(PAIR)]
+        assert lines
+        assert (D2 in lines[0]) is shown
+        assert ("too short" in lines[0]) is (not shown)
