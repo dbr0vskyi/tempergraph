@@ -18,13 +18,31 @@ def _declared() -> dict[str, object]:
 def test_lrc_ac1_the_ticket_holds_the_setting_keys_defaults_and_choices() -> None:
     declared = _declared()
     keys = set(issue_context.declared_settings(declared)["keys"])
-    assert {"tone", "depth", "title_text", "timeout_s", "worktree.root", "effort"} <= keys
+    # the concrete keys of the resolved rows: `run.<name>`, `<unit>.<name>`, `judge:<unit>.<name>`, `settings.<name>`
+    assert {"settings.tone", "settings.depth", "settings.title_text", "draft.timeout_s", "run.worktree.root",
+            "draft.effort", "judge:draft.timeout_s", "review.retry_budget"} <= keys
+    assert not keys & {"tone", "depth", "timeout_s", "effort"}  # no bare name is a key of a row
     defaults = issue_context.declared_settings(declared)["defaults"]
-    assert defaults["depth"] == 3 and defaults["tone"] == "plain" and defaults["timeout_s"] == 600
-    assert defaults["worktree.read_worktreeinclude"] is True
-    assert "title_text" not in defaults  # a text setting's value is never carried
+    assert defaults["settings.depth"] == 3 and defaults["settings.tone"] == "plain" and defaults["draft.timeout_s"] == 600
+    assert defaults["run.worktree.read_worktreeinclude"] is True
+    assert defaults["run.workspace"] == "auto" and defaults["draft.retry_budget"] == 2
+    assert "settings.title_text" not in defaults and "draft.model" not in defaults  # a text, a model: never carried
     choices = issue_context.declared_settings(declared)["choices"]
-    assert choices["tone"] == ["plain", "terse"]
+    assert choices["settings.tone"] == ["plain", "terse"]
+    assert choices["draft.effort"] == ["low", "medium", "high", "xhigh", "max"] and "settings.depth" not in choices
+
+
+def test_lrc_ac1_a_default_is_the_value_the_workflow_declares_else_the_catalogs() -> None:
+    from tempergraph.api import Gate, Judge, Step, Workflow
+
+    from .fixtures.workflows import crit, named
+
+    unit = Step(prompt="Do {request}", tools=["read"], gate=Gate(judge=Judge(stance="Verify."), criteria=[crit("c1")],
+                                                              retry_budget=4))
+    spec = named(Workflow(order=["a"], units={"a": unit}, issue_repository="acme/x"))
+    defaults = issue_context.declared_settings(child.declared_names(spec))["defaults"]
+    assert defaults["a.retry_budget"] == 4  # the workflow's, not the catalog's 2
+    assert defaults["a.loop_budget"] == 1  # the catalog's
 
 
 def test_lrc_ac1_the_ticket_holds_the_command_prefixes_its_units_declare_and_no_id_is_one() -> None:
@@ -38,8 +56,9 @@ def test_lrc_ac1_the_ticket_holds_the_command_prefixes_its_units_declare_and_no_
 def test_lrc_ac1_a_setting_key_is_an_id_the_ticket_declares() -> None:
     declared = _declared()
     names = issue_context.declared_set(declared)
-    assert report_fields.admit("id", "tone", names) == "tone"
-    assert report_fields.admit("id", "worktree.root", names) == "worktree.root"
+    for key in ("settings.tone", "run.worktree.root", "draft.retry_budget", "judge:draft.model", "review.timeout_s"):
+        assert report_fields.admit("id", key, names) == key
+    assert report_fields.admit("id", "tone", names) is None  # a bare name is no key of a row
     assert report_fields.admit("id", "zq9canary", names) is None
 
 

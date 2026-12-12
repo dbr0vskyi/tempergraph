@@ -468,7 +468,7 @@ def _differing_settings(seg: Sequence[Mapping[str, Any]], declared: Any, names: 
         elif isinstance(value, int | float) and report_fields.admit("number", value) is not None:
             entry.update(kind="number", value=value)
         elif isinstance(value, str):
-            words = frozenset(known["choices"].get(str(key), ())) | frozenset(report_sets.SETTING_CHOICES.get(str(key), ()))
+            words = frozenset(known["choices"].get(str(key), ()))  # the ticket's list of this concrete key
             if report_fields.admit("enum", value, allowed=words) is not None:
                 entry.update(kind="word", value=value, allowed=words)
         if all(e["key"] != key for e in found):

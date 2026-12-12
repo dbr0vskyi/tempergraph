@@ -8,21 +8,47 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import filing
+from tempergraph import settings
+from tempergraph.api import Setting
+from tempergraph.contracts import RunOptions, WorkflowSpec
+from tempergraph.improve import child, filing
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox
 
+from .fixtures.workflows import two_step
 from .test_filing import NOW, declared_names
 from .test_loop_report_fields import REPO, _candidate, _finding_for
 
 NR = "not recorded"
-DECLARED = {"settings": ["depth", "tone", "title_text", "limit_a", "worktree.root", "keep"],
-            "setting_defaults": {"depth": 3, "tone": "plain", "limit_a": 2, "keep": True},
-            "setting_choices": {"tone": ["plain", "terse"]}}
+
+
+def _spec(extra: dict[str, Setting] | None = None) -> WorkflowSpec:
+    """A workflow that declares settings, and a retry budget of 4 for its unit `draft` (its catalog default is 2)."""
+    spec = two_step(settings={"tone": Setting(kind="choice", default="plain", choices=["plain", "terse"]),
+                              "depth": Setting(kind="int", default=3), "keep": Setting(kind="bool", default=True),
+                              "limit_a": Setting(kind="int", default=2),
+                              "title_text": Setting(kind="text", default="x"), **(extra or {})})
+    units = dict(spec.units)
+    draft = units["draft"]
+    units["draft"] = dataclasses.replace(draft, gate=dataclasses.replace(draft.gate, retry_budget=4))
+    return dataclasses.replace(spec, units=units)
+
+
+SPEC = _spec()
+# what the loop child's ticket holds, as `child.declared_names` writes it (the keys are those of the resolved rows)
+DECLARED = {k: v for k, v in child.declared_names(SPEC).items()
+            if k in ("settings", "setting_defaults", "setting_choices", "prefixes")}
+
+
+def _rows(flags: dict[str, Any], spec: WorkflowSpec = SPEC, layer: str = "flag") -> list[dict[str, Any]]:
+    """The rows of the `settings_resolved` record, as the engine's own resolution writes them (`settings.resolve`)."""
+    cells = {k: {"value": v, "ref": f"--set {k}"} for k, v in flags.items()}
+    return settings.rows_json(settings.resolve(spec, RunOptions(settings={layer: cells})))
 
 
 def _row(key: str, value: Any, layer: str = "flag") -> dict[str, Any]:
-    return {"key": key, "value": value, "layer": layer, "ref": None, "shadowed": []}
+    (got,) = [r for r in _rows({key: value}, layer=layer) if r["key"] == key]
+    return got
 
 
 def _records(rows: list[dict[str, Any]] | None, mode: str | None = None, extra: list[dict[str, Any]] | None = None
@@ -64,25 +90,41 @@ def _line(body: str, label: str) -> str:
 
 
 def test_lrc_ac1_a_differing_setting_is_listed_with_its_value_where_the_type_admits_one(tmp_path: Path) -> None:  # LRC-AC1, AC 1
-    rows = [_row("depth", 5), _row("keep", False, "profile"), _row("tone", "terse", "project:overrides"),
-            _row("title_text", "zq9canaryTEXT", "user:overrides"), _row("limit_a", 2),  # equal to its default
-            _row("worktree.root", ["zq9canaryLIST"], "flag"), _row("depth", 3, "engine")]
+    # the rows are those the engine writes: concrete keys (`run.<name>`, `<unit>.<name>`, `judge:<unit>.<name>`,
+    # `settings.<name>`), each from the layer of its flag, profile or settings file
+    rows = [*_rows({"settings.depth": 5, "review.retry_budget": 5, "judge:draft.timeout_s": 90, "run.workspace": "worktree",
+                    "draft.effort": "high",
+                    "settings.limit_a": 2,  # equal to its default
+                    "draft.retry_budget": 4,  # equal to what the workflow declares, not to the catalog's 2
+                    "draft.commands.add": ["zq9canaryLIST"]}),
+            _row("settings.keep", False, "profile"), _row("settings.tone", "terse", "project:overrides"),
+            _row("settings.title_text", "zq9canaryTEXT", "user:overrides")]
     for body in _both(tmp_path, _cand(_records(rows, "worktree"))):
         line = _line(body, "Settings that differ from the default")
-        assert "`depth` 5" in line and "`keep` false" in line and "`tone` `terse`" in line
-        assert "`title_text`" in line and "`worktree.root`" in line
+        assert "`settings.depth` 5" in line and "`settings.keep` false" in line and "`settings.tone` `terse`" in line
+        assert "`review.retry_budget` 5" in line and "`judge:draft.timeout_s` 90" in line
+        assert "`run.workspace` `worktree`" in line and "`draft.effort` `high`" in line
+        assert "`settings.title_text`" in line and "`draft.commands.add`" in line
         assert "zq9canary" not in body
-        assert "limit_a" not in line  # the declared value: not listed
-        assert "title_text` `" not in line and "worktree.root` `" not in line  # a text and a list: the key alone
+        assert "limit_a" not in line and "draft.retry_budget" not in line  # the declared value: not listed
+        assert "title_text` `" not in line and "commands.add` `" not in line  # a text and a list: the key alone
+
+
+def test_lrc_ac1_the_key_of_every_row_the_engine_resolves_is_one_the_ticket_declares() -> None:  # LRC-AC1
+    flags = {"settings.depth": 5, "review.retry_budget": 5, "judge:draft.timeout_s": 90, "run.workspace": "worktree"}
+    keys = {r["key"] for r in _rows(flags)}
+    assert keys and {"settings.depth", "run.workspace", "draft.retry_budget"} <= keys
+    assert keys <= set(DECLARED["settings"])  # the producer and the reader name the same keys
 
 
 def test_lrc_ac1_at_most_20_keys_are_listed_and_the_count_left_out_is_written(tmp_path: Path) -> None:  # LRC-AC1
-    keys = [f"k{n:02d}" for n in range(25)]
-    rows = [_row(k, n + 1) for n, k in enumerate(keys)]
-    declared = {"settings": keys, "setting_defaults": {k: 0 for k in keys}}
+    names = [f"k{n:02d}" for n in range(25)]
+    spec = _spec({k: Setting(kind="int", default=0) for k in names})
+    declared = {k: v for k, v in child.declared_names(spec).items() if k in ("settings", "setting_defaults")}
+    rows = _rows({f"settings.{k}": n + 1 for n, k in enumerate(names)}, spec)
     for body in _both(tmp_path, _cand(_records(rows), declared)):
         line = _line(body, "Settings that differ from the default")
-        assert sum(f"`{k}`" in line for k in keys) == 20
+        assert sum(f"`settings.{k}`" in line for k in names) == 20
         assert _line(body, "Settings left out") == "- Settings left out: `5`"
 
 
@@ -101,7 +143,7 @@ def test_lrc_ac6_a_thread_with_neither_record_reads_not_recorded_and_still_files
 
 
 def test_lrc_ac6_a_record_with_no_differing_setting_reads_none(tmp_path: Path) -> None:  # LRC-AC6
-    rows = [_row("depth", 3), _row("tone", "plain", "profile"), _row("depth", 9, "engine")]
+    rows = [_row("settings.depth", 3), _row("settings.tone", "plain", "profile"), _row("draft.retry_budget", 4)]
     for body in _both(tmp_path, _cand(_records(rows, "in_place"))):
         assert _line(body, "Settings that differ from the default") == "- Settings that differ from the default: none"
 
@@ -113,5 +155,5 @@ def test_lrc_ac6_a_mode_the_closed_list_refuses_reads_not_recorded_and_the_repor
 
 
 def test_lrc_ac1_a_ticket_of_an_earlier_engine_declares_no_key_and_every_key_is_left_out(tmp_path: Path) -> None:  # LRC-AC1
-    for body in _both(tmp_path, _cand(_records([_row("depth", 5)]), {})):
-        assert "`depth`" not in _line(body, "Settings that differ from the default")
+    for body in _both(tmp_path, _cand(_records([_row("settings.depth", 5)]), {})):
+        assert "`settings.depth`" not in _line(body, "Settings that differ from the default")

@@ -22,7 +22,8 @@ KILLED: dict[str, Any] = {"prefix": "make test", "cwd": "/tmp/zq9canaryCWD", "at
 
 
 def _everything(tmp_path: Path) -> str:
-    rows = [_row("title_text", SETTING_TEXT, "user:overrides"), _row("depth", 5)]
+    rows = [_row("settings.title_text", SETTING_TEXT, "user:overrides"), _row("settings.depth", 5)]
+    assert SETTING_TEXT not in str(rows)  # the resolution itself keeps no text of a text setting in its rows
     pause = {"kind": "pause", "unit": "draft", "pause_kind": "escalation", "reason": "command_killed",
              "command_killed": [KILLED]}
     cand = _cand(_records(rows, "worktree", [pause]), {**DECLARED, "prefixes": ["make test"]})
@@ -79,5 +80,5 @@ def test_lrc_ac7_the_size_and_rate_rows_hold_no_thread_name(tmp_path: Path) -> N
 def test_lrc_ac7_a_canary_in_a_text_setting_and_in_a_commands_arguments_is_in_no_report(tmp_path: Path) -> None:  # LRC-AC7, AC 5
     got = _everything(tmp_path)
     assert "zq9canary" not in got
-    assert "`title_text`" in got  # the key of the setting stands alone
+    assert "`settings.title_text`" in got  # the key of the setting stands alone
     assert "prefix `make test`" in got  # the declared prefix is shown

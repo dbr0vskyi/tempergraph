@@ -283,27 +283,33 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
 
 
 def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], dict[str, list[str]]]:
-    """LRC-B1: the keys of the catalog and of the settings the workflow declares, each default that is a number, a
-    boolean or a word of a closed list (a text setting's default is never carried), and each declared choice."""
+    """LRC-B1: the concrete keys a run's `settings_resolved` rows use (`run.<name>`, `<unit>.<name>`,
+    `judge:<unit>.<name>`, `settings.<name>`; `settings.targets`), the value each takes when no operator layer sets it
+    (what the workflow declares, else the catalog's; RST-B22) where that is a number, a boolean or a word of a closed
+    list (a text, a list or a path is never carried), and the closed list of each key that takes one."""
     from tempergraph import settings as st
+    from tempergraph.contracts import RunOptions
     from tempergraph.improve import report_sets
 
-    keys = list(dict.fromkeys([*st.CATALOG, *spec.settings]))
+    try:
+        base: Any = st.resolve(spec, RunOptions()).values  # no operator layer: the declared value of every key
+    except Exception:  # best effort (SIL-B1): the ticket then holds the keys and no default
+        base = {}
+    keys: list[str] = []
     defaults: dict[str, Any] = {}
-    choices: dict[str, list[str]] = {k: list(v) for k, v in report_sets.SETTING_CHOICES.items()}
-    for k, entry in st.CATALOG.items():
-        d = entry.default
-        if isinstance(d, bool | int | float) or (isinstance(d, str) and k in report_sets.SETTING_CHOICES):
-            defaults[k] = d
-    for k, decl in spec.settings.items():
-        d = decl.default
-        if decl.kind == "choice":
-            choices[k] = [str(c) for c in decl.choices or ()]
-        if isinstance(d, bool | int | float) or (decl.kind == "choice" and isinstance(d, str)):
-            defaults[k] = d
-        else:
-            defaults.pop(k, None)
-    return keys, defaults, choices
+    choices: dict[str, list[str]] = {}
+    for target, name, _ in st.targets(spec):
+        keys.append(target)
+        words: list[str] = list(report_sets.SETTING_CHOICES.get(name, ()))
+        if not name and target.removeprefix("settings.") in spec.settings:
+            decl = spec.settings[target.removeprefix("settings.")]
+            words = [str(c) for c in decl.choices or ()] if decl.kind == "choice" else []
+        if words:
+            choices[target] = words
+        d = base.get(target)
+        if isinstance(d, bool | int | float) or (isinstance(d, str) and d in words):
+            defaults[target] = d
+    return list(dict.fromkeys(keys)), defaults, choices
 
 
 def started_for(root: Path, workflow: str, task_id: str, thread: str, trigger: str, home: Path | None = None) -> bool:

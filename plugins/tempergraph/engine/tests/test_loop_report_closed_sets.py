@@ -10,14 +10,19 @@ import pytest
 
 from tempergraph.constants import EXECUTOR_NAMES
 from tempergraph.contracts import EFFORTS, ErrorKind, InfraCause, Verdict
-from tempergraph.improve import causes, filing, issue_context, pause_facts, report_fields, report_sets
+from tempergraph.improve import causes, child, filing, issue_context, pause_facts, report_fields, report_sets
 from tempergraph.improve.filing import Decision
 
+from .fixtures.workflows import two_step
 from .test_loop_report_fields import FACTS, _candidate, _records, friction_finding
 
 C = "zq9canary"  # one word of the safe alphabet that no closed list holds and no declaration names
 TYPED = ("enum", "model name", "tool name")
 Case = dict[str, Any]
+
+
+TICKET_SETTINGS = {k: v for k, v in child.declared_names(two_step()).items()
+                   if k in ("settings", "setting_defaults", "setting_choices", "prefixes")}  # as the loop child's ticket
 
 
 def _fields(kind: str) -> list[tuple[str, str]]:
@@ -81,8 +86,9 @@ CASES: dict[str, Case] = {
     "model_of_an_agent_run": {"rec": [_at(kind="agent_run", model=C)], "fields": ["run log.model", "summary.model"]},
     "model_of_an_attempt": {"rec": [_at(kind="attempt_start", model=C)], "fields": ["environment.models"]},
     # the conditions of LRC-B1 to LRC-B5: a canary in the position of a closed word of a setting, the mode, a prefix
-    "setting_word": {"rec": [{"kind": "settings_resolved", "rows": [{"key": "run.executor", "value": C}]}],
-                     "fields": ["environment.setting_word"]},
+    # a real key of the ticket (`run.workspace`, a word of its closed list) whose value is the canary
+    "setting_word": {"rec": [{"kind": "settings_resolved", "rows": [{"key": "run.workspace", "value": C, "layer": "flag"}]}],
+                     "declared": TICKET_SETTINGS, "fields": ["environment.setting_word"]},
     "workspace_mode": {"rec": [{"kind": "workspace", "mode": C}], "fields": ["environment.workspace_mode"]},
     "command_prefix": {"rec": [_at(kind="pause", pause_kind="escalation", reason="command_killed",
                                    command_killed=[{"prefix": C, "limit_s": 5, "elapsed_s": 5.0}])],
@@ -103,6 +109,8 @@ def _texts(case: Case, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     records = [*_records()[:-1], *case.get("rec", []), _records()[-1]]
     cand = dataclasses.replace(_candidate(f, records=records, facts={**FACTS, **case.get("facts", {})}),
                                **case.get("cand", {}))
+    if "declared" in case:  # what the run's ticket declares besides the finding's own names
+        cand = dataclasses.replace(cand, declared={**cand.declared, **case["declared"]})
     d = Decision(action="file", reason="fault", candidate=cand, repo=filing.ENGINE_REPOSITORY, counts=case.get("counts", {}))
     return [filing.title(f), *filing._labels(f, cand.declared), filing.body(d), filing.comment_body([d])]
 
