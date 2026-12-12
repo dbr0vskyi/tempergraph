@@ -27,6 +27,8 @@ A report of the loop is made of fields: the parts of an issue's title, its label
 - What the loop refuses in a value, a credential shape included, and the report it withholds for it: `loop-report-gate.spec.md`
 - What a trial's result comment holds: `improvement-proposals.spec.md`
 - Which decisions a person can give at a pause: `contracts.spec.md`
+- How a workflow declares a criterion and its text: `contracts.spec.md`
+- What the type `path` admits, the text of a criterion and the place of a blocker that a report shows, and when it shows them: `loop-report-requirement-and-place.spec.md`
 
 ## Behaviours
 
@@ -40,7 +42,7 @@ WHEN the loop builds the title, the labels and the body of an issue, or the text
 
 ### LRF-B2 The types are a closed list
 
-WHEN the list of report fields gives a field its type THE loop SHALL give it one of `id`, `enum`, `number`, `flag`, `time`, `version`, `digest`, `model name`, `tool name`, `engine text` and `package text`, and no other.
+WHEN the list of report fields gives a field its type THE loop SHALL give it one of `id`, `enum`, `number`, `flag`, `time`, `version`, `digest`, `path`, `model name`, `tool name`, `engine text` and `package text`, and no other.
 
 - GIVEN the unit a finding names, the engine version of a run and the cost of a run WHEN the list gives them their types THEN these are `id`, `version` and `number`
 - GIVEN the first line of an issue and a label that a workflow's package declares WHEN the list gives them their types THEN these are `engine text` and `package text`
@@ -48,10 +50,10 @@ WHEN the list of report fields gives a field its type THE loop SHALL give it one
 
 ### LRF-B3 An id names what the workflow declares or the engine assigns
 
-WHEN the loop builds a report that shows a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
+WHEN the loop builds a report that shows a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, an output of a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
 
-- GIVEN a criterion that a gate declares and a check record that names it as failed WHEN the report is built THEN the criterion's id is written
-- GIVEN an item, a failed id, a blocker or another word of letters and digits that only a record, a request, a step output or a judge's answer holds, and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field of the report, and a finding that holds it as a failed id keeps it ([FFD-B20](friction-filing-decisions.spec.md))
+- GIVEN a criterion that a gate declares and a check record that names it as failed, and an output that a unit declares WHEN the report is built THEN the criterion's id is written, and the output's name where a judgement names it
+- GIVEN an item, a failed id, a blocker, an output that no unit declares or another word of letters and digits that only a record, a request, a step output or a judge's answer holds, and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field of the report, and a finding that holds it as a failed id keeps it ([FFD-B20](friction-filing-decisions.spec.md))
 - GIVEN a unit that the workflow declares with a name of 64 characters and one with a name of 65 WHEN the report is built THEN the first name is written and the second is left out
 
 ### LRF-B4 An enum is a word of a closed list of the engine
@@ -216,6 +218,7 @@ WHEN a record of a run holds, in a field of type `enum`, a word that the engine 
 - LRF-AC9 (LRF-B4, LRF-B5, LRF-B22): For each `enum`, `model name` and `tool name` field of the list, a fixture whose records hold in that field's position a single word of letters and digits that no closed list holds leaves the word in no report and still files the report, and a word that its closed list holds, or that an executor reported for a model, is written there
 - LRF-AC10 (LRF-B3, LRF-B21): A fixture run whose records hold a canary word as an item, as a failed id and as a blocker that no declaration names, in the name of a session of a map unit that holds the item and as the alias of its thread leaves each canary in no report and the failed id in the findings the run leaves, and a criterion that the workflow declares, the thread's id and the name of a session of a unit that is no map unit are written
 - LRF-AC11 (LRF-B23): A check that reads the engine's own definition of each word it writes for the way a unit is entered and for a decision finds each word in the closed list of its field and fails for a word that the list lacks; a fixture run log in which a unit was entered by a join, by a rerun and by a trip back from a declared unit, and a fixture ledger in which pauses were answered by an `event`, an `answer` and an applied deadline, show each of those words in the report
+- LRF-AC12 (LRF-B3): Against a fake code host, the name of an output that a unit declares, named by a judgement's `defect_in`, is written in a report, and the name of an output that no unit declares is in no report
 
 ## Open questions
 

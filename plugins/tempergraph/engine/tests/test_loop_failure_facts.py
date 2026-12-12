@@ -555,7 +555,9 @@ def test_ac5_every_lff_criterion_is_carried_by_a_test_here() -> None:  # AC 5
 
     spec = Path(__file__).resolve().parents[2] / "docs" / "specs" / "loop-failure-facts.spec.md"
     ids = set(re.findall(r"^- (LFF-AC\d+) ", spec.read_text(encoding="utf-8"), re.M))
-    assert len(ids) == 13
-    mine = Path(__file__).read_text(encoding="utf-8")
+    assert len(ids) == 18
+    # LFF-AC14 to LFF-AC18 (the pair lines of consecutive judgements) are proven in test_report_pairs.py
+    mine = "\n".join(Path(__file__).with_name(n).read_text(encoding="utf-8")
+                     for n in (Path(__file__).name, "test_report_pairs.py"))
     for i in sorted(ids):
         assert i in mine, i

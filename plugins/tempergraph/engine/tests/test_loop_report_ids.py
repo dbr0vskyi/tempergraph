@@ -75,7 +75,9 @@ def test_lrf_ac10_the_item_of_where_and_the_requirement_show_only_what_is_declar
     body = _texts()[-2]
     _, where, req, *_ = _issue_six(body)
     assert f"item {NR}" in where and ITEM not in where
-    assert req.endswith(": `c1`")  # the failed id and the blocker no declaration names are not shown
+    # the failed id and the blocker no declaration names are not shown; the report goes to another repository than the
+    # run's own, so the declared criterion shows no text (LRRP-B4)
+    assert req.endswith(": `c1` (withheld)")
     assert "item=" not in body.split("## Run\n", 1)[1].split("\n## ", 1)[0]  # a pause's item fact is left out
 
 

@@ -507,6 +507,33 @@
       "line": "`run`, `resume` and `rerun` now print why they stopped, and `status --detail` reads back answered pauses, check seconds and preview failures.",
       "group": "Run state",
       "note": "At exit 3, 4 and 5 `run`, `resume` and `rerun` print the stop document after the resume command and before the `next` reads, and give it as `stop` with `--json`; `attention` prints each paused thread's stop document once, as `stop` on each item with `--json`. The `human` record holds `operator_reason`, the `check` record `duration_s` and the `self_check` record `failed`. `status <thread> --detail` gives each unit `answered_pauses` and each attempt `check.duration_s` and `self_checks`."
+    },
+    {
+      "id": "E0.12.0-25",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A loop report names the requirement as its workflow words it, where each blocking finding is, and what differed between consecutive judgements, with no text of the run.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new report field type `path`, new `judgement` record keys `digests` and `places`, and new `declared` keys `texts` and `outputs`; a record or thread written before them reads `not recorded` and still files, and no setting or workflow changes"
+      },
+      "proof": [
+        "LRRP-AC1",
+        "LRRP-AC2",
+        "LRRP-AC3",
+        "LFF-AC14",
+        "LFF-AC15",
+        "LFF-AC16",
+        "LFF-AC17",
+        "LFF-AC18",
+        "SEC-AC11"
+      ],
+      "line": "A loop report shows each blocking criterion's declared text and its tracked path and line, and one line per pair of judgements showing what differed.",
+      "group": "Improvement loop",
+      "note": "A report to the repository the run worked in shows each criterion's declared text and the path and line of its finding when the path is a tracked file; a report to another repository shows `withheld`, the line and a path digest. Under `## Evidence` one line for each pair of consecutive judgements states the finding same or different by digest, the judged artifact, the criteria whose status changed, the files the judge was given, the marks and the confidence; a record that lacks a part reads `not recorded`. A digest is shown only for a text of 40 characters or more. Proof: LRRP-AC1 to LRRP-AC3, LFF-AC14 to LFF-AC18, SEC-AC11."
     }
   ],
   "release": {

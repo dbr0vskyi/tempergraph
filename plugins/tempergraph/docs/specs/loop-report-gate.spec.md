@@ -19,7 +19,7 @@ Before the loop sends a report, keeps it waiting in the outbox or keeps it as a 
 
 ### LRG-B1 A credential shape is refused in every string type
 
-WHEN the loop writes a value of type `id`, `enum`, `model name`, `tool name`, `engine text` or `package text` THE loop SHALL write no part of a value that holds a run of 20 or more letters and digits with a letter and a digit in it, or a word that starts with `sk-`, `ghp_`, `xox`, `AKIA` or `eyJ`, whatever its field, and show `not recorded` where a line of the report names the part ([LRF-B17](loop-report-fields.spec.md)).
+WHEN the loop writes a value of type `id`, `enum`, `path`, `model name`, `tool name`, `engine text` or `package text` THE loop SHALL write no part of a value that holds a run of 20 or more letters and digits with a letter and a digit in it, or a word that starts with `sk-`, `ghp_`, `xox`, `AKIA` or `eyJ`, whatever its field, and show `not recorded` where a line of the report names the part ([LRF-B17](loop-report-fields.spec.md)).
 
 - GIVEN a model name that an executor reported as a word of 19 letters and digits and another of 20 with a digit in it WHEN each is written THEN the first is written and the second is in no report
 - GIVEN a word of 20 letters and no digit that names a tool the executor maps WHEN it is written THEN it is written
@@ -42,6 +42,6 @@ WHEN the loop writes a value of type `digest`, `version`, `time`, `number` or `f
 
 ## Acceptance criteria
 
-- LRG-AC1 (LRG-B1): A fixture value in a field of each of the types `id`, `enum`, `model name`, `tool name`, `engine text` and `package text` that holds a run of 20 letters and digits with a letter and a digit in it, and one that starts with each of `sk-`, `ghp_`, `xox`, `AKIA` and `eyJ`, is in no report, and a run of 19 such characters and a run of 20 letters with no digit are written where their type admits them
+- LRG-AC1 (LRG-B1): A fixture value in a field of each of the types `id`, `enum`, `path`, `model name`, `tool name`, `engine text` and `package text` that holds a run of 20 letters and digits with a letter and a digit in it, and one that starts with each of `sk-`, `ghp_`, `xox`, `AKIA` and `eyJ`, is in no report, and a run of 19 such characters and a run of 20 letters with no digit are written where their type admits them
 - LRG-AC2 (LRG-B2): A fixture writer that puts a credential-shaped value in a field of each type of LRG-B1, one that puts a value of two words in a field of type `enum`, and one that puts a word that no declaration of the workflow and no assignment of the engine names in a field of type `id`, each leave no issue, no comment, no outbox entry and no draft, one `loop_result` record with op `refused_value` that holds the field's name, its section and the fingerprint and no part of the value, and a withheld report with the reason `refused_value`, in a filing and in a dry run, and a report whose every value its type admits is filed
 - LRG-AC3 (LRG-B3): A fixture report that holds a commit hash of 40 hexadecimal digits in a field of type `digest`, a version and a time is filed, and a value of 40 letters and digits with a letter after `f` in that digest field is in no report

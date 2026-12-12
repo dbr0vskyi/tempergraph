@@ -15,6 +15,7 @@ How the engine keeps operator input, model output and secrets away from process 
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `loop-report-fields.spec.md`: the declared fields of a loop report (LRF-B1)
 - `loop-report-gate.spec.md`: the check of the values of a built loop report (LRG-B2)
+- `loop-report-requirement-and-place.spec.md`: the place of a blocking finding in a report to the run's own repository and to another (LRRP-B3, LRRP-B4)
 - `run-events.spec.md`: journal cap (EVT-B7); activity journal (EVT-B17); resource lines (EVT-B18); live progress file (EVT-B19)
 - `schedule-ticks-and-unattended-fires.spec.md`: triggers (TCK-B14); adapters and trigger status (TCK-B15); the tick (TCK-B16)
 - `self-improvement.spec.md`: the loop child (SIL-B17); filing by attribution or by count (SIL-B18)
@@ -63,6 +64,7 @@ WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL
 
 - GIVEN a filed issue WHEN its body is read THEN it holds no request text
 - GIVEN a built loop report that holds a value shaped like a credential WHEN the loop would send it THEN nothing is sent
+- GIVEN a loop report for a blocking finding whose place is the path of a tracked file, filed to the repository the run worked in, and the same report filed to another repository WHEN each is read THEN the first holds the path and the second holds `withheld` and no path ([LRRP-B3, LRRP-B4](loop-report-requirement-and-place.spec.md); records [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`](../adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md) and [`a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding`](../adr/a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding.adr.md))
 
 ### SEC-B10 Session logs are evidence-class
 
@@ -120,7 +122,7 @@ WHEN a check resolves a relative path or a git ref THE engine SHALL resolve the 
 - SEC-AC8 (SEC-B11): A model reading session content has no tools and reads only the fenced, datamarked view
 - SEC-AC9 (SEC-B3, SEC-B4): Committed project configuration grants a judge no tool, and a path outside the workspace or a malformed ref is refused
 - SEC-AC10 (SEC-B6, SEC-B5): A string planted in the request, the feedback and a `--set` value of a fixture `run --detach` and `resume --detach` ([DTR-B1](detached-runs.spec.md)) is on no command line and in no environment variable of the run's process
-- SEC-AC11 (SEC-B9): A fixture loop report whose built text holds a credential-shaped value is neither sent, kept waiting nor drafted ([LRG-B2](loop-report-gate.spec.md))
+- SEC-AC11 (SEC-B9): A fixture loop report whose built text holds a credential-shaped value is neither sent, kept waiting nor drafted ([LRG-B2](loop-report-gate.spec.md)), and a fixture report for a blocking finding whose place is the path of a tracked file holds the path when filed to the repository the run worked in and `withheld` and no path when filed to another repository ([LRRP-AC3](loop-report-requirement-and-place.spec.md))
 
 ## Open questions
 

@@ -24,26 +24,29 @@ CREDENTIALS = ["abc123def456ghi789jk", "sk-live-abcdef", "ghp_abcdef123", "xoxb-
                "eyJhbGciOiJIUzI1"]
 SLOTS = {"id": ("run log", "unit"), "enum": ("run log", "record_kind"), "model name": ("run log", "model"),
          "tool name": ("run log", "tool"), "engine text": ("run log", "text"),
-         "package text": ("labels", "declared_label")}
+         "package text": ("labels", "declared_label"), "path": ("summary", "place_path")}  # LRG-B1 scans `path` too
 NINETEEN, TWENTY = "abcdefghijklmnopqrs", "abcdefghijklmnopqrst"
 
 
 def _decision(**kw: Any) -> filing.Decision:
     f = finding(**kw)
-    return filing.decide(filing.Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f)),
-                         [], REPO)
+    # the run's own repository is the one the report goes to: an unknown own repository would withhold a `path` (LRRP-B4)
+    return filing.decide(filing.Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f),
+                                          own_repository=REPO), [], REPO)
 
 
 def inject(monkeypatch: pytest.MonkeyPatch, writer: str, section: str, field: str, value: Any,
-           names: tuple[str, ...] = ()) -> None:
-    """A fixture writer: the real `body` or `comment_body`, which also emits one more field to the gate."""
+           names: tuple[str, ...] = (), allowed: bool = False) -> None:
+    """A fixture writer: the real `body` or `comment_body`, which also emits one more field to the gate. With
+    `allowed` the value is the one allowed value of the field (a `path` is admitted only so)."""
+    allow = frozenset({value}) if allowed else None
     real: Callable[..., str] = getattr(filing, writer)
 
     def wrapped(*args: Any, collector: report_gate.Collector | None = None, **kw: Any) -> str:
         out = real(*args, collector=collector, **kw)
         if collector is not None:
             collector.names |= frozenset(names)
-            collector.emit(section, field, value)
+            collector.emit(section, field, value, allowed=allow)
         return out
 
     monkeypatch.setattr(filing, writer, wrapped)
@@ -77,7 +80,7 @@ def _refused(results: list[dict[str, Any]], op: str, field: str, section: str, v
 def test_lrg_ac1_a_credential_shape_in_a_field_of_each_type_is_in_no_report(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, value: str, dry_run: bool) -> None:  # LRG-AC1, AC 4
     section, field = SLOTS[kind]
-    inject(monkeypatch, "body", section, field, value, names=(value,))
+    inject(monkeypatch, "body", section, field, value, names=(value,), allowed=kind == "path")
     host = MemoryCodeHost(clock=lambda: NOW)
     results = _run(tmp_path, host, dry_run=dry_run)
     _refused(results, "refused_value", field, section, value)
@@ -89,7 +92,7 @@ def test_lrg_ac1_a_credential_shape_in_a_field_of_each_type_is_in_no_report(
 def test_lrg_ac1_a_run_of_19_or_of_20_letters_with_no_digit_is_written(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, value: str) -> None:  # LRG-AC1
     section, field = SLOTS[kind]
-    inject(monkeypatch, "body", section, field, value, names=(value,))
+    inject(monkeypatch, "body", section, field, value, names=(value,), allowed=kind == "path")
     host = MemoryCodeHost(clock=lambda: NOW)
     assert [r["op"] for r in _run(tmp_path, host, dry_run=False)] == ["filed"]
     assert len(host.issues) == 1
@@ -109,11 +112,12 @@ def test_lrg_ac1_a_declared_name_or_thread_id_of_20_with_a_letter_and_a_digit_is
 
 
 def test_lrg_ac1_credential_shaped_refuses_the_string_types_and_no_other() -> None:  # LRG-AC1, LRG-AC3
-    for kind in ("id", "enum", "model name", "tool name", "engine text", "package text"):
+    for kind in ("id", "enum", "model name", "tool name", "engine text", "package text", "path"):
         for value in CREDENTIALS:
-            assert report_fields.admit(kind, value, frozenset({value})) is None, (kind, value)
-        for run in (NINETEEN, TWENTY):  # only an id is checked against the names the run declares
-            assert report_fields.admit(kind, run, frozenset({run}) if kind == "id" else frozenset()) == run
+            assert report_fields.admit(kind, value, frozenset({value}), frozenset({value})) is None, (kind, value)
+        for run in (NINETEEN, TWENTY):  # only an id is checked against the names the run declares; a path, against its places
+            assert report_fields.admit(kind, run, frozenset({run}) if kind == "id" else frozenset(),
+                                       frozenset({run}) if kind == "path" else None) == run
     assert report_fields.credential_shaped("abc123def456ghi789jk")
     assert not report_fields.credential_shaped(TWENTY)
     assert not report_fields.credential_shaped("claude-opus-4-5")

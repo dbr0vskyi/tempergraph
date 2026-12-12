@@ -48,7 +48,16 @@ def _strings(v: Any) -> Iterable[str]:
             yield from _strings(x)
 
 
-DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases")  # the ticket keys whose strings are ids
+DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs")  # the ticket keys of ids
+
+
+def declared_texts(declared: Any) -> dict[str, str]:
+    """LRF-B17: the criterion id to the non-empty text the run's workflow declares for it, as the ticket's `texts`
+    holds them; none for a ticket of an earlier engine. A text is no id: `declared_set` never counts it."""
+    got = declared.get("texts") if isinstance(declared, Mapping) else None
+    if not isinstance(got, Mapping):
+        return {}
+    return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str) and v.strip()}
 
 
 def declared_set(declared: Any) -> frozenset[str]:
@@ -532,13 +541,80 @@ def _latest(seg: Sequence[Mapping[str, Any]], unit: str, key: str, kind: str, na
     return NOT_RECORDED
 
 
+PATH_SHOWN_MIN = 40  # LRRP-B5, JDG-B29: a digest of a shorter text is never shown (`too short`)
+Emit = tuple[str, Any, "frozenset[str] | None"]  # a field an answer writes: its name, its value and the list that closes it
+
+
+def is_own(repo: str | None, own_repository: str | None) -> bool:
+    """LRRP-B1: the report goes to the repository the run worked in (equal without regard to case); an unknown own
+    repository or destination counts as another."""
+    return bool(repo and own_repository and repo.lower() == own_repository.lower())
+
+
+def _word(emits: list[Emit], field: str, word: str) -> str:
+    """A fixed word of the closed list, handed to the gate with `_` and shown with a space (LRF-B17)."""
+    emits.append((field, word, report_sets.closed(field)))
+    return word.replace("_", " ")
+
+
+def _text_part(cid: str, own: bool, texts: Mapping[str, str], names: frozenset[str], emits: list[Emit]) -> str:
+    """LRRP-B1: a criterion's id and its declared text in the run's own repository, `withheld` in another and
+    `not recorded` for a criterion declared with no text (or one the type refuses)."""
+    if not own:
+        return f"`{cid}` ({_word(emits, 'text_word', 'withheld')})"
+    allowed = frozenset(texts.values())
+    shown = report_fields.admit("package text", texts.get(cid), names, allowed) if cid in texts else None
+    if shown is None:
+        return f"`{cid}` ({_word(emits, 'text_word', 'not_recorded')})"
+    emits.append(("criterion_text", shown, allowed))
+    return f"`{cid}` ({shown})"
+
+
+def _place_part(cid: str, seg: Sequence[Mapping[str, Any]], units: Sequence[str], own: bool,
+                names: frozenset[str], emits: list[Emit]) -> str:
+    """LRRP-B2 to LRRP-B5: the place of a criterion from the latest blocking `judgement` of the segment that holds it
+    in `places`: path and line in the run's own repository; `withheld`, the line and the `path digest` (`too short`
+    below 40 characters) in another. Never read from a text of the run."""
+    nr = NOT_RECORDED
+    entry: Any = None
+    for r in reversed(seg):
+        if r.get("kind") == "judgement" and _unit_of(r) in units and cid in [str(x) for x in r.get("blockers") or ()]:
+            places = r.get("places")
+            entry = places.get(cid) if isinstance(places, Mapping) else None
+            break
+    path = entry.get("path") if isinstance(entry, Mapping) else None
+    line = entry.get("line") if isinstance(entry, Mapping) else None
+    if not isinstance(path, str) or report_fields.admit("number", line) is None \
+            or report_fields.admit("path", path, allowed={path}) is None:
+        return f"place of `{cid}` {nr}"
+    emits.append(("place_line", line, None))
+    if own:
+        emits.append(("place_path", path, frozenset({path})))
+        return f"place of `{cid}` `{path}` line {line}"
+    chars, digest = entry.get("chars"), entry.get("digest")
+    if isinstance(chars, int) and not isinstance(chars, bool) and chars >= PATH_SHOWN_MIN \
+            and report_fields.admit("digest", digest) is not None:
+        emits.append(("path_digest", digest, None))
+        tail = f"path digest `{digest}`"
+    else:
+        tail = f"path digest {_word(emits, 'digest_word', 'too_short')}"
+    return f"place of `{cid}` path {_word(emits, 'path_word', 'withheld')}, line {line}, {tail}"
+
+
 def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], units: Sequence[str], *,
             segment_started: str | None = None, facts: Mapping[str, str] | None = None,
-            declared: Any = None) -> dict[str, str]:
+            declared: Any = None, repo: str | None = None, own_repository: str | None = None,
+            emits: list[Emit] | None = None) -> dict[str, str]:
     """LRF-B10 to LRF-B17: the six answers (`what_happened`, `where`, `requirement`, `conditions`, `cost`, `answered`),
     each written from typed facts of the report's records or as `not recorded`. They read the same `environment` and
-    `run_facts` that `## Environment` and `## Run` show, so the lines and the sections cannot differ."""
+    `run_facts` that `## Environment` and `## Run` show, so the lines and the sections cannot differ. `repo` is the
+    repository the report goes to and `own_repository` the one the run worked in (LRRP-B1): the requirement shows a
+    criterion's declared text and the where its place only when they are one. The fields written are added to
+    `emits` for the gate."""
     from tempergraph.improve import causes, filing
+
+    emits = [] if emits is None else emits
+    own_repo = is_own(repo, own_repository)
 
     first = findings[0]
     seg = segment(records, segment_started)
@@ -572,15 +648,19 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
         return (f"`{u}` item {nr}, attempt {_latest(seg, u, 'attempt', 'number', names)}, "
                 f"visit {_latest(seg, u, 'visit', 'number', names)}")
 
-    where = "; ".join(place(u) for u in units) or nr
-
     base, _, detail = code.partition(":")
     ids: list[str] = []
     for f in findings:
         ids += _ids(f.get("failed"), names)
     if base == "judge_blocked" and report_fields.admit("id", detail, names) is not None:
         ids.append(detail)
-    requirement = _quoted(list(dict.fromkeys(ids))) or nr
+    ids = list(dict.fromkeys(ids))
+    texts = declared_texts(declared)
+    requirement = "; ".join(_text_part(i, own_repo, texts, names, emits) for i in ids) or nr
+    where_parts = [place(u) for u in units]
+    if units:  # a cause of the run's exit names no unit, so no place
+        where_parts += [_place_part(i, seg, units, own_repo, names, emits) for i in ids]
+    where = "; ".join(where_parts) or nr
 
     def one(v: Any) -> str:
         return f"`{v}`" if v not in (None, "", [], {}) else nr
@@ -614,16 +694,145 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
             "cost": cost, "answered": answered}
 
 
+PAIRS_SHOWN = 20  # LFF-B14: the most pairs of consecutive judgements one report shows
+
+
+def _number_of(v: Any) -> int | float | None:
+    return v if report_fields.admit("number", v) is not None and not isinstance(v, bool) else None
+
+
+def _judge_files(seg: Sequence[Mapping[str, Any]], at: int, r: Mapping[str, Any]) -> int | None:
+    """LFF-B19: the number of files the judge was given, from the latest judge `agent_run` before the judgement whose
+    session key is `<unit>.<item>.<attempt>.judge`; None when there is none or it holds no `changed_base`."""
+    from tempergraph.store.layout import session_key
+
+    attempt = r.get("attempt")
+    if not isinstance(attempt, (int, float, str)):
+        return None
+    try:
+        want = session_key(str(r.get("unit") or ""), int(attempt), "judge", item=r.get("item") or None)
+    except (TypeError, ValueError):
+        return None
+    for q in reversed(seg[:at]):
+        key = str(q.get("session_key") or "")
+        if q.get("kind") == "agent_run" and _unit_of(q) == _unit_of(r) and (key == want or key.endswith("." + want)):
+            paths = q.get("changed_paths")
+            return len(paths) if q.get("changed_base") and isinstance(paths, list) else None
+    return None
+
+
+def _changes(before: Mapping[str, Any], after: Mapping[str, Any], names: frozenset[str]) -> list[tuple[str, str, str]] | None:
+    """LFF-B18: the criteria whose status changed, as (id, from, to); None when either judgement holds no statuses. A
+    status the `enum` type refuses (`N/A`) is not shown."""
+    a, b = _graded(before.get("statuses"), names), _graded(after.get("statuses"), names)
+    if not a or not b:
+        return None
+    was = dict(a)
+    return [(i, was[i], s) for i, s in b if i in was and was[i] != s and "/" not in was[i] + s]
+
+
+def _marks(r: Mapping[str, Any], cid: str, outputs: frozenset[str], names: frozenset[str]) -> list[str] | None:
+    """LFF-B20: the marks of the judgement on the criterion (`defect_in:<output>`, `no_change`, `unread`); an empty
+    list when it holds none; None when the record holds no `marks`. A `defect_in` is shown only as a declared output; one
+    that names another is the bare `defect_in` (shown as `not recorded`)."""
+    marks = r.get("marks")
+    if not isinstance(marks, Mapping):
+        return None
+    m = marks.get(cid)
+    m = m if isinstance(m, Mapping) else {}
+    d = m.get("defect_in")
+    if d is None or d == "":
+        out: list[str] = []
+    elif isinstance(d, str) and d in outputs and report_fields.admit("id", d, names) is not None:
+        out = [f"defect_in:{d}"]
+    else:
+        out = ["defect_in"]  # names no declared output: shown as `defect_in not recorded`, the name never
+    return out + [w for w in ("no_change", "unread") if m.get(w) is True]
+
+
+def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], units: Sequence[str],
+          names: frozenset[str], declared: Any = None) -> list[dict[str, Any]]:
+    """LFF-B14 to LFF-B21: for each pair of consecutive judgements of a unit and item (across visits) whose later one
+    blocked on the criterion the cause names, at most the latest `PAIRS_SHOWN`, the comparison of the finding (by the
+    digests the records hold), the judged artifact (head commit and `dirty`), the criteria whose status changed, the
+    files the judge was given, the later judgement's marks and its confidence. A part its records do not hold is None
+    (shown as `not recorded`); no text of the run is read."""
+    out: list[dict[str, Any]] = []
+    outputs = frozenset(s for s in _strings(declared.get("outputs")) if s) if isinstance(declared, Mapping) else frozenset()
+    cids = {str(f["cause"]).partition(":")[2] for f in findings
+            if str(f.get("cause") or "").startswith("judge_blocked:")}
+    want = set(units)
+    in_visit: dict[str, Any] = {}
+    last: dict[tuple[str, str], tuple[int, Mapping[str, Any], Any]] = {}
+    for n, r in enumerate(seg):
+        kind = r.get("kind")
+        if kind == "unit_entered" and "visit" in r:
+            in_visit[_unit_of(r)] = r["visit"]
+        if kind != "judgement" or _unit_of(r) not in want:
+            continue
+        visit = r["visit"] if "visit" in r else in_visit.get(_unit_of(r))
+        key = (_unit_of(r), str(r.get("item") or ""))
+        before = last.get(key)
+        last[key] = (n, r, visit)
+        blocked = [str(x) for x in r.get("blockers") or ()]
+        if before is None:
+            continue
+        # LRF-B3, LRF-B17: a criterion the `id` type does not admit (one the ticket does not declare) is left out, never refused
+        for cid in (c for c in sorted(cids) if c in blocked and report_fields.admit("id", c, names) is not None):
+            _, prev, pvisit = before
+            d_now, d_was = r.get("digests"), prev.get("digests")
+            now = d_now.get(cid) if isinstance(d_now, Mapping) else None
+            was = d_was.get(cid) if isinstance(d_was, Mapping) else None
+            if cid not in [str(x) for x in prev.get("blockers") or ()]:
+                finding = "no_earlier_finding"
+            elif isinstance(now, Mapping) and isinstance(was, Mapping) and now.get("digest") and was.get("digest"):
+                finding = "same" if now["digest"] == was["digest"] else "different"
+            else:
+                finding = None
+            digest = now.get("digest") if isinstance(now, Mapping) and report_fields.admit(
+                "digest", now.get("digest")) is not None else None
+            chars = now.get("chars") if isinstance(now, Mapping) else None
+            count = chars if isinstance(chars, int) and not isinstance(chars, bool) else None
+            shown = digest if count is not None and count >= PATH_SHOWN_MIN else None
+            # LFF-B16: the digest part is on every line, whatever the comparison; LFF-B7: `not recorded` for no digest
+            digest_word = None if shown is not None else (
+                "too_short" if digest is not None and count is not None else "not_recorded")
+            h1, h2 = prev.get("head_commit"), r.get("head_commit")
+            if not h1 or not h2:
+                artifact = None
+            elif h1 != h2:
+                artifact = "different"
+            elif prev.get("dirty") is False and r.get("dirty") is False:
+                artifact = "same"  # LFF-B17: one head commit and neither names uncommitted changes
+            else:
+                artifact = None  # one head commit and a dirty or unrecorded judgement: not recorded
+            out.append({
+                "unit": _unit_of(r), "criterion": cid, "from_attempt": _number_of(prev.get("attempt")),
+                "from_visit": _number_of(pvisit), "to_attempt": _number_of(r.get("attempt")),
+                "to_visit": _number_of(visit), "finding": finding,
+                "digest": shown, "digest_word": digest_word,
+                "artifact": artifact, "changes": _changes(prev, r, names),
+                "files": _judge_files(seg, n, r), "marks": _marks(r, cid, outputs, names),
+                "confidence": _number_of(r.get("confidence"))})
+    return out[-PAIRS_SHOWN:]
+
+
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
-          facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
+          facts: Mapping[str, str] | None = None, declared: Any = None, repo: str | None = None,
+          own_repository: str | None = None) -> dict[str, Any]:
     """The context of one issue or comment: the findings' units, their environment, run facts and log lines. `declared`
-    is the ticket's declared names (workflow, units, criteria, checks, model aliases), or none (LRF-B3)."""
+    is the ticket's declared names (workflow, units, criteria, checks, model aliases), or none (LRF-B3). `repo` and
+    `own_repository` decide whether the answers show text and path or `withheld` (LRRP-B1); `answer_emits` holds the
+    fields they write, with the paths and texts that close them, for the gate."""
     first = findings[0]
+    emits: list[Emit] = []
     units = [u for u in dict.fromkeys(
         (f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "")) for f in findings) if u]
     lines, left = log_lines(records, units, segment_started=segment_started, facts=facts, findings=findings,
                             declared=declared)
+    got_answers = answers(records, findings, units, segment_started=segment_started, facts=facts, declared=declared,
+                          repo=repo, own_repository=own_repository, emits=emits)
     return {"environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
@@ -631,5 +840,6 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
             "closed": {"models": reported_models(segment(records, segment_started), declared),
                        "tools": report_sets.tool_catalog() | declared_tools(declared),
                        "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
-            "answers": answers(records, findings, units, segment_started=segment_started, facts=facts,
-                               declared=declared)}
+            "answers": got_answers, "answer_emits": emits,
+            "pairs": pairs(segment(records, segment_started), findings, units,
+                           names_of(records, declared, findings=findings, units=units), declared)}

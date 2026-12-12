@@ -84,6 +84,9 @@ CAUSE_REASONS = PAUSE_REASONS
 TOUCH_CLASSES = TOUCHES
 FIX_WORDS = frozenset({"redacted", "not recorded"})
 REREAD_TRIGGERS = frozenset({"mark", "count", "both"})  # what started a judge's one re-read (JUO-B9)
+# the fixed words of the requirement, place and pair lines; the writer hands the gate the underscored word and the text
+# shows it with spaces (an `engine text` is no fit: a unit named `none` would withhold the report, LRF-B7)
+FIXED_WORDS = frozenset({"same", "different", "no_earlier_finding", "too_short", "withheld", "none", "not_recorded"})
 
 
 _BY_KEY: dict[str, frozenset[str]] = {
@@ -99,6 +102,10 @@ _BY_KEY: dict[str, frozenset[str]] = {
     "improvement_mode": frozenset({"dev", "stable"}),
     "caller": CALLERS, "ruling": GIVEN, "feedback": GIVEN, "touch": TOUCHES, "workspace": WORKSPACES,
     "next_gate": VERDICTS | {"none", "not recorded"}, "pause": PAUSE_REASONS, "reread_trigger": REREAD_TRIGGERS,
+    "text_word": FIXED_WORDS, "path_word": FIXED_WORDS, "digest_word": FIXED_WORDS, "finding_comparison": FIXED_WORDS,
+    "artifact_comparison": FIXED_WORDS, "marks_word": FIXED_WORDS, "files_word": FIXED_WORDS,
+    "changed_word": FIXED_WORDS, "confidence_word": FIXED_WORDS,
+    "status_from": STATUSES, "status_to": STATUSES, "mark": frozenset({"no_change", "unread"}),  # a pair line's parts
 }
 
 
