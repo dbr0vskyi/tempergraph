@@ -48,6 +48,16 @@ def _fixed_words(value: Any, names: frozenset[str]) -> bool:
     return not any(tok in names for tok in _TEXT_TOKEN.findall(value))
 
 
+_LAYOUT = re.compile(r"[\x00-\x1f\x7f`<>\[\]]")
+
+
+def layout_safe(text: str) -> str:
+    """LRRP-B1: a declared text as one line with no character that makes markup: every run of blanks and control
+    characters one space, and a backtick, `<`, `>`, `[` or `]` written as `'`, `(`, `)`, `(` or `)`."""
+    one = " ".join(re.sub(r"[\x00-\x1f\x7f]+", " ", text).split())
+    return one.translate(str.maketrans("`<>[]", "'()()"))
+
+
 _RUN = re.compile(r"[A-Za-z0-9]{20,}")
 _PREFIXES = ("sk-", "ghp_", "xox", "AKIA", "eyJ")
 _CREDENTIAL_TYPES = ("id", "enum", "model name", "tool name", "engine text", "package text", "path")
@@ -77,7 +87,8 @@ def admit(kind: str, value: Any, names: frozenset[str] = frozenset(),
         return value if isinstance(value, str) and 0 < len(value) <= PATH_MAX and allowed is not None \
             and value in allowed else None
     if kind == "package text" and allowed is not None:
-        return value if isinstance(value, str) and value in allowed and len(value) <= 500 and "@" not in value else None
+        return value if isinstance(value, str) and value in allowed and len(value) <= 500 \
+            and "@" not in value and _LAYOUT.search(value) is None else None
     if kind == "id":
         return value if _id(value, names) else None
     if kind in ("enum", "model name", "tool name"):

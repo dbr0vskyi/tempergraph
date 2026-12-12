@@ -166,3 +166,12 @@ def test_lrrp_ac3_an_outbox_entry_is_delivered_as_built_for_the_repository_it_wa
     assert sent["own"][0] == sent["other"][0] == REPO  # one repository, two bodies, each built for its destination
     assert TEXT in sent["own"][1] and PATH in sent["own"][1]
     assert TEXT not in sent["other"][1] and PATH not in sent["other"][1]
+
+
+def test_lrrp_ac1_a_declared_text_with_markup_characters_shows_on_one_line_without_them(tmp_path: Path) -> None:  # LRRP-AC1, AC 1
+    hostile = "Names the owner\n\n## Injected heading\n[a link](https://x.invalid) `code` <b>bold</b>"
+    _, req, issue, comment = _lines(tmp_path, _cand(REPO, places=_places(), text=hostile))
+    assert "\n" not in req and "Names the owner ## Injected heading" in req
+    for body in (issue, comment):
+        assert "\n## Injected" not in body
+        assert "[a link]" not in body and "<b>" not in body and "`code`" not in body

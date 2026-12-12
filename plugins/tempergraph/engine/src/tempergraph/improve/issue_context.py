@@ -562,8 +562,9 @@ def _text_part(cid: str, own: bool, texts: Mapping[str, str], names: frozenset[s
     `not recorded` for a criterion declared with no text (or one the type refuses)."""
     if not own:
         return f"`{cid}` ({_word(emits, 'text_word', 'withheld')})"
-    allowed = frozenset(texts.values())
-    shown = report_fields.admit("package text", texts.get(cid), names, allowed) if cid in texts else None
+    allowed = frozenset(report_fields.layout_safe(t) for t in texts.values())  # one line, no markup character
+    shown = report_fields.admit("package text", report_fields.layout_safe(texts[cid]), names, allowed) \
+        if cid in texts else None
     if shown is None:
         return f"`{cid}` ({_word(emits, 'text_word', 'not_recorded')})"
     emits.append(("criterion_text", shown, allowed))
