@@ -44,7 +44,7 @@ def why_json(repo: Path, tid: str) -> Any:
 
 
 def test_exit_3_prints_the_stop_document_between_resume_and_next(repo: Path) -> None:
-    # SDD-AC1 (SDD-B1): outcome line, resume command, stop document, then the `next` reads
+    # SDD-AC1, AC 1 (SDD-B1): outcome line, resume command, stop document, then the `next` reads
     _, _, err = paused(repo, "P-1")
     text = why_text(repo, "demo/P-1").strip("\n")
     assert text and len(text) <= 4000
@@ -58,7 +58,7 @@ def test_exit_3_prints_the_stop_document_between_resume_and_next(repo: Path) -> 
 
 
 def test_exit_4_prints_the_stop_document_and_no_next(repo: Path) -> None:
-    # SDD-AC1 (SDD-B1): a resume that stops prints the document and no `next` read
+    # SDD-AC1, AC 1 (SDD-B1): a resume that stops prints the document and no `next` read
     ex, _, _ = paused(repo, "S-1")
     code, doc, err = cli(repo, ex, "resume", "demo", "S-1", "--decision", "stop", "--json")
     assert code == ExitCode.STOPPED, err
@@ -69,7 +69,7 @@ def test_exit_4_prints_the_stop_document_and_no_next(repo: Path) -> None:
 
 
 def test_exit_5_prints_the_stop_document_before_the_next_reads(repo: Path) -> None:
-    # SDD-AC1 (SDD-B1)
+    # SDD-AC1, AC 1 (SDD-B1)
     doc, err = infra(repo, "B-1")
     text = why_text(repo, "demo/B-1").strip("\n")
     assert text in err and len(text) <= 4000
@@ -78,7 +78,7 @@ def test_exit_5_prints_the_stop_document_before_the_next_reads(repo: Path) -> No
 
 
 def test_a_rerun_that_stops_prints_the_stop_document_of_its_thread(repo: Path) -> None:
-    # SDD-AC1 (SDD-B1): the thread is the one rerun printed
+    # SDD-AC1, AC 1 (SDD-B1): the thread is the one rerun printed
     code, _, err = cli(repo, happy(), "run", "demo", "notes", "--task-id", "R-1")
     assert code == 0, err
     ex = standin("claude", steps=[REVIEW], judges=[judge(verdict_block("UNVERIFIABLE"))])
@@ -148,7 +148,7 @@ def attention_text(repo: Path) -> str:
 
 
 def test_attention_prints_each_threads_stop_document_once_under_its_first_item(repo: Path) -> None:
-    # SDD-AC4 (SDD-B4)
+    # SDD-AC4, AC 1 (SDD-B4)
     from .conftest import hash_tree
 
     paused(repo, "A-1")
@@ -164,7 +164,7 @@ def test_attention_prints_each_threads_stop_document_once_under_its_first_item(r
 
 
 def test_attention_prints_one_document_for_a_thread_with_two_items(repo: Path) -> None:
-    # SDD-AC4 (SDD-B4): two gates of a concurrent map, two items, one document
+    # SDD-AC4, AC 1 (SDD-B4): two gates of a concurrent map, two items, one document
     from tempergraph.catalog import Catalog
 
     from .test_map_concurrent import ByItem, concurrent, go
@@ -187,7 +187,7 @@ def test_attention_prints_one_document_for_a_thread_with_two_items(repo: Path) -
 
 
 def test_attention_bounds_each_thread_and_not_the_whole_output(repo: Path) -> None:
-    # SDD-AC4 (SDD-B4, STD-B22): twelve threads of about 3,500 characters each, every document whole
+    # SDD-AC4, AC 1 (SDD-B4, STD-B22): twelve threads of about 3,500 characters each, every document whole
     from tempergraph.api import Gate, Judge, Routing, Step, Workflow
     from tempergraph.catalog import Catalog
 
@@ -224,7 +224,7 @@ def test_attention_bounds_each_thread_and_not_the_whole_output(repo: Path) -> No
 
 
 def test_attention_json_gives_each_pause_item_its_stop_and_a_schedule_item_none(repo: Path) -> None:
-    # SDD-AC5 (SDD-B5)
+    # SDD-AC5, AC 1 (SDD-B5)
     from tempergraph.observe import attention as attentionmod
 
     paused(repo, "C-1")
