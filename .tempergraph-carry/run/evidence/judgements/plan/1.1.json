@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "PARTIAL: R1-R10 and R12-R14 each follow from a behaviour, for example R7 from CSL-B8 (criterion-selection.spec.md:85) and R10 from OUT-B36 (run-outcome.spec.md:197). R11 sends a `maybe` finding on a criterion that was not selected to the person route. NDC-B2 (not-decided-check-results.spec.md:37) only says the judge route applies when the judge 'grades the criterion of each ... finding'. No spec …",
+      "fix": "State this case as a behaviour in discovery (NDC-B2 or CSL-B4), or drop R11 or mark it as an interpretation for the owner",
+      "status": "PARTIAL",
+      "place": "docs/plans/q4.plan.md:43 (R11); gap in not-decided-check-results.spec.md NDC-B2 and criterion-selection.spec.md CSL-B4",
+      "marks": {
+        "owner_unknown": true
+      },
+      "clipped": true
+    }
+  ]
+}
