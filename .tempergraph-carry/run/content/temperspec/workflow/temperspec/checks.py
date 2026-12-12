@@ -1,0 +1,2987 @@
+"""The model-free checks of every gate and of the outcome gate. Each finding names one criterion of
+`outcome.json`; the formats come from `specfmt`, which the rule files under `rules/` describe in words.
+
+A check reads the workspace and the engine's git facts; it writes nothing and trusts nothing a step said."""
+
+from __future__ import annotations
+
+import contextlib
+import fnmatch
+import json
+import os
+import posixpath
+import re
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from tempergraph.api import CheckFinding, checks
+
+from . import regeneration, removal, review, routing, summary
+from . import specfmt as fmt
+
+SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
+             "build", ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache"}
+TEST_DIRS = {"tests", "test", "__tests__", "spec", "specs_test", "e2e"}
+TEST_FILE = re.compile(r"(^test_.*|.*_test\.[a-z]+|.*\.test\.[a-z]+|.*Tests?\.[a-z]+|.*\.spec\.(?:ts|tsx|js|jsx))$")
+# Commands the last stage alone may run; a plan may not list them as verification.
+FINAL_ONLY = ("git push", "git add", "git commit", "git -c ", "gh ")
+IN_FOLDER = re.compile(r"^cd\s+\S+\s*&&\s*")
+MAX_FILES = 4000
+
+
+def _find(status: str, criterion: str, place: str = "", message: str = "", fix: str = "") -> CheckFinding:
+    return CheckFinding(status=status, criterion=criterion, place=place, message=message, fix=fix)  # type: ignore[arg-type]
+
+
+def _ok(criterion: str, place: str = "") -> CheckFinding:
+    return _find("pass", criterion, place)
+
+
+def _value(ctx: Any, key: str) -> str | None:
+    for vals in (ctx.values or {}).values():
+        if isinstance(vals, dict) and key in vals:
+            return str(vals[key])
+    return None
+
+
+def _read(ctx: Any, key: str) -> tuple[str | None, str]:
+    """(text, path) of artifact `key`; text is None when the artifact is missing or unreadable."""
+    path = checks.artifact_path(ctx, key)
+    if path is None:
+        return None, key
+    try:
+        return ctx.read_text(path), path
+    except (OSError, PermissionError):
+        return None, path
+
+
+def _read_path(ctx: Any, path: str) -> str | None:
+    try:
+        return str(ctx.read_text(path))
+    except (OSError, PermissionError, ValueError):
+        return None
+
+
+def _committed(ctx: Any, criterion: str) -> CheckFinding:
+    return checks.git_clean(ctx, criterion)
+
+
+# The prompt files the package gives its steps. What a prompt tells its session is a package fact, proven by the
+# package's tests (`tests/test_package_facts.py`), never a finding of a gate.
+PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
+
+
+# What the session record shows (the engine's session record; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
+# attempt's session made: `{name, capability, target, ok}` each, in order, or None where there is no record. A finding
+# built from it names a rule file, a row, a path or a phase taken from the prompt and the plan, never a call's target.
+# `ctx.visit_session` is the calls of every session of the step's visit (VSR-B1): `ts-exp-opened` reads it, one finding
+# for all unopened rows, a row with a kept mark excepted (SRC-B5, SRC-B11, SRC-B12), and the `ruleread` checks read it
+# for the opening of a rule file (SRC-B1). Every other check, and the CLI's attachment of a rule by its `paths`
+# (SRC-B13), read the attempt's own session.
+RULE_FOLDER = ".claude/rules/temperspec"
+RULE_NAME = re.compile(r"[\w-]+\.rule\.md")
+NO_RECORD = "there is no session record to read (a stand-in executor, the check preview or hidden tool inputs)"
+WRITES = ("edit", "write")
+
+
+def _record(ctx: Any) -> list[dict[str, Any]] | None:
+    """The calls of the attempt's session, or None when there is no record to trust: no `session` on the context, or
+    a read, edit or write call with no target (`observe.tool_inputs = off`) (SRC-B8)."""
+    session = getattr(ctx, "session", None)
+    if session is None:
+        return None
+    calls = [dict(c) for c in session if isinstance(c, dict) or hasattr(c, "keys")]
+    if any(c.get("capability") in ("read", *WRITES) and not c.get("target") for c in calls):
+        return None
+    return calls
+
+
+def _visit_record(ctx: Any) -> list[dict[str, Any]] | None:
+    """The calls of every session of the step's visit (`ctx.visit_session`, VSR-B1), under the rule of `_record`:
+    None when there is none, or a read, edit or write call has no target (SRC-B5, SRC-B8)."""
+    session = getattr(ctx, "visit_session", None)
+    if session is None:
+        return None
+    calls = [dict(c) for c in session if isinstance(c, dict) or hasattr(c, "keys")]
+    if any(c.get("capability") in ("read", *WRITES) and not c.get("target") for c in calls):
+        return None
+    return calls
+
+
+def _rule_names(unit: str) -> list[str]:
+    """The distinct rule files the unit's prompt names, in order of appearance (exact prompt file, so `discovery`
+    never reads `discovery_short.md`)."""
+    try:
+        text = (PROMPTS / f"{unit}.md").read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return list(dict.fromkeys(RULE_NAME.findall(text)))
+
+
+def _target_is(call: dict[str, Any], name: str) -> bool:
+    return str(call.get("target") or "").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1] == name
+
+
+def _opened(calls: list[dict[str, Any]], name: str) -> bool:
+    """A read call without an error whose target ends in the file's name; a search or a failed read is no opening."""
+    return any(c.get("capability") == "read" and c.get("ok") is True and _target_is(c, name) for c in calls)
+
+
+def rule_paths(text: str) -> list[str] | None:
+    """The `paths` globs of a rule file's front matter; None for a rule with no `paths`, which the CLI attaches to
+    every session (SRC-B13)."""
+    if not text.startswith("---") or (end := text.find("\n---", 3)) < 0:
+        return None
+    head = text[3:end]
+    if not re.search(r"^paths\s*:", head, re.M):
+        return None
+    return [ln.strip()[2:].strip().strip("\"'") for ln in head.splitlines() if ln.strip().startswith("- ")]
+
+
+def _matches(target: str, globs: list[str]) -> bool:
+    path = _norm(target)
+    return any(fnmatch.fnmatch(path, g) or fnmatch.fnmatch(path.rsplit("/", 1)[-1], g.rsplit("/", 1)[-1])
+               for g in globs)
+
+
+def _arrived(calls: list[dict[str, Any]], globs: list[str] | None) -> tuple[bool, str | None]:
+    """SRC-B13: (the CLI attached the rule before the session wrote a file it governs, the first such file written
+    before the rule arrived). A rule with no `paths` is attached from the start; a path-scoped one arrives with the
+    first read of an existing file it governs, and only after the first write of a new one."""
+    if globs is None:
+        return True, None
+    for c in calls:
+        if not _matches(str(c.get("target") or ""), globs) or c.get("ok") is not True:
+            continue
+        if c.get("capability") == "read":
+            return True, None
+        if c.get("capability") in WRITES:
+            return False, _norm(str(c.get("target") or ""))
+    return False, None
+
+
+def _ruleread(ctx: Any, unit: str, criterion: str) -> list[CheckFinding]:
+    """The rule files the unit's prompt names and the repository holds are each opened with the read tool, or
+    attached by the CLI through their `paths` before the session writes a file they govern (SRC-B1, SRC-B13)."""
+    held = [n for n in _rule_names(unit) if (Path(ctx.workdir) / RULE_FOLDER / n).is_file()]
+    if not held:
+        return [_find("n_a", criterion, message=f"the rule files are not in the repository (`{RULE_FOLDER}/`)")]
+    calls = _record(ctx)
+    visit = _visit_record(ctx)
+    if calls is None or visit is None:
+        return [_find("n_a", criterion, message=NO_RECORD)]
+    found: list[CheckFinding] = []
+    attached: list[str] = []
+    for n in held:
+        if _opened(visit, n):
+            continue
+        try:
+            globs = rule_paths((Path(ctx.workdir) / RULE_FOLDER / n).read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError):
+            globs = []
+        came, early = _arrived(calls, globs)
+        if came:
+            attached.append(n)
+            continue
+        if early:
+            found.append(_find("fail", criterion, f"{RULE_FOLDER}/{n}",
+                               f"the session wrote `{early}` before `{n}` had arrived, and never opened the rule",
+                               f"open `{RULE_FOLDER}/{n}` with the read tool before writing a new document it "
+                               "governs, so the file is written once"))
+            continue
+        found.append(_find("fail", criterion, f"{RULE_FOLDER}/{n}", f"the session never opened `{n}` with the read tool",
+                           f"open `{RULE_FOLDER}/{n}` with the read tool, then follow it"))
+    if found:
+        return found
+    note = f"; attached by path: {', '.join(attached)}" if attached else ""
+    return [_ok(criterion, ", ".join(held) + note)]
+
+
+def _norm(path: str) -> str:
+    """A path as the record writes it: posix, no leading `./`."""
+    text = path.replace("\\", "/")
+    while text.startswith("./"):
+        text = text[2:]
+    return text
+
+
+def _phase_label(heading: str) -> str:
+    found = re.match(r"\s*Phase\s+(\d+)", heading, re.I)
+    return f"phase {found.group(1)}" if found else heading[:40]
+
+
+def _test_first(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
+    """ts-code-order: a phase's source files are not changed before its test files are first written (SRC-B6). A file
+    counts for the first phase that names it; a phase is measured only when the record writes a test file of the
+    phase; `docs` and `chore` rows count for no phase; a call that ended with an error is not a change."""
+    if _quick(ctx) is not None:
+        return [_find("n_a", criterion, message="the quick lane has no phases")]
+    calls = _record(ctx)
+    if calls is None:
+        return [_find("n_a", criterion, message=NO_RECORD)]
+    owner: dict[str, str] = {}
+    for row in plan.rows:
+        if row.kind in ("test", "code") and row.file:
+            owner.setdefault(_norm(row.file), row.phase)
+    changes = [(i, _norm(str(c.get("target") or ""))) for i, c in enumerate(calls)
+               if c.get("capability") in WRITES and c.get("ok") is True]
+    found: list[CheckFinding] = []
+    for phase in dict.fromkeys(r.phase for r in plan.rows):
+        tests = {_norm(r.file) for r in plan.rows if r.phase == phase and r.kind == "test" and r.file
+                 and owner.get(_norm(r.file)) == phase}
+        source = {_norm(r.file) for r in plan.rows if r.phase == phase and r.kind == "code" and r.file
+                  and owner.get(_norm(r.file)) == phase} - tests
+        written = [i for i, path in changes if path in tests]
+        if written and any(i < min(written) for i, path in changes if path in source):
+            found.append(_find("fail", criterion, _phase_label(phase),
+                               f"{_phase_label(phase)}: a source file of the phase was changed before its test file "
+                               "was first written", "write the phase's tests first, see them fail, then change the "
+                               "source"))
+    return found or [_ok(criterion)]
+
+
+def _unopened(ctx: Any, plan: fmt.Plan, path: str) -> list[tuple[str, str]] | None:
+    """(row id, file) of each row that names an existing file that no session of the visit opened with the read tool,
+    in the order of the plan, or None when there is no record of the visit. A row whose mark is kept from an earlier
+    visit asks for no opening (SRC-B5, SRC-B12, KMK-B1)."""
+    calls = _visit_record(ctx)
+    if calls is None:
+        return None
+    seen = {_norm(str(c.get("target") or "")) for c in calls if c.get("capability") == "read" and c.get("ok") is True}
+    kept = _kept_marks(ctx, plan, path)
+    root = Path(ctx.workdir).resolve()
+    out: list[tuple[str, str]] = []
+    for row in plan.rows:
+        if not row.file or kept.get(row.id) == "":
+            continue
+        try:
+            target = (root / row.file).resolve()
+            exists = target.is_relative_to(root) and target.is_file()
+        except (OSError, ValueError):
+            exists = False
+        if exists and _norm(row.file) not in seen:
+            out.append((row.id, row.file))
+    return out
+
+
+def _opened_rows(ctx: Any, plan: fmt.Plan, criterion: str, path: str = "") -> list[CheckFinding]:
+    """ts-exp-opened: each task row that names a file that exists in the repository, unless its mark is kept, has that
+    file opened with the read tool in a session of the step's visit (SRC-B5, SRC-B12). One finding names every
+    unopened row and path, two rows that name one file both being named (SRC-B11); the message is clipped by the
+    engine, so `expand_check` lists the rows in full in the evidence."""
+    rows = _unopened(ctx, plan, path)
+    if rows is None:
+        return [_find("n_a", criterion, message=NO_RECORD)]
+    if not rows:
+        return [_ok(criterion)]
+    listed: list[str] = []
+    for rid, file in rows:
+        if len(", ".join([*listed, f"{rid} `{file}`"])) > 150:
+            listed.append("...")
+            break
+        listed.append(f"{rid} `{file}`")
+    return [_find("fail", criterion, rows[0][1], "no session of the visit opened with the read tool: "
+                  + ", ".join(listed), "open each of these files with the read tool before you write its row")]
+
+
+def _walk(ctx: Any) -> list[str]:
+    """Repository files as posix paths, without the folders no document or test of the task lives in."""
+    out: list[str] = []
+    root = Path(ctx.workdir)
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        for name in sorted(files):
+            out.append((Path(folder) / name).relative_to(root).as_posix())
+            if len(out) >= MAX_FILES:
+                return out
+    return out
+
+
+def _spec_index(ctx: Any, files: list[str]) -> dict[str, list[str]]:
+    """Id -> the spec files that define it (a file is listed twice when it defines the id twice)."""
+    index: dict[str, list[str]] = {}
+    for path in files:
+        if path.endswith(".spec.md"):
+            for found in fmt.defined_ids(_read_path(ctx, path) or ""):
+                index.setdefault(found, []).append(path)
+    return index
+
+
+def _definitions(ctx: Any, docs: list[str]) -> dict[str, list[str]]:
+    """Id -> the spec files that define it, over every spec of the repository, the overview wherever it is, and
+    the specs among `docs` even inside a skipped folder."""
+    index = _spec_index(ctx, _walk(ctx))
+    overview = checks.artifact_path(ctx, "overview")
+    if overview and not overview.endswith(".spec.md"):  # the overview is a spec wherever it is
+        for own in fmt.defined_ids(_read_path(ctx, overview) or ""):
+            index.setdefault(own, []).append(overview)
+    for path in docs:
+        if path.endswith(".spec.md"):
+            for own in fmt.defined_ids(_read_path(ctx, path) or ""):  # a changed spec inside a skipped folder counts
+                if path not in index.get(own, []):
+                    index.setdefault(own, []).append(path)
+    return index
+
+
+def _changed_docs(ctx: Any) -> list[str]:
+    """Documents the run changed: the git facts, plus the hand-off's own list (the only source in a fixture). A
+    preview reads the hand-off the session has written and not handed over yet, so its list counts as at the gate."""
+    paths = [p for p in ctx.git.changed_paths if p.endswith(".md") and not (set(Path(p).parts) & SKIP_DIRS)
+             and not p.startswith(fmt.TEMPLATE_DIR + "/")]  # templates hold example ids, not links
+    text, own = _preview_handoff(ctx) if getattr(ctx, "preview", False) else _read(ctx, "handoff")
+    if text is not None:
+        paths += [own] if own not in paths else []
+        low = {k.lower(): v for k, v in fmt.sections(text).items()}
+        paths += [p for p in fmt.listed_paths(low.get("changed documents", [])) if p not in paths]
+    return paths
+
+
+def _edited_specs(ctx: Any) -> tuple[list[str], list[str]]:
+    """(spec files that exist, listed spec files that do not exist)."""
+    have: list[str] = []
+    gone: list[str] = []
+    for p in _changed_docs(ctx):
+        if p.endswith(".spec.md"):
+            (have if _read_path(ctx, p) is not None else gone).append(p)
+    return have, [p for p in gone if p not in ctx.git.changed_paths]  # a deleted spec is in the git facts only
+
+
+def _over_budget(ctx: Any, path: str, lines: int) -> list[str]:
+    """What of the spec budget the file is over: its lines, its bytes on disk (not its characters)."""
+    out: list[str] = []
+    if lines > fmt.SPEC_CAP_LINES:
+        out.append(f"{lines:,} lines, over the budget of {fmt.SPEC_CAP_LINES:,}")
+    try:
+        size = (Path(ctx.workdir) / path).stat().st_size
+    except OSError:
+        size = 0
+    if size > fmt.SPEC_CAP_BYTES:
+        out.append(f"{size:,} bytes, over the budget of {fmt.SPEC_CAP_BYTES:,}")
+    return out
+
+
+def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
+               budget_criterion: str | None = None) -> list[CheckFinding]:
+    """The spec rule's structure check on every edited spec; the line cap under `cap_criterion` if given.
+
+    With `budget_criterion` the size is measured instead against the spec budget (lines and bytes), and an
+    overrun is one failing finding per spec under `budget_criterion`, never under `criterion`."""
+    have, gone = _edited_specs(ctx)
+    found = [_find("fail", criterion, p, "the hand-off lists this spec but the file does not exist",
+                   "write the spec or drop it from the list") for p in gone]
+    over: list[CheckFinding] = []
+    index = _definitions(ctx, have) if have else {}
+    for path in have:
+        # An id a split moved is defined in another file; the parser reads it there, whatever the run's history.
+        elsewhere = {i: [f for f in files if f != path] for i, files in index.items() if any(f != path for f in files)}
+        spec = fmt.parse_spec(_read_path(ctx, path) or "", elsewhere)
+        if budget_criterion:
+            figures = _over_budget(ctx, path, spec.lines)
+            if figures:
+                over.append(_find("fail", budget_criterion, path, "; ".join(figures), "split the spec by capability"))
+        elif spec.lines > fmt.SPEC_CAP_LINES:
+            over.append(_find("fail", cap_criterion or criterion, path,
+                              f"{spec.lines} lines, over the cap of {fmt.SPEC_CAP_LINES}",
+                              "split the spec by capability, or compress it"))
+        if spec.legacy:
+            found.append(_find("n_a", criterion, path, "a spec in the earlier layout is not checked for form"))
+            continue
+        found += [_find("fail", criterion, f"{path}:{line}", message, fix) for line, message, fix in spec.problems[:8]]
+    if not any(f.status == "fail" for f in found):
+        found.append(_ok(criterion) if have else _find("n_a", criterion, message="the run edited no spec"))
+    if budget_criterion:
+        found += over or ([_ok(budget_criterion)] if have else [
+            _find("n_a", budget_criterion, message="the run edited no spec")])
+    elif cap_criterion:
+        found += over or [_ok(cap_criterion)]
+    else:
+        found += over
+    return found
+
+
+def _passes_after_failures(found: list[CheckFinding], criterion: str) -> list[CheckFinding]:
+    """The findings without the pass of `criterion` when a later part of the check failed it."""
+    if any(f.criterion == criterion and f.status == "fail" for f in found):
+        return [f for f in found if not (f.criterion == criterion and f.status == "pass")]
+    return found
+
+
+def _ownership(ctx: Any, specs: list[str], criterion: str, lead: str | None = None) -> list[CheckFinding]:
+    """The spec rule's `Depends on` and `Does not own`, on each edited spec in the current layout. A failure under
+    `criterion`: a behaviour or criterion the run added or changed links another spec (by its path, or by an id
+    only that spec defines) that `## Depends on` does not name; a `Depends on` row that names no existing spec and
+    is not `Outside:`; a `Does not own` row that names no existing spec other than this one. A lead under `lead`: a
+    listed spec that no behaviour or criterion links. Behaviours the run left alone are not read, so an old spec
+    gains the list as tasks change it."""
+    texts = {p: _read_path(ctx, p) for p in specs}
+    current = [p for p, t in texts.items() if t is not None and not fmt.LEGACY.search(t)]
+    if not current:
+        return [] if lead is None else [_find("n_a", lead, message="the run edited no spec in the current layout")]
+    index = _definitions(ctx, current)
+    known = {f for files in index.values() for f in files} | {p for p in _walk(ctx) if p.endswith(".spec.md")}
+    found: list[CheckFinding] = []
+    leads: list[CheckFinding] = []
+    for path in current:
+        text = texts[path] or ""
+        own = set(fmt.defined_ids(text))
+        prefixes = {i.rsplit("-", 1)[0] for i in own}
+        base = _at_base(ctx, path) if routing.own_base(ctx.git) else None
+        before = fmt.linking_blocks(base) if base is not None else {}
+        listed: dict[str, int] = {}
+        for row in fmt.spec_rows(text, fmt.DEPENDS):
+            hits = [h for t in row.paths if (h := fmt.resolve_spec(path, t, known))]
+            if not hits and not row.outside:
+                found.append(_find("fail", criterion, f"{path}:{row.line}", "a `Depends on` row names no existing "
+                                   "spec and is not `Outside:`", "name the spec by its path, or write `- Outside: …`"))
+            for h in hits:
+                listed.setdefault(h, row.line)
+        for row in fmt.spec_rows(text, fmt.NOT_OWNED):
+            hits = [h for t in row.paths if (h := fmt.resolve_spec(path, t, known)) and h != path]
+            if not hits:
+                found.append(_find("fail", criterion, f"{path}:{row.line}", "a `Does not own` row names no other "
+                                   "existing spec as the owner", "name the spec that owns the rule, or drop the row "
+                                   "(work nobody has built is an issue, not a spec line)"))
+        linked: set[str] = set()
+        lines = text.splitlines()
+        for key, block in fmt.linking_blocks(text).items():
+            targets = {h for t in fmt.spec_paths(block) if (h := fmt.resolve_spec(path, t, known))}
+            for ref in fmt.linked_ids(block) - own:
+                homes = set(index.get(ref, []))
+                if len(homes) == 1 and ref.rsplit("-", 1)[0] not in prefixes:
+                    targets |= homes
+            targets.discard(path)
+            linked |= targets
+            if before.get(key) == block:
+                continue
+            line = next((n for n, ln in enumerate(lines, 1) if ln.lstrip("#- ").startswith(key)), 1)
+            found += [_find("fail", criterion, f"{path}:{line}", f"{key} links `{t}`, which `## Depends on` does "
+                            "not name", f"add `- `{t}`: what this capability uses of it` under `## Depends on`")
+                      for t in sorted(targets) if t not in listed]
+        if lead is not None:
+            leads += [_find("maybe", lead, f"{path}:{n}", f"`{t}` is listed under `Depends on` but no behaviour or "
+                            "criterion links it", "link it where a behaviour uses it, or drop the row")
+                      for t, n in sorted(listed.items()) if t not in linked and t != path]
+    return found[:12] + ([] if lead is None else (leads[:8] or [_ok(lead)]))
+
+
+def _related(ctx: Any, specs: list[str], index: dict[str, list[str]], plan: fmt.Plan | None) -> list[str]:
+    """Specs the run did not edit that an edited spec links by id, plus the specs the plan references."""
+    out: list[str] = []
+    for path in specs:
+        text = _read_path(ctx, path) or ""
+        own = set(fmt.defined_ids(text))
+        for ref in sorted(fmt.linked_ids(text) - own):
+            out += [h for h in index.get(ref, []) if h not in specs and h not in out]
+    out += [p for p in (plan.specs if plan else []) if p not in specs and p not in out]
+    return out
+
+
+CONTEXT_FILES = ("CLAUDE.md", "AGENTS.md")
+_BLOCK = re.compile(re.escape(fmt.CONTEXT_START) + r".*?" + re.escape(fmt.CONTEXT_END), re.S)
+
+
+def _block_only(ctx: Any, path: str) -> bool:
+    """Whether the project-context file differs from the run's base only in the temperspec block, which the
+    workflow's prepare script writes before any step (so no plan row names it)."""
+    now = _read_path(ctx, path)
+    if now is None:
+        return False
+    before = _at_base(ctx, path) if routing.own_base(ctx.git) else None
+    def bare(text: str) -> str:
+        return " ".join(_BLOCK.sub("", text).split())
+    return bare(before or "") == bare(now)
+
+
+def _prepared_commands(ctx: Any) -> bool:
+    """Whether the commands file is the one prepare wrote and no step touched: the run's base commit has no such
+    file and it now holds exactly the text prepare writes (RCM-B9). A step's later edit makes it a changed path."""
+    if not routing.own_base(ctx.git) or routing.COMMANDS_FILE not in ctx.git.changed_paths:
+        return False
+    return _at_base(ctx, routing.COMMANDS_FILE) is None and _read_path(
+        ctx, routing.COMMANDS_FILE) == routing.commands_file_text()
+
+
+# The code judge's reading budget (judge-reading spec, JRD-B2): one source file to read for every 50 changed source
+# lines, rounded up, within a floor and a ceiling. First values with no run behind them (outcome.json, assumptions).
+LINES_PER_FILE = 50
+READING_FLOOR = 10
+READING_CEILING = 50
+
+
+def reading_budget(lines: int) -> int:
+    """Files the code judge reads for `lines` changed source lines."""
+    return min(READING_CEILING, max(READING_FLOOR, -(-lines // LINES_PER_FILE)))
+
+
+def _source_lines(ctx: Any, sources: list[str]) -> dict[str, int] | None:
+    """Lines added plus removed since the run's base, per changed source file; None with no base or when git fails."""
+    if not ctx.git.base:
+        return None
+    run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+    if run.not_started or run.exit_code != 0:
+        return None
+    try:
+        text = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    counts: dict[str, int] = {}
+    for row in text.splitlines():
+        added, _, rest = row.partition("\t")
+        removed, _, path = rest.partition("\t")
+        if path in sources:
+            counts[path] = (int(added) if added.isdigit() else 0) + (int(removed) if removed.isdigit() else 0)
+    return counts
+
+
+def _regenerated(ctx: Any) -> list[str]:
+    """RGN-B13: the changed paths the repository declares as outputs of a regeneration that only the regeneration
+    unit's commits changed. A path a later step edited stays a changed path; with no readable history there is none."""
+    if not ctx.git.base or not ctx.git.changed_paths:
+        return []
+    declared = [p for p in regeneration.declared_outputs(Path(ctx.workdir)) if p in ctx.git.changed_paths]
+    history = _history(ctx) if declared else None
+    if not history:
+        return []
+    return [p for p in dict.fromkeys(declared)
+            if all(_step_of(subject) == "regeneration" for _, subject, paths in history if p in paths)]
+
+
+def _reading_lines(ctx: Any) -> list[str]:
+    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
+    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+    sources = [p for p in ctx.git.changed_paths if not p.startswith(".claude/rules/") and not p.endswith(".md")]
+    if _prepared_commands(ctx):
+        sources = [p for p in sources if p != routing.COMMANDS_FILE]
+    written = _regenerated(ctx)
+    sources = [p for p in sources if p not in written]
+    counts = _source_lines(ctx, sources)
+    rule = f"one per {LINES_PER_FILE} lines, floor {READING_FLOOR}, ceiling {READING_CEILING}"
+    if counts is None:
+        why = "no base commit to compare with, or git diff failed"
+        return [f"Changed source lines: not counted ({why}). Reading budget: {READING_FLOOR} files (the floor).",
+                f"{SOURCE_FILES} (no counts): " + ("; ".join(sources) if sources else "none, the change has no source file")]
+    total = sum(counts.values())
+    ordered = sorted(sources, key=lambda p: (-counts.get(p, 0), p))
+    listed = "; ".join(f"{p} {counts.get(p, 0)}" for p in ordered) or "none, the change has no source file"
+    return [f"Changed source lines: {total}. Reading budget: {reading_budget(total)} files ({rule}).",
+            f"{SOURCE_FILES} (path lines), most lines first: {listed}"]
+
+
+SOURCE_FILES = "Changed source files"
+
+
+def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
+            links: list[str] | None = None, reading: list[str] | None = None,
+            facts: list[str] | None = None, *, commands: list[str] | None = None, step: str | None = None,
+            pause: bool = False) -> Any:
+    """The result, with the facts a read-only judge cannot get by itself as its evidence. A command judged
+    environmental leads the evidence, and the result is marked environmental when no other finding fails, or with
+    `pause` (the outcome check) when any environmental finding fails, beside others. `reading` is the lines a
+    judge that reads the changed code needs (`_reading_lines`): the changed source lines, its budget and the files.
+    `facts` is lines of plain evidence that follow the first line, never a finding (the outcome check's push line).
+    `commands` are the lines that say how each verification command was answered: first, because a preview prints
+    only the start. `step` is the step whose entry the changed paths count from (PHC-B16, PHC-B17, PHC-B19): the phase
+    check and, in a run that has a commit naming the step `phase`, the code gate hand two lists, the paths changed since
+    that step was entered and the paths only earlier steps changed with their steps; otherwise one line from the base."""
+    lead = [f"{f.criterion}: {f.message}" for f in found if isinstance(f, _Environmental)]
+    bad = "; ".join(lead + [f"{f.criterion}: {f.message}" for f in found
+                            if f.status == "fail" and not isinstance(f, _Environmental)])
+    environmental = any(isinstance(f, _Environmental) and f.status == "fail" for f in found) and (
+        pause or not any(f.status == "fail" and not isinstance(f, _Environmental) for f in found))
+    specs, _ = _edited_specs(ctx)
+    head = [bad or f"{len(found)} checked"] + (facts or [])
+    # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview
+    lines = (head + [*(commands or [])] if lead else [*(commands or []), *head]) + (reading or [])
+    changed = [p for p in ctx.git.changed_paths if not p.startswith(".claude/rules/")]
+    prepared = [p for p in changed if p in CONTEXT_FILES and _block_only(ctx, p)]
+    commands_file = [routing.COMMANDS_FILE] if _prepared_commands(ctx) else []
+    regenerated = _regenerated(ctx)
+    changed = [p for p in changed if p not in prepared and p not in commands_file and p not in regenerated]
+    sorted_lists = step == "phase"
+    if step is not None and not sorted_lists:
+        sorted_lists = any(_step_of(s) == "phase" for _, s, _ in _history(ctx) or [])
+    if sorted_lists and step is not None:
+        mine, earlier = _sorted_paths(ctx, step, changed)
+        lines.append(f"Changed since the {step} step was entered: " + (", ".join(mine[:120]) or "none"))
+        lines.append("Changed only by earlier steps: " + (", ".join(
+            p + (f" ({', '.join(earlier[p])})" if earlier[p] else "") for p in sorted(earlier)[:120]) or "none"))
+    elif changed:
+        lines.append("Changed paths since the run's base: " + ", ".join(changed[:120]))
+    if prepared:
+        lines.append("Written by prepare (the temperspec block only, no step's change): " + ", ".join(prepared))
+    if commands_file:
+        lines.append("Written by prepare (the repository's commands file, as prepare wrote it, no step's change): "
+                     + routing.COMMANDS_FILE)
+    if regenerated:
+        lines.append("Written by the regeneration (no step's change): " + ", ".join(regenerated[:120]))
+    if specs:
+        lines.append("Edited specs: " + ", ".join(specs))
+        related = _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
+        lines.append("Related specs: " + (", ".join(related[:40]) or "none"))
+    elif plan is not None and plan.specs:
+        lines.append("Related specs: " + ", ".join(plan.specs[:40]))
+    if links:
+        lines.append("Criterion tests: " + "; ".join(links[:40]))
+    res = checks.result(found, evidence="\n".join(lines))
+    res.environmental = environmental
+    return res
+
+
+def _setup_specs(ctx: Any) -> list[str]:
+    """The specs the setup step wrote: its overview and every spec its note lists. Empty when setup did not run."""
+    out = [p for p in [checks.artifact_path(ctx, "overview")] if p]
+    text, _ = _read(ctx, "setup_note")
+    if text is not None:
+        low = {k.lower(): v for k, v in fmt.sections(text).items()}
+        out += [p for p in fmt.listed_paths(low.get("components", [])) if p.endswith(".md") and p not in out]
+    return out
+
+
+def _links(ctx: Any, criterion: str, docs: list[str] | None = None) -> list[CheckFinding]:
+    """Every id a changed document mentions has exactly one definition among the repository's specs."""
+    docs = [p for p in (_changed_docs(ctx) if docs is None else docs) if _read_path(ctx, p) is not None]
+    if not docs:
+        return [_find("n_a", criterion, message="the run changed no document")]
+    index = _definitions(ctx, docs)
+    found: list[CheckFinding] = []
+    for path in docs:
+        text = _read_path(ctx, path) or ""
+        for ref in sorted(fmt.linked_ids(text)):
+            homes = index.get(ref, [])
+            if not homes:
+                found.append(_find("fail", criterion, path, f"{ref} is defined by no spec",
+                                   "link an id that exists, or define the behaviour"))
+            elif len(homes) > 1:
+                found.append(_find("fail", criterion, path, f"{ref} is defined {len(homes)} times: "
+                                   + ", ".join(sorted(set(homes))[:3]), "keep one definition; link the others to it"))
+    return found[:12] or [_ok(criterion)]
+
+
+# ---------------------------------------------------------------------------------------------
+# setup
+
+
+def setup_check(ctx: Any) -> Any:
+    """ts-set-form, ts-set-listed, ts-set-links, ts-set-named, ts-set-literal, ts-set-wording, ts-set-evidence,
+    ts-set-ruleread, ts-set-commit."""
+    note, note_path = _read(ctx, "setup_note")
+    overview, overview_path = _read(ctx, "overview")
+    if note is None or overview is None:
+        return checks.result([_find("fail", "ts-set-form", note_path if note is None else overview_path,
+                                    "the setup note or the overview spec cannot be read",
+                                    "write both and name their paths")])
+    found = [_find("fail", "ts-set-form", note_path, f"setup note section `## {h}` is missing or out of order",
+                   f"add `## {h}`") for h in fmt.headings_missing(note, fmt.SETUP_HEADINGS)]
+    specs = _setup_specs(ctx)
+    listed: list[CheckFinding] = []
+    for path in specs:
+        text = _read_path(ctx, path)
+        if text is None:
+            listed.append(_find("fail", "ts-set-listed", path, "the setup note lists this spec but the file does "
+                                "not exist", "write the spec or drop it from the list"))
+            continue
+        spec = fmt.parse_spec(text)
+        if spec.legacy:
+            found.append(_find("fail", "ts-set-form", path, "a new spec is written in the earlier layout",
+                               "use Purpose, Behaviours and Acceptance criteria"))
+        if spec.lines > fmt.SPEC_CAP_LINES:
+            found.append(_find("fail", "ts-set-form", path, f"{spec.lines} lines, over the cap of "
+                               f"{fmt.SPEC_CAP_LINES}", "split the spec by capability"))
+        found += [_find("fail", "ts-set-form", f"{path}:{line}", message, fix) for line, message, fix in
+                  spec.problems[:6]]
+        if path != overview_path and path not in overview:
+            listed.append(_find("fail", "ts-set-listed", overview_path, f"the overview does not name `{path}`",
+                                "name each component spec by its path in the overview's Purpose"))
+    found += _ownership(ctx, [p for p in specs if _read_path(ctx, p) is not None], "ts-set-form")
+    if not any(f.status == "fail" for f in found):
+        found.append(_ok("ts-set-form", overview_path))
+    found += listed or [_ok("ts-set-listed", note_path)]
+    found += _links(ctx, "ts-set-links", specs)
+    written = [p for p in specs if _read_path(ctx, p) is not None]
+    found += _general(ctx, written, "ts-set-named", "ts-set-literal", "ts-set-wording")
+    found += _setup_evidence(ctx, note, note_path, written)
+    found += _ruleread(ctx, "setup", "ts-set-ruleread")
+    found.append(_committed(ctx, "ts-set-commit"))
+    return checks.result(found)
+
+
+EVIDENCE_BASES = ("tested", "read")
+CODE_RANGE = re.compile(r"`([^`:]+):(\d+)(?:-(\d+))?`")
+
+
+def _setup_evidence(ctx: Any, note: str, note_path: str, specs: list[str]) -> list[CheckFinding]:
+    """ts-set-evidence: every behaviour of a spec the setup step wrote has a row in the setup note's `Evidence`,
+    with the basis `tested` or `read`, code that exists named with lines inside the file, and a test file that
+    exists when the basis is `tested` (`extraction.rule.md`)."""
+    rows: dict[str, list[str]] = {}
+    for line in {k.lower(): v for k, v in fmt.sections(note).items()}.get("evidence", []):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 3 and re.fullmatch(rf"{fmt.ID}-B\d+", cells[0].strip("` ")):
+            rows[cells[0].strip("` ")] = cells
+    found: list[CheckFinding] = []
+    for path in specs:
+        for bid in fmt.parse_spec(_read_path(ctx, path) or "").behaviours:
+            cells = rows.get(bid)
+            if cells is None:
+                found.append(_find("fail", "ts-set-evidence", note_path, f"{bid} of `{path}` has no Evidence row",
+                                   "add a row with its basis, the code and lines, and the test"))
+                continue
+            basis = cells[1].strip("` ").lower()
+            if basis not in EVIDENCE_BASES:
+                found.append(_find("fail", "ts-set-evidence", note_path, f"{bid}: basis `{cells[1]}` is not "
+                                   "`tested` or `read`", "a rule only stated somewhere goes under Anomalies"))
+            ranges = CODE_RANGE.findall(cells[2])
+            if not ranges:
+                found.append(_find("fail", "ts-set-evidence", note_path, f"{bid}: no code with lines, "
+                                   "`<path>:<from>-<to>`", "name the code the rule was read in"))
+            for file, start, stop in ranges:
+                text = _read_path(ctx, file)
+                if text is None:
+                    found.append(_find("fail", "ts-set-evidence", note_path, f"{bid}: `{file}` does not exist",
+                                       "name a file of the repository"))
+                elif max(int(start), int(stop or start)) > len(text.splitlines()):
+                    found.append(_find("fail", "ts-set-evidence", note_path, f"{bid}: `{file}` has "
+                                       f"{len(text.splitlines())} lines, the row names line {stop or start}",
+                                       "name lines inside the file"))
+            if basis == "tested":
+                tests = [t.split("::")[0] for t in fmt.CODE_SPAN.findall(cells[3] if len(cells) > 3 else "")]
+                if not tests or any(_read_path(ctx, t) is None for t in tests):
+                    found.append(_find("fail", "ts-set-evidence", note_path, f"{bid}: basis `tested` names no "
+                                       "test file that exists", "name the test, or set the basis to `read`"))
+    return found[:12] or [_ok("ts-set-evidence", note_path)]
+
+
+# ---------------------------------------------------------------------------------------------
+# triage
+
+
+def triage_check(ctx: Any) -> Any:
+    """ts-tri-form, ts-tri-route, ts-tri-covered, ts-tri-ruleread, ts-tri-owner, ts-tri-commit."""
+    text, path = _read(ctx, "triage_note")
+    if text is None:
+        return checks.result([_find("fail", "ts-tri-form", path, "the triage note cannot be read",
+                                    "write the note and name its path")])
+    note = fmt.parse_triage(text)
+    found = [_find("fail", "ts-tri-form", path, f"section `## {h}` is missing or out of order", f"add `## {h}`")
+             for h in note.missing]
+    if not note.criteria:
+        found.append(_find("fail", "ts-tri-form", path, "no numbered acceptance criterion",
+                           "number each criterion the task states"))
+    if not note.gaps:
+        found.append(_find("fail", "ts-tri-form", path, "the Gaps section is neither `None` nor rows `G1`, `G2`, …",
+                           "write `None`, or one row per gap"))
+    if note.deliver not in fmt.DELIVER:
+        found.append(_find("fail", "ts-tri-form", path, "the Route section has no `Deliver: code` or `Deliver: docs`",
+                           "state what the run delivers"))
+    found += [_find("fail", "ts-tri-form", place, message, fix) for place, message, fix in fmt.intent_problems(note)]
+    if not any(f.status == "fail" for f in found):
+        found.append(_ok("ts-tri-form", path))
+
+    # An open question that blocks or shapes the change is answered before the plan, so it keeps the run out of
+    # `plan` as a gap does.
+    settled = note.gaps == "none" and not note.working
+    want = "plan" if settled else ("discovery-only" if note.deliver == "docs" else "discovery")
+    route, gaps = _value(ctx, "route"), _value(ctx, "gaps")
+    bad = []
+    if note.route not in fmt.ROUTES:
+        bad.append(f"the note's route is `{note.route}`, not one of {', '.join(fmt.ROUTES)}")
+    elif note.route == "quick":
+        work = Path(ctx.workdir)
+        bad += fmt.quick_problems(note, spec_exists=lambda p: (work / p).is_file(),
+                                  bookkeeping=regeneration.declared_bookkeeping(work))
+        if ctx.visit > 1:
+            bad.append("a run that came back to triage takes `plan` or `discovery`, never `quick` again")
+        bad += [f.message for f in _commands(ctx, fmt.Plan(commands=note.change_commands), "ts-tri-route")
+                if note.change_commands]
+    elif note.gaps and note.route != want:
+        bad.append(f"the note's route is `{note.route}` but its gaps, open questions and delivery give `{want}`")
+    if settled and note.deliver == "docs":
+        bad.append("a docs delivery with no gap has nothing to write")
+    if route is not None and route != note.route:
+        bad.append(f"the route value `{route}` differs from the note's `{note.route}`")
+    if gaps is not None and note.gaps and gaps != note.gaps:
+        bad.append(f"the gaps value `{gaps}` differs from the note's gap list (`{note.gaps}`)")
+    found += [_find("fail", "ts-tri-route", path, b, "make the route follow the gaps and the open questions")
+              for b in bad] or [
+        _ok("ts-tri-route", path)]
+    found += _covered(ctx, note, path)
+    found += _architectural(ctx, note, path)
+    found += _ruleread(ctx, "triage", "ts-tri-ruleread")
+    found += _owner(ctx, note, path)
+    found.append(_committed(ctx, "ts-tri-commit"))
+    return checks.result(found)
+
+
+def _owner(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+    """ts-tri-owner: with the conversation value `never`, `blocking` or `always`, each gap row ends with its sort and
+    the `Owner decisions` section holds one complete entry for each owner-decision row and none for any other (spec
+    `conversation`, CONV-B4). With no value given to the check, the note is not read for it."""
+    crit = "ts-tri-owner"
+    if (getattr(ctx, "settings", None) or {}).get("conversation") not in ("never", "blocking", "always"):
+        return [_find("n_a", crit, path, "the check is given no conversation value")]
+    bad: list[tuple[str, str, str]] = []  # (place, message, fix)
+    for gap, sort in note.sorts.items():
+        if not sort:
+            bad.append((gap, f"gap row {gap} ends neither `Findable` nor `Owner decision`",
+                        f"end row {gap} with `Findable` or `Owner decision`"))
+    if not note.owner_section:
+        bad.append((fmt.OWNER_HEADING, f"the section `## {fmt.OWNER_HEADING}` is missing",
+                    f"add `## {fmt.OWNER_HEADING}` between Gaps and Route, with an entry for each owner decision or `None`"))
+    else:
+        entered = {e.gap for e in note.owners}
+        for gap, sort in note.sorts.items():
+            if sort == "owner decision" and gap not in entered:
+                bad.append((gap, f"row {gap} goes to the owner but `{fmt.OWNER_HEADING}` has no entry for it",
+                            f"add `- {gap}: <question>` with its options, default and cost"))
+        low, high = fmt.OWNER_OPTIONS
+        for e in note.owners:
+            gap, fix = e.gap, f"complete the entry for {e.gap}"
+            if e.gap not in note.sorts:
+                bad.append((gap, f"entry {gap} answers no row", f"drop the entry or add the row {gap}"))
+                continue
+            if note.sorts[e.gap] == "findable":
+                bad.append((gap, f"entry {gap} is for a row that does not go to the owner", "drop the entry"))
+                continue
+            n = len(e.options)
+            if not e.question:
+                bad.append((gap, f"entry {gap} has no question", fix))
+            if not low <= n <= high:
+                bad.append((gap, f"entry {gap} has {n} option{'s' if n != 1 else ''}, not two to four",
+                            f"give {gap} two to four options under `Options:`"))
+            if not e.default:
+                bad.append((gap, f"entry {gap} has no default", f"add `Default:` with the label of one option of {gap}"))
+            elif n and not e.default_text:
+                bad.append((gap, f"the default of entry {gap} (`{e.default}`) is not one of its options",
+                            f"name the label of one option of {gap}"))
+            if not e.cost:
+                bad.append((gap, f"entry {gap} has no cost", "add `If wrong:` with what a wrong default costs"))
+    if bad:
+        return [_find("fail", crit, place, message, fix) for place, message, fix in bad]
+    return [_ok(crit, path)]
+
+
+def _covered(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+    """ts-tri-covered: each `Covered by <behaviour id> and <criterion id>` names two ids that one spec defines
+    once each, the criterion naming the behaviour; a `covered` value says `yes` exactly when every gap row is
+    covered and there is at least one."""
+    crit, fix = "ts-tri-covered", "cite a behaviour and a criterion that one spec defines, or drop the mark"
+    bad: list[tuple[str, str]] = []
+    if note.covered_claimed != note.covered_rows:
+        bad.append((path, "a gap row says `Covered by` without a behaviour id and a criterion id"))
+    index = _spec_index(ctx, _walk(ctx)) if note.covered else {}
+    for behaviour, criterion in note.covered:
+        place, where = f"{behaviour} and {criterion}", {i: index.get(i, []) for i in (behaviour, criterion)}
+        wrong = next((f"`{i}` is defined {len(w)} times in the specs, not once" for i, w in where.items()
+                      if len(w) != 1), None)
+        if wrong is None and where[behaviour][0] != where[criterion][0]:
+            wrong = f"`{behaviour}` and `{criterion}` are defined in two different specs"
+        if wrong is None:
+            spec = fmt.parse_spec(_read_path(ctx, where[behaviour][0]) or "")
+            if not spec.legacy and behaviour not in getattr(spec.criteria.get(criterion), "proves", []):
+                wrong = f"`{criterion}` does not name `{behaviour}`"
+        if wrong is not None:
+            bad.append((place, wrong))
+    value = _value(ctx, "covered")
+    if value is not None:
+        every = note.gap_rows > 0 and note.covered_rows == note.gap_rows and not note.working
+        if value != ("yes" if every else "no"):
+            bad.append((path, f"the covered value `{value}` differs from the note ({note.covered_rows} of "
+                              f"{note.gap_rows} gap rows say `Covered by`, {len(note.working)} open question(s) "
+                              "block or shape the change)"))
+    if bad:
+        return [_find("fail", crit, place, message, fix) for place, message in bad]
+    if note.covered or value is not None:
+        return [_ok(crit, path)]
+    return [_find("n_a", crit, path, "no gap row says `Covered by`")]
+
+
+CRITERION_NUMBERS = re.compile(r"criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*)", re.I)
+
+
+def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+    """ts-tri-architectural, ts-tri-conflict: on a repository with a marked spec the note lists the architectural
+    behaviours the task touches, each list item in the row form and each id one a marked spec defines, or says
+    `None`; each `conflicts` row names criteria of the note and is paired with a gap row sorted `Owner decision` that
+    cites its id and each of those numbers."""
+    listing, pairing = "ts-tri-architectural", "ts-tri-conflict"
+    pairs = [(p, _read_path(ctx, p) or "") for p in _walk(ctx) if p.endswith(".spec.md")]
+    ids = fmt.architectural_ids(pairs)
+    if not ids:
+        return [_find("n_a", listing, path, "no spec of the repository is marked architectural"),
+                _find("n_a", pairing, path, "no spec of the repository is marked architectural")]
+    mark = (f"a spec is marked by the exact line `{fmt.ARCH_MARK}` as the first non-blank line after its title, "
+            "and a retired or moved id is not one")
+    form = "`- <id>: meets|conflicts[ criterion <n>[, <n>]]. <why>`"
+    bad: list[tuple[str, str, str]] = []
+    if not note.arch_section:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` is missing; a spec of the repository is marked",
+                    f"add `## {fmt.ARCH_SECTION}` after `## Existing documents` with a row for each behaviour the task "
+                    "touches, or `None`"))
+    elif not note.arch_rows and not note.arch_unread and not note.arch_none:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` holds neither a row nor `None`",
+                    f"write one row {form} for each behaviour the task touches, or the single word `None`"))
+    for line in note.arch_unread:
+        bad.append((fmt.ARCH_SECTION, f"a row of `## {fmt.ARCH_SECTION}` is not in the form {form}: `{line[:80]}`",
+                    "write the id, a colon, `meets` or `conflicts criterion <n>`, a full stop and one line of why"))
+    for row in note.arch_rows:
+        if row.id not in ids:
+            bad.append((row.id, f"`{row.id}` is no behaviour of a marked spec; {mark}",
+                        f"name a behaviour of a marked spec ({', '.join(sorted(ids)[:6])}) or drop the row"))
+    found = [_find("fail", listing, place, message, fix) for place, message, fix in bad]
+    problems: list[tuple[str, str, str]] = []
+    conflicts = [r for r in note.arch_rows if r.word == "conflicts"]
+    for row in conflicts:
+        missing = [n for n in row.criteria if n not in note.criteria]
+        if not row.criteria:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names no criterion by its number",
+                             "write `conflicts criterion <n>` with the number of each criterion that conflicts"))
+        elif missing:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names criterion {missing[0]}, which the "
+                             "note does not have", "name a criterion number of the note"))
+        token = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(row.id)}(?!\d)")
+        cited: set[int] = set()
+        for gap, sort in note.sorts.items():
+            text = note.gap_text.get(gap, "")
+            if sort == "owner decision" and token.search(text):
+                for m in CRITERION_NUMBERS.finditer(text):
+                    cited |= {int(n) for n in re.findall(r"\d+", m.group(1))}
+        if not any(note.sorts.get(g) == "owner decision" and token.search(t) for g, t in note.gap_text.items()):
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` has no gap row sorted `Owner decision` "
+                             "that names its id", f"add a `decision needed` gap row ending `Owner decision` that names "
+                             f"`{row.id}` and the criterion number, with its entry"))
+        elif row.criteria and not set(row.criteria) <= cited:
+            left = sorted(set(row.criteria) - cited)
+            problems.append((row.id, f"no owner decision names `{row.id}` with criterion {left[0]}",
+                             "name each criterion of the row in a decision that cites the id"))
+    found += [_find("fail", pairing, place, message, fix) for place, message, fix in problems]
+    if not bad:
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(pairing, path) if conflicts else _find("n_a", pairing, path, "no `conflicts` row"))
+    return found
+
+
+# ---------------------------------------------------------------------------------------------
+# discovery
+
+
+def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
+    found = []
+    for p in _changed_docs(ctx):
+        parts = Path(p).parts
+        folder = next((d for d in reversed(parts[:-1]) if d in fmt.SUFFIX_BY_FOLDER), None)
+        name = parts[-1]
+        if folder is None or name.lower() in ("readme.md", "index.md"):
+            continue
+        suffix = fmt.SUFFIX_BY_FOLDER[folder]
+        if not name.endswith(suffix):
+            found.append(_find("fail", criterion, p, f"a document under `{folder}/` ends with `{suffix}`",
+                               f"rename it to end with `{suffix}`"))
+    return found or [_ok(criterion)]
+
+
+def discovery_check(ctx: Any) -> Any:
+    """ts-dis-form, ts-dis-budget, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
+    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead, ts-dis-adrspecs,
+    ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain, ts-dis-answered, ts-dis-ruleread, ts-dis-commit.
+
+    In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
+    hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
+    `docs/tasks/`); and the commit is left out. A statement about what the package does (its prompts, its preview)
+    is no finding of this check: the package's tests prove it."""
+    text, path = _preview_handoff(ctx) if ctx.preview else _read(ctx, "handoff")
+    if text is None:
+        return checks.result([_find("fail", "ts-dis-form", path, "the hand-off cannot be read",
+                                    "write the hand-off and name its path")])
+    found = [_find("fail", "ts-dis-form", path, f"hand-off section `## {h}` is missing or out of order",
+                   f"add `## {h}`") for h in fmt.headings_missing(text, fmt.HANDOFF_HEADINGS) if h != READING]
+    found += _spec_form(ctx, "ts-dis-form", budget_criterion="ts-dis-budget")
+    found += _names(ctx, "ts-dis-names")
+    found += _links(ctx, "ts-dis-links")
+    specs, _ = _edited_specs(ctx)
+    found = _passes_after_failures(found + _ownership(ctx, specs, "ts-dis-form", "ts-dis-depends"), "ts-dis-form")
+    found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
+    found += _spec_names(ctx, specs, "ts-dis-specname")
+    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody")
+    found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
+    found += _reading(ctx, text, path)
+    found += _uncertain(ctx, text, path)
+    found += _answered(ctx, text, path)
+    found += _architectural_handoff(ctx, text, path)
+    found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
+    if not ctx.preview:
+        found.append(_committed(ctx, "ts-dis-commit"))
+    return _result(ctx, found)
+
+
+def _preview_handoff(ctx: Any) -> tuple[str | None, str]:
+    """(text, path) of the hand-off in a preview: the path the state holds, else `<task id>.handoff.md` beside the
+    triage note, or in `docs/tasks/` when the state holds no triage note."""
+    text, path = _read(ctx, "handoff")
+    if path != "handoff" or text is not None:
+        return text, path
+    note = checks.artifact_path(ctx, "triage_note")
+    folder = str(Path(note).parent) if note else "docs/tasks"
+    task = str((ctx.request or {}).get("task_id") or "task")
+    own = (Path(folder) / f"{task}.handoff.md").as_posix()
+    return _read_path(ctx, own), own
+
+
+# The pointer line of the decision rule: one line of text that names a spec or a decision record by its path, anywhere
+# in it (a run writes a sentence with a link, and the sentence goes on after the link). A heading or a table row is
+# a section or a row added to the body, not a pointer line.
+POINTER_LINE = re.compile(r"^(?![\s#|]).*[\w./-]+\.(?:spec|adr)\.md\b")
+FIX_BODY = ("restore the base copy of the record, add at most one pointer line directly under its title that names "
+            "the spec or the record by path, and write a new record that replaces it for a changed decision")
+
+
+def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
+    """path -> base copy, for each of `records` that the run's base commit holds and that no other record of that
+    commit replaces (decision rule: what makes a record accepted). A record replaces only the record a link target
+    or code span names directly after `replaces` or `supersedes` in its `Context`; two records whose pointer lines
+    name each other stand beside each other and replace neither. Empty with no base commit or when the base's
+    records cannot be listed."""
+    base = routing.own_base(ctx.git)
+    if not base:
+        return {}
+    held = {p: t for p in records if (t := _at_ref(ctx, base, p)) is not None}
+    if not held:
+        return {}
+    got = ctx.resolve("git show HEAD")
+    names = _git_lines(ctx, replace(got, argv=("git", "ls-tree", "-r", "--name-only", base))) \
+        if hasattr(got, "argv") else None
+    if names is None:
+        return {}
+    listed = [n for n in names if n.endswith(".adr.md")]
+    others = {p: t for p in listed if (t := _at_ref(ctx, base, p)) is not None}
+    known = set(others) | set(held)
+    pointed = {p: _pointer_targets(p, t, known) for p, t in {**others, **held}.items()}
+    replaced_by: dict[str, set[str]] = {}
+    for p, t in {**others, **held}.items():
+        for target in _replaced_targets(p, t, known):
+            if target != p and not (p in pointed.get(target, set()) and target in pointed.get(p, set())):
+                replaced_by.setdefault(target, set()).add(p)
+    return {path: text for path, text in held.items() if path not in replaced_by}
+
+
+_PATH_IN_LINE = re.compile(r"[\w./-]+\.adr\.md(?:#[\w.-]*)?")
+# `replaces` or `supersedes`, then a link (its target plain or in angle brackets) or a code span, with nothing between
+# but spaces and, if written, `the record` or `the decision record`. The verb after `neither`, `nor` or `never` says
+# that the record does not replace: the first group then holds that word and the match is not a replacement. No other
+# word of the sentence is read.
+_AFTER_REPLACES = re.compile(
+    r"(?:\b(neither|nor|never)\s+)?\b(?:replaces|supersedes)\s+(?:the\s+(?:decision\s+)?record\s+)?"
+    r"(?:\[[^\]]*\]\(\s*<?([^)\s>]*)>?[^)]*\)|`([^`]+)`)", re.I)
+
+
+def _resolve_record(owner: str, target: str, known: set[str]) -> str | None:
+    """The record of `known` that `target` names, from the repository root or relative to `owner`'s folder; an
+    anchor after `#` is cut off."""
+    target = target.split("#", 1)[0].strip()
+    if not target.endswith(".adr.md"):
+        return None
+    for cand in (posixpath.normpath(target), posixpath.normpath(posixpath.join(posixpath.dirname(owner), target))):
+        if cand in known:
+            return cand
+    return None
+
+
+def _pointer_targets(path: str, text: str, known: set[str]) -> set[str]:
+    """The records named by the pointer lines of a record: the pointer lines directly under its title, each set
+    apart by blank lines."""
+    lines = text.split("\n")
+    title = next((i for i, ln in enumerate(lines) if ln.startswith("# ")), None)
+    out: set[str] = set()
+    if title is None:
+        return out
+    for ln in lines[title + 1:]:
+        if not ln.strip():
+            continue
+        if not POINTER_LINE.match(ln):
+            break
+        for m in _PATH_IN_LINE.finditer(ln):
+            if (r := _resolve_record(path, m.group(0), known)) is not None:
+                out.add(r)
+    return out
+
+
+def _replaced_targets(path: str, text: str, known: set[str]) -> set[str]:
+    """The records a record replaces: the link target or code span that follows `replaces` or `supersedes` in its
+    `Context` (`_AFTER_REPLACES`), unless the verb follows `neither`, `nor` or `never`."""
+    out: set[str] = set()
+    for ln in _context_lines(text):
+        for m in _AFTER_REPLACES.finditer(ln):
+            if m.group(1):
+                continue
+            if (r := _resolve_record(path, m.group(2) or m.group(3) or "", known)) is not None:
+                out.add(r)
+    return out
+
+
+def _context_lines(text: str) -> list[str]:
+    """The lines of the `Context` section of a record, with the section's whole text joined to each so that a
+    sentence over several lines is read together."""
+    body = " ".join(fmt.sections(text).get("Context", []))
+    return [body] if body.strip() else []
+
+
+def _body_edit(base: str, text: str) -> int:
+    """0 when `text` is the base copy or the base copy with one pointer line added directly under the title or
+    directly under a pointer line the record already holds (set apart by blank lines); else the 1-based line of the
+    first difference."""
+    if base == text:
+        return 0
+    old, new = base.split("\n"), text.split("\n")
+    title = next((i for i, ln in enumerate(old) if ln.startswith("# ")), None)
+    first = next((i + 1 for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)) + 1)
+    if title is None or new[:title + 1] != old[:title + 1]:
+        return first
+    for k in range(title + 2, len(new) - 1):
+        if not new[k - 1].strip() and POINTER_LINE.match(new[k]) and not new[k + 1].strip():
+            # blank lines at the place of the added line carry no meaning: compare what stays on each side of it
+            left, right = new[:k], new[k + 1:]
+            while left and not left[-1].strip():
+                left.pop()
+            while right and not right[0].strip():
+                right.pop(0)
+            rest = old[len(left):]
+            while rest and not rest[0].strip():
+                rest.pop(0)
+            if old[:len(left)] == left and rest == right:
+                return 0
+        if new[k].strip() and not POINTER_LINE.match(new[k]):
+            break  # only the head block (pointer lines set apart by blank lines) may take the added line
+    return first
+
+
+def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[CheckFinding]:
+    """The decision rule's form on every decision record the run created or changed (`form_id`, failures) and its
+    leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable. A
+    record the run's base commit holds as accepted is read by `body_id` alone: unchanged, or with one pointer line
+    directly under its title or under a pointer line it holds, and any other change fails, its removal included. Records the run did not touch are
+    not read."""
+    records = [p for p in _changed_docs(ctx) if p.endswith(".adr.md")]
+    texts: list[tuple[str, str]] = []
+    for p in records:
+        t = _read_path(ctx, p)
+        if t is not None:
+            texts.append((p, t))
+    accepted = _accepted_records(ctx, records) if records else {}
+    have = {p for p, _ in texts}
+    # A record the workspace no longer holds (removed, or renamed: its old path) is the largest edit of its body.
+    body: list[CheckFinding] = [
+        _find("fail", body_id, p, f"`{p}` is an accepted record and its body is not edited: the run removed or "
+              "renamed it", FIX_BODY) for p in records if p not in have and p in accepted]
+    form: list[CheckFinding] = []
+    leads: list[CheckFinding] = []
+    read = 0
+    for path, text in texts:
+        if path in accepted:
+            line = _body_edit(accepted[path], text)
+            if line:
+                body.append(_find("fail", body_id, f"{path}:{line}",
+                                  f"`{path}` is an accepted record and its body is not edited: it changed beyond "
+                                  "one pointer line under its title", FIX_BODY))
+            continue
+        read += 1
+        fails, said = fmt.decision_problems(text)
+        form += [_find("fail", form_id, f"{path}:{n}", msg, fix) for n, msg, fix in fails[:LITERAL_MAX]]
+        leads += [_find("maybe", lead_id, f"{path}:{n}", msg, fix) for n, msg, fix in said[:LITERAL_MAX]]
+    out: list[CheckFinding] = []
+    out += (body or [_ok(body_id)]) if accepted else [
+        _find("n_a", body_id, message="the step changed no decision record the base commit holds as accepted")]
+    if read:
+        out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
+    else:
+        out += [_find("n_a", c, message="the step created or changed no decision record") for c in (form_id, lead_id)]
+    return out
+
+
+_LINK_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)")
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+# The engine clips a finding's place, message and fix at 200 characters each, and a record's path can be over 100. So
+# each field holds one path at most, the path comes first, and the words after it are few: nothing a reader needs
+# stands behind a path where the clip would take it.
+SPECS_STILL = "is replaced and this spec still names it"
+SPECS_BASE = "is replaced: this spec named it on the base and now names neither record"
+FIX_SPECS = "replaces it: state its decision and name it, not the replaced record"
+PAIR_SAYS = "is named by this record or names it, with no pointer line each way"
+PAIR_HARM = "two records that may disagree, each read without the other"
+FIX_PAIR = (f"{PAIR_HARM}: add a pointer line under the title of each that names the other by path, or replace one "
+            "whole with the other")
+
+
+def _workspace_docs(ctx: Any) -> tuple[list[str], list[str]]:
+    """(decision records, specs) of the workspace: every `.adr.md` and `.spec.md` file, with the changed ones that
+    sit in a folder the walk skips."""
+    files = _walk(ctx)
+    for p in _changed_docs(ctx):
+        if p not in files and (Path(ctx.workdir) / p).is_file():
+            files.append(p)
+    return ([p for p in files if p.endswith(".adr.md")], [p for p in files if p.endswith(".spec.md")])
+
+
+def _named_records(path: str, text: str, known: set[str], plain: bool = False) -> set[str]:
+    """The records of `known` that a document names by path: a link target or a code span, and, when `plain`, any
+    path written in a pointer line (`_pointer_targets`). The link's text is not read."""
+    out: set[str] = set()
+    for pattern in (_LINK_TARGET, _CODE_SPAN):
+        for m in pattern.finditer(text):
+            if (r := _resolve_record(path, m.group(1), known)) is not None:
+                out.add(r)
+    if plain:
+        out |= _pointer_targets(path, text, known)
+    out.discard(path)
+    return out
+
+
+def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> list[CheckFinding]:
+    """The checks over every decision record and spec of the workspace. `specs_id`: a record the run wrote that
+    replaces another record (its base copy, if it has one, did not already replace that record) is not named by any
+    spec, and a spec that named the replaced record on the base commit
+    names the replacing one. `pair_id` (leads): each pair of records, neither replaced by another record, in which one
+    names the other and the two do not stand beside each other, when the run bears on the pair: it added or changed
+    one of the two records, or a spec it added or changed names one of them. A pair among records the run left
+    alone is not reported in that run. `unread_id` (leads): a record that cannot be read, which is in no pair."""
+    records, specs = _workspace_docs(ctx)
+    if not records:
+        why = "the workspace holds no decision record"
+        return [_find("n_a", c, message=why) for c in (specs_id, pair_id, unread_id)]
+    known = set(records)
+    # The engine decodes with replacement, so a record that is not text shows as U+FFFD or NUL.
+    texts = {p: t for p in records if (t := _read_path(ctx, p)) is not None and "�" not in t and "\0" not in t}
+    unread = [p for p in records if p not in texts]
+    pointed = {p: _pointer_targets(p, t, known) for p, t in texts.items()}
+    replaced_by: dict[str, set[str]] = {}
+    for p, t in texts.items():
+        for target in _replaced_targets(p, t, known):
+            if target != p and not (p in pointed.get(target, set()) and target in pointed.get(p, set())):
+                replaced_by.setdefault(target, set()).add(p)
+    out: list[CheckFinding] = []
+    # the spec side
+    base = routing.own_base(ctx.git)
+    changed = set(_changed_docs(ctx))
+    wrote = {p for p in changed if p.endswith(".adr.md")}
+
+    def _already(new: str, old: str) -> bool:
+        """Whether the base copy of `new` already replaced `old`: the run then wrote no replacement of it."""
+        held = _at_ref(ctx, base, new) if base else None
+        return held is not None and old in _replaced_targets(new, held, known)
+
+    replacements = sorted((new, old) for old, news in replaced_by.items() for new in news
+                          if new in wrote and (not base or _at_ref(ctx, base, old) is not None)
+                          and not _already(new, old))
+    if not replacements:
+        out.append(_find("n_a", specs_id, message="the run wrote no decision record that replaces another record"))
+    else:
+        spec_texts = {s: _read_path(ctx, s) or "" for s in specs}
+        now = {s: _named_records(s, t, known) for s, t in spec_texts.items()}
+        before: dict[str, set[str]] = {}
+        if base:
+            for s in specs:
+                if (t := _at_ref(ctx, base, s)) is not None:
+                    before[s] = _named_records(s, t, known)
+        for new, old in replacements:
+            for s in specs:
+                if old in now[s]:
+                    why = SPECS_STILL
+                elif old in before.get(s, set()) and new not in now[s]:
+                    why = SPECS_BASE
+                else:
+                    continue
+                out.append(_find("fail", specs_id, s, f"`{old}` {why}", f"`{new}` {FIX_SPECS}"))
+        out += [] if any(f.criterion == specs_id for f in out) else [_ok(specs_id)]
+    # the pair check
+    names = {p: _named_records(p, t, known, plain=True) for p, t in texts.items()}
+    pairs: set[tuple[str, str]] = set()
+    for a, named in names.items():
+        for b in named:
+            if b in texts and a not in replaced_by and b not in replaced_by and b != a \
+                    and not (b in pointed[a] and a in pointed[b]):
+                pairs.add((min(a, b), max(a, b)))
+    # What the run bears on: the records it wrote and the records a spec it wrote names. The run's own notes (the
+    # hand-off lists what the plan will read) are not counted, or every record read would bring its pairs in.
+    touched = wrote & known
+    for s in specs:
+        if s in changed and (t := _read_path(ctx, s)) is not None:
+            touched |= _named_records(s, t, known)
+    if not touched:
+        out.append(_find("n_a", pair_id, message="the run added or changed no decision record, and no spec it added "
+                         "or changed names one"))
+    else:
+        leads = [_find("maybe", pair_id, a, f"`{b}` {PAIR_SAYS}", FIX_PAIR) for a, b in sorted(pairs)
+                 if a in touched or b in touched]
+        out += leads or [_ok(pair_id)]
+    out += [_find("maybe", unread_id, p, f"`{p}` is not read: the check cannot read it as text, so it is in no pair",
+                  "make the record readable text") for p in unread] or [_ok(unread_id)]
+    return out
+
+
+CLOSED_HEADING = "Uncertainties closed"
+# How a row of `Uncertainties closed` ends its question: what was found, the owner's answer, or an assumption taken.
+CLOSED_ROW = re.compile(r"\b(Answered|Owner|Assumed)\b\s*:", re.I)
+
+
+def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-uncertain: every open question of the triage note that blocks or shapes the change has one line under
+    the hand-off's `Uncertainties closed` that names its id and says how it ended: `Answered:` with where it was
+    read, `Owner:` with the answer, or `Assumed:` with the assumption taken and `If wrong:`."""
+    crit = "ts-dis-uncertain"
+    note_text, note_path = _read(ctx, "triage_note")
+    working = fmt.parse_triage(note_text or "").working
+    if not working:
+        return [_find("n_a", crit, path, "the triage note has no open question that blocks or shapes the change")]
+    lines = {k.lower(): v for k, v in fmt.sections(text).items()}.get(CLOSED_HEADING.lower())
+    if lines is None:
+        return [_find("fail", crit, path, f"hand-off section `## {CLOSED_HEADING}` is missing",
+                      f"add `## {CLOSED_HEADING}` with one line for each of {', '.join(u.id for u in working)}")]
+    found: list[CheckFinding] = []
+    for u in working:
+        mine = [ln for ln in lines if re.search(rf"(?<![\w-]){u.id}(?![\w-])", ln)]
+        if not mine:
+            found.append(_find("fail", crit, u.id, f"`## {CLOSED_HEADING}` has no line for {u.id}",
+                               f"add `- {u.id}: Answered: …`, `Owner: …` or `Assumed: …`"))
+            continue
+        end = CLOSED_ROW.search(mine[0])
+        if end is None:
+            found.append(_find("fail", crit, u.id, f"the line for {u.id} says neither `Answered:`, `Owner:` nor "
+                               "`Assumed:`", "say how the question ended"))
+        elif end.group(1).lower() == "assumed" and not fmt.IF_WRONG.search(mine[0]):
+            found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
+                               "is wrong", "end the line with `If wrong: <what it costs>`"))
+    return found or [_ok(crit, path)]
+
+
+ASSUMED_LINE = re.compile(r"\bAssumed\s*:|\bdefault\s+taken\b", re.I)
+ANSWERED_OPTION = re.compile(r"\b(?:answered\b\s*:?|owner\s*:)\s*[`'\"(]?([A-Za-z0-9]+)\b(?=\s*(?:$|[`'\").,;:(—–-]))", re.I)
+LINE_LEAD = re.compile(r":|\bdefault\s+taken\b|\banswered\b", re.I)
+
+
+def _line_is_about(line: str, name: str) -> bool:
+    """Whether the line is about the question `name`: the question ids stand in its lead, the words before its first
+    colon or its `default taken` or `answered`; a line with no id there is about every id it holds. A line that
+    leads with one question and only mentions another (`G3: default taken a, as G2 settles`) is about the first."""
+    pattern = rf"(?<![\w-]){re.escape(name)}(?![\w-])"
+    lead = LINE_LEAD.split(line, maxsplit=1)[0]
+    return bool(re.search(pattern, lead if re.search(r"(?<![\w-])[A-Za-z]\d+(?![\w-])", lead) else line, re.I))
+
+
+def _answered(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-answered: a line under `Decisions` or `Uncertainties closed` that says `Assumed:` or `default taken` for a
+    question the owner answered, or `answered <option>` or `Owner: <option>` with an option other than the owner's, fails and names the
+    question. The answers are read from the file the artifact `answers` names, by its path (it lies under the state
+    root, outside the workspace); a name under `defaulted` is no answer. With no answers there is nothing to compare."""
+    crit = "ts-dis-answered"
+    where = checks.artifact_path(ctx, "answers")
+    if where is None:
+        return [_find("n_a", crit, path, "the run made no pause, so no question has an answer of the owner")]
+    answers = summary._answers(ctx)
+    if answers is None:
+        return [_find("n_a", crit, where, f"the answers file `{where}` is missing, unreadable or malformed, so "
+                      "nothing is compared")]
+    note_text, _ = _read(ctx, "triage_note")
+    entries = {e.gap.lower(): e for e in fmt.parse_triage(note_text or "").owners}
+    low = {k.lower(): v for k, v in fmt.sections(text).items()}
+    lines = [ln for h in ("decisions", CLOSED_HEADING.lower()) for ln in low.get(h, [])]
+    found: list[CheckFinding] = []
+    for name, value in answers.items():
+        qid = name.upper()
+        mine = [ln for ln in lines if _line_is_about(ln, name)]
+        entry = entries.get(name.lower())
+        labels = {lab.lower() for lab, _ in entry.options if lab} if entry else set()
+        chosen = str(value).strip().lower()
+        for ln in mine:
+            if ASSUMED_LINE.search(ln):
+                why = "says `Assumed:` or `default taken`"
+            else:
+                bad = [m.group(1) for m in ANSWERED_OPTION.finditer(ln)
+                       if m.group(1).lower() in labels and chosen in labels and m.group(1).lower() != chosen]
+                if not bad:
+                    continue
+                why = f"says `answered {bad[0]}`"
+            found.append(_find("fail", crit, qid, f"the owner answered {qid} and the hand-off line for it {why} "
+                               f"(`{ln.strip()[:120]}`)", f"say that {qid} was answered with the owner's answer"))
+            break
+    return found or [_ok(crit, path)]
+
+
+def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-architectural, ts-dis-conflict: each behaviour the triage note lists has one line under the hand-off's
+    `Architectural behaviours` with the state `met`, `changed` or `kept`; a `conflicts` row is never `met`, and a
+    `kept` row leaves every spec, record and research note unchanged."""
+    listing, closing = "ts-dis-architectural", "ts-dis-conflict"
+    note_text, _ = _read(ctx, "triage_note")
+    rows = fmt.parse_triage(note_text or "").arch_rows
+    if not rows:
+        why = "the triage note lists no architectural behaviour"
+        return [_find("n_a", listing, path, why), _find("n_a", closing, path, why)]
+    states = fmt.parse_architectural_handoff(text)
+    section = fmt.ARCH_SECTION
+    found: list[CheckFinding] = []
+    ids = list(dict.fromkeys(r.id for r in rows))
+    if not any(h.lower() == section.lower() for h in fmt.sections(text)):
+        found.append(_find("fail", listing, path, f"hand-off section `## {section}` is missing; the note lists "
+                           f"{', '.join(ids)}", f"add `## {section}` after `## Decisions` with one line for each id"))
+    else:
+        for bid in ids:
+            if bid not in states:
+                found.append(_find("fail", listing, bid, f"`## {section}` has no line for {bid}",
+                                   f"add `- {bid}: met|changed|kept. <why>`"))
+            elif states[bid] not in fmt.ARCH_STATES:
+                found.append(_find("fail", listing, bid, f"the line for {bid} says `{states[bid]}`, not `met`, "
+                                   "`changed` or `kept`", "write one of the three states"))
+    changed = [p for p in _changed_docs(ctx) if p.endswith((".spec.md", ".adr.md", ".rsrch.md"))]
+    problems: list[CheckFinding] = []
+    for row in rows:
+        if row.word != "conflicts":
+            continue
+        state = states.get(row.id)
+        if state == "met":
+            problems.append(_find("fail", closing, row.id, f"the row of `{row.id}` says `conflicts` and its hand-off "
+                                  "line says `met`", "write `changed` or `kept`"))
+        elif state == "kept" and changed:
+            problems.append(_find("fail", closing, changed[0], f"`{row.id}` is `kept` and the step changed "
+                                  f"`{changed[0]}`", "write no spec, record or research note when keeping"))
+    found += problems
+    if not any(f.criterion == listing for f in found):
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(closing, path) if any(r.word == "conflicts" for r in rows)
+                     else _find("n_a", closing, path, "no `conflicts` row"))
+    return found
+
+
+# The spec rule's `General rules, not cases`: words that narrate a change, and an issue reference. Leads for the
+# judge (ts-dis-literal, a warning), never a failure: a rule may say "instead of" or name a ticket field on purpose.
+CHANGE_WORDS = re.compile(r"\b(no longer|any ?more|known limit|this change|used to|"
+                          r"as before|is now|are now)\b", re.I)
+ISSUE_REF = re.compile(r"(?<![\w&/#])#\d+\b")
+LITERAL_MAX = 8
+
+
+def _packages(ctx: Any) -> list[tuple[str, list[str]]]:
+    """(package folder, the names it goes by) for each workflow package of the repository: a folder holding a
+    `tempergraph.json`, at the top or one folder down. The names are its folder name and its workflow name."""
+    root = Path(ctx.workdir)
+    out: list[tuple[str, list[str]]] = []
+    for manifest in sorted([*root.glob("*/tempergraph.json"), *root.glob("*/*/tempergraph.json")]):
+        folder = manifest.parent.relative_to(root).as_posix()
+        names = {manifest.parent.name}
+        try:
+            name = json.loads(manifest.read_text(encoding="utf-8")).get("name")
+        except (OSError, ValueError, AttributeError):
+            name = None
+        if isinstance(name, str) and len(name) >= 3:
+            names.add(name)
+        out.append((folder, sorted(names, key=len, reverse=True)))
+    return out
+
+
+def _untracked(ctx: Any, path: str, reuse: bool = False) -> bool:
+    """True for a file the session created and git does not track yet: the workspace holds it and no commit does.
+    Git is asked once for a check, for every untracked file, and the command carries no path: a path with a space or
+    another character a shell reads is compared as text."""
+    return path in _untracked_paths(ctx, reuse) and _read_path(ctx, path) is not None
+
+
+def _untracked_paths(ctx: Any, reuse: bool = False) -> frozenset[str]:
+    held = getattr(ctx, "_ts_untracked", None)
+    if isinstance(held, frozenset):
+        return held
+    paths: frozenset[str] = frozenset()
+    run = ctx.run("git status --porcelain --untracked-files=all -z", reuse=reuse)
+    if not run.not_started and run.exit_code == 0:
+        try:
+            out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            out = ""
+        paths = frozenset(e[3:] for e in out.split("\0") if e.startswith("?? "))
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute asks again
+        ctx._ts_untracked = paths
+    return paths
+
+
+def _added_lines(ctx: Any, path: str, reuse: bool = False) -> list[tuple[int, str]]:
+    """(line number, text) of the lines the run added to a spec; every line when there is no base to compare.
+    With `reuse` the diff is asked for with reuse, so a second gate run on the same tree starts nothing (CHK-B13)."""
+    base = getattr(ctx.git, "base", None) if ctx.git is not None else None
+    if base and not _untracked(ctx, path, reuse):
+        got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
+        run = ctx.run(replace(got, argv=("git", "diff", "--unified=0", base, "--", path))
+                      if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}", reuse=reuse)
+        if not run.not_started and run.exit_code == 0:
+            try:
+                diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                diff = None
+            if diff is not None:
+                out: list[tuple[int, str]] = []
+                line = 0
+                for ln in diff.splitlines():
+                    hunk = re.match(r"@@ -\S+ \+(\d+)", ln)
+                    if hunk:
+                        line = int(hunk.group(1))
+                    elif ln.startswith("+") and not ln.startswith("+++"):
+                        out.append((line, ln[1:]))
+                        line += 1
+                return out
+    return list(enumerate((_read_path(ctx, path) or "").splitlines(), start=1))
+
+
+def _general(ctx: Any, specs: list[str], named_id: str, literal_id: str, wording_id: str) -> list[CheckFinding]:
+    """The spec rule's `General rules, not cases` and the wording of a behaviour, on the lines a step added to
+    `specs`. `named_id`: no line names a workflow package or its workflow outside that package (a failure).
+    `literal_id`: lines that narrate a change or cite an issue or the task (leads). `wording_id`: a behaviour sentence
+    over the length limit, a word two readers could measure differently, a placeholder left from drafting (leads)."""
+    ids = (named_id, literal_id, wording_id)
+    if not specs:
+        return [_find("n_a", c, message="the step edited no spec") for c in ids]
+    packages = _packages(ctx)
+    task = str((ctx.request or {}).get("task_id") or "")
+    task_word = re.compile(rf"(?<![\w-]){re.escape(task)}(?![\w-])") if len(task) >= 3 else None
+    named: list[CheckFinding] = []
+    literal: list[CheckFinding] = []
+    wording: list[CheckFinding] = []
+    for path in specs:
+        denied = [n for folder, names in packages if not (path + "/").startswith(folder + "/") for n in names]
+        pattern = re.compile(r"(?<![\w-])(" + "|".join(map(re.escape, denied)) + r")(?![\w])", re.I) if denied else None
+        for number, text in _added_lines(ctx, path):
+            hit = pattern.search(text) if pattern else None
+            if hit and len(named) < LITERAL_MAX:
+                named.append(_find("fail", named_id, f"{path}:{number}",
+                                   f"names the workflow `{hit.group(1)}`, whose package does not hold this spec",
+                                   "state the capability without the workflow: a placeholder for its units, "
+                                   "its need as a general rule"))
+            lead = CHANGE_WORDS.search(text) or ISSUE_REF.search(text) or (task_word.search(text) if task_word else None)
+            if lead and len(literal) < LITERAL_MAX:
+                literal.append(_find("maybe", literal_id, f"{path}:{number}",
+                                     f"`{lead.group(0)}` may tie the line to the task or to a change",
+                                     "state the rule as if it always held; keep the task's case in the task notes"))
+            said = _wording(text)
+            if said and len(wording) < LITERAL_MAX:
+                wording.append(_find("maybe", wording_id, f"{path}:{number}", said[0], said[1]))
+    return (named or [_ok(named_id)]) + (literal or [_ok(literal_id)]) + (wording or [_ok(wording_id)])
+
+
+# The spec rule's Behaviours: the sentence's length limit, words two readers could measure differently, and
+# placeholders left from drafting. Leads for the judge, never failures.
+STATEMENT_MAX = 500
+VAGUE = re.compile(r"\b(fast|quickly|robust(ly)?|secure(ly)?|intuitive(ly)?|appropriate(ly)?|reasonabl[ey]|"
+                   r"user-friendly|scalable|seamless(ly)?|correctly|properly|as expected)\b", re.I)
+PLACEHOLDER = re.compile(r"\b(TODO|TBD|TKTK|FIXME)\b|\?\?\?|<(…|\.\.\.)>")
+
+
+def _wording(text: str) -> tuple[str, str] | None:
+    """(message, fix) for an added spec line whose wording the spec rule warns about, or None."""
+    line = text.strip()
+    held = PLACEHOLDER.search(line)
+    if held:
+        return f"`{held.group(0)}` is a placeholder left from drafting", "write the rule, or leave it out"
+    statement = fmt.BEHAVIOUR_LINE.match(line)
+    if statement and len(line) > STATEMENT_MAX:
+        return (f"the behaviour sentence has {len(line)} characters, over {STATEMENT_MAX}",
+                "keep the event and the one result in the sentence; move detail to scenarios, split several results")
+    if statement or line.startswith("- GIVEN"):
+        vague = VAGUE.search(line)
+        if vague:
+            return (f"`{vague.group(0)}` can be measured two ways", "state what an observer sees, with a value")
+    return None
+
+
+# The spec rule's `Naming a spec`: a new spec's file name and title name its capability, never the task.
+WORK_VERB = re.compile(r"^(?:\d+-)?(add|adds|adding|fix|fixes|support|supports|remove|update|implement|change)(?:-|$)",
+                       re.I)
+ISSUE_NAME = re.compile(r"(?<![a-z0-9])(?:issue-?\d+|gh-?\d+)(?![0-9])|#\d+", re.I)
+
+
+def _new_files(ctx: Any, paths: list[str]) -> list[str]:
+    """The paths the run created, against its base; every path when there is no base to compare."""
+    base = getattr(ctx.git, "base", None) if ctx.git is not None else None
+    if not base or not paths:
+        return list(paths)
+    run = ctx.run(f"git diff --name-only --diff-filter=A {base}")
+    if run.not_started or run.exit_code != 0:
+        return list(paths)
+    try:
+        added = set(Path(run.output_path).read_text(encoding="utf-8", errors="replace").split())
+    except OSError:
+        return list(paths)
+    return [p for p in paths if p in added or _untracked(ctx, p)]
+
+
+def _spec_names(ctx: Any, specs: list[str], criterion: str) -> list[CheckFinding]:
+    """A spec the step created is named for its capability: no task id, issue number or leading work verb in its
+    file name or its title."""
+    new = _new_files(ctx, specs)
+    if not new:
+        return [_find("n_a", criterion, message="the step created no spec")]
+    task = str((ctx.request or {}).get("task_id") or "")
+    task_word = re.compile(rf"(?<![a-z0-9]){re.escape(task)}(?![a-z0-9])", re.I) if len(task) >= 3 else None
+    found: list[CheckFinding] = []
+    for path in new:
+        stem = Path(path).name.removesuffix(".spec.md")
+        title = next((ln[2:].strip() for ln in (_read_path(ctx, path) or "").splitlines() if ln.startswith("# ")), "")
+        for where, words in (("file name", stem), ("title", title)):
+            hit = (task_word.search(words) if task_word else None) or ISSUE_NAME.search(words) or (
+                WORK_VERB.search(words.replace(" ", "-")) if where == "file name" else None)
+            if hit:
+                found.append(_find("fail", criterion, path, f"its {where} names the task, not the capability: "
+                                   f"`{hit.group(0)}`", "name the spec for the capability it owns"))
+    return found or [_ok(criterion)]
+
+
+READING = "Reading list"
+SHORT_READING_MAX = 10  # the short visit's reading limit (decision record `short-discovery-visit`); its reading list holds at most this
+NOT_COVERED = re.compile(r"\bnot covered\b", re.I)
+
+
+def discovery_short_check(ctx: Any) -> Any:
+    """ts-dsh-form, ts-dsh-cited, ts-dsh-only, ts-dsh-settled, ts-dsh-reading, ts-dsh-ruleread,
+    ts-dsh-commit.
+
+    The short visit confirms what triage cited and designs nothing: its hand-off names every cited behaviour,
+    lists no changed document, says `Not covered` for a gap the citation does not answer, and its `settled` value
+    follows those lines. A settled visit's reading list is the plan's start, at most 10 files."""
+    text, path = _read(ctx, "handoff")
+    if text is None:
+        return checks.result([_find("fail", "ts-dsh-form", path, "the hand-off cannot be read",
+                                    "write the hand-off and name its path")])
+    found = [_find("fail", "ts-dsh-form", path, f"hand-off section `## {h}` is missing or out of order",
+                   f"add `## {h}`") for h in fmt.headings_missing(text, fmt.HANDOFF_HEADINGS) if h != READING]
+    found += [] if any(f.status == "fail" for f in found) else [_ok("ts-dsh-form", path)]
+    low = {k.lower(): v for k, v in fmt.sections(text).items()}
+    closed = [ln for ln in low.get("gaps closed", []) if ln.strip()]
+    open_lines = [ln for ln in closed if NOT_COVERED.search(ln)]
+    note_text, note_path = _read(ctx, "triage_note")
+    note = fmt.parse_triage(note_text or "")
+    if note_text is None:
+        found.append(_find("fail", "ts-dsh-cited", note_path, "the triage note cannot be read"))
+    else:
+        said = " ".join(closed)
+        missing = [b for b, _ in note.covered if not re.search(rf"(?<![\w-]){re.escape(b)}(?![\w-])", said)]
+        found += [_find("fail", "ts-dsh-cited", path, f"`## Gaps closed` does not name {b}, which triage cited",
+                        "name each cited behaviour on its gap's line, or say `Not covered` and why")
+                  for b in missing] or [_ok("ts-dsh-cited", path)]
+    changed = [p for p in fmt.listed_paths(low.get("changed documents", [])) if p != path]
+    found += [_find("fail", "ts-dsh-only", p, "the short visit lists a changed document; it writes the hand-off only",
+                    "write no spec, record or note: say `Not covered` and let the full discovery write it")
+              for p in changed[:6]] or [_ok("ts-dsh-only", path)]
+    value = _value(ctx, "settled")
+    if value is None:
+        found.append(_find("n_a", "ts-dsh-settled", path, "no `settled` value to compare"))
+    elif (value == "yes") == bool(open_lines):
+        found.append(_find("fail", "ts-dsh-settled", "settled", f"`settled` is `{value}` but {len(open_lines)} "
+                           "gap line(s) say `Not covered`", "say `yes` only when every cited behaviour answers "
+                           "its gap, `no` when a line says `Not covered`"))
+    else:
+        found.append(_ok("ts-dsh-settled", path))
+    if open_lines or value == "no":
+        found.append(_find("n_a", "ts-dsh-reading", path, "the full discovery writes the reading list"))
+    else:
+        reading = [f if f.criterion != "ts-dis-reading" else _find(f.status, "ts-dsh-reading", f.place, f.message,
+                                                                    f.fix) for f in _reading(ctx, text, path)]
+        items = fmt.parse_reading_list(text)
+        if len(items) > SHORT_READING_MAX:
+            reading = [f for f in reading if f.status != "pass"] + [_find(
+                "fail", "ts-dsh-reading", path, f"{len(items)} reading-list items, over the short visit's limit "
+                f"of {SHORT_READING_MAX}", "keep the files the plan needs; a task that needs more is not short")]
+        found += reading
+    found += _ruleread(ctx, "discovery_short", "ts-dsh-ruleread")
+    found.append(_committed(ctx, "ts-dsh-commit"))
+    return _result(ctx, found)
+
+
+def _reading(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-reading: a hand-off that goes on to a plan lists each file the plan will need, an existing file with
+    the ranges or ids that matter and one line on why. A run that ends after discovery has no plan to read for."""
+    crit = "ts-dis-reading"
+    if _docs_only(ctx):
+        return [_find("n_a", crit, path, "the run ends after discovery, so no plan reads a list")]
+    if READING in fmt.headings_missing(text, fmt.HANDOFF_HEADINGS):
+        return [_find("fail", crit, path, f"hand-off section `## {READING}` is missing or out of order",
+                      f"add `## {READING}` with one item per file the plan will need")]
+    items = fmt.parse_reading_list(text)
+    if not items:
+        return [_find("fail", crit, path, "the reading list has no item",
+                      "list each file the plan will need as `path` (ranges or ids): why")]
+    found: list[CheckFinding] = []
+    for item in items:
+        if _read_path(ctx, item.path) is None:
+            found.append(_find("fail", crit, item.path[:80], "the reading list names a file that does not exist",
+                               "name an existing file, or drop the item"))
+        elif not item.locator or not item.reason:
+            found.append(_find("fail", crit, item.path[:80],
+                               "the item lacks " + ("the line ranges or ids" if not item.locator else "its reason"),
+                               "write `path` (ranges or ids): one line on why"))
+    return found or [_ok(crit, path)]
+
+
+# ---------------------------------------------------------------------------------------------
+# plan and expand
+
+
+def _rows(ctx: Any, plan: fmt.Plan, criterion: str, rows_criterion: str | None = None) -> list[CheckFinding]:
+    empty, bad = fmt.row_problems(plan)
+    found = [_find("fail", rows_criterion or criterion, f"phase {p}", "the phase has no task row",
+                   f"add a table `{ROW_TABLE}`") for p in empty]
+    found += [_find("fail", criterion, "2. Phases", b, "put the test row first and name its criterion") for b in bad[:8]]
+    return found + _removal_refusals(ctx, plan, criterion)
+
+
+def _removal_refusals(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
+    """PRW-B3 to PRW-B5: rows for a file under `.claude/`, and removal rows whose path is unusable, is no file of the
+    run's base commit (the files of the workspace when the run has no base commit) or is shared with another row.
+    Every refusal is its own finding, so the limit of eight shown order problems does not cut them."""
+    found = [_find("fail", criterion, "2. Phases", msg, fix) for msg, fix in fmt.removal_problems(plan)]
+    base = ctx.git.base if getattr(ctx, "git", None) is not None else ""
+    for r in plan.rows:
+        path = r.file.replace("\\", "/")
+        if r.kind != "remove" or not r.file or path.startswith("/") or ".." in path.split("/"):
+            continue
+        if base:
+            lines = _base_object(ctx, base, path)
+            if lines is None:
+                state = "file"  # a failing show means no file of the base commit
+                held = False
+            else:
+                held = not (lines and lines[0].startswith("tree "))
+                state = "folder" if not held else "file"
+        else:
+            target = Path(ctx.workdir) / path
+            held, state = target.is_file(), ("folder" if target.is_dir() else "file")
+        if not held:
+            what = "a folder" if state == "folder" else "no file of the run's base commit"
+            found.append(_find("fail", criterion, "2. Phases", f"removal row `{r.id}` names `{r.file}`, which is {what}",
+                               "name a file that the base commit holds; a folder is removed by one row for each file"))
+    return found
+
+
+ROW_TABLE = "| " + " | ".join(c.capitalize() for c in fmt.ROW_COLUMNS) + " |"
+
+
+def _links_of(plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:
+    fix = ("name the requirement in each row's Req cell, and either give each listed document a `docs` row or take "
+           "the item out of the list when the document is not updated")
+    return [_find("fail", criterion, place, b, fix) for b in fmt.link_problems(plan)[:10]] or [_ok(criterion, place)]
+
+
+PLANNING_COMMIT = re.compile(r"^\w+(?:\([^)]*\))?!?:\s*(?:plan|expand) for\b")
+
+
+def _base_object(ctx: Any, base: str, path: str) -> list[str] | None:
+    """What `git show <base>:<path>` printed; None when the commit holds nothing there. The path is one argument of
+    the command whatever it holds, so a file name with a space is read like any other."""
+    got = ctx.resolve("git show HEAD")
+    if not hasattr(got, "argv"):
+        return None
+    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")))
+
+
+def _removed(ctx: Any, row: fmt.Row) -> bool:
+    """Whether a removal row's change is made: its file is absent from the workspace and the run's base commit holds
+    it. The list of changed paths names a moved file by its new path only, so the old path is read here."""
+    if row.kind != "remove" or not row.file:
+        return False
+    path = removal.row_path(row)
+    base = ctx.git.base if getattr(ctx, "git", None) is not None else ""
+    target = Path(ctx.workdir) / path
+    if not path or not base or target.exists() or target.is_symlink():
+        return False
+    lines = _base_object(ctx, base, path)
+    return lines is not None and not (lines and lines[0].startswith("tree "))
+
+
+def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False) -> list[str] | None:
+    """The lines a read-only git command printed; None when it did not start or did not exit 0."""
+    run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
+    if run.not_started or run.exit_code != 0:
+        return None
+    try:
+        return Path(run.output_path).read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+
+
+def _kept_marks(ctx: Any, plan: fmt.Plan, path: str) -> dict[str, str]:
+    """KMK-B1 to KMK-B4: for each marked row of the plan, `""` when the run's history backs its mark, else the
+    reason it does not. A commit of the run is one after the base commit. The marking commit of a row is the
+    earliest commit that is not a plan or expand step's own in which the row's id carries the mark the plan carries;
+    the mark stands when the row reads the same there and no later commit of the run changed the row's file."""
+    marked = [r for r in plan.rows if r.completed]
+    if not marked:
+        return {}
+    base = ctx.git.base if ctx.git is not None else ""
+    if not base:
+        return {r.id: "the run has no base commit to count its commits from, so no commit is known to have "
+                      "written the mark" for r in marked}
+    log = _git_lines(ctx, f"git log --format=%H%x09%s {base}..HEAD --reverse")
+    if log is None:
+        return {r.id: "the history of the run cannot be read" for r in marked}
+    commits = [c for line in log if (c := line.split("\t", 1)[0]) and not PLANNING_COMMIT.match(
+        line.split("\t", 1)[1] if "\t" in line else "")]
+    out: dict[str, str] = {}
+    pending = {r.id: r for r in marked}
+    touched: dict[str, set[str]] = {}
+    for commit in commits:
+        if not pending:
+            break
+        lines = _git_lines(ctx, f"git show {commit}:{path}")
+        if lines is None:
+            continue
+        then = {r.id: r for r in fmt.parse_plan("\n".join(lines)).rows}
+        for rid in [i for i in pending if i in then and then[i].completed == pending[i].completed]:
+            row = pending.pop(rid)
+            if fmt.row_text(then[rid]) != fmt.row_text(row):
+                out[rid] = "the row differs from the row in its marking commit"
+                continue
+            if commit not in touched:
+                names = _git_lines(ctx, f"git diff --name-only {commit}..HEAD")
+                touched[commit] = set(names) if names is not None else {row.file}
+            out[rid] = "the row's file changed after its marking commit" if row.file in touched[commit] else ""
+    out.update({rid: f"no commit of the run wrote the mark `{r.completed}` on this row" for rid, r in pending.items()})
+    return out
+
+
+HISTORY_LOG = "git log --name-only --format=%x01%H%x09%s"
+STEP_COMMIT = re.compile(r"^\w+\(temperspec\)!?:\s*(\w+) for\b")
+
+
+def _step_of(subject: str) -> str:
+    """The step a commit's subject names (the form `commit_step` writes), `""` for a subject of another form."""
+    m = STEP_COMMIT.match(subject)
+    return m.group(1) if m else ""
+
+
+def _history(ctx: Any) -> list[tuple[str, str, list[str]]] | None:
+    """PHC-B16: the commits of `base..HEAD`, oldest first, as (hash, subject, paths); None when the history cannot be
+    read."""
+    base = ctx.git.base if ctx.git is not None else ""
+    if not base:
+        return None
+    lines = _git_lines(ctx, f"{HISTORY_LOG} {base}..HEAD --reverse", reuse=True)  # a read, like the line count
+    if lines is None:
+        return None
+    out: list[tuple[str, str, list[str]]] = []
+    for line in lines:
+        if line.startswith("\x01"):
+            commit, _, subject = line[1:].partition("\t")
+            out.append((commit, subject, []))
+        elif line.strip() and out:
+            out[-1][2].append(line.strip())
+    return out
+
+
+def _sorted_paths(ctx: Any, step: str, changed: list[str]) -> tuple[list[str], dict[str, list[str]]]:
+    """PHC-B16, PHC-B17: the changed paths sorted in two. The step's entry is the newest commit of the run whose subject
+    does not name `step` (the base when there is none). The first list holds, in ascending order, the paths changed
+    since the entry; the second maps each other path to the steps of the commits that changed it, in commit order (a
+    commit naming no step adds none). When the history or the diff cannot be read the first list holds every path."""
+    history = _history(ctx)
+    if history is None:
+        return sorted(changed), {}
+    entry = max((i for i, (_, subject, _) in enumerate(history) if _step_of(subject) != step), default=-1)
+    diff = _git_lines(ctx, f"git diff --name-only {history[entry][0] if entry >= 0 else ctx.git.base}")
+    if diff is None:
+        return sorted(changed), {}
+    since = set(diff) | {p for _, _, paths in history[entry + 1:] for p in paths}
+    earlier: dict[str, list[str]] = {}
+    for _, subject, paths in history[:entry + 1]:
+        for p in dict.fromkeys(paths):
+            if p in changed and p not in since:
+                named = _step_of(subject)
+                steps = earlier.setdefault(p, [])
+                if named:
+                    steps.append(named)
+    return sorted(p for p in changed if p not in earlier), earlier
+
+
+def _marks(plan: fmt.Plan, criterion: str, place: str, done: bool, ctx: Any = None) -> list[CheckFinding]:
+    fix = ("mark each row `✓ <date>` in its Completed cell when its change is in its file, and set `status: "
+           "completed`") if done else ("keep the Completed mark of a row you leave exactly as it was, and empty the "
+                                       "Completed cell of a row you change or add; the status stays `planned`")
+    kept = None if done or ctx is None else _kept_marks(ctx, plan, place)
+    return [_find("fail", criterion, place, b, fix) for b in fmt.mark_problems(plan, done, kept)[:10]]
+
+
+def _scope(plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:
+    return [_find("maybe", criterion, place, f"may do less than asked: {c}",
+                  "do what the requirement asks, or say in the hand-off why the cut is part of the task")
+            for c in fmt.scope_cuts(plan)[:6]] or [_ok(criterion, place)]
+
+
+def _commands(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
+    found = []
+    if not plan.commands:
+        found.append(_find("fail", criterion, "3. Verification", "the plan lists no verification command",
+                           "list each command as a bullet in a code span"))
+    for cmd in plan.commands:
+        bare = IN_FOLDER.sub("", cmd, count=1)  # `cd <folder> && git push` is still a push
+        reason = "only the last stage pushes, commits or opens a pull request" if bare.startswith(FINAL_ONLY) else getattr(
+            ctx.resolve(cmd), "reason", None)
+        if reason:
+            said = f"{reason} in {REPO_FILE}" if reason == "not declared" else reason
+            found.append(_find("fail", criterion, "3. Verification", f"`{cmd[:80]}` is not allowed: {said}",
+                               COMMAND_FIX.get(reason, COMMAND_FIX[""])))
+    return found
+
+
+# What to do about each refusal of the engine's resolver. `cd <folder> && <command>` is allowed as written: the
+# engine runs the command in that folder (CHK-B11), so the fix never tells a session to drop the `cd`. The commands
+# a plan may list come from the repository's `tempergraph.commands.json` and read-only git (RCM-B1 to RCM-B3).
+REPO_FILE = "tempergraph.commands.json"
+COMMAND_FIX = {
+    "not declared": f"start the command with a command the repository declares in `{REPO_FILE}` (add one there for "
+                    "another toolchain) or with read-only `git`; `cd <folder> && <command>` runs it in a folder of "
+                    "the repository",
+    "shell metacharacter": "write one command per bullet, with no pipe, `;`, redirect or second `&&`; "
+                           "`cd <folder> && <command>` is the one chain allowed",
+    "change of directory outside the repository": "`cd` only to a folder inside the repository, by a relative path",
+    "": "use a plain command the workflow allows; `cd <folder> && <command>` runs it in a folder of the repository",
+}
+
+
+def _reading_bytes(ctx: Any, plan: fmt.Plan) -> int:
+    total = 0
+    for name in {r.file for r in plan.rows if r.file} | set(plan.specs):
+        try:
+            p = (Path(ctx.workdir) / name).resolve()
+            if p.is_relative_to(Path(ctx.workdir).resolve()) and p.is_file():
+                total += p.stat().st_size
+        except (OSError, ValueError):
+            continue
+    return total
+
+
+def plan_check(ctx: Any) -> Any:
+    """ts-plan-form, ts-plan-trace, ts-plan-links, ts-plan-size, ts-plan-scope, ts-plan-ruleread,
+    ts-plan-commit. It also records the seven facts of the plan rule's Complexity table (CDM-B2), which the switch
+    `code_mode` reads."""
+    text, path = _read(ctx, "plan")
+    if text is None:
+        return checks.result([_find("fail", "ts-plan-form", path, "the plan cannot be read",
+                                    "write the plan and name its path")])
+    plan = fmt.parse_plan(text)
+    found = [_find("fail", "ts-plan-form", path, f"section `## {h}` is missing or out of order", f"add `## {h}`")
+             for h in plan.missing]
+    if not plan.handoff_lines:
+        found.append(_find("fail", "ts-plan-form", path, "the hand-off section is empty",
+                           "list the triage note, the hand-off and the specs the plan was written from"))
+    if not plan.phases:
+        found.append(_find("fail", "ts-plan-form", path, "no phase under `## 2. Phases`", "add `### Phase 1: …`"))
+    if plan.complexity not in fmt.COMPLEXITY:
+        found.append(_find("fail", "ts-plan-form", path, "the front matter has no `complexity: simple|complex`",
+                           "state the complexity in the front matter"))
+    if plan.complexity == "simple":  # a simple plan carries its task rows; a complex one gets them from expand
+        found += _rows(ctx, plan, "ts-plan-form") + _commands(ctx, plan, "ts-plan-form")
+    found += _marks(plan, "ts-plan-form", path, done=False, ctx=ctx)
+    if not any(f.status == "fail" for f in found):
+        found.append(_ok("ts-plan-form", path))
+    if plan.complexity == "simple":
+        found += _links_of(plan, "ts-plan-links", path)
+    else:
+        found.append(_find("n_a", "ts-plan-links", path, "a complex plan gets its task rows from the expand step"))
+
+    note_text, note_path = _read(ctx, "triage_note")
+    if note_text is None:
+        found.append(_find("fail", "ts-plan-trace", note_path, "the triage note cannot be read"))
+    else:
+        criteria = fmt.parse_triage(note_text).criteria
+        lost = [_find("fail", "ts-plan-trace", path, f"acceptance criterion {n} is named by no requirement",
+                      f"add a requirement row whose Criteria cell holds `AC {n}`")
+                for n in criteria if n not in plan.requirement_criteria]
+        if plan.complexity == "simple":  # a complex plan gets its proof table from expand
+            lost += [_find("fail", "ts-plan-trace", "3. Verification", b,
+                           "add a row `| AC <n> | <test file> | <command> |` for each criterion")
+                     for b in fmt.proof_problems(plan, criteria)[:8]]
+        found += lost or [_ok("ts-plan-trace", path)]
+
+    value = _value(ctx, "complexity")
+    reading = _reading_bytes(ctx, plan)
+    over = fmt.simple_overruns(plan, reading)
+    # A complex plan carries no task rows, so the gate measures only its phases and weights: a plan whose reading set
+    # is too large for `simple` says so with a heavy phase (seen in run i16, where the plan flipped between the two).
+    heavy_hint = "mark the phase with the large reading set `Weight: heavy (large-context)` (rows are not measured)"
+    bad: list[tuple[str, str]] = []
+    if value is not None and plan.complexity and value != plan.complexity:
+        bad.append((f"the complexity value `{value}` differs from the plan's `{plan.complexity}`",
+                    "state the complexity the signs give"))
+    if plan.complexity == "simple" and over:
+        reading_only = any(o.startswith("reading_bytes") for o in over) and not plan.heavy
+        bad.append(("the plan says `simple` but measures over the limit: " + "; ".join(over[:4]),
+                    "state `complex`" + ("; " + heavy_hint if reading_only else "")))
+    if plan.complexity == "complex" and not over:
+        bad.append(("the plan says `complex` but no measured sign is over the limit for `simple`",
+                    "state `simple` and write the rows, or " + heavy_hint))
+    for phase, sign in plan.heavy.items():
+        if sign not in fmt.HEAVY_SIGNS:
+            bad.append((f"phase `{phase}` is heavy with no sign of {', '.join(fmt.HEAVY_SIGNS)}",
+                        "state the complexity the signs give"))
+    found += [_find("fail", "ts-plan-size", path, b, fix) for b, fix in bad] or [
+        _ok("ts-plan-size", path)]
+    found += _scope(plan, "ts-plan-scope", path)
+    found += _ruleread(ctx, "plan", "ts-plan-ruleread")
+    found.append(_committed(ctx, "ts-plan-commit"))
+    res = _result(ctx, found, plan)
+    res.facts = {k: str(v) for k, v in fmt.plan_facts(plan, reading).items()}  # CDM-B2
+    return res
+
+
+def expand_check(ctx: Any) -> Any:
+    """ts-exp-rows, ts-exp-tests, ts-exp-links, ts-exp-commands, ts-exp-scope, ts-exp-ruleread, ts-exp-opened,
+    ts-exp-commit."""
+    text, path = _read(ctx, "phases")
+    if text is None:
+        return checks.result([_find("fail", "ts-exp-rows", path, "the expanded plan cannot be read",
+                                    "write the task rows into the plan and name its path")])
+    plan = fmt.parse_plan(text)
+    empty, bad = fmt.row_problems(plan)
+    found: list[CheckFinding] = []
+    if not plan.phases:
+        empty = ["(none)"]
+    rows = [_find("fail", "ts-exp-rows", f"{path}: {p}", "the phase has no task row", f"add a table `{ROW_TABLE}`")
+            for p in empty] + _marks(plan, "ts-exp-rows", path, done=False, ctx=ctx)
+    found += rows or [_ok("ts-exp-rows", path)]
+    note_text, note_path = _read(ctx, "triage_note")
+    tests = [_find("fail", "ts-exp-tests", path, b, "put the test row first and name its criterion") for b in bad[:8]]
+    tests += _removal_refusals(ctx, plan, "ts-exp-tests")
+    if note_text is None:
+        tests.append(_find("fail", "ts-exp-tests", note_path, "the triage note cannot be read"))
+    else:
+        tests += [_find("fail", "ts-exp-tests", "3. Verification", b,
+                        "add a row `| AC <n> | <test file> | <command> |` for each criterion")
+                  for b in fmt.proof_problems(plan, fmt.parse_triage(note_text).criteria)[:8]]
+    found += tests or [_ok("ts-exp-tests", path)]
+    found += _links_of(plan, "ts-exp-links", path)
+    found += _commands(ctx, plan, "ts-exp-commands") or [_ok("ts-exp-commands", path)]
+    found += _scope(plan, "ts-exp-scope", path)
+    found += _ruleread(ctx, "expand", "ts-exp-ruleread")
+    found += _opened_rows(ctx, plan, "ts-exp-opened", path)
+    found.append(_committed(ctx, "ts-exp-commit"))
+    res = checks.result(found)
+    unopened = _unopened(ctx, plan, path)
+    if unopened:  # the message of a finding is clipped; the evidence lists every row and path
+        res.evidence = "\n".join([res.evidence, "Unopened files named by task rows:", *(f"{r}: {f}" for r, f in unopened)])
+    return res
+
+
+# ---------------------------------------------------------------------------------------------
+# code
+
+
+def _quick(ctx: Any) -> fmt.Triage | None:
+    """The triage note of a run in the quick lane, else None."""
+    route = _value(ctx, "route")
+    if route not in (None, "quick"):
+        return None
+    text, _ = _read(ctx, "triage_note")
+    note = fmt.parse_triage(text) if text is not None else None
+    if route is None:  # no value was handed over (a fixture): the note's own route, when no plan was written
+        planned = any(checks.artifact_path(ctx, key) for key in ("plan", "phases"))
+        return note if note is not None and note.route == "quick" and not planned else None
+    return note
+
+
+def _plan(ctx: Any) -> tuple[fmt.Plan | None, str]:
+    """The plan the code step built from: the expanded one when expand ran. In the quick lane the triage
+    note's Change section stands in: its commands, and one row per acceptance criterion."""
+    note = _quick(ctx)
+    if note is not None:
+        rows = [fmt.Row(id=f"AC {n}", kind="test", file=(note.change_tests or [""])[0], proves=f"AC {n}",
+                        phase="quick") for n in note.criteria]
+        return fmt.Plan(rows=rows, commands=list(note.change_commands)), checks.artifact_path(ctx, "triage_note") or ""
+    for key in ("phases", "plan"):
+        text, path = _read(ctx, key)
+        if text is not None:
+            return fmt.parse_plan(text), path
+    return None, "plan"
+
+
+def _is_test(path: str) -> bool:
+    return bool(set(Path(path).parts[:-1]) & TEST_DIRS or TEST_FILE.match(Path(path).name))
+
+
+TEST_HEAD = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)|^\s*(?:it|test)\(\s*(['\"`])(.+?)\2")
+ABOVE_TEST = re.compile(r"^\s*(#|//|@|\*|/\*)")
+NAMED_TEST = re.compile(r"`([^`\n]+?::[^`\n]+?)`")
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+
+
+def _test_spans(text: str, criterion: str) -> list[tuple[str, bool, bool]]:
+    """Each test of a test file (a `def test_`, `it(` or `test(` and the comment and decorator lines above it, up to
+    the next test's own): its name, whether the span names the criterion, and whether a skip mark covers it."""
+    lines = text.splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    out = []
+    for k, (i, name) in enumerate(heads):
+        end = starts[k + 1] if k + 1 < len(heads) else len(lines)
+        named, skipped = fmt.carried("\n".join(lines[starts[k]:end]), criterion)
+        skipped = named and (skipped or any(fmt.SKIP_MARK.search(x) for x in lines[starts[k]:i + 1]))
+        out.append((name, named, skipped))
+    return out
+
+
+def _named_test(ctx: Any, note: str, criterion: str) -> bool:
+    """A `path::name` code span of the Note names a test of a workspace file that carries the criterion and is not
+    skipped. What the Note says of how the test enters is no part of this."""
+    for span in NAMED_TEST.findall(note):
+        path, _, rest = span.partition("::")
+        text = _read_path(ctx, path.strip())
+        name = rest.split("::")[-1].split("[")[0].strip()
+        if text is not None and any(n == name and carried and not skipped
+                                    for n, carried, skipped in _test_spans(text, criterion)):
+            return True
+    return False
+
+
+def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckFinding]:
+    """ts-code-named: each acceptance criterion has a row of the report whose Note names a test that bears it out, or
+    gives a reason (a sentence outside the code spans)."""
+    note = _quick(ctx)
+    numbers = list(note.criteria) if note is not None else sorted(
+        {n for cell, _, _ in plan.proof for n in fmt.task_criteria(cell)})
+    notes = fmt.report_notes(report)
+    found: list[CheckFinding] = []
+    for n in numbers:
+        cid = f"AC {n}"
+        text = notes.get(cid, "")
+        reason = CODE_SPAN.sub("", text).strip(" .;-")
+        if _named_test(ctx, text, cid) or len(reason.split()) >= 3:
+            continue
+        found.append(_find("fail", criterion, cid, f"{cid} names no test that carries it and runs, and gives no reason",
+                           f"name a test as `path::name` in the row of {cid}, or give one sentence of why no test "
+                           "enters through a public entry point"))
+    return found
+
+
+LEAD_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+LEAD_FILE_BYTES = 1_000_000
+LEAD_PATHS = 500
+PY_PATCH_STR = re.compile(r"""(?:\bpatch|monkeypatch\.setattr)\(\s*['"]([\w.]+)['"]""")
+PY_PATCH_OBJ = re.compile(r"""(?:patch\.object|monkeypatch\.setattr)\(\s*[\w.]+\s*,\s*['"](\w+)['"]""")
+JS_SPY = re.compile(r"""(?:jest|vi)\.spyOn\(\s*[\w.]+\s*,\s*['"`](\w+)['"`]""")
+JS_MOCK = re.compile(r"""(?:jest|vi)\.mock\(\s*['"`]([^'"`]+)['"`]""")
+DEFINED = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function)\s+(\w+)", re.M)
+DEF_HEAD = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function)\s+(\w+)")
+WRITE_CALL = re.compile(r"write_text|write_bytes|\.write\(|\bopen\(|writeFile|appendFile|json\.dump|\.dump\(")
+FILE_LITERAL = re.compile(r"""['"]([\w./-]*\w\.(?:jsonl|ndjson|json|txt|csv|log|ya?ml|toml|ini|lock|db))['"]""")
+
+
+@dataclass(frozen=True)
+class Lead:
+    """A test the change adds or edits that replaces a function a changed source file defines (kind `function`) or
+    writes by hand a file that source writes (kind `file`); `what` is the name or the file."""
+    file: str
+    test: str
+    kind: str
+    what: str
+
+
+def _test_ranges(text: str) -> list[tuple[str, int, int]]:
+    """(name, first line, last line), 1-based, of each test with the comment and decorator lines above it."""
+    lines = text.splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    return [(name, starts[k] + 1, (starts[k + 1] if k + 1 < len(heads) else len(lines)))
+            for k, (_, name) in enumerate(heads)]
+
+
+def _writers(text: str) -> set[str]:
+    """Names of the functions of a source whose body holds a write call (every function when none does)."""
+    lines = text.splitlines()
+    heads = [(i, m.group(1)) for i, ln in enumerate(lines) if (m := DEF_HEAD.match(ln))]
+    found = {name for k, (i, name) in enumerate(heads)
+             if WRITE_CALL.search("\n".join(lines[i:heads[k + 1][0] if k + 1 < len(heads) else len(lines)]))}
+    return found or {name for _, name in heads}
+
+
+def _leads(ctx: Any) -> list[Lead]:
+    """Each test that a changed test file adds or edits and that replaces a function a changed source file defines,
+    or writes by hand a file a source file of the repository writes (changed or not) while calling none of that
+    source file's writers. It reads the test files and the code alone, never the code report. No lead for another
+    language, a file over 1,000,000 bytes or a change of over 500 paths."""
+    paths = list(ctx.git.changed_paths) if ctx.git is not None else []
+    if len(paths) > LEAD_PATHS:
+        return []
+
+    def _text(path: str) -> str | None:
+        if not path.endswith(LEAD_SUFFIXES):
+            return None
+        try:
+            if (Path(ctx.workdir) / path).stat().st_size > LEAD_FILE_BYTES:
+                return None
+        except OSError:
+            return None
+        return _read_path(ctx, path)
+
+    sources = {p: t for p in paths if not _is_test(p) and not p.startswith(IGNORED_BY_LANE)
+               and (t := _text(p)) is not None}
+    defined: dict[str, str] = {}
+    written: dict[str, tuple[str, set[str]]] = {}  # file name -> (source file, its writing functions)
+
+    def _note_writes(p: str, t: str) -> None:
+        if WRITE_CALL.search(t):
+            for lit in FILE_LITERAL.findall(t):
+                written.setdefault(Path(lit).name, (p, _writers(t)))
+
+    for p, t in sources.items():
+        for name in DEFINED.findall(t):
+            defined.setdefault(name, p)
+        defined.setdefault(Path(p).stem, p)
+        _note_writes(p, t)
+    if any(_is_test(tp) and tp.endswith(LEAD_SUFFIXES) for tp in paths):
+        # a file a source file of the repository writes counts, whether or not the change touches that source file
+        for p in _walk(ctx):
+            if (p not in sources and p.endswith(LEAD_SUFFIXES) and not _is_test(p) and not p.startswith(IGNORED_BY_LANE)
+                    and (t := _text(p)) is not None):
+                _note_writes(p, t)
+    found: list[Lead] = []
+    for tp in paths:
+        text = _text(tp) if _is_test(tp) else None
+        if text is None or not (defined or written):
+            continue
+        added = {n for n, _ in _added_lines(ctx, tp, reuse=True)}
+        lines = text.splitlines()
+        js = not tp.endswith(".py")
+        for name, first, last in _test_ranges(text):
+            if not added & set(range(first, last + 1)):
+                continue
+            span = "\n".join(lines[first - 1:last])
+            replaced = ([m.group(1) for m in JS_SPY.finditer(span)] + [Path(m.group(1)).stem for m in JS_MOCK.finditer(span)]
+                        if js else [m.group(1).split(".")[-1] for m in PY_PATCH_STR.finditer(span)]
+                        + [m.group(1) for m in PY_PATCH_OBJ.finditer(span)])
+            hit = [n for n in dict.fromkeys(replaced) if n in defined]
+            for n in hit:
+                found.append(Lead(tp, name, "function", n))
+            if hit or not WRITE_CALL.search(span):
+                continue
+            for lit in dict.fromkeys(Path(x).name for x in FILE_LITERAL.findall(span)):
+                if lit in written and not any(re.search(rf"\b{re.escape(w)}\s*\(", span) for w in written[lit][1]):
+                    found.append(Lead(tp, name, "file", lit))
+    return found
+
+
+def _lead_findings(leads: list[Lead], criterion: str) -> list[CheckFinding]:
+    """One `maybe` finding for each lead (at most 12), or one pass: a lead fails nothing."""
+    out = [_find("maybe", criterion, f"{lead.file}::{lead.test}"[:200],
+                 (f"`{lead.test}` replaces `{lead.what}`, which the change defines" if lead.kind == "function" else
+                  f"`{lead.test}` writes `{lead.what}` by hand, and a source file of the change writes it")[:200],
+                 (f"does a test through a public entry point reach the code of `{lead.what}` without the stand-in?"
+                  if lead.kind == "function" else
+                  f"does a test through a public entry point write `{lead.what}` with the code that writes it?")[:200])
+           for lead in leads[:12]]
+    return out or [_ok(criterion)]
+
+
+def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = None
+           ) -> tuple[list[CheckFinding], list[str]]:
+    """Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped.
+    In the quick lane any of the note's test files may carry it. Returns the findings and the lines of the evidence:
+    `<id> -> <file>::<test>` for each test that proves a criterion, `(only proof)` on the one test of its criterion,
+    `(lead: <name or file>)` on a test that is a lead."""
+    note = _quick(ctx)
+    found: list[CheckFinding] = []
+    proving: dict[str, list[tuple[str, str]]] = {}
+    for row in plan.rows:
+        if row.kind != "test":
+            continue
+        files = list(note.change_tests) if note is not None else [row.file]
+        texts = {f: _read_path(ctx, f) for f in files if f}
+        gone = [f for f, text in texts.items() if text is None]
+        if gone or not texts:
+            found.append(_find("fail", criterion, gone[0] if gone else row.id,
+                               f"the test file of row `{row.id}` does not exist", "write the test in the named file"))
+            continue
+        ids = fmt.ANY_ID.findall(row.proves) or [f"AC {n}" for n in sorted(fmt.task_criteria(row.proves))]
+        for cid in ids:
+            got = {f: fmt.carried(text or "", cid) for f, text in texts.items()}
+            live = [f for f, (named, skipped) in got.items() if named and not skipped]
+            if live:
+                mine = proving.setdefault(cid, [])
+                for f in live:
+                    mine += [(f, n) for n, carried, skipped in _test_spans(texts[f] or "", cid)
+                             if carried and not skipped and (f, n) not in mine]
+            elif any(named for named, _ in got.values()):
+                found.append(_find("fail", criterion, next(iter(texts)), f"the test that carries {cid} is skipped",
+                                   "remove the skip; a criterion is proved by a test that runs"))
+            else:
+                found.append(_find("fail", criterion, next(iter(texts)), f"no test in the file carries {cid}",
+                                   f"name {cid} in the test's name or in a comment on it"))
+    marked = {(lead.file, lead.test): lead.what for lead in leads or []}
+    links = [f"{cid} -> {f}::{n}" + (" (only proof)" if len(tests) == 1 else "")
+             + (f" (lead: {marked[(f, n)]})" if (f, n) in marked else "")
+             for cid, tests in proving.items() for f, n in tests]
+    return (found[:12] or [_ok(criterion)]), links
+
+
+IGNORED_BY_LANE = (".claude/", "docs/tasks/", ".tempergraph/")
+SHORTSTAT = re.compile(r"(\d+) insertion|(\d+) deletion")
+
+
+OLD_CRITERION = re.compile(r"^\s*-\s+\[[ xX]\]\s+(ts-[\w-]+)")
+
+
+def _spec_ids(line: str) -> tuple[set[str], set[str]]:
+    """(behaviour ids, criterion ids) a spec line states: a behaviour heading, or a criterion line of either layout."""
+    head = fmt.BEHAVIOUR_HEAD.match(line)
+    if head:
+        return {head.group(1)}, set()
+    crit = fmt.CRITERION_LINE.match(line) or OLD_CRITERION.match(line)
+    return (set(), {crit.group(1)}) if crit else (set(), set())
+
+
+def _spec_measure(ctx: Any, criterion: str, note: fmt.Triage, specs: list[str], fix: str) -> list[CheckFinding]:
+    """The spec edits of a quick run, counted from the diff: files, files added or removed, files the note's `Specs:`
+    line does not name, behaviour and criterion ids added or reworded, an id removed, and changed lines."""
+    found: list[CheckFinding] = []
+    base = routing.own_base(ctx.git)
+    mx = fmt.QUICK_MAX
+    named = {p for p, _ in note.change_specs}
+    found += [_find("fail", criterion, p, f"edited, but the triage note's `Specs:` line does not name it (limit "
+                    f"{mx['spec_files']} spec files, named ones only)", fix) for p in specs if p not in named][:4]
+    if len(specs) > mx["spec_files"]:
+        found.append(_find("fail", criterion, "", f"{len(specs)} spec files changed, over {mx['spec_files']}", fix))
+    if not base or not specs:
+        return found
+    status = _git_lines(ctx, f"git diff --name-status --no-renames {base} -- {' '.join(specs)}")
+    for ln in status or []:
+        kind, _, path = ln.partition("\t")
+        if kind in ("A", "D"):
+            found.append(_find("fail", criterion, path, f"a spec file {'added' if kind == 'A' else 'removed'}: 1 file, "
+                               "over 0, the quick lane adds and removes none", fix))
+    behaviours: set[str] = set()
+    criteria: set[str] = set()
+    gone: set[str] = set()
+    for path in specs:
+        diff = _git_lines(ctx, f"git diff --unified=0 --no-renames {base} -- {path}") or []
+        old: set[str] = set()
+        for ln in diff:
+            if ln.startswith(("+++", "---")) or ln[:1] not in ("+", "-"):
+                continue
+            b, c = _spec_ids(ln[1:])
+            if ln[0] == "+":
+                behaviours |= b
+                criteria |= c
+            else:
+                old |= b | c
+        gone |= old
+    gone -= behaviours | criteria
+    if len(behaviours) > mx["behaviours"]:
+        found.append(_find("fail", criterion, "", f"{len(behaviours)} behaviour ids added or reworded, over "
+                           f"{mx['behaviours']}", fix))
+    if len(criteria) > mx["criterion_ids"]:
+        found.append(_find("fail", criterion, "", f"{len(criteria)} criterion ids added or reworded, over "
+                           f"{mx['criterion_ids']}", fix))
+    if gone:
+        found.append(_find("fail", criterion, "", f"{len(gone)} ids removed ({', '.join(sorted(gone)[:3])}), over 0: "
+                           "the quick lane removes no id", fix))
+    count = _git_lines(ctx, f"git diff --numstat --no-renames {base} -- {' '.join(specs)}") or []
+    lines = sum(int(a) + int(b) for a, b, *_ in (ln.split("\t") for ln in count) if a.isdigit() and b.isdigit())
+    if lines > mx["spec_lines"]:
+        found.append(_find("fail", criterion, "", f"{lines} spec lines changed, over {mx['spec_lines']}", fix))
+    return found
+
+
+def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
+    """The guard of the quick lane, measured on what the run changed. A run in another lane is not measured."""
+    note = _quick(ctx)
+    if note is None:
+        return [_find("n_a", criterion, message="the run is not in the quick lane")]
+    fix = ("end the step with `UPSTREAM triage: the task is larger than the quick lane`, so triage plans it")
+    described = set(_setup_specs(ctx))
+    prepared = ({routing.COMMANDS_FILE} if _prepared_commands(ctx) else set()) | set(_regenerated(ctx))
+    changed = [p for p in ctx.git.changed_paths if not p.startswith(IGNORED_BY_LANE)
+               and p not in ("CLAUDE.md", "AGENTS.md") and p not in described and p not in prepared]
+    listed = regeneration.declared_bookkeeping(Path(ctx.workdir))
+    specs = [p for p in changed if p.endswith(".spec.md")]
+    records = [p for p in changed if p.endswith(".adr.md")]
+    found = [_find("fail", criterion, p, f"{len(records)} decision records changed, over 0: the quick lane changes none",
+                   fix) for p in records][:4]
+    found += _spec_measure(ctx, criterion, note, specs, fix)
+    code = [p for p in changed if not p.endswith(".md") and not _is_test(p) and not regeneration.is_bookkeeping(p, listed)]
+    named = set(note.change_files) | set(note.change_tests)
+    found += [_find("fail", criterion, p, "changed, but the triage note's Change section does not name it", fix)
+              for p in code if p not in named][:6]
+    if len(code) > fmt.QUICK_MAX["code_files"]:
+        found.append(_find("fail", criterion, "", f"{len(code)} code files changed, over "
+                           f"{fmt.QUICK_MAX['code_files']}", fix))
+    measured = [p for p in changed if not p.endswith(".md")][:20]
+    if routing.own_base(ctx.git) and measured:
+        run = ctx.run(f"git diff --shortstat {routing.own_base(ctx.git)} -- {' '.join(measured)}")
+        lines = sum(int(a or b) for a, b in SHORTSTAT.findall(str(run.tail or ""))) if run.exit_code == 0 else 0
+        if lines > fmt.QUICK_MAX["lines"]:
+            found.append(_find("fail", criterion, "", f"{lines} changed lines, over {fmt.QUICK_MAX['lines']}", fix))
+    return found or [_ok(criterion)]
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Environmental(CheckFinding):
+    """A command that fails at the gate for a reason the code step cannot fix: it fails the same at the run's base,
+    or no file the run changed is named in its output (ts-code-base, ts-code-touch)."""
+
+
+FIX_COMMAND = "fix the code or the test until the command exits 0"
+
+
+def _named_in(tail: str, path: str) -> bool:
+    return re.search(r"(?<![\w.-])" + re.escape(path) + r"(?![\w-])", tail) is not None
+
+
+def _touches(ctx: Any, cmd: str, tail: str) -> str | None:
+    """The first path the run changed that the command's last lines name, written from the repository root or from
+    the folder the command ran in (ts-code-touch)."""
+    folder = re.match(r"^cd\s+(\S+)\s*&&", cmd)
+    prefix = folder.group(1).strip("/") + "/" if folder else ""
+    for path in ctx.git.changed_paths:
+        if _named_in(tail, path) or (prefix and path.startswith(prefix) and _named_in(tail, path[len(prefix):])):
+            return str(path)
+    return None
+
+
+def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
+    """A command that finished with a non-zero exit at the gate, compared with the run's base commit. The base run
+    is asked for with reuse, so it is made once per visit (ts-code-spend, CHK-B20)."""
+    place = cmd[:80]
+    there = "none"
+    why = "not compared: the run has no base commit"
+    verdict = "fail"
+    if ctx.git.base:
+        base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
+        there = "none" if base.exit_code is None else str(base.exit_code)
+        if base.not_started:
+            why = "not compared: the command could not start at the base commit"
+        elif base.timed_out or not base.finished:
+            why = "not compared: the command did not finish at the base commit"
+        elif base.exit_code == 0:
+            why = "caused by the change: the command exits 0 at the base commit"
+        elif base.exit_code == run.exit_code:
+            why, verdict = "environmental: it fails the same at the base commit", "environmental"
+        elif (named := _touches(ctx, cmd, str(run.tail or ""))) is not None:
+            why = f"caused by the change: its output names the changed file {named}"
+        else:
+            why, verdict = "environmental: its output names no file the run changed", "environmental"
+    tail = " ".join(str(run.tail or "").split())[-120:]
+    message = f"`{cmd[:60]}` exit {run.exit_code} at the gate, {there} at the base: {why}"
+    if verdict == "environmental":
+        return _Environmental(status="fail", criterion=criterion, place=place, message=message)
+    return _find("fail", criterion, place, f"{message}: {tail}", FIX_COMMAND)
+
+
+def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False
+                  ) -> tuple[list[CheckFinding], list[str]]:
+    """The findings of the plan's verification commands and one evidence line per command: `reused` for a stored
+    result, `run` for a started command, `not run` for one that did not start. With `compare` (the code
+    gate), a command that fails is run once at the run's base commit, and a failure that was there before the change
+    is environmental."""
+    found = _commands(ctx, plan, criterion)
+    if found:
+        return found, [f"`{cmd}`: not run" for cmd in plan.commands]
+    lines: list[str] = []
+    for cmd in plan.commands:
+        run = ctx.run(cmd, reuse=True)
+        if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
+            lines.append(f"`{cmd}`: not run")
+            found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
+                               "after the session; it is not previewed again"))
+            continue
+        if ctx.preview and run.timed_out:  # killed at its limit, not a failure of the change
+            lines.append(f"`{cmd}`: run")
+            found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
+                               "the gate runs it after the session"))
+            continue
+        if run.not_started:
+            lines.append(f"`{cmd}`: not run")
+            found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
+            continue
+        lines.append(f"`{cmd}`: {'reused' if run.reused else 'run'}")
+        if compare and run.finished and run.exit_code not in (0, None):
+            found.append(_compared(ctx, cmd, run, criterion))
+        elif run.timed_out or not run.finished or run.exit_code != 0:
+            tail = " ".join(str(run.tail or "").split())[-120:]
+            note = "not compared with the base commit: it did not finish at the gate; " if compare else ""
+            found.append(_find("fail", criterion, cmd[:80], f"{note}exit {run.exit_code}: {tail}", FIX_COMMAND))
+    return found or [_ok(criterion)], lines
+
+
+def _verify(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False) -> list[CheckFinding]:
+    return _run_commands(ctx, plan, criterion, compare)[0]
+
+
+def _refused_removals(ctx: Any, criterion: str) -> tuple[list[CheckFinding], set[str]]:
+    """One environmental finding for each removal row the script refused (FRM-B6), naming the path and the reason,
+    and the ids of those rows, which the changed-file finding leaves out."""
+    refused = removal.refused(Path(ctx.workdir))
+    found: list[CheckFinding] = [
+        _Environmental(status="fail", criterion=criterion, place=str(r.get("path", "")),
+                       message=f"row `{r.get('row', '')}`: the file `{r.get('path', '')}` cannot be removed: "
+                               f"{r.get('reason', '')}") for r in refused]
+    return found, {str(r.get("row", "")) for r in refused}
+
+
+def code_check(ctx: Any) -> Any:
+    """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-proof, ts-code-lane, ts-code-commit,
+    ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads.
+
+    ts-code-leads: a `maybe` finding, which fails nothing, for each test the change adds or edits that replaces a
+    function a changed source file defines or writes by hand a file that source writes and calls none of its
+    writers; read from the test files and the code alone, never from the report. The evidence's `Criterion tests:`
+    line lists each test that proves each criterion, marks the only proof and marks a lead.
+
+    ts-code-named: the report's Rows table (every lane) has a row for each acceptance criterion whose Note names a
+    test (`path::name`) that a test file of the workspace holds, carrying the criterion and not skipped, or gives a
+    reason; what the Note says of how the test enters decides nothing.
+
+    After the phases (a commit of the run names the step `phase`) the evidence holds the changed paths as two
+    lists counted from the code step's entry (PHC-B19); any other run keeps the one line counted from the base.
+
+    The marks come first: a plan with a row not marked completed goes back to the code step at once, with no
+    command run. Marks are claims, so a marked plan is then verified as before, and each marked row's file must
+    be among the paths the run changed. Every verification command is run here whatever the step reported; one that
+    fails is run once at the run's base commit, and a failure that was there before the change escalates.
+
+    In a preview (the session's own call of the check, before its report is handed over and before the commit
+    that follows it) the marks still come first, and the commands run; the report is not read for failures and
+    the uncommitted tree is no failure. What the package does with the session's own run is no finding of this
+    check: the package's tests prove it. A marked removal row whose file is still in the
+    workspace is no failure of ts-code-changed in a preview, because the workflow removes the file after the session
+    (FRM-B7); the gate fails it. A removal the script refused is an environmental finding (FRM-B6)."""
+    plan, path = _plan(ctx)
+    if plan is None:
+        return checks.result([_find("fail", "ts-code-rows", path, "the plan cannot be read")])
+    report, report_path = _read(ctx, "code_report")
+    quick = _quick(ctx) is not None
+    found: list[CheckFinding] = []
+    if report is None:
+        if not ctx.preview:
+            found.append(_find("fail", "ts-code-rows", report_path, "the code report cannot be read",
+                               "write the report and name its path"))
+    else:
+        found += [_find("fail", "ts-code-rows", report_path, f"section `## {h}` is missing or out of order",
+                        f"add `## {h}`") for h in fmt.headings_missing(report, fmt.REPORT_HEADINGS) if not ctx.preview]
+    if not plan.rows:
+        found.append(_find("fail", "ts-code-rows", path, "the plan has no task row"))
+    elif quick:  # no plan to mark: the report's rows, one per acceptance criterion
+        status = fmt.parse_report(report or "")
+        found += [_find("fail", "ts-code-rows", report_path, f"row `{r.id}` is not marked `done` in the report",
+                        "finish the row, or say which earlier output makes it impossible")
+                  for r in plan.rows if status.get(r.id) != "done" and not ctx.preview][:10]
+    else:
+        found += _marks(plan, "ts-code-rows", path, done=True)
+    if any(f.status == "fail" for f in found):  # the cheap return: nothing is run on an unfinished plan
+        return _result(ctx, found + ([] if ctx.preview else [_committed(ctx, "ts-code-commit")]), plan)
+    found.append(_ok("ts-code-rows", report_path if quick else path))
+    if quick or not routing.own_base(ctx.git):
+        found.append(_find("n_a", "ts-code-changed", message="the quick lane has no plan to mark" if quick else
+                           "no base commit to compare with"))
+    else:
+        changed = set(ctx.git.changed_paths)
+        env, skip = _refused_removals(ctx, "ts-code-changed")
+
+        def _pending(r: fmt.Row) -> bool:  # FRM-B7: removed after the session, so still there in a preview
+            return ctx.preview and r.kind == "remove" and (Path(ctx.workdir) / r.file.strip("`")).exists()
+
+        found += env + [_find("fail", "ts-code-changed", r.file, f"row `{r.id}` is marked completed but its file is "
+                              "not in the run's own change","make the row's change, or clear its mark and say why")
+                        for r in plan.rows if r.file and r.file not in changed and r.id not in skip
+                        and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
+    verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
+    found += verified
+    reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
+    leads = _leads(ctx)  # its git runs are asked for with reuse
+    proof, links = _proof(ctx, plan, "ts-code-proof", leads)
+    found += _lead_findings(leads, "ts-code-leads")
+    found += _test_first(ctx, plan, "ts-code-order")
+    if report is not None and not ctx.preview:
+        found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
+    found += proof + _lane(ctx, "ts-code-lane")
+    found += _ruleread(ctx, "code", "ts-code-ruleread")
+    if not ctx.preview:
+        found.append(_committed(ctx, "ts-code-commit"))
+    if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
+        # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
+        # in the evidence
+        found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
+    return _result(ctx, found, plan, links, reading=reading, commands=lines, step="code")
+
+
+# ---------------------------------------------------------------------------------------------
+# phase
+
+
+def phase_check(ctx: Any) -> Any:
+    """ts-phs-rows, ts-phs-changed, ts-phs-proof, ts-phs-order, ts-phs-commit: one attempt of one phase item, read on
+    the rows of that phase only (PHC-B6 to PHC-B8). No finding names a row of another phase, and none names a step to go
+    back to: the gate's lines back to the expand and plan steps are the judge's and the session's (PHC-B14, PHC-B20),
+    and the checks of the whole change stay with the code gate (PHC-B13). Its evidence
+    sorts the changed paths in two lists for the judge: those changed since the phase step was entered and those only
+    earlier steps changed, each with its steps (PHC-B16, PHC-B17)."""
+    text, path = _read(ctx, "phases")
+    if text is None:
+        return checks.result([_find("fail", "ts-phs-rows", path, "the expanded plan cannot be read",
+                                    "keep the plan at its path")])
+    whole = fmt.parse_plan(text)
+    if ctx.item is None:  # no item (a fixture run of the check): the rows of the whole plan stand as one phase
+        phase, label = fmt.Plan(rows=list(whole.rows), phases=list(whole.phases)), "the plan"
+    else:
+        block = next((b for b in routing.phase_blocks(text) if b.id == ctx.item), None)
+        if block is None:
+            return checks.result([_find("fail", "ts-phs-rows", path, f"the plan has no phase for the item `{ctx.item}`",
+                                        "keep the phase headings of the plan as they are")])
+        phase = fmt.Plan(rows=[r for r in whole.rows if r.phase == block.heading], phases=[block.heading])
+        label = _phase_label(block.heading)
+    found: list[CheckFinding] = []
+    if not phase.rows:
+        found.append(_find("fail", "ts-phs-rows", label, f"{label} has no task row", "do not change the plan's rows"))
+    bad = [(r, fmt.DONE_MARK.match(r.completed)) for r in phase.rows]
+    found += [_find("fail", "ts-phs-rows", r.id, f"row `{r.id}` of {label} is not marked completed" if not r.completed
+                    else f"row `{r.id}` is marked `{r.completed}`; a mark is `✓ YYYY-MM-DD`",
+                    "build the row, then mark it `✓ <date>` in its Completed cell") for r, m in bad if m is None]
+    found += [] if any(f.status == "fail" for f in found) else [_ok("ts-phs-rows", label)]
+    base = routing.own_base(ctx.git)
+    if not base:
+        found.append(_find("n_a", "ts-phs-changed", message="no base commit to compare with"))
+    else:
+        changed = set(ctx.git.changed_paths)
+        marked = [r for r, m in bad if m is not None]
+        # KMK-B8: the paths count from the run's base commit, so a mark kept from an earlier visit stands by its file
+        env, skip = _refused_removals(ctx, "ts-phs-changed")
+        found += env + [_find("fail", "ts-phs-changed", r.file, f"row `{r.id}` is marked completed but its file is "
+                              "not in the run's own change","make the row's change, or clear its mark and say why")
+                        for r in marked if r.file and r.file not in changed and r.id not in skip
+                        and not _removed(ctx, r)] or [_ok("ts-phs-changed", label)]
+    found += _proof(ctx, phase, "ts-phs-proof")[0]
+    found += _test_first(ctx, phase, "ts-phs-order")
+    found.append(_committed(ctx, "ts-phs-commit"))
+    return _result(ctx, found, phase, step="phase")
+
+
+# ---------------------------------------------------------------------------------------------
+# the outcome gate
+
+
+def _docs_only(ctx: Any) -> bool:
+    return _value(ctx, "route") == "discovery-only"
+
+
+def _at_ref(ctx: Any, ref: str, path: str) -> str | None:
+    """The file as it is at a commit; None when the commit has no such file or it cannot be read."""
+    if not ref:
+        return None
+    run = ctx.run(f"git show {ref}:{path}")
+    if run.not_started or run.exit_code != 0:
+        return None
+    try:
+        return Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _at_base(ctx: Any, path: str) -> str | None:
+    """The file as it was at the run's base commit; None with no base, or when the run created the file."""
+    return _at_ref(ctx, routing.own_base(ctx.git), path)
+
+
+def _unseen(ctx: Any, head: str, path: str) -> bool:
+    """True when the base branch's head holds a commit that changed the file and the run's branch lacks it; a run
+    that merged the base branch has seen every change up to the commit it merged (SBS-B2)."""
+    run = ctx.run(f"git log --oneline -1 HEAD..{head} -- {path}")
+    if run.not_started or run.exit_code != 0:
+        return True
+    try:
+        return bool(Path(run.output_path).read_text(encoding="utf-8", errors="replace").strip())
+    except OSError:
+        return True
+
+
+FIX_FRESH = "bring the head of the base branch into the run's branch, then answer retry"
+
+
+def _fresh(ctx: Any, specs: list[str]) -> list[CheckFinding]:
+    """ts-spec-fresh (SBS-B1 to SBS-B3): no spec the run edited reads differently at the base branch's head than at
+    the run's base commit, when the head holds a commit that changed it and the run's branch lacks."""
+    base, head = ctx.git.base, ctx.git.base_head
+    if not base or not head:
+        return [_find("n_a", "ts-spec-fresh", message="the run has no base branch to compare with")]
+    if not specs:
+        return [_find("n_a", "ts-spec-fresh", message="the run edited no spec")]
+    run = ctx.run(f"git log --oneline -1 {base}..{head}")
+    if run.not_started or run.exit_code != 0:
+        return [_find("n_a", "ts-spec-fresh", message="the base branch's head could not be compared with the run's "
+                                                      "base commit")]
+    try:
+        moved = bool(Path(run.output_path).read_text(encoding="utf-8", errors="replace").strip())
+    except OSError:
+        moved = False
+    if not moved:
+        return [_ok("ts-spec-fresh")]
+    found: list[CheckFinding] = [
+        _Environmental(status="fail", criterion="ts-spec-fresh", place=path, fix=FIX_FRESH,
+                       message=f"{path} changed on the base branch since the run started (run base {base[:10]}, "
+                               f"base head {head[:10]})")
+        for path in specs
+             if _at_ref(ctx, base, path) != _at_ref(ctx, head, path) and _unseen(ctx, head, path)]
+    return found or [_ok("ts-spec-fresh")]
+
+
+def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
+    """ts-traced: each criterion the run added or reworded in an edited spec, and each old one that proves a
+    behaviour the run added or changed, is named by a test that runs. A spec edited only to add a link or a line
+    elsewhere asks nothing of its old criteria (B22); with no base to compare, every criterion counts."""
+    wanted: dict[str, str] = {}
+    alone: set[str] = set()  # asked only for a behaviour the run changed: the line itself is the run's no more
+    described = set(_setup_specs(ctx))  # specs of existing behaviour: their tests get ids as tasks touch them
+    for path in specs:
+        if path in described:
+            continue
+        now = _read_path(ctx, path) or ""
+        before = _at_base(ctx, path)
+        ids = set(fmt.parse_spec(now).criteria) if before is None else fmt.changed_criteria(before, now)
+        wanted.update({cid: path for cid in sorted(ids)})
+        if before is not None:
+            old, new = fmt.parse_spec(before).criteria, fmt.parse_spec(now).criteria
+            alone |= {c for c in ids if c in old and (old[c].text, old[c].proves) == (new[c].text, new[c].proves)}
+    if not wanted:
+        return [_find("n_a", "ts-traced", message="the run added or changed no acceptance criterion and no "
+                      "behaviour an old criterion proves")]
+    tests = [f for f in files if _is_test(f) and not f.endswith(".md")]
+    seen: set[str] = set()
+    skipped: set[str] = set()
+    for f in tests:
+        text = _read_path(ctx, f) or ""
+        for cid in fmt.linked_ids(text) & set(wanted):
+            (skipped if fmt.carried(text, cid)[1] else seen).add(cid)
+        if len(seen) == len(wanted):
+            break
+    unnamed = set(wanted) - seen
+    # SBS-B7: a criterion on a line the run left alone that no test that runs names at the own base or at the head is
+    # an existing gap; one a test named at the own base fails, the run having taken its test away.
+    gap: list[str] = []
+    candidates = unnamed & alone
+    if candidates:
+        was: set[str] = set()
+        own = routing.own_base(ctx.git)
+        # without rename detection, so a test file the run renamed is read under the name it had at the own base
+        named = _git_lines(ctx, f"git diff --name-only --no-renames {own}") or []
+        for f in dict.fromkeys([*ctx.git.changed_paths, *named]):
+            if not (_is_test(f) and not f.endswith(".md")) or set(Path(f).parts) & SKIP_DIRS:
+                continue
+            text = _at_ref(ctx, own, f) or ""
+            was |= {c for c in fmt.linked_ids(text) & candidates if not fmt.carried(text, c)[1]}
+        gap = sorted(c for c in candidates if c not in was)
+    lost = sorted(unnamed - set(gap))[:12]
+    fails = [_find("fail", "ts-traced", wanted[c], f"{c} is named only by a skipped test" if c in skipped else
+                   f"{c} is named by no test", f"name {c} in a test that runs and proves it") for c in lost]
+    gaps = [_find("maybe", "ts-traced", wanted[c], f"{c} is an existing gap: no test that runs names it at the run's "
+                  "own base or at the head", "name it in a test that runs, or leave it: the run did not change its line")
+            for c in gap]
+    return fails + gaps or [_ok("ts-traced")]
+
+
+def _collateral(ctx: Any, specs: list[str]) -> list[CheckFinding]:
+    """A warning: a spec file changed with no change to a behaviour block or a criterion row."""
+    base = routing.own_base(ctx.git)
+    if not base:
+        return [_find("n_a", "ts-collateral", message="no base commit to compare with")]
+    found = []
+    for path in specs:
+        run = ctx.run(f"git diff --unified=0 {base} -- {path}")
+        if run.not_started or run.exit_code != 0:
+            continue
+        try:
+            diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        changed = [ln[1:] for ln in diff.splitlines() if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
+        if not changed:
+            continue
+        now = fmt.parse_spec(_read_path(ctx, path) or "")
+        if now.legacy:
+            continue
+        meaningful = any(fmt.BEHAVIOUR_HEAD.match(ln) or fmt.BEHAVIOUR_LINE.match(ln.strip())
+                         or fmt.SCENARIO_LINE.match(ln) or fmt.CRITERION_LINE.match(ln) for ln in changed)
+        if not meaningful:
+            found.append(_find("maybe", "ts-collateral", path,
+                               "edited with no change to a behaviour or an acceptance criterion",
+                               "revert the edit unless the task needs it"))
+    return found or [_ok("ts-collateral")]
+
+
+def outcome_check(ctx: Any) -> Any:
+    """ts-committed, ts-spec-form, ts-spec-cap, ts-spec-links, ts-spec-fresh, ts-traced, ts-verify, ts-collateral."""
+    found = [_committed(ctx, "ts-committed")]
+    found += _spec_form(ctx, "ts-spec-form", "ts-spec-cap")
+    specs, _ = _edited_specs(ctx)
+    # Only the edited specs: a task note or a plan names ids the task retired on purpose, and is history.
+    found += _links(ctx, "ts-spec-links", specs) if specs else [
+        _find("n_a", "ts-spec-links", message="the run edited no spec")]
+    found = _passes_after_failures(found + _ownership(ctx, specs, "ts-spec-form"), "ts-spec-form")
+    found += _fresh(ctx, specs)
+    if _docs_only(ctx):
+        found += [_find("n_a", c, message="the run delivers documents only") for c in ("ts-traced", "ts-verify")]
+    else:
+        found += _traced(ctx, specs, _walk(ctx))
+        plan, path = _plan(ctx)
+        found += _verify(ctx, plan, "ts-verify", compare=True) if plan is not None else [
+            _find("fail", "ts-verify", path, "the plan cannot be read")]
+    found += _collateral(ctx, specs)
+    push = "The run's branch is pushed." if ctx.git.pushed else "The run's branch is not pushed."
+    action = [f"To clear ts-spec-fresh: {FIX_FRESH}."] if any(
+        f.criterion == "ts-spec-fresh" and f.status == "fail" for f in found) else []
+    # evidence only: a push never decides the result; a fact no step can change pauses the run (`pause`)
+    gaps = [f.message.split()[0] for f in found if f.criterion == "ts-traced" and f.status == "maybe"]
+    found = [f for f in found if not (f.criterion == "ts-traced" and f.status == "maybe")] + [
+        f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
+    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True)
+    res.facts = _gap_facts(gaps)
+    return res
+
+
+def _gap_facts(ids: list[str]) -> dict[str, str]:
+    """The existing gaps as facts `existing-gaps-1`, `existing-gaps-2`, ...: whole sorted ids, each key within 190
+    characters, at most 20 keys (the engine keeps 20 facts of 200 characters)."""
+    out: dict[str, str] = {}
+    line = ""
+    for cid in sorted(set(ids)):
+        if line and len(line) + 1 + len(cid) > 190:
+            out[f"existing-gaps-{len(out) + 1}"], line = line, ""
+        line = f"{line} {cid}".strip()
+    if line:
+        out[f"existing-gaps-{len(out) + 1}"] = line
+    return dict(list(out.items())[:20])
+
+
+# ---------------------------------------------------------------------------------------------
+# the independent review (IRV-B6, IRV-B7, IRV-B9, IRV-B10; RVF-B2 to RVF-B5)
+
+HAND_OVER_KIND = {"triage": "triage note", "setup": "setup note", "handoff": "hand-off", "report": "code report",
+                  "review": "findings document", "plan": "plan"}
+
+
+def _first_trip(ctx: Any) -> str:
+    """The step the first trip back of the run went to: the first step of the run's commits after the first review's
+    commit, `plan` or `code`; empty when the history shows none."""
+    steps = [_step_of(subject) for _, subject, _ in _history(ctx) or []]
+    if "independent_review" not in steps:
+        return ""
+    after = [s for s in steps[steps.index("independent_review") + 1:] if s not in ("", "independent_review")]
+    return after[0] if after and after[0] in ("plan", "code") else ""
+
+
+def _review_session(ctx: Any, criterion: str) -> list[CheckFinding]:
+    """IRV-B6, IRV-B7: no hand-over document was opened and nothing but the draft was written; no record, no verdict."""
+    calls = _record(ctx)
+    if calls is None:
+        return [_find("n_a", criterion, message=NO_RECORD)]
+    found: list[CheckFinding] = []
+    for c in calls:
+        target = _norm(str(c.get("target") or ""))
+        if not target or c.get("ok") is False:
+            continue
+        m = review.HAND_OVER.search(target)
+        if c.get("capability") == "read" and m:
+            kind = HAND_OVER_KIND[m.group(0).split(".")[1]]
+            found.append(_find("fail", criterion, target, f"the reader opened the {kind}",
+                               f"do not open the {kind}; read the change, the criteria and the repository only"))
+        elif c.get("capability") in WRITES and not (target == review.DRAFT or target.endswith("/" + review.DRAFT)):
+            found.append(_find("fail", criterion, target, f"the reader wrote `{target}`, not its findings document",
+                               f"change no file but `{review.DRAFT}`"))
+    seen: set[tuple[str, str]] = set()
+    unique = [f for f in found if (f.place, f.message) not in seen and not seen.add((f.place, f.message))]
+    return unique or [_ok(criterion)]
+
+
+def _read_input(ctx: Any, rel: str) -> str | None:
+    try:
+        return (Path(ctx.workdir) / rel).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def _review_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
+    """IRV-B15 to IRV-B18: `ts-rev-form` fails when the reader was not given the change of the run: a recorded git
+    failure, no base commit, inputs built from another base, or an empty change over a changed file; and, for a run in
+    the quick lane, when `scope.md` is missing (IRV-B2)."""
+    fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
+    found = _change_inputs(ctx, changed)
+    if _value(ctx, "route") == "quick" and _read_input(ctx, review.SCOPE) is None:
+        found.append(_find("fail", "ts-rev-form", review.SCOPE, "the reader of a quick run was given no scope", fix))
+    return found
+
+
+def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
+    fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
+    failed = _read_input(ctx, review.FAILED)
+    if failed is not None:
+        return [_find("fail", "ts-rev-form", review.FAILED, f"the reader's inputs could not be built: {failed.strip()}", fix)]
+    base = routing.own_base(ctx.git) if ctx.git is not None else ""
+    if not base:
+        return [_find("fail", "ts-rev-form", review.BASE, "the run has no base commit, so the reader was given no change",
+                      "run the review in a worktree of a branch, where the engine records the base commit")]
+    found: list[CheckFinding] = []
+    built = (_read_input(ctx, review.BASE) or "").strip()
+    if not built:
+        found.append(_find("fail", "ts-rev-form", review.BASE,
+                           f"the inputs record no base commit; the check's commit is {base} and none was recorded", fix))
+    elif built != base:
+        found.append(_find("fail", "ts-rev-form", review.BASE,
+                           f"the inputs were built from {built}, the check's base commit is {base}", fix))
+    if changed and not (_read_input(ctx, review.CHANGE) or "").strip():
+        found.append(_find("fail", "ts-rev-form", review.CHANGE,
+                           "the reader was given no change although the run changed " + ", ".join(changed[:3]), fix))
+    return found
+
+
+def review_check(ctx: Any) -> Any:
+    """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
+    commit state. The evidence names the step a blocking finding goes back to, with the findings (IRV-B9, IRV-B10,
+    IRV-B12)."""
+    found: list[CheckFinding] = []
+    base = routing.own_base(ctx.git) if ctx.git is not None else ""
+    task = str((ctx.request or {}).get("task_id") or "task")
+    try:
+        prepared = set(review.prepared_files(Path(ctx.workdir), base, task)) if base else set()
+    except review.GitFailed:
+        prepared = set()
+    all_changed = [p for p in (ctx.git.changed_paths if ctx.git is not None else ())
+                   if not review.HAND_OVER.search(p) and p not in prepared and not p.startswith(".tempergraph/")]
+    found += _review_inputs(ctx, all_changed)
+    text, path = _read(ctx, "findings")
+    evidence: list[str] = []
+    if text is None:
+        found.append(_find("fail", "ts-rev-form", path, "the findings document cannot be read",
+                           "write the findings document at its path"))
+    else:
+        problems = review.form_problems(text, Path(ctx.workdir))
+        found += [_find("fail", "ts-rev-form", place, message, "write each finding as ``N. `file:line` mark: text`` "
+                        "with a file of the branch, a line inside it and the mark `blocking` or `not blocking`")
+                  for place, message in problems] or [_ok("ts-rev-form", path)]
+        if not problems:
+            doc = review.parse_document(text)
+            quick = _value(ctx, "route") == "quick"
+            step = review.choose_step(doc.findings, all_changed, quick=quick)
+            if step and doc.earlier:
+                step = _first_trip(ctx) or step
+            if step:
+                evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
+    found += _review_session(ctx, "ts-rev-session")
+    found.append(_committed(ctx, "ts-rev-commit"))
+    return checks.result(found, evidence="\n".join(evidence))
+
+
+def owner_answers_check(answers: dict[str, Any]) -> list[str]:
+    """The answers check of the pause `ask_owner` (OWQ-B5): a pure function of the answers. One problem for
+    each reading of a gap answered `wrong`, naming the gap and saying that the run can be stopped to correct the task
+    or the answer changed to `right`; an owner decision is never refused, and no `wrong` gives an empty list."""
+    return [f"the reading of {name.upper()} is called wrong: stop the run to correct the task, or answer `{name}` "
+            f"with `right`" for name, value in answers.items() if value == "wrong"]

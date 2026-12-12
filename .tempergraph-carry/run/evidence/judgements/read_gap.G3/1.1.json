@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: The five exception clauses match their files: overview.spec.md:126 \"create nothing but the hand-off of a lost runner\"; durability-and-resume.spec.md:79 \"except what `status` hands to the loop for a lost runner\"; run-control.spec.md:57 \"except the hand-off of a lost runner\"; engine-cli.spec.md:118 and :132. The code claims match: cli/main.py:957-966 and :987 and :1287, observe_cli.py:471-…",
+      "fix": "State that other specs mention the term, and list self-improvement.spec.md:248-250 as another place that names the trigger set.",
+      "status": "PARTIAL",
+      "place": "gap_finding sentence on the 'lost runner' search; self-improvement.spec.md:250 not listed",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
