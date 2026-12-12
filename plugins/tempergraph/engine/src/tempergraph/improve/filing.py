@@ -15,13 +15,14 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import (
+    analysis_result,
     bindings,
     causes,
     params,
@@ -1887,7 +1888,8 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
          issue_cap: int | None = None, home: Path | None = None, drafts: Drafts | None = None,
-         confirmation: str | None = None) -> list[dict[str, Any]]:
+         confirmation: str | None = None,
+         analyses_written: Collection[tuple[str, int, str]] | None = None) -> list[dict[str, Any]]:
     """ICAP-B12: under a cap a filing works under one lock for each repository it may create in, kept in the
     engine's home folder (`home`, default the engine's home) and taken in repository order before any read, so the
     count and the creates of a repository are one step and filings on other repositories do not wait. A lock not
@@ -1899,7 +1901,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     for the rest."""
     if dry_run:
         return _file(decisions, host, outbox, {}, dry_run=True, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap, drafts=drafts)
+                     issue_cap=issue_cap, drafts=drafts, analyses_written=analyses_written)
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 
@@ -1923,7 +1925,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         with contextlib.ExitStack() as held:
             hold_causes(held)
             return _file(decisions, host, outbox, {}, dry_run=False, now=now, comments_today=comments_today,
-                         issue_cap=None, confirmation=confirmation)
+                         issue_cap=None, confirmation=confirmation, analyses_written=analyses_written)
 
     folder = (home or home_path()) / "locks" / "loop-issue-cap"
     repos = sorted({d.repo for d in decisions if d.action == "file" and d.repo}
@@ -1937,7 +1939,68 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
         hold_causes(stack)
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap, confirmation=confirmation)
+                     issue_cap=issue_cap, confirmation=confirmation, analyses_written=analyses_written)
+
+
+def _analysis_cluster(c: Candidate, f: Mapping[str, Any]) -> str | None:
+    """PRP-B12: the id of the cluster that holds the finding, none when it cannot be read."""
+    from tempergraph.improve import proposals as prp
+
+    wf = str(f.get("workflow") or "")
+    if c.rates_root is None or not wf:
+        return None
+    try:
+        fp = str(f.get("fingerprint") or "")
+        return next((str(x["cluster_id"]) for x in prp.clusters(Path(c.rates_root), wf) if fp in x["findings"]), None)
+    except Exception:  # noqa: BLE001 - a cluster that cannot be read writes no analysis (SIL-B1)
+        return None
+
+
+def _write_analyses(opened: Sequence[tuple[str, int, Sequence[Decision]]], host: CodeHost, outbox: Outbox,
+                    results: list[dict[str, Any]], written: set[tuple[str, int, str]], dry_run: bool,
+                    drafts: Drafts | None) -> None:
+    """LAR-B1 to LAR-B6: for each cause with an open loop issue, the newest `recorded` analysis of its cluster as one
+    comment, once for each analysis and issue. It is no "seen again" comment: it adds nothing to the day's count. A
+    refused delivery goes to the outbox; a dry run keeps a draft."""
+    for repo, number, ds in opened:
+        f = ds[0].candidate.finding
+        cid = _analysis_cluster(ds[0].candidate, f)
+        root = ds[0].candidate.rates_root
+        if cid is None or root is None:
+            continue
+        rec = analysis_result.newest_recorded(Path(root), str(f.get("workflow") or ""), cid)
+        if rec is None or (repo, number, str(rec["analysis_id"])) in written:
+            continue
+        names = _ds_names(ds)
+        gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))
+        text = analysis_result.comment(rec, gate)
+        if text is None:
+            continue
+        problem = report_gate.check(gate, {"comment": text})
+        fp = str(f.get("fingerprint"))
+        if problem is not None:
+            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fp})
+            continue
+        aid = str(rec["analysis_id"])
+        if dry_run:
+            where: dict[str, Any] = {}
+            if drafts is not None:
+                path = drafts.keep({"op": "comment", "repo": repo, "number": number, "body": text})
+                where = {"draft": path} if path else {"draft_failed": True}
+            results.append({"op": "would_comment", "repo": repo, "number": number, "fingerprint": fp,
+                            "analysis_id": aid, "reason": ds[0].reason, **where})
+            written.add((repo, number, aid))
+            continue
+        p = {"op": "comment", "repo": repo, "number": number, "fingerprint": fp, "body": text}
+        try:
+            url = _deliver(host, p)
+        except CodeHostError:
+            outbox.add(p)
+            results.append({"op": "queued", "fingerprint": fp})
+            continue
+        written.add((repo, number, aid))
+        results.append({"op": "analysis_commented", "repo": repo, "number": number, "analysis_id": aid, "url": url,
+                        "fingerprint": fp})
 
 
 def _other_causes(groups: Mapping[tuple[str, str], Sequence[Decision]], repo: str, key: str,
@@ -1961,7 +2024,8 @@ def _other_causes(groups: Mapping[tuple[str, str], Sequence[Decision]], repo: st
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
           now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
           issue_cap: int | None = None, drafts: Drafts | None = None,
-          confirmation: str | None = None) -> list[dict[str, Any]]:
+          confirmation: str | None = None,
+          analyses_written: Collection[tuple[str, int, str]] | None = None) -> list[dict[str, Any]]:
     """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a comment on the open issue that holds one of
     their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate mutes, completed links a
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
@@ -1991,14 +2055,20 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
             continue
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
+    opened: list[tuple[str, int, Sequence[Decision]]] = []  # LAR-B1: the causes with an open loop issue
     for (repo, key), ds in groups.items():
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
         v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run,
                     other_causes=_other_causes(groups, repo, key, ds))
         if v.kind == "stop":
+            last = results[-1] if results else {}
+            if last.get("op") == "comment_capped" and last.get("fingerprint") == fps[0]:  # LAR-B6: the bound is no bar
+                opened.append((repo, int(last["number"]), ds))
             continue
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write
             results += _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, sent_now, drafts)
+            if v.kind == "send" and v.p["op"] == "comment" and v.prebound is None:
+                opened.append((repo, int(v.p["number"]), ds))
             continue
         if v.kind == "muted":
             results += [{"op": "muted", "url": v.url, "fingerprint": fp, **({"note": v.note} if v.note else {})}
@@ -2022,10 +2092,16 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         op = "commented" if p["op"] == "comment" else "filed"
         if op == "commented":
             sent_now[(repo, int(p["number"]))] = sent_now.get((repo, int(p["number"])), 0) + 1
+            if v.prebound is None:
+                opened.append((repo, int(p["number"]), ds))
         else:
             counts[repo] = counts.get(repo, 0) + 1
+            made = re.search(r"/issues/(\d+)/?$", str(url))
+            if made is not None:
+                opened.append((repo, int(made.group(1)), ds))
         where = {"repo": repo, **({"number": int(p["number"])} if op == "commented" else {})}  # FFD-B5
         results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
+    _write_analyses(opened, host, outbox, results, set(analyses_written or ()), dry_run, drafts)  # LAR-B1
     return results

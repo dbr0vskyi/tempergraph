@@ -251,6 +251,9 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             entry_for(fp)
             rows.append(_row("sent", COMMENT, r.get("repo"), cause_of(fp), at, f"{r.get('repo')}|{fp}",
                              number=r.get("number"), url=r.get("url"), fingerprint=fp))
+        elif op == "analysis_commented":  # LAR-B1: a recorded analysis's typed result, one comment on the open issue
+            rows.append(_row("sent", COMMENT, r.get("repo"), cause_of(fp), at, f"{r.get('repo')}|{fp}|{r.get('analysis_id')}",
+                             number=r.get("number"), url=r.get("url"), fingerprint=fp))
         elif op == "redelivered":
             e = entry_for(fp)
             kind = _kind(e) if e else None
