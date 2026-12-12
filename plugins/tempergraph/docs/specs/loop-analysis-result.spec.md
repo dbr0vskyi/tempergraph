@@ -44,6 +44,7 @@ WHEN a cluster has no analysis, or its newest analysis is `refused` or `no_cause
 WHEN the loop has written an analysis to an issue THE loop SHALL write that analysis to that issue in no later filing, of any thread or workflow of the state root.
 
 - GIVEN an analysis written to an issue WHEN a second filing of the cause runs, in the same thread or in another, THEN the issue gets no second analysis comment
+- GIVEN an analysis comment that waited in the outbox and was sent by `improve outbox send` WHEN the next filing of the cause runs THEN the issue gets no second analysis comment
 - GIVEN that issue and a newer `recorded` analysis of the same cluster WHEN the next filing of the cause runs THEN the issue gets one comment holding the newer analysis's result, and a third filing adds none
 
 ### LAR-B4 The comment holds fields of declared types and no text of the analysis

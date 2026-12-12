@@ -133,6 +133,32 @@ def test_lar_ac3_a_filed_analysis_comment_holds_no_canary_and_no_file_name(tmp_p
     assert not [r for r in results if r.get("op") == "undeclared_field"]
 
 
+@pytest.mark.parametrize("own", [REPO, "other/repo", ""])
+def test_lar_ac3_a_queued_analysis_comment_holds_no_canary_when_the_outbox_sends_it(tmp_path: Path, own: str) -> None:  # LAR-AC3, AC 5
+    from .test_loop_analysis_result import (
+        MARK,
+        NoAnalysisComment,
+        analysis_comments,
+        candidate,
+        record,
+        run,
+        world,
+    )
+
+    root, host = world(tmp_path), NoAnalysisComment()
+    record(root, cause=f"sentence {TRACKED} {FINDING}", place=f"src/{TRACKED}.py",
+           candidates=[{"files": [f"src/{TRACKED}.py"], "change": FIX, "test": REASON}])
+    cand = dataclasses.replace(candidate(root), records=_canary_records(), own_repository=own)
+    run(host, tmp_path, root, cand=cand)
+    queued = [str(e.get("body")) for e in Outbox.at(tmp_path).entries() if MARK in str(e.get("body"))]
+    host.refuse = False
+    filing.file([], host, Outbox.at(tmp_path), now=NOW)  # the redelivery sends the queued body as it was gated
+    sent = [c["body"] for c in analysis_comments(host)]
+    assert len(queued) == 1 and sent == queued
+    for canary in (*TEXTS, TRACKED):
+        assert canary not in sent[0], canary
+
+
 def test_each_new_field_is_declared_only_as_a_type_and_free_text_is_not_a_field() -> None:  # LRR-AC1, LAR-AC3, AC 5
     from tempergraph.improve import report_fields
 

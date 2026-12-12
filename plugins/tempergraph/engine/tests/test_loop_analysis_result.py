@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import analysis, analysis_result, filing
+from tempergraph.improve import analysis, analysis_result, filing, reports
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.codehost import CodeHostError, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Drafts, Outbox, decide
@@ -159,6 +159,21 @@ def test_a_queued_analysis_comment_is_not_queued_again_and_is_marked_when_redeli
     assert len(analysis_comments(host)) == 1 and not Outbox.at(tmp_path).entries()
     assert marks(results) == {(REPO, 1, "a1b2c3d4e5f6")}
     run(host, tmp_path, root, marks(results))
+    assert len(analysis_comments(host)) == 1
+
+
+def test_an_analysis_sent_by_the_outbox_command_is_not_written_again(tmp_path: Path) -> None:  # LAR-AC1; AC 4
+    root, host = world(tmp_path), NoAnalysisComment()
+    record(root)
+    run(host, tmp_path, root)  # refused: it waits in the outbox
+    host.refuse = False
+    box = Outbox.at(tmp_path)
+    before = [dict(e) for e in box.entries()]
+    sent = filing.file([], host, box, now=NOW)  # what `improve outbox send` does: no loop record is written
+    reports.record_filing(root, [], sent, before, NOW)
+    assert len(analysis_comments(host)) == 1 and not Outbox.at(tmp_path).entries()
+    assert analysis_result.written(root) == {(REPO, 1, "a1b2c3d4e5f6")}
+    run(host, tmp_path, root, analysis_result.written(root))  # the next pass of the loop
     assert len(analysis_comments(host)) == 1
 
 

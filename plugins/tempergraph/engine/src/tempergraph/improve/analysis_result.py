@@ -85,8 +85,18 @@ def comment(rec: Mapping[str, Any], collector: Any = None) -> str | None:
 
 def written(root: Path) -> set[tuple[str, int, str]]:
     """LAR-B3: `(repository, issue number, analysis id)` of every `analysis_commented` record of every thread's loop
-    log of the state root. An unreadable file or line is skipped."""
+    log of the state root, and of every analysis comment the reports ledger holds as sent (the one `improve outbox
+    send` sends leaves no loop record). An unreadable file or line is skipped."""
     out: set[tuple[str, int, str]] = set()
+    try:
+        from tempergraph.improve import reports
+
+        for row in reports.ledger_rows(root):
+            parts = str(row.get("key") or "").split("|")  # `repo|fingerprint|analysis id`, a "seen again" row has two
+            if row.get("state") == "sent" and row.get("kind") == reports.COMMENT and len(parts) == 3:
+                out.add((parts[0], int(row["number"]), parts[2]))
+    except (ValueError, TypeError, KeyError, OSError):
+        pass
     for path in sorted((root / "runs").glob("*/*/loop.jsonl")):
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
