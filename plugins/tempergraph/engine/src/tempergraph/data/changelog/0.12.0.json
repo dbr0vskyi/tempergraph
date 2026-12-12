@@ -565,6 +565,37 @@
       "line": "A gate may declare a normalising step of declared kinds that repairs form before the check; `status --detail` and `report` count repairs per kind.",
       "group": "Checks",
       "note": "A gate's `normalise` lists kinds built with `Normalise(name, artifact, repair, extract)`. After the session and its `after` scripts, and before the check, the step repairs the named file artifacts, refuses a repair that is not stable, and writes one `repair` record for each repair or refusal. A refusal is a failing finding of the check. `status --detail` gives a thread `repairs` and `report` shows each kind's `repaired` and `refused` counts for the period and each thread."
+    },
+    {
+      "id": "E0.12.0-27",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A gate's criterion may declare when it applies, and a judge is shown only the criteria that apply, chosen before it starts and the same on every executor and at a resume.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a criterion that declares no `applies` is selected on every run, so a gate that declares none judges as before"
+      },
+      "proof": [
+        "CSL-AC1",
+        "CSL-AC2",
+        "CSL-AC3",
+        "CSL-AC4",
+        "CSL-AC5",
+        "CSL-AC6",
+        "CSL-AC7",
+        "CSL-AC8",
+        "CON-AC12",
+        "CON-AC13",
+        "OUT-AC17",
+        "OBS-AC8",
+        "NDC-AC3"
+      ],
+      "line": "A criterion may declare conditions on routes, values and facts; a judge is shown only the criteria that apply.",
+      "group": "Checks",
+      "note": "A criterion's `applies` lists conditions read from the recorded route, value or fact text, trimmed and lower-cased; every condition must hold. The selection is made before the judge starts, serves the prompt, the re-ask and the answer, and is recorded with the criteria left out and those that could not be evaluated. A criterion left out is neither passed nor failed, and a `maybe` finding on one goes to a person."
     }
   ],
   "release": {

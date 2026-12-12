@@ -219,6 +219,52 @@ def test_csl_ac8_an_environmental_result_still_pauses_environmental(repo: Path) 
     assert out.payload["reason"] == "environmental" and deep_prompts(ex) == []
 
 
+def on_executor(name: str, *criteria: Criterion) -> WorkflowSpec:
+    units = {
+        "triage": Step(prompt="Triage {request}", tools=["read"], executor=name,
+                       produces={"mode": Value(choices=["full", "light"])},
+                       gate=Gate(judge=Judge(stance="Verify.", executor=name), criteria=[crit("c0")])),
+        "mode": Switch(predicate=pick_arm, arms={"full": "deep", "light": "deep"}, default="full"),
+        "deep": Step(prompt="Deep work", tools=["read"], executor=name,
+                     gate=Gate(check=deep_check, judge=Judge(stance="Verify.", executor=name),
+                               criteria=list(criteria))),
+    }
+    return named(Workflow(order=["triage", "mode", "deep"], units=units, issue_repository="acme/x",
+                          routing=Routing(description="Criteria that apply on one arm")))
+
+
+def listed_ids(prompt: str) -> list[str]:
+    import re
+
+    return re.findall(r"^\d+\. \[([^\]]+)\]", prompt.split("## Criteria", 1)[1], flags=re.M)
+
+
+def test_csl_ac7_the_same_criteria_on_two_executors_and_after_a_usage_limit_resume(repo: Path) -> None:  # CSL-AC7
+    from tempergraph.contracts import SessionResult, Usage
+    from tempergraph.run.runner import resume
+
+    shown: dict[str, list[str]] = {}
+    for name in ("claude", "agent-sdk"):
+        spec = on_executor(name, on_arm("c-full", "full"), on_arm("c-light", "light"), crit("c-any"), mech("c-m"))
+        ex = standin(name, steps=[mode("light"), PLAIN], judges=[judge(), judge(verdict_block("MET", "MET"))])
+        out = start(spec, f"S-{name}", {"request": "x"}, repo, registry(ex), NO_SLEEP)
+        assert out.exit_code is ExitCode.FINISHED, out.message
+        shown[name] = listed_ids(deep_prompts(ex)[0])
+    assert shown["claude"] == ["c-light", "c-any"] == shown["agent-sdk"]
+
+    import time
+
+    spec = fixture(on_arm("c-full", "full"), on_arm("c-light", "light"), crit("c-any"))
+    refused = SessionResult(ok=False, usage_limit=True, usage_limit_resets_at=time.time() + 3600, usage=Usage())
+    ex = standin("claude", steps=[mode("light"), PLAIN], judges=[judge(), refused, judge(verdict_block("MET", "MET"))])
+    out = start(spec, "S-limit", {"request": "x"}, repo, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    out = resume(spec, "S-limit", repo, registry(ex), settings=NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    first, second = deep_prompts(ex)
+    assert listed_ids(first) == listed_ids(second) == ["c-light", "c-any"]
+
+
 def test_csl_ac6_the_answer_and_the_reread_use_the_numbers_the_judge_saw() -> None:  # CSL-AC6 (CSL-B9)
     g = dataclasses.replace(gate_of(), criteria=(crit("c-any"), crit("c-two")))  # the first declared one was left out
     got = parse_judgement(verdict_block("UNMET", "MET"), g)
