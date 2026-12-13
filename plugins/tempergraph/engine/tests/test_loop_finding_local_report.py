@@ -238,7 +238,7 @@ def test_lfr_ac3_a_map_unit_reads_the_judgement_folder_of_each_item(repo: Path) 
     assert "evidence: item evidence" in part(out, "judge")
 
 
-def test_lfr_ac4_refuses_an_unknown_finding_another_machine_and_an_unknown_thread(repo: Path) -> None:  # LFR-AC4
+def test_lfr_ac4_refuses_an_unknown_finding_another_machine_and_an_unknown_thread(repo: Path) -> None:  # AC 2, LFR-AC4
     spec = judged_run(repo)
     put(repo, [finding(), finding(fp="theirs0000000000", machine="another-machine-id")])
     for argv, words in ((("demo/T-1", "nothere"), "unknown finding"),
@@ -264,7 +264,7 @@ def test_lfr_ac4_a_record_with_no_machine_is_shown_and_the_newest_of_an_id_is_pr
 
 @pytest.mark.parametrize("flags", [(), ("--json",)])
 def test_lfr_ac5_the_verb_asks_no_host_writes_nothing_and_keeps_the_canary_on_standard_output(
-        repo: Path, monkeypatch: pytest.MonkeyPatch, flags: tuple[str, ...]) -> None:  # LFR-AC5 (LFR-B8)
+        repo: Path, monkeypatch: pytest.MonkeyPatch, flags: tuple[str, ...]) -> None:  # AC 2, LFR-AC5 (LFR-B8)
     requests: list[str] = []
 
     def host() -> Any:

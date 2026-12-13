@@ -188,7 +188,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rp.add_argument("--json", action="store_true", help="print the reports as JSON")
     rp.add_argument("--all-roots", action="store_true", help="every state root of the machine index")
     rsub = rp.add_subparsers(dest="reports_action", parser_class=parser_class)
-    rs = rsub.add_parser("show", help="print the facts and the local text of one finding, read-only (LFR-B1)")
+    rs = rsub.add_parser("show", help="print the facts and the local text of one finding, read-only")
     rs.add_argument("thread", help="the thread, as <workflow>/<task id> or by its alias")
     rs.add_argument("finding", help="the fingerprint the report shows under `## Fingerprint`")
     rs.add_argument("--json", action="store_true", help="print the local report as JSON")
