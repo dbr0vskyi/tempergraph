@@ -1,7 +1,7 @@
 ---
 task: h2e
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/repeated-block-pause.spec.md, plugins/tempergraph/docs/specs/criterion-cannot-be-met.spec.md, plugins/tempergraph/docs/specs/criteria-stay-as-stated.spec.md, plugins/tempergraph/docs/specs/gate-and-human.spec.md, plugins/tempergraph/docs/specs/judge-and-verdict.spec.md, plugins/tempergraph/docs/specs/stop-document-bound.spec.md]
 ---
 

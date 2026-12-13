@@ -239,13 +239,14 @@ def test_rgf_ac2_two_failing_regenerations_make_one_trip_and_one_failing_alone_h
             and "a-one" not in reason and "2. [" not in reason)
 
 
-def test_rgf_ac6_a_second_failure_pauses_with_kind_budget_and_the_findings_left(repo: Path) -> None:
-    # RGF-AC6 (RGF-B7), AC 6
+def test_rgf_ac6_a_second_failure_pauses_as_a_repeated_block_and_the_findings_left(repo: Path) -> None:
+    # RGF-AC6 (RGF-B7), AC 6; the second block on the unit's one criterion is the repeat pause (RBP-B1)
     bad = _verify_report(("still-wrong", "code", "this one is still wrong", "fix it"))
     _declare_flaky(repo, _flaky("gen", "1,2", "tools/bad.json"), reports={"bad.json": bad})
     stand = irv.Stand()
     out = _go(repo, stand)
-    assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "block_repeat", out.message
     assert stand.units().count("code") == 2 and "independent_review" not in stand.units()
     assert "this one is still wrong" in json.dumps(out.payload, default=str)
 
@@ -415,12 +416,13 @@ def test_rgf_ac7_a_failed_pass_before_the_gate_is_put_back_the_code_gate_fails_n
     assert (_work(repo) / "gen.txt").is_file()
 
 
-def test_rgf_ac6_a_second_failing_pass_pauses_with_kind_budget_after_two_starts_and_no_third(repo: Path) -> None:
-    # RGF-AC6 (RGF-B7), RGF-AC8, AC 3
+def test_rgf_ac6_a_second_failing_pass_pauses_as_a_repeated_block_after_two_starts_and_no_third(repo: Path) -> None:
+    # RGF-AC6 (RGF-B7), RGF-AC8, AC 3; the second block on the unit's one criterion is the repeat pause (RBP-B1)
     bad = _verify_report(("still-wrong", "code", "this one is still wrong", "fix it"))
     _declare_flaky(repo, _flaky("gen", "1,2", "tools/bad.json"), reports={"bad.json": bad})
     out = _go(repo, irv.Stand())
-    assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "block_repeat", out.message
     assert _passes_started(repo) == 2 and not (_work(repo) / "gen.txt").exists()  # the workspace is put back
 
 
