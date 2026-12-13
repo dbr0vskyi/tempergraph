@@ -106,6 +106,29 @@ def _parse(given: list[str]) -> argparse.Namespace:
     return a
 
 
+def _changed_task_options(p: argparse.ArgumentParser) -> None:
+    """CTN-B11: the words of a changed task, parsed only so that `resume` and `rerun` refuse them; hidden from help."""
+    p.add_argument("request", nargs="*", help=argparse.SUPPRESS)
+    p.add_argument("--input", action="append", default=[], help=argparse.SUPPRESS)
+    p.add_argument("--continues", help=argparse.SUPPRESS)
+    p.add_argument("--changed", action="append", default=[], help=argparse.SUPPRESS)
+    p.add_argument("--left-out", action="append", default=[], help=argparse.SUPPRESS)
+
+
+def _refuse_changed_task(env: Env, a: argparse.Namespace, spec: WorkflowSpec, task: str) -> None:
+    """CTN-B11, CTN-B13: first in `resume` and `rerun`, before any read of state or pinned engine; exit 2."""
+    from tempergraph.run import continuation
+
+    try:
+        continuation.refuse_changed_task(a)
+        root = _root_or_none(env)
+        message = continuation.request_file_changed(root, spec, task, env.cwd) if root is not None else None
+    except continuation.ContinueRefused as exc:
+        raise UsageError(str(exc)) from exc
+    if message:
+        raise UsageError(message)
+
+
 def _parser() -> _Parser:
     p = _TopParser(prog="tempergraph", description="Tempered rails for AI workflows")
     p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use; ignored inside one")
@@ -162,6 +185,7 @@ def _parser() -> _Parser:
                      help="revoke a ruling by its id; repeatable")
     res.add_argument("--accept-external", action="store_true",
                      help="allow a rewind past units that had external effects, such as a pushed branch")
+    _changed_task_options(res)
     _run_options(res, start=False)
 
     rr = sub.add_parser("rerun", help="a new thread forked from an earlier one at a unit, linked to it")
@@ -183,6 +207,7 @@ def _parser() -> _Parser:
     rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling")
     rr.add_argument("--accept-external", action="store_true",
                     help="allow a rerun past units that had external effects, such as a pushed branch")
+    _changed_task_options(rr)
     _spellings(rr)
     _caller_options(rr)
     rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
@@ -869,6 +894,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    _refuse_changed_task(env, a, spec, task)
     feedback = a.feedback
     if a.feedback_file:
         path = (env.cwd / a.feedback_file)
@@ -959,6 +985,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    _refuse_changed_task(env, a, spec, task)
     from tempergraph.store.layout import now_iso
 
     since = now_iso()  # SIL-B63: a summary older than this command is never named

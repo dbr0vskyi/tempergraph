@@ -119,6 +119,38 @@ def prepare(root: Path, target: Path, specs: Mapping[str, WorkflowSpec], *, work
     return Continuation(adjustment=adjustment, branch=branch, base_commit=tip)
 
 
+CHANGED_TASK = ("a task changes only on a new thread started with `run --continues`; `resume`, a rewind and `rerun` "
+                "take no request, `--input`, `--continues`, `--changed` or `--left-out`")
+
+
+def refuse_changed_task(args: Any) -> None:
+    """CTN-B11: raises `ContinueRefused` when a verb on an existing thread is given a changed task."""
+    given = (getattr(args, "request", None) or getattr(args, "input", None) or getattr(args, "continues", None)
+             or getattr(args, "changed", None) or getattr(args, "left_out", None))
+    if given:
+        raise ContinueRefused("task_changed", CHANGED_TASK)
+
+
+def request_file_changed(root: Path, spec: WorkflowSpec, task: str, cwd: Path) -> str | None:
+    """CTN-B13: the refusal message when the thread's request file now holds other bytes than at the start; None when
+    it is unchanged, gone, or no digest was recorded."""
+    try:
+        values = thread_values(engine_file.checkpoint_of(root, spec.name, task), with_outcome(spec),
+                               thread_id(spec.name, task))
+    except Exception:  # noqa: BLE001 - a thread that cannot be read has no recorded digest
+        return None
+    recorded = ((values.get("run") or {}).get("meta") or {}).get("request_file_digest")
+    named = ((values.get("request") or {}).get("inputs") or {}).get("file")
+    if not recorded or not named:
+        return None
+    path = Path(named)
+    now = request_file_digest(path if path.is_absolute() else cwd / path)
+    if now is None or now == recorded:
+        return None
+    return ("task_file_changed: the request file changed since the start; a changed task is continued with "
+            "`run --continues`")
+
+
 def request_file_digest(path: str | Path) -> str | None:
     """CTN-B12: the SHA-256 of the request file's bytes; None when the file cannot be read."""
     try:
