@@ -109,6 +109,9 @@ Weight: light
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_outcome.py tests/test_outcome_escapes.py tests/test_first_request_criteria.py tests/test_pr_finding_state.py tests/test_pr_later.py tests/test_pr_read_host.py tests/test_pr_read_skipped.py tests/test_pr_reads.py tests/test_pr_run_files.py tests/test_subworkflow_measures.py tests/test_audit_history_rules_more.py`
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_central_stats_forget.py tests/test_reports.py tests/test_sinks.py tests/test_detached_cli.py tests/test_feedback.py tests/test_suite_isolation.py tests/test_contract_tables.py tests/test_cli_help.py tests/test_detail.py tests/test_status_finalizer.py tests/test_provenance.py`
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_spec_form.py tests/test_spec_budget.py tests/test_specs_name_no_workflow.py tests/test_loop_report_closed_sets.py tests/test_command_turn_text.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_aggregate_verb.py tests/test_claude_executor.py tests/test_loop_fixes_coverage.py tests/test_loop_summary.py tests/test_lost_runner.py tests/test_operator_reason.py tests/test_operator_surface.py tests/test_outbox_verbs.py tests/test_read_only_contract.py tests/test_agent_reason.py tests/test_detached_refusal.py tests/test_record_facts.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_audit.py tests/test_autonomy.py tests/test_i2_26.py tests/test_judging.py tests/test_package.py tests/test_proposals.py tests/test_run.py tests/test_schedule_run_records.py tests/test_shell_skills.py tests/test_supervision_cost.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_cause_bindings_documents.py tests/test_engine_names_no_workflow_setting.py tests/test_improvement_aims.py`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
