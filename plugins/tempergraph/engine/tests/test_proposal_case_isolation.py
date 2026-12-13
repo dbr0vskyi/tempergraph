@@ -141,6 +141,7 @@ def judge_block() -> str:
 
 
 def test_pci_ac2_the_session_is_given_no_case_and_the_judge_gets_them_back(repo: Path, pkg: Path) -> None:
+    # PCI-AC2 (PCI-B2)
     root, spec = state_root_path(repo), load(pkg)
     held = add_cases(repo, pkg)
     seen: dict[str, Any] = {}
@@ -170,6 +171,7 @@ def test_pci_ac2_the_session_is_given_no_case_and_the_judge_gets_them_back(repo:
 
 
 def test_pci_ac2_a_session_writing_under_evals_is_refused(repo: Path, pkg: Path) -> None:
+    # PCI-AC2 (PCI-B2)
     root, spec = state_root_path(repo), load(pkg)
     add_cases(repo, pkg)
     for rel in ("evals/calibration/draft/made-up/case.json", "evals/calibration/draft/draft-bad/case.json"):
@@ -194,6 +196,7 @@ def test_pci_ac2_a_package_without_evals_is_proposed_on_as_before(repo: Path, pk
 
 
 def test_pci_ac3_no_case_is_marked_tune_by_a_drafted_refused_or_failed_session(repo: Path, pkg: Path) -> None:
+    # PCI-AC3 (PCI-B3)
     root, spec = state_root_path(repo), load(pkg)
     held = add_cases(repo, pkg)
     assert set(splits(pkg).values()) == {"holdout"}
