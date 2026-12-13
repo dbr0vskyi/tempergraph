@@ -13,10 +13,9 @@ from typing import Any
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.executors.standins import standin
-
-from .fixtures.workflows import two_step
 from tempergraph.run.runner import resume
 
+from .fixtures.workflows import two_step
 from .test_run import DRAFT, NO_SLEEP, REVIEW, go, judge, registry, verdict_block
 
 HEADING = "Why this unit runs again"
