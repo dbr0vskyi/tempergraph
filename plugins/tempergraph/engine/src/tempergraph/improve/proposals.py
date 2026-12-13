@@ -581,6 +581,8 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("empty_patch")
     if not _inside(patch_paths(patch)):
         return refuse("outside_package")
+    if author in ("proposer", "loop") and any(Path(p).parts[:1] == ("evals",) for p in patch_paths(patch)):
+        return refuse("evals_touched")  # PCI-B1: the cases a proposal is graded on are no part of what it changes
     if lessonsmod.literals(rec["rule"]) or re.search(r"\b\w+-\d+\b|#\d+", rec["rule"]):
         return refuse("literal", literal=["rule"])
     with tempfile.TemporaryDirectory(prefix="tg-proposal-") as tmp:
