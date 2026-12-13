@@ -692,10 +692,11 @@ def _sizing(unit: str) -> dict[str, Any]:
     return entry
 
 
-def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
+def _check_unit_records(name: str, produces: list[str], judged: bool, checked: tuple[str, ...] = ()) -> None:
+    """`checked` names the criteria of the unit that its gate's check verifies; the unit then declares a check."""
     entry = _sizing(name)
     assert entry["kind"] == "map" and entry["produces"] == produces
-    assert entry["gate"] == {"check": False, "judge": True} and entry["on_budget_spent"] == "stop"
+    assert entry["gate"] == {"check": bool(checked), "judge": True} and entry["on_budget_spent"] == "stop"
     step = SPEC.units[name].step
     judge = SPEC.units[name].gate.judge
     assert step is not None and judge is not None
@@ -705,9 +706,10 @@ def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
     assert len(step.sizing.split()) >= 4 and len(judge.sizing.split()) >= 4
     assert (step.model, judge.model) == ("medium", "medium")
     criteria = OUTCOME["intermediate"][name]["criteria"]
-    assert criteria and all(c["verified_by"] == "judge" for c in criteria)
+    assert criteria and all(c["verified_by"] == ("check" if c["id"] in checked else "judge") for c in criteria)
     for c in criteria:
-        assert not UNSEEN.search(c["text"] + " " + c.get("check_method", "")), c["id"]
+        if c["id"] not in checked:  # a judge sees the findings, not the prompt or the session
+            assert not UNSEEN.search(c["text"] + " " + c.get("check_method", "")), c["id"]
 
 
 def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC13
@@ -726,7 +728,7 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
     assert compare(bp, SPEC, OUTCOME) == []
-    _check_unit_records("read_component", ["component_finding"], True)
+    _check_unit_records("read_component", ["component_finding"], True, checked=("ts-rdc-paths", "ts-rdc-ruleread"))
     entry = json.loads((ROOT / "blueprint.json").read_text())
     units = {u["name"]: u for u in entry["units"]}
     assert not units["read_component"].get("reads")
