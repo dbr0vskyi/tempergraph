@@ -45,7 +45,7 @@ def segment_row(repo: Path, task: str) -> dict[str, Any]:
     return [r for r in ledger(repo) if r["kind"] == "run_segment" and r["thread_id"] == f"demo/{task}"][-1]
 
 
-def test_a_left_out_criterion_is_listed_capped_and_counted(repo: Path) -> None:  # OUT-AC18, CST-AC15
+def test_a_left_out_criterion_is_listed_capped_and_counted(repo: Path) -> None:  # AC 2, OUT-AC18, CST-AC15
     cat = Catalog(specs={"demo": with_outcome_spec()})
     run_to_end(repo, cat, "BASE")
     run_to_end(repo, cat, "LEFT", "--continues", "demo/BASE", "--left-out", "docs=later", "--left-out", "perf=next")
@@ -69,7 +69,7 @@ def test_a_left_out_criterion_is_listed_capped_and_counted(repo: Path) -> None: 
     assert doc["totals"]["criteria_left_out"] == 2
 
 
-def test_a_start_that_only_changed_a_criterion_leaves_the_base_record(repo: Path) -> None:  # OUT-AC18, CST-AC15
+def test_a_start_that_only_changed_a_criterion_leaves_the_base_record(repo: Path) -> None:  # AC 2, OUT-AC18, CST-AC15
     cat = Catalog(specs={"demo": with_outcome_spec()})
     run_to_end(repo, cat, "BASE")
     run_to_end(repo, cat, "CHG", "--continues", "demo/BASE", "--changed", "scope=smaller")

@@ -46,7 +46,7 @@ def start(repo: Path, task: str, *extra: str, check: bool = False) -> tuple[int,
 
 
 @pytest.mark.parametrize("who", [[], [*AGENT, "--reason", "plan"]])
-def test_a_start_continues_a_finished_a_stopped_and_a_paused_thread(repo: Path, who: list[str]) -> None:  # CTN-AC1
+def test_a_start_continues_a_finished_a_stopped_and_a_paused_thread(repo: Path, who: list[str]) -> None:  # AC 1, CTN-AC1
     tag = "a" if who else "p"
     finished(repo, f"F-{tag}")
     seen = Seen()
@@ -80,7 +80,7 @@ REFUSALS: list[tuple[str, list[str], str]] = [
 
 @pytest.mark.parametrize(("name", "argv", "cause"), REFUSALS, ids=[r[0] for r in REFUSALS])
 def test_a_start_that_cannot_continue_is_refused_and_writes_nothing(repo: Path, name: str, argv: list[str],
-                                                                     cause: str) -> None:  # CTN-AC1
+                                                                     cause: str) -> None:  # AC 1, CTN-AC1
     finished(repo, "BASE")
     root = repo / ".tempergraph"
     before = hash_tree(root)
@@ -92,7 +92,7 @@ def test_a_start_that_cannot_continue_is_refused_and_writes_nothing(repo: Path, 
     assert hash_tree(root) == before and not (root / "runs" / "demo" / task).exists()
 
 
-def test_a_running_thread_cannot_be_continued(repo: Path) -> None:  # CTN-AC1
+def test_a_running_thread_cannot_be_continued(repo: Path) -> None:  # AC 1, CTN-AC1
     from tempergraph.durability.lock import RunLock
     from tempergraph.store.layout import lock_path
 
@@ -112,7 +112,7 @@ def test_a_running_thread_cannot_be_continued(repo: Path) -> None:  # CTN-AC1
     assert hash_tree(root) == before
 
 
-def test_an_agent_gives_its_reason(repo: Path) -> None:  # CTN-AC1
+def test_an_agent_gives_its_reason(repo: Path) -> None:  # AC 1, CTN-AC1
     finished(repo, "BASE")
     root = repo / ".tempergraph"
     before = hash_tree(root)
@@ -214,7 +214,7 @@ def _continue_paused(repo: Path, who: list[str], task: str = "N") -> None:
 
 
 @pytest.mark.parametrize("who", [[], [*AGENT, "--reason", "plan"]])
-def test_every_record_of_a_continuation_holds_the_same_adjustment(repo: Path, who: list[str]) -> None:  # CTN-AC3
+def test_every_record_of_a_continuation_holds_the_same_adjustment(repo: Path, who: list[str]) -> None:  # AC 1, CTN-AC3
     finished(repo, "BASE")
     before_base = run_tree(repo, "BASE")
     _continue_paused(repo, who)

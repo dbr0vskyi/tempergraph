@@ -46,7 +46,7 @@ def state(repo: Path) -> dict[str, str]:
 @pytest.mark.parametrize("verb", sorted(VERBS))
 @pytest.mark.parametrize("extra", CHANGED_TASK, ids=["request", "input", "continues", "changed", "left_out"])
 def test_a_changed_task_is_refused_by_resume_rewind_and_rerun(repo: Path, who: str, verb: str,
-                                                              extra: list[str]) -> None:  # CTN-AC4
+                                                              extra: list[str]) -> None:  # AC 3, CTN-AC4
     paused(repo, "T-1", Seen())
     before = state(repo)
     argv = VERBS[verb]
@@ -70,7 +70,7 @@ def paused_file(repo: Path, task_file: Path) -> None:
 @pytest.mark.parametrize("who", ["person", "agent"])
 @pytest.mark.parametrize("verb", sorted(VERBS))
 def test_an_edited_request_file_is_refused_and_an_unchanged_or_gone_one_is_not(repo: Path, who: str,
-                                                                              verb: str) -> None:  # CTN-AC4
+                                                                              verb: str) -> None:  # AC 3, CTN-AC4
     task_file = repo / "task.md"
     task_file.write_text("do the thing\n")
     paused_file(repo, task_file)
