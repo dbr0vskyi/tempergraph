@@ -173,8 +173,9 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                               "under the proposer's rules) or a proposer session")
     pr.add_argument("workflow", help="the workflow")
     pr.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
-    pr.add_argument("--patch", metavar="FILE", help="a unified diff over the package; only a caller classified person gets the person's path, "
-                         "any other is recorded as the proposer's")
+    pr.add_argument("--patch", metavar="FILE",
+                    help="a unified diff over the package; only a caller classified person gets the "
+                         "person's path, any other is recorded as the proposer's")
     pr.add_argument("--rule", help="the general rule the change states (needed with --patch)")
     pr.add_argument("--executor", help="the executor of the proposer session")
     pr.add_argument("--json", action="store_true", help="print the proposal as JSON")
