@@ -136,6 +136,15 @@ def _held(state: dict[str, object] | None) -> bool:
     return bool(_live_tokens(state))
 
 
+def no_live_command(home: Path) -> bool:
+    """DUR-B22: whether the turn file names a run that lives while no live process stands behind any token. Read-only:
+    it writes no file and makes no lock file; False when the file is missing or unreadable."""
+    state = _read(_paths(home)[0])
+    if state is None or not isinstance(state.get("run_lock"), str):
+        return False
+    return _run_alive(Path(str(state["run_lock"])), state.get("runner_pid")) and not _live_tokens(state)
+
+
 def _with_tokens(state: dict[str, object], tokens: list[str], extra: dict[str, object] | None = None) -> dict[str, object]:
     """The state holding exactly `tokens`, with the `procs` of the others dropped."""
     procs = {t: p for t, p in {**_procs(state), **(extra or {})}.items() if t in tokens}
