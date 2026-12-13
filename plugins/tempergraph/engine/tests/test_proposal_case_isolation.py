@@ -86,6 +86,7 @@ def test_pci_ac1_earlier_refusals_keep_their_code(repo: Path, pkg: Path) -> None
 def session(pkg: Path, edits: dict[str, str | None]) -> Any:
     def step(req: Any) -> Any:
         for rel, text in edits.items():
+            (req.workdir / rel).parent.mkdir(parents=True, exist_ok=True)  # `evals/` is not there to be edited
             (req.workdir / rel).write_text(str(text))
         return answer(f"Changed it.\nRULE: {RULE}")
 
@@ -107,6 +108,112 @@ def test_pci_ac1_a_proposer_session_editing_only_the_brief_is_drafted(repo: Path
     root, spec = state_root_path(repo), load(pkg)
     rec = prp.propose(root, spec, CLUSTER, session(pkg, {"prompts/draft.md": PROMPT}))
     assert rec["state"] == "drafted" and rec["refusal"] is None, rec
+
+
+def add_cases(repo: Path, pkg: Path) -> dict[str, str]:
+    """Two reviewed `holdout` cases under `evals/calibration`, committed so a worktree holds them."""
+    from .test_proposals import git
+
+    for sid in ("draft-good", "draft-bad"):
+        folder = pkg / "evals" / "calibration" / "draft" / sid
+        folder.mkdir(parents=True)
+        (folder / "case.json").write_text(json.dumps(
+            {"schema_version": 1, "case_id": sid, "gate": "draft", "labels": [], "provenance": "synthetic",
+             "state": "reviewed", "split": "holdout"}, indent=2) + "\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "cases")
+    return evals_bytes(pkg)
+
+
+def evals_bytes(pkg: Path) -> dict[str, str]:
+    return {str(p.relative_to(pkg)): p.read_text() for p in sorted((pkg / "evals").rglob("*")) if p.is_file()}
+
+
+def splits(pkg: Path) -> dict[str, str]:
+    return {p.parent.name: json.loads(p.read_text()).get("split", "holdout")
+            for p in (pkg / "evals" / "calibration").rglob("case.json")}
+
+
+def judge_block() -> str:
+    block = {"criteria": [{"n": n, "status": "MET", "evidence": "diff:1"} for n in (1, 2, 3)],
+             "gap": False, "confidence": 0.75}
+    return "```json\n" + json.dumps(block) + "\n```"
+
+
+def test_pci_ac2_the_session_is_given_no_case_and_the_judge_gets_them_back(repo: Path, pkg: Path) -> None:
+    root, spec = state_root_path(repo), load(pkg)
+    held = add_cases(repo, pkg)
+    seen: dict[str, Any] = {}
+
+    def step(req: Any) -> Any:
+        files = {str(p.relative_to(req.workdir)) for p in req.workdir.rglob("*") if p.is_file()}
+        for rel in files:
+            (req.workdir / rel).read_bytes()
+        seen["files"] = files
+        (req.workdir / "prompts/draft.md").write_text(PROMPT)
+        return answer(f"Changed it.\nRULE: {RULE}")
+
+    def judge(req: Any) -> Any:
+        seen["judge"] = evals_bytes(req.workdir)
+        return answer(judge_block(), tools=("Read",))
+
+    rec = prp.propose(root, spec, CLUSTER, standin("claude", steps=[step], judges=[judge]))
+    everything = {str(p.relative_to(pkg)) for p in pkg.rglob("*") if p.is_file()}
+    assert seen["files"] == {f for f in everything if not f.startswith("evals/")}
+    assert rec["state"] == "drafted", rec
+    assert not any(ln[6:].lstrip("ab/").startswith("evals/") for ln in rec["patch"].splitlines()
+                   if ln.startswith(("--- ", "+++ ")))
+    wt = Path(rec["worktree"])
+    assert evals_bytes(wt / pkg.relative_to(pkg.parent.parent)) == held
+    assert seen["judge"] == held
+    assert not list(wt.parent.glob("*.evals"))
+
+
+def test_pci_ac2_a_session_writing_under_evals_is_refused(repo: Path, pkg: Path) -> None:
+    root, spec = state_root_path(repo), load(pkg)
+    add_cases(repo, pkg)
+    for rel in ("evals/calibration/draft/made-up/case.json", "evals/calibration/draft/draft-bad/case.json"):
+        def step(req: Any, rel: str = rel) -> Any:
+            target = req.workdir / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('{"split": "tune"}\n')
+            return answer(f"Changed it.\nRULE: {RULE}")
+
+        rec = prp.propose(root, spec, CLUSTER, standin("claude", steps=[step]))
+        assert rec["state"] == "refused" and rec["refusal"] == "evals_touched", (rel, rec)
+
+
+def test_pci_ac2_a_package_without_evals_is_proposed_on_as_before(repo: Path, pkg: Path) -> None:
+    from .test_proposals import git
+
+    git(repo, "rm", "-rq", str(pkg / "evals"))
+    git(repo, "commit", "-q", "-m", "no evals")
+    root, spec = state_root_path(repo), load(pkg)
+    rec = prp.propose(root, spec, CLUSTER, session(pkg, {"prompts/draft.md": PROMPT}))
+    assert rec["state"] == "drafted", rec
+
+
+def test_pci_ac3_no_case_is_marked_tune_by_a_drafted_refused_or_failed_session(repo: Path, pkg: Path) -> None:
+    root, spec = state_root_path(repo), load(pkg)
+    held = add_cases(repo, pkg)
+    assert set(splits(pkg).values()) == {"holdout"}
+    drafted = prp.propose(root, spec, CLUSTER, session(pkg, {"prompts/draft.md": PROMPT}))
+    assert drafted["state"] == "drafted" and set(splits(pkg).values()) == {"holdout"}
+    refused = prp.propose(root, spec, CLUSTER, session(pkg, both_edits(pkg)))
+    assert refused["state"] == "refused" and set(splits(pkg).values()) == {"holdout"}
+    assert evals_bytes(pkg) == held
+
+    seen: dict[str, Path] = {}
+
+    def boom(req: Any) -> Any:
+        seen["work"] = req.workdir
+        raise RuntimeError("the session failed")
+
+    with pytest.raises(RuntimeError):
+        prp.propose(root, spec, CLUSTER, standin("claude", steps=[boom]))
+    assert set(splits(pkg).values()) == {"holdout"}
+    assert evals_bytes(seen["work"].parent / seen["work"].name) == held
+    assert not list(seen["work"].parents[len(pkg.relative_to(pkg.parent.parent).parts)].glob("*.evals"))
 
 
 def test_pci_ac1_the_loops_proposal_through_act_is_refused(repo: Path, pkg: Path) -> None:

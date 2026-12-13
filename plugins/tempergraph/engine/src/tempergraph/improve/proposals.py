@@ -788,9 +788,21 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
                          timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+    held_evals = wt.parent / f"improve--{pid}.evals"  # PCI-B2: the cases are withheld, beside the worktree
+    withheld = (work_pkg / "evals").is_dir()
+    if withheld:
+        shutil.move(str(work_pkg / "evals"), str(held_evals))
     try:
         res = executor.run_step(req, EventSink())
     finally:
+        if withheld:  # PCI-B3: back before the diff, the judge and the commit, in failure too; never over a file written
+            for src in sorted(held_evals.rglob("*")):
+                if src.is_file():
+                    dst = work_pkg / "evals" / src.relative_to(held_evals)
+                    if not dst.exists():
+                        dst.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(src, dst)
+            shutil.rmtree(held_evals, ignore_errors=True)
         shutil.rmtree(cause_folder, ignore_errors=True)
         shutil.rmtree(files_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
