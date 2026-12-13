@@ -22,7 +22,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import WorkflowSpec, counts_as_met
 from tempergraph.docs import read_json, write_json
 from tempergraph.improve import params
 from tempergraph.store.layout import now_iso, run_dir
@@ -180,7 +180,7 @@ def measures(recs: Sequence[Mapping[str, Any]], metric: str, unit: str | None, c
         value = run_cost(recs)
     elif metric == "outcome_met":
         oc: Mapping[str, Any] = next((r for r in reversed(recs) if r.get("kind") == "outcome"), {})
-        value = 1.0 if oc.get("verdict") in ("met", "met_with_open") else 0.0
+        value = 1.0 if counts_as_met(oc) else 0.0
     else:
         value = None
     o: Mapping[str, Any] = next((r for r in reversed(recs) if r.get("kind") == "outcome"), {})
@@ -195,7 +195,7 @@ def measures(recs: Sequence[Mapping[str, Any]], metric: str, unit: str | None, c
                                 if r.get("kind") == "unit_entered" and r.get("entered_from") == f"back:{g.get('unit')}"
                                 and int(r.get("seq") or 0) > int(g.get("seq") or 0)) else 0
     return {"value": value, "paused": paused, "cost": run_cost(recs),
-            "outcome_met": 1.0 if o.get("verdict") in ("met", "met_with_open") else 0.0,
+            "outcome_met": 1.0 if counts_as_met(o) else 0.0,
             "check_pass": 1.0 if checks and all(c.get("result") == "PASS" for c in checks) else 0.0,
             "escapes": float(escapes), "exit_code": ex.get("exit_code")}
 

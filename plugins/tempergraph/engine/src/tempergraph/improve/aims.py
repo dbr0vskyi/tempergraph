@@ -248,7 +248,8 @@ def recent_runs(root: Path, workflow: str, now: datetime | None = None, days: in
                       for n in (((s.get("supervision") or {}).get("touches") or {}).get(cls) or {}).values()
                       if isinstance(n, int))
         out.append({"thread": thread, "cost_usd": cost, "wall_minutes": wall_minutes(root, workflow, thread),
-                    "touches": touches, "verdict": (last.get("outcome") or {}).get("verdict")})
+                    "touches": touches, "verdict": (last.get("outcome") or {}).get("verdict"),
+                    "left_out": bool((last.get("outcome") or {}).get("left_out"))})
     return out
 
 
@@ -273,7 +274,7 @@ def check_warnings(spec: Any, repo: Path | None, root: Path | None,
                         "message": f"{PATH}.targets.{name} {t:g}: no run in the last {STALE_DAYS} days came under it"})
     share = target(aims, "met_share")
     reached = [r for r in runs if r["verdict"] not in (None, "not_reached")]
-    if share is not None and reached and sum(1 for r in reached if r["verdict"] in MET) / len(reached) < share:
+    if share is not None and reached and sum(1 for r in reached if r["verdict"] in MET and not r["left_out"]) / len(reached) < share:
         out.append({"code": "aims_target_stale", "unit": None,
                     "message": f"{PATH}.targets.met_share {share:g}: the runs of the last {STALE_DAYS} days met "
                                "their outcome less often"})

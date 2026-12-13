@@ -210,11 +210,17 @@ WHEN the outcome record of a thread that continues another ([CTN-B7](thread-cont
 
 ### OUT-B38 A criterion left out caps the verdict
 
-WHEN the outcome record lists a criterion as left out and OUT-B18 would give the verdict `met` THE engine SHALL give `met_with_open`, every other verdict being as OUT-B18 gives it.
+WHEN the outcome record lists a criterion as left out and OUT-B18 would give the verdict `met` THE engine SHALL give `met_with_open`.
 
 - GIVEN every blocker MET and one criterion left out WHEN the record is written THEN the verdict is `met_with_open`
 - GIVEN a blocker UNMET and one criterion left out WHEN the record is written THEN the verdict is `unmet`
-- GIVEN a run that ended before the outcome gate and one criterion left out WHEN the record is written THEN the verdict is `not_reached`
+- GIVEN a run that ended before the outcome gate and one criterion left out THEN the verdict is `not_reached`
+
+### OUT-B39 A criterion left out is never counted as met
+
+WHEN a measure counts `met` or `met_with_open` records THE engine SHALL not count one that lists a criterion left out ([OUT-B37](run-outcome.spec.md)).
+
+- GIVEN two passed runs, one with a criterion left out WHEN the met rate is counted THEN it is 1 of 2
 
 ## Acceptance criteria
 
@@ -228,6 +234,7 @@ WHEN the outcome record lists a criterion as left out and OUT-B18 would give the
 - OUT-AC16 (OUT-B33, OUT-B34): An `outcome.json` whose intermediate and final criteria declare `consumer`, `check_reads` and `about_package` gives the gates criteria that hold the three, and one whose `check_reads` is another word than `field` or `prose` is `outcome-criterion-invalid`
 - OUT-AC17 (OUT-B33, OUT-B35, OUT-B36): An `outcome.json` whose criteria declare `applies` gives the gates criteria that hold the conditions, one whose condition lists an arm its switch lacks is `outcome-criterion-invalid`, and the outcome record of a fixture run whose gates did not select a final and an intermediate criterion gives each `n_a` and the verdict `met`
 - OUT-AC18 (OUT-B37, OUT-B38): A fixture run through `run` and `resume` with a scripted judge, started with `--continues` and one left-out entry and with every gate passing, writes an outcome record whose `left_out[]` holds that entry with the status `left_out` and whose verdict is `met_with_open`, while the same fixture started with only a `--changed` entry, and one that continues no thread, write a record with no `left_out` key and the verdict `met`
+- OUT-AC19 (OUT-B39): Ledger rows of a run that left a criterion out and one that did not give met shares counting the second only
 
 ## Open questions
 

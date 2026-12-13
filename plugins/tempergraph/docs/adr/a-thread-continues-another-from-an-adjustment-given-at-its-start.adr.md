@@ -67,13 +67,13 @@ We will take option A: a thread continues another when its start names it with `
 - C4 is met: a continuation writes nothing in the earlier thread's folder (CTN-B9), so no `lineage.json` of the earlier thread is written, unlike a rerun's source.
 - C5 is met: only the count `criteria_left_out` reaches a sink row (CST-B25); labels and reasons stay in the local records.
 - F1 is met by `continues` in `run_started`, status and detail, and by the count in the rows and `stats`.
-- F2 is met for the criterion, which is listed with the status `left_out` and read as met by nothing, and given up in part for the run: a program that counts `met_with_open` as met (OUT-B19) counts the run, and `criteria_left_out` is the figure that tells those runs apart.
+- F2 is met for the criterion, which is listed with the status `left_out` and read as met by nothing, and for the run: the verdict is never `met`, and no met rate, met share or trial measure that counts `met_with_open` counts a record that lists a criterion left out (OUT-B39).
 - F3 is met: `resume`, a rewind and `rerun` refuse a changed task and a request file whose bytes changed (CTN-B11, CTN-B13).
 - F4 is met in part: the base, the verdict words and the closed lists of rows stay, and the cost is the options, one digest and two row fields.
 
 ## Consequences
 
-Continuing an adjusted task is a recorded act that status, detail and the outcome record show and `stats` counts. A request file that a thread started with can no longer be edited and resumed; the edit goes to a new thread. An adjusted request file has to exist at the earlier branch's tip, since a file request is read at the base ref. A run that left a criterion out reads `met_with_open` beside runs that are open for another reason, and only `left_out[]` and the count tell them apart.
+Continuing an adjusted task is a recorded act that status, detail and the outcome record show and `stats` counts. A request file that a thread started with can no longer be edited and resumed; the edit goes to a new thread. An adjusted request file has to exist at the earlier branch's tip, since a file request is read at the base ref. A run that left a criterion out reads `met_with_open` beside runs that are open for another reason, and only `left_out[]` and the count tell them apart; a reader of the verdict word alone still counts it as met.
 
 ## Risks
 
@@ -84,7 +84,7 @@ Continuing an adjusted task is a recorded act that status, detail and the outcom
 ## Assumptions
 
 - A1: The adjustment is part of the request a caller gives at the start, so no part of a run writes it and CRS-B1 to CRS-B4 hold. Check: CRS-AC4 and CTN-AC3. If wrong: CRS needs an exception and this record is replaced whole.
-- A2: A met rate that counts `met_with_open` is acceptable beside a separate count of left-out criteria. Check: the owner's reading of the first `stats` output with the count. If wrong: option E replaces this record.
+- A2: Capping at `met_with_open` and leaving such a record out of every met count (OUT-B39) is enough without a new verdict word. Check: the owner's reading of the first `stats` output with the count. If wrong: option E replaces this record.
 - A3: The branch a thread recorded is the branch its worktree used (`run/rerun.py` lines 195-201 read it from the thread's `workspace`). Check: CTN-AC2. If wrong: CTN-B5 reads another field.
 
 ## Revisit when

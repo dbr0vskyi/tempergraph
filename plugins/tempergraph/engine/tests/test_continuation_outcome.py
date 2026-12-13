@@ -78,3 +78,20 @@ def test_a_start_that_only_changed_a_criterion_leaves_the_base_record(repo: Path
     assert "criteria_left_out" not in stats_row("CHG") and "criteria_left_out" not in segment_row(repo, "CHG")
     sink_free = json.dumps(stats_row("CHG"))
     assert "left_out" not in sink_free
+
+
+def test_a_run_that_left_a_criterion_out_is_not_counted_as_met(repo: Path) -> None:  # OUT-AC19 (OUT-B39)
+    from tempergraph.improve import aims, measure
+    from tempergraph.run import outcome_record
+
+    cat = Catalog(specs={"demo": with_outcome_spec()})
+    run_to_end(repo, cat, "BASE")
+    run_to_end(repo, cat, "LEFT", "--continues", "demo/BASE", "--left-out", "docs=later")
+    root = repo / ".tempergraph"
+    segs = [r for r in ledger(repo) if r["kind"] == "run_segment"]
+    assert {r["thread_id"]: r["outcome"]["verdict"] for r in segs} == {"demo/BASE": "met", "demo/LEFT": "met_with_open"}
+    got = measure.window_figures(root, "demo", "w", segs)
+    assert got["outcomes"] == {"met": 1, "met_with_open": 1} and got["outcome_met_share"] == 0.5
+    assert {r["thread"]: r["left_out"] for r in aims.recent_runs(root, "demo")} == {"demo/BASE": False, "demo/LEFT": True}
+    rev = outcome_record.measures(with_outcome_spec(), root / "ledger.jsonl")["revisions"]
+    assert [r["met_rate"] for r in rev] == [0.5]

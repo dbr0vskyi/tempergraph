@@ -988,11 +988,12 @@
         "CTN-AC4",
         "OUT-AC18",
         "CST-AC15",
-        "CRS-AC4"
+        "CRS-AC4",
+        "OUT-AC19"
       ],
       "line": "A thread can continue another from an adjusted request, and a criterion left out is listed, counted and never read as met.",
       "group": "Runs",
-      "note": "`run --continues <thread>` with `--changed LABEL=REASON` and `--left-out LABEL=REASON` (and `--reason` for an agent) starts a new thread at the tip of the continued thread's branch, with that branch as the pull request base, and names the continued thread and the entries in `run_started`, `status` and the detail. The outcome record of a thread that left criteria out holds `left_out[]`, its verdict is `met_with_open` when every gate passed, and `criteria_left_out` is in the run, stats, ledger and sink rows. `resume`, a rewind and `rerun` exit 2 and write nothing when given a changed task or a request file edited since the start; the way is `run --continues`. Proof: CTN-AC1 to CTN-AC4, OUT-AC18, CST-AC15, CRS-AC4."
+      "note": "`run --continues <thread>` with `--changed LABEL=REASON` and `--left-out LABEL=REASON` (and `--reason` for an agent) starts a new thread at the tip of the continued thread's branch, with that branch as the pull request base, and names the continued thread and the entries in `run_started`, `status` and the detail. The outcome record of a thread that left criteria out holds `left_out[]`, its verdict is `met_with_open` when every gate passed, and `criteria_left_out` is in the run, stats, ledger and sink rows, and no met rate counts such a run. `resume`, a rewind and `rerun` exit 2 and write nothing when given a changed task or a request file edited since the start; the way is `run --continues`. Proof: CTN-AC1 to CTN-AC4, OUT-AC18, OUT-AC19, CST-AC15, CRS-AC4."
     }
   ],
   "release": {

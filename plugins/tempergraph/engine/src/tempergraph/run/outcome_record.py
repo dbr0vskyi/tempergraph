@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import WorkflowSpec, counts_as_met
 from tempergraph.model import flow
 from tempergraph.package import held as held_content
 from tempergraph.run.outcome_trust import trust
@@ -229,7 +229,7 @@ def measures(spec: WorkflowSpec, ledger: Path, since: str | None = None) -> dict
     out = []
     for rev, runs in sorted(by_rev.items()):
         graded = [(t, o) for t, o in runs if o.get("verdict") != "not_reached"]
-        met = [(t, o) for t, o in graded if o.get("verdict") in ("met", "met_with_open")]
+        met = [(t, o) for t, o in graded if counts_as_met(o)]
         escapes = [t for t, _ in met if t in escaped]
         not_verified = [t for t, o in graded if any(c.get("status") == "not_verified" for c in o.get("criteria", []))]
         weak = sorted({c["id"] for _, o in graded for c in o.get("criteria", [])

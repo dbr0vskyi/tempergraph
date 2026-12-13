@@ -1067,3 +1067,11 @@ class OutcomeSpec:
 
 Trust = Literal["deterministic", "calibrated", "uncalibrated", "human", "unverified"]
 OutcomeVerdict = Literal["met", "met_with_open", "unmet", "needs_person", "not_reached"]
+
+
+def counts_as_met(record: Mapping[str, Any] | None) -> bool:
+    """OUT-B19, OUT-B39: whether an outcome record counts in a met rate: `met` or `met_with_open`, and no criterion
+    left out, so that work a start left out is never counted as met."""
+    if not record:
+        return False
+    return record.get("verdict") in ("met", "met_with_open") and not record.get("left_out")
