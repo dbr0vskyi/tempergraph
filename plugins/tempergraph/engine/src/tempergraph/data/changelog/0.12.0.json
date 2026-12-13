@@ -1038,6 +1038,29 @@
       "line": "A proposer's or loop's patch touching `evals/` is refused, the proposer's session gets no case, and both grader-trial arms use the cases before the patch.",
       "group": "Improvement loop",
       "note": "`record` refuses a patch of author `proposer` or `loop` that changes, adds, removes or renames a path under the package's top-level `evals/` with `evals_touched`, after `outside_package` and before the literal check; such a proposal is never trialled. The proposer's session works on a copy of the package folder without `evals/`, which is restored before the diff and the proposal judge, also when the session fails, and the session marks no case `tune`. A grader trial replaces arm B's `evals/` with the live package's, so both arms are scored on the labels, case list and fixtures before the patch (PCI-B1 to PCI-B4)."
+    },
+    {
+      "id": "E0.12.0-47",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The cause analysis's session works in a copy of the package without `evals/`, and `improve propose --patch` gives the person's path only to a caller classified `person`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or document of a workflow changes; the live `evals/` is not moved, and a patch from a caller that is no person is now recorded under the author `proposer`; proposals recorded before stay as they are"
+      },
+      "proof": [
+        "PCI-AC5",
+        "PCI-AC6",
+        "PCI-AC7",
+        "PCI-AC8",
+        "PCI-AC9"
+      ],
+      "line": "The cause analysis works on a copy of the package without `evals/`, and only a person's `improve propose --patch` skips the proposer's refusals.",
+      "group": "Improvement loop",
+      "note": "`improve analyse` runs its session in a copy of the package that holds no `evals/`, removed when the session ends; the live `evals/` stays in place, and a change to a file of the copy is `refused` with `changed_package`. `improve propose --patch` takes the caller options, reads the caller once before it writes, and records the patch under the author `person` only for the kind `person`; any other caller meets `evals_touched` and `weakening`, and `--caller person` with a host marker or `--caller scheduler` exits 2 with no proposal (PCI-B5 to PCI-B8)."
     }
   ],
   "release": {
