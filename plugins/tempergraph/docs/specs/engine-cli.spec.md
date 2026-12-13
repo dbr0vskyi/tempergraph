@@ -64,6 +64,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - What `--help` and `help --json` print: `cli-help.spec.md`
 - Delivering the filing outbox by hand, and the mark a listed entry carries when the daily issue cap kept it: `loop-issue-cap.spec.md`
 - The stop document that `run`, `resume`, `rerun` and `attention` print with a pause or a stop: `stop-document-delivery.spec.md`
+- The options of a start that continues a thread, and the refusal of a changed task by `resume` and `rerun`: `thread-continuation.spec.md`
 
 ## Behaviours
 
@@ -141,7 +142,7 @@ WHEN `run <workflow> <request…> [options]` is given THE engine CLI SHALL resol
 
 ### CLI-B10 Resume
 
-WHEN `resume <workflow> <thread> [--decision …] [--feedback …|--feedback-file <path>] [--ruling] [--ruling-for <units>] [--revoke-ruling <id>] [--accept-external] [--set k=v] [--unset k] [--profile p] [--reload-settings] [--input k=v] [--answers <file>] [--apply-deadline] [--unit <name>] [--reason <word>] [--escalate] [--unpin]` is given THE engine CLI SHALL continue the thread by its state ([DUR](durability-and-resume.spec.md)), taking feedback, rulings and `rewind:` per [RRN](reruns-and-feedback.spec.md), settings per [RST-B26](run-settings-and-overrides.spec.md), answers for an ask ([ASK](ask-unit.spec.md)), a deadline per [FLX-B8](flow-extensions.spec.md), an offered model escalation per [LAD-B12](effort-ladder-and-model-escalation.spec.md) and the reason of a decision per [CLI-B24, CLI-B30](decision-reasons.spec.md).
+WHEN `resume <workflow> <thread> [--decision …] [--feedback …|--feedback-file <path>] [--ruling] [--ruling-for <units>] [--revoke-ruling <id>] [--accept-external] [--set k=v] [--unset k] [--profile p] [--reload-settings] [--answers <file>] [--apply-deadline] [--unit <name>] [--reason <word>] [--escalate] [--unpin]` is given THE engine CLI SHALL continue the thread by its state ([DUR](durability-and-resume.spec.md)), taking feedback, rulings and `rewind:` per [RRN](reruns-and-feedback.spec.md), settings per [RST-B26](run-settings-and-overrides.spec.md), answers for an ask ([ASK](ask-unit.spec.md)), a deadline per [FLX-B8](flow-extensions.spec.md), an offered model escalation per [LAD-B12](effort-ladder-and-model-escalation.spec.md) and the reason of a decision per [CLI-B24, CLI-B30](decision-reasons.spec.md).
 
 - GIVEN a parallel block with two pending gates WHEN `resume --decision proceed` runs without `--unit` THEN it is refused and names both units ([HUM-B3](gate-and-human.spec.md))
 - GIVEN a thread paused with an offered escalation WHEN `resume --escalate` runs THEN the next attempt runs on the offered model

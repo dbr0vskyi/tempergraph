@@ -94,8 +94,15 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
         for c in io.criteria:
             if c.id in got:
                 intermediate.append({"unit": name, "id": c.id, "status": got[c.id]})
-    record: dict[str, Any] = {"revision": o.revision, "verdict": verdict(criteria, reached), "criteria": criteria,
-                              "intermediate": intermediate, "later": []}
+    left: list[dict[str, Any]] = []
+    if child is None:  # OUT-B37: what the continuing start left out is listed by its label and reason, never as met
+        held = (((values.get("run") or {}).get("meta") or {}).get("continues") or {}).get("left_out") or []
+        left = [{"label": e["label"], "reason": e["reason"], "status": "left_out"} for e in held
+                if isinstance(e, Mapping) and "label" in e and "reason" in e]
+    record: dict[str, Any] = {"revision": o.revision, "verdict": verdict(criteria, reached, bool(left)),
+                              "criteria": criteria, "intermediate": intermediate, "later": []}
+    if left:
+        record["left_out"] = left
     if child is not None:  # SWF-B9: a child's record from inside a parent says so (`spec` carries the parent's name there)
         record["origin"] = f"{CHILD_ORIGIN}{spec.name}"
     kids = {name: c["outcome"] for name, c in ((values.get("run") or {}).get("children") or {}).items()
@@ -105,8 +112,9 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
     return record
 
 
-def verdict(criteria: Iterable[Mapping[str, Any]], reached: bool = True) -> str:
-    """OUT-B18, OUT-B19: met, met_with_open, unmet, needs_person or not_reached."""
+def verdict(criteria: Iterable[Mapping[str, Any]], reached: bool = True, left_out: bool = False) -> str:
+    """OUT-B18, OUT-B19: met, met_with_open, unmet, needs_person or not_reached. A criterion left out caps `met` at
+    `met_with_open` (OUT-B38)."""
     if not reached:
         return "not_reached"
     rows = list(criteria)
@@ -117,7 +125,7 @@ def verdict(criteria: Iterable[Mapping[str, Any]], reached: bool = True) -> str:
            for c in blockers):
         return "needs_person"
     if all(c["status"] in PASSED for c in rows):
-        return "met"
+        return "met_with_open" if left_out else "met"
     return "met_with_open"
 
 

@@ -178,6 +178,30 @@ def test_crs_ac2_a_thread_re_opened_after_spent_retries_keeps_its_criteria(repo:
     assert_as_stated(repo, ex, spec)
 
 
+def test_crs_ac4_a_continuing_start_that_leaves_out_a_gate_criterion_changes_no_gate_criterion(repo: Path) -> None:
+    # CRS-AC4 (CRS-B5): the label `c1` is also the id of a gate criterion; the gate still grades it as stated
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    cat = Catalog(specs={"demo": content_spec()})
+
+    def run_task(task: str, *extra: str) -> Any:
+        ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge(MET2)])
+        code, _, err = cli(repo, ex, "run", "demo", "notes", "--task-id", task, *extra, catalog=cat)
+        assert code == 0, err
+        return ex
+
+    plain_ex = run_task("BASE")
+    left_ex = run_task("LEFT", "--continues", "demo/BASE", "--left-out", "c1=later")
+    assert lines_of(left_ex) == lines_of(plain_ex) == [LINES]
+    digest = criteria_digest(content_spec().units["review"].gate.criteria)
+    for task in ("BASE", "LEFT"):
+        found = [r for r in records(repo, task) if r["kind"] == "judgement" and r.get("unit") == "review"]
+        assert found and all(j["criteria_digest"] == digest for j in found)
+        assert all({s["id"] for s in j["statuses"]} == {"c1", "c2"} for j in found)
+
+
 ANSWERS = [
     ("proceed", [], []),
     ("retry", [review_h], [hostile("UNMET", "MET")]),

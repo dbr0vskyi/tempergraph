@@ -58,6 +58,25 @@ def test_rerun_keeps_earlier_verdicts(repo: Path) -> None:  # RRN-B7, AC-3
     assert code == 0  # the next rerun id is r2
 
 
+def test_a_rerun_of_a_thread_that_continues_none_writes_no_continuation_key(repo: Path) -> None:  # AC 4 (RRN-B8, RRN-B17)
+    finished(repo, "R-4")
+    seen = Seen()
+    ex = standin("claude", steps=[seen(DRAFT), seen(REVIEW)], judges=[seen(judge()), seen(judge())])
+    code, _, err = cli(repo, ex, "rerun", "demo", "R-4", "--from", "start")
+    assert code == 0, err
+    new_keys = {"continues", "left_out", "criteria_left_out", "request_file_digest"}
+    for task in ("R-4", "R-4~r1"):
+        for kind in ("run_started", "outcome"):
+            assert all(not new_keys & set(r) for r in records(repo, task, kind)), (task, kind)
+        log = (repo / ".tempergraph" / "runs" / "demo" / task / "run.jsonl").read_text()
+        assert not any(f'"{k}"' in log for k in new_keys), task
+    code, st, _ = cli(repo, None, "status")
+    assert code == 0 and all(not new_keys & set(t) for t in st["threads"])
+    ledger = [json.loads(x) for x in (repo / ".tempergraph" / "ledger.jsonl").read_text().splitlines()]
+    assert all(not new_keys & set(r) for r in ledger)
+    assert seen.with_text("notes")  # RRN-B8: the source's resolved input is kept
+
+
 def test_a_rerun_keeps_the_threads_worktree_root(repo: Path, tmp_path: Path) -> None:  # WTR-AC1 (WTR-B20, WTR-B17)
     elsewhere = tmp_path / "elsewhere"
     for task, root, where in (("R-7", "in_repo", repo / ".claude" / "worktrees"), ("R-8", f"path:{elsewhere}", elsewhere)):

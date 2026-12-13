@@ -2,6 +2,8 @@
 
 Stands beside [`overrides-never-change-what-verifies-the-work`](overrides-never-change-what-verifies-the-work.adr.md), which decides that no override changes what verifies the work; this record decides the same for a run's own sessions, the engine acting alone and a person's answer at a pause, and decides where a change to a criterion is made.
 
+Stands beside [`a-thread-continues-another-from-an-adjustment-given-at-its-start`](a-thread-continues-another-from-an-adjustment-given-at-its-start.adr.md), which builds the continuing of an adjusted task as a new run that this record leaves out.
+
 ## Context
 
 The accepted record keeps criteria out of the settings an operator may override and says nothing of a run's own parts, which could be given a way to change a criterion: a decision at a pause that later gates are graded by, a judge's proposal that the engine applies after a sign-off, a step's request to leave one out. Each would let a run pass a gate its workflow would fail. The owner decided on 2026-12-05 that a run may only flag that a criterion cannot be met, with the fact that prevents it, and pause, and that a person or an orchestrating agent outside the run verifies the fact and adjusts the task (`batch-queue/tasks/h2e-a-repeated-block-pauses-once-and-a-judge-can-say-a-criterion-cannot-be-met.md`, which also gives the cost of three stops at a repeated block, 111.57 USD). This record does not replace the accepted one and weakens nothing it states. The rules are in [`criteria-stay-as-stated.spec.md`](../specs/criteria-stay-as-stated.spec.md), [`criterion-cannot-be-met.spec.md`](../specs/criterion-cannot-be-met.spec.md) and [`repeated-block-pause.spec.md`](../specs/repeated-block-pause.spec.md).

@@ -106,6 +106,29 @@ def _parse(given: list[str]) -> argparse.Namespace:
     return a
 
 
+def _changed_task_options(p: argparse.ArgumentParser) -> None:
+    """CTN-B11: the words of a changed task, parsed only so that `resume` and `rerun` refuse them; hidden from help."""
+    p.add_argument("request", nargs="*", help=argparse.SUPPRESS)
+    p.add_argument("--input", action="append", default=[], help=argparse.SUPPRESS)
+    p.add_argument("--continues", help=argparse.SUPPRESS)
+    p.add_argument("--changed", action="append", default=[], help=argparse.SUPPRESS)
+    p.add_argument("--left-out", action="append", default=[], help=argparse.SUPPRESS)
+
+
+def _refuse_changed_task(env: Env, a: argparse.Namespace, spec: WorkflowSpec, task: str) -> None:
+    """CTN-B11, CTN-B13: first in `resume` and `rerun`, before any read of state or pinned engine; exit 2."""
+    from tempergraph.run import continuation
+
+    try:
+        continuation.refuse_changed_task(a)
+        root = _root_or_none(env)
+        message = continuation.request_file_changed(root, spec, task, env.cwd) if root is not None else None
+    except continuation.ContinueRefused as exc:
+        raise UsageError(str(exc)) from exc
+    if message:
+        raise UsageError(message)
+
+
 def _parser() -> _Parser:
     p = _TopParser(prog="tempergraph", description="Tempered rails for AI workflows")
     p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use; ignored inside one")
@@ -122,6 +145,16 @@ def _parser() -> _Parser:
                           "it is derived from the request")
     run.add_argument("--input", action="append", default=[], metavar="K=V",
                      help="a workflow input; repeatable")
+    run.add_argument("--continues", metavar="THREAD",
+                     help="start a new thread that continues this earlier thread (<workflow>/<task id> or alias) "
+                          "from the adjusted request, at the tip of its branch; needs --changed or --left-out")
+    run.add_argument("--changed", action="append", default=[], metavar="LABEL=REASON",
+                     help="with --continues: a criterion of the request that changed; repeatable")
+    run.add_argument("--left-out", action="append", default=[], metavar="LABEL=REASON",
+                     help="with --continues: a criterion left out, listed as not met; repeatable")
+    run.add_argument("--reason", dest="operator_reason", choices=OPERATOR_REASONS, metavar="REASON",
+                     help="with --continues: why the task is adjusted, one of: " + ", ".join(OPERATOR_REASONS)
+                          + "; required when an agent starts")
     _run_options(run)
 
     res = sub.add_parser("resume", help="resume a paused, stopped or unfinished thread")
@@ -152,6 +185,7 @@ def _parser() -> _Parser:
                      help="revoke a ruling by its id; repeatable")
     res.add_argument("--accept-external", action="store_true",
                      help="allow a rewind past units that had external effects, such as a pushed branch")
+    _changed_task_options(res)
     _run_options(res, start=False)
 
     rr = sub.add_parser("rerun", help="a new thread forked from an earlier one at a unit, linked to it")
@@ -173,6 +207,7 @@ def _parser() -> _Parser:
     rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling")
     rr.add_argument("--accept-external", action="store_true",
                     help="allow a rerun past units that had external effects, such as a pushed branch")
+    _changed_task_options(rr)
     _spellings(rr)
     _caller_options(rr)
     rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
@@ -539,6 +574,9 @@ def _settings(env: Env, a: argparse.Namespace, mutating: bool = True) -> Any:
         fields["escalate"] = True
     if getattr(a, "carry", False):
         fields["carry"] = True
+    if getattr(a, "continuation", None) is not None:  # CTN-B1: the adjustment is part of the request given here
+        fields["continues"] = a.continuation.adjustment
+        fields["operator_reason"] = getattr(a, "operator_reason", None)
     if getattr(a, "pause_before", None):  # FLX-B10
         fields["pause_before"] = tuple(a.pause_before)
     if hasattr(a, "unset"):
@@ -696,6 +734,23 @@ def _aims_warnings(spec: Any, env: Env) -> list[dict[str, Any]]:
         return []
 
 
+def _continuation(env: Env, a: argparse.Namespace, spec: WorkflowSpec, task_id: str) -> Any:
+    """CTN-B1 to CTN-B6: None when the start continues no thread; raises `ContinueRefused` otherwise."""
+    from tempergraph.run import continuation
+
+    if not a.continues:
+        if a.changed or a.left_out:
+            raise continuation.ContinueRefused("continues_missing", "--changed and --left-out need --continues")
+        return None
+    root = _root_or_none(env)
+    if root is None:
+        raise continuation.ContinueRefused("not_git", "not inside a git repository")
+    caller = env.caller(a)
+    return continuation.prepare(root, env.cwd, env.catalog.specs, workflow=spec.name, task_id=task_id,
+                                thread=a.continues, changed=a.changed, left_out=a.left_out, caller=caller,
+                                reason=a.operator_reason, worktree_base=a.worktree_base)
+
+
 def cmd_run(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.executors.preflight import preflight
     from tempergraph.run.runner import SettingsRefused, settle_start, start
@@ -722,10 +777,30 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
     except PackageNotLoaded as exc:
         _emit(env, {"schema_version": 1, "status": "broken", "workflow": spec.name, "reason": exc.reason})
         return int(CHECK_EXIT["broken"])
+    cont = None
+    if res.status == "ok":
+        from tempergraph.run.continuation import ContinueRefused
+
+        try:
+            cont = _continuation(env, a, spec, res.task_id)
+        except ContinueRefused as exc:  # CTN-B2, CTN-B3, CTN-B4, CTN-B6: before any write; `--check` says the same
+            if not a.check:
+                raise UsageError(str(exc)) from exc
+            _emit(env, {"schema_version": 1, "status": "error", "workflow": spec.name, "task_id": res.task_id,
+                        "thread_id": thread_id(spec.name, res.task_id),
+                        "refusals": [{"code": exc.code, "unit": None, "message": str(exc)}], "warnings": [],
+                        "command_limits": []})
+            return int(CHECK_EXIT["error"])
+        a.continuation = cont
+        if cont is not None:
+            a.worktree_base = cont.base
     if a.check or res.status != "ok":
         doc: dict[str, Any] = {"schema_version": 1, "status": res.status, "workflow": spec.name}
         if res.status == "ok":
             doc.update(task_id=res.task_id, thread_id=thread_id(spec.name, res.task_id))
+            if cont is not None:
+                doc["continues"] = {"thread": cont.adjustment["thread"], "branch": cont.branch,
+                                    "base_commit": cont.base_commit}
             try:
                 settled = settle_start(spec, _settings(env, a, mutating=False),
                                        _root_or_none(env))
@@ -780,6 +855,19 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                                     doc["status"] = "error"
                         except WorkspaceRefused:
                             pass
+                if cont is not None and doc["status"] != "error":  # CTN-B6: a start that would run in place
+                    try:
+                        cplan = resolve_workspace(settled.spec, env.cwd, rv["workspace"], task_id=res.task_id,
+                                                  prefix=str(rv["worktree.branch_prefix"]),
+                                                  base=str(rv.get("worktree.base") or "head"),
+                                                  root=str(rv.get("worktree.root") or "sibling"))
+                        refusal = ("continues_in_place", "a continuation needs its own worktree, and this start "
+                                                         "would run in place") if cplan.mode != "worktree" else None
+                    except WorkspaceRefused as exc:
+                        refusal = (exc.word, str(exc))
+                    if refusal:
+                        doc["refusals"] = [{"code": refusal[0], "unit": None, "message": refusal[1]}]
+                        doc["status"] = "error"
         elif res.status == "needs":
             doc["questions"] = [{"name": q.name, "question": q.question, "choices": list(q.choices or [])}
                                 for q in res.questions]
@@ -806,6 +894,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    _refuse_changed_task(env, a, spec, task)
     feedback = a.feedback
     if a.feedback_file:
         path = (env.cwd / a.feedback_file)
@@ -896,6 +985,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    _refuse_changed_task(env, a, spec, task)
     from tempergraph.store.layout import now_iso
 
     since = now_iso()  # SIL-B63: a summary older than this command is never named

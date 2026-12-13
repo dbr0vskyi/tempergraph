@@ -47,8 +47,8 @@ from tempergraph.model.diagram import diagram_model
 from tempergraph.model.validate import Finding
 from tempergraph.package import held as held_content
 from tempergraph.package.loader import PackageNotLoaded, load_package
+from tempergraph.run import continuation, outcome_record, subrun, supervision
 from tempergraph.run import gate as gatemod
-from tempergraph.run import outcome_record, subrun, supervision
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
 from tempergraph.run.nodes import Drain, EngineNodes, RunContext
 from tempergraph.run.outcome import with_outcome
@@ -126,6 +126,7 @@ class RunSettings:
     operator_reason: str | None = None  # `resume --reason`: one fixed word on the decision's ledger row (CLI-B24)
     schedule: Mapping[str, Any] | None = None  # a scheduled run's `{schedule_id, fire_id, slot}` (TCK-B24)
     use_registered: bool = False  # `resume --use-registered`: move the thread to the registered content (TPC-B4)
+    continues: Mapping[str, Any] | None = None  # `run --continues`: the continued thread and the adjustment (CTN-B1)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
 
     def all_flags(self) -> dict[str, Any]:
@@ -411,6 +412,23 @@ def _dry_segment(settings: RunSettings, meta: Mapping[str, Any], settled: Settle
     return True
 
 
+def _carry_continuation(first_input: dict[str, Any], root: Path, spec: WorkflowSpec, source: str) -> None:
+    """CTN-B10: a rerun keeps the source's `continues` and request digest in the new thread's own meta."""
+    from tempergraph.durability.checkpoint import thread_values
+
+    meta = first_input.setdefault("run", {}).setdefault("meta", {})
+    if "continues" in meta or "/" not in source:
+        return
+    try:
+        held = (thread_values(enginefile.checkpoint_of(root, spec.name, source.partition("/")[2]),
+                              with_outcome(spec), source).get("run") or {}).get("meta") or {}
+    except Exception:  # noqa: BLE001 - a source that cannot be read adds nothing to the rerun
+        return
+    for key in ("continues", "request_file_digest"):
+        if held.get(key) and key not in meta:
+            meta[key] = held[key]
+
+
 def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, settings: RunSettings,
            judges: Mapping[str, str], first_input: Any, settled: Settled, *,
            before: Callable[[Any], None] | None = None, executors: Mapping[str, str] | None = None,
@@ -436,7 +454,10 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         if callable(first_input):  # an answer to one of several pending gates is addressed after `before`
             first_input = first_input(cw)
         meta = (((cw.graph.get_state(cfg).values or {}).get("run") or {}).get("meta") or {})
-        shape = diagram_model(spec)["digest"]
+        if rerun_of and isinstance(first_input, dict):  # a rerun from `start` forks the empty first checkpoint
+            _carry_continuation(first_input, root, spec, str(rerun_of.get("thread") or ""))
+        begun = (((first_input.get("run") or {}).get("meta") or {}) if isinstance(first_input, dict) else {})
+        shape =diagram_model(spec)["digest"]
         was = enginefile.last(enginefile.read(root, spec.name, task_id))
         kids = children_of(spec)  # SWF-B8: each child as it is registered now
         try:  # MIG-B8: the thread's engine record; never changes the run (OVR-B4)
@@ -457,6 +478,10 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                   executors={"steps": dict(executors or {}), "judges": dict(judges)},
                   settings_digest=settled.resolved.digest, profiles=list(settled.options.profiles),
                   **({"rerun_of": dict(rerun_of)} if rerun_of else {}),
+                  **({"continues": dict(cont)}
+                     if (cont := meta.get("continues") or begun.get("continues")) else {}),
+                  **({"request_file_digest": digest}
+                     if (digest := meta.get("request_file_digest") or begun.get("request_file_digest")) else {}),
                   **({"dry_run": True} if _dry_segment(settings, meta, settled, log.path) else {}),
                   overridden_keys=rst.overridden_keys(settled.resolved),
                   **({"capture_lowered": cap.lowered()} if cap.lowered() else {}),
@@ -557,7 +582,9 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                        "settings_digest": settled.resolved.digest, **deg,
                        "overridden_keys": rst.overridden_keys(settled.resolved),
                        "grants": _grants_used(spec, registry, settled, final),
-                       "supervision": sup, **({"outcome": orec} if orec is not None else {})})
+                       "supervision": sup, **({"outcome": orec} if orec is not None else {}),
+                       **({"criteria_left_out": n_left} if (n_left := len(
+                           (((final.get("run") or {}).get("meta") or {}).get("continues") or {}).get("left_out") or ())) else {})})
         for unit, kid in ((final.get("run") or {}).get("children") or {}).items():
             # SWF-B9: the outcome record of a child that ran inside this thread counts in the child's own measures. It is
             # no run segment of the child and no folder of its own: the thread, the log and the `run_segment` row are the parent's
@@ -888,6 +915,9 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                                  root=str(rv.get("worktree.root") or "sibling"))
     except WorkspaceRefused as exc:
         return _refuse(exc.word, str(exc), tid=tid)
+    if settings.continues is not None and plan.mode != "worktree":  # CTN-B6: a continuation needs its own worktree
+        return _refuse("continues_in_place", "a continuation needs its own worktree at the tip of the continued "
+                                             "branch, and this start would run in place", tid=tid)
     if spec.input.kind == "file" and plan.base_ref not in ("head", "") and plan.main is not None:
         err = file_missing_at_base(plan.main, plan.base_commit, plan.base_ref, inputs.get("file", ""))
         if err:
@@ -945,9 +975,15 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                            {"schema_version": 1, "files": {k: list(v) for k, v in manifestmod.scan(plan.path).items()}})
         RunLog(run_dir(root, spec.name, task_id) / "run.jsonl").write(
             "task", chars=sum(len(v) for v in inputs.values()), request=clip(scrub(inputs.get("request", "")), 200))
+        file_digest = None
+        if spec.input.kind == "file" and inputs.get("file"):  # CTN-B12: the request file's bytes at the start
+            given = Path(inputs["file"])
+            file_digest = continuation.request_file_digest(given if given.is_absolute() else target / given)
         initial = {"request": {"task_id": task_id, "inputs": dict(inputs)}, "workspace": rec.to_json(),
                    "run": {"meta": {"origin": settings.origin, "label": clip(scrub(settings.label or ""), 80) or None,
                                     **({"schedule": dict(settings.schedule)} if settings.schedule else {}),
+                                    **({"continues": dict(settings.continues)} if settings.continues else {}),
+                                    **({"request_file_digest": file_digest} if file_digest else {}),
                                     **({"dry_run": True} if settings.dry_run else {})},
                            "options": settled.snapshot_json()}}
         spec, kept = held_content.on_start(spec, children_of(spec), run_dir(root, spec.name, task_id))  # TPC-B1, TPC-B2
