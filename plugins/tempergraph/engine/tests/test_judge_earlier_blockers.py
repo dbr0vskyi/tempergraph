@@ -200,14 +200,17 @@ def test_jeb_ac1_the_reread_and_the_audit_judge_prompts_hold_the_section_once(re
         assert held is not None and "c1: UNMET: alpha-flaw" in held
 
 
-def test_jeb_ac3_a_block_that_repeats_pauses_as_before_with_the_section_present(repo: Path) -> None:
-    # JEB-AC3 (JEB-B1), RBP-B1, JDG-B12, AC 3: `c1` blocks two visits of `draft`'s review; the second visit's judge
-    # holds blockers of its own attempt-mates, and the repeated block still pauses with the same tokens
+def test_jeb_ac3_a_block_that_repeats_across_visits_pauses_as_before_and_the_new_visit_has_no_section(repo: Path) -> None:
+    # JEB-AC3 (JEB-B2), RBP-B1, JDG-B12, AC 3: `c1` blocks two visits of `review`; the second visit's first judge
+    # holds no section (a new visit forgets), and the repeated block still pauses with the same tokens and blockers
     from .test_repeated_block_pause import drive, gates, review_spec, rv
-    out, _ = drive(repo, [rv("UNMET", "MET"), rv("UNMET", "MET")], review_spec(retry_budget=2))
+    out, ex = drive(repo, [rv("UNMET", "MET"), rv("UNMET", "MET")], review_spec(retry_budget=2))
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
     assert [g["token"] for g in gates(repo)] == ["BACK", "ESCALATE"]
     assert [b["criterion"] for b in out.payload["blockers"]] == ["c1"]
+    prompts = judge_prompts(ex)
+    assert len(prompts) == 4  # draft, review, draft, review
+    assert all(section(p) is None for p in prompts)
 
 
 def test_jeb_ac3_a_judge_the_usage_limit_ended_reruns_with_the_section(repo: Path) -> None:
