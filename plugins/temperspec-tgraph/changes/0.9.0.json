@@ -166,6 +166,47 @@
         "ts-tri-example"
       ],
       "note": "The triage step declares the engine's check preview (CHK-B17): its session may run `tempergraph self-check <ticket>` once the note is written, as its one shell command, and mends what the route check would fail before the gate runs. The preview reads the note at `<task id>.triage.md` before it is handed over, lists no failure for the commit that follows the session, and changes no verdict: the gate's check still grades the note. The triage prompt holds one worked `## Change` section: `Specs:` as paths from the repository root, a `Verify:` command that starts with one `tempergraph.commands.json` declares, and ids within the quick lane's limits. In the recorded runs every quick note failed `ts-tri-route` on its first try (a spec named without its path, an undeclared command, criterion ids over the limit); the first-try pass rate and the triage cost per quick run are to be read from the next runs."
+    },
+    {
+      "id": "E0.9.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a verification command that ran no test is not environmental",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code and outcome checks of the package; no setting or stored document changes"
+      },
+      "line": "A verification command that failed at the base and ran no test no longer counts as environmental; the code step retries.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-empty",
+        "ts-code-base"
+      ],
+      "note": "A verification command that fails at the gate with the exit code it has at the run's base commit, and whose last lines at the gate show that it ran no test (it ended at collection, at a usage error or collected none, with no count of passed or failed tests), fails the check with a finding that says it verified nothing, so the code step retries and corrects the command. It used to be environmental and paused the run with `proceed` among the decisions, so a run could go on with a command that tested nothing. A command whose test fails the same in both places stays environmental."
+    },
+    {
+      "id": "E0.9.0-9",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a proceed answer to a failure that is there at the base stands for the later gates; setting base_failures",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting with a default that asks once; a thread that started before keeps asking at each gate only until its code gate records a fact"
+      },
+      "line": "A proceed answer to a failure that is also there at the base now stands for the later gates; the setting base_failures revokes it.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-signature",
+        "ts-code-answered",
+        "ts-code-eachgate"
+      ],
+      "note": "The code gate records each command it judges environmental as a fact `base-failure-<n>`: a digest of the command, its exit code and a digest of its failing test ids or of its first error line with its numbers left out, never the output's text. A person who answers that pause `proceed` is not asked again by a later gate of the run (the outcome gate) for the same command, exit code and signature: the gate passes it and names the fact in its evidence. Another exit code or signature pauses as before. The setting `base_failures` (`answer_once`, the default, or `each_gate`) given with `--set settings.base_failures=each_gate` on `run` or on a resume makes each later gate ask again. A trip back to the code step clears the fact with the code gate's other facts."
     }
   ],
   "release": {
