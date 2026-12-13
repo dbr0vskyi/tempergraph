@@ -172,10 +172,14 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
                          "pending_gates": gates,
                          "log_path": str(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")}
     if state is ThreadState.RUNNING and held:  # DUR-B21: a wait for the machine's turn that has begun and not ended
-        from tempergraph.run.command_turn import open_wait
+        from tempergraph.run.command_turn import no_live_command, open_wait
+        from tempergraph.store.layout import home_path
 
         pending = open_wait(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")
         if pending is not None:
+            with contextlib.suppress(Exception):  # DUR-B22: a status row never fails on the turn file
+                if no_live_command(home_path()):
+                    pending["holder_no_live_command"] = True
             r["turn_wait"] = pending
     if state is ThreadState.UNFINISHED:  # DUR-B15: an unfinished thread continues with the plain command
         r["resume"] = resume_command(spec.name, tid)

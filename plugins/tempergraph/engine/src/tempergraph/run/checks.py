@@ -265,7 +265,8 @@ class CheckContext:
         over = self._other_holds()
         try:
             r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix))
+                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix),
+                            on_start=self._on_start(token))
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
@@ -343,7 +344,8 @@ class CheckContext:
         over = self._other_holds()
         try:
             r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix))
+                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix),
+                            on_start=self._on_start(token))
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
@@ -468,6 +470,13 @@ class CheckContext:
     def _spent(self, cmd: ResolvedCommand, limit: float, pp: list[str], at_base: bool) -> CommandRun:
         return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=pp,
                                       prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, turn_spent=True))
+
+    def _on_start(self, token: str | None) -> Callable[[int], None] | None:
+        """TRH-B2: the callback that names the command's process in the hold of `token`; None with no token or turn."""
+        home = self.turn_home
+        if not token or home is None:
+            return None
+        return lambda pid: command_turn.attach(home, token, pid)
 
     def _free(self, token: str | None) -> None:
         if token and self.turn_home is not None:
@@ -789,7 +798,7 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     over = ctx._other_holds()
     try:
         r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
-                        summary_pattern=ctx.summary_patterns.get(cmd.prefix))
+                        summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token))
         r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
         ctx._free(token)

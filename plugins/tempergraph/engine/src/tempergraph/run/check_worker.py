@@ -186,7 +186,7 @@ def _release_turn(doc: dict[str, Any]) -> None:
     another item of the same thread took, is left as it is."""
     c = doc.get("context") or {}
     if c.get("turn_home") and c.get("turn_token"):
-        command_turn.release(Path(c["turn_home"]), str(c["turn_token"]))
+        command_turn.release_ended(Path(c["turn_home"]), str(c["turn_token"]))  # TRH-B2: a live command keeps its hold
         command_turn.release_wait(Path(c["turn_home"]), str(c["turn_token"]))  # TRQ-B5: a worker ended leaves the queue
 
 
@@ -248,6 +248,10 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
                 rec = {k: v for k, v in begun[0].items() if k not in ("place", "ahead", "holder", "holder_prefix")}
                 on_turn({**rec, "state": "spent", "waited_s": time.monotonic() - waited[1],
                          "waiting_seq": seq[0], "cut_short": True})
+    if raw.stop_reason is not None or raw.killed:  # CHK-B15, TRH-B2: the engine ended the worker, its commands go too
+        c = doc.get("context") or {}
+        if c.get("turn_home") and c.get("turn_token"):
+            command_turn.end_commands(Path(c["turn_home"]), str(c["turn_token"]))
     if (raw.stop_reason is not None or raw.killed) and stop is not None and stop.is_set():
         raise WorkerStopped(key)  # RCT-B2, RCT-B12: a `now` stop ended the worker; the attempt has no check outcome
     if raw.stop_reason is not None or raw.killed:

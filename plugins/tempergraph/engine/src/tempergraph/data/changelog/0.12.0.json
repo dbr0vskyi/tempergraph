@@ -711,6 +711,28 @@
       "line": "`audit prompts` has five info rules for dated prompt patterns, hidden by default and pinned by `audit.prompt_pattern_version`.",
       "group": "Checks",
       "note": "The prompt audit has five info rules (PRA-B14): pressure words in capitals with no reason, a verification ritual that names no check, scripted reasoning, a standing mandate to delegate and an output cap no check enforces. The pattern set is versioned data: `audit.prompt_pattern_version` in `tempergraph.json` pins it, and 0 turns it off. A finding shows under `--all`, and `audit.ignore` with a reason silences one."
+    },
+    {
+      "id": "E0.12.0-33",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A hold on the machine's turn lasts only while a live command of the holding run stands behind it, so a waiting run starts once the holder's last live command has ended.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, verb or declaration of a workflow changes; a turn file written by an earlier engine counts as held while its run lives"
+      },
+      "proof": [
+        "TRH-AC1",
+        "TRH-AC2",
+        "TRH-AC3",
+        "DUR-AC22"
+      ],
+      "line": "A waiting run takes the machine's turn once the holder's last live command has ended, even if the hold was never given up.",
+      "group": "Checks",
+      "note": "A waiting run takes the turn once the holder's last live command ended, whether or not that command gave its hold up. `turn_wait` gains `holder_no_live_command`, shown while the run that holds the turn has no live command. Proof: TRH-AC1 to TRH-AC3, DUR-AC22."
     }
   ],
   "release": {
