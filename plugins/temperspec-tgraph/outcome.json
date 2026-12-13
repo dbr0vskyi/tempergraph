@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 43,
+  "revision": 44,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -198,6 +198,34 @@
     "read_component": {
       "statement": "The findings of the reading of one component folder say what the folder holds, or state what was searched, and name the files they rest on",
       "criteria": [
+        {
+          "id": "ts-rdc-paths",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each path named in the `component_finding` artifact exists in the workspace",
+          "source": "created",
+          "check_method": "Check each path named by `component_finding` in the workspace",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:read_component_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
+        {
+          "id": "ts-rdc-ruleread",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each existing rule file named by the `read_component` prompt has a read-tool call in the session record",
+          "source": "created",
+          "check_method": "Read the session record and confirm a read-tool call for each rule file named by the prompt",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:read_component_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
         {
           "id": "ts-rdc-answers",
           "severity": "blocker",
@@ -2406,6 +2434,12 @@
       "origin": "authored",
       "at": "2026-12-13T14:00:00.000Z",
       "note": "issues 128, 464 and 562: the file-to-spec index, computed at each check from the specs, the plan's rows and the ids the tests carry, never stored (spec file-spec-index); the plan check asks the verification list for the tests that pin each spec and file the plan edits and fails a spec over the budget (ts-plan-pins, ts-plan-budget; ts-exp-pins at expand; spec verification-list); the plan judge grades each row against the architectural behaviours, `Does not own` rows and records of the specs that own its file (ts-plan-arch; spec architectural-behaviours); the code check reports a changed file a test of an untouched spec reads as a lead (ts-code-covered); the related specs include the specs that depend on an edited spec; the outcome check records the fact `collateral-edits`. The plan gate holds 10 blocker criteria and the expand gate 9, so the audit reports `oversized-step` at both, as at triage, discovery and code"
+    },
+    {
+      "revision": 44,
+      "origin": "authored",
+      "at": "2026-12-13T15:00:00.000Z",
+      "note": "issue 136: the read_component gate also checks that each file named by its finding exists and each rule file named by its prompt was opened with the read tool (ts-rdc-paths, ts-rdc-ruleread; spec read-component)"
     }
   ]
 }

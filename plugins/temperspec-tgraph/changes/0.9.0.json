@@ -324,6 +324,26 @@
         "ABH-AC16"
       ],
       "note": "New judged blocker `ts-plan-arch`: the plan check gives the plan judge, for each spec that owns a file a row changes, its architectural behaviours when it is marked, its `Does not own` rows and the decision records it names, and the judge grades a row that would make one false unmet, naming the row, the file and the behaviour or record (spec architectural-behaviours, ABH-B23 to ABH-B25). Its seeds are `met-ts-plan-arch` and `unmet-ts-plan-arch`. Measured on three recorded plans of this package checked against the current tree, the plan judge's prompt grew by 4,988 to 10,000 characters (about 1,250 to 2,500 tokens at four characters a token): 2,929 of them the three new criteria and the brief, about 1,600 the architecture evidence, the rest findings of `ts-plan-pins` for tests those plans did not run."
+    },
+    {
+      "id": "E0.9.0-15",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the gate of a component's reading checks that each file its finding names exists and that the rule file its prompt names was opened",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the read_component gate check and two criteria of the package; no setting or stored document changes"
+      },
+      "line": "A component's reading is checked for the files its finding names and for opening the extraction rule.",
+      "group": "Setup",
+      "proof": [
+        "ts-rdc-paths",
+        "ts-rdc-ruleread"
+      ],
+      "note": "New blockers `ts-rdc-paths` and `ts-rdc-ruleread` on the gate of `read_component`: each file path the finding names exists in the workspace, and each rule file the reading prompt names that the repository holds was opened with the read tool in the session (SRC-B1). The check reads the finding as a value of the step, or as an artifact file."
     }
   ],
   "release": {
