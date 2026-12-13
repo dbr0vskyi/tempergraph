@@ -43,6 +43,7 @@ MET2 = block([("MET", False, ""), ("MET", False, "")])
 
 
 def test_cnm_ac1_the_prompt_and_the_reread_prompt_offer_the_statement(repo: Path) -> None:
+    # CNM-AC1
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md lines 1-9")])
     _, ex = drive(repo, [first, CLEAN], steps=2)
     judged, reread = ex.calls[1].request, ex.calls[2].request
@@ -57,6 +58,7 @@ def test_cnm_ac1_the_prompt_and_the_reread_prompt_offer_the_statement(repo: Path
 
 
 def test_cnm_ac2_statements_are_kept_one_scrubbed_line_each(repo: Path) -> None:
+    # CNM-AC2
     long_two_lines = f"first line\nkey {CANARY} " + "y" * 400
     answer = said(MET2, n1="the file the criterion names is not in the repository", n2=long_two_lines)
     drive(repo, [answer], steps=1)
@@ -86,6 +88,7 @@ def test_cnm_ac2_a_reread_leaves_the_statements_of_the_reread(repo: Path) -> Non
 
 
 def test_cnm_ac3_a_blocker_unmet_with_a_statement_pauses_with_no_retry(repo: Path) -> None:
+    # CNM-AC3
     answer = said(block([("MET", False, ""), ("UNMET", False, "write it")]), n2="no output could meet it")
     out, ex = drive(repo, [answer], steps=2)
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "escalation"
@@ -122,6 +125,7 @@ def test_cnm_ac3_the_verdict_comes_from_the_reread_alone(repo: Path) -> None:
 
 
 def test_cnm_ac4_a_gap_beside_a_statement_keeps_both(repo: Path) -> None:
+    # CNM-AC4
     answer = said(block([("MET", False, ""), ("MET", False, "")], gap=True, summary="registry out of reach"),
                   n1="the registry is gone")
     out, _ = drive(repo, [answer], steps=2)
@@ -132,6 +136,7 @@ def test_cnm_ac4_a_gap_beside_a_statement_keeps_both(repo: Path) -> None:
 
 
 def test_cnm_ac5_the_payload_gives_each_statement_in_the_order_of_the_criteria(repo: Path) -> None:
+    # CNM-AC5
     answer = said(block([("UNMET", False, "write it"), ("MET", False, "")]),
                   n2=f"second fact {CANARY}", n1="first fact")
     out, _ = drive(repo, [answer], steps=2)
