@@ -1033,7 +1033,8 @@ def test_irv_ac13_a_second_blocking_review_pauses_and_shows_the_blocking_finding
     stand = Stand(reviews=[[BLOCKS], SECOND])
     out = _go(repo, stand)
     assert out.exit_code is ExitCode.PAUSED, out.message
-    assert out.payload["kind"] == "budget", out.payload
+    # a second block on the review's one criterion is a repeated block, not a spent budget
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "block_repeat", out.payload
     shown = json.dumps(out.payload)
     assert "`src/app.py:2` still wrong" in shown and "`README.md:1` also stale" in shown
     assert shown.index("src/app.py:2") < shown.index("README.md:1")
