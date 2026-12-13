@@ -1,7 +1,7 @@
 ---
 task: h2c
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/thread-continuation.spec.md, plugins/tempergraph/docs/specs/run-outcome.spec.md, plugins/tempergraph/docs/specs/central-run-stats.spec.md, plugins/tempergraph/docs/specs/criteria-stay-as-stated.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md]
 ---
 
@@ -98,10 +98,10 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 5.1 | test | R5, R9 | `plugins/tempergraph/engine/tests/test_criteria_stay_as_stated.py` | CRS-AC4 | Add a test beside the CRS-AC1 to CRS-AC3 tests, with the file's `content_spec` fixture: a continuing start whose `--left-out` label equals a gate criterion's id (`c1`) leaves `criteria_digest` of the gate and the criteria the judge is shown equal to those of a run that continues none, and the gate still grades `c1`; existing tests of the file are unchanged |  |
-| 5.2 | test | R9 | `plugins/tempergraph/engine/tests/test_rerun.py` | AC 4 | Add a test beside `test_rerun_keeps_earlier_verdicts`: a rerun of a thread that continues none writes no `continues`, `left_out`, `criteria_left_out` or `request_file_digest` key in its `run_started`, status row, ledger row or outcome record and keeps the source's resolved input (RRN-B8, RRN-B17); the existing tests of the file are unchanged |  |
-| 5.3 | docs | R1, R2, R7 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In "Check, then start" add `--continues`, `--changed`, `--left-out` and `--reason` to the options table (a new thread from the adjusted request at the tip of the earlier branch; the criteria left out are listed as not met and the verdict is `met_with_open`), and in the account of the verbs say that `resume`, a rewind and `rerun` refuse a changed task with exit 2 and that the way is `run --continues` |  |
-| 5.4 | chore | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | Append one entry `E0.12.0-44` after `E0.12.0-43` in the file's entry shape (audience `operator`, kind `added`, surface `cli`, `migrate` action `none` with a reason, `proof` listing CTN-AC1 to CTN-AC4, OUT-AC18, CST-AC15 and CRS-AC4, a `line`, a `group` and a `note`): a thread can continue another from an adjusted request, a criterion left out is listed and counted and caps the verdict at `met_with_open`, and `resume`, a rewind and `rerun` refuse a changed task |  |
+| 5.1 | test | R5, R9 | `plugins/tempergraph/engine/tests/test_criteria_stay_as_stated.py` | CRS-AC4 | Add a test beside the CRS-AC1 to CRS-AC3 tests, with the file's `content_spec` fixture: a continuing start whose `--left-out` label equals a gate criterion's id (`c1`) leaves `criteria_digest` of the gate and the criteria the judge is shown equal to those of a run that continues none, and the gate still grades `c1`; existing tests of the file are unchanged | ✓ 2026-12-13 |
+| 5.2 | test | R9 | `plugins/tempergraph/engine/tests/test_rerun.py` | AC 4 | Add a test beside `test_rerun_keeps_earlier_verdicts`: a rerun of a thread that continues none writes no `continues`, `left_out`, `criteria_left_out` or `request_file_digest` key in its `run_started`, status row, ledger row or outcome record and keeps the source's resolved input (RRN-B8, RRN-B17); the existing tests of the file are unchanged | ✓ 2026-12-13 |
+| 5.3 | docs | R1, R2, R7 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In "Check, then start" add `--continues`, `--changed`, `--left-out` and `--reason` to the options table (a new thread from the adjusted request at the tip of the earlier branch; the criteria left out are listed as not met and the verdict is `met_with_open`), and in the account of the verbs say that `resume`, a rewind and `rerun` refuse a changed task with exit 2 and that the way is `run --continues` | ✓ 2026-12-13 |
+| 5.4 | chore | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | Append one entry `E0.12.0-44` after `E0.12.0-43` in the file's entry shape (audience `operator`, kind `added`, surface `cli`, `migrate` action `none` with a reason, `proof` listing CTN-AC1 to CTN-AC4, OUT-AC18, CST-AC15 and CRS-AC4, a `line`, a `group` and a `note`): a thread can continue another from an adjusted request, a criterion left out is listed and counted and caps the verdict at `met_with_open`, and `resume`, a rewind and `rerun` refuse a changed task | ✓ 2026-12-13 |
 
 ## 3. Verification
 

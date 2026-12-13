@@ -968,6 +968,31 @@
       "line": "A repeated block on one criterion pauses once, a judge can say a criterion cannot be met, and no run changes a criterion.",
       "group": "Checks",
       "note": "A gate that decides to go back on a criterion an earlier visit of its unit ended blocked on pauses with reason `block_repeat`, charges no loop count and names each repeating criterion with its visits and cost. A criterion graded MET is forgotten, and a person's answer keeps the memory. A judge's `cannot_be_met` statement on a criterion's row pauses the run with reason `cannot_be_met`, with the criterion, the fact and the question, and leaves the grades as given. A step, a judge, the engine's retry, trip back and re-open, and the answers `proceed`, `retry`, `back`, `rewind` and `stop` change no criterion. Proof: RBP-AC1 to RBP-AC6, CNM-AC1 to CNM-AC7, CRS-AC1 to CRS-AC3."
+    },
+    {
+      "id": "E0.12.0-44",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`run --continues <thread>` starts a new thread from an adjusted request at the tip of an earlier thread's branch, a criterion left out is listed and counted and caps the verdict at `met_with_open`, and `resume`, a rewind and `rerun` refuse a changed task.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the new options are optional and a run that continues no thread writes no new key; `resume`, a rewind and `rerun` refuse only a request, `--input` or an entry option they never took before, and a request file edited since the start"
+      },
+      "proof": [
+        "CTN-AC1",
+        "CTN-AC2",
+        "CTN-AC3",
+        "CTN-AC4",
+        "OUT-AC18",
+        "CST-AC15",
+        "CRS-AC4"
+      ],
+      "line": "A thread can continue another from an adjusted request, and a criterion left out is listed, counted and never read as met.",
+      "group": "Runs",
+      "note": "`run --continues <thread>` with `--changed LABEL=REASON` and `--left-out LABEL=REASON` (and `--reason` for an agent) starts a new thread at the tip of the continued thread's branch, with that branch as the pull request base, and names the continued thread and the entries in `run_started`, `status` and the detail. The outcome record of a thread that left criteria out holds `left_out[]`, its verdict is `met_with_open` when every gate passed, and `criteria_left_out` is in the run, stats, ledger and sink rows. `resume`, a rewind and `rerun` exit 2 and write nothing when given a changed task or a request file edited since the start; the way is `run --continues`. Proof: CTN-AC1 to CTN-AC4, OUT-AC18, CST-AC15, CRS-AC4."
     }
   ],
   "release": {

@@ -33,6 +33,10 @@ Useful options on `run`:
 | `--approve <step>` | Pause for your approval after that step |
 | `--model`, `--judge-model` | Pick model aliases for steps and judges |
 | `--json` | Machine-readable output, for scripts |
+| `--continues <thread>` with `--changed LABEL=REASON` and `--left-out LABEL=REASON` (repeat each; at least one entry) | Start a new thread from the adjusted request at the tip of the earlier thread's branch, with that branch as the pull request base. The criteria left out are listed as not met and the verdict is `met_with_open`, never `met` |
+| `--reason <word>` | With `--continues`, why an agent continues (one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`); an agent's start without it is refused |
+
+`--continues` refuses, with exit 2 and before any spend, a thread that does not exist or is running, an entry with no reason, and `--worktree-base` beside it. `run --check` gives the same refusals.
 
 `--dry-run` is not a preview: every step still runs and spends. Only the issue filer stays quiet.
 
@@ -134,6 +138,8 @@ tempergraph rerun <workflow> <thread> --from <step> --feedback 'Use the 2.x chan
 ```
 
 A rerun is a new run linked to the old one, starting at the step you name. It asks before repeating anything with an external effect.
+
+`resume`, a rewind (`resume --decision rewind:<step>`) and `rerun` never change the task: given a request, `--input`, `--continues`, `--changed` or `--left-out`, or when the request file has changed since the start, they exit 2 and write nothing. To adjust a task, start a new thread with `run --continues`.
 
 ## Cost and supervision
 
