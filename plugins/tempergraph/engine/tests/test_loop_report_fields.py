@@ -59,6 +59,7 @@ NEW_FIELDS = {  # the fields the conditions, sizes and rate blocks write (LRC-B1
     ("comment", "analysis_remedy_class"): "enum", ("comment", "analysis_place"): "enum",
     ("comment", "analysis_confidence"): "number", ("comment", "analysis_share"): "number",
     ("comment", "analysis_id"): "digest",
+    ("steps", "fingerprint"): "digest",  # the command each report names for a finding's local report (LFR-B9, LRF-AC1)
 }
 
 

@@ -163,7 +163,8 @@ def _table() -> dict[tuple[str, str], str]:
                 # causes of the same pause (LRR-B4, LRC-B14)
                 "loop_budget_used": "number", "loop_budget_limit": "number", "check_failed_id": "id",
                 "judge_blocked_id": "id", "other_cause_key": "digest"})
-    add("steps", {"thread": "id", "workflow": "id", "unit": "id", "session": "id", "text": "engine text"})
+    add("steps", {"thread": "id", "workflow": "id", "unit": "id", "session": "id", "text": "engine text",
+                 "fingerprint": "digest"})  # the finding the named local-report command reads (LFR-B9)
     add("run log", {"left_out": "number", "record_kind": "enum", "unit": "id", "item": "id", "attempt": "number",
                     "visit": "number", "criterion": "id", "status": "enum", "verdict": "enum", "session": "id",
                     "tool": "tool name", "model": "model name", "cost_usd": "number", "text": "engine text"})
