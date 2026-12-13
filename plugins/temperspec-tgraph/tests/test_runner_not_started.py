@@ -5,10 +5,9 @@ before (ts-code-base, ts-code-touch). The file builds its own stand-ins, so it p
 from __future__ import annotations
 
 import importlib
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-
-from pathlib import Path
 
 import pytest
 from tempergraph.package.loader import load_package
