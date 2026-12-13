@@ -1038,6 +1038,29 @@
       "line": "A proposer's or loop's patch touching `evals/` is refused, the proposer's session gets no case, and both grader-trial arms use the cases before the patch.",
       "group": "Improvement loop",
       "note": "`record` refuses a patch of author `proposer` or `loop` that changes, adds, removes or renames a path under the package's top-level `evals/` with `evals_touched`, after `outside_package` and before the literal check; such a proposal is never trialled. The proposer's session works on a copy of the package folder without `evals/`, which is restored before the diff and the proposal judge, also when the session fails, and the session marks no case `tune`. A grader trial replaces arm B's `evals/` with the live package's, so both arms are scored on the labels, case list and fixtures before the patch (PCI-B1 to PCI-B4)."
+    },
+    {
+      "id": "E0.12.0-47",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A check's `run` takes `overlay`, the workspace files laid over the base checkout for a command run with `at_base=True`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call with no `overlay` is as before: its key, run, record entry and checkout do not change"
+      },
+      "proof": [
+        "CRO-AC1",
+        "CRO-AC2",
+        "CRO-AC3",
+        "CRO-AC4",
+        "CRO-AC5"
+      ],
+      "line": "A check's `run` takes `overlay` with `at_base=True` to lay named workspace files over the base checkout, refusing paths it cannot lay.",
+      "group": "Checks",
+      "note": "`run` takes `overlay`, a list of workspace paths, with `at_base=True`: the command runs in a checkout of the base commit of its own in which each named path holds a copy of the workspace's file (bytes and executable bit) and every other path holds the base's. A path that names no file, lies outside the workspace or in the state root, or an `overlay` with `at_base=False`, starts nothing and reads `not_started` with the reason. The checkout is removed when the check ends, and the workspace and its git state are untouched. The stored result is keyed on the base, the command and the content of the named files, the run and the `check` record's entry name the paths and no content, and a killed command is run alone with the same files (CRO-B1 to CRO-B5)."
     }
   ],
   "release": {
