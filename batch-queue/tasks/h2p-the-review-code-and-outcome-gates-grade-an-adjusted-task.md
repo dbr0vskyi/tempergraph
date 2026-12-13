@@ -4,6 +4,8 @@ Ready (2026-12-14), standard, and launched only after `h2p0` has landed. PACKAGE
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint, and say whether its stated reason applies.
 
+Start note (2026-12-14, operator): where this request says a new test must be shown to fail on the base commit, that proof is made at the landing review, outside the run (a step of this workflow can run only read-only git and the declared test commands, so it cannot run a test file against a checkout of the base). Inside the run it is enough that the report says, by reading the base code, why each new test would fail there. The missing base run is not a blocker for any gate.
+
 ## The owner's decisions (D42, D43, 2026-12-05)
 
 A run only flags an unreachable criterion; a person or orchestrator outside it verifies and adjusts the task. A NEW run starts from the adjusted request and the old run's branch. "Left out of this run, listed as not met" is one form of adjusting, never shown or counted as met.

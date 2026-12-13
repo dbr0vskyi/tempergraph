@@ -4,6 +4,8 @@ Ready (2026-12-13), standard. ENGINE (generic), `plugins/tempergraph`: every cri
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint, and say whether its stated reason applies.
 
+Start note (2026-12-14, operator): where this request says a new test must be shown to fail on the base commit, that proof is made at the landing review, outside the run (a step of this workflow can run only read-only git and the declared test commands, so it cannot run a test file against a checkout of the base). Inside the run it is enough that the report says, by reading the base code, why each new test would fail there. The missing base run is not a blocker for any gate.
+
 Known to bear on it, read before the plan:
 
 - `proposal-case-isolation.spec.md`: PCI-B2, PCI-B4 (landed in n3, 5,681 bytes; new behaviour goes here). `improvement-proposals.spec.md`: PRP-B5, PRP-B17 to PRP-B20 (30,521 bytes, 199 free: a pointer line at most). `judge-calibration.spec.md`: JCL-B9, JCL-B12 (a label whose criterion text changed is `stale`, a label naming an undeclared criterion makes the case `invalid`; neither is scored), JCL-B14.
