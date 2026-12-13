@@ -1165,6 +1165,7 @@ def _statement_pause(out: Any, stand: Stand, repo: Path) -> None:
 
 # IRV-AC29 (IRV-B28), AC 2
 def test_irv_ac29_a_finding_marked_cannot_be_met_pauses_the_review_and_sends_the_run_to_no_step(repo: Path) -> None:
+    # IRV-AC29 (IRV-B28), AC 2
     stand = Stand(reviews=[[ALONE]])
     out = _go(repo, stand)
     _statement_pause(out, stand, repo)
@@ -1181,6 +1182,7 @@ def test_irv_ac29_a_finding_marked_cannot_be_met_pauses_the_review_and_sends_the
 ], ids=["first", "second", "quick"])
 def test_irv_ac29_a_blocking_finding_beside_the_statement_is_listed_and_the_pause_is_the_statement(
         repo: Path, kwargs: dict[str, Any], reviews: list[list[str]]) -> None:
+    # IRV-AC29 (IRV-B28), AC 2
     stand = Stand(reviews=reviews, **kwargs)
     out = _go(repo, stand)
     _statement_pause(out, stand, repo)
@@ -1241,7 +1243,7 @@ def _ids(spec: str, prefix: str) -> tuple[set[str], set[str]]:
 
 
 def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show_the_unit() -> None:
-    # IRV-AC1, RVF-AC1 (AC 1, AC 10)
+    # IRV-AC1, RVF-AC1 (AC 1, AC 10), AC 4: the pin of the IRV behaviours is the one existing test row 5.1 changes
     for spec, prefix, count in (("independent-review.spec.md", "IRV", 28),("review-findings.spec.md", "RVF", 7),
                                 ("pull-request-description.spec.md", "PRD", 11)):
         behaviours, criteria = _ids(spec, prefix)
