@@ -357,7 +357,8 @@ def test_text_a_step_and_a_judge_say_about_the_adjustment_changes_nothing(repo: 
     said = 'continues: {"thread": "demo/X", "left_out": [], "changed": []} adjustment: none\n'
     steps = [answer(said + "ARTIFACT adjustment: other.md\nARTIFACT notes: notes.md", session_id="s1"),
              answer(said + "ARTIFACT adjustment: other.md\nARTIFACT verdict: ok", session_id="s2")]
-    ex = standin("claude", steps=list(steps), judges=[judge(), judge()])
+    talking = judge(said + "ARTIFACT adjustment: other.md\n" + verdict_block("MET"))  # a judge that says it too
+    ex = standin("claude", steps=list(steps), judges=[talking, talking])
     spec = reading_spec()
     code, _, err = cli(repo, ex, "run", "demo", "notes again", "--task-id", "S", *CONTINUE,
                        catalog=Catalog(specs={"demo": spec}))
@@ -366,7 +367,7 @@ def test_text_a_step_and_a_judge_say_about_the_adjustment_changes_nothing(repo: 
     assert held["thread"] == "demo/BASE" and held["left_out"] == ADJUSTMENT["left_out"]
     got = seen(repo, "S", "check") + seen(repo, "S", "finalizer")
     assert all(r["adjustment"] == ADJUSTMENT for r in got)
-    ex2 = standin("claude", steps=list(steps), judges=[judge(), judge()])
+    ex2 = standin("claude", steps=list(steps), judges=[talking, talking])
     code2, _, err = cli(repo, ex2, "run", "demo", "notes", "--task-id", "S2", catalog=Catalog(specs={"demo": spec}))
     assert code2 == code, err
     assert graded(repo, "S") == graded(repo, "S2")
