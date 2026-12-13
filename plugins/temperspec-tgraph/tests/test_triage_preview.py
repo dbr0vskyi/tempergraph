@@ -11,8 +11,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.package.loader import load_package
+from tempergraph.run.checks import CheckContext, GitFacts, run_check
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
