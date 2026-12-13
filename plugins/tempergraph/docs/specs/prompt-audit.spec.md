@@ -97,6 +97,14 @@ WHEN the definition layer reads the model-facing files THE audit SHALL fire `pro
 - GIVEN a template with 22 prohibitions and no reason WHEN audited THEN `prompt-constraint-heavy` fires on its step
 - GIVEN a sentence in two files WHEN audited THEN `prompt-repeated-text` does not fire
 
+### PRA-B14 Dated prompt patterns
+
+WHEN the definition layer reads the model-facing files THE audit SHALL fire, each `info`/`medium` with cause `prompt_structure`, one finding per file and rule that names the first line, the count and `rule_version` in its evidence: `prompt-pressure-words` on a sentence that holds `MUST`, `NEVER`, `CRITICAL` or `IMPORTANT` in capitals and no reason word of PRA-B12 in it (a label ending in `:` takes the reason from the sentence after it); `prompt-verification-ritual` on an instruction to double-check, re-verify or review one's own work or answer that names no check (a code span, a command, a test, a diff, a schema); `prompt-scripted-reasoning` on "think step by step", "let's think", or a scratchpad, thinking or reasoning tag; `prompt-standing-delegation` on an instruction to always delegate or always use subagents; and `prompt-unenforced-output-cap` on a hard numeric cap on words, characters, tokens, lines, sentences or bullets in a file whose units have no gate `check`. The patterns are a set under a version that is data: the parameter `prompt_pattern_version` (default 1, `default_no_data`) names it, a package pins another with `audit.prompt_pattern_version` in `tempergraph.json` (0 reads no pattern, a number above the newest reads the newest), and the source names no workflow and no model. Text in fenced code, a skill's front matter and a quoted title is not read. As `info`, the findings stay out of the quiet default view of [AUD-B12](workflow-audit.spec.md) and show under `--all`; `audit.ignore` with a reason accepts one ([AUD-B14](workflow-audit.spec.md)); none refuses a start.
+
+- GIVEN a template with "You MUST keep it short." and "Double-check your work before you finish." WHEN audited THEN `prompt-pressure-words` and `prompt-verification-ritual` each fire once
+- GIVEN a template that gives its reason in the sentence and names `grep -c TODO notes.md` as its check WHEN audited THEN no pattern rule fires
+- GIVEN a package that pins `audit.prompt_pattern_version` to 0 WHEN audited THEN no pattern rule fires
+
 ## Acceptance criteria
 
 - PRA-AC1 (PRA-B7, PRA-B8, PRA-B9, PRA-B10): Every prompt-audit rule has a fixture that raises it and a clean fixture that does not
@@ -108,6 +116,7 @@ WHEN the definition layer reads the model-facing files THE audit SHALL fire `pro
 
 - PRA-AC7 (PRA-B11, PRA-B12): `audit prompts` on a fixture package gives a template's rendered size above its characters, a must-read size that adds the rule file it names, the measures of `structure`, and a row for the declared step file used by that step
 - PRA-AC8 (PRA-B13): A fixture template with 22 prohibitions and no reason raises `prompt-constraint-heavy` and the clean fixture raises neither rule; a sentence in three files raises `prompt-repeated-text` and the same sentence in two does not; both thresholds are parameters marked `default_no_data`
+- PRA-AC9 (PRA-B14): A fixture template with a booster and a verification ritual yields two findings and one that gives its reason and names a check yields none; each of the five rules has a fixture that fires and one that does not; the cap rule is quiet where the gate has a check; a pinned version 0 reads nothing; the findings are `info`, so the default view omits them, and an `audit.ignore` entry with a reason silences one
 
 ## Open questions
 
