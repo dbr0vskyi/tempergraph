@@ -30,11 +30,17 @@ EFFORT_WORDS = frozenset(EFFORTS)
 VERDICTS = frozenset(v.value for v in Verdict)
 CLASSES = frozenset({"fault", "infra", "designed"})
 SIDES = frozenset({"engine", "workflow", "executor", "host", *(f"executor:{n}" for n in EXECUTOR_NAMES)})
-LENSES = frozenset({"friction", "outcome", "reliability", "pattern"})
+LENSES = frozenset({"friction", "outcome", "reliability", "pattern", "review", "artifact", "cost"})
 REVIEW_CATEGORIES = frozenset({  # the categories of `review.CATALOG` (a test holds the two together)
     "prompt_misread", "instruction_ignored", "skill_not_used", "subagent_misused", "tool_thrash", "wasted_turns",
     "dead_end_repeated", "context_bloat", "environment_fault", "judge_unread", "judge_trusts_report", "judge_shallow",
-    "request_ambiguous"})
+    "request_ambiguous", "false_completion"})
+ARTIFACT_CATEGORIES = frozenset({  # the categories of `artifact.CATEGORIES` (a test holds the two together)
+    "output_below_standard", "prompt_gap", "standard_ungraded", "criterion_met_goal_unmet"})
+FIGURE_BASES = frozenset({  # the figure names of a cost rule (`lenses.FIGURE_KEYS` and the arm figures; a test holds them)
+    "share", "usd_per_run", "runs", "arm_runs", "verdicts", "pass_rate", "judge_usd", "judge_share", "monthly_usd",
+    "visits", "monthly_saving_usd", "sessions", "cost_per_run_usd"})
+CORROBORATED_BY = frozenset({"repeat", "review_repeat"})  # `finding:<cause code>` is added by `closed`
 REPEAT_CLASSES = frozenset({"avoidable", "undecided", "polish"})
 DECISIONS = frozenset({*get_args(get_type_hints(Decision)["word"]),  # the words of a decision the engine acts on
                        "deadline", "usage_limit",  # the words the runner writes for a pause that no person answered
@@ -136,6 +142,8 @@ def closed(key: str) -> frozenset[str] | None:
 
     if key == "cause_code":
         return frozenset(causes.CAUSES)
+    if key == "corroborated_by":  # ALN-B34: a repeat, a review repeat or a model-free finding of a cause code
+        return CORROBORATED_BY | frozenset(f"finding:{c}" for c in causes.CAUSES)
     if key == "signal":
         return frozenset(causes.SIGNALS)
     if key in ("reason", "exit_reason", "pause"):  # a pause's reason may be the base of the cause it makes
@@ -192,6 +200,6 @@ def detail_words(base: str) -> frozenset[str]:
         "tool_access": frozenset({"unclassified", "command", "outside_workspace", "inside_workspace", "undeclared_tool",
                                   "missing_at_start"}),
         "guard": frozenset({"discarded", *(r.removeprefix("guard:") for r in PAUSE_REASONS if r.startswith("guard:"))}),
-        "review_repeat": REVIEW_CATEGORIES, "executor_error": ERROR_KINDS,
+        "review_repeat": REVIEW_CATEGORIES, "artifact_observation": ARTIFACT_CATEGORIES, "executor_error": ERROR_KINDS,
         "timeout": frozenset({"slow_host"}), "usage_limit": frozenset({"usage_limit"}),
     }.get(base, frozenset())

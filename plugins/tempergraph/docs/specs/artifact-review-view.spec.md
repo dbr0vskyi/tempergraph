@@ -8,7 +8,7 @@ What the artifact reviewer reads: one view of a run's request, outcome statement
 
 - `session-review.spec.md`: the input cap of a review's view and the treatment of untrusted text in it (SRV-B17)
 - `security.spec.md`: scrubbing (SEC-B8)
-- `run-outcome.spec.md`: the outcome statement (OUT-B8)
+- `run-outcome.spec.md`: the outcome statement and the final criteria a criterion serves (OUT-B8)
 - `workflow-package.spec.md`: the files a package declares in `step_files` (PKG-B13); a prompt as a package file or inline text (PKG-B19)
 - `prompt-rendering.spec.md`: the default prompt (PRM-B7)
 - `session-contract.spec.md`: the statuses a judgement gives a criterion (SSN-B8)
@@ -47,6 +47,13 @@ WHEN the view lists a criterion THE engine SHALL show the status that the last j
 
 - GIVEN a gate whose first judgement graded criterion `a` as `UNMET` and whose last graded it as `MET` WHEN the view lists `a` THEN its status is `MET`
 - GIVEN a gate that no judgement of the run reached WHEN the view lists its criteria THEN each shows `not_judged`
+
+### ALN-B33 A criterion shows the final criteria it serves
+
+WHEN the view lists an intermediate criterion that serves final criteria ([OUT-B8](run-outcome.spec.md)) THE engine SHALL show the ids of those final criteria beside its status, and show nothing more for a criterion that serves none.
+
+- GIVEN a gate criterion `a` that serves final criteria `f1` and `f2` WHEN the view lists `a` THEN its line names `f1` and `f2` as served
+- GIVEN a criterion declared on a gate with no `serves` WHEN the view lists it THEN its line is its id, status, gate and statement only
 
 ### ALN-B25 A writer's prompt is in the view
 
@@ -112,3 +119,4 @@ WHEN the view is still over `review.max_input_tokens` after every part that ALN-
 - ALN-AC19 (ALN-B29): A fixture run with a request that fits the cap gives a view with the whole request, its last line included; a fixture whose request alone is over the cap gives a view within it with the request marked where cut, every part ALN-B28 names left out and `request_cut` on the `artifact_review_done` record; a view that fits records none
 - ALN-AC20 (ALN-B30): Fixture runs that delivered by a recorded pull request, by a pushed branch with no pull request and by commits on a branch never pushed each give a diff taken between the run's own base and the end of its branch, the end commit the run recorded for the first, also after its branch gained a commit, and the commit its branch names for the other two, and a run that the engine itself ran, whose finalizer pushed its branch to a local bare remote and returned no pull request, gives that diff from the records and the repository the run left, with no ledger row or run log written by hand
 - ALN-AC21 (ALN-B31): A fixture run in place leaves the base and the end unknown, a fixture run whose branch no ref of the repository names and which recorded no end commit leaves the end unknown, a fixture run whose recorded end commit the repository does not hold leaves the end unknown, a fixture run in a folder that is not a readable repository leaves the base and the end unknown, and a fixture run whose worktree was removed when it finished, its branch kept, leaves the end known
+- ALN-AC23 (ALN-B33): The view of a fixture run of a workflow with an outcome file lists each intermediate criterion with the ids of the final criteria it serves, and a criterion that serves none with no served ids

@@ -77,7 +77,7 @@ def test_repeats_become_a_cause_and_the_digest_holds_no_clear_text(tmp_path: Pat
                              "count": 4, "first_turn": 2, "last_turn": 5}]
     assert d["tools"]["Bash"]["calls"] == 4 and d["tools"]["Bash"]["failures"] == 4
     assert d["declared_unused"] == ["read"]
-    assert {c["cause"] for c in digest.causes([d])} == {"tool_repeat"}
+    assert {c["cause"] for c in digest.causes([d])} == {"tool_repeat", "unverified_end"}  # SRV-B47: it ended failing
     assert CANARY not in json.dumps(d) and "t.py" not in json.dumps(d)  # keyed digests only
 
 

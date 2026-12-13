@@ -374,6 +374,9 @@ def report_text(doc: dict[str, Any]) -> str:
 
         out.append(f"repairs: {_kinds(repairs['period'])}")
         out += [f"  {tid}: {_kinds(f)}" for tid, f in repairs["threads"].items()]
+    from tempergraph.observe import route_share
+
+    out += route_share.text(doc.get("route_share") or [])  # RAS-B1
     out += [f"  {t['class']}: {t['thread_id']} {t['unit']} attempt {t['attempt']}" for t in doc["timeouts"]]
     out += [f"  loop: {lp['thread_id']} {lp['session_key']} {lp['tool']} ×{lp['repeats']}" for lp in doc["loops"]]
     return "\n".join(out) + "\n"
