@@ -9,6 +9,7 @@ the limit (`check_timeout_s` plus WORKER_GRACE_S) ends the worker and its whole 
 from __future__ import annotations
 
 import contextlib
+import copy
 import json
 import secrets
 import shutil
@@ -49,6 +50,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "main_checkout": str(ctx.main_checkout) if ctx.main_checkout else None,
             "artifacts": ctx.artifacts, "values": ctx.values, "facts": ctx.facts, "settings": ctx.settings,
             "criteria": list(ctx.criteria), "allow": list(ctx.allow),
+            "adjustment": None if ctx.adjustment is None else copy.deepcopy(dict(ctx.adjustment)),  # CTN-B14
             "session": None if ctx.session is None else [dict(c) for c in ctx.session],  # CHK-B24, CHK-B25
             "visit_session": None if ctx.visit_session is None else [dict(c) for c in ctx.visit_session],  # VSR-B1
             "out_dir": str(ctx.out_dir) if ctx.out_dir else None,
@@ -88,6 +90,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         visit=int(c.get("visit", 1)), attempt=int(c.get("attempt", 1)), preview=bool(c.get("preview")),
         main_checkout=Path(c["main_checkout"]) if c.get("main_checkout") else None,
         artifacts=c.get("artifacts") or {}, values=c.get("values") or {}, facts=c.get("facts") or {},
+        adjustment=c["adjustment"] if isinstance(c.get("adjustment"), dict) else None,
         settings=c.get("settings") or {}, criteria=tuple(c.get("criteria") or ()), allow=tuple(c.get("allow") or ()),
         out_dir=Path(c["out_dir"]) if c.get("out_dir") else None,
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,

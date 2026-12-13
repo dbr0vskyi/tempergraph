@@ -51,6 +51,7 @@ from tempergraph.render.prompt import AttemptContext, AttemptLimits, Blocker, re
 from tempergraph.run import (
     asking,
     complexity,
+    continuation,
     mapping,
     reserve,
     scriptcache,
@@ -1430,6 +1431,7 @@ class EngineNodes:
             unit=unit, workdir=workdir, request=state.get("request") or {}, attempt=attempt,
             main_checkout=self.ctx.main_checkout, artifacts=state.get("artifacts") or {},
             values=state.get("values") or {}, settings=dict(self.ctx.settings), git=facts, out_dir=out_dir,
+            adjustment=continuation.reading(state),
             deadline_at=time.monotonic() + timeout_s,
             turn_record=self._turn_recorder(unit, {"attempt": attempt, "item": None}), **self._turn_fields())
 
@@ -2113,7 +2115,7 @@ class EngineNodes:
             attempt=int(att.get("attempt", 1)),
             visit=int(att.get("visit", 1)), main_checkout=self.ctx.main_checkout,
             artifacts=state.get("artifacts") or {}, values=state.get("values") or {}, facts=facts,
-            git=gfacts,
+            git=gfacts, adjustment=continuation.reading(state),
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
             summary_patterns=dict(self.ctx.spec.command_summary_patterns),

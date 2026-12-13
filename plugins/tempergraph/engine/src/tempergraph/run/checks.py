@@ -100,6 +100,7 @@ class CheckContext:
     settings: Mapping[str, Any] = field(default_factory=dict)
     criteria: tuple[dict[str, Any], ...] = ()
     allow: tuple[str, ...] = ()
+    adjustment: Mapping[str, Any] | None = None  # CTN-B14: the thread's adjustment, None for a thread that continues none
     # CHK-B24, CHK-B25: the calls the attempt's session made, in order, each `{name, capability, target, ok}`;
     # None where no record is trustworthy (a stand-in that reports tool names only, no call, a dropped tool line, the preview)
     session: tuple[Mapping[str, Any], ...] | None = None
