@@ -240,6 +240,99 @@ def test_rbp_ac5_a_session_that_reported_no_cost_is_not_zero(repo: Path) -> None
     assert entry["completeness"] == "incomplete"
 
 
+def cli_doc(repo: Path, *args: str) -> Any:
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    spec = review_spec()
+    code, doc, err = cli(repo, None, *args, catalog=Catalog(specs={spec.name: spec}))
+    assert code == 0, err
+    return doc
+
+
+def paused_repeat(repo: Path) -> str:
+    step = lambda sid, cost: answer("Looks fine\nARTIFACT verdict: ok", session_id=sid, cost=cost)  # noqa: E731
+    out, _ = drive(repo, [], steps=[DRAFT, step("r1", 0.3), DRAFT, step("r2", 0.3)],
+                   judges=[judge(), costed(rv("UNMET", "MET"), 0.9), judge(), costed(rv("UNMET", "MET"), 0.5)])
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+    return f"{review_spec().name}/T-1"
+
+
+def test_rbp_ac6_why_gives_the_criterion_its_visits_and_their_cost(repo: Path) -> None:
+    # RBP-AC6 (RBP-B6)
+    tid = paused_repeat(repo)
+    pause = cli_doc(repo, "why", tid, "--json")["pause"]
+    (entry,) = pause["block_repeat"]
+    assert entry["criterion"] == "c1" and entry["visits"] == [1, 2]
+    assert entry["cost"] == pytest.approx(2.0)
+    text = cli_doc(repo, "why", tid)
+    (line,) = [ln for ln in text.splitlines() if "c1" in ln and "visits" in ln]
+    assert "1, 2" in line and "2.0" in line
+
+
+def test_rbp_ac6_a_canary_in_a_criterion_id_reaches_neither_document(repo: Path) -> None:
+    # RBP-AC6 (RBP-B6, RBP-B7)
+    canary = "sk-ant-CANARY0123456789abcdef"
+    spec = review_spec(crit(f"c1-{canary}"), crit("c2"))
+    out, _ = drive(repo, [rv("UNMET", "MET"), rv("UNMET", "MET")], spec)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    shown: list[str] = []  # what the pause documents say of the repeat: the pause block and the repeat lines
+    for args in (("why", f"{spec.name}/T-1"), ("why", f"{spec.name}/T-1", "--json"),
+                 ("status", f"{spec.name}/T-1", "--detail", "--json")):
+        code, doc, err = cli(repo, None, *args, catalog=Catalog(specs={spec.name: spec}))
+        assert code == 0, err
+        if isinstance(doc, str):
+            shown += [ln for ln in doc.splitlines() if "block repeat" in ln]
+        else:
+            shown.append(str(doc["pause"]["block_repeat"]))
+            shown += [ln for ln in doc["pause"].get("lines", []) if "block repeat" in ln]
+    assert len(shown) >= 4 and not [s for s in shown if "CANARY" in s], shown
+
+
+def test_rbp_ac6_the_detail_holds_the_cost_of_each_visit_and_a_line(repo: Path) -> None:
+    # RBP-AC6 (RBP-B7)
+    tid = paused_repeat(repo)
+    pause = cli_doc(repo, "status", tid, "--detail", "--json")["pause"]
+    (entry,) = pause["block_repeat"]
+    assert entry["criterion"] == "c1" and [v["visit"] for v in entry["visits"]] == [1, 2]
+    assert [v["cost"] for v in entry["visits"]] == [pytest.approx(1.2), pytest.approx(0.8)]
+    assert entry["cost"] == pytest.approx(2.0)
+    assert [ln for ln in pause["lines"] if ln.startswith("block repeat, c1: visits 1, 2 cost 2.0")]
+
+
+def test_rbp_ac6_a_pause_of_another_reason_has_no_block_repeat_key(repo: Path) -> None:
+    # RBP-AC6 (RBP-B6, RBP-B7)
+    from tempergraph.observe import stop_document as std
+
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "paused", "unit": "review",
+             "pause": {"kind": "approval", "reason": "approval", "decisions": ["proceed", "stop"]}}
+    assert "block_repeat" not in model["pause"] and "block repeat" not in std.to_text(model)
+    from .test_detail_pause_block import block as pause_block
+    from .test_detail_pause_block import interrupt, payload
+    from .test_detail_pause_block import row as status_row
+
+    got = pause_block(interrupt(payload(kind="approval", reason="approval")), status_row({"unit": "review"}))
+    assert got is not None and "block_repeat" not in got
+
+
+def test_rbp_ac6_more_entries_than_the_bound_are_counted() -> None:
+    # RBP-AC6 (STD-B21)
+    from tempergraph.observe import stop_document as std
+
+    entries = [{"criterion": "c" * 150 + str(i), "visits": [1, 2], "cost": 1.0} for i in range(40)]
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "paused", "unit": "draft",
+             "pause": {"kind": "escalation", "reason": "block_repeat", "decisions": ["stop"], "block_repeat": entries}}
+    fitted = std.fit(model)
+    shown = len(fitted["pause"]["block_repeat"])
+    assert 0 < shown < 40 and fitted["left_out"]["block_repeat"] == 40 - shown
+    assert len(std.to_text(fitted)) <= std.BOUND
+
+
 def test_rbp_ac5_a_visit_with_no_session_shows_no_figure(repo: Path) -> None:
     # RBP-AC5 (RBP-B5): the script unit ran no session in either visit
     plan(fail(finding("c1", "first")), fail(finding("c1", "second")))

@@ -91,7 +91,7 @@ def _payload(snap: Snapshot, first: Mapping[str, Any], rec: Mapping[str, Any] | 
         return dict(entry)
     if rec:
         return {"kind": rec.get("pause_kind"), "reason": rec.get("reason"), "decisions": rec.get("decisions"),
-                **{k: rec[k] for k in ("tool_access", "guard") if rec.get(k)}}
+                **{k: rec[k] for k in ("tool_access", "guard", "block_repeat", "cannot_be_met") if rec.get(k)}}
     return {"kind": first.get("kind")}
 
 
@@ -99,6 +99,12 @@ def _finding_line(n: int, b: Mapping[str, Any]) -> str:
     from tempergraph.run.gate import _finding_line as line
 
     return f"{n}. {clip(line(dict(b)), TEXT_CLIP)}"
+
+
+def _visit_number(v: Any) -> Any:
+    """A visit of a `block_repeat` entry as its number (the payload gives `{visit, cost, ...}`, a record may give a number)."""
+    n = v.get("visit") if isinstance(v, Mapping) else v
+    return n if isinstance(n, int) else None
 
 
 def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None
@@ -118,6 +124,15 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
         out["question"] = _text(p.get("question"))
         out["not_opened"] = [{"criterion": _text(e.get("criterion")), "files": [_text(f) for f in e.get("files") or []]}
                              for e in p.get("not_opened") or [] if isinstance(e, Mapping)]
+    if reason == "block_repeat":  # RBP-B6: each repeating criterion, the numbers of its visits and their total cost
+        out["block_repeat"] = [
+            {"criterion": _text(e.get("criterion")), "visits": [_visit_number(v) for v in e.get("visits") or []],
+             "cost": e.get("cost") if isinstance(e.get("cost"), int | float) else None}
+            for e in p.get("block_repeat") or [] if isinstance(e, Mapping)]
+    if reason == "cannot_be_met":  # CNM-B6: the question and each statement with its criterion and fact
+        out["question"] = _text(p.get("question"))
+        out["cannot_be_met"] = [{"criterion": _text(e.get("criterion")), "fact": _text(e.get("fact"))}
+                                for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
     access = []
     for t in p.get("tool_access") or []:
         if isinstance(t, Mapping):
@@ -480,7 +495,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
 # -- the two forms and the size bound (STD-B18, STD-B21, STD-B22) ------------------------------------------------------
 
 BOUND = 4000
-LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions",
+LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions", "block_repeat", "cannot_be_met",
          "budgets", "earlier", "units", "events")  # the order of STD-B21
 COUNTED = LISTS  # every name `left_out` may hold, in that order
 NOT_RECORDED = "not recorded"
@@ -514,6 +529,11 @@ def _item(name: str, item: Any) -> str:
         judged = f"{item['met']} of {item['total']} met" if item.get("met") is not None else "judged not recorded"
         return (f"attempt {_shown(item.get('number'))}: check {_shown(item.get('check'))}, failed {failed}, "
                 f"{judged}, gate {_shown(item.get('gate'))}")
+    if name == "block_repeat":
+        visits = ", ".join(_shown(v) for v in item.get("visits") or [])
+        return f"block repeat, {_shown(item.get('criterion'))}: visits {visits}, cost {_shown(item.get('cost'))}"
+    if name == "cannot_be_met":
+        return f"cannot be met, {_shown(item.get('criterion'))}: {_shown(item.get('fact'))}"
     if name == "tool_access":
         return " ".join(f"{k}={v}" for k, v in item.items())
     if name == "questions":
@@ -576,6 +596,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         if pause.get("guard"):
             out.append("guard: " + " ".join(f"{k}={v}" for k, v in pause["guard"].items() if not isinstance(v, bool))
                        + (f" subagent={str(pause['guard']['subagent']).lower()}" if "subagent" in pause["guard"] else ""))
+        out += [f"  {_item('block_repeat', e)}" for e in _items(model, "block_repeat")]
+        out += [f"  {_item('cannot_be_met', e)}" for e in _items(model, "cannot_be_met")]
         out += listed("questions:", "questions")
     if model.get("unit"):
         attempt = model.get("attempt")

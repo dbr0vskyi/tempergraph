@@ -149,6 +149,87 @@ def test_cnm_ac5_the_payload_gives_each_statement_in_the_order_of_the_criteria(r
     assert "retry" in payload["decisions"] and "stop" in payload["decisions"]
 
 
+def catalog() -> Any:
+    from tempergraph.catalog import Catalog
+
+    from .test_judge_reread import two_blockers
+
+    return Catalog(specs={"demo": two_blockers()})
+
+
+def cli_doc(repo: Path, *args: str) -> Any:
+    from .test_cli import cli
+
+    code, doc, err = cli(repo, None, *args, catalog=catalog())
+    assert code == 0, err
+    return doc
+
+
+def paused_cannot(repo: Path) -> None:
+    answer = said(MET2, n1=f"the file is not in the repository {CANARY}")
+    out, _ = drive(repo, [answer], steps=2)
+    assert out.payload["reason"] == "cannot_be_met"
+
+
+def test_cnm_ac6_why_gives_the_question_and_the_statements_in_both_forms(repo: Path) -> None:
+    # CNM-AC6
+    paused_cannot(repo)
+    pause = cli_doc(repo, "why", "demo/T-1", "--json")["pause"]
+    assert pause["question"] == QUESTION
+    (entry,) = pause["cannot_be_met"]
+    assert entry["criterion"] == "c-file" and entry["fact"].startswith("the file is not in the repository")
+    text = cli_doc(repo, "why", "demo/T-1")
+    assert QUESTION in text and "c-file" in text and "the file is not in the repository" in text
+    assert "CANARY" not in text and "CANARY" not in json.dumps(pause)
+
+
+def test_cnm_ac6_why_of_an_approval_has_neither_key(repo: Path) -> None:
+    # CNM-AC6
+    out, _ = drive(repo, [said(MET2, n1="a fact")], steps=2)
+    assert out.payload["reason"] == "cannot_be_met"
+    from tempergraph.observe import stop_document as std
+
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "paused", "unit": "draft",
+             "pause": {"kind": "approval", "reason": "approval", "decisions": ["proceed", "stop"]}}
+    assert "cannot_be_met" not in model["pause"] and "question" not in model["pause"]
+    assert "cannot be met" not in std.to_text(model) and QUESTION not in std.to_text(model)
+
+
+def test_cnm_ac6_more_entries_than_the_bound_are_counted() -> None:
+    # CNM-AC6 (STD-B21)
+    from tempergraph.observe import stop_document as std
+
+    entries = [{"criterion": f"c{i}", "fact": "f" * 190} for i in range(40)]
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "paused", "unit": "draft",
+             "pause": {"kind": "escalation", "reason": "cannot_be_met", "decisions": ["stop"],
+                       "cannot_be_met": entries}}
+    fitted = std.fit(model)
+    shown = len(fitted["pause"]["cannot_be_met"])
+    assert 0 < shown < 40 and fitted["left_out"]["cannot_be_met"] == 40 - shown
+    assert len(std.to_text(fitted)) <= std.BOUND and f"cannot_be_met {40 - shown}" in std.to_text(fitted)
+
+
+def test_cnm_ac7_the_detail_holds_the_question_the_entries_and_a_line_for_each(repo: Path) -> None:
+    # CNM-AC7
+    paused_cannot(repo)
+    pause = cli_doc(repo, "status", "demo/T-1", "--detail", "--json")["pause"]
+    assert pause["question"] == QUESTION
+    (entry,) = pause["cannot_be_met"]
+    assert entry["criterion"] == "c-file" and "CANARY" not in entry["fact"]
+    assert [ln for ln in pause["lines"] if "c-file" in ln and "the file is not in the repository" in ln]
+    assert "CANARY" not in json.dumps(pause)
+
+
+def test_cnm_ac7_the_pause_block_of_an_approval_holds_no_cannot_be_met() -> None:
+    # CNM-AC7
+    from .test_detail_pause_block import block as pause_block
+    from .test_detail_pause_block import interrupt, payload
+    from .test_detail_pause_block import row as status_row
+
+    got = pause_block(interrupt(payload(kind="approval", reason="approval")), status_row({"unit": "review"}))
+    assert got is not None and "cannot_be_met" not in got
+
+
 def test_cnm_ac5_an_unresolved_gap_pause_holds_neither_key(repo: Path) -> None:
     out, _ = drive(repo, [block([("MET", False, ""), ("UNVERIFIABLE", False, "")])], steps=1)
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "unresolved_gap"

@@ -304,6 +304,15 @@ def test_lrf_ac9_every_word_the_engine_writes_is_in_its_closed_list() -> None:  
     assert report_sets.closed("no_such_key") is None
 
 
+@pytest.mark.parametrize("word", ["block_repeat", "cannot_be_met"])
+def test_lrf_ac9_a_pause_reason_of_the_h2e_pauses_is_written_as_it_is(word: str) -> None:  # LRF-AC9
+    assert word in report_sets.PAUSE_REASONS and word in report_sets.closed("reason")
+    recs = [{"kind": "run_started", "ts": "t"}, _at(kind="pause", pause_kind="escalation", reason=word),
+            {"kind": "run_exit", "exit_code": 3, "reason": "escalation"}]
+    lines, _ = issue_context.log_lines(recs, ["draft"])
+    assert any(f"reason={word}" in ln.split() for ln in lines), lines
+
+
 def test_lrf_ac9_every_cause_detail_the_engine_writes_is_in_its_detail_set() -> None:  # LRF-AC9
     enum_bases = [b for b, t in causes.DETAIL_TYPES.items() if t == "enum"]
     assert set(causes.DETAIL_WORDS) == set(enum_bases)

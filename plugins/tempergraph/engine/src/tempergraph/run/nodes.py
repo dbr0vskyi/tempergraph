@@ -2694,6 +2694,9 @@ class EngineNodes:
                                   if "usage_limit_resets_at" in p else {}),
                                **({"command_killed": p["command_killed"]} if p.get("command_killed") else {}),
                                **({"turn_spent": p["turn_spent"]} if p.get("turn_spent") else {}),
+                               **({"block_repeat": p["block_repeat"]} if p.get("block_repeat") else {}),
+                               **({"cannot_be_met": p["cannot_be_met"], "question": p.get("question")}
+                                  if p.get("cannot_be_met") else {}),
                                **({"questions": len(p["questions"])} if p.get("questions") is not None else {}))
         return w
 
