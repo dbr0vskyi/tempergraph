@@ -13,6 +13,7 @@ import contextlib
 import json
 import os
 import secrets
+import signal
 import sys
 import time
 from collections.abc import Callable
@@ -391,6 +392,58 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
             out.update({k: place[k] for k in ("place", "ahead", "holder", "holder_prefix") if k in place})
             return out
     return None
+
+
+def attach(home: Path, token: str | None, pid: int) -> None:
+    """TRH-B2: name the command's process as the one that stands behind the token, in place of the process that took
+    the turn. A missing file, a missing token or a locked file changes nothing; it never raises."""
+    if not token:
+        return
+    path, lock_file = _paths(home)
+    if not path.exists():
+        return
+    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(lock_file, timeout_s=LOCK_WAIT_S):
+        state = _read(path)
+        if state is None or token not in _tokens(state):
+            return
+        _write(path, {**state, "procs": {**_procs(state), token: _proc_entry(pid)}})
+
+
+def release_ended(home: Path, token: str | None) -> None:
+    """Give a token up only when no process stands behind it (TRH-B2): a worker that returned or was signalled leaves
+    the hold of a command that still lives."""
+    if not token:
+        return
+    state = _read(_paths(home)[0])
+    if state is None or token not in _tokens(state):
+        return
+    entry = _procs(state).get(token)
+    if entry is not None and _proc_live(entry):
+        return
+    release(home, token)
+
+
+def end_commands(home: Path, token: str | None) -> None:
+    """CHK-B15: the engine ended the worker, so its command goes with it: end the process group of the live command
+    named for the token (a command leads its own session, so its id is its group id) and give the token up. A process
+    that is not a group leader is left alone and its token stays. Never raises."""
+    if not token:
+        return
+    state = _read(_paths(home)[0])
+    if state is None or token not in _tokens(state):
+        return
+    entry = _procs(state).get(token)
+    if isinstance(entry, dict) and isinstance(entry.get("pid"), int) and entry["pid"] > 0 and _proc_live(entry):
+        pid = int(entry["pid"])
+        if sys.platform == "win32":
+            return
+        try:
+            if os.getpgid(pid) != pid:
+                return
+            os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    release(home, token)
 
 
 def release(home: Path, token: str | None) -> None:

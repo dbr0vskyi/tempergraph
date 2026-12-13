@@ -14,6 +14,7 @@ import pytest
 
 from tempergraph.durability.lock import RunLock
 from tempergraph.run import command_turn
+from tempergraph.run.commands import ResolvedCommand, run_command
 
 
 @pytest.fixture(autouse=True)
@@ -245,4 +246,87 @@ def test_a_command_ending_under_a_locked_turn_file_frees_the_turn_at_the_next_lo
     finally:
         holder.kill()
         holder.wait(30)
+        a.release()
+
+
+def _sleeper(new_session: bool = True) -> subprocess.Popen[bytes]:
+    return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=new_session)
+
+
+def _gone(pid: int, within_s: float = 10) -> bool:
+    deadline = time.monotonic() + within_s
+    while time.monotonic() < deadline:
+        if not command_turn._proc_live({"pid": pid, "start": None}):
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_run_command_names_its_process_when_it_starts_and_attach_replaces_the_taker(tmp_path: Path) -> None:  # TRH-AC2
+    seen: list[tuple[int, bool, bool]] = []
+
+    def on_start(pid: int) -> None:
+        seen.append((pid, os.getpgid(pid) == pid, command_turn._proc_live({"pid": pid, "start": None})))
+
+    cmd = ResolvedCommand(argv=("sleep", "0.5"), prefix="sleep")
+    run = run_command(cmd, tmp_path, tmp_path / "out" / "1.out", 20, on_start=on_start)
+    assert run.finished and len(seen) == 1 and seen[0][1] and seen[0][2]  # live, leading its own group, before its end
+    plain = run_command(cmd, tmp_path, tmp_path / "out" / "2.out", 20)  # no callback: as before
+    assert plain.finished
+
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    child = _sleeper()
+    other = tmp_path / "locks" / "b.lock"
+    try:
+        _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})  # the taker ended
+        assert not command_turn.held_by_other(home, "wf/b", other)
+        command_turn.attach(home, token, child.pid)  # the command's process stands for the token
+        assert command_turn.held_by_other(home, "wf/b", other)
+        child.kill()
+        child.wait(30)
+        assert not command_turn.held_by_other(home, "wf/b", other)  # free as soon as the command's process ends
+        command_turn.attach(home, "no-such-token", child.pid)  # a missing token changes nothing
+        assert "no-such-token" not in json.loads(_turn_json(home).read_text(encoding="utf-8"))["procs"]
+    finally:
+        child.kill()
+        a.release()
+
+
+def test_release_ended_and_end_commands_give_up_only_what_no_live_command_stands_behind(tmp_path: Path) -> None:  # TRH-AC2
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    child, member = _sleeper(), _sleeper(new_session=False)
+    try:
+        command_turn.attach(home, token, child.pid)
+        command_turn.release_ended(home, token)  # a live command keeps its token
+        assert _turn_json(home).exists()
+        child.kill()
+        child.wait(30)
+        command_turn.release_ended(home, token)  # an ended one frees it, and the file goes with the last token
+        assert not _turn_json(home).exists()
+
+        # a live command that leads its own session is ended with its group and its token goes at once
+        t2 = command_turn.try_acquire(home, "wf/a", a.path, "make test", token="t2")
+        assert t2 is not None
+        leader = _sleeper()
+        command_turn.attach(home, "t2", leader.pid)
+        command_turn.end_commands(home, "t2")
+        assert leader.wait(30) != 0 and not _turn_json(home).exists()
+
+        # a process that is not a group leader is left alone and its token stays
+        assert command_turn.try_acquire(home, "wf/a", a.path, "make test", token="t3") is not None
+        command_turn.attach(home, "t3", member.pid)
+        command_turn.end_commands(home, "t3")
+        assert member.poll() is None and _turn_json(home).exists()
+        member.kill()
+        member.wait(30)
+
+        # a token with no `procs` entry is given up by release_ended
+        _set_procs(home, None)
+        command_turn.release_ended(home, "t3")
+        assert not _turn_json(home).exists()
+    finally:
+        child.kill()
+        member.kill()
         a.release()
