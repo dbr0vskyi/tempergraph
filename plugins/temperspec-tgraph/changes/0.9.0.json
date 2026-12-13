@@ -387,6 +387,25 @@
         "RGF-AC7"
       ],
       "note": "The briefs of the review judge and the code judge and the outcome stance tell a judge to state `cannot_be_met` only for a fact no step can change; the reader's third mark `cannot be met` pauses the review gate with that reason and no trip back, a blocking finding beside it still counts, and the second blocking review and the second regeneration failure pause as a repeated block (reason `block_repeat`) with the criterion and each visit's cost."
+    },
+    {
+      "id": "E0.9.0-18",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a verification command whose interpreter names a module it cannot find is not environmental",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code and outcome checks of the package; no setting or stored document changes"
+      },
+      "line": "A verification command whose interpreter names a module it cannot find no longer counts as environmental; the code step retries.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-empty"
+      ],
+      "note": "A command that fails at the gate with its exit code at the run's base commit, and whose last lines show the interpreter's own `No module named <module>` line with no count of passed or failed tests, ran no test: the check fails with a finding that says it verified nothing and names the module. The code gate and the outcome gate judge it alike, so a `proceed` answer to another command's environmental failure does not pass it."
     }
   ],
   "release": {
