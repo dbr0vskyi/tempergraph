@@ -1096,16 +1096,57 @@ def test_irv_ac12_a_run_sent_back_once_is_sent_back_by_its_second_review_to_neit
     assert _after(stand, "independent_review", 2) == [], "no step starts after the second review"
 
 
-def test_irv_ac13_a_second_blocking_review_pauses_and_shows_the_blocking_findings_left(repo: Path) -> None:
-    stand = Stand(reviews=[[BLOCKS], SECOND])
-    out = _go(repo, stand)
-    assert out.exit_code is ExitCode.PAUSED, out.message
-    # a second block on the review's one criterion is a repeated block, not a spent budget
+def _repeat_shown(out: Any, stand: Stand) -> None:
+    """A second blocking review is a repeated block: the findings left, the criterion and each visit's cost."""
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == "block_repeat", out.payload
     shown = json.dumps(out.payload)
     assert "`src/app.py:2` still wrong" in shown and "`README.md:1` also stale" in shown
     assert shown.index("src/app.py:2") < shown.index("README.md:1")
     assert "a name could be clearer" not in shown
+    (entry,) = out.payload["block_repeat"]
+    assert entry["criterion"] == "ts-rev-blockers"
+    assert [v["visit"] for v in entry["visits"]] == [1, 2]
+    costs = [v["cost"] for v in entry["visits"]]
+    assert all(c is not None and c > 0 for c in costs), entry
+    assert entry["cost"] == pytest.approx(sum(costs))
+    assert _after(stand, "independent_review", 2) == [], "no step starts after the second review"
+
+
+def test_irv_ac13_a_second_blocking_review_pauses_and_shows_the_blocking_findings_left(repo: Path) -> None:
+    # IRV-AC13 (IRV-B13), AC 3
+    stand = Stand(reviews=[[BLOCKS], SECOND])
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    _repeat_shown(out, stand)
+
+
+def test_irv_ac13_a_first_blocking_review_is_sent_back_to_the_code_step_and_the_second_pauses(repo: Path) -> None:
+    # IRV-AC13 (IRV-B13), AC 3
+    stand = Stand(reviews=[[BLOCKS], SECOND])
+    out = _go(repo, stand)
+    assert _after(stand, "independent_review", 1)[:2] == ["code", "independent_review"]
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+    assert stand.units().count("independent_review") == 2 and "plan" not in _after(stand, "independent_review", 1)
+
+
+def test_irv_ac13_the_review_under_stop_exits_3_at_a_second_blocking_review(repo: Path) -> None:
+    # IRV-AC13 (IRV-B13), AC 3: the operator setting `independent_review.on_budget_spent: stop`
+    from tempergraph.executors.registry import Registry
+    from tempergraph.run.runner import RunSettings, start
+
+    spec = _spec()
+    units = dict(spec.units)
+    review_unit = units["independent_review"]
+    units["independent_review"] = dataclasses.replace(
+        review_unit, gate=dataclasses.replace(review_unit.gate, on_budget_spent="stop"))
+    spec = dataclasses.replace(spec, units=units)
+    stand = Stand(reviews=[[BLOCKS], SECOND])
+    registry = Registry()
+    registry.register(stand)
+    out = start(spec, TASK, {"request": "x"}, repo, registry,
+                RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
+    assert out.exit_code is ExitCode.PAUSED and int(out.exit_code) == 3, out.message
+    _repeat_shown(out, stand)
 
 
 FACT = "the task asks for a flag the library does not offer"

@@ -251,6 +251,23 @@ def test_rgf_ac6_a_second_failure_pauses_as_a_repeated_block_and_the_findings_le
     assert "this one is still wrong" in json.dumps(out.payload, default=str)
 
 
+def test_rgf_ac7_a_second_failure_names_the_criterion_and_each_visit_with_a_cost_that_is_not_zero(repo: Path) -> None:
+    # RGF-AC7 (RGF-B7), AC 3: the unit starts no session, so each visit's cost reads as not complete
+    bad = _verify_report(("still-wrong", "code", "this one is still wrong", "fix it"))
+    _declare_flaky(repo, _flaky("gen", "1,2", "tools/bad.json"), reports={"bad.json": bad})
+    stand = irv.Stand()
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+    assert "this one is still wrong" in json.dumps(out.payload, default=str)
+    (entry,) = out.payload["block_repeat"]
+    assert entry["criterion"] == "ts-rgn-passed"
+    assert [v["visit"] for v in entry["visits"]] == [1, 2]
+    assert all(v["completeness"] == "incomplete" and v["cost"] != 0 for v in entry["visits"]), entry
+    assert entry["completeness"] == "incomplete"
+    # the first failure went back to the code step
+    assert stand.units().count("code") == 2
+
+
 def test_rgf_ac6_a_regeneration_that_passes_on_the_second_pass_does_not_pause(repo: Path) -> None:
     # RGF-AC6 (RGF-B7), AC 6
     _declare_flaky(repo, _flaky("gen", "1"))
