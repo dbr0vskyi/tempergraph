@@ -181,8 +181,9 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 # Figures of `outcome.json` before the 27 left: the run's base commit declared 147 criteria, 111 of them blockers;
 # trunk added `ts-dis-answered` (a blocker) since, and the merged pull requests added `ts-set-scope`, `ts-set-later`
 # (blockers), `ts-set-fallback`, `ts-code-lean`, `ts-plan-pins`, `ts-plan-budget`, `ts-plan-arch`, `ts-exp-pins`
-# (blockers) and `ts-code-covered`, so the figures to take 27 from (8 of them blockers) are 157 and 118.
-BASE_CRITERIA, BASE_BLOCKERS = 157, 118
+# (blockers), `ts-code-covered`, `ts-rdc-paths` and `ts-rdc-ruleread` (blockers), so the figures to take 27 from (8 of them
+# blockers) are 159 and 120.
+BASE_CRITERIA, BASE_BLOCKERS = 159, 120
 # The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
 # At the base commit `outcome.json` gave triage 10, discovery 20 and code 20 blockers (over the limit of 8) and every
 # other unit 8 or fewer; templates and file artifacts are under their limits: three findings. The blockers that the
