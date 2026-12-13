@@ -728,8 +728,8 @@ class EngineNodes:
             "previous_report": str(prev.get("text") or "") if retry else "",
             "paths_only": retry and bool(prev.get("cut_off")),
             "notes": [*notes, *(remarks if first or retry else ()), *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
-            "visit_reason": str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "") if first else "",
-            "visit_from": str(((state.get("visits") or {}).get(unit) or {}).get("from") or "") if first else "",
+            "visit_reason": str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
+            "visit_from": str(((state.get("visits") or {}).get(unit) or {}).get("from") or ""),
             "feedback": str(fb.get("text") or "") if fb.get("as") == "feedback" else "",
             "prior_failing": {"findings": [{k: f.get(k) for k in ("criterion", "place", "message")}
                                            for f in prior_check.get("findings") or [] if f.get("status") == "fail"],
