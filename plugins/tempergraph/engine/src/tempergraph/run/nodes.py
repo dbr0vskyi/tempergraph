@@ -59,6 +59,7 @@ from tempergraph.run import (
     unopened,
 )
 from tempergraph.run import audit as auditmod
+from tempergraph.run import blocks as blocksmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
@@ -2637,7 +2638,16 @@ class EngineNodes:
     # -- gate, human, finalizer --------------------------------------------------------------------
 
     def gate(self, unit: str, state: RunState) -> dict[str, Any]:
-        w = gatemod.decide(self.ctx.spec, unit, state, self.ctx.task_id)
+        held: dict[int, tuple[float | None, str]] | None = None
+
+        def visit_cost(visit: int) -> tuple[float | None, str]:
+            """RBP-B5: a visit's cost from the sessions of the run log; a visit with none is not complete, never 0."""
+            nonlocal held
+            if held is None:
+                held = blocksmod.visit_costs(Path(self.ctx.log.path), unit)
+            return held.get(visit, (None, "incomplete"))
+
+        w = gatemod.decide(self.ctx.spec, unit, state, self.ctx.task_id, visit_cost=visit_cost)
         if (state.get("feedback") or {}).get(unit):
             w.setdefault("feedback", {})[unit] = None  # one-time: seen by the attempt and its judge (RRN-B14, RRN-B15)
         r = w["route"][unit]

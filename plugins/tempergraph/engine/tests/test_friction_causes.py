@@ -30,6 +30,8 @@ from .test_usage_limit import refused
 
 SHIP = answer("Shipped", session_id="s-ship")
 BACK = verdict_block("UNMET", defect_in="notes")
+BACK_A = verdict_block("UNMET", "MET", defect_in="notes")  # blocks `c-review` of a chain with a second criterion
+BACK_B = verdict_block("MET", "UNMET", defect_in="notes")  # blocks `c-review-b`
 
 
 def found(repo: Path, task: str = "T-1") -> list[dict[str, Any]]:
@@ -44,8 +46,10 @@ def exit_record(repo: Path, task: str = "T-1") -> dict[str, Any]:
     return [r for r in records(repo, task) if r["kind"] == "run_exit"][-1]
 
 
-def chain(ship: bool = False, loop_budget: int = 1) -> Any:
-    """draft, then review whose gate may send the run back to draft, then optionally a unit that has not run before."""
+def chain(ship: bool = False, loop_budget: int = 1, second: bool = False) -> Any:
+    """draft, then review whose gate may send the run back to draft, then optionally a unit that has not run before.
+    `second` gives the review a second criterion, so that two trips back can block on different criteria: a second
+    block on one criterion pauses with `block_repeat` instead of going back (RBP-B1)."""
     units: dict[str, Any] = {
         "draft": Step(prompt="Write the notes for {request} into notes.md", tools=["read", "write", "shell"],
                       commands=["pytest"], produces={"notes": "file"},
@@ -53,7 +57,7 @@ def chain(ship: bool = False, loop_budget: int = 1) -> Any:
                                 criteria=[crit("c-file")])),
         "review": Step(prompt="Review {notes} for {task_id}", tools=["read"],
                        produces={"verdict": Value(choices=["ok", "redo"])},
-                       gate=Gate(judge=Judge(stance="Verify.", references=["notes"]), criteria=[crit("c-review")],
+                       gate=Gate(judge=Judge(stance="Verify.", references=["notes"]), criteria=[crit("c-review"), *([crit("c-review-b")] if second else [])],
                                  back_targets=["draft"], loop_budget=loop_budget)),
     }
     order = ["draft", "review"]
@@ -185,8 +189,8 @@ def test_frc_ac19_a_gate_record_that_does_not_answer_the_judgement_makes_the_fin
 def test_frc_ac20_a_spent_loop_budget_and_a_spent_retry_budget_are_faults(repo: Path) -> None:
     # FRC-AC20, AC 2
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
-                 judges=[judge(), judge(BACK), judge(), judge(BACK)])
-    assert go(repo, ex, chain(loop_budget=1)).exit_code is ExitCode.PAUSED
+                 judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])  # the second block is on another criterion
+    assert go(repo, ex, chain(loop_budget=1, second=True)).exit_code is ExitCode.PAUSED
     (f,) = of(repo, "loop_budget_spent")
     assert f["unit"] == "review" and f["count"] == 1 and f["class"] == "fault"
     assert f["signals"] == {"defect_elsewhere": 1}
@@ -201,8 +205,9 @@ def test_frc_ac20_a_spent_loop_budget_and_a_spent_retry_budget_are_faults(repo: 
 def test_frc_ac20_a_spent_loop_budget_leaves_no_retries_spent_at_no_unit(repo: Path) -> None:  # FRC-AC20
     """The exit of a run that paused for its spent loop budget names that budget once, at the gate's unit: no second
     finding says the retry budget was spent, at a unit or at none."""
-    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
-    assert go(repo, ex, chain(loop_budget=1)).exit_code is ExitCode.PAUSED
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
+                 judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])
+    assert go(repo, ex, chain(loop_budget=1, second=True)).exit_code is ExitCode.PAUSED
     assert exit_record(repo)["reason"] == "budget"
     assert [f["unit"] for f in of(repo, "loop_budget_spent")] == ["review"]
     assert not of(repo, "retries_spent"), of(repo, "retries_spent")
@@ -216,9 +221,9 @@ def test_frc_ac20_a_spent_loop_budget_leaves_no_retries_spent_at_no_unit(repo: P
 
 def test_frc_ac2_a_stop_after_two_trips_back_counts_them(repo: Path) -> None:  # FRC-AC2, AC 3
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
-                 judges=[judge(), judge(BACK), judge(), judge(BACK)])
+                 judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])
     # the second visits of draft and review are the two attempts counted (CMP-B19); the first visits count none
-    out = go(repo, ex, chain(loop_budget=2), flags={"run.attempt_cap": 2})
+    out = go(repo, ex, chain(loop_budget=2, second=True), flags={"run.attempt_cap": 2})
     assert out.exit_code is ExitCode.STOPPED and out.reason == "attempt_cap", out.message
     (f,) = of(repo, "attempt_cap")
     assert f["cause"] == "attempt_cap" and f["unit"] == "" and f["count"] == 2

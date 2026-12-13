@@ -26,7 +26,7 @@ from tempergraph.store.layout import run_dir, state_root_path
 from .fixtures.workflows import crit, named
 from .test_answered_records import pause_env
 from .test_finalizer_outcomes import CANARY
-from .test_friction_causes import BACK, chain
+from .test_friction_causes import BACK, BACK_A, BACK_B, chain
 from .test_gate_back import A_DONE, PASS, _state_file, fail, finding, fixture, plan, planned_check  # noqa: F401
 from .test_run import DRAFT, NO_SLEEP, REVIEW, judge, registry, verdict_block
 
@@ -187,16 +187,17 @@ def test_a_trip_back_and_the_block_that_began_it_are_avoidable_and_file(repo: Pa
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, dry_run: bool) -> None:
     # FFD-AC18, FFD-AC11, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
-    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
-    out = run(repo, chain(loop_budget=1), ex, "T-1")
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
+                 judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])  # the second block is on the second criterion
+    out = run(repo, chain(loop_budget=1, second=True), ex, "T-1")
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("loop_budget_spent", "trip_back:draft", "judge_blocked:c-review"):
         assert found[cause]["class"] == "fault", cause
         assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
         assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
-    assert found["judge_blocked:c-review"]["count"] == 2
-    assert len(host.issues) == (0 if dry_run else 3)
+    assert found["judge_blocked:c-review"]["count"] == 1  # the count follows the criteria blocked: `c-review` once
+    assert len(host.issues) == (0 if dry_run else 4)  # the block on `c-review-b` is a cause of its own
 
 
 def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault() -> None:  # FRC-AC19, AC 2
