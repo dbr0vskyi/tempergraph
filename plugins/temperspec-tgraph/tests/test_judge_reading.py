@@ -247,6 +247,24 @@ def test_every_judge_text_grades_search_lines_alone_partial(name: str) -> None: 
 # -- the follow-through of the change ----------------------------------------------------------------------
 
 
+CANNOT_BE_MET = ("state `cannot_be_met`, with the fact, only when a fact no output of any step can change keeps a "
+                 "criterion from being met as written, never for a defect a step could fix or for a place you did not open")
+STATEMENT_CHANGES_NO_GRADE = ("a statement changes no grade: a defect you found stays unmet with its place, "
+                              "whether or not you state `cannot_be_met`")
+THREE_TEXTS = ["independent_review", "code", "outcome stance"]
+
+
+@pytest.mark.parametrize("name", THREE_TEXTS)
+def test_the_review_code_and_outcome_texts_tell_when_a_criterion_cannot_be_met(name: str) -> None:  # JRD-AC15, AC 1
+    assert CANNOT_BE_MET in _texts()[name]
+
+
+@pytest.mark.parametrize("name", THREE_TEXTS)
+def test_the_review_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statement(name: str) -> None:
+    # JRD-AC16, AC 1
+    assert STATEMENT_CHANGES_NO_GRADE in _texts()[name]
+
+
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
     # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases
