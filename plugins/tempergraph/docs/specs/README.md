@@ -138,6 +138,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
 - [command-turn-queue.spec.md](command-turn-queue.spec.md) TRQ: the order in which runs that wait for the machine's turn take it, and where a waiting run stands.
 - [long-commands-warning.spec.md](long-commands-warning.spec.md) LCW: the warning `run --check` gives of a `long_commands` declaration that protects nothing.
+- [command-turn-holds.spec.md](command-turn-holds.spec.md) TRH: how long a hold on the machine's turn lasts: as long as a live command stands behind it.
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: a cause's rate on each workflow version: the verb that prints it and the current version's rate in the backlog and the loop report.
 - [check-time-limit.spec.md](check-time-limit.spec.md) CLIM: a gate check's limit.
 - [command-limit-from-recorded-durations.spec.md](command-limit-from-recorded-durations.spec.md) CLRD: the seconds a gate's check gives a command beyond the gate's limit, read from its recorded durations, and the reading before a run of how close a gate's commands are to the limit.
