@@ -70,6 +70,33 @@ def test_pci_ac1_a_rename_counts_by_both_paths(repo: Path, pkg: Path) -> None:
     assert rec["refusal"] == "evals_touched", rec
 
 
+def test_pci_ac1_a_session_moving_a_file_into_evals_is_refused(repo: Path, pkg: Path) -> None:
+    # PCI-AC1: git writes a pure rename with no `---`/`+++` lines, so the path is read from its `rename` lines
+    root, spec = state_root_path(repo), load(pkg)
+
+    def step(req: Any) -> Any:
+        src, dst = req.workdir / "prompts/draft.md", req.workdir / "evals/draft.md"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(src.read_text())
+        src.unlink()
+        return answer(f"Changed it.\nRULE: {RULE}")
+
+    rec = prp.propose(root, spec, CLUSTER, standin("claude", steps=[step]))
+    assert "rename to evals/draft.md" in rec["patch"] and "--- " not in rec["patch"], rec["patch"]
+    assert rec["state"] == "refused" and rec["refusal"] == "evals_touched", rec
+
+
+@pytest.mark.parametrize("header", [
+    f"diff --git a/{CASES} b/notes/cases.json\nsimilarity index 100%\nrename from {CASES}\nrename to notes/cases.json\n",
+    f"diff --git a/{CASES} b/{CASES}\nold mode 100644\nnew mode 100755\n",
+    f"diff --git a/{CASES} b/{CASES}\nindex 1111111..2222222 100644\nBinary files a/{CASES} and b/{CASES} differ\n",
+])
+def test_pci_ac1_a_patch_without_file_headers_is_read_by_its_git_lines(repo: Path, pkg: Path, header: str) -> None:
+    root, spec = state_root_path(repo), load(pkg)
+    rec = prp.record(root, spec, CLUSTER, header, author="proposer", rule=RULE)
+    assert rec["refusal"] == "evals_touched", rec
+
+
 def test_pci_ac1_a_deeper_folder_named_evals_is_not_refused(repo: Path, pkg: Path) -> None:
     root, spec = state_root_path(repo), load(pkg)
     rec = prp.record(root, spec, CLUSTER, patch(pkg, {"prompts/evals/extra.md": "x\n"}), author="proposer", rule=RULE)

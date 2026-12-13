@@ -492,13 +492,22 @@ def literal_hits(added: Sequence[Added], shingles: set[str]) -> list[dict[str, A
 # -- patches -------------------------------------------------------------------------------------------------
 
 def patch_paths(patch: str) -> list[str]:
+    """Every path a patch names: its `---`/`+++` headers and, for the changes git writes without them (a pure
+    rename or copy, a change of mode only, a binary file), its `rename`/`copy` lines and its `diff --git` line."""
     paths = []
     for ln in patch.splitlines():
         if ln.startswith(("--- ", "+++ ")):
-            p = ln[4:].split("\t", 1)[0].strip()
+            p = ln[4:].split("\t", 1)[0].strip().strip('"')
             if p == "/dev/null":
                 continue
             paths.append(p[2:] if p.startswith(("a/", "b/")) else p)
+        elif ln.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
+            paths.append(ln.split(" ", 2)[2].strip().strip('"'))
+        elif ln.startswith("diff --git "):
+            rest = ln[len("diff --git "):].strip().strip('"')
+            half = len(rest) // 2
+            if len(rest) % 2 == 1 and rest[:half].startswith("a/") and rest[half + 1:] == "b/" + rest[2:half]:
+                paths.append(rest[2:half])  # the same path on both sides; a rename names each side on its own line
     return paths
 
 
@@ -790,13 +799,13 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
     held_evals = wt.parent / f"improve--{pid}.evals"  # PCI-B2: the cases are withheld, beside the worktree
     withheld = (work_pkg / "evals").is_dir()
-    if withheld:
-        shutil.move(str(work_pkg / "evals"), str(held_evals))
     try:
+        if withheld:
+            shutil.move(str(work_pkg / "evals"), str(held_evals))
         res = executor.run_step(req, EventSink())
     finally:
-        if withheld:  # PCI-B3: back before the diff, the judge and the commit, in failure too; never over a file written
-            for src in sorted(held_evals.rglob("*")):
+        if withheld:  # PCI-B3: back before the diff, the judge and the commit, in failure too (a failed move too)
+            for src in sorted(held_evals.rglob("*")):  # never over a file the session wrote
                 if src.is_file():
                     dst = work_pkg / "evals" / src.relative_to(held_evals)
                     if not dst.exists():
