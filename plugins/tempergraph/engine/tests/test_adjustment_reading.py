@@ -316,7 +316,7 @@ def writing_check(ctx: Any) -> CheckResult:
 def writing_spec() -> WorkflowSpec:
     spec = reading_spec()
     units = dict(spec.units)
-    for name, crit in (("draft", "c-file"), ("review", "c-review")):
+    for name in ("draft", "review"):
         u = units[name]
         units[name] = dataclasses.replace(u, gate=dataclasses.replace(u.gate, check=callable_ref(writing_check)))
     return dataclasses.replace(spec, units=units)
