@@ -35,6 +35,12 @@ Read the JSON the run printed (`payload`). Show, in this order:
      could not act on it; no retry was spent; show each blocker;
    - an unread-place pause (reason `unread_place`): the judge did not open the places its grades rest on; no retry
      was spent; show the question and each blocker with the files not opened;
+   - a repeated-block pause (reason `block_repeat`): the gate would send the run back for a criterion an earlier
+     visit also ended blocked on; no loop count was charged; show each entry of `payload.block_repeat` with its
+     visits and cost;
+   - a cannot-be-met pause (reason `cannot_be_met`): the judge says a criterion cannot be met as written; no retry
+     was spent; show `payload.question` and each entry of `payload.cannot_be_met` (criterion and fact), and say
+     that the run changed no criterion;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
 3. **Where the output is**: the workspace path and the artifact keys.
