@@ -270,6 +270,8 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
     outputs = [k for u in spec.units.values() for k in ((u.step.produces if u.step else {}) or
                                                         (u.script.produces if u.script else {}))]  # what units produce
     outputs += [k for u in spec.units.values() if u.subworkflow is not None for k in u.subworkflow.produces]
+    arms = [a for u in spec.units.values() for a in (*u.route_targets, *((*u.switch.arms, *u.switch.arms.values())
+                                                                         if u.switch is not None else ()))]  # RAS-B4
     texts: dict[str, str] = {}  # LRF-B17: a criterion's id to its non-empty declared text (CON-B7)
     for s in [spec, *(k.spec for k in kids)]:
         for d in unit_decls(s).values():
@@ -281,6 +283,7 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
             "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
             "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs)),
+            "arms": list(dict.fromkeys(arms)),
             "settings": settings, "setting_defaults": defaults, "setting_choices": choices,  # LRC-B1: keys are ids
             "setting_digests": digests,
             "prefixes": list(dict.fromkeys(str(p) for p in prefixes if str(p)))}  # LRC-B5: never ids (LRF-B22)

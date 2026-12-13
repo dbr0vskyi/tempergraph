@@ -51,7 +51,7 @@ def _strings(v: Any) -> Iterable[str]:
 
 
 DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs",
-                    "settings")  # the ticket keys of ids (a setting key is one; a command prefix is never)
+                    "settings", "arms")  # the ticket keys of ids (a setting key is one; a command prefix is never)
 
 
 def declared_texts(declared: Any) -> dict[str, str]:
