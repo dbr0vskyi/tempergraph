@@ -1,54 +1,56 @@
-The temperspec review, code and outcome gates grade the adjusted task of a continued thread, list a left-out criterion as not met, and the early steps of the new thread start from the earlier thread's hand-off and plan (issue: #402; package slice `h2p` of `h2a2`; related #322, #359)
+The temperspec judges and steps of a continued thread are told which criteria were left out or changed and why, a left-out criterion is listed as not done and never graded as met or as this thread's failure, and a reader's "cannot be met" is not lost when the judge does not repeat it (issue: #402; slice `h2p` of `h2a2`)
 
-Not ready: after `h2c` lands. `h2e` has landed (trunk `4b8ab2c96`); the part of the package that needs only `h2e` (the judges' use of the statement that a criterion cannot be met, the reader's statement, the repeat pause as the package shows it) was split out as the ready request `h2p1` and is not in this one. The criteria below are in draft: the run that takes this request measures them again against the continuation, the adjustment record and the left-out list as `h2c` leaves them. PACKAGE, `plugins/temperspec-tgraph`: its review, code and outcome gates, its triage, discovery and plan, and its hand-off and pull request text. The engine names no workflow, unit or criterion of a package; nothing of the engine is built here.
+Ready (2026-12-14), standard, and launched only after `h2p0` has landed. PACKAGE (temperspec), `plugins/temperspec-tgraph`: its triage, discovery and plan steps, its review, code and outcome judges, its review check, its hand-off and its pull request text. Nothing of the engine is built here: the engine need (a workflow reads its thread's adjustment) is the request `h2p0`, whose spec names what this request uses. The package names no spec, record or folder of a particular repository.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint, and say whether its stated reason applies.
 
-## The owner's decisions (D42 and D43, 2026-12-05)
+## The owner's decisions (D42, D43, 2026-12-05)
 
-Owner's words: "Correct, we can change it by person or agent, but it should be out of scope of run itself, further run can only highlight that something is unreachable with reason. Human or orchestration outside should verify if it's true and adjust task".
-
-D43 (owner: "Go with recommended"): after the task is adjusted outside the run, a NEW run starts from the adjusted request and the OLD run's branch; the old run ends with its task as written. "Left out of this run, listed as not met" is one form of adjusting, never shown or counted as met, counted per run. Known weaknesses: the cost of the new thread's early steps is not measured; the old thread's documents on the branch are not the new thread's own.
+A run only flags an unreachable criterion; a person or orchestrator outside it verifies and adjusts the task. A NEW run starts from the adjusted request and the old run's branch. "Left out of this run, listed as not met" is one form of adjusting, never shown or counted as met.
 
 ## Lasting rulings stand as built
 
-`resume --ruling` (record `feedback-can-be-a-lasting-ruling`; RRN-B14, RRN-B15) stays exactly as built: this request neither changes it nor lets it stand in for an adjustment. Whether it may is the open owner question Q60, not settled, asked or built here.
+`resume --ruling` (`feedback-can-be-a-lasting-ruling`; RRN-B14, RRN-B15) stays exactly as built: this request neither changes it nor lets it stand in for an adjustment. Whether it may is the open owner question Q60, not settled, asked or built here.
 
 Known to bear on it, read before the plan:
 
-- `h2c` as landed (the continuation, the adjustment record, the left-out list in the outcome record, the count per run) and `h2p1` as landed (the briefs' rule on the statement). This request uses their fields and words as they are.
-- `independent-review.spec.md` IRV-B12 to IRV-B14, IRV-B24; `outcome-gate.spec.md` OGT-B13; `architectural-behaviours.spec.md` ABH-B5 (a criterion stands as the task states it until the owner decides); `pull-request-description.spec.md`; `gate-criteria.spec.md`; `judge-reading.spec.md`; `package-neutrality.spec.md`, `side-by-side-runs.spec.md` (what a run may read); engine record `overrides-never-change-what-verifies-the-work` (accepted): nothing here changes what a gate declares.
+- Engine, as landed: `thread-continuation.spec.md` (CTN-B1 to CTN-B13), `run-outcome.spec.md` OUT-B37 to OUT-B39 (`left_out[]`, verdict `met_with_open`, `contracts.counts_as_met`), `criteria-stay-as-stated.spec.md` CRS-B5, `criterion-cannot-be-met.spec.md` (CNM-B3, CNM-B5), and `h2p0` once landed.
+- Package: `independent-review.spec.md` IRV-B12 to IRV-B14, IRV-B24, IRV-B28; `outcome-gate.spec.md` OGT-B13; `architectural-behaviours.spec.md` ABH-B5; `pull-request-description.spec.md`; `gate-criteria.spec.md`; `judge-reading.spec.md`; `package-neutrality.spec.md`; `side-by-side-runs.spec.md`. Record `overrides-never-change-what-verifies-the-work`: nothing here changes what a gate declares.
+- CRS-B5 (an adjustment changes no gate's criteria) is the constraint at stake; its reason is that an adjustment must not lower a gate's bar. Here the criteria, blockers and every other grade stay; only the judge's reading of the collective "each criterion of the task is achieved" is told that a left-out criterion is outside it, and the verdict `met_with_open` still shows the task was not met. If that conflicts with CRS-B5, stop and ask the owner.
 
 ## Measured
 
-Not measured on the engine after `h2c`; to be measured at launch. On trunk `4b8ab2c96`:
+Base: trunk `8721badb6`. Paths under `plugins/temperspec-tgraph`.
 
-- The review, code and outcome gates hold collective criteria ("each acceptance criterion of the task is achieved"). No gate of the package knows of an adjusted or left-out criterion; nothing in the package names the thread a task continues.
-- The reader's and the judge's briefs say that a criterion not met is a blocking finding (IRV-B24, near line 193). Findings on criteria the owner had left out sent `l5` (criteria 3 and 4) and `l4` (criterion 3) back or to a pause; each was answered by hand with a ruling, and the ruling held at `l5`.
-- Threads continued by hand under a new task id: `j2` to `j2b`, `l1` to `l1b` to `l1b2`, `q7` to `q7b`, `g2` to `g2b`, `j1a` to `j1a2`, `q5` to `q5a`. At `j2b` the earlier thread's plan, hand-off and triage documents were removed at landing by hand. The cost of the new thread's early steps when the work is mostly done is not measured.
-- The tests of the stopped run `h2a` called check functions on a hand-built context and drove no run; this is why its defects F3 (the review's judge was not told) and F4 (the outcome verdict stayed `met`) were not seen.
+- No step, judge, check or finalizer of the package reads an adjustment: the only `left_out` in `workflow/temperspec/checks.py` (near line 2922) is the reuse key's. The engine exposes none to a package today: `CheckContext`, `FinalizerContext` and the template keys (VAL-B8) hold no `continues`; hence `h2p0`, whose spec gives the names.
+- The collective criteria: `outcome.json` near line 177 ("Each acceptance criterion of the task is achieved by the run's commits", check method "take the numbered acceptance criteria from the triage note"); `judges/code.md`, `judges/independent_review.md` and the `stance` of `outcome.json` (near line 31) carry the briefs. The numbered criteria are the triage note's; an adjustment's label is the caller's own name and the engine reads no request text.
+- The reader's statement: `review.py` `MARKS` (line 31); `review_check` (`checks.py`, near lines 3463 and 3494) only adds it to the evidence and raises no finding, so the pause (IRV-B28) comes only if the review judge repeats it. The tests' `Stand` harness copies the statement into the scripted judge's row: no fixture has a silent judge.
+- The earlier thread's documents: every document is located by the exact name of the thread's own task id: `_preview_note`, `_preview_handoff` (`checks.py`, near lines 875 and 1093), `verification.notes` (near line 34), `summary.py` near line 144. A `docs/tasks/<earlier id>.*.md` on the branch is not found as the new thread's own, and no prompt or check lists a folder; the early steps start from the adjusted request and the branch's code and specs.
+- The pull request text (`summary.py` `build`, near line 175) lists the triage note's criteria as written and holds no section for criteria not done.
 
-## Acceptance criteria (draft)
+## Acceptance criteria
 
-1. The review's judge, the code gate's judge and the outcome gate's judge are told, from the engine's adjustment record, which criteria of the task were adjusted or left out and why. A blocking finding that says only that a left-out criterion is not met sends the run nowhere; a real defect whose text names that criterion still blocks. Proven by a run through each gate with a scripted judge, both cases.
-2. The run that leaves a criterion out does not end `met`: the engine's verdict shows it, not prose alone. The hand-off, the pull request text and the outcome record list each left-out criterion with its reason as not met, never as met, and the package's report states how many were left out.
-3. Triage, discovery and plan of a continued thread take the earlier thread's hand-off and plan as named inputs marked as the earlier thread's, and write documents of the new thread's own; a document of the earlier thread found on the branch with no such mark is never read as the new thread's. A fixture shows each. Nothing says how the steps use them or what that costs.
-4. Everything else is as on the base, proven by the existing tests unchanged: a run with no adjustment gives the same gates, briefs, documents and verdict.
+1. The review, code and outcome judges, and the triage, discovery and plan steps, are told for this thread which criteria the caller left out or changed and why. The judges' briefs say that a criterion left out is not graded as met and not as a failure of this thread: a blocking finding that says only that a left-out criterion is unmet sends the run nowhere, and a real defect whose text names that criterion still blocks. The package states how a label names a criterion (for example its number); a label naming none is listed all the same. Proven through each gate by a fixture run started with `--continues` and `--left-out` and a scripted judge, both cases; with no adjustment the prompts and briefs are the base's byte for byte.
+2. The run's hand-off and its pull request text list each left-out criterion with its reason under their own heading as not done, never among the achieved criteria, and each changed criterion with its reason; the report of the package states the number left out. A fixture run shows the engine's verdict `met_with_open` and the listing in the same run; a run with no adjustment has no such heading.
+3. Documents of the earlier thread on the branch (`docs/tasks/<earlier id>.*.md`, its plan) are never read as the new thread's own: a fixture with those files present on the branch and the new thread's own missing shows each check of the package refuse the missing own document and read none of the earlier. This one is a pin: it is expected to pass on the base too, and the report says so; it must fail if a check ever falls back to another id's file.
+4. A reader's finding marked `cannot be met`, with no other blocking finding, reaches the pause `cannot_be_met` also when the review judge's answer does not repeat it: a fixture whose scripted judge grades MET and states nothing ends paused with the fact shown, and not in the outcome gate. If this cannot be done in the package, stop and say what the engine would need.
 
-Existing tests change by one rule: only a test that pins the text or verdict a criterion replaces; each is listed in the report with its reason. Each new test carries the id it proves and drives a run through `run` and `resume` with a scripted judge: never a check function on a hand-built context, never a gate record written by hand. The package specs state the behaviour within their byte budgets; generated files (stamps, `authoring.json`, the diagram, the outcome revision) are renewed by the regeneration step or at merge; version numbers and note ids are assigned at merge, with one note with a human `line` of at most 25 words and a `group` already in use in `plugins/temperspec-tgraph/changes/0.9.0.json`.
+Everything else is as on the base, proven by the existing tests unchanged.
 
-Verify: `cd plugins/temperspec-tgraph && python -m pytest tests/test_independent_review.py tests/test_outcome_gate.py tests/test_outcome_pause_run.py tests/test_package_neutrality.py` with each test file the run creates, and `cd plugins/temperspec-tgraph && ruff check .`.
+Existing tests change by one rule: only a test that pins the text or verdict a criterion replaces; each is listed in the report with its reason. Each new test carries the id it proves and drives a run through `run` and `resume` with a scripted judge: never a check function on a hand-built context. Each new test but the pin of criterion 3 must FAIL on the base commit; the report says how.
+
+The specs state the behaviour within their 30,720-byte budgets (`wc -c`): `independent-review.spec.md` is near it, so new behaviour goes to a spec of its own. Generated files as the generators write them; version numbers and note ids are assigned at merge. One change note with a human `line` of at most 25 words and a `group` already in use (`Plans`) goes in `plugins/temperspec-tgraph/changes/0.9.0.json`. The report names the stale judge scores. No criterion depends on a step running the verification verb, a generator script, a command outside `tempergraph.commands.json` or the full suite.
+
+Verify: `cd plugins/temperspec-tgraph && python -m pytest tests/test_independent_review.py tests/test_outcome_gate.py tests/test_outcome_pause_run.py tests/test_package_neutrality.py tests/test_conversation.py` (add each test file the run creates) and `cd plugins/temperspec-tgraph && ruff check .`.
 
 ## Proposed design (not binding)
 
-- One rule in the judges' briefs: what an adjusted or left-out criterion of the task means for a gate's collective criterion; the checks write the evidence line; the verdict is capped by the engine, not by a judge's prose.
-- The earlier thread's hand-off and plan given as inputs the engine marks by thread id.
-- The pull request text and the stats read the left-out list as a field.
+- One short rule in the three briefs, one line in the early steps' prompts, filled from the engine's reading of the adjustment; the verdict word stays the engine's. Criterion 4 by a model-free route.
 
 ## Out of scope
 
-The engine (`h2e`, `h2c`); the judges' use of the statement and the repeat pause (`h2p1`); the review exercising the public entry points (`h2b`); routing an outcome failure to the step that can change the fact (#197); what a ruling does (Q60).
+The engine (`h2e`, `h2c`, `h2p0`); the judges' use of the statement and the repeat pause (`h2p1`); the early steps taking the earlier thread's documents as inputs, and their cost; `h2b`; routing an outcome failure to the step that can change the fact (#197); what a ruling does (Q60).
 
-Likely files: `workflow/temperspec/checks.py`, `review.py`, `routing.py`, `summary.py`, `judges/independent_review.md`, `judges/code.md`, `outcome.json`, `independent-review.spec.md`, `outcome-gate.spec.md`, `pull-request-description.spec.md`, `triage.spec.md`; tests; one note.
+Likely files: `workflow/temperspec/checks.py`, `review.py`, `routing.py`, `summary.py`, `judges/independent_review.md`, `judges/code.md`, `outcome.json`, `prompts/triage.md`, `discovery.md`, `plan.md`, a new spec, `pull-request-description.spec.md`, tests; one note.
 
-Must not run beside a request that edits the package's `checks.py`, `outcome.json`, the review's files or briefs, or the review judge's eval cases (`q5b`, `q6a`, `r3p`, `v1`, `e2a` when live), and not beside `h2p1`.
+Must not run beside a request that edits the package's `checks.py`, `outcome.json`, the review's files or briefs or the review judge's eval cases (`q5b`, `q6a`, `r3p`, `v1`, `e2a` when live), nor `h2p0`.
