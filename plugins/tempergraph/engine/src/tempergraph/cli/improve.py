@@ -176,7 +176,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pr.add_argument("--rule", help="the general rule the change states (needed with --patch)")
     pr.add_argument("--executor", help="the executor of the proposer session")
     pr.add_argument("--json", action="store_true", help="print the proposal as JSON")
-    tr = isub.add_parser("trial",
+    _caller(pr)
+    tr =isub.add_parser("trial",
                          help="run a proposal against the current version on the same cases, in pairs")
     tr.add_argument("proposal", help="the proposal id")
     tr.add_argument("--target", help="first_pass_yield(unit), run_cost, outcome_met, ...")
@@ -721,8 +722,10 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
                     raise _usage("improve propose --patch needs --rule <the general rule the change states>")
                 from pathlib import Path
 
+                kind = env.caller(a).get("kind")  # PCI-B8: read once, before the patch file is read or anything written
                 text = Path(a.patch).read_text(encoding="utf-8")
-                rec = prp.record(root, spec, cl, text, author="person", rule=a.rule)
+                rec = prp.record(root, spec, cl, text, author="person" if kind == "person" else "proposer",
+                                 rule=a.rule)
             else:
                 name = a.executor or spec.default_executor
                 rec = prp.propose(root, spec, cl, env.registry.get(name))
