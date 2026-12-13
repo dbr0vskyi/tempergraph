@@ -575,7 +575,7 @@ def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> N
     assert sorted(unit.step.tools) == ["list", "read", "search"]  # no web, no write, no command
     assert set(unit.step.produces) == {"component_finding"}
     assert unit.step.produces["component_finding"].max_chars == 2400  # PRL-AC9
-    assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
+    assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is not None  # ts-rdc-paths, ts-rdc-ruleread
     assert SPEC.order[:6] == ("prepare", "setup_route", "list_components", "read_component", "setup", "triage")
     assert set(SPEC.units["setup_route"].route_targets) == {"list_components", "triage"}
     setup = SPEC.units["setup"].step
