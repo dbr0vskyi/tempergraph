@@ -109,3 +109,12 @@ def docs_digest(inventory: PackageInventory) -> str:
 
 def workflow_version(version: str, digest: str) -> str:
     return f"{version}+{digest[:12]}"
+
+
+def same_version(recorded: object, wanted: object) -> bool:
+    """Whether two workflow version ids name the same version (VER-B14): equal, or one is the plain version and the
+    other the same version with its digest, so rows written before the id carried the digest still match."""
+    if recorded is None or wanted is None:
+        return recorded is wanted
+    a, b = str(recorded), str(wanted)
+    return a == b or ("+" not in a or "+" not in b) and a.split("+")[0] == b.split("+")[0]

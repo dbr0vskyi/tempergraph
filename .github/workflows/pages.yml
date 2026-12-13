@@ -1,5 +1,5 @@
 # The project site (site/, built by site/build.py) on GitHub Pages (#284).
-# Pull requests build and check it (every local link and anchor, no third-party requests); pushes to main deploy it.
+# Pull requests build and check it (every local link and anchor, no third-party requests but the analytics beacon); pushes to main deploy it.
 # The blog's release posts come from the engine's change notes, the docs from the user guides and the CLI's own
 # help, so a change to any of them rebuilds the site too.
 # Source in the repository settings: Pages, "Build and deployment", Source "GitHub Actions".

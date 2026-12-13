@@ -1,0 +1,18 @@
+{
+  "summary": "A run now records its workflow version with the content digest, so per-version statistics and improvement windows tell revisions of a package apart. Nothing needs doing on upgrade.",
+  "highlights": [
+    "Runs record `workflow_version` as `<version>+<digest>`, as the version spec says."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Runs",
+      "lines": [
+        {
+          "text": "Record the workflow version id with its content digest in the run start record and the ledger rows",
+          "id": "E0.11.3-1"
+        }
+      ]
+    }
+  ]
+}

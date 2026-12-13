@@ -25,27 +25,30 @@ Build AI workflows you can trust: state the good outcome first, check every step
 
 You need macOS or Linux, Python 3.11+, git and a signed-in [Claude Code](https://docs.claude.com/en/docs/claude-code).
 
-**1. Install.** Add this repository as a plugin marketplace, install the plugin, then let Claude install the engine:
+**1. Install.** Add this repository as a plugin marketplace, install the plugin and the workflow plugins you want, then install the engine, which also registers those workflows:
 
 ```sh
 claude plugin marketplace add dbr0vskyi/tempergraph
 claude plugin install tempergraph@tempergraph
+claude plugin install temperspec-tgraph@tempergraph      # or release-notes-tgraph, doc-refresh-tgraph
+
+LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
+"$LAUNCHER" install --add-to-path
 ```
 
-The engine alone, without the plugin, is on PyPI: `python -m pip install tempergraph`, then `tempergraph --help`.
-
-To work from a clone instead (the CLI example in step 2 registers an example from it), run `git clone https://github.com/dbr0vskyi/tempergraph.git` and add the marketplace with `claude plugin marketplace add ./tempergraph`.
+In a new terminal, `tempergraph list` shows the registered workflows and `tempergraph executors --probe` says whether `claude` is signed in. `claude plugin install` alone does not register a workflow: install the workflow plugins first, or run the installer again after adding one. Once the plugin is installed and Claude Code restarted, you can say it in plain words instead:
 
 > Install tempergraph, and prepare this repository for it.
 
-**2. Run a workflow.** Install an example (`release-notes-tgraph` or `doc-refresh-tgraph`) from the same marketplace, or register its folder, then ask:
+[Getting started](plugins/tempergraph/docs/guides/getting-started.guide.md) explains each step and has one prompt that does all of them. The engine alone is on PyPI (`python -m pip install tempergraph`, in a virtual environment); register a workflow from a clone with `tempergraph workflows register <folder>`. To work from a clone instead, run `git clone https://github.com/dbr0vskyi/tempergraph.git` and add the marketplace with `claude plugin marketplace add ./tempergraph`.
+
+**2. Run a workflow.** Ask in plain words:
 
 > Run the release-notes workflow for v1.2.
 
-Claude checks the run first (no spend), starts it, reports how it ended, and hands every pause back to you. The CLI equivalent:
+Claude checks the run first (no spend), starts it, reports how it ended, and hands every pause back to you. The CLI equivalent, which also works for `temperspec` (see [its page](https://tempergraph.dev/temperspec/#start)):
 
 ```sh
-tempergraph workflows register ./tempergraph/plugins/release-notes-tgraph
 tempergraph run release-notes --check v1.2
 tempergraph run release-notes v1.2
 ```
