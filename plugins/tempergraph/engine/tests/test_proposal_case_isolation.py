@@ -219,6 +219,78 @@ def test_pci_ac3_no_case_is_marked_tune_by_a_drafted_refused_or_failed_session(r
     assert not list(seen["work"].parents[len(pkg.relative_to(pkg.parent.parent).parts)].glob("*.evals"))
 
 
+GATE = "draft"
+CRIT = "rn-faithful"
+
+
+def reviewed(pkg: Path, case_id: str, expected: str) -> str:
+    """A reviewed case of the `draft` gate with one label, as the text of its `case.json`."""
+    return json.dumps({"schema_version": 1, "case_id": case_id, "gate": GATE, "state": "reviewed",
+                       "labels": [{"criterion_id": CRIT, "expected": expected}]}, indent=2) + "\n"
+
+
+def case_path(case_id: str) -> str:
+    return f"evals/calibration/{GATE}/{case_id}/case.json"
+
+
+def write_cases(pkg: Path, **labels: str) -> None:
+    for cid, expected in labels.items():
+        (pkg / case_path(cid)).parent.mkdir(parents=True, exist_ok=True)
+        (pkg / case_path(cid)).write_text(reviewed(pkg, cid, expected))
+
+
+def judge_says_met(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The judge calls are replaced by one that finds every criterion MET in every case the arm holds."""
+    from tempergraph.improve import calibration as cal
+
+    def score(spec: Any, gate: str, ex: Any, **_kw: Any) -> dict[str, Any]:
+        rows = [{"case": u.case.case_id, "statuses": {c: "MET" for c in u.labels}} for u in cal.usable(spec, gate)[0]]
+        return {"results": rows, "usage": {"cost_usd": 0.0}}
+
+    monkeypatch.setattr(cal, "score", score)
+
+
+def grader_trial(repo: Path, pkg: Path, edits: dict[str, str | None]) -> tuple[dict[str, Any], dict[str, Any]]:
+    root, spec = state_root_path(repo), load(pkg)
+    rec = prp.record(root, spec, CLUSTER, patch(pkg, edits), author="person", rule=RULE)
+    assert rec["state"] == "drafted", rec
+    return rec, trl.trial_grader(root, spec, rec["proposal_id"], None, gate=GATE)
+
+
+def test_pci_ac4_arm_b_is_scored_on_the_labels_and_cases_before_the_patch(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PCI-AC4 (PCI-B4)
+    write_cases(pkg, keep="MET", gone="MET")
+    judge_says_met(monkeypatch)
+    before = evals_bytes(pkg)
+    edits = {"judges/draft.md": "# Stance\n\nVerify harder.\n\n# Brief\n\nRead notes.md.\n",
+             case_path("keep"): reviewed(pkg, "keep", "UNMET"),
+             case_path("added"): reviewed(pkg, "added", "MET"),
+             case_path("gone"): None}
+    _rec, out = grader_trial(repo, pkg, edits)
+    by_case = {p["case"]: p for p in out["pairs"]}
+    assert set(by_case) == {"keep", "gone"}  # the added case is in no pair, the removed one is
+    assert by_case["keep"]["a"] == 1.0 and by_case["keep"]["b"] == 1.0  # the label before the patch, not UNMET
+    assert evals_bytes(pkg) == before
+
+
+def test_pci_ac4_a_patch_with_no_evals_part_and_the_digests_are_as_on_the_base(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PCI-AC4 (PCI-B4)
+    write_cases(pkg, one="MET", two="UNMET")
+    judge_says_met(monkeypatch)
+    spec = load(pkg)
+    cases_before, digest_before = trl.case_set(spec)
+    base = prp.package_digest(pkg)
+    files = evals_bytes(pkg)
+    rec, out = grader_trial(repo, pkg, {"judges/draft.md": "# Stance\n\nVerify harder.\n\n# Brief\n\nRead it.\n"})
+    assert {p["case"]: (p["a"], p["b"]) for p in out["pairs"]} == {"one": (1.0, 1.0), "two": (0.0, 0.0)}
+    cases_after, digest_after = trl.case_set(spec)
+    assert digest_after == digest_before and [c.case_id for c in cases_after] == [c.case_id for c in cases_before]
+    assert rec["base_digest"] == base == prp.package_digest(pkg)
+    assert evals_bytes(pkg) == files
+
+
 def test_pci_ac1_the_loops_proposal_through_act_is_refused(repo: Path, pkg: Path) -> None:
     from tempergraph.improve import autonomy
 
