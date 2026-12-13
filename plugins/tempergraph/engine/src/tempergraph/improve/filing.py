@@ -1120,10 +1120,10 @@ def _corroboration(f: Mapping[str, Any], names: frozenset[str], collector: Gate 
     if shown:
         row += "; figures " + ", ".join(f"`{b}{'.' + a if a else ''}` {n}" for b, a, n in shown)
     if not causes.CAUSE_FACTS.get(str(f.get("cause") or "").split(":", 1)[0]):
-        for label, field in (("runs", "run"), ("sessions", "session")):
+        for label, fname in (("runs", "run"), ("sessions", "session")):
             got = sorted(_ids(f.get(label), names))  # an id only when the run declares or records it (LRF-B3)
             for r in got:
-                _emit(collector, SECTION_FIGURES, field, r)
+                _emit(collector, SECTION_FIGURES, fname, r)
             if got:
                 row += f"; {label} " + ", ".join(f"`{r}`" for r in got)
     by = f.get("corroborated_by")
