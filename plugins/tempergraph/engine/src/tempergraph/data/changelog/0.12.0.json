@@ -673,6 +673,25 @@
       "line": "A new verb prints a finding's local report, and each loop issue names that command under its steps to reproduce.",
       "group": "Improvement loop",
       "note": "`tempergraph improve reports show <thread> <finding> [--json]` prints the recorded facts of a finding, the judge's text of its blocked attempts and the evidence of its failed checks, from what this machine kept; it exits 2 for an unknown thread, an unknown finding or a finding of another machine, and sends and writes nothing. Each new issue and each seen-again comment names the command once for each finding it lists. Proof: LFR-AC1 to LFR-AC6."
+    },
+    {
+      "id": "E0.12.0-31",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "a step prompt states the limits of its attempt",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the prompt only shows limits that are already enforced; no setting, declaration or workflow definition changes"
+      },
+      "proof": [
+        "PRM-AC14"
+      ],
+      "line": "A step prompt states the attempt's timeout, idle limit, turn cap, cost cap and the gate's command limit.",
+      "group": "Checks",
+      "note": "A step prompt now holds one section, \"Limits of this attempt\", with the session's wall-clock timeout, the idle limit, the turn cap and the cost cap when set and, for a step that runs the check preview, the seconds the gate gives its commands and that a command that reaches them is ended and left to the gate (PRM-B18). Nothing is lowered."
     }
   ],
   "release": {
