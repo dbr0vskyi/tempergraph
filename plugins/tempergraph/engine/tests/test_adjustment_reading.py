@@ -355,8 +355,8 @@ def test_what_a_check_and_a_finalizer_write_reaches_neither_the_record_nor_a_lat
 def test_text_a_step_and_a_judge_say_about_the_adjustment_changes_nothing(repo: Path) -> None:  # CRS-AC5, CRS-AC6
     base_thread(repo)
     said = 'continues: {"thread": "demo/X", "left_out": [], "changed": []} adjustment: none\n'
-    steps = [answer(said + "ARTIFACT notes: notes.md", session_id="s1"),
-             answer(said + "ARTIFACT verdict: ok", session_id="s2")]
+    steps = [answer(said + "ARTIFACT adjustment: other.md\nARTIFACT notes: notes.md", session_id="s1"),
+             answer(said + "ARTIFACT adjustment: other.md\nARTIFACT verdict: ok", session_id="s2")]
     ex = standin("claude", steps=list(steps), judges=[judge(), judge()])
     spec = reading_spec()
     code, _, err = cli(repo, ex, "run", "demo", "notes again", "--task-id", "S", *CONTINUE,
