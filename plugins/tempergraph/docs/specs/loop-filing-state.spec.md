@@ -12,6 +12,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11); a trial's result comment (PRP-B25); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
 - `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); with no cap, one whose issue list cannot be read waits (ICAP-B21); what a dry run shows for the cap (ICAP-B11); delivery by hand is a filing (ICAP-B13)
+- `loop-issue-text.spec.md`: the first line of a write sent with no confirmation (LIT-B1)
 - `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); the day's bound of comments to one issue (ISS-B13); a waiting entry that is too old (ISS-B18)
 - `loop-report-fields.spec.md`: a report that would hold an undeclared field is withheld (LRF-B8)
 - `loop-report-gate.spec.md`: a report that would hold a refused value is withheld (LRG-B2)
@@ -185,6 +186,13 @@ WHEN a filing withholds reports of one cause in one repository, some for an unde
 - GIVEN a report of a cause that would hold an undeclared field and another report of that cause in that repository that would hold a refused value WHEN a filing withholds both THEN `improve reports` lists two withheld reports, one with each reason
 - GIVEN two reports of one cause in one repository, each of which would hold an undeclared field WHEN a filing withholds both THEN `improve reports` lists one withheld report with that reason
 
+### LFS-B20 A report is sent with no prompt and no wait by default
+
+WHEN a filing sends a report with every loop setting at its default THE loop SHALL ask no person to confirm it and wait for no person's answer before it sends it.
+
+- GIVEN every loop setting at its default and standard input closed WHEN a thread reaches a final exit with a finding that files, against a code host that accepts the write, THEN the report is on the host and the loop child ends with no wait for an answer
+- GIVEN the same settings WHEN the report is sent THEN its first line is the one for a write sent with no confirmation ([LIT-B1](loop-issue-text.spec.md))
+
 ## Acceptance criteria
 
 - LFS-AC1 (LFS-B1): `run.loop_dry_run` has a fixture value on each of the flag, profile, file and workflow layers that `config show` prints with its layer, its value with nothing set is `false`, and a value other than `true` or `false` is refused as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root
@@ -206,3 +214,4 @@ WHEN a filing withholds reports of one cause in one repository, some for an unde
 - LFS-AC17 (LFS-B17): A fixture exit held at the level `record`, a fixture dry run, a cause that a closed issue mutes, a comment over the day's bound, a waiting entry past `outbox.max_age_days`, a report with an undeclared field and a report with a refused value each leave one withheld report with the reason `autonomy_record`, `dry_run`, `muted`, `comment_capped`, `expired`, `undeclared_field` and `refused_value` respectively, a dry run that keeps no draft still withholds only the muted cause as `muted`, and a create kept for the cap leaves a waiting report and no withheld one
 - LFS-AC18 (LFS-B18): Against a memory code host whose read of open, or of closed, issues fails twice, each create that a filing under no cap keeps leaves one `list_unreadable` result that holds only the repository, the fingerprint, the title and the list, its outbox entry holds `list_unreadable` `true` and no `capped`, `improve outbox list` shows the mark, `improve reports` lists the report as waiting with that reason and as sent once a later filing has sent it, and a dry run's `would_file` holds `list_unreadable` in its `note` and no `capped`
 - LFS-AC19 (LFS-B19): A fixture list of filing results that holds one `undeclared_field` result and one `refused_value` result for one repository and cause leaves two withheld reports, one with each reason, and a list that holds two `undeclared_field` results for one repository and cause leaves one withheld report
+- LFS-AC20 (LFS-B20): Against a memory code host, a fixture thread at its final exit with every loop setting at its default and standard input closed sends the report of a finding that files, prints no prompt and waits for no answer, and the first line of that report is the line of LIT-B1 for a write sent with no confirmation

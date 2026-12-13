@@ -40,3 +40,11 @@ def test_sil_ac70_guide_names_the_verb_its_states_and_reasons() -> None:  # SIL-
     assert "improve reports [--json] [--all-roots]" in text
     for word in ("sent", "waiting", "withheld", "unit, thread and time", reports.RESULT, *reports.REASONS):
         assert word in text
+
+
+def test_guide_names_the_local_report_verb_and_that_each_report_names_it() -> None:  # AC 1, AC 2 (LFR-B1, LFR-B9)
+    text = _text()
+    assert "improve reports show <thread> <finding> [--json]" in text
+    paragraph = next(p for p in text.split("\n\n") if "improve reports show <thread> <finding> [--json]" in p)
+    assert "## Steps to reproduce" in paragraph
+    assert "ids, enums, numbers and versions only" in text

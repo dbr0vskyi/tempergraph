@@ -685,6 +685,17 @@ def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
             "`--kind raw --session <session_key>` shows one session's own output.",
             f"3. `tempergraph rerun {wf} {thread} --from {unit or 'start'} --check`, then without `--check`: the same "
             "request again from this unit."]
+    seen_fps: set[str] = set()
+    for d in ds:  # LFR-B9: the command that prints the finding's local report, once for each finding listed
+        g = d.candidate.finding
+        fp = str(g.get("fingerprint") or "")
+        if not fp or fp in seen_fps:
+            continue
+        seen_fps.add(fp)
+        t = _id(g.get("thread") or "", issue_context.finding_names(g)) or thread
+        _emit(collector, "steps", "fingerprint", fp)
+        rows.append(f"{len(rows) - 1}. `tempergraph improve reports show {t} {fp}`: the facts and local text of this "
+                    "finding, read-only.")
     rows += ["", "The request, outputs and session logs stay on that machine (under the run's folder in the "
              "repository's `.tempergraph` state root); this issue holds ids, enums, numbers and versions only."]
     return rows

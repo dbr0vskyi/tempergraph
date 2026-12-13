@@ -649,6 +649,30 @@
       "line": "A loop issue's remedy line comes from a named rule or reads not determined; a recorded cause analysis is written once to the issue.",
       "group": "Improvement loop",
       "note": "The `## Suggested remedy` section of a loop issue holds one line: the id of the first rule of a closed table whose condition the report's facts meet, its fixed words and the fields it reads, or `not determined from the recorded facts`; it no longer rests on the cause code alone. A check that fails two or more criteria gives one finding for each id. An issue's `## Run` names the cause keys of the other causes of the same pause. The typed result of a newest `recorded` cause analysis (remedy class, place word, confidence and the class, place and share of each sub-cause, never its sentences) is one comment on the cause's open issue, once for each analysis. Proof: LRR-AC1 to LRR-AC4, LAR-AC1 to LAR-AC4, CFF-AC1, LRC-AC8."
+    },
+    {
+      "id": "E0.12.0-30",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`tempergraph improve reports show <thread> <finding>` prints the local report of one finding, and each loop issue and comment names that command under its steps to reproduce.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the verb only reads the state root and a report gains one command line for each finding; no setting, declaration or stored value changes, and a report already sent keeps its text"
+      },
+      "proof": [
+        "LFR-AC1",
+        "LFR-AC2",
+        "LFR-AC3",
+        "LFR-AC4",
+        "LFR-AC5",
+        "LFR-AC6"
+      ],
+      "line": "A new verb prints a finding's local report, and each loop issue names that command under its steps to reproduce.",
+      "group": "Improvement loop",
+      "note": "`tempergraph improve reports show <thread> <finding> [--json]` prints the recorded facts of a finding, the judge's text of its blocked attempts and the evidence of its failed checks, from what this machine kept; it exits 2 for an unknown thread, an unknown finding or a finding of another machine, and sends and writes nothing. Each new issue and each seen-again comment names the command once for each finding it lists. Proof: LFR-AC1 to LFR-AC6."
     }
   ],
   "release": {

@@ -187,6 +187,11 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                                          "read-only")
     rp.add_argument("--json", action="store_true", help="print the reports as JSON")
     rp.add_argument("--all-roots", action="store_true", help="every state root of the machine index")
+    rsub = rp.add_subparsers(dest="reports_action", parser_class=parser_class)
+    rs = rsub.add_parser("show", help="print the facts and the local text of one finding, read-only")
+    rs.add_argument("thread", help="the thread, as <workflow>/<task id> or by its alias")
+    rs.add_argument("finding", help="the fingerprint the report shows under `## Fingerprint`")
+    rs.add_argument("--json", action="store_true", help="print the local report as JSON")
     ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
@@ -521,6 +526,23 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
 
+    if a.action == "reports" and getattr(a, "reports_action", None) == "show":  # LFR-B1, LFR-B7, LFR-B8: read-only
+        from tempergraph.cli.main import UsageError, _one
+        from tempergraph.improve import local_report
+
+        try:
+            spec, thread = _one(env, str(a.thread))
+        except UsageError as exc:
+            raise _usage(f"unknown thread: {exc}") from exc
+        try:
+            shown = local_report.build(_root(env), spec, thread, str(a.finding))
+        except local_report.Refused as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, shown)
+        else:
+            env.out.write(local_report.text(shown))
+        return 0
     if a.action == "reports":  # SIL-B60, SIL-B61: read-only, no code host
         from tempergraph.cli.observe_cli import roots
         from tempergraph.improve import reports
