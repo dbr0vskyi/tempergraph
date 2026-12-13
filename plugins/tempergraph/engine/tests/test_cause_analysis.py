@@ -367,7 +367,8 @@ def test_session_is_read_only_can_ac3(tmp_path: Path) -> None:
     req = ex.calls[0].request
     assert rec["state"] == "recorded"
     assert set(req.tools) == {"read", "search", "list"} and req.enforce_tools
-    assert req.workdir == pkg
+    assert req.workdir != pkg and req.session_dir is not None and req.session_dir in Path(req.workdir).parents
+    assert not (Path(req.workdir) / "evals").exists()  # the copy is removed after the session
     assert req.session_dir is not None and (state / "improve" / "analyses" / "sessions") in req.session_dir.parents
     assert prp.package_digest(pkg) == before
 
