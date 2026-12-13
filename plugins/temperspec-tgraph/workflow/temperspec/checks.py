@@ -3481,7 +3481,8 @@ def review_check(ctx: Any) -> Any:
     else:
         problems = review.form_problems(text, Path(ctx.workdir))
         found += [_find("fail", "ts-rev-form", place, message, "write each finding as ``N. `file:line` mark: text`` "
-                        "with a file of the branch, a line inside it and the mark `blocking` or `not blocking`")
+                        "with a file of the branch, a line inside it and the mark `blocking`, `not blocking` or "
+                        "`cannot be met`")
                   for place, message in problems] or [_ok("ts-rev-form", path)]
         if not problems:
             doc = review.parse_document(text)
@@ -3489,7 +3490,13 @@ def review_check(ctx: Any) -> Any:
             step = review.choose_step(doc.findings, all_changed, quick=quick)
             if step and doc.earlier:
                 step = _first_trip(ctx) or step
-            if step:
+            stated = [f for f in doc.findings if f.mark == "cannot be met"]
+            if stated:  # a statement pauses the run and sends it to no step (IRV-B28)
+                evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:",
+                            "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)]
+                if step:
+                    evidence += ["Blocking findings, listed beside the statements:", review.reason_text(doc.findings)]
+            elif step:
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))

@@ -361,6 +361,32 @@
         "ts-rdc-ruleread"
       ],
       "note": "New blockers `ts-rdc-paths` and `ts-rdc-ruleread` on the gate of `read_component`: each file path the finding names exists in the workspace, and each rule file the reading prompt names that the repository holds was opened with the read tool in the session (SRC-B1). The check reads the finding as a value of the step, or as an artifact file."
+    },
+    {
+      "id": "E0.9.0-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the review, code and outcome judges state when a criterion cannot be met, the reader can mark a finding so, and the repeat pauses show the repeat",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the judges' briefs, the reader's prompt and the pauses' texts change; no setting, declaration a run reads or stored document changes"
+      },
+      "line": "Judges state a criterion that cannot be met as written, the review reader marks it, and a repeated block pauses showing the repeat.",
+      "group": "Plans",
+      "proof": [
+        "JRD-AC15",
+        "JRD-AC16",
+        "JRD-AC17",
+        "RVF-AC2",
+        "RVF-AC3",
+        "IRV-AC13",
+        "IRV-AC29",
+        "RGF-AC7"
+      ],
+      "note": "The briefs of the review judge and the code judge and the outcome stance tell a judge to state `cannot_be_met` only for a fact no step can change; the reader's third mark `cannot be met` pauses the review gate with that reason and no trip back, a blocking finding beside it still counts, and the second blocking review and the second regeneration failure pause as a repeated block (reason `block_repeat`) with the criterion and each visit's cost."
     }
   ],
   "release": {
