@@ -186,6 +186,123 @@ def test_a_child_starts_with_a_reading_only_copy_and_no_meta() -> None:  # CTN-A
     assert child_input({"request": {}}, {}).get("run") is None
 
 
+def naming_spec(step: bool = True, judge_ref: bool = True) -> WorkflowSpec:
+    """`two_step` whose draft prompt names `{adjustment}` and whose review judge's `references` name it."""
+    from tempergraph.contracts import JudgeSpec
+
+    base = two_step()
+    draft, review = base.units["draft"], base.units["review"]
+    if step:
+        draft = dataclasses.replace(draft, step=dataclasses.replace(
+            draft.step, prompt="Write the notes for {request} into notes.md\nAdjustment:\n{adjustment}\nEnd."))
+    if judge_ref:
+        j: JudgeSpec = review.gate.judge
+        review = dataclasses.replace(review, gate=dataclasses.replace(
+            review.gate, judge=dataclasses.replace(j, references={"notes": "required", "adjustment": "optional"})))
+    return dataclasses.replace(base, units={"draft": draft, "review": review})
+
+
+def prompts(ex: Any, kind: str) -> list[str]:
+    return [c.request.prompt for c in ex.calls if c.kind == kind]
+
+
+def run_named(repo: Path, spec: WorkflowSpec, task: str, *extra: str) -> Any:
+    ex = happy()
+    code, _, err = cli(repo, ex, "run", "demo", "notes again", "--task-id", task, *extra,
+                       catalog=Catalog(specs={"demo": spec}))
+    assert code == 0, err
+    return ex
+
+
+LINES = "changed scope: smaller\nleft_out docs: later"
+
+
+def test_a_prompt_and_a_judge_name_the_adjustment_and_a_plain_thread_gets_nothing(repo: Path) -> None:
+    # VAL-AC11, VAL-AC12
+    base_thread(repo)
+    ex = run_named(repo, naming_spec(), "N", *CONTINUE)
+    assert f"Adjustment:\n{LINES}\nEnd." in prompts(ex, "step")[0]
+    assert "### adjustment" in prompts(ex, "judge")[1] and LINES in prompts(ex, "judge")[1]
+    plain = run_named(repo, naming_spec(), "PLAIN")
+    assert "Adjustment:\n\nEnd." in prompts(plain, "step")[0]  # the empty text, no missing marker
+    assert "### adjustment" not in prompts(plain, "judge")[1]
+
+
+def test_a_reason_renders_as_data_on_one_line(repo: Path) -> None:  # VAL-AC11
+    base_thread(repo)
+    ex = run_named(repo, naming_spec(), "N", "--continues", "demo/BASE", "--left-out", "docs={task_id} and\rmore")
+    step = prompts(ex, "step")[0]
+    assert "left_out docs: {task_id} and more\nEnd." in step
+    assert "left_out docs: N" not in step
+
+
+def test_a_prompt_that_names_nothing_is_as_on_a_thread_that_continues_none(repo: Path) -> None:  # VAL-AC13
+    base_thread(repo)
+    plain_ex = run_named(repo, naming_spec(False, False), "PLAIN")
+    ex = run_named(repo, naming_spec(False, False), "N", *CONTINUE)
+
+    def same(kind: str) -> list[str]:
+        return [p.replace("PLAIN", "N") for p in prompts(plain_ex, kind)]
+
+    assert prompts(ex, "step") == same("step") and prompts(ex, "judge") == same("judge")
+    chars = [r["input_chars"] for r in records(repo, "N", "session_start") if "input_chars" in r]
+    plain_chars = [r["input_chars"] for r in records(repo, "PLAIN", "session_start") if "input_chars" in r]
+    assert chars == plain_chars
+    named_ex = run_named(repo, naming_spec(), "M", *CONTINUE)  # only a prompt that names it holds the lines
+    assert LINES in prompts(named_ex, "step")[0] and LINES not in prompts(ex, "step")[0]
+
+
+def test_adjustment_is_an_engine_key_that_no_input_or_artifact_may_take() -> None:  # VAL-AC4, VAL-AC11
+    from tempergraph.contracts import InputDeclaration, Param
+    from tempergraph.model.text import ENGINE_KEYS, RESERVED_KEYS
+    from tempergraph.model.validate import errors, validate
+
+    from .test_validate import CLAUDE_ONLY
+
+    assert "adjustment" in ENGINE_KEYS and "adjustment" in RESERVED_KEYS
+    base = two_step()
+    draft = base.units["draft"]
+    bad_artifact = dataclasses.replace(base, units={**base.units, "draft": dataclasses.replace(
+        draft, step=dataclasses.replace(draft.step, produces={"notes": "file", "adjustment": "file"}))})
+    bad_input = dataclasses.replace(base, input=InputDeclaration(parameters=(Param(name="adjustment"),)))
+    for bad in (bad_artifact, bad_input):  # must-fail fixtures
+        assert any(f.code == "reserved-key" for f in errors(validate(bad, CLAUDE_ONLY)))
+    assert not errors(validate(naming_spec(), CLAUDE_ONLY))  # naming it in a template and a judge is allowed
+
+
+def test_the_audits_and_the_intake_do_not_take_adjustment_for_an_artifact() -> None:  # VAL-AC12
+    from tempergraph.audit.surface import build_surface
+    from tempergraph.executors.capabilities import DECLARED
+    from tempergraph.improve import intake
+
+    from .fixtures.workflows import draft_check as dcheck
+    from .test_audit import clean_step, wf
+    from .test_audit import crit as acrit
+    from .test_audit import judge as ajudge
+
+    def audited(refs: list[str]) -> Any:
+        g = Gate(check=dcheck, judge=ajudge(references=refs, model="small"), criteria=[acrit("c1")])
+        return wf({"a": clean_step(gate=g)})
+
+    plain, named_ = audited(["notes"]), audited(["notes", "adjustment"])
+    needed = [next(s for s in build_surface(sp, DECLARED, None, None, executor="claude").sessions
+                   if s.role == "judge").needed for sp in (plain, named_)]
+    assert needed[0] == needed[1]
+    import tempfile
+    from pathlib import Path as P
+
+    from .test_audit import rules, run
+    with tempfile.TemporaryDirectory() as d:
+        assert rules(run(plain, P(d))) == rules(run(named_, P(d)))
+
+    spec = naming_spec()
+    state = {"request": {"inputs": {"request": "r"}}, "attempts": {"review": {"attempt": 1, "text": "t"}},
+             "artifacts": {"draft": {"notes": "n.md"}}, "run": {"meta": {"continues": ADJUSTMENT}}}
+    held = intake._given(spec, "review", state)["references"]
+    assert held == {"notes": "n.md", "adjustment": LINES}
+    assert intake._given(spec, "review", {**state, "run": {}})["references"] == {"notes": "n.md"}
+
+
 def test_the_check_worker_document_carries_the_adjustment() -> None:  # CTN-AC5, CHK-B10
     spec = reading_spec()
     gate = spec.units["draft"].gate

@@ -1389,6 +1389,7 @@ class EngineNodes:
                     if held is not None and held.kind == "subworkflow":  # SWF-B12: `{<unit>.<key>}`
                         out.update({f"{owner}.{k}": str(v) for k, v in vals.items()})
         out.update(self._map_lines(unit, state))
+        out["adjustment"] = continuation.adjustment_lines(continuation.reading(state))  # VAL-B15: "" when none
         return out
 
     def _map_lines(self, unit: str, state: Mapping[str, Any]) -> dict[str, str]:
@@ -2304,6 +2305,8 @@ class EngineNodes:
         for ref in j.references:  # a reference may name a request input (validation allows it)
             if ref not in refs and ref != "request" and ref in inputs:
                 refs[ref] = str(inputs[ref])
+        if "adjustment" in j.references and (lines := continuation.adjustment_lines(continuation.reading(state))):
+            refs["adjustment"] = lines  # VAL-B16: only when named and there are entries
         req_text = str(inputs.get("request", ""))
         subject = {**{k: str(v) for k, v in arts.items()}, **{k: str(v) for k, v in vals.items()}}
         if u.kind == "council":  # CNL-B4: the judge grades `decision`, with `positions` among its references

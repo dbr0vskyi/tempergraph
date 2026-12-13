@@ -153,6 +153,11 @@ def _given(spec: WorkflowSpec, gate: str, state: dict[str, Any]) -> dict[str, An
     for ref in g.judge.references:
         if ref not in refs and ref != "request" and ref in inputs:
             refs[str(ref)] = str(inputs[ref])
+    if "adjustment" in g.judge.references:  # VAL-B16: the lines of the thread's adjustment, when there are entries
+        from tempergraph.run import continuation
+
+        if lines := continuation.adjustment_lines(continuation.reading(state)):
+            refs["adjustment"] = lines
     subject = {**{str(k): str(v) for k, v in arts.items()}, **{str(k): str(v) for k, v in vals.items()}}
     if unit.kind == "council":  # CNL-B4: the judge grades `decision`, with `positions` among its references
         subject, more = council_inputs(vals)

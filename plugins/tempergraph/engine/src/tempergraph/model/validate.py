@@ -970,7 +970,7 @@ class _Validator:
                          f"the judge cannot read artifact {key!r} of kind {kind!r}; mark the system unverified")
         earlier = self._earlier_keys(unit)
         for ref, need in j.references.items():
-            if ref in ("request",) or ref in input_names(self.spec):
+            if ref in ("request", "adjustment") or ref in input_names(self.spec):
                 continue
             if ref not in earlier["any"] and ref not in produces:
                 self.err("reference-unknown", unit, f"judge reference {ref!r} is produced by no earlier unit")

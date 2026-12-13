@@ -8,7 +8,8 @@ from tempergraph.contracts import TextRef, TextSource, WorkflowSpec
 
 # VAL-B8 engine keys; reserved, so no input or artifact may use them.
 ENGINE_KEYS = frozenset(
-    {"task_id", "thread_id", "workflow", "unit", "attempt", "visit", "branch", "base", "workdir", "run_label"}
+    {"task_id", "thread_id", "workflow", "unit", "attempt", "visit", "branch", "base", "workdir", "run_label",
+     "adjustment"}
 )
 ITEM_KEYS = frozenset({"item_id", "item_index", "item_count", "item"})
 RESERVED_KEYS = ENGINE_KEYS | ITEM_KEYS
