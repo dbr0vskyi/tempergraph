@@ -357,7 +357,7 @@ def _reply(**over: object) -> str:
     return _text({**GOOD, **over})
 
 
-def test_session_is_read_only_can_ac3(tmp_path: Path) -> None:
+def test_session_is_read_only_can_ac3(tmp_path: Path) -> None:  # AC 3
     """CAN-AC3: only read, search and list; a changed package is refused and put back; the copy is removed."""
     state, spec, cid = _world(tmp_path)
     pkg = spec.package_root

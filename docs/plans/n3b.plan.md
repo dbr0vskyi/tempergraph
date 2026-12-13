@@ -1,7 +1,7 @@
 ---
 task: n3b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md, plugins/tempergraph/docs/specs/cause-analysis.spec.md, plugins/tempergraph/docs/specs/caller-provenance.spec.md, plugins/tempergraph/docs/specs/improvement-proposals.spec.md, plugins/tempergraph/docs/specs/proposer-brief.spec.md]
 ---
 
