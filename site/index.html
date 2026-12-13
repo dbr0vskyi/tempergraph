@@ -45,7 +45,7 @@
         <span class="pill">Claude Code plugin</span>
       </div>
       <h1>Tempered rails for <span class="temper-text">AI workflows.</span></h1>
-      <p class="lede">Chaining model calls is easy. Trusting the result is not. tempergraph runs AI work as a fixed graph of steps: an agent does each step, <strong>a rule checks it first, an independent judge grades what rules cannot</strong>, and the verdict decides where the run goes next. Every run leaves a record that makes the next one better.</p>
+      <p class="lede">Chaining model calls is easy. Trusting the result is not. tempergraph runs AI work as a fixed graph of steps: an agent does each step, <strong>a rule checks it first, an independent judge grades what rules cannot</strong>, and the verdict decides where the run goes next. Every run leaves a record, and a built-in <a href="#improve">improvement loop</a> reads it and files the causes it finds as issues.</p>
       <div class="ctas">
         <a class="btn btn-primary" href="#start">Get started</a>
         <a class="btn btn-ghost" href="https://github.com/dbr0vskyi/tempergraph">View on GitHub</a>
@@ -222,7 +222,7 @@
       </div>
       <div class="card principle reveal">
         <h3>Tempered over time</h3>
-        <p>Every run records its friction with no model call. The improvement loop groups it by cause and turns it into issues on the workflow's own repository.</p>
+        <p>Every run records its friction with no model call. The <a href="#improve">improvement loop</a> groups it by cause and turns it into issues on the workflow's own repository.</p>
       </div>
       <div class="card principle reveal" style="background:var(--t-straw)">
         <h3>Why "temper"</h3>
@@ -391,6 +391,93 @@
       </div>
       <figcaption>Solid: built and in use. Dashed: built, with its live check still open. Filing can be held per workflow as a dry run that records what it would file.</figcaption>
     </figure>
+  </div>
+</section>
+
+<!-- Self-improvement -->
+<section id="improve">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Self-improvement</div>
+      <h2>Every run is evidence. The loop turns it into issues, and a person decides what changes.</h2>
+      <p>Most workflows stay as good as the day they were written. tempergraph reads what each run left behind, finds the causes that repeat, and files them on the workflow&rsquo;s own repository. Past that, it is built to draft a change and test it against the old one before you see it. It never merges anything.</p>
+    </div>
+    <div class="steps">
+      <div class="step-row reveal">
+        <div>
+          <h3>Record <span class="tag built">built, in use</span></h3>
+          <p style="color:var(--ink-2)">At every exit, with no model call, the engine writes down where the run hurt: failed gates, retries, trips back, pauses and who answered them, and cost. The record holds ids, enums and numbers, never your request text.</p>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>Read the sessions <span class="tag built">built, in use</span></h3>
+          <p style="color:var(--ink-2)">A reviewer reads each step&rsquo;s session turn by turn, on the strongest effort, and must cite what it saw. The engine checks every citation without a model and drops what it cannot confirm. A review that fails, for example on a spent usage allowance, is listed as failed and never passes as a clean run.</p>
+          <div class="cmds"><code>improve review</code></div>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>File one issue per cause <span class="tag built">built, in use</span></h3>
+          <p style="color:var(--ink-2)">Findings are grouped by cause. A cause that names a failing thing, such as a criterion or a tool, becomes one de-duplicated issue; seeing it again adds a comment, at most one a day. Close an issue as not planned and the cause stays quiet for 30 days. Close it as completed and a return is filed as a possible regression. A dry run records what it would file and sends nothing.</p>
+          <div class="cmds"><code>improve reports</code><code>improve outbox</code></div>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>Calibrate the judges <span class="tag prog">built, no real labels yet</span></h3>
+          <p style="color:var(--ink-2)">You label verdicts as right or wrong. The engine scores each judge against your labels and shows whether it clears the bar. On a stable workflow only a judge that clears it may raise a retry&rsquo;s effort or model, and a workflow should move to <code>stable</code> only when its judges clear it.</p>
+          <div class="cmds"><code>label</code><code>evals score</code><code>evals bar</code></div>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>Draft a change and measure it <span class="tag prog">built, not yet run on real work</span></h3>
+          <p style="color:var(--ink-2)">For a cause that repeats, the loop names a checked cause, drafts a change to a step&rsquo;s prompt or its rule files, and runs a paired trial: the old workflow against the new one on the same cases, within a cost cap. A draft pull request opens only for a trial that shows the new version better.</p>
+          <div class="cmds"><code>improve backlog</code><code>improve propose</code><code>improve trial</code><code>improve rates</code></div>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>You decide <span class="tag built">built, in use</span></h3>
+          <p style="color:var(--ink-2)">Each workflow has an autonomy level: <code>record</code>, <code>file</code>, <code>propose</code> or <code>trial</code>. A setting or an environment variable can only lower it. In <code>stable</code> mode the loop stops at a daily spending cap, 50 USD by default. Every change reaches you as an issue or a draft pull request, and <code>improve rates</code> shows whether a cause still happens after the workflow changed.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-head reveal" style="margin-top:56px">
+      <h2 style="font-size:clamp(24px,3vw,32px)">What it has done in this project</h2>
+      <p>The loop has run on tempergraph&rsquo;s own development since 25 November, on the runs of the delivery workflow that builds this repository.</p>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><div class="num">43</div><div class="what">issues carry the loop&rsquo;s label in this repository, filed 25 November to 9 December</div></div>
+      <div class="stat"><div class="num">35<small> / 43</small></div><div class="what">are still open; 5 were closed as duplicates and 3 as not planned</div></div>
+      <div class="stat"><div class="num">81</div><div class="what">sessions read across five of eleven overnight runs, for 3.47 USD: 2.7% of those runs&rsquo; spend</div></div>
+      <div class="stat"><div class="num">0</div><div class="what">loop issues closed as completed, and no proposal or paired trial yet on real work</div></div>
+    </div>
+    <p class="source reveal">Sources: the issues labelled <a href="https://github.com/dbr0vskyi/tempergraph/issues?q=label%3Atempergraph-loop+is%3Aissue">tempergraph-loop</a>, counted on 10 December 2026; the overnight batch is scored in <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/research/does-the-improvement-loop-find-what-a-reviewer-finds.rsrch.md">the research note on what the loop finds</a>. The cost is what the executor reported, at list price.</p>
+
+    <div class="grid g2" style="margin-top:40px">
+      <div class="card good reveal">
+        <h3>What the loop caught</h3>
+        <ul class="ticks">
+          <li>Every code session ran shell commands the step&rsquo;s command limits refuse, one wasted turn each time. A human reviewer of the same run had not noticed.</li>
+          <li>Read-only steps called a shell their own prompt says they do not have.</li>
+          <li>Step sessions started from inside another Claude session saw that session&rsquo;s tools.</li>
+          <li>A trip back to the plan step that discarded four finished phases.</li>
+          <li>Judge blocks on the same criterion at the code step, repeated across runs: for example <a href="https://github.com/dbr0vskyi/tempergraph/issues/546">#546</a>, six attempts at one step in one run.</li>
+        </ul>
+      </div>
+      <div class="card bad reveal">
+        <h3>What it missed or has not shown</h3>
+        <ul class="ticks crosses">
+          <li>Of nine defects found by hand in that overnight batch, it found 2, named the cause of 3, raised and then dropped 1, and missed 3. Six of the eleven runs were not read at all.</li>
+          <li>No filed issue has a before-and-after rate showing that its fix worked, so the loop has not yet shown that it makes runs better.</li>
+          <li>It reads a run when the run finally ends, so a run left paused is not read until then.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="reveal" style="margin-top:28px">The step-by-step guide: <a href="{root}docs/improving-workflows/index.html">improving workflows</a>. The loop works for any workflow package; the issues above come from <a href="{root}temperspec/index.html">temperspec</a> runs.</p>
   </div>
 </section>
 
@@ -589,7 +676,7 @@
         <h3>Not shown yet</h3>
         <ul class="ticks crosses">
           <li>Runs that finish alone: 1 of the 21 needed no answer at all.</li>
-          <li>The loop closing the circle on real runs: no proposal or trial has run there yet.</li>
+          <li>The loop closing the circle on real runs: it has filed 43 issues, but none is closed as completed, and no proposal or trial has run there yet. <a href="#improve">Details</a>.</li>
           <li>Executors other than Claude Code: they are specified, not built.</li>
         </ul>
       </div>
