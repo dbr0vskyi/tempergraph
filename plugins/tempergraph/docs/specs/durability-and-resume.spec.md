@@ -6,6 +6,7 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 
 ## Depends on
 
+- `command-turn-holds.spec.md`: a hold that no live command stands behind (TRH-B1, TRH-B3)
 - `command-turn-queue.spec.md`: the place and the holder of a wait (TRQ-B3)
 - `command-turns.spec.md`: a wait for the machine's turn and its records (TRN-B15)
 - `contracts.spec.md`: tolerant read (CON-B1)
@@ -15,6 +16,7 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52) and how many creates the cap kept (SIL-B53)
 - `orchestration.spec.md`: orchestration of runs
 - `reruns-and-feedback.spec.md`: rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18); thread state against action (RRN-B19)
+- `run-detail-document.spec.md`: the `run` block of the detail document holds every field of the status row (RDD-B7)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); effective settings record (RST-B27)
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
@@ -142,6 +144,13 @@ WHEN `status` or `wait` prints the row of a thread whose run is alive and has a 
 - GIVEN a thread whose open wait has no record that holds `place` WHEN `status --json` runs THEN its `turn_wait` holds `prefix`, `cwd` and `since` and no `place`, `ahead`, `holder` or `holder_prefix`
 - GIVEN the first thread after its command took the turn, a thread that never waited and a thread whose runner was lost during a wait WHEN `status --json` runs THEN no row holds `turn_wait`
 
+### DUR-B22 The status row says when the holder of the turn has no live command
+
+WHEN `status` or `wait` prints a row that holds `turn_wait` (DUR-B21) while the run that holds the machine's turn has no live command ([TRH-B1](command-turn-holds.spec.md)), THE engine SHALL add `holder_no_live_command` with the value true to that `turn_wait`, so that `status --detail` shows that the holder holds the turn with no live command.
+
+- GIVEN a thread whose long command waits at place 1 and a holder whose last command ended while another process holds the lock on the turn's file ([TRH-B3](command-turn-holds.spec.md)) WHEN `status --json` runs THEN its `turn_wait` holds `holder_no_live_command` true, and `status --detail --json` holds the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md))
+- GIVEN a thread whose long command waits behind a holder whose command still runs WHEN `status --json` runs THEN its `turn_wait` holds no `holder_no_live_command`
+
 ### DUR-B6 Old checkpoints resume
 
 WHEN the current engine resumes a checkpoint written by an earlier release THE engine SHALL answer it correctly for each of paused, stopped, unfinished, fork, map and wait.
@@ -182,3 +191,4 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits at its next poll after the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
 - DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 124 with state `running` and leaves the state root unchanged
 - DUR-AC21 (DUR-B21): The `status --json` row of a fixture running thread whose long command waits for the machine's turn holds `turn_wait` with `prefix`, `cwd`, a `since` equal to the `ts` of its `waiting` record and the `place`, `ahead`, `holder` and `holder_prefix` of its latest record, and none of those four when its records hold none, the `row` of a `wait --timeout 5` on it that exits 124 holds the same `turn_wait`, and the rows of a fixture thread that never waited, of one whose wait has ended and of one whose runner was lost during a wait hold none
+- DUR-AC22 (DUR-B22): The `status --json` row of a fixture running thread whose long command waits at place 1 holds `holder_no_live_command` true in its `turn_wait` while a fixture process holds the lock on the turn's file after the last command of the holding fixture run ended, `status --detail --json` shows the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md)), and the row of a fixture thread that waits behind a holder whose command still runs holds no `holder_no_live_command`

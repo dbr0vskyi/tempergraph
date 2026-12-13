@@ -715,6 +715,28 @@
     {
       "id": "E0.12.0-33",
       "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A hold on the machine's turn lasts only while a live command of the holding run stands behind it, so a waiting run starts once the holder's last live command has ended.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, verb or declaration of a workflow changes; a turn file written by an earlier engine counts as held while its run lives"
+      },
+      "proof": [
+        "TRH-AC1",
+        "TRH-AC2",
+        "TRH-AC3",
+        "DUR-AC22"
+      ],
+      "line": "A waiting run takes the machine's turn once the holder's last live command has ended, even if the hold was never given up.",
+      "group": "Checks",
+      "note": "A waiting run takes the turn once the holder's last live command ended, whether or not that command gave its hold up. `turn_wait` gains `holder_no_live_command`, shown while the run that holds the turn has no live command. Proof: TRH-AC1 to TRH-AC3, DUR-AC22."
+    },
+    {
+      "id": "E0.12.0-34",
+      "audience": "operator",
       "kind": "added",
       "breaking": false,
       "surface": "cli",
@@ -732,7 +754,7 @@
       "note": "A package may hold `evals/suites/<name>.json`: the ids of reviewed workflow cases, named setups (a `profile`, a `settings` map, `executor`, `model`, `effort`) and `k` repetitions. `evals suite check <workflow> <suite>` makes no model call and exits 2 naming each fault: no case, an unknown case, a missing base commit, an unknown profile, a repeated setup name, a key or value the settings catalog refuses, a setup that sets the workspace or worktree base, an executor that is not registered (EVS-B19, EVS-B20)."
     },
     {
-      "id": "E0.12.0-34",
+      "id": "E0.12.0-35",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -754,7 +776,7 @@
       "note": "Each cell (case, setup, repetition) is a dry-run workflow trial in its own worktree at the case's base, with the setup applied as `--profile` and `--set`; one `bench` row per cell goes to `evals/results.jsonl` with ids, statuses, cost, wall time and digests only. `--check` lists the cells with an estimate from recorded runs and starts nothing; the cap stops before a cell that would pass it, writes `not_run` rows and exits 5; a rerun skips cells that have a row unless `--again`; a paused or infrastructure-failed cell is `paused` or `infra_failed`, never `failed`. `evals report` leaves bench rows out (EVS-B21 to EVS-B26, EVS-B18)."
     },
     {
-      "id": "E0.12.0-35",
+      "id": "E0.12.0-36",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -774,7 +796,7 @@
       "note": "With no model call it prints per setup the cases run, end-state pass rate, outcome-met share, pass rate, median and total wall time, cost, cost per pass and the spread across repetitions, listing paused, infrastructure-failed, unrun, invalid and waiting cells apart; `--pair <a> <b>` decides b against a on the cases both completed by the paired trial's rule, `not_shown` with the counts under 8 untied pairs; `--json` prints the same figures (EVS-B27 to EVS-B29)."
     },
     {
-      "id": "E0.12.0-36",
+      "id": "E0.12.0-37",
       "audience": "workflow",
       "kind": "added",
       "breaking": false,
@@ -798,7 +820,7 @@
       "note": "Every 10th final exit of a version hands a ticket naming the cost lens. The child records each cost rule's finding (lens `cost`, cause `cost_<rule>`, figures as numbers) and files it through the normal path. New rules: `first_attempt_share`, `quiet_judge` (its remedy asks for a measurement, not a removal) and `first_try_check_fail` (files whatever its retries cost). The loop summary lists them under `rules`, and so does `report --loop`."
     },
     {
-      "id": "E0.12.0-37",
+      "id": "E0.12.0-38",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -822,7 +844,7 @@
       "note": "A `route` record carries `alternatives` and `values_read` (names only). `report` and `report --json` (`route_share`) give per workflow version and route unit each arm's runs, share and cost per run. On the cost lens's turn an arm taken in under 0.1 of at least 20 runs is a `route_rare_arm:<arm>` finding that files."
     },
     {
-      "id": "E0.12.0-38",
+      "id": "E0.12.0-39",
       "audience": "workflow",
       "kind": "changed",
       "breaking": false,
@@ -846,7 +868,7 @@
       "note": "A `review_repeat:<category>` finding files from the loop child that recorded it (SRV-B28). A kept artifact observation corroborated by a repeat of its category on its unit, a review repeat or a model-free fault on its unit becomes an `artifact_observation:<category>` finding that files (ALN-B34); one alone stays local (ALN-B19). The duplicate check matches a person's open issue by the category or by the bind line `<workflow>/<cause code>:<category>` (PBD-B2, PBD-B3)."
     },
     {
-      "id": "E0.12.0-39",
+      "id": "E0.12.0-40",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -869,7 +891,7 @@
       "note": "Each session digest holds `ended_on_failure`: the last failed write, edit or shell call (turn, capability, tool, keyed target digest, error class), whether a write, edit or shell call ran after it, whether the same call later succeeded, and the ok flags of the last `digest.end_calls` (5) calls; no text. A step session whose failure was not repaired gets the cause `unverified_end` (designed, recorded only, never filed), a review signal whose slice is the session's last 10 turns. The review catalog gains `false_completion` (remedy classes `prompt` and `lessons`), kept only when the unrepaired failure is at or before a cited turn. The view says how the session ended and whether the text after the failure claims completion, matched against `review.claim_words` (English, `default_no_data`); the match is never stored. `improve review summary` adds `rates`: per workflow, version and category, the sessions reviewed, those that kept it and the share (SRV-B46 to SRV-B50)."
     },
     {
-      "id": "E0.12.0-40",
+      "id": "E0.12.0-41",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -891,7 +913,7 @@
       "note": "The session reviewer's view adds, for a unit with an intermediate outcome, a fenced and datamarked part with the outcome's statement, each criterion with the final criteria it serves, and those final criteria, cut to `review.declaration_chars` (8,000, `default_no_data`) whole lines with a line that says how many are shown. The artifact reviewer's view names beside each criterion the final criteria it serves (SRV-B51 to SRV-B53, ALN-B33)."
     },
     {
-      "id": "E0.12.0-41",
+      "id": "E0.12.0-42",
       "audience": "workflow",
       "kind": "added",
       "breaking": false,

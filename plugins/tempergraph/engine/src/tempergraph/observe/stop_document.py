@@ -415,7 +415,8 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
         waits = row.get("turn_wait")  # STD-B24: a running thread that waits for the machine's turn says so
         if isinstance(waits, Mapping):
             keys = ("prefix", "cwd", "since")
-            extra = tuple(k for k in ("place", "ahead", "holder", "holder_prefix") if k in waits)
+            extra = tuple(k for k in ("place", "ahead", "holder", "holder_prefix", "holder_no_live_command")
+                          if k in waits)
             return {**base, "turn_wait": {k: waits.get(k) for k in (*keys, *extra)}}
         return base
     readable = recs is not None
