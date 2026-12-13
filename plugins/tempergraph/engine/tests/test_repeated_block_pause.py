@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.api import Condition, Gate, Judge, Routing, Script, Step, Workflow
+from tempergraph.api import Condition, Gate, Judge, Routing, Script, Step, Value, Workflow
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.executors.standins import answer, standin
@@ -174,6 +174,24 @@ def test_rbp_ac4_a_persons_answer_takes_no_block_away(repo: Path, decision: str,
     ex.steps, ex.judges = list(steps), list(judges)
     out = resume(review_spec(), "T-1", repo, registry(ex), decision=decision, settings=NO_SLEEP)
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+
+
+def test_rbp_ac4_proceed_takes_no_block_away_from_a_later_return_to_the_unit(repo: Path) -> None:
+    # RBP-AC4 (RBP-B4): after `proceed`, a later gate sends the run back past `review`; its memory still holds `c1`
+    spec = review_spec()
+    units = dict(spec.units)
+    units["ship"] = Step(prompt="Ship {notes}", tools=["read"], produces={"shipped": Value(choices=["ok", "redo"])},
+                         gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-ship")], back_targets=["draft"],
+                                   loop_budget=3))
+    spec = dataclasses.replace(spec, units=units, order=("draft", "review", "ship"))
+    ship = answer("Shipped\nARTIFACT shipped: ok", session_id="s-ship")
+    ex = repeated(repo)
+    ex.steps = [ship, DRAFT, REVIEW]
+    ex.judges = [judge(rv("UNMET")), judge(), judge(rv("UNMET", "MET"))]
+    out = resume(spec, "T-1", repo, registry(ex), decision="proceed", settings=NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+    assert [g["token"] for g in records(repo) if g["kind"] == "gate" and g["unit"] == "ship"] == ["BACK"]
+    assert [g["token"] for g in records(repo) if g["kind"] == "gate" and g["unit"] == "review"][-1] == "ESCALATE"
 
 
 def test_rbp_ac4_a_fork_by_rerun_keeps_the_memory_of_its_checkpoint(repo: Path) -> None:
