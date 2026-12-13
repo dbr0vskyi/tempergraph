@@ -30,7 +30,7 @@ UNOPENED_FILES = 20  # JUO-B6: files shown for each blocker of an `unread_place`
 UNOPENED_CHARS = 200
 CANNOT_BE_MET_QUESTION = ("the judge says a criterion cannot be met as written: check the fact, and if it holds, "
                           "adjust the task outside this run")  # CNM-B5
-UNREAD_PLACE_QUESTION ="no retry was started: the judge did not open the places its grades rest on"
+UNREAD_PLACE_QUESTION = "no retry was started: the judge did not open the places its grades rest on"
 BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
 REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
 
