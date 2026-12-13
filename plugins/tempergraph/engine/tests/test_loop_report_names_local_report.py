@@ -78,6 +78,7 @@ def test_lfs_ac20_the_default_report_goes_with_no_prompt_no_wait_and_no_new_sett
     assert sorted(settings.CATALOG) == keys and not [k for k in keys if "excerpt" in k or "confirm" in k]
     body = host.issues[0]["body"]
     lines = body.splitlines()
+    assert lines[0] == filing.first_line()  # LIT-B1: a write sent with no confirmation
     (line,) = named(body, FP1)
     i = lines.index(line)
     assert lines[i - 1].startswith("3. `tempergraph rerun")  # only the named command lines are new
