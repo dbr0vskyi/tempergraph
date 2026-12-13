@@ -14,7 +14,8 @@ from tempergraph.improve import trials as trl
 from tempergraph.package.loader import load
 from tempergraph.store.layout import state_root_path
 
-from .test_proposals import CLUSTER, PROMPT, RULE, fake_runner, git, patch, pkg  # noqa: F401
+from .test_proposals import CLUSTER, PROMPT, RULE, fake_runner, patch
+from .test_proposals import pkg as pkg  # noqa: PLC0414  (a fixture, re-exported for pytest)
 
 CASES = "evals/cases.json"
 
@@ -82,11 +83,7 @@ def test_pci_ac1_earlier_refusals_keep_their_code(repo: Path, pkg: Path) -> None
     assert prp.record(root, spec, CLUSTER, "  \n", author="proposer", rule=RULE)["refusal"] == "empty_patch"
 
 
-def test_pci_ac1_a_proposer_session_editing_a_case_is_refused(repo: Path, pkg: Path) -> None:
-    root, spec = state_root_path(repo), load(pkg)
-    before = cases_text(pkg)
-    edits = both_edits(pkg)
-
+def session(pkg: Path, edits: dict[str, str | None]) -> Any:
     def step(req: Any) -> Any:
         for rel, text in edits.items():
             (req.workdir / rel).write_text(str(text))
@@ -94,8 +91,57 @@ def test_pci_ac1_a_proposer_session_editing_a_case_is_refused(repo: Path, pkg: P
 
     block = {"criteria": [{"n": n, "status": "MET", "evidence": "diff:1"} for n in (1, 2, 3)],
              "gap": False, "confidence": 0.75}
-    ex = standin("claude", steps=[step], judges=[answer("```json\n" + json.dumps(block) + "\n```", tools=("Read",))])
-    rec = prp.propose(root, spec, CLUSTER, ex)
+    return standin("claude", steps=[step], judges=[answer("```json\n" + json.dumps(block) + "\n```", tools=("Read",))])
+
+
+def test_pci_ac1_a_proposer_session_editing_a_case_is_refused(repo: Path, pkg: Path) -> None:
+    root, spec = state_root_path(repo), load(pkg)
+    before = cases_text(pkg)
+    rec = prp.propose(root, spec, CLUSTER, session(pkg, both_edits(pkg)))
     assert rec["state"] == "refused" and rec["refusal"] == "evals_touched", rec
     assert cases_text(pkg) == before
     assert_untrialled(root, spec, rec)
+
+
+def test_pci_ac1_a_proposer_session_editing_only_the_brief_is_drafted(repo: Path, pkg: Path) -> None:
+    root, spec = state_root_path(repo), load(pkg)
+    rec = prp.propose(root, spec, CLUSTER, session(pkg, {"prompts/draft.md": PROMPT}))
+    assert rec["state"] == "drafted" and rec["refusal"] is None, rec
+
+
+def test_pci_ac1_the_loops_proposal_through_act_is_refused(repo: Path, pkg: Path) -> None:
+    from tempergraph.improve import autonomy
+
+    from .test_proposal_literal_check import finding_for
+    from .test_run import registry
+
+    finding_for(repo)
+    root = state_root_path(repo)
+    before = cases_text(pkg)
+    ticket = {"state_root": str(root), "workflow": "release-notes", "autonomy": "propose", "mode": "stable",
+              "package_root": str(pkg), "executor": "claude", "fingerprints": ["workflow-retries_spent"]}
+    out = autonomy.act(ticket, registry(session(pkg, both_edits(pkg))), None, repo / "loop.jsonl")
+    rec = prp.load_proposal(root, str(out["proposal"]))
+    assert rec["author"] == "loop" and rec["state"] == "refused" and rec["refusal"] == "evals_touched", rec
+    assert out["trial"] is None and out["pull_request"] is None
+    assert cases_text(pkg) == before
+
+
+def test_pci_ac1_the_commands_refuse_a_refused_proposal_and_take_a_persons_patch(
+        repo: Path, pkg: Path, tmp_path: Path) -> None:
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+    from .test_proposal_literal_check import finding_for
+
+    root, spec = state_root_path(repo), load(pkg)
+    catalog = Catalog(specs={"release-notes": spec})
+    rec = prp.record(root, spec, CLUSTER, patch(pkg, both_edits(pkg)), author="proposer", rule=RULE)
+    code, _out, _err = cli(repo, None, "improve", "trial", str(rec["proposal_id"]), catalog=catalog)
+    assert code == 2 and not trl.all_trials(root)
+    diff = tmp_path / "change.diff"
+    diff.write_text(patch(pkg, both_edits(pkg)))
+    cid = finding_for(repo)
+    code, doc, err = cli(repo, None, "improve", "propose", "release-notes", cid,
+                         "--patch", str(diff), "--rule", RULE, "--json", catalog=catalog)
+    assert code != 2 and doc["state"] == "drafted", (doc, err)
