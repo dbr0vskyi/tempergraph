@@ -97,6 +97,18 @@ def test_pci_ac1_a_patch_without_file_headers_is_read_by_its_git_lines(repo: Pat
     assert rec["refusal"] == "evals_touched", rec
 
 
+@pytest.mark.parametrize("header", [
+    "diff --git a/Evals/calibration/draft/x/case.json b/Evals/calibration/draft/x/case.json\nnew file mode 100644\n",
+    'diff --git "a/evals/\\303\\251" "b/evals/\\303\\251"\nnew file mode 100644\nindex 0000000..e69de29\n',
+    "--- a/EVALS/cases.json\n+++ b/EVALS/cases.json\n@@ -1 +1 @@\n-x\n+y\n",
+])
+def test_pci_ac1_a_case_folded_or_quoted_evals_path_is_refused(repo: Path, pkg: Path, header: str) -> None:
+    # PCI-AC1: on a case-insensitive folder `Evals/` is `evals/`; git quotes a name with a non-ASCII character
+    root, spec = state_root_path(repo), load(pkg)
+    rec = prp.record(root, spec, CLUSTER, header, author="proposer", rule=RULE)
+    assert rec["refusal"] == "evals_touched", rec
+
+
 def test_pci_ac1_a_deeper_folder_named_evals_is_not_refused(repo: Path, pkg: Path) -> None:
     root, spec = state_root_path(repo), load(pkg)
     rec = prp.record(root, spec, CLUSTER, patch(pkg, {"prompts/evals/extra.md": "x\n"}), author="proposer", rule=RULE)

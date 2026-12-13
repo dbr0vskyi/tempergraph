@@ -504,7 +504,13 @@ def patch_paths(patch: str) -> list[str]:
         elif ln.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
             paths.append(ln.split(" ", 2)[2].strip().strip('"'))
         elif ln.startswith("diff --git "):
-            rest = ln[len("diff --git "):].strip().strip('"')
+            rest = ln[len("diff --git "):].strip()
+            if rest.startswith('"') and '" "' in rest:  # git quotes a name with a non-ASCII or special character
+                left, _, right = rest.partition('" "')
+                left, right = left.lstrip('"'), right.rstrip('"')
+                if left.startswith("a/") and right == "b/" + left[2:]:
+                    paths.append(left[2:])
+                continue
             half = len(rest) // 2
             if len(rest) % 2 == 1 and rest[:half].startswith("a/") and rest[half + 1:] == "b/" + rest[2:half]:
                 paths.append(rest[2:half])  # the same path on both sides; a rename names each side on its own line
@@ -590,7 +596,8 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("empty_patch")
     if not _inside(patch_paths(patch)):
         return refuse("outside_package")
-    if author in ("proposer", "loop") and any(Path(p).parts[:1] == ("evals",) for p in patch_paths(patch)):
+    if author in ("proposer", "loop") and any(Path(p).parts[:1] and Path(p).parts[0].lower() == "evals"
+                                             for p in patch_paths(patch)):  # any letter case: a folder may be case-folded
         return refuse("evals_touched")  # PCI-B1: the cases a proposal is graded on are no part of what it changes
     if lessonsmod.literals(rec["rule"]) or re.search(r"\b\w+-\d+\b|#\d+", rec["rule"]):
         return refuse("literal", literal=["rule"])

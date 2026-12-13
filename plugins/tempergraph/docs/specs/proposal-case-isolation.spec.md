@@ -25,6 +25,7 @@ WHEN a proposal of author `proposer` or `loop` ([PRP-B13](improvement-proposals.
 - GIVEN a proposer's patch that edits a brief and the label of a reviewed case WHEN the proposal is recorded THEN it is `refused` with `evals_touched`, every case file of the package is unchanged and `improve trial` of it exits 2 with nothing spent
 - GIVEN the same patch without its change under `evals/` WHEN the proposal is recorded THEN it is `drafted`
 - GIVEN a person's patch that edits a brief and the label of a reviewed case WHEN the proposal is recorded THEN it is `drafted`
+- GIVEN a patch whose path begins `Evals/`, `EVALS/` or a quoted `evals/` name, or a rename into or out of `evals/` WHEN the proposal is recorded THEN it is `refused` with `evals_touched`
 
 ### PCI-B2 The proposer's session is given no file of `evals/`
 
