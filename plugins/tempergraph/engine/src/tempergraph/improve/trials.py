@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import shutil
 import tempfile
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -413,6 +414,11 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
                            "at": (now or datetime.now(UTC)).isoformat(), "noise_floor": "unknown"}
     with tempfile.TemporaryDirectory(prefix="tg-trial-") as tmp:
         b_root = prp.apply_patch(spec.package_root, str(rec.get("patch") or ""), Path(tmp) / spec.package_root.name)
+        live_evals, b_evals = spec.package_root / "evals", b_root / "evals"  # PCI-B4: both arms hold the cases before
+        if b_evals.exists():
+            shutil.rmtree(b_evals)
+        if live_evals.is_dir():
+            shutil.copytree(live_evals, b_evals)
         scored = {}
         for arm, path in (("A", spec.package_root), ("B", b_root)):
             arm_spec = _load(path)

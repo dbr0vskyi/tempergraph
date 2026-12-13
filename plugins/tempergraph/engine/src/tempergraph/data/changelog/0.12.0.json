@@ -1016,6 +1016,28 @@
       "line": "A thread can continue another from an adjusted request, and a criterion left out is listed, counted and never read as met.",
       "group": "Runs",
       "note": "`run --continues <thread>` with `--changed LABEL=REASON` and `--left-out LABEL=REASON` (and `--reason` for an agent) starts a new thread at the tip of the continued thread's branch, with that branch as the pull request base, and names the continued thread and the entries in `run_started`, `status` and the detail. The outcome record of a thread that left criteria out holds `left_out[]`, its verdict is `met_with_open` when every gate passed, and `criteria_left_out` is in the run, stats, ledger and sink rows, and no met rate counts such a run. `resume`, a rewind and `rerun` exit 2 and write nothing when given a changed task or a request file edited since the start; the way is `run --continues`. Proof: CTN-AC1 to CTN-AC4, OUT-AC18, OUT-AC19, CST-AC15, CRS-AC4."
+    },
+    {
+      "id": "E0.12.0-46",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A patch of the proposer or the loop that touches the package's `evals/` is refused with `evals_touched`, the proposer's session is given no case, and both arms of a grader trial are scored on the cases before the patch.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a proposal of the proposer or the loop with an `evals/` path in its patch is now recorded `refused`; a person's patch, producer trials, the case-set digest and the base digest are as before, and no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "PCI-AC1",
+        "PCI-AC2",
+        "PCI-AC3",
+        "PCI-AC4"
+      ],
+      "line": "A proposer's or loop's patch touching `evals/` is refused, the proposer's session gets no case, and both grader-trial arms use the cases before the patch.",
+      "group": "Improvement loop",
+      "note": "`record` refuses a patch of author `proposer` or `loop` that changes, adds, removes or renames a path under the package's top-level `evals/` with `evals_touched`, after `outside_package` and before the literal check; such a proposal is never trialled. The proposer's session works on a copy of the package folder without `evals/`, which is restored before the diff and the proposal judge, also when the session fails, and the session marks no case `tune`. A grader trial replaces arm B's `evals/` with the live package's, so both arms are scored on the labels, case list and fixtures before the patch (PCI-B1 to PCI-B4)."
     }
   ],
   "release": {
