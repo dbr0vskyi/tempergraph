@@ -1,4 +1,4 @@
-"""The model-free parts of the independent review unit (IRV-B3, IRV-B4, IRV-B9 to IRV-B11; RVF-B1 to RVF-B7).
+"""The model-free parts of the independent review unit (IRV-B3, IRV-B4, IRV-B9 to IRV-B11, IRV-B28; RVF-B1 to RVF-B7).
 
 The findings document: its parser, its writer, the form check of its `Findings` section and the builder of the committed
 document. The reader's inputs: the change since the run's base commit and the task's numbered criteria, written to the
@@ -28,7 +28,7 @@ FILES = (REVIEW_DIR / FILES_NAME).as_posix()
 BASE = (REVIEW_DIR / BASE_NAME).as_posix()
 FAILED = (REVIEW_DIR / FAILED_NAME).as_posix()
 GIT_TIMEOUT = 120.0
-MARKS = ("blocking", "not blocking")
+MARKS = ("blocking", "not blocking", "cannot be met")
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbb53904"
 HAND_OVER = re.compile(r"\.(?:triage|setup|handoff|report|review|plan)\.md$")
 ITEM = re.compile(r"^\s*(\d+)[.)]\s+(.*?)\s*$")
@@ -140,7 +140,10 @@ def form_problems(text: str, workdir: Path) -> list[tuple[str, str]]:
         elif count is not None and not 1 <= f.line <= count:
             bad.append(f"names line {f.line}, outside `{f.file}` ({count} lines)")
         if f.mark not in MARKS:
-            bad.append(f"is marked `{f.mark}`, not `blocking` or `not blocking`" if f.mark else "has no mark")
+            bad.append(f"is marked `{f.mark}`, not `blocking`, `not blocking` or `cannot be met`" if f.mark
+                       else "has no mark")
+        elif f.mark == "cannot be met" and not f.text.strip():
+            bad.append("is marked `cannot be met` and states no fact; write the criterion's number and the fact")
         if bad:
             problems.append((f"finding {f.number}", f"finding {f.number} " + "; ".join(bad)))
     return problems

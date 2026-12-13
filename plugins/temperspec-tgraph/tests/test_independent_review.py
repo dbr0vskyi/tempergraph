@@ -81,6 +81,31 @@ def test_the_check_names_the_number_of_each_refused_finding(tmp_path: Path) -> N
     assert all(message for _, message in problems)
 
 
+def test_a_finding_marked_cannot_be_met_is_written_and_passes_the_form_check(tmp_path: Path) -> None:
+    # RVF-AC2 (RVF-B2), AC 2
+    line = "1. `src/a.py:3` cannot be met: criterion 2 names a file that no step can make exist"
+    doc = review.parse_document(_doc(line))
+    assert [(f.mark, f.text) for f in doc.findings] == [
+        ("cannot be met", "criterion 2 names a file that no step can make exist")]
+    assert review.format_finding(doc.findings[0]) == line
+    assert not doc.findings[0].blocking
+    assert _problems(tmp_path, _doc(line, "2. `src/a.py:4` blocking: wrong")) == []
+
+
+def test_a_finding_marked_cannot_be_met_with_no_text_is_refused_by_number(tmp_path: Path) -> None:
+    # RVF-AC3 (RVF-B3), AC 2
+    problems = _problems(tmp_path, _doc("1. `src/a.py:3` blocking: fine", "2. `src/a.py:4` cannot be met:",
+                                        "3. `src/a.py:5` cannot be met: a fact"))
+    assert _places(problems) == ["finding 2"]
+    assert "cannot be met" in problems[0][1] or "text" in problems[0][1]
+
+
+def test_a_finding_with_another_mark_is_still_refused(tmp_path: Path) -> None:
+    # RVF-AC3 (RVF-B3): the mark `maybe` is refused beside the three marks
+    problems = _problems(tmp_path, _doc("1. `src/a.py:3` maybe: unsure"))
+    assert _places(problems) == ["finding 1"] and "cannot be met" in problems[0][1]
+
+
 def test_a_complete_finding_passes(tmp_path: Path) -> None:
     # AC 3, RVF-AC3 (RVF-B3)
     assert _problems(tmp_path, _doc("1. `src/a.py:3` blocking: x", "2. `docs/a.spec.md:2` not blocking: y")) == []
@@ -459,6 +484,32 @@ def test_irv_ac9_the_evidence_names_the_step_a_blocking_finding_goes_back_to_and
     assert not [f for f in calm.findings if f.criterion == "ts-rev-step"]
 
 
+def test_the_evidence_lists_a_finding_marked_cannot_be_met_and_sends_the_run_to_no_step(tmp_path: Path) -> None:
+    # IRV-AC29 (IRV-B28), RVF-AC2, AC 2
+    ctx = _ctx(tmp_path / "a", None)
+    review_doc = Path(ctx.workdir) / "docs" / "tasks" / "i1.review.md"
+    review_doc.write_text(_doc("1. `src/a.py:3` cannot be met: criterion 2 names a file no step can make exist"))
+    res = checks.review_check(ctx)
+    assert not [f for f in res.findings if f.criterion == "ts-rev-form" and f.status == "fail"
+                and f.place.startswith("finding")]
+    assert "1. `src/a.py:3`" in res.evidence and "criterion 2 names a file no step can make exist" in res.evidence
+    assert "go back to the" not in res.evidence
+    review_doc.write_text(_doc("1. `src/a.py:3` cannot be met: a fact", "2. `src/a.py:4` blocking: a defect"))
+    both = checks.review_check(ctx).evidence
+    assert "a fact" in both and "2. `src/a.py:4` a defect" in both and "go back to the" not in both
+    review_doc.write_text(_doc("1. `src/a.py:4` blocking: a defect"))
+    assert "go back to the" in checks.review_check(ctx).evidence
+
+
+def test_the_prompt_names_the_three_marks_and_when_a_finding_cannot_be_met() -> None:
+    # IRV-AC8, IRV-AC24 (IRV-B8, IRV-B24), RVF-AC2, AC 2
+    prompt = " ".join((ROOT / "prompts" / "independent_review.md").read_text(encoding="utf-8").lower().split())
+    assert "`blocking`, `not blocking` or `cannot be met`" in prompt
+    assert "only for a fact no step of the run can change" in prompt
+    assert "criterion's number and the fact" in prompt
+    assert "a defect a step could fix is never marked so" in prompt
+
+
 def test_a_merged_base_branch_reaches_neither_the_inputs_nor_the_check(tmp_path: Path) -> None:
     # AC 8, IRV-AC28 (IRV-B28)
     work = _run(tmp_path)
@@ -682,7 +733,7 @@ class Stand:
     under `Findings` in each of its sessions, in order; the last holds for every session after it."""
 
     def __init__(self, route: str = "plan", reviews: list[list[str]] | None = None, back_to_triage: bool = False,
-                 quick_spec_files: int = 0) -> None:
+                 quick_spec_files: int = 0, states: dict[str, tuple[str, str]] | None = None) -> None:
         from tempergraph.executors.standins import standin
 
         self.inner = standin("claude")
@@ -691,6 +742,9 @@ class Stand:
         self.reviews = reviews if reviews is not None else [["None"]]
         self.back_to_triage = back_to_triage
         self.quick_spec_files = quick_spec_files
+        # `states` scripts the code and outcome judges: unit -> (grade of its first criterion, the fact it states as
+        # `cannot_be_met`, or "" for no statement)
+        self.states = states or {}
         self.sessions: list[dict[str, Any]] = []
         self.readers: list[dict[str, str]] = []
 
@@ -766,12 +820,24 @@ class Stand:
         failing: dict[str, Any] | None = None
         if unit == "independent_review":
             doc = Path(req.workdir) / "docs" / "tasks" / f"{TASK}.review.md"
-            blocking = [f for f in review.parse_document(doc.read_text(encoding="utf-8")).findings if f.blocking]
+            found = review.parse_document(doc.read_text(encoding="utf-8")).findings
+            blocking = [f for f in found if f.blocking]
+            stated = [f for f in found if f.mark == "cannot be met"]
             step = re.search(r"go back to the `(\w+)` step", req.prompt)
             if blocking:
-                assert step is not None, "the check's finding of the step reaches the judge"
+                if not stated:
+                    assert step is not None, "the check's finding of the step reaches the judge"
                 failing = {"id": "ts-rev-blockers", "evidence": review.reason_text(blocking),
-                           "defect_in": "plan" if step.group(1) == "plan" else "code_report"}
+                           "defect_in": "plan" if step is not None and step.group(1) == "plan" else "code_report"}
+            if stated:  # the reader's statement reaches the judge's row with the reader's fact
+                at = next((i for i, (_, cid) in enumerate(shown) if cid == "ts-rev-blockers"), 0)
+                rows[at]["cannot_be_met"] = stated[0].text
+        elif unit in self.states:
+            status, fact = self.states[unit]
+            rows[0]["cannot_be_met"] = fact
+            if status != "MET":
+                rows[0].update({"status": status, "evidence": "scripted", "place": "docs/tasks",
+                                "fix": "address the point", "defect_in": "code_report"})
         elif unit == "code" and self.back_to_triage and self.units("judge").count("code") == 1:
             failing = {"id": SPEC.units[unit].gate.criteria[0].id, "evidence": "the task is larger than the quick lane", "defect_in": "triage_note"}
         if failing is not None:

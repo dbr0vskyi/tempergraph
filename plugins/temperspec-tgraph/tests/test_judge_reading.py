@@ -265,6 +265,16 @@ def test_the_review_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statemen
     assert STATEMENT_CHANGES_NO_GRADE in _texts()[name]
 
 
+def test_the_review_brief_states_what_the_reader_marked_and_lists_each_blocking_finding() -> None:
+    # JRD-AC17, AC 2
+    text = _texts()["independent_review"]
+    assert "for each finding the reader marked `cannot be met`, state `cannot_be_met` for `ts-rev-blockers`" in text
+    assert "with the fact the reader wrote" in text and "do not judge whether the fact holds" in text
+    assert "list no finding marked `cannot be met` among the blocking findings" in text
+    assert ("grade `ts-rev-blockers` unmet and list each blocking finding by its number, file, line and text "
+            "whenever the reader marked one blocking, whether or not a finding is marked `cannot be met`") in text
+
+
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
     # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases
