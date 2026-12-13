@@ -1199,12 +1199,15 @@ def test_ac1_a_judge_that_states_cannot_be_met_ends_the_run_paused_with_no_step_
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["reason"] == "cannot_be_met", out.payload
     assert FACT in json.dumps(out.payload)
-    steps = stand.units()
+    # the criterion, the fact and the question are shown
+    entries = out.payload["cannot_be_met"]
+    assert entries and FACT in entries[0]["fact"] and entries[0]["criterion"]
     if unit == "code":
-        assert steps.count("code") == 1 and steps[-1] == "code"
-    else:
-        assert steps[-1] in {"code", "independent_review"}
-        assert steps.count("code") == 1
+        assert entries[0]["criterion"] == SPEC.units["code"].gate.criteria[0].id
+    assert str(out.payload["question"]).strip()
+    # no step starts after the judge that stated it: its session is the last one of the run
+    assert stand.sessions[-1]["kind"] == "judge" and stand.sessions[-1]["unit"] == unit, stand.sessions[-1]
+    assert stand.units().count("code") == 1
     graded = [r for r in _records(repo, "judgement") if r.get("unit") == unit]
     assert graded and "UNMET" in json.dumps(graded[-1]), "the grade is recorded as the judge gave it"
 
@@ -1222,6 +1225,11 @@ def test_ac1_a_fixable_defect_graded_unmet_with_no_statement_goes_back_as_on_the
         assert stand.units().count("code") == 2
     else:
         assert stand.units().count("code") >= 2, stand.units()
+        # the step after the judge's first grade: the code gate's own step; the outcome gate sends the run to the
+        # earliest step that serves the failing criterion (OUT-B16), which for the first criterion is the triage step
+        at = next(i for i, s in enumerate(stand.sessions) if s["kind"] == "judge" and s["unit"] == unit)
+        after = next(s["unit"] for s in stand.sessions[at + 1:] if s["kind"] == "step")
+        assert after == ("code" if unit == "code" else "triage"), after
 
 
 # RVF-AC1 (RVF-B1), AC 3
