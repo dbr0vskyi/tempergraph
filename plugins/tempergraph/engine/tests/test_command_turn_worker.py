@@ -260,7 +260,7 @@ def _start_worker(gate: GateSpec, ctx: Any) -> threading.Thread:
 
 def test_a_command_outliving_its_signalled_worker_keeps_the_turn_until_it_ends(
         base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    # TRH-AC1 (TRH-B1, TRN-B3, TRQ-B1): the worker is ended with a signal while its command runs, the runner stays alive
+    # AC 1, TRH-AC1 (TRH-B1, TRN-B3, TRQ-B1): the worker is ended with a signal while its command runs, the runner stays alive
     monkeypatch.setattr(command_turn, "POLL_S", 0.05)
     ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 4", 90.0, wait_s=3600, holder=False)
     assert ctx.turn_lock is not None
@@ -295,7 +295,7 @@ def test_a_command_outliving_its_signalled_worker_keeps_the_turn_until_it_ends(
 
 def test_a_preview_command_that_ended_with_its_worker_frees_the_turn_for_the_gate(
         base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    # TRH-AC2 (TRH-B2, CHK-B15): the engine ends the worker at its limit and takes its command with it
+    # AC 2, TRH-AC2 (TRH-B2, CHK-B15): the engine ends the worker at its limit and takes its command with it
     monkeypatch.setattr(command_turn, "POLL_S", 0.05)
     ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 30", 90.0, wait_s=3600, holder=False)
     assert ctx.turn_lock is not None
@@ -327,7 +327,7 @@ def test_a_preview_command_that_ended_with_its_worker_frees_the_turn_for_the_gat
 
 def test_a_preview_command_alive_after_a_signalled_worker_holds_the_turn_for_the_gate(
         base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    # TRH-AC2 (TRH-B2, TRN-B16, TRN-B18): the command still runs after the worker was signalled: the hold stands and
+    # AC 2, TRH-AC2 (TRH-B2, TRN-B16, TRN-B18): the command still runs after the worker was signalled: the hold stands and
     # the gate's command of the same run shares it; the turn is free once the command's process ends
     ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 3", 90.0, wait_s=3600, holder=False)
     assert ctx.turn_lock is not None

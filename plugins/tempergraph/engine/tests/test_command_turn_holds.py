@@ -225,7 +225,7 @@ with lock.exclusive(Path(sys.argv[1])):
 
 
 def test_a_command_ending_under_a_locked_turn_file_frees_the_turn_at_the_next_look(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # TRH-AC3 (TRH-B3)
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 3, TRH-AC3 (TRH-B3)
     home = tmp_path / "home"
     monkeypatch.setattr(command_turn, "LOCK_WAIT_S", 0.3)
     a, token = _hold(tmp_path, home)
