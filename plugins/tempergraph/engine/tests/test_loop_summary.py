@@ -232,7 +232,7 @@ def test_a_review_leaves_its_finding_and_top_observations_in_the_summary(tmp_pat
          "lenses": {"friction": False, "outcome": False}, "dry_run": False, "issue_repository": "team/notes"}
     child.process(t, registry(standin("claude", judges=[kept_block()] * 3)), MemoryCodeHost())
     (s,) = summaries(tmp_path, "S-4")
-    assert s["recorded"] == 1 and s["filed"] == 0  # the `review_repeat` finding counts as recorded
+    assert s["recorded"] == 1 and s["filed"] == 1  # the `review_repeat` finding is recorded and files (SRV-B28)
     assert [(o["category"], o["unit"]) for o in s["top"]] == [("prompt_misread", "code")] * 3
     assert all(set(o) == {"category", "unit", "confidence"} for o in s["top"])  # no note text
 

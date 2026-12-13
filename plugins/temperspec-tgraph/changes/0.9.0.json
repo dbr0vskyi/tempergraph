@@ -145,6 +145,23 @@
         "PRD-AC11"
       ],
       "note": "Both gates ask for each verification command with the run's five notes left out, so the outcome gate starts no process for a command the code gate passed when only those notes changed. A due regeneration runs and commits after the code step's session and before its gate, and the regeneration unit judges that pass. The outcome check fails `ts-verify` and pauses with kind `escalation` when its command list differs from the one the code gate passed, and records the starts and seconds of the run's verification commands, which the pull request description states."
+    },
+    {
+      "id": "E0.9.0-7",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the engine manifest declares the loop's aims: per-run targets and the cost share of the discovery and code units",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one optional block of `tempergraph.json` read only by the improvement loop and `run --check`; no step, gate, prompt or stored document of a run changes; needs an engine that reads `improvement.aims` (AIM-B1)"
+      },
+      "proof": [],
+      "line": "`improvement.aims` in the package manifest sets the loop's cost, wall-time and outcome targets and two units' cost shares.",
+      "group": "Plans",
+      "note": "`improvement.aims` sets `targets.cost_usd` 18.66, `targets.wall_minutes` 211.5 and `targets.met_share` 0.86, and `units.discovery.cost_share` 0.324 and `units.code.cost_share` 0.125. Each is the figure of the 48 threads of this workflow whose last segment was a final exit between 2026-12-04 and 2026-12-09 in the published run rows of the stats branch: the median cost per thread (reported, else estimated, summed over its segments), the median wall minutes per thread (summed segment `wall_s`), the share of the 43 threads that reached the outcome gate graded `met` or `met_with_open` (37), and each unit's share of the 1,014.25 USD those threads cost by unit. The cost lens measures against them in place of the engine's own ratios, and `run --check` warns when no run of the last 30 days came under a target. No judge cost share and no invariant pattern is declared: the published rows give no cost by session kind, and the boundary files are the target repository's."
     }
   ],
   "release": {

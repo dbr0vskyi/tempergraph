@@ -1,5 +1,5 @@
-"""The two open questions of task i171 stay in the specs (AC 8, AC 9): they are questions for the owner, so no
-behaviour states them and a test keeps their content."""
+"""The open question of task i171 on the friction floor stays in its spec (AC 8); the one on review repeats is answered
+and closed (AC 9)."""
 
 from __future__ import annotations
 
@@ -21,8 +21,7 @@ def test_ac8_the_friction_floor_question_carries_the_measured_distribution() -> 
         assert part in item, part
 
 
-def test_ac9_the_review_repeat_question_is_kept_with_its_default() -> None:  # AC 9
-    section = open_questions("review-repeats.spec.md")
-    (item,) = [ln for ln in section.splitlines() if "review_repeat" in ln and ln.startswith("- ")]
-    assert "improve backlog" in item and "SRV-B28" in item
-    assert "Until answered: no" in item and "files no issue" in item
+def test_ac9_the_review_repeat_question_is_closed_with_the_owners_answer() -> None:  # AC 9, SRV-AC11
+    text = (SPECS / "review-repeats.spec.md").read_text(encoding="utf-8")
+    assert "\n## Open questions\n" not in text  # answered by the owner: file them (SRV-B28)
+    assert "### SRV-B28 A review repeat is the proposer's input and an issue" in text

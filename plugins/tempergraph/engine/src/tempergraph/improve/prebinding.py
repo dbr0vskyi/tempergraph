@@ -18,6 +18,7 @@ from tempergraph.improve.codehost import CodeHostError, NotFound
 
 BIND = "tempergraph:bind="
 CRITERION_CAUSES = frozenset({"judge_blocked"})  # SIL-B12: the cause's detail part is a criterion id
+CATEGORY_CAUSES = frozenset({"review_repeat", "artifact_observation"})  # PBD-B2: the detail part is a review category
 RELATED_MAX = 5
 
 
@@ -40,9 +41,18 @@ def is_token(text: str, word: str) -> bool:
 
 
 def words_of(cause: str) -> list[str]:
-    """The cause code (before the first `:`) and, for a cause that carries one, its criterion id."""
+    """The cause code (before the first `:`) and, for a cause that carries one, its criterion id; for a cause that
+    names a review category, the category alone (PBD-B2)."""
     code, _, detail = cause.partition(":")
+    if code in CATEGORY_CAUSES and detail:
+        return [detail]
     return [code, *([detail] if code in CRITERION_CAUSES and detail else [])]
+
+
+def bind_name(cause: str) -> str:
+    """PBD-B3: what a bind line names after the workflow: the cause code, with its category for a cause that names one."""
+    code, _, detail = cause.partition(":")
+    return f"{code}:{detail}" if code in CATEGORY_CAUSES and detail else code
 
 
 def _text(issue: Mapping[str, Any]) -> str:
@@ -75,7 +85,7 @@ def candidates(issues: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
     by token or whose body holds `tempergraph:bind=`, and only when it has any (PBD-B3)."""
     cause = str(finding.get("cause") or "")
     code = cause.partition(":")[0]
-    line = f"{BIND}{finding.get('workflow')}/{code}"
+    line = f"{BIND}{finding.get('workflow')}/{bind_name(cause)}"
     by_token: list[dict[str, Any]] = []
     by_line: list[dict[str, Any]] = []
     failed = False

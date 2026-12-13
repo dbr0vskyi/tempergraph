@@ -248,6 +248,12 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
         return Decision(action="record", reason=str(f.get("class")), candidate=c)
     if repo is None:
         return Decision(action="record", reason="host" if f.get("side") == "host" else "no_repository", candidate=c)
+    if c.lens in ("review", "artifact"):  # SRV-B28, ALN-B34: its thresholds and corroboration were met when recorded
+        return Decision(action="file", reason="review_repeat" if c.lens == "review" else "corroborated", candidate=c,
+                        repo=repo)
+    if c.lens == "cost":  # LCR-B6: a cost rule decides by its own figures; no judge and no count
+        return Decision(action="file", reason="cost_rule", candidate=c, repo=repo) if f.get("files") else \
+            Decision(action="record", reason="below_floor", candidate=c)
     if f.get("repeat_class") in ("polish", "undecided"):  # FFD-B11: recorded before the count and attribution rules
         counts, _ = _pattern(c, history, now)
         return Decision(action="record", reason=str(f["repeat_class"]), candidate=c, counted=counts)
@@ -1075,6 +1081,7 @@ def _figures(ds: Sequence[Decision], collector: Gate = None, ctx: Mapping[str, A
             for k, v in sorted(shown.items()):
                 _emit(collector, section, "pattern", k, allowed=report_sets.closed("pattern"))
                 _emit(collector, section, "pattern_count", v)
+        row += _corroboration(f, names, collector)  # LCR-B5, SRV-B28, ALN-B34: ids, enums and numbers, through the gate
         rows.append(row + ".")
         if unit:  # LRC-B6 to LRC-B8: a unit the `id` type refuses is not shown; a finding with no unit has no label
             label = f"`{unit}` " if unit != "-" else ""
@@ -1082,6 +1089,48 @@ def _figures(ds: Sequence[Decision], collector: Gate = None, ctx: Mapping[str, A
             rows += _rate_lines(label, _rate_rows(x.candidate, f, cache), collector)
     rows += [_pair_line(p, collector) for p in (ctx or {}).get("pairs") or ()]  # LFF-B14: the latest 20 pairs
     return rows
+
+
+_FIGURE_BASES = report_sets.FIGURE_BASES
+
+
+def _figure_pairs(v: Any, names: frozenset[str]) -> list[tuple[str, str, Any]]:
+    """LCR-B5: the (name, arm, number) of each figure of a cost rule; a name is a word of the closed list, an arm an
+    `id` the run declares or records; a figure whose name is not so admitted is left out."""
+    if not isinstance(v, Mapping):
+        return []
+    out: list[tuple[str, str, Any]] = []
+    for k, n in sorted(v.items(), key=lambda kv: str(kv[0])):
+        base, _, arm = str(k).partition(".")
+        if base in _FIGURE_BASES and _number(n) and (not arm or _id(arm, names)):
+            out.append((base, arm, n))
+    return out[:30]
+
+
+def _corroboration(f: Mapping[str, Any], names: frozenset[str], collector: Gate = None) -> str:
+    """The figures of a cost rule, the runs that kept a review category and what corroborated an artifact
+    observation, each value through the type its field declares (LRF-B1, LRF-B3, LRF-B4)."""
+    row = ""
+    shown = _figure_pairs(f.get("figures"), names)
+    for base, arm, n in shown:
+        _emit(collector, SECTION_FIGURES, "figure", base, allowed=_FIGURE_BASES)
+        if arm:
+            _emit(collector, SECTION_FIGURES, "figure_arm", arm)
+        _emit(collector, SECTION_FIGURES, "figure_value", n)
+    if shown:
+        row += "; figures " + ", ".join(f"`{b}{'.' + a if a else ''}` {n}" for b, a, n in shown)
+    if not causes.CAUSE_FACTS.get(str(f.get("cause") or "").split(":", 1)[0]):
+        for label, field in (("runs", "run"), ("sessions", "session")):
+            got = sorted(_ids(f.get(label), names))  # an id only when the run declares or records it (LRF-B3)
+            for r in got:
+                _emit(collector, SECTION_FIGURES, field, r)
+            if got:
+                row += f"; {label} " + ", ".join(f"`{r}`" for r in got)
+    by = f.get("corroborated_by")
+    if isinstance(by, str) and _kind(by, "enum", "corroborated_by"):
+        _emit(collector, SECTION_FIGURES, "corroborated_by", by, allowed=report_sets.closed("corroborated_by"))
+        row += f"; corroborated by `{by}`"
+    return row
 
 
 def _counts(v: Any, kind: str, names: frozenset[str], key: str | None = None) -> str:

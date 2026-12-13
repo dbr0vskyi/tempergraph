@@ -183,7 +183,10 @@ def _table() -> dict[tuple[str, str], str]:
                      "refused_count": "number", "kept_whole_count": "number", "rate_workflow_version": "version",
                      "rate_occurrences": "number", "rate_denominator": "number", "rate_runs": "number",
                      "rate_engine_version": "version", "rate_first": "time", "rate_last": "time",
-                     "rate_counted": "enum"})
+                     "rate_counted": "enum",
+                     # a cost rule's figures, the runs that kept a category, what corroborated it (LCR-B5, ALN-B34)
+                     "figure": "enum", "figure_arm": "id", "figure_value": "number", "run": "id",
+                     "corroborated_by": "enum"})
     add("what was answered", {"unit": "id", "decision": "enum", "reason": "enum", "criterion": "id",
                               "count": "number", "items": "number", "wait_s_median": "number", "from_unit": "id",
                               "runs": "number", "text": "engine text"})

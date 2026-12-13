@@ -73,6 +73,7 @@ class ScriptedExecutor:
     judges: list[Reply] = field(default_factory=list)
     probe_report: ProbeReport = field(default_factory=lambda: ProbeReport(ok=True, version="standin"))
     calls: list[Call] = field(default_factory=list)
+    text_events: bool = False  # push the reply's last text line after its calls, as the Claude adapter does
 
     @property
     def name(self) -> str:
@@ -109,6 +110,9 @@ class ScriptedExecutor:
                 started.update(capability=c.capability, input_summary=c.target)
             sink.push(Event(kind="tool_started", data=started))
             sink.push(Event(kind="tool_finished", data={"call_id": c.call_id, "ok": c.ok}))
+        last = next((ln for ln in reversed((res.text or "").splitlines()) if ln.strip()), "")
+        if self.text_events and last:
+            sink.push(Event(kind="text", data={"last_line": last[:200]}))
         sink.push(Event(kind="result", data={"ok": res.ok, "usage": res.usage}))
         return replace(res, cli_version=res.cli_version or self.probe_report.version)
 

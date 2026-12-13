@@ -175,11 +175,14 @@ def record_names(records: Sequence[Mapping[str, Any]]) -> frozenset[str]:
 
 def finding_names(finding: Mapping[str, Any]) -> frozenset[str]:
     """The names a finding of the loop holds from the engine's own records: workflow, unit, child, parent, thread,
-    the thread it reran and the machine."""
+    the thread it reran, the machine and the runs and sessions it names."""
     out = {str(finding[k]) for k in ("workflow", "unit", "child", "parent", "thread", "rerun_of", "machine")
            if isinstance(finding.get(k), str) and finding[k]}
     if finding.get("child"):
         out.add(_unit_of(finding))
+    for key in ("runs", "sessions"):  # LRF-B3: the threads and sessions a finding across runs names, as the engine recorded them
+        got = finding.get(key)
+        out |= {x for x in (got if isinstance(got, list | tuple) else ())[:20] if isinstance(x, str) and x}
     return frozenset(out)
 
 
