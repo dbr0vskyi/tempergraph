@@ -17,7 +17,7 @@ Split from [stop-document](stop-document.spec.md) by capability, keeping its ids
 
 ### STD-B21 What is left out is counted
 
-WHEN the document does not show every item of a list THE engine SHALL give in `left_out`, under the list's name (`resume`, `failed`, `unmet`, `blockers`, `tool_access`, `questions`, `budgets`, `earlier`, `units` or `events`), the number of items it does not show, counting among the blockers those the pause itself left out ([HUM-B22](gate-and-human.spec.md)), and end the text form with one line that gives the same counts.
+WHEN the document does not show every item of a list THE engine SHALL give in `left_out`, under the list's name (`resume`, `failed`, `unmet`, `blockers`, `tool_access`, `questions`, `block_repeat`, `cannot_be_met`, `budgets`, `earlier`, `units` or `events`), the number of items it does not show, counting among the blockers those the pause itself left out ([HUM-B22](gate-and-human.spec.md)), and end the text form with one line that gives the same counts.
 
 - GIVEN a pause whose payload lists 20 blockers and left 5 out, and a text form that holds all 20 WHEN built THEN `left_out.blockers` is 5 and the last line of the text says so
 - GIVEN a document that shows every item of every list WHEN built THEN `left_out` is empty and the text has no such line

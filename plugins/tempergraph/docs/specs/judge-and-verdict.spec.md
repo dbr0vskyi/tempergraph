@@ -9,6 +9,7 @@ Every model step is graded by a fresh, read-only judge session that reports a fi
 - `budgets-and-failures.spec.md`: a usage limit spends no counter (BUD-B17)
 - `check-contract-and-command-runs.spec.md`: what a check returns (CHK-B14)
 - `contracts.spec.md`: model aliases and their resolution (CON-B3)
+- `criterion-cannot-be-met.spec.md`: a statement that a criterion cannot be met (CNM-B3)
 - `criterion-selection.spec.md`: the criteria a judge is shown (CSL-B4)
 - `executor-interface.spec.md`: judge executor selection (EXI-B24)
 - `independence-guard.spec.md`: independence guard and judge views
@@ -99,7 +100,7 @@ WHEN a judge prompt is rendered THE engine SHALL add the step's final text up to
 
 ### JDG-B13 Verdict derivation
 
-WHEN a verdict is derived THE engine SHALL treat MET without evidence as PARTIAL; a criterion shown to the judge and not reported, or N/A without a reason (a check's `n_a` message counting as the reason), as UNMET; a blocker UNVERIFIABLE as an unresolved gap, ESCALATE; failing blockers that all name in `defect_in` an allowed back target (listed, and run or skipped by a route on this path) as BACK to the earliest such target; failing blockers as JDG-B8 when they all carry `no_change` under `escalate`; other failing blockers as RETRY, budget permitting, except as JBP-B5 and JUO-B5 say; and no failing blocker as PROCEED, unmet warnings passing once to the next step as notes; ignoring a verdict the judge writes itself and only logging a mismatch; never letting confidence decide; and never yielding PROCEED on a timeout, a parse failure, a guard discard (an unresolved gap with confidence 0.0) or an infra failure.
+WHEN a verdict is derived THE engine SHALL treat MET without evidence as PARTIAL; a criterion shown to the judge and not reported, or N/A without a reason (a check's `n_a` message counting as the reason), as UNMET; a blocker UNVERIFIABLE as an unresolved gap, ESCALATE; failing blockers that all name in `defect_in` an allowed back target (listed, and run or skipped by a route on this path) as BACK to the earliest such target; failing blockers as JDG-B8 when they all carry `no_change` under `escalate`; other failing blockers as RETRY, budget permitting, except as JBP-B5 and JUO-B5 say; and no failing blocker as PROCEED, unmet warnings passing once to the next step as notes; any grades as ESCALATE when the judgement holds a statement that a criterion cannot be met ([CNM-B3](criterion-cannot-be-met.spec.md)); ignoring a verdict the judge writes itself and only logging a mismatch; never letting confidence decide; and never yielding PROCEED on a timeout, a parse failure, a guard discard (an unresolved gap with confidence 0.0) or an infra failure.
 
 - GIVEN a blocker UNMET whose `defect_in` names an allowed back target WHEN the verdict is derived THEN it is BACK to that target
 - GIVEN a judgement discarded by the guard WHEN the verdict is derived THEN it is ESCALATE with confidence 0.0
