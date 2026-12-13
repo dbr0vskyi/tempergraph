@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 
 from tempergraph.improve import proposals as prp
-from tempergraph.package.loader import load
 from tempergraph.store.layout import state_root_path
 
 from .fixtures.packages import minimal_package
