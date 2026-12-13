@@ -1,0 +1,248 @@
+"""A hold lasts as long as a live command stands behind it (command-turn-holds spec: TRH-B1 to TRH-B3)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from tempergraph.durability.lock import RunLock
+from tempergraph.run import command_turn
+
+
+@pytest.fixture(autouse=True)
+def _fast(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(command_turn, "POLL_S", 0.05)
+
+
+def _turn_json(home: Path) -> Path:
+    return home / "locks" / "command-turn" / "turn.json"
+
+
+def _dead_pid() -> int:
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait(30)
+    return p.pid
+
+
+def _set_procs(home: Path, procs: dict[str, object] | None) -> None:
+    path = _turn_json(home)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    if procs is None:
+        doc.pop("procs", None)
+    else:
+        doc["procs"] = procs
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def _hold(tmp_path: Path, home: Path, name: str = "a") -> tuple[RunLock, str]:
+    lock = RunLock(tmp_path / "locks" / f"{name}.lock").acquire()
+    turn = command_turn.try_acquire(home, f"wf/{name}", lock.path, "make test")
+    assert turn is not None and turn.token
+    return lock, turn.token
+
+
+def _tree(home: Path) -> dict[str, str]:
+    return {str(p.relative_to(home)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(home.rglob("*")) if p.is_file()}
+
+
+def test_a_hold_with_no_live_process_is_free_for_the_first_waiter_at_once(tmp_path: Path) -> None:  # TRH-AC1
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    b_run = RunLock(tmp_path / "locks" / "b.lock").acquire()  # waiting runs are alive (TRQ-B6)
+    c_run = RunLock(tmp_path / "locks" / "c.lock").acquire()
+    b_lock, c_lock = b_run.path, c_run.path
+    try:
+        # two waiters of different runs look while the holder's command lives: B is first of the queue
+        got_b, find_b = command_turn._step(home, "wf/b", b_lock, "make test", "tb", wait=True)
+        got_c, find_c = command_turn._step(home, "wf/c", c_lock, "make test", "tc", wait=True)
+        assert got_b is None and got_c is None
+        assert find_b is not None and find_b.holder == "wf/a" and find_c is not None and find_c.place == 2
+        _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})
+        assert not command_turn.held_by_other(home, "wf/b", b_lock)
+        got_c, find_c = command_turn._step(home, "wf/c", c_lock, "make test", "tc", wait=True)
+        assert got_c is None and find_c is not None and find_c.holder is None and find_c.place == 2
+        got_b, _ = command_turn._step(home, "wf/b", b_lock, "make test", "tb", wait=True)
+        assert got_b is not None and got_b.state == "taken"
+        state = json.loads(_turn_json(home).read_text(encoding="utf-8"))
+        assert state["thread"] == "wf/b"
+    finally:
+        a.release()
+        b_run.release()
+        c_run.release()
+
+
+def test_a_waiter_takes_a_hold_that_ended_in_its_first_look_and_the_queue_file_goes(tmp_path: Path) -> None:  # TRH-AC1
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    try:
+        _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})
+        t0 = time.monotonic()
+        t = command_turn.acquire(home, "wf/b", tmp_path / "locks" / "b.lock", "make test", 60)
+        assert t.state == "taken" and t.token and time.monotonic() - t0 < 5 and t.waited_s == 0
+        assert not (home / "locks" / "command-turn" / "queue.json").exists()
+    finally:
+        a.release()
+
+
+def test_one_live_item_keeps_the_turn_and_the_last_end_frees_it(tmp_path: Path) -> None:  # TRH-AC1 (TRN-B18)
+    home = tmp_path / "home"
+    a_lock = RunLock(tmp_path / "locks" / "a.lock").acquire()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        t1 = command_turn.try_acquire(home, "wf/a", a_lock.path, "make test", token="t1")
+        t2 = command_turn.try_acquire(home, "wf/a", a_lock.path, "make test", token="t2")
+        assert t1 is not None and t2 is not None  # the second item joins
+        b_run = RunLock(tmp_path / "locks" / "b.lock").acquire()
+        b_lock = b_run.path
+        _set_procs(home, {"t1": {"pid": _dead_pid(), "start": None}, "t2": {"pid": child.pid, "start": None}})
+        assert command_turn.try_acquire(home, "wf/b", b_lock, "make test") is None
+        # a write by the release of the live token drops the dead one: the file goes with the last token
+        got, _ = command_turn._step(home, "wf/b", b_lock, "make test", "tb", wait=True)
+        assert got is None
+        command_turn.release(home, "t2")
+        assert not _turn_json(home).exists()
+        # the holder's next long command queues behind the waiter
+        assert command_turn.try_acquire(home, "wf/a", a_lock.path, "make test") is None
+        got, _ = command_turn._step(home, "wf/b", b_lock, "make test", "tb", wait=True)
+        assert got is not None and got.state == "taken"
+    finally:
+        b_run.release()
+        child.kill()
+        child.wait(30)
+        a_lock.release()
+
+
+def test_the_turn_is_taken_only_after_the_last_live_process_ended(tmp_path: Path) -> None:  # TRH-AC1
+    home = tmp_path / "home"
+    a_lock = RunLock(tmp_path / "locks" / "a.lock").acquire()
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        command_turn.try_acquire(home, "wf/a", a_lock.path, "make test", token="t1")
+        command_turn.try_acquire(home, "wf/a", a_lock.path, "make test", token="t2")
+        _set_procs(home, {"t1": {"pid": _dead_pid(), "start": None}, "t2": {"pid": child.pid, "start": None}})
+        b_lock = tmp_path / "locks" / "b.lock"
+        assert command_turn.try_acquire(home, "wf/b", b_lock, "make test") is None
+        child.kill()
+        child.wait(30)
+        assert command_turn.try_acquire(home, "wf/b", b_lock, "make test") is not None
+    finally:
+        child.kill()
+        a_lock.release()
+
+
+def test_an_older_turn_file_with_no_procs_holds_while_its_run_lives(tmp_path: Path) -> None:  # TRH-AC1 (TRN-B4)
+    home = tmp_path / "home"
+    a, _ = _hold(tmp_path, home)
+    _set_procs(home, None)
+    other = tmp_path / "locks" / "b.lock"
+    assert command_turn.held_by_other(home, "wf/b", other)
+    a.release()
+    assert not command_turn.held_by_other(home, "wf/b", other)
+
+
+def test_a_reused_process_id_or_a_zombie_is_no_live_command(tmp_path: Path) -> None:  # TRH-AC1
+    if not Path("/proc/self/stat").exists():
+        return  # no process table to read: the start time is not recorded on this platform
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    other = tmp_path / "locks" / "b.lock"
+    zombie = subprocess.Popen([sys.executable, "-c", "pass"])
+    try:
+        # the process now at this id started at another time than the one recorded
+        _set_procs(home, {token: {"pid": os.getpid(), "start": 1}})
+        assert not command_turn.held_by_other(home, "wf/b", other)
+        # a child that ended and is not waited for
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            stat = Path(f"/proc/{zombie.pid}/stat").read_text(encoding="utf-8")
+            if stat.rsplit(")", 1)[1].split()[0] == "Z":
+                break
+            time.sleep(0.05)
+        _set_procs(home, {token: {"pid": zombie.pid, "start": None}})
+        assert not command_turn.held_by_other(home, "wf/b", other)
+    finally:
+        zombie.wait(30)
+        a.release()
+
+
+def test_a_process_that_cannot_be_tested_keeps_the_hold(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # TRH-AC1
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    try:
+        _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})
+        monkeypatch.setattr(command_turn, "_pid_alive", lambda pid: True)  # as on Windows
+        assert command_turn.held_by_other(home, "wf/b", tmp_path / "locks" / "b.lock")
+    finally:
+        a.release()
+
+
+def test_a_missing_or_unreadable_turn_file_is_a_free_turn(tmp_path: Path) -> None:  # TRH-AC1 (TRN-B4)
+    home = tmp_path / "home"
+    other = tmp_path / "locks" / "b.lock"
+    assert not command_turn.held_by_other(home, "wf/b", other)
+    _turn_json(home).parent.mkdir(parents=True)
+    _turn_json(home).write_text("{not json", encoding="utf-8")
+    assert not command_turn.held_by_other(home, "wf/b", other)
+    assert command_turn.try_acquire(home, "wf/b", other, "make test") is not None
+
+
+def test_a_look_at_a_dead_hold_writes_nothing_and_a_live_hold_stays(tmp_path: Path) -> None:  # AC 4 (TRN-B16, TRN-B18)
+    home = tmp_path / "home"
+    a, token = _hold(tmp_path, home)
+    other = tmp_path / "locks" / "b.lock"
+    try:
+        assert command_turn.held_by_other(home, "wf/b", other)  # live token: held by another run
+        assert command_turn.try_acquire(home, "wf/b", other, "make test") is None
+        _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})
+        before = _tree(home)
+        assert not command_turn.held_by_other(home, "wf/b", other)
+        assert _tree(home) == before  # no file written or made by the look
+        # the second item of the holding run still joins with its own token while the first is dead
+        again = command_turn.try_acquire(home, "wf/a", a.path, "make test", token="t2")
+        assert again is not None and again.token == "t2"
+    finally:
+        a.release()
+
+
+_HOLD_LOCK = """
+import sys, time
+from pathlib import Path
+from tempergraph.durability import lock
+
+with lock.exclusive(Path(sys.argv[1])):
+    print("locked", flush=True)
+    time.sleep(float(sys.argv[2]))
+"""
+
+
+def test_a_command_ending_under_a_locked_turn_file_frees_the_turn_at_the_next_look(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # TRH-AC3 (TRH-B3)
+    home = tmp_path / "home"
+    monkeypatch.setattr(command_turn, "LOCK_WAIT_S", 0.3)
+    a, token = _hold(tmp_path, home)
+    other = tmp_path / "locks" / "b.lock"
+    _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})
+    lock_file = home / "locks" / "command-turn" / "turn.lock"
+    holder = subprocess.Popen([sys.executable, "-c", _HOLD_LOCK, str(lock_file), "2.0"],
+                              stdout=subprocess.PIPE, text=True)
+    try:
+        assert holder.stdout is not None and holder.stdout.readline().strip() == "locked"
+        command_turn.release(home, token)  # gives up after the wait, raises nothing
+        assert _turn_json(home).exists()
+        assert not command_turn.held_by_other(home, "wf/b", other)  # the dead token is ignored already
+        holder.wait(30)
+        t = command_turn.acquire(home, "wf/b", other, "make test", 60)
+        assert t.state == "taken" and t.waited_s == 0
+        assert not (home / "locks" / "command-turn" / "queue.json").exists()
+    finally:
+        holder.kill()
+        holder.wait(30)
+        a.release()
