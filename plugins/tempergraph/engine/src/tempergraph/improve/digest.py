@@ -19,6 +19,7 @@ from typing import Any
 from tempergraph import identity
 from tempergraph.docs import write_json
 from tempergraph.improve import params
+from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import run_dir
 
 SCHEMA = 1
@@ -397,7 +398,7 @@ def _history(root: Path, workflow: str, version: str | None, unit: str) -> list[
     base = root / "runs" / workflow
     for task in sorted(base.iterdir()) if base.is_dir() else ():
         started = next((r for r in _jsonl(task / "run.jsonl") if r.get("kind") == "run_started"), None)
-        if started is None or started.get("workflow_version") != version:
+        if started is None or not same_version(started.get("workflow_version"), version):
             continue
         for d in (task / "sessions").glob(f"{unit}.*/digest.json") if (task / "sessions").is_dir() else ():
             try:
