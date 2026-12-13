@@ -2,8 +2,8 @@
   "schema_version": 1,
   "engine_version": "0.12.0",
   "workflow_api": 1,
-  "workflow_version": "0.9.0+339283cb8e99",
-  "docs_digest": "17d6abb5d5b403cdfd040c42dc78e5a036c8a2537d8bb7db43ebe4d4f13364a7",
+  "workflow_version": "0.9.0+ce686cc05c1f",
+  "docs_digest": "739dfb5a35e062a27160465305c050bdf174d959a0481d89cc6b0f175ea02ed5",
   "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
     {
@@ -135,6 +135,7 @@
     "outcome-unverified-blocker|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|phase|ts-phs-change|outcome.json",
     "outcome-unverified-blocker|phase|ts-phs-scope|outcome.json",
+    "outcome-unverified-blocker|plan|ts-plan-arch|outcome.json",
     "outcome-unverified-blocker|plan|ts-plan-spec|outcome.json",
     "outcome-unverified-blocker|read_component|ts-rdc-answers|outcome.json",
     "outcome-unverified-blocker|read_component|ts-rdc-cited|outcome.json",
@@ -145,24 +146,29 @@
     "outcome-unverified-blocker|triage|ts-tri-gaps|outcome.json",
     "oversized-step|code||workflow/temperspec/__init__.py",
     "oversized-step|discovery||workflow/temperspec/__init__.py",
+    "oversized-step|expand||workflow/temperspec/__init__.py",
+    "oversized-step|plan||workflow/temperspec/__init__.py",
+    "oversized-step|setup||workflow/temperspec/__init__.py",
     "oversized-step|triage||workflow/temperspec/__init__.py",
     "readiness:needs-work|code||",
     "readiness:needs-work|discovery||",
     "readiness:needs-work|outcome||",
     "readiness:needs-work|phase||",
+    "readiness:needs-work|plan||",
     "readiness:needs-work|setup||",
     "validate:criterion-overlap|code||",
     "validate:criterion-overlap|discovery||",
     "validate:criterion-overlap|phase||",
+    "validate:criterion-overlap|plan||",
     "validate:criterion-overlap|setup||",
     "validate:criterion-overlap|||",
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 40,
+  "outcome_revision": 44,
   "baseline": {
     "error": 0,
-    "warning": 36
+    "warning": 41
   },
-  "stamped_at": "2026-12-12T08:44:34.737Z"
+  "stamped_at": "2026-12-13T09:35:45.263Z"
 }
