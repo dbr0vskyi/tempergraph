@@ -8,6 +8,7 @@ The discovery and setup steps read before they write. When a step has two or mor
 
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: check first (JDG-B1); one re-ask (JDG-B2); one re-read (JDG-B17)
 - `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a value over its size is kept whole when its entry says so, and is in the run log (VAL-B11, VAL-B12)
+- `setup.spec.md`: which component folders setup specifies (`ts-set-scope`)
 
 ## Behaviours
 
@@ -36,7 +37,7 @@ WHEN a later gate sends the run back to the discovery step THE discovery step SH
 
 ### PRL-B4 One reading session for each component folder
 
-WHEN the setup step begins on a repository with two or more component folders (top-level folders other than hidden ones, dependency folders, build-output folders and the documentation folder) THE setup step SHALL start one reading session for each component folder.
+WHEN the setup step begins on a repository with two or more component folders (top-level folders other than hidden ones, dependency folders, build-output folders and the documentation folder) THE setup step SHALL start one reading session for each component folder it specifies ([setup](setup.spec.md), `ts-set-scope`).
 
 - GIVEN a repository with the folders `src`, `tests`, `docs`, `node_modules` and `.github` WHEN the setup step begins THEN reading sessions start for `src` and `tests` only
 - GIVEN a repository with three component folders WHEN the setup step begins THEN three reading sessions run, one for each folder

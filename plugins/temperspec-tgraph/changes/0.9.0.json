@@ -207,6 +207,29 @@
         "ts-code-eachgate"
       ],
       "note": "The code gate records each command it judges environmental as a fact `base-failure-<n>`: a digest of the command, its exit code and a digest of its failing test ids or of its first error line with its numbers left out, never the output's text. A person who answers that pause `proceed` is not asked again by a later gate of the run (the outcome gate) for the same command, exit code and signature: the gate passes it and names the fact in its evidence. Another exit code or signature pauses as before. The setting `base_failures` (`answer_once`, the default, or `each_gate`) given with `--set settings.base_failures=each_gate` on `run` or on a resume makes each later gate ask again. A trip back to the code step clears the fact with the code gate's other facts."
+    },
+    {
+      "id": "E0.9.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a first run specifies only the components the request names; a later run specifies a listed one",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the scripts prepare and list_components, the setup prompt and check, and the capability list of the package; a repository already set up is unchanged until its overview lists a component with no spec yet"
+      },
+      "line": "A first run specifies only the components the request names and lists the others; a later run specifies a listed one.",
+      "group": "Setup",
+      "proof": [
+        "ts-set-scope",
+        "ts-set-fallback",
+        "ts-set-later",
+        "ts-set-cover",
+        "CAPL-AC6"
+      ],
+      "note": "On a repository with no overview spec, setup reads and specifies only the component folders the request names, by their names or by paths inside them, and lists each other folder in the overview's Purpose in one line `- <name> (`<folder>/`): no spec yet`. A request that names no folder (or all of them) gets every component specified, and the setup note says the request named none. A later run whose request names a folder that the overview lists with no spec yet goes through setup again for that folder only: its spec is written, its line in the overview becomes the spec's path, and no other spec changes. The capability list ends with the components that have no spec yet. `list_components` hands the setup step a new value, `component_scope`. In the recorded comparison a first-run setup of the whole repository cost 11.00 USD, 41 percent of the two runs that started with no specs; the cost of each reading session is recorded per component item, and the saving is to be read from the next first runs."
     }
   ],
   "release": {

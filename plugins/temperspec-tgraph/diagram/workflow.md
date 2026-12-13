@@ -5,7 +5,7 @@ flowchart TD
   u1["setup_route"]
   u2["list_components"]
   u3["read_component<br/>Read one component folder; report findings"]
-  u4["setup<br/>Write the overview spec and one spec per component"]
+  u4["setup<br/>Write the overview and a spec per component in scope"]
   u5["triage<br/>Read the task, find the gaps, pick the route"]
   u6["discovery_short<br/>Confirm the cited behaviours; write the hand-off"]
   u7["read_gap<br/>Read one gap's documents and code; report findings"]

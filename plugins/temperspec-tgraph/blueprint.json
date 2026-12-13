@@ -20,7 +20,8 @@
       "kind": "script",
       "summary": "List the component folders to read",
       "produces": [
-        "component_list"
+        "component_list",
+        "component_scope"
       ]
     },
     {
@@ -49,13 +50,14 @@
     {
       "name": "setup",
       "kind": "step",
-      "summary": "Write the overview spec and one spec per component",
+      "summary": "Write the overview and a spec per component in scope",
       "produces": [
         "overview",
         "setup_note"
       ],
       "reads": [
-        "component_finding"
+        "component_finding",
+        "component_scope"
       ],
       "gate": {
         "check": true,

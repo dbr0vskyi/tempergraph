@@ -537,7 +537,7 @@ def test_the_list_holds_the_component_folders_only_in_alphabetical_order(tmp_pat
     _folders(tmp_path, ["tests", "src", "docs", "node_modules", ".github", ".venv", "venv", "vendor", "dist", "build",
                         "target", "out", "__pycache__"])
     got, items = _listed(tmp_path)
-    assert got == {"component_list": ".tempergraph/component_list.json"}
+    assert got["component_list"] == ".tempergraph/component_list.json"
     assert items == [{"id": "src", "text": "src"}, {"id": "tests", "text": "tests"}]
     assert (tmp_path / ".tempergraph" / ".gitignore").read_text(encoding="utf-8").strip() == "*"
 
@@ -567,7 +567,7 @@ def test_fewer_than_two_component_folders_give_an_empty_list(tmp_path: Path, nam
 def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> None:  # AC 2, PRL-AC6 (PRL-B6, PRL-B7)
     lister = SPEC.units["list_components"]
     assert lister.kind == "script" and lister.script is not None and 0 < len(lister.script.summary) <= 60
-    assert set(lister.script.produces) == {"component_list"}
+    assert set(lister.script.produces) == {"component_list", "component_scope"}
     unit = SPEC.units["read_component"]
     assert unit.kind == "map" and unit.map is not None and unit.step is not None
     assert unit.map.items_from == ("list_components", "component_list") and unit.map.extract is None
@@ -729,8 +729,10 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     _check_unit_records("read_component", ["component_finding"], True)
     entry = json.loads((ROOT / "blueprint.json").read_text())
     units = {u["name"]: u for u in entry["units"]}
-    assert not units["read_component"].get("reads") and units["setup"]["reads"] == ["component_finding"]
-    assert units["list_components"]["kind"] == "script" and units["list_components"]["produces"] == ["component_list"]
+    assert not units["read_component"].get("reads")
+    assert units["setup"]["reads"] == ["component_finding", "component_scope"]
+    assert units["list_components"]["kind"] == "script"
+    assert units["list_components"]["produces"] == ["component_list", "component_scope"]
     assert entry["flow"]["read_component"] == {"map": {"over": "list_components.component_list"}}
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]
 

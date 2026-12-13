@@ -7,6 +7,7 @@ The list of every capability the repository's specs own, which prepare writes at
 ## Depends on
 
 - `architectural-behaviours.spec.md`: what makes a spec architectural
+- `setup.spec.md`: the overview's line of a component with no spec yet
 
 ## Behaviours
 
@@ -44,6 +45,13 @@ WHEN prepare writes the entry of an [architectural spec](architectural-behaviour
 - GIVEN a spec whose first non-blank line after its title is not `Kind: architecture` WHEN prepare runs THEN its entry holds no `Kind:` line
 - GIVEN a repository none of whose specs carries the line WHEN prepare runs THEN the list holds what CAPL-B1 to CAPL-B4 state and no `Kind:` line
 
+### CAPL-B6 The list names each component with no spec yet
+
+WHEN the overview spec lists a component folder with no spec yet ([setup](setup.spec.md)) THE prepare step SHALL add to the list one line for that component with its name, its folder and `no spec yet`, under a heading `Components with no spec yet` after the entries of the specs.
+
+- GIVEN an overview that lists `web (`web/`): no spec yet` WHEN prepare runs THEN the list ends with the heading `Components with no spec yet` and the line `- web (`web/`): no spec yet`
+- GIVEN an overview that lists no such component WHEN prepare runs THEN the list holds no such heading
+
 ## Acceptance criteria
 
 - CAPL-AC1 (CAPL-B1): After prepare, `.tempergraph/capabilities.md` holds one entry per spec of the repository, in path order, and none for a spec inside `evals/`
@@ -51,3 +59,4 @@ WHEN prepare writes the entry of an [architectural spec](architectural-behaviour
 - CAPL-AC3 (CAPL-B3): The commit prepare makes holds no file under `.tempergraph/`
 - CAPL-AC4 (CAPL-B4): The entry of a spec that another spec names under `Depends on` holds a `Used by:` line with that spec's path, and the entry of a spec no other spec names holds none
 - CAPL-AC5 (CAPL-B5): The entry of a spec whose first non-blank line after its title is `Kind: architecture` holds that line and the entry of any other spec holds no `Kind:` line, so that the list of a repository with no such spec is the list that CAPL-AC1 to CAPL-AC4 describe
+- CAPL-AC6 (CAPL-B6): After prepare on a repository whose overview lists one component folder with no spec yet, the capability list holds that component's name and folder under `Components with no spec yet`, and holds no such heading for an overview that lists none
