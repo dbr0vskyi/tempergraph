@@ -972,6 +972,28 @@
     {
       "id": "E0.12.0-44",
       "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Every attempt of a visit keeps the reason and sender of the visit in its step prompt, and the judge of a retried attempt re-checks the blockers of its latest earlier judged attempt.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "prompts of later attempts gain a section; no setting, declaration, document or command of a workflow changes"
+      },
+      "proof": [
+        "JEB-AC1",
+        "JEB-AC2",
+        "JEB-AC3",
+        "PRM-AC1"
+      ],
+      "line": "A retried attempt keeps the visit's reason in its step prompt, and its judge re-checks the earlier blockers first.",
+      "group": "Checks",
+      "note": "The step keeps the reason of the visit and the unit that sent it on every attempt, not only the first, also after a pause and `resume`. The judge of an attempt after a judged attempt of the same visit and item gets the criterion and problem of each blocker behind the latest judged verdict, ahead of the criteria, and still grades the full rubric; a failed check, a failed step or an output contract failure between leaves those blockers as they were, and so do a pause and `resume`. A new visit and a new item of a map start with none. A thread checkpointed before this change has none to give until a judge grades an attempt (JEB-B1 to JEB-B3, PRM-B6)."
+    },
+    {
+      "id": "E0.12.0-45",
+      "audience": "operator",
       "kind": "added",
       "breaking": false,
       "surface": "cli",
