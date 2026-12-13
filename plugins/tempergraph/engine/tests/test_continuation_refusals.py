@@ -17,6 +17,7 @@ from .test_cli import cli, happy
 from .test_feedback import Seen, paused
 from .test_run import DRAFT, judge, verdict_block
 
+
 def caller(who: str, verb: str) -> list[str]:
     """A person's words, or an agent's (`rerun` has no `--reason`)."""
     if who == "person":
