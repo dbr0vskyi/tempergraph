@@ -27,6 +27,7 @@ Part of the [overview](overview.spec.md). On the arm `single` and in the quick l
 - [ ] ts-code-flagged No test that is not the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about, where the flag of one that does is an unmet warning in the gate's result and blocks nothing (CRT-B8, CRT-B10, CRT-B12)
 - [ ] ts-code-entry Each acceptance criterion of the task has a named test that starts at a public entry point, or a reason of one sentence that no public entry point contradicts (CRT-B13, CRT-B14)
 - [ ] ts-code-lean Each test the change adds that duplicates another test, asserts nothing the code could fail, or is pinned to an implementation detail (a private name, a call count, the exact wording of a document or a message) is named with its `path:line` as a lead in an unmet warning that blocks nothing, or graded not applicable when the change adds no test
+- [ ] ts-code-covered A file the run changed that a test of a spec the run did not touch reads is listed as a lead that names the spec, the file and the test, and fails nothing (FSI-B9)
 
 ## 7. Package facts
 

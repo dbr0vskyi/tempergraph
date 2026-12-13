@@ -8,6 +8,7 @@ What the workflow does with a request that asks for the opposite of what a repos
 
 - `owner-questions.spec.md`: the pause that asks an owner decision (OWQ-B3) and the `Decisions` line of the hand-off (OWQ-B10)
 - `conversation.spec.md`: what a step does with an owner decision under `never` (CONV-B5)
+- `file-spec-index.spec.md`: the specs that own the files a plan row changes (FSI-B2, FSI-B4)
 
 ## Does not own
 
@@ -185,6 +186,27 @@ WHEN a judge of the workflow is briefed, or a step reads the decision rule, THE 
 - GIVEN the brief of each judge of the workflow WHEN a person reads it THEN it holds that sentence beside the truth ranking of ABH-B15
 - GIVEN the decision rule WHEN a person reads it THEN it holds the same sentence
 
+### ABH-B23 The plan judge is given the architecture of the files a plan changes
+
+WHEN the plan check reads a plan whose task rows name files THE plan check SHALL give the plan judge, for each owner of those files in the file-to-spec index (FSI-B2, FSI-B4), the spec's architectural behaviours when it is marked, its `Does not own` rows and the accepted decision records it names by path, each with the rows and files it owns.
+
+- GIVEN a row for `src/engine/run.py`, owned by a marked spec that names a record by its path WHEN the plan check runs THEN its evidence holds the row, the file, each behaviour of that spec with its sentence and the record's path
+- GIVEN a row whose file no spec owns WHEN the plan check runs THEN its evidence holds nothing for that row's file
+
+### ABH-B24 A plan row that contradicts the architecture of its file is a blocker
+
+WHEN a plan row's change would make false an architectural behaviour, a `Does not own` row or an accepted decision record that the plan judge was given for the row's file THE plan judge SHALL grade `ts-plan-arch` unmet, naming the row, the file and the behaviour or record.
+
+- GIVEN a row that makes an engine file name a workflow package, owned by a spec whose architectural behaviour says the engine names no workflow WHEN the plan judge grades THEN `ts-plan-arch` is unmet and names the row, the file and the behaviour
+- GIVEN a plan whose rows keep every behaviour and record given WHEN the plan judge grades THEN `ts-plan-arch` is met
+
+### ABH-B25 A plan with no architecture to check is not graded on it
+
+WHEN no owner of a file the plan's rows name is marked architectural, holds a `Does not own` row or names an accepted decision record THE plan check SHALL record `ts-plan-arch` not applicable, with the reason.
+
+- GIVEN a repository with no marked spec and no spec that owns a file of the plan WHEN the plan check runs THEN `ts-plan-arch` is not applicable
+- GIVEN a complex plan, which has no task rows at the plan step WHEN the plan check runs THEN `ts-plan-arch` is not applicable
+
 ## Acceptance criteria
 
 - ABH-AC1 (ABH-B1): On a repository with an architectural spec the triage note has a section `Architectural behaviours` with one row for each behaviour the task touches, each row holding the behaviour's id, `meets` or `conflicts` and one line of why, or holding the word `None`; on a repository with no architectural spec the note has no such section
@@ -200,3 +222,6 @@ WHEN a judge of the workflow is briefed, or a step reads the decision rule, THE 
 - ABH-AC11 (ABH-B19): A record whose `Context` has `replaces` or `supersedes` before a link to a record leaves that record not accepted and every other record its `Context` names accepted, and a record whose `Context` says that it does not replace a record, or that lists one in a table outside its `Context`, leaves that record accepted
 - ABH-AC12 (ABH-B21): A run that wrote a record replacing an accepted record changes each spec that named the replaced record to name the new record and not the replaced one, and the discovery check fails a run that leaves a spec naming the replaced record, with a finding that names the spec, the replaced record and the new record
 - ABH-AC13 (ABH-B22): The decision rule and the brief of each judge hold the same sentence about what a spec states, what a decision record gives and a record that another record replaces, and the briefs keep the truth ranking's four sources in their order
+- ABH-AC14 (ABH-B23): The plan check's evidence holds, for a fixture row whose file a marked spec owns, the row, the file, the spec's architectural behaviours, its `Does not own` rows and the path of a decision record it names, and nothing for a row whose file no spec owns
+- ABH-AC15 (ABH-B24): The plan judge's seed in which a row makes an engine file name a workflow package expects `ts-plan-arch` unmet, its seed with a plan that keeps the rule expects it met, and both are listed under the criterion's seeds
+- ABH-AC16 (ABH-B25): The plan check records `ts-plan-arch` not applicable with its reason on a fixture repository with no marked spec and no owning spec, and on a complex plan

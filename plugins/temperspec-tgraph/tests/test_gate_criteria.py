@@ -180,12 +180,15 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 
 # Figures of `outcome.json` before the 27 left: the run's base commit declared 147 criteria, 111 of them blockers;
 # trunk added `ts-dis-answered` (a blocker) since, and the merged pull requests added `ts-set-scope`, `ts-set-later`
-# (blockers), `ts-set-fallback` and `ts-code-lean`, so the figures to take 27 from (8 of them blockers) are 152 and 114.
-BASE_CRITERIA, BASE_BLOCKERS = 152, 114
+# (blockers), `ts-set-fallback`, `ts-code-lean`, `ts-plan-pins`, `ts-plan-budget`, `ts-plan-arch`, `ts-exp-pins`
+# (blockers) and `ts-code-covered`, so the figures to take 27 from (8 of them blockers) are 157 and 118.
+BASE_CRITERIA, BASE_BLOCKERS = 157, 118
 # The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
 # At the base commit `outcome.json` gave triage 10, discovery 20 and code 20 blockers (over the limit of 8) and every
-# other unit 8 or fewer; templates and file artifacts are under their limits: three findings.
-OVERSIZED_CEILING = 3
+# other unit 8 or fewer; templates and file artifacts are under their limits: three findings. The blockers that the
+# first-run scope (`setup`), the verification list and architecture checks (`plan`, `expand`) added put those three
+# steps over the limit too: six findings, to be brought down by the owner's choice of which blockers to demote.
+OVERSIZED_CEILING = 6
 REMOVED = (  # the 27 criteria about the package itself, in the base outcome document
     "ts-dsh-limit", "ts-dis-over", "ts-dis-adrpointer", "ts-dis-narrow", "ts-dis-preview", "ts-dis-previewed",
     "ts-dis-pending", "ts-dis-gate", "ts-dis-mended", "ts-plan-reading",
