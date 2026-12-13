@@ -2811,14 +2811,15 @@ class _Answered(CheckFinding):
 
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
-FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
-             "usage line it printed, and correct the test paths, the folder or the test file it stopped at)")
+FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error, the "
+             "usage line or the module its interpreter could not find, and fix what it stopped at)")
 FIX_STANDS = ("the change cannot fix this: `proceed` stands for this command and failure at the run's later gates; "
               "`--set settings.base_failures=each_gate` asks at each gate")
 
 # ts-code-empty: the last lines of a command that ran no test, unless they also count passed or failed tests
 RAN_NOTHING = re.compile(r"no tests? (?:ran|found|collected)|collected 0 items|errors? during collection|^usage:|"
-                         r"unrecognized arguments|file or directory not found|no test files", re.I | re.M)
+                         r"unrecognized arguments|file or directory not found|no test files|"
+                         r"^\S*python[\d.]*: No module named [^\s'\"]", re.I | re.M)
 RAN_SOME = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
 # ts-code-signature: failing test ids (pytest's summary lines, go's), else the first error line, its numbers left out
 FAILED_ID = re.compile(r"^(?:FAILED|ERROR) +(\S+)|^--- FAIL: (\S+)", re.M)
