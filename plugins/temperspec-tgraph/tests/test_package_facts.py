@@ -13,6 +13,8 @@ PROMPTS = ROOT / "prompts"
 SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ts-dis-narrow": ("discovery*.md", ("search for ids and names", "line ranges you need instead of whole files",
                                         "stop reading once each gap has its answer")),
+    "ts-tri-preview": ("triage.md", ("after the note is written", "no failing finding",
+                                     "its limit for the attempt", "changes nothing: the gate still grades the note")),
     "ts-dis-preview": ("discovery.md", ("after the last document and the hand-off are written",
                                         "no failing finding",
                                         "its limit for the attempt",
@@ -78,6 +80,10 @@ def test_ts_dis_narrow_every_discovery_prompt_says_to_read_narrowly(tmp_path: Pa
 
 def test_ts_dis_preview_the_discovery_prompt_says_when_to_ask_the_preview(tmp_path: Path) -> None:  # ts-dis-preview
     _prove("ts-dis-preview", tmp_path)
+
+
+def test_ts_tri_preview_the_triage_prompt_says_when_to_ask_the_preview(tmp_path: Path) -> None:  # ts-tri-preview
+    _prove("ts-tri-preview", tmp_path)
 
 
 def test_ts_plan_reading_the_plan_prompt_starts_from_the_reading_list(tmp_path: Path) -> None:  # ts-plan-reading

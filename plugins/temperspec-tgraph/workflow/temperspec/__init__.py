@@ -224,7 +224,8 @@ def workflow() -> Any:
                 produces={"triage_note": "file", "gaps": Value(choices=["some", "none"]),
                           "route": Value(choices=list(specfmt.ROUTES)),
                           "covered": Value(choices=["no", "yes"], optional=True)},
-                after=[_commit()], route=route_triage, route_targets=["discovery_short", "read_gap", "plan", "code"],
+                after=[_commit()], self_check=True,
+                route=route_triage, route_targets=["discovery_short", "read_gap", "plan", "code"],
                 gate=Gate(check=triage_check, judge=_judge("triage", ["triage_note"]), on_budget_spent="stop")),
             "discovery_short": Step(
                 prompt=text("prompts/discovery_short.md"),
