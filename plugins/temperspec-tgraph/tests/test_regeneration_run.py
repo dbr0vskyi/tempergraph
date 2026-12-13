@@ -268,6 +268,31 @@ def test_rgf_ac7_a_second_failure_names_the_criterion_and_each_visit_with_a_cost
     assert stand.units().count("code") == 2
 
 
+def test_rgf_ac7_the_regeneration_under_stop_exits_3_at_a_second_failure(repo: Path) -> None:
+    # RGF-AC7 (RGF-B7), AC 3: the operator setting `regeneration.on_budget_spent: stop`
+    from tempergraph.executors.registry import Registry
+    from tempergraph.run.runner import RunSettings, start
+
+    spec = _spec()
+    units = dict(spec.units)
+    unit = units["regeneration"]
+    units["regeneration"] = dataclasses.replace(unit, gate=dataclasses.replace(unit.gate, on_budget_spent="stop"))
+    spec = dataclasses.replace(spec, units=units)
+    bad = _verify_report(("still-wrong", "code", "this one is still wrong", "fix it"))
+    _declare_flaky(repo, _flaky("gen", "1,2", "tools/bad.json"), reports={"bad.json": bad})
+    stand = irv.Stand()
+    registry = Registry()
+    registry.register(stand)
+    out = start(spec, TASK, {"request": "x"}, repo, registry,
+                RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
+    assert out.exit_code is ExitCode.PAUSED and int(out.exit_code) == 3, out.message
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "block_repeat", out.payload
+    (entry,) = out.payload["block_repeat"]
+    assert entry["criterion"] == "ts-rgn-passed" and [v["visit"] for v in entry["visits"]] == [1, 2]
+    assert "this one is still wrong" in json.dumps(out.payload, default=str)
+    assert stand.units().count("code") == 2 and "independent_review" not in stand.units()
+
+
 def test_rgf_ac6_a_regeneration_that_passes_on_the_second_pass_does_not_pause(repo: Path) -> None:
     # RGF-AC6 (RGF-B7), AC 6
     _declare_flaky(repo, _flaky("gen", "1"))
