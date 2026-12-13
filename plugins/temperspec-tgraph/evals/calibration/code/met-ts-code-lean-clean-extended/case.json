@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "met-ts-code-lean-clean-extended",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "MET",
+    "reason": "AC 1 and AC 2 are proved by one test that extends its case over two inputs, with no twin; the missing file has its own test."
+  }
+}

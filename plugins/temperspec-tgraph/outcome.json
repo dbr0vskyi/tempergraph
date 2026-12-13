@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 41,
+  "revision": 42,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -1896,6 +1896,35 @@
           "serves": [
             "ts-accepted"
           ]
+        },
+        {
+          "id": "ts-code-lean",
+          "severity": "warning",
+          "verified_by": "judge",
+          "text": "Each test the change adds that duplicates another test, asserts nothing the code could fail, or is pinned to an implementation detail (a private name, a call count, the exact wording of a document or a message) is named with its `path:line` as a lead in an unmet warning that blocks nothing, or graded not applicable when the change adds no test",
+          "check_method": "Read each test function the change adds against the other tests of the change and of the repository, and against the code it calls",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "plan"
+            ],
+            "scale": {
+              "met": "no added test duplicates another, asserts nothing the code could fail or is pinned to an implementation detail",
+              "partial": "an added test was not read against the other tests or the code it calls",
+              "unmet": "an added test duplicates another, asserts nothing the code could fail or is pinned to an implementation detail",
+              "evidence": "per lead: the test with its path:line and its kind (duplicate, tautology or pinned)",
+              "seeds": [
+                "unmet-ts-code-lean-twin-real-run",
+                "unmet-ts-code-lean-twin-copied-id",
+                "unmet-ts-code-lean-tautology-self-compare",
+                "unmet-ts-code-lean-tautology-no-assert",
+                "unmet-ts-code-lean-pinned-wording",
+                "unmet-ts-code-lean-pinned-private",
+                "met-ts-code-lean-clean-classes",
+                "met-ts-code-lean-clean-extended"
+              ]
+            }
+          }
         }
       ]
     },
@@ -2285,6 +2314,12 @@
       "origin": "authored",
       "at": "2026-12-13T12:00:00.000Z",
       "note": "issue 564: a first run specifies only the components the request names and lists the rest with no spec yet (ts-set-scope), every component when it names none (ts-set-fallback), and a later run specifies a listed component the request names (ts-set-later); ts-set-cover counts a component with no spec yet (spec setup)"
+    },
+    {
+      "revision": 42,
+      "origin": "authored",
+      "at": "2026-12-13T13:00:00.000Z",
+      "note": "issue 567: the code judge lists duplicate, tautological and pinned added tests as leads (ts-code-lean, judge, warning) (spec code); the prompt instruction for one test per behaviour and input class (ts-code-onetest) is a package fact of the spec code, proven by a test of the package, and no criterion"
     }
   ]
 }

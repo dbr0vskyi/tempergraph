@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-lean-pinned-wording",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "UNMET",
+    "reason": "test_the_prompt_says_how_to_summarise asserts the exact sentence of summary_prompt.md, a text no caller observes; a reworded prompt fails it while the command is unchanged."
+  }
+}

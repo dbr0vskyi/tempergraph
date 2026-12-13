@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-lean-tautology-no-assert",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "UNMET",
+    "reason": "test_summary_runs_on_unicode calls the command and asserts only that its exit code is an int, which holds for every code the command can return."
+  }
+}

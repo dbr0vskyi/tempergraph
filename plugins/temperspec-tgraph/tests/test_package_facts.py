@@ -19,6 +19,11 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                         "no failing finding",
                                         "its limit for the attempt",
                                         "a `maybe` line is a lead and no failure")),
+    "ts-code-onetest": ("code.md,phase.md", ("one test for each behaviour and each class of input",
+                                             "never a private name, a call count or the wording of a prompt or document",
+                                             "write no test that only searches a document's text",
+                                             "extend that test's case and add the criterion's id to it instead of "
+                                             "writing its twin")),
     "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
                                     "open another file only for what the list does not answer")),
     "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
@@ -44,7 +49,7 @@ SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
 def lacking(criterion: str, prompts: Path = PROMPTS) -> list[str]:
     """The phrases (or a missing file) that the prompts of `prompts` lack for the criterion."""
     pattern, phrases = SAYS[criterion]
-    files = sorted(prompts.glob(pattern))
+    files = sorted({f for one in pattern.split(",") for f in prompts.glob(one)})
     if not files:
         return [f"no prompt file matches {pattern}"]
     missing: list[str] = []
@@ -57,7 +62,7 @@ def lacking(criterion: str, prompts: Path = PROMPTS) -> list[str]:
 def _copy_without(tmp_path: Path, pattern: str, phrase: str) -> Path:
     dest = tmp_path / "prompts"
     shutil.copytree(PROMPTS, dest)
-    for f in dest.glob(pattern):
+    for f in sorted({f for one in pattern.split(",") for f in dest.glob(one)}):
         text = " ".join(f.read_text(encoding="utf-8").split())
         f.write_text(text.lower().replace(phrase, ""), encoding="utf-8")
     return dest
@@ -92,6 +97,10 @@ def test_ts_plan_reading_the_plan_prompt_starts_from_the_reading_list(tmp_path: 
 
 def test_ts_code_once_the_code_prompt_runs_each_command_once(tmp_path: Path) -> None:  # ts-code-once
     _prove("ts-code-once", tmp_path)
+
+
+def test_ts_code_onetest_both_prompts_that_write_tests_carry_the_rule(tmp_path: Path) -> None:  # ts-code-onetest
+    _prove("ts-code-onetest", tmp_path)
 
 
 def test_ts_code_preview_the_code_prompt_runs_through_the_preview(tmp_path: Path) -> None:  # ts-code-preview

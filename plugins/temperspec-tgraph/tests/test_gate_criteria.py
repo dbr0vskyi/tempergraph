@@ -117,8 +117,8 @@ def uncarried(ids: Any, folder: Path = TESTS) -> list[str]:
 def test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact() -> None:  # GCR-AC1, AC 1
     held = all_facts()
     # 26 rows of a section 7 from the first change, 3 from the triage preview (ts-tri-preview, ts-tri-previewed,
-    # ts-tri-example) and 4 from the base failure answered once (ts-code-empty, -signature, -answered, -eachgate); the 27th, `ts-rev-step`, is stated by IRV-B9, IRV-B10 and IRV-B27 of the review spec
-    assert len(held) == 33
+    # ts-tri-example) and 4 from the base failure answered once (ts-code-empty, -signature, -answered, -eachgate) and 1 from the lean tests (ts-code-onetest); the 27th, `ts-rev-step`, is stated by IRV-B9, IRV-B10 and IRV-B27 of the review spec
+    assert len(held) == 34
     facts = {*held, "ts-rev-step"}
     assert facts_in_outcome(outcome(), facts) == []
     for brief in sorted((ROOT / "judges").glob("*.md")):
@@ -179,8 +179,9 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 # -- phase 3: the audit, the kept criteria and the fixtures of the changed checks ------------------------------------
 
 # Figures of `outcome.json` before the 27 left: the run's base commit declared 147 criteria, 111 of them blockers;
-# trunk added `ts-dis-answered` (a blocker) since, so the figures to take 27 from (8 of them blockers) are 148 and 112.
-BASE_CRITERIA, BASE_BLOCKERS = 148, 112
+# trunk added `ts-dis-answered` (a blocker) since, and the merged pull requests added `ts-set-scope`, `ts-set-later`
+# (blockers), `ts-set-fallback` and `ts-code-lean`, so the figures to take 27 from (8 of them blockers) are 152 and 114.
+BASE_CRITERIA, BASE_BLOCKERS = 152, 114
 # The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
 # At the base commit `outcome.json` gave triage 10, discovery 20 and code 20 blockers (over the limit of 8) and every
 # other unit 8 or fewer; templates and file artifacts are under their limits: three findings.
