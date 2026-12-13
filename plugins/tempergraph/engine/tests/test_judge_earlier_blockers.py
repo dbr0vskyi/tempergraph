@@ -175,6 +175,41 @@ def test_jeb_ac3_the_blockers_survive_a_pause_and_resume_but_not_a_rewind(repo: 
     assert section(judge_prompts(ex2)[-1]) is None
 
 
+UNREAD = judge("Reviewed.\n```json\n" + json.dumps({
+    "criteria": [{"n": 1, "status": "PARTIAL", "evidence": "not opened", "place": "notes.md",
+                  "fix": "open notes.md", "unread": True},
+                 {"n": 2, "status": "MET", "evidence": "notes.md:1 shows it", "place": "notes.md", "fix": "",
+                  "unread": False}],
+    "gap": False, "gap_unread": False, "confidence": 0.8, "summary": "open notes.md"}) + "\n```")
+
+
+def test_jeb_ac1_the_reread_and_the_audit_judge_prompts_hold_the_section_once(repo: Path) -> None:
+    # JEB-AC1 (JEB-B1), JDG-B12, AC 2, AC 3: attempt 1 blocks on c1; at attempt 2 the judge marks an unread place, so a
+    # re-read follows, and the audit judge grades the same prompt
+    # the queue: judge 1, its audit, judge 2, its re-read, its audit
+    ex = standin("claude", steps=[OK_STEP, OK_STEP], judges=[BLOCK_A, BLOCK_A, UNREAD, PASS_ALL, PASS_ALL])
+    out = go(repo, ex, solo(), flags={"run.audit_rate": 1.0})
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    kinds = [c.request.kind for c in ex.calls]
+    assert kinds.count("judge_reread") == 1
+    judged = [c.request.prompt for c in ex.calls if c.request.kind in ("judge", "judge_reread")]
+    assert len(judged) == 5  # judge 1, its audit, judge 2, its re-read, its audit
+    assert [HEADING in p for p in judged] == [False, False, True, True, True]
+    for p in judged[2:]:
+        held = section(p)  # checks the heading once and ahead of the criteria
+        assert held is not None and "c1: UNMET: alpha-flaw" in held
+
+
+def test_jeb_ac3_a_block_that_repeats_pauses_as_before_with_the_section_present(repo: Path) -> None:
+    # JEB-AC3 (JEB-B1), RBP-B1, JDG-B12, AC 3: `c1` blocks two visits of `draft`'s review; the second visit's judge
+    # holds blockers of its own attempt-mates, and the repeated block still pauses with the same tokens
+    from .test_repeated_block_pause import drive, gates, review_spec, rv
+    out, _ = drive(repo, [rv("UNMET", "MET"), rv("UNMET", "MET")], review_spec(retry_budget=2))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "block_repeat", out.message
+    assert [g["token"] for g in gates(repo)] == ["BACK", "ESCALATE"]
+    assert [b["criterion"] for b in out.payload["blockers"]] == ["c1"]
+
+
 def test_jeb_ac3_a_judge_the_usage_limit_ended_reruns_with_the_section(repo: Path) -> None:
     # JEB-AC3 (JEB-B3), JDG-B12, AC 2: attempt 1 blocked on c1; the judge session of attempt 2 is refused
     refused =SessionResult(ok=False, usage_limit=True, usage_limit_resets_at=time.time() + 3600, usage=Usage())
