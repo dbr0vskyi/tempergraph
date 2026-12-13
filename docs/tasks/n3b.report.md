@@ -4,7 +4,7 @@
 
 | Row | Status | Note |
 |---|---|---|
-| AC 1 | done | `plugins/tempergraph/engine/tests/test_analysis_case_isolation.py::test_session_finds_no_case_and_record_holds_no_marker_pci_ac5` |
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_analysis_case_isolation.py::test_improve_analyse_verb_gives_its_session_no_case_ac1` |
 | AC 2 | done | `plugins/tempergraph/engine/tests/test_propose_caller_kind.py::test_a_patch_of_a_caller_that_is_no_person_meets_the_proposers_rules` |
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_cause_analysis.py::test_session_is_read_only_can_ac3` |
 
@@ -24,4 +24,5 @@ Specs read for step 7 beyond the plan's front matter: `proposal-literal-check.sp
 - MUST-FAIL proof on the base commit: not done as a run of the new test files against a detached worktree of the base commit, because this step may run only read-only git and the declared test commands. Only phase 2 saw a test fail on the base code (`tests/test_propose_caller_kind.py`: a host-marker patch was drafted under author `person`). The phase 1 test file was not run against the base source; on the base the session's folder is the live package, which holds `evals/`, so its stand-in session lists those files.
 - The phase 2 notes say `tests/test_proposal_case_isolation.py` and `tests/test_proposal_literal_check.py` were not run by that phase. They drive `improve propose --patch` through the cli helper, which may classify as a non-person. They are in the plan's verification list, and the preview runs them.
 - The first preview found `ruff check` failing (F401, an unused import `load` in `tests/test_propose_caller_kind.py`, row 2.1's file). I removed the import and re-ran that test file (8 passed).
+- Return from the code gate (`ts-code-named`): no test carried the ids `AC 1` and `AC 2`, only `PCI-AC5` to `PCI-AC9`. The tests of rows 1.1 and 2.1 now carry `AC 1` and `AC 2` in a comment, and row 1.1's file holds one more test, `test_improve_analyse_verb_gives_its_session_no_case_ac1`, which runs the `improve analyse` verb through the CLI helper (the earlier tests call `analysis.analyse` directly). Its stand-in session does not echo the files it opened into its reply, because the echoed text of a whole package trips the `literal` refusal on the verb's record; the echoing stand-in stays in the other tests. Both test files pass (13 tests). No source file changed in this visit.
 - No other deviation. No file outside the plan's rows changed.

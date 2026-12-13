@@ -4,17 +4,24 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
+from tempergraph.catalog import Catalog
 from tempergraph.contracts import SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import analysis
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.proposer_brief import CAUSE_FILE, cause_offer
+from tempergraph.package.loader import load
+from tempergraph.store.layout import state_root_path
+
+from .fixtures.packages import minimal_package
+from .test_cli import cli
 
 MARKER = "MARKER-7f3a-holdout-case-text"
 PKG_NAME = "calibrated-flow"
@@ -60,8 +67,8 @@ def _reply(cause: str) -> str:
 class Reader:
     """A stand-in session that lists and opens every file of its folder and reads the live evals meanwhile."""
 
-    def __init__(self, live: Path, act: Any = None) -> None:
-        self.live, self.act = live, act
+    def __init__(self, live: Path, act: Any = None, echo: bool = True) -> None:
+        self.live, self.act, self.echo = live, act, echo
         self.listed: list[str] = []
         self.workdirs: list[Path] = []
         self.live_seen: dict[str, bytes] = {}
@@ -77,14 +84,45 @@ class Reader:
         self.live_seen = _evals(self.live)  # a second reader sees the live evals while the session runs
         if self.act is not None:
             self.act(req)
-        return answer(_reply("It opened " + " ".join(opened)), cost=0.01)
+        return answer(_reply("It opened " + (" ".join(opened) if self.echo else f"{len(opened)} files")), cost=0.01)
 
 
 def _run(state: Path, spec: Any, cid: str, step: Any) -> dict[str, Any]:
     return analysis.analyse(state, spec, cid, standin("claude", steps=[step]))
 
 
-def test_session_finds_no_case_and_record_holds_no_marker_pci_ac5(tmp_path: Path) -> None:
+def test_improve_analyse_verb_gives_its_session_no_case_ac1(repo: Path) -> None:
+    """AC 1 through the verb: `improve analyse` runs a session that finds no file of `evals/`."""
+    pkg = minimal_package(repo / "workflows", name=PKG_NAME)
+    (pkg / "prompts" / "a.md").write_text("\n".join(f"line {i}" for i in range(1, 41)), encoding="utf-8")
+    for sid in ("good", "bad"):
+        folder = pkg / "evals" / "calibration" / "draft" / sid
+        folder.mkdir(parents=True)
+        (folder / "case.json").write_text(json.dumps(
+            {"schema_version": 1, "case_id": sid, "gate": "draft", "labels": [], "provenance": "synthetic",
+             "state": "reviewed", "split": "holdout", "note": MARKER}), encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "package"], cwd=repo, check=True, capture_output=True)
+    root = state_root_path(repo)
+    for i in (1, 2, 3):
+        d = root / "runs" / PKG_NAME / f"r{i}"
+        d.mkdir(parents=True)
+        f = {"fingerprint": f"fp{i}", "thread": f"{PKG_NAME}/r{i}", "class": "fault", "side": "workflow",
+             "workflow": PKG_NAME, "unit": "draft", "cause": "planted_cause", "at": f"2026-01-0{i}T00:00:00Z"}
+        (d / "findings.json").write_text(json.dumps({"findings": [f]}), encoding="utf-8")
+    cid = str(prp.clusters(root, PKG_NAME)[0]["cluster_id"])
+    before = _evals(pkg)
+    reader = Reader(pkg, echo=False)
+    code, doc, err = cli(repo, standin("claude", steps=[reader]), "improve", "analyse", PKG_NAME, cid,
+                         "--executor", "claude", "--json", catalog=Catalog(specs={PKG_NAME: load(pkg)}))
+    assert code == 0 and doc["state"] == "recorded", (err, doc.get("refusal"))
+    assert reader.listed and not any(x.split("/")[0] == "evals" for x in reader.listed)
+    assert reader.live_seen == before and Path(reader.workdirs[0]) != pkg
+    assert MARKER not in json.dumps(doc)
+    assert _splits(pkg) == {"holdout"} and _evals(pkg) == before
+
+
+def test_session_finds_no_case_and_record_holds_no_marker_pci_ac5(tmp_path: Path) -> None:  # AC 1
     state, spec, cid = _world(tmp_path)
     pkg = spec.package_root
     before = _evals(pkg)
@@ -103,7 +141,7 @@ def test_session_finds_no_case_and_record_holds_no_marker_pci_ac5(tmp_path: Path
     assert _evals(pkg) == before
 
 
-def test_live_evals_unchanged_after_failure_and_changed_package_pci_ac6(tmp_path: Path) -> None:
+def test_live_evals_unchanged_after_failure_and_changed_package_pci_ac6(tmp_path: Path) -> None:  # AC 1
     state, spec, cid = _world(tmp_path)
     pkg = spec.package_root
     before = _evals(pkg)

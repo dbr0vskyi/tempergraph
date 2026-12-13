@@ -98,7 +98,7 @@ def written(repo: Path) -> list[Path]:
     ("captured", ("--relayed",), False),     # (f) --relayed is no way to the person's path
     ("captured", ("--relayed",), True),
 ])
-def test_a_patch_of_a_caller_that_is_no_person_meets_the_proposers_rules(  # PCI-AC7, PCI-AC8
+def test_a_patch_of_a_caller_that_is_no_person_meets_the_proposers_rules(  # AC 2, PCI-AC7, PCI-AC8
         repo: Path, pkg: Path, tmp_path: Path, mode: str, extra: tuple[str, ...], marker: bool) -> None:
     before = (pkg / "evals/cases.json").read_text()
     code, doc, text = propose(mode, pkg, repo, tmp_path, both_edits(pkg), *extra, marker=marker)
@@ -113,7 +113,7 @@ def test_a_patch_of_a_caller_that_is_no_person_meets_the_proposers_rules(  # PCI
     assert code == 0 and doc is not None and doc["state"] == "drafted" and doc["author"] == "proposer", text
 
 
-def test_a_person_on_a_terminal_keeps_the_persons_path(  # PCI-AC7
+def test_a_person_on_a_terminal_keeps_the_persons_path(  # AC 2, PCI-AC7
         repo: Path, pkg: Path, tmp_path: Path) -> None:
     code, doc, text = propose("terminal", pkg, repo, tmp_path, both_edits(pkg))
     assert code == 0 and doc is not None and doc["state"] == "drafted" and doc["author"] == "person", text
@@ -121,7 +121,7 @@ def test_a_person_on_a_terminal_keeps_the_persons_path(  # PCI-AC7
     assert code == 0 and doc is not None and doc["state"] == "drafted", text
 
 
-def test_a_conflicting_or_reserved_caller_writes_no_proposal(  # PCI-AC9
+def test_a_conflicting_or_reserved_caller_writes_no_proposal(  # AC 2, PCI-AC9
         repo: Path, pkg: Path, tmp_path: Path) -> None:
     for extra, marker, code_word in ((("--caller", "person"), True, "caller_conflict"),
                                      (("--caller", "scheduler"), False, "caller_reserved")):
