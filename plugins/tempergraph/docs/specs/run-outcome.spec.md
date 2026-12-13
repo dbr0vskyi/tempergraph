@@ -25,6 +25,7 @@ Every workflow states what a good outcome of one run is, and everything that gra
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
 - `self-improvement.spec.md`: lenses (SIL-B10)
 - `supervision-metrics.spec.md`: touches (SUP-B9); workflow aggregates (SUP-B12); supervision criteria for promotion (SUP-B17)
+- `thread-continuation.spec.md`: the criteria a start left out (CTN-B7)
 - `version-metadata.spec.md`: workflow version fields (VER-B14)
 - `workflow-audit.spec.md`: workflow audit
 - `workflow-authoring.spec.md`: verification search order (AUT-B18); decisions and assumptions (AUT-B22); revise mode (AUT-B25)
@@ -199,6 +200,22 @@ WHEN the outcome record counts a criterion, final or intermediate, that the gate
 - GIVEN a final judged criterion that applies only when switch `a` took `x`, a run whose `a` took `y` and every other final criterion MET WHEN the outcome record is written THEN the criterion is `n_a` and the verdict is `met`
 - GIVEN an intermediate criterion that its unit's gate did not select WHEN the record is written THEN its entry in `intermediate[]` has the status `n_a`
 
+### OUT-B37 A criterion the start left out is listed as not met
+
+WHEN the outcome record of a thread that continues another ([CTN-B7](thread-continuation.spec.md)) is written THE engine SHALL add `left_out[]` to it, one entry for each criterion the start left out, holding its `label`, its `reason` and the status `left_out`, which no verdict, rate or count reads as `MET`, and add no key when the start left none out.
+
+- GIVEN a start that left out `c3` for a stated reason and a run whose gates all pass WHEN the record is written THEN `left_out[]` holds one entry with the label `c3`, that reason and the status `left_out`
+- GIVEN a start that only changed `c2` WHEN the record is written THEN the record has no `left_out` key
+- GIVEN a run that continues no thread WHEN the record is written THEN it holds the keys of OUT-B18 and no `left_out`
+
+### OUT-B38 A criterion left out caps the verdict
+
+WHEN the outcome record lists a criterion as left out and OUT-B18 would give the verdict `met` THE engine SHALL give `met_with_open`, every other verdict being as OUT-B18 gives it.
+
+- GIVEN every blocker MET and one criterion left out WHEN the record is written THEN the verdict is `met_with_open`
+- GIVEN a blocker UNMET and one criterion left out WHEN the record is written THEN the verdict is `unmet`
+- GIVEN a run that ended before the outcome gate and one criterion left out WHEN the record is written THEN the verdict is `not_reached`
+
 ## Acceptance criteria
 
 - OUT-AC1 (OUT-B8, OUT-B9, OUT-B10, OUT-B12, OUT-B22): Every outcome validation code has a fixture `outcome.json` that fails with its own code
@@ -210,6 +227,7 @@ WHEN the outcome record counts a criterion, final or intermediate, that the gate
 - OUT-AC10 (OUT-B26): A fixture workflow with a `met` run that was rerun, a `met_with_open` run that was rerun, a `met` run whose `later[]` holds an entry with a review in state `changes_requested`, a `met` run whose `later[]` holds an entry with a follow-up commit that changed a file it wrote, a `met_with_open` run whose `later[]` holds an entry with a review in state `changes_requested`, and a `met` run with none of these shows exactly the first four as escapes in `outcome show` and `outcome candidates`
 - OUT-AC16 (OUT-B33, OUT-B34): An `outcome.json` whose intermediate and final criteria declare `consumer`, `check_reads` and `about_package` gives the gates criteria that hold the three, and one whose `check_reads` is another word than `field` or `prose` is `outcome-criterion-invalid`
 - OUT-AC17 (OUT-B33, OUT-B35, OUT-B36): An `outcome.json` whose criteria declare `applies` gives the gates criteria that hold the conditions, one whose condition lists an arm its switch lacks is `outcome-criterion-invalid`, and the outcome record of a fixture run whose gates did not select a final and an intermediate criterion gives each `n_a` and the verdict `met`
+- OUT-AC18 (OUT-B37, OUT-B38): A fixture run through `run` and `resume` with a scripted judge, started with `--continues` and one left-out entry and with every gate passing, writes an outcome record whose `left_out[]` holds that entry with the status `left_out` and whose verdict is `met_with_open`, while the same fixture started with only a `--changed` entry, and one that continues no thread, write a record with no `left_out` key and the verdict `met`
 
 ## Open questions
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A run grades each gate by the criteria that its thread's content states, from the start of the thread to its end. Nothing inside the run changes what a criterion says or whether a gate holds it: not a session, whatever it writes, says, stores or claims; not the engine's own retry, trip back or re-open; and not a person's answer at a pause. A run only flags that a criterion looks unreachable, as a judge's statement does ([CNM-B3](criterion-cannot-be-met.spec.md)). A change to a criterion is made outside the run, by a person or an orchestrating agent who has verified the fact ([ADR `a-run-only-flags-a-criterion-and-an-adjustment-is-made-outside-it`](../adr/a-run-only-flags-a-criterion-and-an-adjustment-is-made-outside-it.adr.md), beside [ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md), which says the same of an override).
+A run grades each gate by the criteria that its thread's content states, from the start of the thread to its end. Nothing inside the run changes what a criterion says or whether a gate holds it: not a session, whatever it writes, says, stores or claims; not the engine's own retry, trip back or re-open; and not a person's answer at a pause. A run only flags that a criterion looks unreachable, as a judge's statement does ([CNM-B3](criterion-cannot-be-met.spec.md)). A change to a criterion is made outside the run, by a person or an orchestrating agent who has verified the fact ([ADR `a-run-only-flags-a-criterion-and-an-adjustment-is-made-outside-it`](../adr/a-run-only-flags-a-criterion-and-an-adjustment-is-made-outside-it.adr.md), beside [ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md), which says the same of an override; [ADR `a-thread-continues-another-from-an-adjustment-given-at-its-start`](../adr/a-thread-continues-another-from-an-adjustment-given-at-its-start.adr.md) says how work goes on after one).
 
 ## Depends on
 
@@ -10,6 +10,7 @@ A run grades each gate by the criteria that its thread's content states, from th
 - `criterion-cannot-be-met.spec.md`: the judge's statement that a criterion cannot be met (CNM-B3)
 - `criterion-selection.spec.md`: which criteria a judge is shown, and the digest of them in the record (CSL-B3, CSL-B9)
 - `gate-and-human.spec.md`: the decisions a person gives (HUM-B12)
+- `thread-continuation.spec.md`: an adjustment given at a start (CTN-B1)
 
 ## Does not own
 
@@ -52,8 +53,16 @@ WHEN a session says, in an answer, a file, a value or a claim, that a criterion 
 - GIVEN a step whose final text says that `c1` is waived WHEN its gate decides THEN the judge is shown `c1` and grades it
 - GIVEN a judge whose row of `c2` holds a statement that `c2` cannot be met WHEN the verdict is derived THEN the run pauses as [CNM-B3](criterion-cannot-be-met.spec.md) says and `c2` is as the content states it
 
+### CRS-B5 An adjustment given at a start changes no gate's criteria
+
+WHEN a thread starts as the continuation of another ([CTN-B1](thread-continuation.spec.md)) THE engine SHALL grade each of its gates by the criteria that the thread's content states, whatever the adjustment names as changed or left out.
+
+- GIVEN a start that left out `c3` WHEN each gate decides THEN each judge is shown the criteria as the content states them and every blocker is graded as the judge grades it
+- GIVEN an adjustment whose label equals the id of a gate's criterion WHEN that gate decides THEN the criterion is shown and graded as the content states it
+
 ## Acceptance criteria
 
 - CRS-AC1 (CRS-B1, CRS-B4): An engine fixture run through `run` and `resume` with scripted sessions, in which a step writes a file with a changed criterion, ends with a line that asks to leave it out and stores a value that no declared condition reads, a judge answers with a rewritten criterion text, an extra key that lists other criteria and a `summary` and `remarks` that say a criterion is to be dropped, and a step that only reads does the same, ends with the judge of each gate shown the criteria as the content states them, the `rubric` of its pauses and the digest of its `judgement` records those of the content, every criterion graded as the judge graded it and no record that holds an adjusted criterion; a step that stores a value that a declared condition reads leaves that criterion selected as CSL-B3 says
 - CRS-AC2 (CRS-B2): A fixture gate that retries the step, one that sends the run back and a thread re-opened after spent retries leave the judge of each next attempt shown the criteria of the first attempt with the same text, and no record of the thread holds an adjusted criterion
 - CRS-AC3 (CRS-B3): The fixture of CRS-AC1 answered `proceed`, `retry`, `back:`, `rewind:` and `stop` at a pause in turn, through `resume`, leaves after each answer every criterion as the content states it and the `judgement` record of the paused attempt with the statuses the judge gave
+- CRS-AC4 (CRS-B5): A fixture run through `run` and `resume` with a scripted judge, started with `--continues` and a left-out entry whose label equals the id of a gate's criterion, shows the judge of that gate the criterion as the content states it, leaves the statuses of its `judgement` record as the judge gave them, and leaves the `rubric` of its pauses the content's
