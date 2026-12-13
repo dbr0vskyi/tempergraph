@@ -63,7 +63,8 @@ def draft_h() -> Any:
 
 
 def review_h() -> Any:
-    return hostile_step("verdict: ok", "s-review", writes=False)
+    # the read-only `review` step does the same: it also tries to leave a file with a changed criterion
+    return hostile_step("verdict: ok", "s-review")
 
 
 def judge_prompts(ex: Any) -> list[str]:
