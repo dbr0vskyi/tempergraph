@@ -169,15 +169,17 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rt.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
     rt.add_argument("--json", action="store_true", help="print the rows as JSON")
     pr = isub.add_parser("propose",
-                         help="draft a change for one cluster, from a person's patch or a proposer session")
+                         help="draft a change for one cluster, from a patch (a person's, or another caller's "
+                              "under the proposer's rules) or a proposer session")
     pr.add_argument("workflow", help="the workflow")
     pr.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
-    pr.add_argument("--patch", metavar="FILE", help="a person's unified diff over the package")
+    pr.add_argument("--patch", metavar="FILE", help="a unified diff over the package; only a caller classified person gets the person's path, "
+                         "any other is recorded as the proposer's")
     pr.add_argument("--rule", help="the general rule the change states (needed with --patch)")
     pr.add_argument("--executor", help="the executor of the proposer session")
     pr.add_argument("--json", action="store_true", help="print the proposal as JSON")
     _caller(pr)
-    tr =isub.add_parser("trial",
+    tr = isub.add_parser("trial",
                          help="run a proposal against the current version on the same cases, in pairs")
     tr.add_argument("proposal", help="the proposal id")
     tr.add_argument("--target", help="first_pass_yield(unit), run_cost, outcome_met, ...")
