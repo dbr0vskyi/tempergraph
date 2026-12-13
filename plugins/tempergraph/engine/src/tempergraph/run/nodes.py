@@ -51,6 +51,7 @@ from tempergraph.render.prompt import AttemptContext, AttemptLimits, Blocker, re
 from tempergraph.run import (
     asking,
     complexity,
+    continuation,
     mapping,
     reserve,
     scriptcache,
@@ -1388,6 +1389,7 @@ class EngineNodes:
                     if held is not None and held.kind == "subworkflow":  # SWF-B12: `{<unit>.<key>}`
                         out.update({f"{owner}.{k}": str(v) for k, v in vals.items()})
         out.update(self._map_lines(unit, state))
+        out["adjustment"] = continuation.adjustment_lines(continuation.reading(state))  # VAL-B15: "" when none
         return out
 
     def _map_lines(self, unit: str, state: Mapping[str, Any]) -> dict[str, str]:
@@ -1430,6 +1432,7 @@ class EngineNodes:
             unit=unit, workdir=workdir, request=state.get("request") or {}, attempt=attempt,
             main_checkout=self.ctx.main_checkout, artifacts=state.get("artifacts") or {},
             values=state.get("values") or {}, settings=dict(self.ctx.settings), git=facts, out_dir=out_dir,
+            adjustment=continuation.reading(state),
             deadline_at=time.monotonic() + timeout_s,
             turn_record=self._turn_recorder(unit, {"attempt": attempt, "item": None}), **self._turn_fields())
 
@@ -2113,7 +2116,7 @@ class EngineNodes:
             attempt=int(att.get("attempt", 1)),
             visit=int(att.get("visit", 1)), main_checkout=self.ctx.main_checkout,
             artifacts=state.get("artifacts") or {}, values=state.get("values") or {}, facts=facts,
-            git=gfacts,
+            git=gfacts, adjustment=continuation.reading(state),
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
             summary_patterns=dict(self.ctx.spec.command_summary_patterns),
@@ -2302,6 +2305,8 @@ class EngineNodes:
         for ref in j.references:  # a reference may name a request input (validation allows it)
             if ref not in refs and ref != "request" and ref in inputs:
                 refs[ref] = str(inputs[ref])
+        if "adjustment" in j.references and (lines := continuation.adjustment_lines(continuation.reading(state))):
+            refs["adjustment"] = lines  # VAL-B16: only when named and there are entries
         req_text = str(inputs.get("request", ""))
         subject = {**{k: str(v) for k, v in arts.items()}, **{k: str(v) for k, v in vals.items()}}
         if u.kind == "council":  # CNL-B4: the judge grades `decision`, with `positions` among its references

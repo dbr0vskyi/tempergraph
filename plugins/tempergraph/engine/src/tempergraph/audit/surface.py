@@ -182,7 +182,8 @@ def build_surface(spec: WorkflowSpec, caps: Mapping[str, Capabilities], manifest
                 s = SessionSurface(session=f"{unit}:judge", unit=unit, role="judge", executor=jex,
                                    granted=_grant(jc, view), enforced=jc.restricts_judge_tools, capabilities=view,
                                    known=_known(jc))
-                refs: list[Group] = [(("read",), f"artifact {k}", True) for k in (*j.references, *j.subject)]
+                refs: list[Group] = [(("read",), f"artifact {k}", True) for k in (*j.references, *j.subject)
+                                        if k != "adjustment"]
                 _need(s, jc, judge_text(spec, unit), "brief", refs)
                 out.sessions.append(s)
     if facts is not None and facts.runs:

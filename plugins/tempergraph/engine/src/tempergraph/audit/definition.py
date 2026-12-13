@@ -277,7 +277,7 @@ class Definition:
                 tiers.append(self._tier(u.step.model or self.spec.model_profile.get(name)))
             if j is not None:
                 tiers.append(self._tier(j.model))
-                spans = len(j.references) + len(j.subject)
+                spans = len([r for r in j.references if r != "adjustment"]) + len(j.subject)
                 if self._tier(j.model) in SMALL and spans > 1:
                     self.add("small-judge-cross-file", name, f"the judge of {name} is on a small model and reads "
                              f"{spans} artifacts", session="judge", evidence={"artifacts": spans, "model": j.model},

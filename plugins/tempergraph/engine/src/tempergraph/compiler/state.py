@@ -105,6 +105,11 @@ def child_input(parent: Mapping[str, Any], inputs: Mapping[str, str], options: M
         run["cost"] = {k: v for k, v in cost.items() if k != "_base"}
     if options:
         run["options"] = dict(options)
+    from tempergraph.run import continuation  # CTN-B14: a reading-only copy; `run.meta` is not carried
+
+    held = continuation.reading(parent)
+    if held is not None:
+        run["adjustment_read"] = held
     if run:
         out["run"] = run
     return out

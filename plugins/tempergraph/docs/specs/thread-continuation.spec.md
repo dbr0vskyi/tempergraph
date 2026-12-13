@@ -7,10 +7,12 @@ A thread can continue an earlier thread after a caller adjusted the task outside
 ## Depends on
 
 - `caller-provenance.spec.md`: the caller kind of a start and the caller block that says who gave the adjustment (PRV-B13, PRV-B16, PRV-B17)
+- `check-contract-and-command-runs.spec.md`: the context a check receives (CHK-B10)
 - `contracts.spec.md`: thread states (CON-B12)
 - `decision-reasons.spec.md`: the six words of an operator reason and an agent's duty to give one (CLI-B24, CLI-B30)
 - `durability-and-resume.spec.md`: the status row (DUR-B11)
 - `engine-cli.spec.md`: `run --check` refuses in the cases `run` refuses (CLI-B1)
+- `finalizer-contract.spec.md`: what the finalizer receives (FIN-B6)
 - `reruns-and-feedback.spec.md`: a rerun and its resolved input (RRN-B8, RRN-B17)
 - `run-detail-document.spec.md`: the `run` block of the detail document (RDD-B7)
 - `run-events.spec.md`: the `run_started` record (EVT-B10)
@@ -22,6 +24,7 @@ A thread can continue an earlier thread after a caller adjusted the task outside
 - How a criterion left out is listed in the outcome record and caps its verdict: `run-outcome.spec.md`
 - How the count of criteria left out reaches the rows and `stats`: `central-run-stats.spec.md`
 - That no part of a run changes what a gate's criteria say: `criteria-stay-as-stated.spec.md`
+- How a step's prompt and a judge's prompt read the adjustment: `step-values-and-template-keys.spec.md`
 
 ## Behaviours
 
@@ -126,9 +129,26 @@ WHEN `resume`, a rewind or `rerun` names a thread whose file request now holds o
 - GIVEN a thread whose request file holds the bytes of its `request_file_digest` WHEN `resume` runs THEN it resumes
 - GIVEN a thread whose request file was deleted WHEN `resume` runs THEN it resumes
 
+### CTN-B14 A check and the finalizer read the adjustment
+
+WHEN a gate's check ([CHK-B10](check-contract-and-command-runs.spec.md)) or the finalizer ([FIN-B6](finalizer-contract.spec.md)) of a thread that continues another is called THE engine SHALL give it `adjustment`: `thread` (the continued thread's id), and `changed` and `left_out`, each a list of entries with `label` and `reason` in the order the start gave them, as `run_started` holds them (CTN-B7).
+
+- GIVEN a start with `--changed c1="the build also runs on Windows"` and `--left-out c3="needs a service that is down"` WHEN a gate's check is called THEN `adjustment` holds the continued thread, `changed` with `c1` and that reason, and `left_out` with `c3` and that reason
+- GIVEN the same thread WHEN its finalizer is called THEN its `adjustment` equals the one the check read
+- GIVEN a thread that continues none WHEN a check or the finalizer is called THEN `adjustment` is `None`
+
+### CTN-B15 The same adjustment is read after a resume and a rerun
+
+WHEN a thread that continues another is resumed, or rerun ([RRN-B17](reruns-and-feedback.spec.md)) from its start or from a unit, THE engine SHALL give each check and the finalizer that run afterwards the same `adjustment` as CTN-B14 gave before, holding the thread and the entries that the new `run_started` holds in `continues` (CTN-B7, CTN-B10).
+
+- GIVEN a continuing thread paused at a gate WHEN `resume` runs the gate's next check and the finalizer THEN each reads the `adjustment` the first check read
+- GIVEN a finished continuing thread WHEN `rerun --from start` runs THEN the new thread's checks and its finalizer read the same `adjustment`
+- GIVEN the same thread WHEN `rerun` runs from one of its units THEN the new thread's later checks and its finalizer read the same `adjustment`
+
 ## Acceptance criteria
 
 - CTN-AC1 (CTN-B1, CTN-B2, CTN-B3, CTN-B4): A fixture run through `run`, for a person and an agent, starts a continuation of a finished, a stopped and a paused thread, and refuses with exit 2 and an unchanged state root a thread that does not exist, one that is running, an entry with no reason, a repeated label, a twenty-first entry, and an agent's start with no `--reason`, `run --check` giving each refusal that `run` gives
 - CTN-AC2 (CTN-B5, CTN-B6): A fixture whose earlier thread's branch holds commits starts the continuation at the branch's tip with that branch as the pull request base, and refuses with exit 2 an earlier thread that ran in place, a deleted branch and `--worktree-base`
 - CTN-AC3 (CTN-B7, CTN-B8, CTN-B9, CTN-B10): After a fixture continuation of a paused thread, run through `run` and `resume` with a scripted judge, `run_started`, the status row and the detail document hold the same `continues` and the caller block, the earlier thread's run folder holds the bytes it held before the start and its pause is still open, and a rerun of the continuation holds the same `continues`
 - CTN-AC4 (CTN-B11, CTN-B12, CTN-B13): A fixture tries `resume`, a rewind and `rerun`, each with a request word, `--input`, `--continues`, `--changed` and `--left-out`, and with an edited request file, for a person and an agent, and each exits 2 with the state root unchanged, while a thread whose request file is unchanged or gone resumes
+- CTN-AC5 (CTN-B14, CTN-B15): A fixture continuation run through `run`, then `resume` after a pause, then `rerun --from start` and `rerun` from a unit, with a scripted judge and a check and a finalizer that record what they read, shows the check and the finalizer each reading `adjustment` with the continued thread and the entries that `run_started` holds, the same in every segment and every new thread, and a thread that continues none reading `None`

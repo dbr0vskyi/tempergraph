@@ -119,6 +119,31 @@ def prepare(root: Path, target: Path, specs: Mapping[str, WorkflowSpec], *, work
     return Continuation(adjustment=adjustment, branch=branch, base_commit=tip)
 
 
+def reading(state: Mapping[str, Any]) -> dict[str, Any] | None:
+    """CTN-B14: what a check, a script's callable and the finalizer read of the thread's adjustment, built from the
+    recorded `run.meta.continues` (a child's first state holds a reading-only copy at `run.adjustment_read`); a deep
+    copy of the thread and each entry's `label` and `reason`, None for a thread that continues none."""
+    run = state.get("run") or {}
+    held = (run.get("meta") or {}).get("continues") or run.get("adjustment_read")
+    if not isinstance(held, Mapping) or not held:
+        return None
+
+    def kind(name: str) -> list[dict[str, str]]:
+        return [{"label": str(e.get("label", "")), "reason": str(e.get("reason", ""))}
+                for e in held.get(name) or [] if isinstance(e, Mapping)]
+
+    return {"thread": str(held.get("thread", "")), "changed": kind("changed"), "left_out": kind("left_out")}
+
+
+def adjustment_lines(held: Mapping[str, Any] | None) -> str:
+    """VAL-B15: one line `<kind> <label>: <reason>` per entry, `changed` first, each kind in the order of the start,
+    any line break of a reason folded into one space; the empty text for None. A reason is inserted as it is."""
+    if not held:
+        return ""
+    return "\n".join(f"{kind} {e['label']}: {' '.join(str(e['reason']).split())}"
+                     for kind in ("changed", "left_out") for e in held.get(kind) or [])
+
+
 CHANGED_TASK = ("a task changes only on a new thread started with `run --continues`; `resume`, a rewind and `rerun` "
                 "take no request, `--input`, `--continues`, `--changed` or `--left-out`")
 
