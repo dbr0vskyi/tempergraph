@@ -582,7 +582,9 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                        "settings_digest": settled.resolved.digest, **deg,
                        "overridden_keys": rst.overridden_keys(settled.resolved),
                        "grants": _grants_used(spec, registry, settled, final),
-                       "supervision": sup, **({"outcome": orec} if orec is not None else {})})
+                       "supervision": sup, **({"outcome": orec} if orec is not None else {}),
+                       **({"criteria_left_out": n_left} if (n_left := len(
+                           (((final.get("run") or {}).get("meta") or {}).get("continues") or {}).get("left_out") or ())) else {})})
         for unit, kid in ((final.get("run") or {}).get("children") or {}).items():
             # SWF-B9: the outcome record of a child that ran inside this thread counts in the child's own measures. It is
             # no run segment of the child and no folder of its own: the thread, the log and the `run_segment` row are the parent's
