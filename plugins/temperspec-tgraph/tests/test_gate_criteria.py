@@ -116,8 +116,9 @@ def uncarried(ids: Any, folder: Path = TESTS) -> list[str]:
 
 def test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact() -> None:  # GCR-AC1, AC 1
     held = all_facts()
-    # 26 rows of a section 7; the 27th, `ts-rev-step`, is stated by IRV-B9, IRV-B10 and IRV-B27 of the review spec
-    assert len(held) == 26
+    # 26 rows of a section 7 from the first change, 3 more from the triage preview (ts-tri-preview, ts-tri-previewed,
+    # ts-tri-example); the 27th, `ts-rev-step`, is stated by IRV-B9, IRV-B10 and IRV-B27 of the review spec
+    assert len(held) == 29
     facts = {*held, "ts-rev-step"}
     assert facts_in_outcome(outcome(), facts) == []
     for brief in sorted((ROOT / "judges").glob("*.md")):

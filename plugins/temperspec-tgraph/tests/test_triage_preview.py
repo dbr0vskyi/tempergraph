@@ -98,6 +98,7 @@ def _route_fails(found: list[Any]) -> list[str]:
 
 
 def test_ts_tri_preview_the_step_declares_the_preview_and_the_prompt_says_when_to_call_and_end() -> None:
+    # ts-tri-preview
     step = SPEC.units["triage"].step
     assert step is not None and step.self_check is True
     text = " ".join(PROMPT.read_text(encoding="utf-8").split()).lower()
@@ -107,6 +108,7 @@ def test_ts_tri_preview_the_step_declares_the_preview_and_the_prompt_says_when_t
 
 def test_ts_tri_example_the_worked_change_section_passes_the_quick_lane_in_a_repository_that_declares_it(
         tmp_path: Path) -> None:
+    # ts-tri-example
     change = _example()
     note = _note(change)
     parsed = fmt.parse_triage(note)
@@ -119,12 +121,14 @@ def test_ts_tri_example_the_worked_change_section_passes_the_quick_lane_in_a_rep
 
 
 def test_ts_tri_example_the_same_section_fails_the_route_where_its_command_is_not_declared(tmp_path: Path) -> None:
+    # ts-tri-example
     work = _repo(tmp_path, _note(_example()), declared=("make",))
     assert any("not declared" in m for m in _route_fails(_check(work, preview=False)))
 
 
 def test_ts_tri_previewed_the_preview_reads_the_unhanded_note_and_lists_the_gates_route_failures(
         tmp_path: Path) -> None:
+    # ts-tri-previewed
     bad = _example().replace("CFG-AC6)", "CFG-AC6, CFG-AC7, CFG-AC8, CFG-AC9)")
     work = _repo(tmp_path, _note(bad))
     preview, gate = _check(work, preview=True), _check(work, preview=False)
