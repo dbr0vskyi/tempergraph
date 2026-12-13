@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -249,6 +250,47 @@ def test_a_command_ending_under_a_locked_turn_file_frees_the_turn_at_the_next_lo
         a.release()
 
 
+def test_a_waiting_run_takes_the_turn_within_five_seconds_after_the_lock_on_the_turn_file_is_freed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 3, TRH-AC3 (TRH-B3)
+    home = tmp_path / "home"
+    monkeypatch.setattr(command_turn, "LOCK_WAIT_S", 0.3)
+    a, token = _hold(tmp_path, home)
+    b_run = RunLock(tmp_path / "locks" / "b.lock").acquire()  # a waiting run is alive (TRQ-B6)
+    _set_procs(home, {token: {"pid": _dead_pid(), "start": None}})  # the holder's command has ended
+    lock_file = home / "locks" / "command-turn" / "turn.lock"
+    holder = subprocess.Popen([sys.executable, "-c", _HOLD_LOCK, str(lock_file), "2.0"],
+                              stdout=subprocess.PIPE, text=True)
+    taken: list[tuple[command_turn.Turn, float]] = []
+
+    def wait_for_the_turn() -> None:
+        got = command_turn.acquire(home, "wf/b", b_run.path, "make test", 60)
+        taken.append((got, time.monotonic()))
+
+    waiter = threading.Thread(target=wait_for_the_turn)
+    try:
+        assert holder.stdout is not None and holder.stdout.readline().strip() == "locked"
+        command_turn.release(home, token)  # the command's own give-up finds the file locked and gives up
+        assert _turn_json(home).exists()
+        waiter.start()
+        time.sleep(0.8)  # the waiter looks again and again, and the lock still stands
+        assert holder.poll() is None and not taken
+        holder.wait(30)
+        freed = time.monotonic()
+        waiter.join(30)
+        assert not waiter.is_alive() and len(taken) == 1
+        got, at = taken[0]
+        assert got.state == "taken" and got.token and at - freed < 5
+        state = json.loads(_turn_json(home).read_text(encoding="utf-8"))
+        assert state["thread"] == "wf/b" and got.token in state["procs"]
+        assert not (home / "locks" / "command-turn" / "queue.json").exists()
+    finally:
+        holder.kill()
+        holder.wait(30)
+        waiter.join(30)
+        a.release()
+        b_run.release()
+
+
 def _sleeper(new_session: bool = True) -> subprocess.Popen[bytes]:
     return subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=new_session)
 
@@ -291,6 +333,31 @@ def test_run_command_names_its_process_when_it_starts_and_attach_replaces_the_ta
     finally:
         child.kill()
         a.release()
+
+
+_TAKER = """
+import sys
+from pathlib import Path
+from tempergraph.run import command_turn
+
+home, run_lock = Path(sys.argv[1]), Path(sys.argv[2])
+turn = command_turn.try_acquire(home, "wf/a", run_lock, "make test", token="t1")  # no command named yet
+assert turn is not None
+command_turn.end_commands(home, "t1")  # its entry is this very process, which leads its own session
+print("alive", flush=True)
+"""
+
+
+def test_end_commands_never_signals_the_process_that_took_the_turn(tmp_path: Path) -> None:  # TRH-AC2
+    home = tmp_path / "home"
+    a_lock = RunLock(tmp_path / "locks" / "a.lock").acquire()
+    try:
+        taker = subprocess.run([sys.executable, "-c", _TAKER, str(home), str(a_lock.path)], capture_output=True,
+                               text=True, timeout=60, start_new_session=True)
+        assert taker.returncode == 0 and taker.stdout.strip() == "alive", taker.stderr
+        assert not _turn_json(home).exists()  # the token was given up
+    finally:
+        a_lock.release()
 
 
 def test_release_ended_and_end_commands_give_up_only_what_no_live_command_stands_behind(tmp_path: Path) -> None:  # TRH-AC2

@@ -449,7 +449,8 @@ def end_commands(home: Path, token: str | None) -> None:
         try:
             if os.getpgid(pid) != pid:
                 return
-            os.killpg(pid, signal.SIGKILL)
+            if pid != os.getpid() and pid != os.getpgrp():  # before `attach` the entry is the taker: never signal our own
+                os.killpg(pid, signal.SIGKILL)
         except OSError:
             pass
     release(home, token)
