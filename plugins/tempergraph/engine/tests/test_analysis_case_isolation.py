@@ -198,3 +198,22 @@ def test_two_analyses_at_once_get_two_folders_pci_ac6(tmp_path: Path) -> None:
     assert _run(state, spec, cid, outer)["state"] == "recorded"
     assert outer_dirs[0] != inner.workdirs[0]
     assert _evals(pkg) == before
+
+
+def test_links_to_a_case_or_outside_the_package_are_not_copied_pci_ac5(tmp_path: Path) -> None:  # AC 1
+    state, spec, cid = _world(tmp_path)
+    pkg = spec.package_root
+    outside = tmp_path / "outside.txt"
+    outside.write_text(MARKER + " outside", encoding="utf-8")
+    case = pkg / "evals" / "calibration" / "draft" / "good" / "case.json"
+    (pkg / "case-link.json").symlink_to(case)
+    (pkg / "outside-link.txt").symlink_to(outside)
+    before, links = _evals(pkg), sorted(p.name for p in pkg.iterdir())
+    reader = Reader(pkg)
+    rec = _run(state, spec, cid, reader)
+    assert rec["state"] == "recorded", rec
+    assert "prompts/a.md" in reader.listed
+    assert "case-link.json" not in reader.listed and "outside-link.txt" not in reader.listed
+    assert MARKER not in json.dumps(rec)
+    assert _evals(pkg) == before and sorted(p.name for p in pkg.iterdir()) == links
+    assert (pkg / "case-link.json").is_symlink() and (pkg / "outside-link.txt").is_symlink()
