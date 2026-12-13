@@ -217,3 +217,19 @@ def test_links_to_a_case_or_outside_the_package_are_not_copied_pci_ac5(tmp_path:
     assert MARKER not in json.dumps(rec)
     assert _evals(pkg) == before and sorted(p.name for p in pkg.iterdir()) == links
     assert (pkg / "case-link.json").is_symlink() and (pkg / "outside-link.txt").is_symlink()
+
+
+def test_a_top_level_evals_in_another_letter_case_is_not_copied_pci_ac5(tmp_path: Path) -> None:  # AC 1
+    """On a case-folding folder `Evals/` is `evals/`; the copy leaves out the name in every letter case."""
+    state, spec, cid = _world(tmp_path)
+    pkg = spec.package_root
+    for name in ("Evals", "EVALS"):
+        (pkg / name).mkdir()
+        (pkg / name / "case.json").write_text(MARKER, encoding="utf-8")
+    (pkg / "folded-link.json").symlink_to(pkg / "Evals" / "case.json")
+    reader = Reader(pkg)
+    rec = _run(state, spec, cid, reader)
+    assert rec["state"] == "recorded", rec
+    assert "prompts/a.md" in reader.listed
+    assert not any(x.split("/")[0].lower() == "evals" for x in reader.listed)
+    assert "folded-link.json" not in reader.listed

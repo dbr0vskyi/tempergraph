@@ -62,6 +62,7 @@ WHEN a session of `improve analyse` starts ([CAN-B1](cause-analysis.spec.md)) TH
 - GIVEN a package whose files are a template and reviewed cases that hold a marker string under `evals/` WHEN the session lists and opens every file of its working folder THEN it finds the template and no file under `evals/`, and neither those files nor its prompt hold the marker
 - GIVEN the same package and a session whose reply repeats what it opened WHEN the analysis ends THEN neither its record nor the cause file that the proposer is then offered ([PBR-B3](proposer-brief.spec.md)) holds the marker
 - GIVEN a gate whose reviewed cases are `holdout` WHEN the analysis ends in any state THEN every case is `holdout` ([JCL-B11](judge-calibration.spec.md))
+- GIVEN a package folder named `Evals` or `EVALS`, or a link to a file in one, WHEN the session starts THEN its working folder holds neither (a folder that folds letter case reads them as `evals/`)
 
 ### PCI-B6 The cause analysis leaves `evals/` as it is
 

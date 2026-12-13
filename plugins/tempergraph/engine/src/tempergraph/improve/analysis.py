@@ -390,14 +390,14 @@ def _guarded(package_dir: Path, session_dir: Path, run: Callable[[], Any]) -> tu
 
 
 def _copy_without_evals(package: Path, dest: Path) -> None:
-    """PCI-B5: a copy of the package for a session: no `.git`, no `__pycache__`, no top-level `evals/`, no link whose
+    """PCI-B5: a copy of the package for a session: no `.git`, no `__pycache__`, no top-level `evals/` in any letter case (a case-folding folder holds it as `Evals/`), no link whose
     target lies under `evals/` or outside the package; every other file is copied as a regular file."""
     base = package.resolve()
     dest.mkdir(parents=True, exist_ok=True)
     for cur, dirs, files in os.walk(package):
         here = Path(cur)
         top = here == package
-        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__") and not (top and d == "evals")]
+        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__") and not (top and d.lower() == "evals")]
         for d in dirs:
             (dest / (here / d).relative_to(package)).mkdir(parents=True, exist_ok=True)
         for name in files:
@@ -407,7 +407,7 @@ def _copy_without_evals(package: Path, dest: Path) -> None:
                     target = src.resolve(strict=True).relative_to(base)
                 except (OSError, ValueError):
                     continue
-                if target.parts and target.parts[0] == "evals":
+                if target.parts and target.parts[0].lower() == "evals":
                     continue
             if src.is_file():
                 shutil.copyfile(src, dest / src.relative_to(package))
