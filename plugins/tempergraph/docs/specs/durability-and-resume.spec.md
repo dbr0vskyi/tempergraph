@@ -148,7 +148,7 @@ WHEN `status` or `wait` prints the row of a thread whose run is alive and has a 
 
 WHEN `status` or `wait` prints a row that holds `turn_wait` (DUR-B21) while the run that holds the machine's turn has no live command ([TRH-B1](command-turn-holds.spec.md)), THE engine SHALL add `holder_no_live_command` with the value true to that `turn_wait`, so that `status --detail` shows that the holder holds the turn with no live command.
 
-- GIVEN a thread whose long command waits at place 1 and another process that holds the lock on the turn's file for 12 seconds after the last command of the holding run ended ([TRH-B3](command-turn-holds.spec.md)) WHEN `status --json` runs during those seconds THEN its `turn_wait` holds `holder_no_live_command` true, and `status --detail --json` holds the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md))
+- GIVEN a thread whose long command waits at place 1 and a holder whose last command ended while another process holds the lock on the turn's file ([TRH-B3](command-turn-holds.spec.md)) WHEN `status --json` runs THEN its `turn_wait` holds `holder_no_live_command` true, and `status --detail --json` holds the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md))
 - GIVEN a thread whose long command waits behind a holder whose command still runs WHEN `status --json` runs THEN its `turn_wait` holds no `holder_no_live_command`
 
 ### DUR-B6 Old checkpoints resume
