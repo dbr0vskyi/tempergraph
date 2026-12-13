@@ -842,9 +842,10 @@ class Stand:
             failing = {"id": SPEC.units[unit].gate.criteria[0].id, "evidence": "the task is larger than the quick lane", "defect_in": "triage_note"}
         if failing is not None:
             at = next((i for i, (_, cid) in enumerate(shown) if cid == failing["id"]), 0)
+            kept = {"cannot_be_met": rows[at]["cannot_be_met"]} if "cannot_be_met" in rows[at] else {}
             rows[at] = {"n": at + 1, "id": failing["id"], "status": "UNMET", "evidence": failing["evidence"],
                         "place": "docs/tasks", "fix": "address each point", "defect_in": failing["defect_in"],
-                        "no_change": False}
+                        "no_change": False, **kept}
         text = "Reviewed.\n```json\n" + json.dumps({"criteria": rows, "gap": False, "confidence": 0.9}) + "\n```"
         return answer(text, tools=("Read",), session_id=f"j-{unit}-{len(self.sessions)}")
 
@@ -1105,6 +1106,79 @@ def test_irv_ac13_a_second_blocking_review_pauses_and_shows_the_blocking_finding
     assert "`src/app.py:2` still wrong" in shown and "`README.md:1` also stale" in shown
     assert shown.index("src/app.py:2") < shown.index("README.md:1")
     assert "a name could be clearer" not in shown
+
+
+FACT = "the task asks for a flag the library does not offer"
+STATED = f"2. `README.md:1` cannot be met: {FACT}"
+ALONE = f"1. `README.md:1` cannot be met: {FACT}"
+
+
+def _statement_pause(out: Any, stand: Stand, repo: Path) -> None:
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "cannot_be_met", json.dumps(out.payload, default=str)[:3000]
+    shown = json.dumps(out.payload)
+    assert FACT in shown and "ts-rev-blockers" in shown
+    # the run goes to no step after the statement
+    assert _after(stand, "independent_review", len(stand.readers)) == []
+
+
+# IRV-AC29 (IRV-B28), AC 2
+def test_irv_ac29_a_finding_marked_cannot_be_met_pauses_the_review_and_sends_the_run_to_no_step(repo: Path) -> None:
+    stand = Stand(reviews=[[ALONE]])
+    out = _go(repo, stand)
+    _statement_pause(out, stand, repo)
+    assert len(stand.readers) == 1
+    graded = [r for r in _records(repo, "gate") if r.get("unit") == "independent_review"]
+    assert graded, "the gate's decision is recorded"
+
+
+# IRV-AC29 (IRV-B28), AC 2: a blocking finding the reader marks beside the statement still counts
+@pytest.mark.parametrize("kwargs, reviews", [
+    ({}, [[BLOCKS, STATED]]),
+    ({}, [[BLOCKS], [BLOCKS, STATED]]),
+    ({"route": "quick"}, [[BLOCKS, STATED]]),
+], ids=["first", "second", "quick"])
+def test_irv_ac29_a_blocking_finding_beside_the_statement_is_listed_and_the_pause_is_the_statement(
+        repo: Path, kwargs: dict[str, Any], reviews: list[list[str]]) -> None:
+    stand = Stand(reviews=reviews, **kwargs)
+    out = _go(repo, stand)
+    _statement_pause(out, stand, repo)
+    shown = json.dumps(out.payload)
+    assert "`src/app.py:2`" in shown and "the total is wrong when the list is empty" in shown
+    assert len(stand.readers) == len(reviews)
+
+
+# AC 1: a code judge and an outcome judge that state cannot_be_met pause the run
+@pytest.mark.parametrize("unit", ["code", "outcome"])
+def test_ac1_a_judge_that_states_cannot_be_met_ends_the_run_paused_with_no_step_after(repo: Path, unit: str) -> None:
+    stand = Stand(states={unit: ("UNMET", FACT)})
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "cannot_be_met", out.payload
+    assert FACT in json.dumps(out.payload)
+    steps = stand.units()
+    if unit == "code":
+        assert steps.count("code") == 1 and steps[-1] == "code"
+    else:
+        assert steps[-1] in {"code", "independent_review"}
+        assert steps.count("code") == 1
+    graded = [r for r in _records(repo, "judgement") if r.get("unit") == unit]
+    assert graded and "UNMET" in json.dumps(graded[-1]), "the grade is recorded as the judge gave it"
+
+
+# AC 1: a fixable defect graded UNMET with no statement goes back as on the base
+@pytest.mark.parametrize("unit", ["independent_review", "code", "outcome"])
+def test_ac1_a_fixable_defect_graded_unmet_with_no_statement_goes_back_as_on_the_base(repo: Path, unit: str) -> None:
+    if unit == "independent_review":
+        stand = Stand(reviews=[[BLOCKS], ["None"]])
+    else:
+        stand = Stand(states={unit: ("UNMET", "")})
+    out = _go(repo, stand)
+    assert (out.payload or {}).get("reason") != "cannot_be_met", out.payload
+    if unit == "independent_review":
+        assert stand.units().count("code") == 2
+    else:
+        assert stand.units().count("code") >= 2, stand.units()
 
 
 # RVF-AC1 (RVF-B1), AC 3
