@@ -9,7 +9,7 @@ What the improvement loop can read and change of the cases a proposal is graded 
 - `improvement-proposals.spec.md`: the author of a proposal (PRP-B13), weakening (PRP-B2), the trial of a grader proposal (PRP-B5)
 - `judge-calibration.spec.md`: the calibration cases of a gate (JCL-B9), `tune` and `holdout` (JCL-B11)
 - `cause-analysis.spec.md`: the analysis and its session (CAN-B1), a changed package refused (CAN-B6)
-- `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5), the read of the caller (PRV-B12), its classification (PRV-B13), the options (PRV-B18), the phrases of a relay (PRV-B24)
+- `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5), the read of the caller (PRV-B12), its classification (PRV-B13), the refusal of `--relayed` on a call that decides nothing (PRV-B14), the options (PRV-B18), the phrases of a relay (PRV-B24)
 - `proposer-brief.spec.md`: the cause file the proposer is offered (PBR-B3)
 
 ## Does not own
@@ -77,7 +77,7 @@ WHEN `improve propose <workflow> <cluster> --patch <file>` is called, with `--re
 
 - GIVEN a patch that edits a brief and the label of a reviewed case WHEN a call from a terminal with no host marker runs it THEN the proposal is `drafted` under the author `person`
 - GIVEN the same patch WHEN a call with a host marker, a call with `--as-agent`, a call from a CI job with no terminal or a call with no terminal and no host marker runs it THEN the proposal is `refused` with `evals_touched` under the author `proposer` and every case file is as it was
-- GIVEN the same patch WHEN a call with a host marker passes `--relayed` after a person's message that asks for the patch THEN the proposal is `refused` with `evals_touched` under the author `proposer`: the phrases of a relay ([PRV-B24](caller-provenance.spec.md)) name no patch of this verb
+- GIVEN the same patch WHEN a call with a host marker passes `--relayed` after a person's message that asks for the patch THEN the call is not refused `relay_not_applicable` ([PRV-B14](caller-provenance.spec.md)) and the proposal is `refused` with `evals_touched` under the author `proposer`: the phrases of a relay ([PRV-B24](caller-provenance.spec.md)) name no patch of this verb
 
 ### PCI-B8 A call is read for its caller before it writes
 
