@@ -59,6 +59,7 @@ from tempergraph.run import (
     unopened,
 )
 from tempergraph.run import audit as auditmod
+from tempergraph.run import blocks as blocksmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
@@ -2500,6 +2501,7 @@ class EngineNodes:
             **({"reread_trigger": trigger} if reread is not None and trigger is not None else {}),
             **({"cited": cited} if opened is not None and judgement is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"cannot_be_met": dict(outcome.cannot_be_met)} if outcome.cannot_be_met else {}),  # CNM-B2
             **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
@@ -2641,7 +2643,16 @@ class EngineNodes:
     # -- gate, human, finalizer --------------------------------------------------------------------
 
     def gate(self, unit: str, state: RunState) -> dict[str, Any]:
-        w = gatemod.decide(self.ctx.spec, unit, state, self.ctx.task_id)
+        held: dict[int, tuple[float | None, str]] | None = None
+
+        def visit_cost(visit: int) -> tuple[float | None, str]:
+            """RBP-B5: a visit's cost from the sessions of the run log; a visit with none is not complete, never 0."""
+            nonlocal held
+            if held is None:
+                held = blocksmod.visit_costs(Path(self.ctx.log.path), unit)
+            return held.get(visit, (None, "incomplete"))
+
+        w = gatemod.decide(self.ctx.spec, unit, state, self.ctx.task_id, visit_cost=visit_cost)
         if (state.get("feedback") or {}).get(unit):
             w.setdefault("feedback", {})[unit] = None  # one-time: seen by the attempt and its judge (RRN-B14, RRN-B15)
         r = w["route"][unit]
@@ -2690,6 +2701,9 @@ class EngineNodes:
                                   if "usage_limit_resets_at" in p else {}),
                                **({"command_killed": p["command_killed"]} if p.get("command_killed") else {}),
                                **({"turn_spent": p["turn_spent"]} if p.get("turn_spent") else {}),
+                               **({"block_repeat": p["block_repeat"]} if p.get("block_repeat") else {}),
+                               **({"cannot_be_met": p["cannot_be_met"], "question": p.get("question")}
+                                  if p.get("cannot_be_met") else {}),
                                **({"questions": len(p["questions"])} if p.get("questions") is not None else {}))
         return w
 

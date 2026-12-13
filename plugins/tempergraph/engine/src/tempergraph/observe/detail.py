@@ -760,7 +760,9 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
         payload_source = False
         p = {"kind": rec.get("pause_kind"), "unit": rec.get("unit"), "item": rec.get("item"),
              "reason": rec.get("reason"), "decisions": rec.get("decisions"), "resume": rec.get("resume"),
-             **{k: rec[k] for k in ("tool_access", "guard", "escalation", "command_killed") if rec.get(k)},
+             "question": rec.get("question"),
+             **{k: rec[k] for k in ("tool_access", "guard", "escalation", "command_killed", "block_repeat",
+                                    "cannot_be_met") if rec.get(k)},
              **({"usage_limit_resets_at": rec["usage_limit_resets_at"]} if "usage_limit_resets_at" in rec else {})}
         unit = p["unit"] or gate.get("unit")
     if p is None:
@@ -774,7 +776,8 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
     block: dict[str, Any] = {
         "unit": unit, "kind": p.get("kind") or (rec or {}).get("pause_kind"), "item": p.get("item"),
         "reason": _text(p.get("reason")),
-        "question": _text(p.get("question") or p.get("reason")) if payload_source else None,
+        "question": (_text(p.get("question") or p.get("reason")) if payload_source
+                     else _text(p.get("question")) if p.get("reason") == "cannot_be_met" else None),
         "artifacts": [{"key": k, "path": _artifact_path(spec, values, unit, k)} for k in p.get("artifacts") or []],
         "blockers": blockers, "blockers_left_out": int(p.get("blockers_left_out") or 0),
         "decisions": list(p.get("decisions") or []), "resume": [resume] if resume else [],
@@ -810,6 +813,16 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
             for e in p.get("not_opened") or [] if isinstance(e, Mapping)]
         lines += [f"not opened, {e['criterion']}: {', '.join(e['files']) or 'no file cited'}"
                   for e in block["not_opened"]]
+    if p.get("reason") == "block_repeat":  # RBP-B7: each entry with the cost of each visit and the total, and a line each
+        block["block_repeat"] = [_clipped(e) for e in p.get("block_repeat") or [] if isinstance(e, Mapping)]
+        for e in block["block_repeat"]:
+            visits = [v.get("visit") if isinstance(v, Mapping) else v for v in e.get("visits") or []]
+            total = e.get("cost")
+            figure = "cost unknown" if total is None or e.get("completeness") == "incomplete" else f"cost {total} USD"
+            lines.append(f"block repeat, {e.get('criterion')}: visits {', '.join(str(v) for v in visits)} {figure}")
+    if p.get("reason") == "cannot_be_met":  # CNM-B7: each statement with its criterion and fact, and a line each
+        block["cannot_be_met"] = [_clipped(e) for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
+        lines += [f"cannot be met, {e.get('criterion')}: {e.get('fact')}" for e in block["cannot_be_met"]]
     block["lines"] = lines
     return block
 

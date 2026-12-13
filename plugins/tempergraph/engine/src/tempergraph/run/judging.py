@@ -18,6 +18,7 @@ from tempergraph.security.scrub import clip, head_tail
 
 REMARK_COUNT = 10  # RMK-B1
 REMARK_LIMIT = 300
+STATEMENT_LIMIT = 300  # CNM-B2
 REQUEST_LIMIT = 32_000
 ACCOUNT_LIMIT = 8_000
 REASK_TAIL = 8_000
@@ -40,7 +41,7 @@ End your answer with one fenced JSON block:
 ```json
 {"criteria": [{"n": 1, "id": "<id or null>", "status": "MET|PARTIAL|UNMET|N/A|UNVERIFIABLE",
   "evidence": "<what you saw, with file and line>", "place": "<where>", "fix": "<one line>",
-  "defect_in": null, "owner_unknown": false, "no_change": false, "unread": false}],
+  "defect_in": null, "owner_unknown": false, "no_change": false, "unread": false, "cannot_be_met": ""}],
  "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>", "remarks": []}
 ```
 `remarks` takes one line for each observation that no criterion asks about.
@@ -57,6 +58,9 @@ step's own output cannot fix it (a missing source, a person's decision, an outsi
 Set `unread` true on a PARTIAL or UNVERIFIABLE grade, and `gap_unread` true beside `gap`, when the grade or the gap
 rests on a place your own tools can open and you did not open it. Give the path and lines to open in that
 finding's `fix` (in `summary` for a gap no finding carries). Never mark a place that is out of reach for your tools.
+Put in a criterion's `cannot_be_met` the fact that prevents the criterion from being met as written, when no output
+of the step could meet it as it is stated; leave it empty otherwise. The row is graded as it would be without it.
+The statement pauses the run and changes no criterion.
 This line is an example and not valid JSON: {criteria: [n: 1, status: MET]}"""
 
 
@@ -254,7 +258,8 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
             n=n, status=status, id=rid or None, evidence=str(row.get("evidence") or ""),  # type: ignore[arg-type]
             place=str(row.get("place") or ""), fix=str(row.get("fix") or ""),
             defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
-            unread=bool(row.get("unread")), owner_unknown=row.get("owner_unknown") is True))
+            unread=bool(row.get("unread")), owner_unknown=row.get("owner_unknown") is True,
+            cannot_be_met=said if isinstance(said := row.get("cannot_be_met"), str) and said.strip() else ""))
     conf = data.get("confidence")
     raw = data.get("remarks")
     remarks = tuple(line for line in (clip(r, REMARK_LIMIT) for r in raw if isinstance(r, str) and r.strip())
@@ -278,12 +283,14 @@ class Outcome:
     reason: str = ""
     statuses: list[dict[str, Any]] = field(default_factory=list)
     remarks: list[str] = field(default_factory=list)  # RMK-B2: kept apart from `notes`, decides nothing
+    cannot_be_met: dict[str, str] = field(default_factory=dict)  # CNM-B2: criterion id or number -> one scrubbed line
 
     def to_json(self) -> dict[str, Any]:
         return {"verdict": str(self.verdict), "blockers": self.blockers, "notes": self.notes, "gap": self.gap,
                 "remarks": self.remarks,
                 "confidence": self.confidence, "confidence_source": self.confidence_source,
-                "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses}
+                "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses,
+                **({"cannot_be_met": self.cannot_be_met} if self.cannot_be_met else {})}
 
 
 def _graded(judgement: Judgement, gate: GateSpec,
@@ -403,6 +410,8 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     out.statuses.extend({"id": d["id"], "status": d["status"]} for d in decided)
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
+        if f is not None and f.cannot_be_met.strip():  # CNM-B2: kept for criteria of the gate only; grades unchanged
+            out.cannot_be_met[c.id or str(i)] = clip(f.cannot_be_met, STATEMENT_LIMIT)
         if status in ("MET", "N/A"):
             continue
         if c.severity != "blocker":
@@ -418,6 +427,9 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
                      **({"owner_unknown": True} if f.owner_unknown and not f.defect_in
                         and status in ("PARTIAL", "UNMET") else {})}
                     for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only; JBP-B3
+    if out.cannot_be_met:  # CNM-B3: a statement pauses the run whatever the grades, before `unresolved_gap`
+        out.verdict, out.reason = Verdict.ESCALATE, "cannot_be_met"
+        return out
     if escalate:
         out.verdict, out.reason = Verdict.ESCALATE, "unresolved_gap"
         return out

@@ -934,6 +934,40 @@
       "line": "`improvement.aims` in `tempergraph.json` declares per-run targets, a purpose and a cost share per unit for the cost lens.",
       "group": "Improvement loop",
       "note": "The block declares `targets` (`cost_usd`, `wall_minutes`, `touches`, `met_share`), `units.<unit>` (`purpose`, `cost_share`) and `invariants` (glob patterns of the target repository). The cost lens records `run_over_target`, `wall_over_target` and `unit_over_share` against them, and every finding of the lens carries a `provenance` (`declared` with the field and value, or `default_no_data` with the parameters). A unit's purpose and share reach the session reviewer's view; the patterns and the files they match reach the artifact reviewer's view. `run --check` warns `aims_invariant_unmatched` for a pattern that matches nothing and `aims_target_stale` for a target no run of the last 30 days came under (AIM-B1 to AIM-B9)."
+    },
+    {
+      "id": "E0.12.0-43",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A gate that would send the run back a second time for a criterion an earlier visit also ended blocked on now pauses once with `block_repeat`, a judge can say a criterion cannot be met as written, and no run changes a criterion.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a script that waited for a loop-budget pause on a repeated block of one criterion now meets a pause with reason `block_repeat`; the new `block_repeat` and `cannot_be_met` keys of a pause are added, and no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "RBP-AC1",
+        "RBP-AC2",
+        "RBP-AC3",
+        "RBP-AC4",
+        "RBP-AC5",
+        "RBP-AC6",
+        "CNM-AC1",
+        "CNM-AC2",
+        "CNM-AC3",
+        "CNM-AC4",
+        "CNM-AC5",
+        "CNM-AC6",
+        "CNM-AC7",
+        "CRS-AC1",
+        "CRS-AC2",
+        "CRS-AC3"
+      ],
+      "line": "A repeated block on one criterion pauses once, a judge can say a criterion cannot be met, and no run changes a criterion.",
+      "group": "Checks",
+      "note": "A gate that decides to go back on a criterion an earlier visit of its unit ended blocked on pauses with reason `block_repeat`, charges no loop count and names each repeating criterion with its visits and cost. A criterion graded MET is forgotten, and a person's answer keeps the memory. A judge's `cannot_be_met` statement on a criterion's row pauses the run with reason `cannot_be_met`, with the criterion, the fact and the question, and leaves the grades as given. A step, a judge, the engine's retry, trip back and re-open, and the answers `proceed`, `retry`, `back`, `rewind` and `stop` change no criterion. Proof: RBP-AC1 to RBP-AC6, CNM-AC1 to CNM-AC7, CRS-AC1 to CRS-AC3."
     }
   ],
   "release": {

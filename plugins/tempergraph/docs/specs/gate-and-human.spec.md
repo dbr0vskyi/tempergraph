@@ -21,6 +21,7 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `judge-unopened-places.spec.md`: a block that rests only on places the judge did not open (JUO-B5)
 - `map-unit.spec.md`: what is refused (MAP-B11); the unit a map reads its list from (MAP-B7)
 - `not-decided-check-results.spec.md`: a check result that is not decided (NDC-B2)
+- `repeated-block-pause.spec.md`: a block that repeats pauses the run (RBP-B1)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15); rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18)
 - `run-outcome.spec.md`: verifier classes (OUT-B10); one class per criterion (OUT-B12)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); tool grants (RST-B28); escalation for tool access (RST-B29); grants are tracked (RST-B30)
@@ -145,7 +146,7 @@ WHEN a decision is not valid for the thread state ([DUR](durability-and-resume.s
 
 ### HUM-B15 A failed check goes back when the gate declares it
 
-WHEN a gate that has no judge and declares `on_fail: back` meets a check FAIL that carries findings and is not marked environmental THE gate SHALL send the run back to its one back target with no retry, giving the target the findings as the reason of its visit.
+WHEN a gate that has no judge and declares `on_fail: back` meets a check FAIL that carries findings and is not marked environmental THE gate SHALL send the run back to its one back target with no retry, giving the target the findings as the reason of its visit, unless a block that repeats pauses the run ([RBP-B1](repeated-block-pause.spec.md)).
 
 - GIVEN a script unit whose gate has no judge, `on_fail: back` and the back target `a` WHEN its check fails with two findings THEN the run goes back to `a`, the visit of `a` has the two findings as its reason and the script unit is not retried
 - GIVEN the same gate WHEN its check fails with a result marked environmental THEN the run is not sent back and pauses with kind `escalation` ([BUD-B11](budgets-and-failures.spec.md))
@@ -160,9 +161,9 @@ WHEN a gate sends the run back with the findings of its check THE engine SHALL g
 
 ### HUM-B17 The loop budget bounds the trips back
 
-WHEN a gate that declares `on_fail: back` meets a failing check after the run has gone back to its target as many times as the gate's loop budget allows THE gate SHALL apply its `on_budget_spent` instead of sending the run back, the pause of an `ask` showing the findings left ([BUD-B8](budgets-and-failures.spec.md)).
+WHEN a gate that declares `on_fail: back` meets a failing check after the run has gone back to its target as many times as the gate's loop budget allows THE gate SHALL apply its `on_budget_spent` instead of sending the run back, the pause of an `ask` showing the findings left ([BUD-B8](budgets-and-failures.spec.md)), except where a block that repeats has paused the run first ([RBP-B1](repeated-block-pause.spec.md)).
 
-- GIVEN `loop_budget: 1`, `on_budget_spent: ask` and a check that fails on both passes WHEN the second failure is decided THEN the run pauses with kind `budget` and the pause lists the findings of the second failure
+- GIVEN `loop_budget: 1`, `on_budget_spent: ask` and a check that fails on the first pass with a finding of the criterion `c1` and on the second with a finding of `c2` WHEN the second failure is decided THEN the run pauses with kind `budget` and the pause lists the findings of the second failure
 - GIVEN `on_budget_spent: stop` and the same failures WHEN the second failure is decided THEN the run stops with exit 5
 - GIVEN `loop_budget: 1` and a check that fails on the first pass and passes after the trip back WHEN the second pass is decided THEN the run goes on and nothing pauses
 
@@ -247,7 +248,7 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 - HUM-AC9 (HUM-B13): Each refused decision of HUM-B13 exits 2 and leaves the thread unchanged
 - HUM-AC10 (HUM-B14): A fixture run whose stand-in executor ends a step session not ok with `usage_limit` true and a reset instant exits 3 with a payload of kind `escalation`, reason `usage_limit` and that instant as `usage_limit_resets_at`, whose resume command carries no `--decision`; a fixture whose judge session ends the same way pauses with the same kind and reason; and a fixture whose executor reported no reset instant has `usage_limit_resets_at` null
 - HUM-AC11 (HUM-B15, HUM-B16): An engine fixture with a script unit whose check fails once with two findings sends the run back to the declared target with the two findings, numbered, as the reason of its visit, and does not retry the script unit; a check marked environmental pauses with kind `escalation` and sends nothing back; a check that fails with no finding retries
-- HUM-AC12 (HUM-B17): The same fixture with a check that fails on both passes pauses with kind `budget` showing the findings of the second failure under `ask` and stops with exit 5 under `stop`, and a check that passes after the trip back leaves the run unpaused
+- HUM-AC12 (HUM-B17): The same fixture with a check that fails on the first pass with a finding of one criterion and on the second with a finding of another pauses with kind `budget` showing the findings of the second failure under `ask` and stops with exit 5 under `stop`, and a check that passes after the trip back leaves the run unpaused
 - HUM-AC13 (HUM-B18): Each refusal of HUM-B18 has a fixture that fails validation with its own finding code, and a gate with no judge and one earlier back target validates
 - HUM-AC14 (HUM-B19): A fixture run paused at a map's item whose last check result is a FAIL of two criteria and answered `proceed` leaves a ledger row with that `item`, `check` `FAIL`, the two `failed` ids and `environmental`; a fixture pause whose last judgement holds blockers, the gap flag and a claim leaves `blockers`, `gap`, `guard` and `claim`; a visit with no check record leaves `not recorded` for the check facts and a judgement with no claim leaves `claim` `none`; and a canary in a check finding's message is in no field of the row
 - HUM-AC15 (HUM-B20): A fixture escalation prints a payload whose resume command names `--reason` and the six words, and a fixture pause for a usage limit prints one that names no `--reason`
