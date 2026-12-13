@@ -2315,7 +2315,9 @@ class EngineNodes:
             workspace_facts={"branch": gitmod.branch(workdir), "changed": len(gitmod.changed_paths(workdir))},
             feedback=str(((state.get("feedback") or {}).get(unit) or {}).get("text") or ""),
             rulings=tuple(gatemod.active_rulings(spec, state, unit)),
-            visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "")))
+            visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
+            previous_blockers=() if claim else tuple(
+                ((state.get("judgements") or {}).get(unit) or {}).get("earlier_blockers") or ())))
         alias = j.model or "inherit"  # resolved on the judge chain alone (RST-B22, RST-B23, CON-B3)
         attempt = int(att.get("attempt", 1))
         iid = att.get("item")
@@ -2509,6 +2511,9 @@ class EngineNodes:
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
         out.update(left)
+        if claim is None and judgement is not None:  # JEB-B1: the next judge of this visit and item re-checks these first
+            out["earlier_blockers"] = [{k: b.get(k) for k in ("criterion", "place", "problem", "fix")}
+                                       for b in outcome.blockers]
         out["guard"] = gr.status
         if not_opened:
             out["not_opened"] = not_opened
