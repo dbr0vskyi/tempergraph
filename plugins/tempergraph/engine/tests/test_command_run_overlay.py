@@ -128,16 +128,23 @@ def test_crr_ac5_the_paths_are_on_the_run_and_the_record_entry(
     # CRR-AC5, AC 3: the paths sorted, once, never content; a run with none holds no `overlay`
     repo, base = overlay_repo
     ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
-    first = ctx.run("pwd", at_base=True, overlay=["b.py", "a.py", "b.py"])
+    ctx.reuse_store = tmp_path / "runs.jsonl"
+    first = ctx.run("pwd", at_base=True, reuse=True, overlay=["b.py", "a.py", "b.py"])
+    again = ctx.run("pwd", at_base=True, reuse=True, overlay=["a.py", "b.py"])  # the same command, answered from the first
     plain = ctx.run("pwd", at_base=True)
-    assert first.overlay == ["a.py", "b.py"] and plain.overlay == []
+    assert first.finished and not first.reused and first.overlay == ["a.py", "b.py"]
+    assert again.reused and again.overlay == ["a.py", "b.py"] and plain.overlay == []
     doc = [r.to_json() for r in ctx.runs]
-    assert doc[0]["overlay"] == ["a.py", "b.py"] and "overlay" not in doc[1]
+    assert doc[0]["overlay"] == ["a.py", "b.py"] and doc[1]["overlay"] == ["a.py", "b.py"]
+    assert "overlay" not in doc[2]
     entries, count, digest = command_entries(doc)
-    assert count == 2 and entries[0]["overlay"] == ["a.py", "b.py"] and "overlay" not in entries[1]
+    assert count == 3 and [e["state"] for e in entries] == ["run", "reused", "run"]
+    assert entries[0]["overlay"] == ["a.py", "b.py"] and entries[1]["overlay"] == ["a.py", "b.py"]
+    assert "overlay" not in entries[2]
     assert "a\n" not in repr(entries) and "b\n" not in repr(entries)
     assert command_run_from(doc[0]).overlay == ["a.py", "b.py"]
-    plain_digest = command_entries([doc[1], doc[1]])[2]
+    assert command_run_from(doc[1]).overlay == ["a.py", "b.py"]
+    plain_digest = command_entries([doc[2], doc[2], doc[2]])[2]
     assert digest == plain_digest  # the digest holds no overlay
 
 
