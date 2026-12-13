@@ -205,13 +205,19 @@ class CheckContext:
 
     def run(self, cmd: ResolvedCommand | str, timeout_s: float | None = None, reuse: bool = False,
             min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = (),
-            leave_out: Sequence[str] = ()) -> CommandRun:
+            leave_out: Sequence[str] = (), overlay: Sequence[str] = ()) -> CommandRun:
         if isinstance(cmd, str):
             got = self.resolve(cmd)
             if isinstance(got, CommandRefusal):
                 return CommandRun(argv=(clip(scrub(cmd), 200),), not_started=True, at_base=at_base,
                                   extra={"refused": got.reason})
             cmd = got
+        ov = sorted({overlay} if isinstance(overlay, str) else {str(p) for p in overlay})
+        if ov:  # CRO-B2, CRO-B3: refused before any key, store, process or checkout; the run is not added (CRE-B4)
+            why = "overlay needs at_base" if not at_base else self._overlay_refusal(ov)
+            if why:
+                return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, prefix=cmd.prefix,
+                                  cwd=cmd.cwd or None, overlay=ov, extra={"refused": why})
         if python_path_outside(python_path, self.workdir, exists=not at_base):
             listed = [python_path] if isinstance(python_path, str) else [str(p) for p in python_path]
             return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
@@ -221,10 +227,28 @@ class CheckContext:
         if held is not None:
             return self._added(held)
         if at_base:
-            return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
+            r = self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp, ov)
+            r.overlay = ov
+            return r
         base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
         return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
                                               leave_out), moved)
+
+    def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
+        """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
+        root = self.workdir.resolve()
+        for p in paths:
+            parts = Path(p).parts
+            if not p or Path(p).is_absolute() or ".." in parts:
+                return "overlay path outside the workspace"
+            target = (self.workdir / p).resolve()
+            if not target.is_relative_to(root):
+                return "overlay path outside the workspace"
+            if (parts and parts[0] == ".tempergraph") or target.is_relative_to(root / ".tempergraph"):
+                return "overlay path in the state root"
+            if not target.is_file():
+                return "overlay path names no file"
+        return None
 
     def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
                   base: float, seconds: float, read_from: float | None, leave_out: Sequence[str] = ()) -> CommandRun:
@@ -300,14 +324,15 @@ class CheckContext:
                unit=self._unit())
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
-                     pp: list[str]) -> CommandRun:
+                     pp: list[str], ov: list[str] | None = None) -> CommandRun:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
         at, seconds, read_from, moved = self._prepare(cmd, timeout_s)
-        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from),
-                               moved)
+        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from,
+                                                      ov or []), moved)
 
     def _run_at_base_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
-                          pp: list[str], at: float, seconds: float, read_from: float | None) -> CommandRun:
+                          pp: list[str], at: float, seconds: float, read_from: float | None,
+                          ov: list[str] | None = None) -> CommandRun:
         """The command at the base under the seconds `_prepare` gave it; `at` is the base limit (CLRD-B9)."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
@@ -350,6 +375,7 @@ class CheckContext:
         finally:
             self._free(token)
         r.at_base = True
+        r.overlay = list(ov or [])
         self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
@@ -751,7 +777,8 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")),
         gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
         limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
-        left_out=[str(p) for p in doc.get("left_out") or []])
+        left_out=[str(p) for p in doc.get("left_out") or []],
+        overlay=[str(p) for p in doc.get("overlay") or []])
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -910,6 +937,8 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
                                  "at_base": bool(r.get("at_base"))}
         if r.get("left_out"):
             entry["left_out"] = [str(p) for p in r["left_out"]]
+        if r.get("overlay"):
+            entry["overlay"] = [str(p) for p in r["overlay"]]
         entries.append(entry)
     if not runs:
         return [], 0, None
