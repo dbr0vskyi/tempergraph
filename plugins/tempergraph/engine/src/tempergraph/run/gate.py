@@ -27,7 +27,9 @@ BLOCKERS_SHOWN = 20
 BLOCKER_CHARS = 1000
 UNOPENED_FILES = 20  # JUO-B6: files shown for each blocker of an `unread_place` pause
 UNOPENED_CHARS = 200
-UNREAD_PLACE_QUESTION = "no retry was started: the judge did not open the places its grades rest on"
+CANNOT_BE_MET_QUESTION = ("the judge says a criterion cannot be met as written: check the fact, and if it holds, "
+                          "adjust the task outside this run")  # CNM-B5
+UNREAD_PLACE_QUESTION ="no retry was started: the judge did not open the places its grades rest on"
 BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
 REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
 
@@ -320,6 +322,12 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["not_opened"] = [
             {"criterion": str(e.get("criterion")), "files": [_file_name(str(f)) for f in list(e.get("files") or [])[:UNOPENED_FILES]]}
             for e in held if not shown_ids or str(e.get("criterion")) in shown_ids]
+    if reason == "cannot_be_met":  # CNM-B5: each statement of the judgement in the order of the gate's criteria
+        held = ((state.get("judgements") or {}).get(unit) or {}).get("cannot_be_met") or {}
+        out["question"] = CANNOT_BE_MET_QUESTION
+        out["cannot_be_met"] = [
+            {"criterion": cid, "fact": _bounded(str(held[cid]))}
+            for i, c in enumerate(u.gate.criteria, 1) if (cid := c.id or str(i)) in held]
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
         out["tool_access"] = list((((state.get("attempts") or {}).get(unit) or {}).get("tool_access")) or [])
     if reason == "check_repeat":  # BUD-B16: the failing findings the check returned twice in a row

@@ -853,6 +853,7 @@ class CriterionFinding:
     no_change: bool = False
     unread: bool = False
     owner_unknown: bool = False
+    cannot_be_met: str = ""  # CNM-B2: the judge's raw statement that this criterion cannot be met as written
 
 
 @dataclass(frozen=True, kw_only=True)

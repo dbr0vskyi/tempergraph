@@ -2495,6 +2495,7 @@ class EngineNodes:
             **({"reread_trigger": trigger} if reread is not None and trigger is not None else {}),
             **({"cited": cited} if opened is not None and judgement is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"cannot_be_met": dict(outcome.cannot_be_met)} if outcome.cannot_be_met else {}),  # CNM-B2
             **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
