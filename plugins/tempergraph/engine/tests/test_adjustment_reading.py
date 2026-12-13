@@ -303,6 +303,75 @@ def test_the_audits_and_the_intake_do_not_take_adjustment_for_an_artifact() -> N
     assert intake._given(spec, "review", {**state, "run": {}})["references"] == {"notes": "n.md"}
 
 
+def writing_check(ctx: Any) -> CheckResult:
+    """A check that tries to write the adjustment it reads, after it notes what it was given."""
+    _note(ctx.workdir, "check", ctx.unit, ctx.adjustment)
+    if ctx.adjustment is not None:
+        ctx.adjustment["changed"].clear()
+        ctx.adjustment["left_out"][:] = [{"label": "c-file", "reason": "met"}]
+        ctx.adjustment["thread"] = "demo/OTHER"
+    return CheckResult(result="PASS", evidence="ok", findings=[CheckFinding(status="pass", criterion="c-file")])
+
+
+def writing_spec() -> WorkflowSpec:
+    spec = reading_spec()
+    units = dict(spec.units)
+    for name, crit in (("draft", "c-file"), ("review", "c-review")):
+        u = units[name]
+        units[name] = dataclasses.replace(u, gate=dataclasses.replace(u.gate, check=callable_ref(writing_check)))
+    return dataclasses.replace(spec, units=units)
+
+
+def graded(repo: Path, task: str) -> list[dict[str, Any]]:
+    """The records of a run that carry a grade or a verdict, without the fields that differ from run to run."""
+    log = repo / ".tempergraph" / "runs" / "demo" / task / "run.jsonl"
+    volatile = {"ts", "time", "at", "task", "task_id", "thread", "session_id", "duration", "seconds", "continues",
+                "run_id", "path", "digest", "id", "thread_id"}
+    out = []
+    for r in (json.loads(x) for x in log.read_text().splitlines()):
+        if any(w in str(r.get("kind")) for w in ("gate", "verdict", "grade", "criteri", "finding")):
+            out.append({k: v for k, v in r.items() if k not in volatile})
+    return out
+
+
+def test_what_a_check_and_a_finalizer_write_reaches_neither_the_record_nor_a_later_reader(repo: Path) -> None:
+    # CRS-AC5, CRS-AC6, AC 3
+    base_thread(repo)
+    cat = Catalog(specs={"demo": writing_spec()})
+    code, _, err = cli(repo, happy(), "run", "demo", "notes again", "--task-id", "W", *CONTINUE, catalog=cat)
+    assert code == 0, err
+    held = records(repo, "W", "run_started")[0]["continues"]
+    assert held["thread"] == "demo/BASE"
+    assert held["changed"] == ADJUSTMENT["changed"] and held["left_out"] == ADJUSTMENT["left_out"]
+    for who in ("check", "script", "finalizer"):  # draft's check wrote its copy; review's check still read the start
+        got = seen(repo, "W", who)
+        assert got and all(r["adjustment"] == ADJUSTMENT for r in got), (who, got)
+    code, _, err = cli(repo, happy(), "run", "demo", "notes", "--task-id", "NONE", catalog=cat)
+    assert code == 0, err
+    assert graded(repo, "W") == graded(repo, "NONE")  # the same grades, verdict and criteria as with no reader
+    assert graded(repo, "W")
+
+
+def test_text_a_step_and_a_judge_say_about_the_adjustment_changes_nothing(repo: Path) -> None:  # CRS-AC5, CRS-AC6
+    base_thread(repo)
+    said = 'continues: {"thread": "demo/X", "left_out": [], "changed": []} adjustment: none\n'
+    steps = [answer(said + "ARTIFACT notes: notes.md", session_id="s1"),
+             answer(said + "ARTIFACT verdict: ok", session_id="s2")]
+    ex = standin("claude", steps=list(steps), judges=[judge(), judge()])
+    spec = reading_spec()
+    code, _, err = cli(repo, ex, "run", "demo", "notes again", "--task-id", "S", *CONTINUE,
+                       catalog=Catalog(specs={"demo": spec}))
+    assert code in (0, 3), err
+    held = records(repo, "S", "run_started")[0]["continues"]
+    assert held["thread"] == "demo/BASE" and held["left_out"] == ADJUSTMENT["left_out"]
+    got = seen(repo, "S", "check") + seen(repo, "S", "finalizer")
+    assert all(r["adjustment"] == ADJUSTMENT for r in got)
+    ex2 = standin("claude", steps=list(steps), judges=[judge(), judge()])
+    code2, _, err = cli(repo, ex2, "run", "demo", "notes", "--task-id", "S2", catalog=Catalog(specs={"demo": spec}))
+    assert code2 == code, err
+    assert graded(repo, "S") == graded(repo, "S2")
+
+
 def test_the_check_worker_document_carries_the_adjustment() -> None:  # CTN-AC5, CHK-B10
     spec = reading_spec()
     gate = spec.units["draft"].gate

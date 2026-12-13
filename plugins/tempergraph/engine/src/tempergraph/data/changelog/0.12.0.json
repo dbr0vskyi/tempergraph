@@ -1038,6 +1038,30 @@
       "line": "A proposer's or loop's patch touching `evals/` is refused, the proposer's session gets no case, and both grader-trial arms use the cases before the patch.",
       "group": "Improvement loop",
       "note": "`record` refuses a patch of author `proposer` or `loop` that changes, adds, removes or renames a path under the package's top-level `evals/` with `evals_touched`, after `outside_package` and before the literal check; such a proposal is never trialled. The proposer's session works on a copy of the package folder without `evals/`, which is restored before the diff and the proposal judge, also when the session fails, and the session marks no case `tune`. A grader trial replaces arm B's `evals/` with the live package's, so both arms are scored on the labels, case list and fixtures before the patch (PCI-B1 to PCI-B4)."
+    },
+    {
+      "id": "E0.12.0-47",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "template",
+      "subject": "A workflow reads the adjustment of the thread it runs in: the template key `{adjustment}`, a judge reference `adjustment`, and the `adjustment` field of `CheckContext` and `FinalizerContext`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no workflow of the repository uses the name `adjustment` as an input, an artifact or a unit, and a prompt that does not name the key is as before"
+      },
+      "proof": [
+        "CTN-AC5",
+        "VAL-AC11",
+        "VAL-AC12",
+        "VAL-AC13",
+        "CRS-AC5",
+        "CRS-AC6"
+      ],
+      "line": "A step's prompt, a judge, a check and the finalizer can read the criteria a continued thread left out or changed, read-only.",
+      "group": "Runs",
+      "note": "A step template may name `{adjustment}`, which renders one line `<kind> <label>: <reason>` for each `changed` and `left_out` entry of a thread started with `run --continues` (the empty text for any other thread), and a judge's `references` may name `adjustment`. A check's `CheckContext` and the finalizer's `FinalizerContext` carry the field `adjustment` (`callable`): `thread`, `changed` and `left_out` as lists of `label` and `reason`, or `None` for a thread that continues none, the same after `resume` and `rerun`. The value is a copy of the recorded `continues`: nothing a reader writes changes the record, a criterion, a grade or the verdict. `adjustment` is now an engine key and is refused as an input, an artifact or a unit name (CTN-B14, CTN-B15, VAL-B8, VAL-B15 to VAL-B18, CRS-B6, CRS-B7)."
     }
   ],
   "release": {
