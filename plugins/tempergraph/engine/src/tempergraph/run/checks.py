@@ -132,6 +132,7 @@ class CheckContext:
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
     _own_dir: Path | None = field(default=None, init=False, repr=False)
+    _overlay_dirs: list[Path] = field(default_factory=list, init=False, repr=False)  # CRO-B4: checkouts with files laid
     # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
     runs_root: Path | None = None
     # CLRD-B1, CLRD-B4: the gate's limit the seconds are read against (None outside a gate's check), the recorder of
@@ -350,7 +351,7 @@ class CheckContext:
         try:
             if cmd.cwd and not gitmod.folder_in_commit(self.workdir, base, cmd.cwd):
                 return self._added(self._unstarted(cmd, pp))
-            where = self._checkout(base)
+            where = self._overlay_checkout(base, ov)[0] if ov else self._checkout(base)
         except (gitmod.GitError, OSError):
             return self._added(self._unstarted(cmd, pp))
         if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
@@ -537,11 +538,7 @@ class CheckContext:
     def _checkout(self, base: str) -> Path:
         """The folder of the workspace in the checkout of `base`, made once per context (CHK-B18)."""
         if self._base_workdir is None:
-            if self.base_dir is None:
-                self._own_dir = Path(tempfile.mkdtemp(prefix="tempergraph-base-"))
-            root = self._own_dir or self.base_dir
-            assert root is not None
-            root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            root = self._checkout_root()
             dest = root / "base"
             try:
                 self._base_workdir = gitmod.base_checkout(self.workdir, base, dest)
@@ -551,8 +548,55 @@ class CheckContext:
             self.base_checkout = dest
         return self._base_workdir
 
+    def _checkout_root(self) -> Path:
+        """The folder the context's checkouts are made in: `base_dir`, or a temporary folder of its own."""
+        if self.base_dir is None and self._own_dir is None:
+            self._own_dir = Path(tempfile.mkdtemp(prefix="tempergraph-base-"))
+        root = self._own_dir or self.base_dir
+        assert root is not None
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        return root
+
+    def _overlay_checkout(self, base: str, overlay: Sequence[str],
+                          files: Mapping[str, tuple[bytes, bool]] | None = None
+                          ) -> tuple[Path, dict[str, tuple[bytes, bool]]]:
+        """CRO-B1, CRO-B4: a checkout of `base` of its own with a copy of each named workspace file laid in it. Each
+        file is read once (bytes and executable bit) unless `files` holds them; a copy replaces whatever the base holds
+        at its place, never writing through a link, and a place that is a folder, or a parent that is a file or a link,
+        raises OSError. Returns the folder of the workspace in the checkout and the files read; a checkout that fails
+        is removed."""
+        read = dict(files) if files is not None else {
+            p: ((self.workdir / p).read_bytes(), bool((self.workdir / p).stat().st_mode & 0o111))
+            for p in sorted(overlay)}
+        root = self._checkout_root()
+        dest = root / f"overlay-{len(self._overlay_dirs) + 1}"
+        self._overlay_dirs.append(dest)
+        try:
+            folder = gitmod.base_checkout(self.workdir, base, dest)
+            for rel, (data, executable) in sorted(read.items()):
+                place = folder
+                for part in Path(rel).parts[:-1]:
+                    place = place / part
+                    if place.is_symlink() or (place.exists() and not place.is_dir()):
+                        raise NotADirectoryError(f"overlay parent is not a folder: {part}")
+                    place.mkdir(exist_ok=True)
+                target = place / Path(rel).name
+                if target.is_symlink() or target.is_file():
+                    target.unlink()
+                elif target.exists():
+                    raise IsADirectoryError(f"overlay place is a folder: {rel}")
+                target.write_bytes(data)
+                target.chmod(0o755 if executable else 0o644)
+        except (gitmod.GitError, OSError):
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
+        return folder, read
+
     def cleanup(self) -> None:
         """CHK-B21: remove the base checkout this context made, and the folder it made for it."""
+        for d in self._overlay_dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        self._overlay_dirs = []
         if self.base_checkout is not None:
             shutil.rmtree(self.base_checkout, ignore_errors=True)
         if self._own_dir is not None:
@@ -812,7 +856,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         try:
             if cmd.cwd and not gitmod.folder_in_commit(ctx.workdir, base, cmd.cwd):
                 return None
-            where = ctx._checkout(base)
+            ov = [str(p) for p in killed.get("overlay") or []]
+            where = ctx._overlay_checkout(base, ov)[0] if ov else ctx._checkout(base)
         except (gitmod.GitError, OSError):
             return None
         if python_path_outside(pp, where):
