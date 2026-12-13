@@ -126,6 +126,7 @@ class RunSettings:
     operator_reason: str | None = None  # `resume --reason`: one fixed word on the decision's ledger row (CLI-B24)
     schedule: Mapping[str, Any] | None = None  # a scheduled run's `{schedule_id, fire_id, slot}` (TCK-B24)
     use_registered: bool = False  # `resume --use-registered`: move the thread to the registered content (TPC-B4)
+    continues: Mapping[str, Any] | None = None  # `run --continues`: the continued thread and the adjustment (CTN-B1)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
 
     def all_flags(self) -> dict[str, Any]:
@@ -888,6 +889,9 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                                  root=str(rv.get("worktree.root") or "sibling"))
     except WorkspaceRefused as exc:
         return _refuse(exc.word, str(exc), tid=tid)
+    if settings.continues is not None and plan.mode != "worktree":  # CTN-B6: a continuation needs its own worktree
+        return _refuse("continues_in_place", "a continuation needs its own worktree at the tip of the continued "
+                                             "branch, and this start would run in place", tid=tid)
     if spec.input.kind == "file" and plan.base_ref not in ("head", "") and plan.main is not None:
         err = file_missing_at_base(plan.main, plan.base_commit, plan.base_ref, inputs.get("file", ""))
         if err:
