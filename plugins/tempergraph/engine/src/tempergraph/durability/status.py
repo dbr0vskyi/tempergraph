@@ -191,6 +191,9 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
     for key in RUN_FIELDS:
         if key in run:
             r[key] = run[key]
+    continued = (run.get("meta") or {}).get("continues")  # CTN-B7: the thread this one continues and the adjustment
+    if continued:
+        r["continues"] = dict(continued)
     sched = (run.get("meta") or {}).get("schedule")  # TCK-B24: a scheduled run's fire, beside `parent`
     if sched and "schedule" not in r:
         r["origin"], r["schedule"] = "schedule", dict(sched)

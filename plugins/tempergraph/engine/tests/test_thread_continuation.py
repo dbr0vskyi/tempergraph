@@ -13,7 +13,7 @@ from tempergraph.executors.standins import standin
 from .conftest import hash_tree
 from .test_cli import cli, happy
 from .test_feedback import Seen, paused, records
-from .test_run import DRAFT, REVIEW, judge
+from .test_run import DRAFT, REVIEW, judge, verdict_block
 
 AGENT = ["--as-agent"]
 
@@ -194,3 +194,91 @@ def test_a_continuation_with_a_scripted_judge_runs_to_the_end(repo: Path) -> Non
     code, _, err = cli(repo, ex, "run", "demo", "notes again", "--task-id", "NEW", "--continues", "demo/BASE",
                        "--left-out", "docs=later")
     assert code == 0, err
+
+
+# --- the continuation in the records (CTN-B7 to CTN-B10, CTN-B12, CTN-AC3) -------------------------------------
+
+
+def run_tree(repo: Path, task: str) -> dict[str, str]:
+    return hash_tree(repo / ".tempergraph" / "runs" / "demo" / task)
+
+
+def _continue_paused(repo: Path, who: list[str], task: str = "N") -> None:
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    code, _, err = cli(repo, ex, "run", "demo", "notes again", "--task-id", task, "--continues", "demo/BASE",
+                       "--left-out", "docs=later", "--changed", "scope=smaller", *who)
+    assert code == 3, err
+    ex.steps, ex.judges = [REVIEW], [judge()]
+    code, _, err = cli(repo, ex, "resume", "demo", task, "--decision", "proceed", *who)
+    assert code == 0, err
+
+
+@pytest.mark.parametrize("who", [[], [*AGENT, "--reason", "plan"]])
+def test_every_record_of_a_continuation_holds_the_same_adjustment(repo: Path, who: list[str]) -> None:  # CTN-AC3
+    finished(repo, "BASE")
+    before_base = run_tree(repo, "BASE")
+    _continue_paused(repo, who)
+    started = records(repo, "N", "run_started")
+    assert len(started) == 2
+    held = started[0]["continues"]
+    assert held["thread"] == "demo/BASE"
+    assert held["changed"] == [{"label": "scope", "reason": "smaller"}]
+    assert held["left_out"] == [{"label": "docs", "reason": "later"}]
+    assert held.get("operator_reason") == ("plan" if who else None)
+    assert started[1]["continues"] == held
+    assert started[0]["caller"]["kind"] == started[1]["caller"]["kind"] == ("agent" if who else "person")
+    code, st, _ = cli(repo, None, "status", "demo/N")
+    assert code == 0 and st["threads"][0]["continues"] == held
+    code, detail, err = cli(repo, None, "status", "demo/N", "--detail", "--json")
+    assert code == 0, err
+    assert detail["run"]["continues"] == held
+    assert run_tree(repo, "BASE") == before_base  # the continued thread is untouched by the whole continuation
+    code, base_st, _ = cli(repo, None, "status", "demo/BASE")
+    assert "continues" not in base_st["threads"][0]
+
+
+def test_a_paused_thread_stays_answerable_and_can_be_continued_twice(repo: Path) -> None:  # CTN-AC3
+    seen = Seen()
+    paused(repo, "P", seen)
+    before = run_tree(repo, "P")
+    for task in ("N1", "N2"):
+        code, _, err = start(repo, task, "--continues", "demo/P", "--left-out", "docs=later")
+        assert code in (0, 3), err
+    assert run_tree(repo, "P") == before
+    ex = standin("claude", steps=[REVIEW], judges=[judge()])
+    code, _, err = cli(repo, ex, "resume", "demo", "P", "--decision", "proceed")
+    assert code == 0, err
+
+
+def test_a_rerun_of_a_continuation_keeps_it_and_a_plain_thread_has_none(repo: Path) -> None:  # CTN-AC3
+    finished(repo, "BASE")
+    code, _, err = start(repo, "N", "--continues", "demo/BASE", "--left-out", "docs=later")
+    assert code == 0, err
+    held = records(repo, "N", "run_started")[0]["continues"]
+    code, _, err = cli(repo, happy(), "rerun", "demo", "N", "--from", "start")
+    assert code == 0, err
+    assert records(repo, "N~r1", "run_started")[0]["continues"] == held
+    code, st, _ = cli(repo, None, "status", "demo/N~r1")
+    assert st["threads"][0]["continues"] == held
+    assert "continues" not in records(repo, "BASE", "run_started")[0]
+    code, detail, _ = cli(repo, None, "status", "demo/BASE", "--detail", "--json")
+    assert "continues" not in detail["run"]
+
+
+def test_a_file_request_records_its_digest_and_a_text_request_none(repo: Path) -> None:  # CTN-B12
+    import dataclasses
+    import hashlib
+
+    from tempergraph.catalog import Catalog
+    from tempergraph.contracts import InputDeclaration
+
+    from .fixtures.workflows import two_step
+
+    task = repo / "task.md"
+    task.write_text("do the thing\n")
+    cat = Catalog(specs={"demo": dataclasses.replace(two_step(), input=InputDeclaration(kind="file"))})
+    code, _, err = cli(repo, happy(), "run", "demo", str(task), "--task-id", "FILE", catalog=cat)
+    assert code == 0, err
+    assert records(repo, "FILE", "run_started")[0]["request_file_digest"] == hashlib.sha256(task.read_bytes()).hexdigest()
+    finished(repo, "TEXT")
+    assert "request_file_digest" not in records(repo, "TEXT", "run_started")[0]
