@@ -109,8 +109,9 @@ def test_ras_ac4_a_rare_arm_of_twenty_runs_is_a_finding_that_files(repo: Path, t
     assert f["figures"]["share.finalizer"] == 0.05 and f["figures"]["share.review"] == 0.95
     assert f["figures"]["cost_per_run_usd.finalizer"] == 0.02 and f["figures"]["cost_per_run_usd.review"] == 0.04
     (issue,) = [i for i in host.issues if "route_rare_arm" in i["title"]]
-    assert "The share may be right" in issue["body"] and "`share.finalizer` 0.05" in issue["body"]
-    assert "do not remove the arm" in issue["body"]
+    assert "`share.finalizer` 0.05" in issue["body"]
+    assert "The share may be right" in f["remedy"] and "do not remove the arm" in f["remedy"]  # the finding's own record
+    assert "not determined from the recorded facts" in issue["body"] and "do not remove" not in issue["body"]  # LRR-B1
 
 
 def test_ras_ac4_nineteen_runs_or_an_arm_at_the_share_make_no_finding(repo: Path) -> None:  # RAS-AC4 (RAS-B4)

@@ -32,7 +32,7 @@ WHEN a run picks on the same route unit more than once THE engine SHALL count th
 
 ### RAS-B4 A rare arm is a finding for a person
 
-WHEN the cost lens's turn comes ([LCR-B1](loop-cost-rules.spec.md)) and a route unit has a pick in at least `route.min_runs` (20) of the version's last `route.recent_runs` (50) runs THE loop SHALL make one finding `route_rare_arm:<arm>` on the unit for each arm taken in a share below `route.rare_share` (0.1) of those runs, with every arm's share and cost per run as figures and a remedy that says the share may be right and asks for a measurement and not a removal.
+WHEN the cost lens's turn comes ([LCR-B1](loop-cost-rules.spec.md)) and a route unit has a pick in at least `route.min_runs` (20) of the version's last `route.recent_runs` (50) runs THE loop SHALL make one finding `route_rare_arm:<arm>` on the unit for each arm taken in a share below `route.rare_share` (0.1) of those runs, with every arm's share and cost per run as figures and a remedy, kept on the finding, that says the share may be right and asks for a measurement and not a removal (the issue's remedy line follows [LRR-B1](loop-remedy-rules.spec.md)).
 
 - GIVEN twenty runs of which one took arm `c` WHEN the lens runs THEN one finding `route_rare_arm:c` gives the shares 0.05 and 0.95 and each arm's cost per run
 - GIVEN nineteen runs of which one took `c`, or twenty of which two took `c` WHEN the lens runs THEN no finding is made

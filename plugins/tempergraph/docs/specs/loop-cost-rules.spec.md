@@ -50,7 +50,7 @@ WHEN a unit's check ran in at least `cost.min_visits` (10) visits of the last `c
 
 ### LCR-B5 A cost finding names its rule, unit and figures
 
-WHEN the cost rules make a finding THE loop SHALL record it in the thread's findings with the lens `cost`, the cause `cost_<rule>` (`cost_recurring_blocker:<criterion id>` for a recurring blocker), the unit, the class `fault` and the side `workflow` (an unpriced gate the class `designed`), the cause's fixed remedy and its figures as names and numbers only, and its issue body SHALL list those figures, each name a word of the closed list of the figures and each arm an id that [LRF-B3](loop-report-fields.spec.md) admits, each value a number.
+WHEN the cost rules make a finding THE loop SHALL record it in the thread's findings with the lens `cost`, the cause `cost_<rule>` (`cost_recurring_blocker:<criterion id>` for a recurring blocker), the unit, the class `fault` and the side `workflow` (an unpriced gate the class `designed`), the cause's fixed remedy (kept on the finding; the issue's remedy line follows [LRR-B1](loop-remedy-rules.spec.md)) and its figures as names and numbers only, and its issue body SHALL list those figures, each name a word of the closed list of the figures and each arm an id that [LRF-B3](loop-report-fields.spec.md) admits, each value a number.
 
 - GIVEN a `first_attempt_share` finding on unit `a` WHEN it is recorded THEN the thread's findings hold `cost_first_attempt_share` on `a` with its share and cost per run, and no text of the run
 - GIVEN a figure whose name no closed list holds, or an arm no declaration or record names WHEN the issue body is built THEN the figure is in no line of the report
