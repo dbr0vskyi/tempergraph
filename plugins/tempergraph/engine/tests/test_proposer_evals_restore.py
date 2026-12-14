@@ -83,6 +83,7 @@ def wt_evals(rec: dict[str, Any], pkg: Path) -> Path:
 
 def test_pci_ac14_a_finished_session_leaves_every_entry_as_it_found_it(
         repo: Path, pkg: Path, held: dict[str, tuple[Any, ...]]) -> None:
+    # AC 3, PCI-AC14 (PCI-B13)
     root, spec = state_root_path(repo), load(pkg)
     seen: dict[str, Any] = {}
 

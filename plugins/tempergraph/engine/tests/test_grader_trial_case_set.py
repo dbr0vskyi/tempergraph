@@ -90,7 +90,7 @@ def pair_ids(out: dict[str, Any]) -> list[str]:
 
 def test_pci_ac10_cases_a_patch_left_unscorable_are_listed_and_the_rest_are_paired(
         repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PCI-AC10 (PCI-B9, PCI-B4)
+    # AC 1, PCI-AC10 (PCI-B9, PCI-B4)
     seed(pkg)
     judge_says_met(monkeypatch)
     base = run_grader(repo, pkg, {BRIEF: STANCE})
@@ -193,7 +193,7 @@ def recorded_digest(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_pci_ac13_the_record_holds_the_digest_of_the_cases_before_the_patch(
         repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PCI-AC13 (PCI-B12)
+    # AC 2, PCI-AC13 (PCI-B12)
     seed(pkg)
     recorded_digest(monkeypatch)
     want = cal.case_set_digest(cal.usable(load(pkg), GATE)[0])
