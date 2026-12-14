@@ -1955,8 +1955,17 @@ def _reads_fixed(ctx: Any, ref: str) -> bool:
 
 
 def _run_read(ctx: Any, cmd: Any, ref: str) -> Any:
-    """The run of a read of a file at `ref`: with reuse, at the base, when `_reads_fixed` says so."""
-    return ctx.run(cmd, reuse=True, at_base=True) if _reads_fixed(ctx, ref) else ctx.run(cmd)
+    """The run of a read of a file at `ref`: with reuse, at the base, when `_reads_fixed` says so. A run at the base that
+    did not start (no base checkout can be made or used here: the engine's environment reaches the workspace, the
+    checkout failed) says nothing of the file, and a caller reads a read that did not start as a file the commit does not
+    hold; the check then reads this and every later file of a commit as it did before, by a plain run."""
+    if _reads_fixed(ctx, ref):
+        run = ctx.run(cmd, reuse=True, at_base=True)
+        if not run.not_started:
+            return run
+        with contextlib.suppress(AttributeError):
+            ctx._ts_plan_path = None
+    return ctx.run(cmd)
 
 
 def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False, ref: str = "") -> list[str] | None:

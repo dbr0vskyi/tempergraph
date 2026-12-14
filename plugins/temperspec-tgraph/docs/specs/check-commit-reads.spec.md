@@ -44,6 +44,7 @@ WHEN the plan check or the expand check runs for an attempt after the first and 
 - GIVEN a first attempt whose check read the decision records of the base commit, and a retry whose step changed only the plan WHEN the plan check runs THEN each of those reads is listed in the check's record with the state `reused` and starts no process
 - GIVEN the same two attempts and a retried plan with a removal row for a file the first plan did not name WHEN the plan check runs THEN the read of that file at the base commit is listed with the state `run` and each read of the first attempt with the state `reused`
 - GIVEN a first attempt whose check read the plan at an earlier commit of the run, and a retry that changed only the plan WHEN the expand check runs THEN that read is listed with the state `reused`
+- GIVEN an environment in which the engine refuses a run at the base, so that a read of a file at a commit does not start WHEN the plan check runs THEN it reads that file and each later file of a commit by a plain command, and its verdicts, findings and evidence are those it gives when the reads start
 
 ## Acceptance criteria
 

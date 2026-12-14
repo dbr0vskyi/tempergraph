@@ -6,6 +6,7 @@ the text the same fixtures gave when each record of the base was read by a comma
 from __future__ import annotations
 
 import importlib
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -331,3 +332,23 @@ def test_cmr_ac1_the_readers_of_kept_marks_traced_and_fresh_ask_for_the_same_num
         return len(ctx.runs)
     small, big = _alike(tmp_path, build)
     assert small == big and small > 0
+
+
+def test_a_read_at_the_base_that_cannot_start_is_read_by_a_plain_run_and_changes_no_verdict(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CMR-B3, AC 5: the engine refuses a run at the base while its own environment reaches the workspace; a read that
+    # did not start must not read as "the base holds no such file", which fails a removal row and drops the
+    # accepted records
+    root = tmp_path / "r"
+    base = _plan_repo(root, 1)
+    removal = "\n| 1.99 | remove | R1 | `src/tool/__init__.py` | | Remove it | |\n\n## 3. Verification"
+    acc._write(root, PLAN, _plan_text(OWNERS).replace("\n\n## 3. Verification", removal))
+    acc._git(root, "add", "-A")
+    acc._git(root, "commit", "-q", "-m", "docs(temperspec): plan for t")
+    normal = _plan_check(root, base)
+    monkeypatch.setenv("PYTHONPATH", f"{root / 'x'}{os.pathsep}{os.environ.get('PYTHONPATH', '')}")
+    refused = _plan_check(root, base)
+    assert any(r.get("not_started") for r in refused.runs), "the engine did not refuse a run at the base"
+    assert _seen(refused) == _seen(normal)
+    assert [f.message for f in refused.findings] == [f.message for f in normal.findings]
+    assert not any("no file of the run's base commit" in f.message for f in refused.findings)
