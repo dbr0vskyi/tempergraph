@@ -94,7 +94,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 4.1 | chore | R1, R3, R5, R7 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | Append one entry (id `E0.12.0-49`, the shape of the entries before it) for the refusals of a base run whose environment reaches the workspace, the overlay path and size refusals, the `commands` entries and `reason` of every not-run state and `ran_and_failed`, with `proof` listing CRO-AC6 to CRO-AC9 and CRR-AC6 to CRR-AC9 |
+| 4.1 | chore | R1, R3, R5, R7 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | Append one entry (id `E0.12.0-49`, the shape of the entries before it) for the refusals of a base run whose environment reaches the workspace, the overlay path and size refusals, the `commands` entries and `reason` of every not-run state and `ran_and_failed`, with `proof` listing CRO-AC6 to CRO-AC9 and CRR-AC6 to CRR-AC9 | ✓ 2026-12-14 |
 
 ## 3. Verification
 

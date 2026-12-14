@@ -1084,6 +1084,32 @@
       "line": "A check's `run` takes `overlay` with `at_base=True` to lay named workspace files over the base checkout, refusing paths it cannot lay.",
       "group": "Checks",
       "note": "`run` takes `overlay`, a list of workspace paths, with `at_base=True`: the command runs in a checkout of the base commit of its own in which each named path holds a copy of the workspace's file (bytes and executable bit) and every other path holds the base's. A path that names no file, lies outside the workspace or in the state root, or an `overlay` with `at_base=False`, starts nothing and reads `not_started` with the reason. The checkout is removed when the check ends, and the workspace and its git state are untouched. The stored result is keyed on the base, the command and the content of the named files, the run and the `check` record's entry name the paths and no content, and a killed command is run alone with the same files (CRO-B1 to CRO-B5)."
+    },
+    {
+      "id": "E0.12.0-49",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A command run at the base is refused when its environment reaches the workspace, an overlay over 500 paths or 33,554,432 bytes is refused, every run that did not start or finish has a `commands` entry with a `reason`, and `ran_and_failed` is yes only for a finished run with a non-zero exit code.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call whose `PYTHONPATH` names the workspace or the main checkout with `at_base=True` now reads `not_started` and a check that wants the old behaviour runs the command at the head; a call within the bounds, and a run that finished, are as before"
+      },
+      "proof": [
+        "CRO-AC6",
+        "CRO-AC7",
+        "CRO-AC8",
+        "CRO-AC9",
+        "CRR-AC6",
+        "CRR-AC7",
+        "CRR-AC8",
+        "CRR-AC9"
+      ],
+      "line": "A base run whose environment reaches the workspace is refused, and a run that did not finish is recorded, not read as failed.",
+      "group": "Checks",
+      "note": "A command run with `at_base=True` whose `PYTHONPATH` names the workspace or the main checkout, or lies inside either, starts nothing and reads `not_started` with the reason. An `overlay` of more than 500 distinct paths, or of files whose bytes total more than 33,554,432, is refused before any path is looked up and no checkout is made. A refused call, a command that did not start and a killed command each add an entry to `commands` with its state and `reason`, and a refused run is kept in `ctx.runs`. `ran_and_failed` is yes only for a run that finished with an exit code other than 0, a reused run too, so a gate's `MAYBE` route is taken for a run that did not run to its end (CRO-B6 to CRO-B9, CRR-B6 to CRR-B9)."
     }
   ],
   "release": {
