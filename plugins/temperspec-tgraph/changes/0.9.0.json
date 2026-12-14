@@ -469,7 +469,7 @@
         "action": "none",
         "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
       },
-      "line": "A base run that ran no test is no proof; a plan command with a non-file argument is not verified; one Base proof line counts; a failed verification starts no base run.",
+      "line": "No-test base runs are no proof; a non-file argument is not verified; one Base proof line counts; a failed verification starts no base run.",
       "group": "Plans",
       "proof": [
         "PTB-AC10",
