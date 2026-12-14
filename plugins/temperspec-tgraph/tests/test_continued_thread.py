@@ -261,6 +261,26 @@ def test_ctd_ac3_a_thread_that_continues_none_gets_the_prompts_of_the_base(
             assert not odd, (unit, odd)
 
 
+def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> None:  # CTD-AC2, AC 1
+    from tempergraph.run.runner import resume
+
+    repo = _repo(tmp_path / "repo")
+    stand = Stand(reviews=[[EMPTY_BLOCKING], ["1. `src/app.py:2` blocking: still wrong"]])
+    registry = Registry()
+    registry.register(stand)
+    settings = RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}, continues=THREAD)
+    out = start(_spec(), TASK, {"request": "x"}, repo, registry, settings)
+    assert out.exit_code is ExitCode.PAUSED, out.message  # a second blocking review is a repeated block
+    before = len(stand.sessions)
+    stand.reviews.append(["None"])
+    out = resume(_spec(), TASK, repo, registry, decision="retry", settings=RunSettings(sleep=lambda s: None))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    later = [s for s in stand.sessions[before:] if s["kind"] == "judge"]
+    assert later, "the resumed run grades again"
+    for session in later:
+        assert LEFT in str(session["prompt"]) and CHANGED in str(session["prompt"]), session["unit"]
+
+
 def test_ctd_ac5_the_review_judge_is_told_to_set_aside_a_finding_whose_only_ground_is_a_left_out_criterion(
         tmp_path: Path) -> None:  # CTD-AC5, AC 1
     left = {"thread": "temperspec/BASE", "changed": [], "left_out": [{"label": "c3", "reason": LEFT}]}
