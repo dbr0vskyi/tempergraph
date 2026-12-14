@@ -1,7 +1,7 @@
 ---
 task: n3d
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md, plugins/tempergraph/docs/specs/improvement-proposals.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md]
 ---
 
