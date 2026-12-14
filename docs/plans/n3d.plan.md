@@ -12,7 +12,7 @@ specs: [plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md, plugins/
 - Triage note: `docs/tasks/n3d.triage.md`; hand-off: `docs/tasks/n3d.handoff.md`
 - Specs read: `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B1 to PCI-B18, PCI-AC1 to PCI-AC20; discovery already wrote PCI-B14 to PCI-B18 and PCI-AC15 to PCI-AC20, so this plan edits no spec), and, through the hand-off's reading list, PRP-B8, PRP-B19, PRP-B22, PRP-B25, JCL-B9, JCL-B12, JCL-B14, IMD-B22, LRF-B2, LRF-B3.
 - Files opened beyond the hand-off's list: `tempergraph.commands.json` and `tempergraph.regenerations.json` (commands; no row names a regenerated file), `plugins/tempergraph/engine/tests/test_proposals.py` and `test_loop_issues.py` and `test_autonomy.py` only for the helpers named in the list, and `plugins/tempergraph/engine/tests/test_spec_form.py` (it globs the spec folder). The guide and the change note were read at the lines the list names.
-- Why this design: the change is in four engine files (`improve/trials.py`, `improve/proposals.py`, `improve/loop_report.py`, `cli/improve.py`) and the guide, with no spec edit. The reason words are computed in `trial_grader` from what `cal.usable` already returns (the skipped list of arm B and each `Usable.labels`), so `calibration.py` is not edited and `evals score` keeps its `skipped` list. The files the rows name are about 360 KB (`proposals.py` and `cli/improve.py` alone are about 160 KB), over the 200,000-byte limit for `simple`, so the plan is `complex`; the expand step writes the rows.
+- Why this design: the change is in four engine files (`improve/trials.py`, `improve/proposals.py`, `improve/loop_report.py`, `cli/improve.py`) and the guide, with no spec edit. The reason words are computed in `trial_grader` from what `cal.usable` already returns (the skipped list of arm B and each `Usable.labels`), so `calibration.py` is not edited and `evals score` keeps its `skipped` list. The files the rows name are about 360 KB (`proposals.py` and `cli/improve.py` alone are about 160 KB), over the 200,000-byte limit for `simple`, so the plan is `complex`; phase 3 is marked `heavy (large-context)` because its rows read `proposals.py` (`_put_back`, the withhold and the restore in `propose`) and `cli/improve.py` (the output of `improve propose`) whole, the two largest files of the change; the expand step writes the rows.
 
 Design the expand step follows (every item names the requirement it serves):
 
@@ -54,7 +54,7 @@ Weight: light
 ### Phase 3: `evals` comes back whatever it is
 
 Goal: a session over a package whose `evals` is a link or absent ends as it began, a copy a killed session left is named by the next `improve propose` with its worktree and what a person can do, and the guide and the change note say so.
-Weight: medium
+Weight: heavy (large-context)
 
 ## 3. Verification
 
