@@ -737,6 +737,9 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             if rec.get("refusal") == "literal" and rec.get("literal_hits"):  # PLC-B9: where each hit is, no text
                 line += "\n" + "; ".join(f"{h['kind']} {h['file']} line {h['line']} length {h['length']}"
                                          for h in rec["literal_hits"])
+            for left in rec.get("leftover_evals") or ():  # PCI-B18: a copy an earlier session left, never touched
+                line += (f"\nleftover evals copy {left['path']} of worktree {left['worktree']}: it can be deleted, "
+                         "or moved back into that worktree as its `evals`")
             _out(env, a, rec, line)
             return 0 if rec["state"] != "refused" else 2
         if a.action == "trial":

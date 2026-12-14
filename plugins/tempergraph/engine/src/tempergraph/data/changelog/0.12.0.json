@@ -1131,6 +1131,30 @@
       "line": "A grader trial lists cases it could not score and records its case-set digest; the proposer's `evals/` is restored whole.",
       "group": "Improvement loop",
       "note": "A grader trial's record holds `unscorable` (the count and each case with `invalid` or `labels_stale`) for cases arm A scores and the patch leaves arm B unable to score, and `improve trial` and `--json` show it; the decision counts the pairs that exist only. The record holds `case_set_digest` of the cases before the patch. After the proposer's session, also when it fails, the worktree's `evals/` is put back with its files, modes, links and empty folders (PCI-B9 to PCI-B13)."
+    },
+    {
+      "id": "E0.12.0-51",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial scores both arms on arm A's labels and lists a case with one of five reasons; `evals` as a link or absent comes back as it was.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting or declaration changes; trials recorded before have no new key"
+      },
+      "proof": [
+        "PCI-AC15",
+        "PCI-AC16",
+        "PCI-AC17",
+        "PCI-AC18",
+        "PCI-AC19",
+        "PCI-AC20"
+      ],
+      "line": "Trial pairs share arm A's labels, listed cases carry five reasons with counts in the texts, and a leftover `evals` copy is named.",
+      "group": "Improvement loop",
+      "note": "A grader trial pairs a case only when arm B scores every label arm A scored, with both figures over those labels; every other case is listed whole with `invalid`, `candidate`, `fixture_changed`, `labels_stale` or `other`. The result comment, the draft pull request body and `report --loop` (`shown_better_unscorable`) hold counts and reason words, no case id. The proposer's `evals` as a link comes back as that link and an absent one stays absent, and `improve propose` names each withheld copy a killed session left, with its worktree, in its output and `leftover_evals` (PCI-B14 to PCI-B18)."
     }
   ],
   "release": {
