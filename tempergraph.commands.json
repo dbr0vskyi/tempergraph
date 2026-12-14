@@ -33,19 +33,24 @@
   ],
   "test_file_failures": {
     "cd plugins/tempergraph/engine && python -m pytest": {
-      "exit_codes": [1]
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
     },
     "cd plugins/temperspec-tgraph && python -m pytest": {
-      "exit_codes": [1]
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
     },
     "cd plugins/doc-refresh-tgraph && python -m pytest": {
-      "exit_codes": [1]
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
     },
     "cd plugins/release-notes-tgraph && python -m pytest": {
-      "exit_codes": [1]
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
     },
     "cd site && python -m pytest": {
-      "exit_codes": [1]
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
     }
   }
 }

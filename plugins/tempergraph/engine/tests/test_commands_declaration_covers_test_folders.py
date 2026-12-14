@@ -211,6 +211,9 @@ def test_ac1_each_command_names_the_exit_code_of_a_failed_test() -> None:  # AC 
         codes = failures[entry]["exit_codes"]
         assert isinstance(codes, list) and 1 in codes
         assert all(isinstance(c, int) and not isinstance(c, bool) and c != 0 for c in codes)
+        pattern = failures[entry].get("pattern")  # a collection error also ends with code 1: only a count of failed tests is a failed test
+        assert isinstance(pattern, str) and re.search(pattern, "1 failed, 2 passed in 1s")
+        assert not re.search(pattern, "4 errors in 2.26s")
 
 
 def test_ac3_the_command_lists_stay_as_they_were() -> None:  # AC 3 (a guard: the base holds the same lists)

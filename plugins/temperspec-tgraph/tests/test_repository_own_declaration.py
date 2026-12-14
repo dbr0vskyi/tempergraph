@@ -5,6 +5,7 @@ nothing: it lists the repository's tracked files with git and reads the real dec
 from __future__ import annotations
 
 import importlib
+import re
 import subprocess
 from pathlib import Path
 
@@ -96,3 +97,16 @@ def test_n6c_ac1_a_conftest_or_pytest_ini_beside_a_runner_is_a_helper() -> None:
             path = f"{folder}/{name}"
             if path in TRACKED:
                 assert trace.is_helper(helpers, path), path
+
+
+@pytest.mark.parametrize("file", TEST_FILES)
+def test_n6c_ac1_a_collection_error_is_not_read_as_a_failed_test(file: str) -> None:
+    """AC 1: an exit code 1 with `N errors` only (a collection or setup error: the runner under the engine's
+    parallel workers ends so) is no test that ran and failed; a run that states a failed test is."""
+    got = trace.test_file_failures(ROOT, file)
+    assert got is not None and got.pattern is not None, file
+    assert re.search(got.pattern, "1 failed, 5 passed in 3.9s")
+    assert re.search(got.pattern, "============ 12 failed in 7.1s ============")
+    assert not re.search(got.pattern, "ERROR tests/test_x.py - NameError: name 'x' is not defined\n4 errors in 2.26s")
+    assert not re.search(got.pattern, "5 passed in 3.9s")
+    assert not re.search(got.pattern, "0 failed, 5 passed in 3.9s")
