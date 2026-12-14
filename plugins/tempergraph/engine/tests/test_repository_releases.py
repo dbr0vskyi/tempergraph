@@ -1,4 +1,4 @@
-"""The release script (`.github/release-versions.py`, releases spec: VRL-B1 to VRL-B14, publish spec: EPP-B1).
+"""The release script (`.github/release-versions.py`, releases spec: VRL-B1 to VRL-B22, publish spec: EPP-B1).
 
 Each test builds a scratch git repository with a bare remote, puts a stand-in `gh` (the code host's command) first on
 `PATH`, runs the script on a head and reads what the stand-in recorded. The comments name the criterion of the task
@@ -76,6 +76,23 @@ if args[:2] == ["release", "create"]:
     with open(os.environ["GH_STATE"], "w", encoding="utf-8") as handle:
         json.dump(state, handle)
     sys.exit(0)
+if args[:2] == ["release", "view"]:
+    record = load().get(args[2])
+    if record is None:
+        refuse("release not found")
+    print(json.dumps({"tagName": args[2], "name": record["title"], "body": record["body"],
+                      "isDraft": record["draft"], "isPrerelease": record["prerelease"]}))
+    sys.exit(0)
+if args[:2] == ["release", "edit"]:
+    if args[3:] != ["--notes-file", "-"]:
+        refuse("the stand-in edits only the body: " + " ".join(args[3:]))
+    state = load()
+    if args[2] not in state:
+        refuse("release not found")
+    state[args[2]]["body"] = sys.stdin.read()
+    with open(os.environ["GH_STATE"], "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    sys.exit(0)
 if args[:2] == ["workflow", "run"]:
     if os.environ.get("GH_REFUSE_WORKFLOW"):
         refuse("HTTP 422: the workflow cannot be started")
@@ -149,7 +166,7 @@ def tagged_file(tmp_path: Path, text: str) -> str:
 
 
 def entry(ident: str, kind: str, subject: str = "s", note: str = "n") -> dict[str, str]:
-    return {"id": ident, "kind": kind, "subject": subject, "note": note}
+    return {"id": ident, "kind": kind, "subject": subject, "note": note, "line": f"Line of {ident}", "group": "Topic"}
 
 
 def headings(body: str) -> list[str]:
@@ -353,6 +370,106 @@ def test_an_inconsistent_content_file_gives_the_dense_form_and_a_warning(
     assert out.count("warning: ") == 1 and "site/blog/releases/0.10.0.json" in out
 
 
+def notes_release(**extra: Any) -> dict[str, Any]:
+    return {"summary": "A **summary**.", "highlights": ["One thing."], "upgrade": [], **extra}
+
+
+def test_a_package_with_release_content_in_its_notes_gets_the_readable_body(
+        repo: Path, remote: Path, host: Host) -> None:
+    # VRL-AC14, VRL-AC16, AC 1
+    entries = [{**entry("e1", "added"), "group": "First"}, {**entry("e2", "changed"), "group": "Second"},
+               {**entry("e3", "added"), "group": "First"}]
+    release = notes_release(upgrade=[{"text": "Do **this**.", "ids": ["e1", "e2"]}], terms="Terms.")
+    plugin(repo, "a", "1.0.0", entries=entries, release=release)
+    head = commit(repo)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    code, out = run_release(repo, head, host, GITHUB_REPOSITORY="o/r")
+    assert code == 0 and "warning" not in out, out
+    text = host.releases()["a--v1.0.0"]["body"]
+    notes = notes_rel("a", "1.0.0", False)
+    order = ["Commit `", "A **summary**.", "Terms.", "## Highlights", "- One thing.", "## Things to do when you upgrade",
+             "1. Do **this**. (e1, e2)", "## All changes", "### First", "- Line of e1 (e1)", "- Line of e3 (e3)",
+             "### Second", "- Line of e2 (e2)", f"Full notes: https://github.com/o/r/blob/a--v1.0.0/{notes}"]
+    at = [text.index(part) for part in order]
+    assert at == sorted(at) and text.count("### First") == 1
+    assert all(text.count(f"({i})") == 1 for i in ("e3",)) and "### Added" not in text
+
+
+def test_release_content_with_no_step_says_nothing_to_do(repo: Path, remote: Path, host: Host) -> None:
+    # VRL-AC14, AC 1
+    plugin(repo, "a", "1.0.0", entries=[entry("e1", "added")], release=notes_release())
+    head = commit(repo)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    assert run_release(repo, head, host)[0] == 0
+    text = host.releases()["a--v1.0.0"]["body"]
+    assert "Nothing to do when you upgrade." in text and "## Things to do" not in text
+
+
+def test_the_notes_release_wins_over_a_written_file_and_a_file_is_read_only_without_one(
+        repo: Path, remote: Path, host: Host) -> None:
+    # RLC-AC2, VRL-AC14, AC 1
+    plugin(repo, "tempergraph", "0.10.0", engine=True, entries=[entry("e1", "added"), entry("e2", "changed")],
+           release=notes_release(summary="From the notes."))
+    put(repo, "site/blog/releases/0.10.0.json", written([]))
+    first = commit(repo)
+    tag_on_remote(repo, "tempergraph--v0.10.0", first)
+    code, out = run_release(repo, first, host)
+    assert code == 0 and "warning" not in out, out
+    body = host.releases()["tempergraph--v0.10.0"]["body"]
+    assert "From the notes." in body and "A **summary**." not in body
+
+
+def test_an_engine_version_with_no_release_reads_the_file_and_a_package_of_that_number_does_not(
+        repo: Path, remote: Path, host: Host) -> None:
+    # RLC-AC2, VRL-AC16, AC 1
+    plugin(repo, "tempergraph", "0.10.0", engine=True, entries=[entry("e1", "added"), entry("e2", "changed")])
+    plugin(repo, "a", "0.10.0", entries=[entry("e1", "added"), entry("e2", "changed")])
+    put(repo, "site/blog/releases/0.10.0.json", written([]))
+    head = commit(repo)
+    tag_on_remote(repo, "tempergraph--v0.10.0", head)
+    tag_on_remote(repo, "a--v0.10.0", head)
+    code, out = run_release(repo, head, host)
+    assert code == 0 and "warning" not in out, out
+    assert "A **summary**." in host.releases()["tempergraph--v0.10.0"]["body"]
+    assert "A **summary**." not in host.releases()["a--v0.10.0"]["body"]
+
+
+@pytest.mark.parametrize("case", ["no-line", "highlights-not-a-list"])
+def test_release_content_in_the_notes_that_is_not_consistent_gives_the_dense_form_one_warning_and_no_failure(
+        repo: Path, remote: Path, host: Host, case: str) -> None:
+    # VRL-AC15, AC 1
+    entries = [entry("e1", "added"), entry("e2", "changed")]
+    release = notes_release()
+    if case == "no-line":
+        del entries[1]["line"]
+    else:
+        release["highlights"] = "not a list"
+    plugin(repo, "a", "1.0.0", entries=entries, release=release)
+    head = commit(repo)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    code, out = run_release(repo, head, host)
+    assert code == 0, out
+    text = host.releases()["a--v1.0.0"]["body"]
+    assert "### Added" in text and "## Highlights" not in text
+    assert out.count("warning: ") == 1
+
+
+def test_notes_with_no_line_no_group_and_no_release_stay_readable_and_give_the_dense_form(
+        repo: Path, remote: Path, host: Host) -> None:
+    # RLC-AC3 (RLC-B3), AC 1
+    entries = [entry("e1", "added"), entry("e2", "changed")]
+    for item in entries:
+        item.pop("line", None)
+        item.pop("group", None)
+    plugin(repo, "a", "1.0.0", entries=entries)
+    head = commit(repo)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    code, out = run_release(repo, head, host)
+    assert code == 0 and "warning" not in out, out
+    text = host.releases()["a--v1.0.0"]["body"]
+    assert "### Added" in text and "- **e1** s: n" in text and "## Highlights" not in text
+
+
 def test_a_package_release_keeps_the_dense_form_though_a_content_file_exists(
         repo: Path, remote: Path, host: Host) -> None:
     # VRL-AC16, AC 1
@@ -449,6 +566,26 @@ def test_a_second_run_and_a_release_a_person_wrote_cause_no_create_edit_or_delet
     assert code == 0 and "no releases created" in out, out
     assert host.releases() == after_first
     assert host.calls() and all(call.startswith("release list") for call in host.calls())
+
+
+def test_the_stand_in_edits_only_the_body_of_the_release_it_is_given(host: Host, tmp_path: Path) -> None:
+    # VRL-AC17, AC 5: the stand-in the rewrite tests rest on views a release and replaces its body and nothing else
+    host.seed("a--v1.0.0", latest=True)
+    host.seed("b--v1.0.0")
+
+    def gh(*args: str, text: str = "") -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["gh", *args], input=text, capture_output=True, text=True, check=False, timeout=60,
+                              cwd=tmp_path, env=host.env())
+
+    viewed = gh("release", "view", "a--v1.0.0", "--json", "tagName,name,body,isDraft,isPrerelease")
+    assert viewed.returncode == 0 and json.loads(viewed.stdout)["body"] == "by a person\n"
+    assert gh("release", "view", "none--v1.0.0").returncode == 1
+    assert gh("release", "edit", "a--v1.0.0", "--title", "x", text="new\n").returncode == 1
+    assert gh("release", "edit", "a--v1.0.0", "--notes-file", "-", text="new\n").returncode == 0
+    after = host.releases()
+    assert after["a--v1.0.0"] == {"tag": "a--v1.0.0", "title": "by a person", "body": "new\n", "draft": False,
+                                  "prerelease": False, "latest": True}
+    assert after["b--v1.0.0"]["body"] == "by a person\n"
 
 
 def test_the_script_never_edits_deletes_or_pushes() -> None:

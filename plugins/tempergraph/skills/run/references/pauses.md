@@ -14,16 +14,33 @@ Read the JSON the run printed (`payload`). Show, in this order:
      (another run held the turn), `reported_failure` (its output already showed a failure) and `output_path`, and
      say how they tell the commands apart: too slow now (ran alone, last finished run close to the limit),
      overlapped (another run's command held the turn) or hung (alone, far past its last run or none, or it
-     reported a failure); say that nothing was judged;
+     reported a failure); say that nothing was judged; say which seconds the command was given: read them from the
+     entry's `limit_s`, with its `gate_limit_s` and its `limit_read_from` (`learned`: 1.25 times its longest
+     recorded run alone, never above `run.check_timeout_ceiling` (default 2) times the gate's limit; `configured`:
+     the gate's limit); use the `longer_limits` of the gate's `check` record only for the number the limit was read
+     from (`limit_read_from_s`);
    - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
-     past `command_turn_wait_s` and was not started; show each entry of `payload.turn_spent` and say that nothing
+     for `command_turn_wait_s` seconds in which the turn passed to no other run and was not started; show each entry of `payload.turn_spent` and say that nothing
      was judged;
    - an environmental pause of a script (reason `environmental`, one blocker of criterion `script`): a script's
-     long command waited for the machine's turn past `command_turn_wait_s`; the blocker's place is the command's
-     prefix and its problem the seconds waited; say that the command did not start and nothing was judged;
+     long command waited `command_turn_wait_s` seconds in which the turn passed to no other run; the blocker's
+     place is the command's prefix and its problem those seconds; say that the command did not start and nothing was judged;
    - an answers-undelivered pause (reason `answers_undelivered`): the answers of an ask unit could not be read, no
      session started and nothing was judged; show the blocker's problem word (`missing`, `unreadable` or
      `malformed`) and the ask unit it names;
+   - a not-decided pause (reason `not_decided`): a check returned `MAYBE` and neither the environmental route nor a
+     judge of its criterion applied; nothing was judged and no retry was spent; show each blocker's problem, which
+     is the check's reason;
+   - a no-place pause (reason `no_place`): the judge could not tell whose artifact holds the defect, so a retry
+     could not act on it; no retry was spent; show each blocker;
+   - an unread-place pause (reason `unread_place`): the judge did not open the places its grades rest on; no retry
+     was spent; show the question and each blocker with the files not opened;
+   - a repeated-block pause (reason `block_repeat`): the gate would send the run back for a criterion an earlier
+     visit also ended blocked on; no loop count was charged; show each entry of `payload.block_repeat` with its
+     visits and cost;
+   - a cannot-be-met pause (reason `cannot_be_met`): the judge says a criterion cannot be met as written; no retry
+     was spent; show `payload.question` and each entry of `payload.cannot_be_met` (criterion and fact), and say
+     that the run changed no criterion;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
 3. **Where the output is**: the workspace path and the artifact keys.
@@ -33,6 +50,9 @@ Read the JSON the run printed (`payload`). Show, in this order:
      and starts no step, at a `machine_busy` pause it runs the listed commands and starts no step, and a `retry` refused with exit 2 means the cap `command_killed_retries` is spent; at an `answers_undelivered` pause it reads the answers file again and starts no session when the file is still unreadable;
    - `back:<unit>`: send the run back to an earlier unit;
    - `stop`: end the run.
+
+   At an escalation, budget or approval pause of a unit whose published list a map reads, when the unit has published
+   no list, `proceed` is absent from `payload.decisions`: offer only the words the payload lists.
 
 Then wait for the person's word. Do not recommend `proceed` for a pause that follows an infra failure: nothing
 was judged.

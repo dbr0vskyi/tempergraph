@@ -1,0 +1,468 @@
+{
+  "schema_version": 1,
+  "version": "0.9.0",
+  "entries": [
+    {
+      "id": "E0.9.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the plan and expand checks read fewer lines of the section, two briefs and one rule file say the form, and two criterion texts change; no setting, declaration or stored document of a run changes, and a plan that lists each document as an item that begins with its path is read as before"
+      },
+      "line": "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
+      "group": "Plans",
+      "proof": [
+        "PDL-AC1",
+        "PDL-AC2",
+        "PDL-AC3",
+        "PDL-AC4",
+        "PDL-AC5"
+      ],
+      "note": "The plan check of a simple plan (`ts-plan-links`) and the expand check (`ts-exp-links`) took the first path in a code span from every line of the section Docs to update, so a correct plan that said in a sentence that a file is not updated failed for that file (thread m2: \"None.\" followed by a sentence naming generated files, 2 fires and 1 pause). They now read a list item that begins with a path, in a code span or as a bare `.md` file name, and no other line: a sentence, a paragraph, a table row or an item that begins with other words lists no document, and `None` in any case, with or without a reason or a sentence, lists none. A listed document with no `docs` row still fails, now with a finding that names the path and says the document would be left as it was although the change makes it false, and its fix says to give it a `docs` row or take the item out. The plan rule, the plan brief and the expand brief state this form and the one way to say that no document is updated. A plan that lists a document by a sentence or a table row is no longer asked for a `docs` row for it (PDL-B1 to PDL-B5)."
+    },
+    {
+      "id": "E0.9.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the rule-file check of a step counts a rule file opened by any session of the same visit",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the check reads the calls of every session of the visit instead of the attempt's own; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A retry that fixes another finding no longer fails the rule-file check for a rule file an earlier session of the visit opened.",
+      "group": "Plans",
+      "proof": [
+        "SRC-AC3",
+        "SRC-AC18"
+      ],
+      "note": "The rule-file criterion of the seven steps (`ts-code-ruleread` and its siblings) reads the calls of every session of the step's visit, so a retry is not failed for a rule file an earlier attempt of the same visit opened; a rule file no session of the visit opened still fails, and a rule attached by the CLI is judged on the attempt's own session alone (SRC-B1, SRC-B13). The decision record that said the check reads only the attempt's own session is replaced."
+    },
+    {
+      "id": "E0.9.0-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery check compares the hand-off with the owner's answers, and the discovery briefs give the answers as text",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the check reads the answers file the run already holds and the briefs reword one sentence; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A hand-off that assumes, defaults or names another option for a question the owner answered now fails the discovery check.",
+      "group": "Plans",
+      "proof": [
+        "OWQ-AC12",
+        "OWQ-AC13",
+        "OWQ-AC14"
+      ],
+      "note": "The discovery check (`ts-dis-answered`) fails a line under Decisions or Uncertainties closed that says `Assumed:` or `default taken`, or `answered` or `Owner:` with another option, for a question the owner answered, and names the question; a question with no answer may still be assumed. The discovery brief and its judge's brief say the answers are given as text, not as a file to open (OWQ-B12 to OWQ-B14)."
+    },
+    {
+      "id": "E0.9.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "27 criteria about the package itself leave the run gates, and the judges' briefs say not to grade a place the judge did not open as unmet",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the criteria left outcome.json and are package facts of the specs, each proved by a test of the package; no setting, declaration a run reads or stored document of a run changes"
+      },
+      "line": "Run gates no longer grade statements about the package itself, and a judge marks a place it did not open instead of failing the step.",
+      "group": "Plans",
+      "proof": [
+        "GCR-AC1",
+        "GCR-AC2",
+        "GCR-AC3",
+        "JRD-AC11",
+        "JRD-AC12",
+        "JRD-AC13",
+        "JRD-AC14"
+      ],
+      "note": "27 criteria that state what the package's prompts, previews and checks do (eight of them blockers) are no longer asked of a gate; each is a row of the package facts of its spec and is carried by a running test of the package. The judges' briefs and the outcome stance tell a judge to grade UNMET only where the finding names a place, to grade PARTIAL or UNVERIFIABLE for a place it did not open, and to mark such a place so the engine reads it again once (JRD-B10 to JRD-B12)."
+    },
+    {
+      "id": "E0.9.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the phase, code and outcome checks read a traceability matrix built from the repository's declared test collection",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a repository that declares no collect_commands, or whose collection cannot be read, is checked by id as before; no setting, declaration or stored document of a run changes"
+      },
+      "line": "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read.",
+      "group": "Plans",
+      "proof": [
+        "TRM-AC1",
+        "TRM-AC2",
+        "TRM-AC3",
+        "TRM-AC4",
+        "TRM-AC5",
+        "TRM-AC6",
+        "TRM-AC7",
+        "TRM-AC8",
+        "TRM-AC9",
+        "TRM-AC10",
+        "TRM-AC11",
+        "TRM-AC12",
+        "TRM-AC13"
+      ],
+      "note": "Where a repository declares `collect_commands` and they can be run, `ts-phs-proof`, `ts-code-proof` and `ts-traced` build a traceability matrix (criterion, behaviours, test, entry) written to `.tempergraph/traceability/<check>.md`, and an id only in a comment of a file the collection does not list proves nothing. With no declared collection, a failed one or on the quick lane, the checks read the test files by id as before and the evidence says that the matrix was not built and why. The seconds of each check's collection are recorded per run in `.tempergraph/traceability/time.json`, and the code judge answers each lead the evidence marks `around the entry` as a flag or no flag (TRM-B1 to TRM-B13)."
+    },
+    {
+      "id": "E0.9.0-6",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the outcome gate reuses the verification commands the code gate passed, the regenerations run before the code gate, and a changed command list pauses the run",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the gates leave the run's five notes out of the question whether the tree changed; no setting, declaration or stored document of a run changes"
+      },
+      "line": "The last gate reuses the commands the code gate passed, regenerations run before the code gate, and a changed command list pauses the run.",
+      "group": "Plans",
+      "proof": [
+        "VCG-AC1",
+        "VCG-AC2",
+        "VCG-AC3",
+        "VCG-AC4",
+        "VCG-AC5",
+        "PRD-AC11"
+      ],
+      "note": "Both gates ask for each verification command with the run's five notes left out, so the outcome gate starts no process for a command the code gate passed when only those notes changed. A due regeneration runs and commits after the code step's session and before its gate, and the regeneration unit judges that pass. The outcome check fails `ts-verify` and pauses with kind `escalation` when its command list differs from the one the code gate passed, and records the starts and seconds of the run's verification commands, which the pull request description states."
+    },
+    {
+      "id": "E0.9.0-7",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the engine manifest declares the loop's aims: per-run targets and the cost share of the discovery and code units",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one optional block of `tempergraph.json` read only by the improvement loop and `run --check`; no step, gate, prompt or stored document of a run changes; needs an engine that reads `improvement.aims` (AIM-B1)"
+      },
+      "proof": [],
+      "line": "`improvement.aims` in the package manifest sets the loop's cost, wall-time and outcome targets and two units' cost shares.",
+      "group": "Plans",
+      "note": "`improvement.aims` sets `targets.cost_usd` 18.66, `targets.wall_minutes` 211.5 and `targets.met_share` 0.86, and `units.discovery.cost_share` 0.324 and `units.code.cost_share` 0.125. Each is the figure of the 48 threads of this workflow whose last segment was a final exit between 2026-12-04 and 2026-12-09 in the published run rows of the stats branch: the median cost per thread (reported, else estimated, summed over its segments), the median wall minutes per thread (summed segment `wall_s`), the share of the 43 threads that reached the outcome gate graded `met` or `met_with_open` (37), and each unit's share of the 1,014.25 USD those threads cost by unit. The cost lens measures against them in place of the engine's own ratios, and `run --check` warns when no run of the last 30 days came under a target. No judge cost share and no invariant pattern is declared: the published rows give no cost by session kind, and the boundary files are the target repository's."
+    },
+    {
+      "id": "E0.9.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "triage previews its gate's check and its prompt shows a worked Change section",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a step declaration, a prompt and the triage check of the package; no setting or stored document changes"
+      },
+      "line": "The triage step previews its route check before it ends, and its prompt shows one worked Change section.",
+      "group": "Plans",
+      "proof": [
+        "ts-tri-preview",
+        "ts-tri-previewed",
+        "ts-tri-example"
+      ],
+      "note": "The triage step declares the engine's check preview (CHK-B17): its session may run `tempergraph self-check <ticket>` once the note is written, as its one shell command, and mends what the route check would fail before the gate runs. The preview reads the note at `<task id>.triage.md` before it is handed over, lists no failure for the commit that follows the session, and changes no verdict: the gate's check still grades the note. The triage prompt holds one worked `## Change` section: `Specs:` as paths from the repository root, a `Verify:` command that starts with one `tempergraph.commands.json` declares, and ids within the quick lane's limits. In the recorded runs every quick note failed `ts-tri-route` on its first try (a spec named without its path, an undeclared command, criterion ids over the limit); the first-try pass rate and the triage cost per quick run are to be read from the next runs."
+    },
+    {
+      "id": "E0.9.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a verification command that ran no test is not environmental",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code and outcome checks of the package; no setting or stored document changes"
+      },
+      "line": "A verification command that failed at the base and ran no test no longer counts as environmental; the code step retries.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-empty",
+        "ts-code-base"
+      ],
+      "note": "A verification command that fails at the gate with the exit code it has at the run's base commit, and whose last lines at the gate show that it ran no test (it ended at collection, at a usage error or collected none, with no count of passed or failed tests), fails the check with a finding that says it verified nothing, so the code step retries and corrects the command. It used to be environmental and paused the run with `proceed` among the decisions, so a run could go on with a command that tested nothing. A command whose test fails the same in both places stays environmental."
+    },
+    {
+      "id": "E0.9.0-10",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a proceed answer to a failure that is there at the base stands for the later gates; setting base_failures",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting with a default that asks once; a thread that started before keeps asking at each gate only until its code gate records a fact"
+      },
+      "line": "A proceed answer to a failure that is also there at the base now stands for the later gates; the setting base_failures revokes it.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-signature",
+        "ts-code-answered",
+        "ts-code-eachgate"
+      ],
+      "note": "The code gate records each command it judges environmental as a fact `base-failure-<n>`: a digest of the command, its exit code and a digest of its failing test ids or of its first error line with its numbers left out, never the output's text. A person who answers that pause `proceed` is not asked again by a later gate of the run (the outcome gate) for the same command, exit code and signature: the gate passes it and names the fact in its evidence. Another exit code or signature pauses as before. The setting `base_failures` (`answer_once`, the default, or `each_gate`) given with `--set settings.base_failures=each_gate` on `run` or on a resume makes each later gate ask again. A trip back to the code step clears the fact with the code gate's other facts."
+    },
+    {
+      "id": "E0.9.0-11",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a first run specifies only the components the request names; a later run specifies a listed one",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the scripts prepare and list_components, the setup prompt and check, and the capability list of the package; a repository already set up is unchanged until its overview lists a component with no spec yet"
+      },
+      "line": "A first run specifies only the components the request names and lists the others; a later run specifies a listed one.",
+      "group": "Setup",
+      "proof": [
+        "ts-set-scope",
+        "ts-set-fallback",
+        "ts-set-later",
+        "ts-set-cover",
+        "CAPL-AC6"
+      ],
+      "note": "On a repository with no overview spec, setup reads and specifies only the component folders the request names, by their names or by paths inside them, and lists each other folder in the overview's Purpose in one line `- <name> (`<folder>/`): no spec yet`. A request that names no folder (or all of them) gets every component specified, and the setup note says the request named none. A later run whose request names a folder that the overview lists with no spec yet goes through setup again for that folder only: its spec is written, its line in the overview becomes the spec's path, and no other spec changes. The capability list ends with the components that have no spec yet. `list_components` hands the setup step a new value, `component_scope`. In the recorded comparison a first-run setup of the whole repository cost 11.00 USD, 41 percent of the two runs that started with no specs; the cost of each reading session is recorded per component item, and the saving is to be read from the next first runs."
+    },
+    {
+      "id": "E0.9.0-12",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "one test per behaviour and input class; the code judge lists duplicate, tautological and pinned tests as leads",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts, the code judge's brief, the code check and two criteria of the package; no setting or stored document changes"
+      },
+      "line": "The code prompts ask for one test per behaviour and input class, and the code judge lists duplicate, tautological and pinned tests.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-onetest",
+        "ts-code-lean"
+      ],
+      "note": "The code and phase prompts ask for one test for each behaviour and each class of input, asserting a result a caller can observe and never a private name, a call count or the wording of a prompt or document, no test that only searches a document's text, and a second criterion's id added to the case that already proves it instead of a twin (`ts-code-onetest`, read from the prompts by the code check). The code judge grades `ts-code-lean`: it names each test the change adds that duplicates another, asserts nothing the code could fail or is pinned to an implementation detail, with its `path:line`, as an unmet warning that blocks nothing, and N/A when the change adds no test. Its eight seeds are synthetic cases of the kinds the graded set showed (research note `lean-test-suites.rsrch.md`). The judge's agreement with the 105 hand-graded tests and its cost per run are not measured yet."
+    },
+    {
+      "id": "E0.9.0-13",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the file-to-spec index, computed at each check, and the code gate's lead for a changed file an untouched spec's test reads",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "computed by the checks from the repository's specs, the plan's rows and the ids its tests carry; nothing is stored and no spec file is written"
+      },
+      "line": "A file-to-spec index is computed at each check, and the code gate lists a changed file that an untouched spec's test reads.",
+      "group": "Plans",
+      "proof": [
+        "FSI-AC1",
+        "FSI-AC2",
+        "FSI-AC3",
+        "FSI-AC4",
+        "FSI-AC5",
+        "FSI-AC6",
+        "FSI-AC7",
+        "FSI-AC8",
+        "FSI-AC9",
+        "FSI-AC10"
+      ],
+      "note": "A spec owns a file when a plan row names the file with an id the spec defines, or when a test below the spec's home folder that carries one of its ids names the file by path or imports its module (spec file-spec-index). The plan check hands its judge the index entries of the files the rows name, with the specs that depend on an owner marked read only; the related specs of a gate's evidence now include the specs whose `Depends on` names an edited spec. The code check reports `ts-code-covered`, a warning that fails nothing, for each changed file a test of a spec the run did not touch reads. The outcome check records the fact `collateral-edits`, the number of specs it reports under `ts-collateral`."
+    },
+    {
+      "id": "E0.9.0-14",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the plan and expand gates ask the verification list for the tests that pin what the plan edits, and fail a spec over the budget",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a plan that lists the tests the gate names, or names a test it leaves out with why, passes; no setting or stored document changes"
+      },
+      "line": "The plan and expand gates fail a verification list that leaves out a test pinning an edited spec, and a spec over the budget.",
+      "group": "Plans",
+      "proof": [
+        "VFL-AC1",
+        "VFL-AC2",
+        "VFL-AC3",
+        "VFL-AC4",
+        "VFL-AC5",
+        "VFL-AC6",
+        "VFL-AC7"
+      ],
+      "note": "New blockers `ts-plan-pins` and `ts-exp-pins`: the verification commands must run every test that carries an id of a spec the plan edits, every test that globs the spec files of that spec's component and every test that names a file the plan edits by its path, unless the plan names that test with why it is not run (spec verification-list). New blocker `ts-plan-budget`: a spec the plan edits over 400 lines or 30,720 bytes fails at the plan. The plan and expand prompts say so. The plan gate holds 10 blocker criteria and the expand gate 9, and the workflow audit reports `oversized-step` for both."
+    },
+    {
+      "id": "E0.9.0-15",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the plan judge grades each row against the architecture of the specs that own its file",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a repository with no marked spec and no spec that owns a file of a plan row gets the criterion not applicable"
+      },
+      "line": "The plan judge grades each row against the architecture of the specs that own the row's file.",
+      "group": "Plans",
+      "proof": [
+        "ABH-AC14",
+        "ABH-AC15",
+        "ABH-AC16"
+      ],
+      "note": "New judged blocker `ts-plan-arch`: the plan check gives the plan judge, for each spec that owns a file a row changes, its architectural behaviours when it is marked, its `Does not own` rows and the decision records it names, and the judge grades a row that would make one false unmet, naming the row, the file and the behaviour or record (spec architectural-behaviours, ABH-B23 to ABH-B25). Its seeds are `met-ts-plan-arch` and `unmet-ts-plan-arch`. Measured on three recorded plans of this package checked against the current tree, the plan judge's prompt grew by 4,988 to 10,000 characters (about 1,250 to 2,500 tokens at four characters a token): 2,929 of them the three new criteria and the brief, about 1,600 the architecture evidence, the rest findings of `ts-plan-pins` for tests those plans did not run."
+    },
+    {
+      "id": "E0.9.0-16",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the gate of a component's reading checks that each file its finding names exists and that the rule file its prompt names was opened",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the read_component gate check and two criteria of the package; no setting or stored document changes"
+      },
+      "line": "A component's reading is checked for the files its finding names and for opening the extraction rule.",
+      "group": "Setup",
+      "proof": [
+        "ts-rdc-paths",
+        "ts-rdc-ruleread"
+      ],
+      "note": "New blockers `ts-rdc-paths` and `ts-rdc-ruleread` on the gate of `read_component`: each file path the finding names exists in the workspace, and each rule file the reading prompt names that the repository holds was opened with the read tool in the session (SRC-B1). The check reads the finding as a value of the step, or as an artifact file."
+    },
+    {
+      "id": "E0.9.0-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the review, code and outcome judges state when a criterion cannot be met, the reader can mark a finding so, and the repeat pauses show the repeat",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the judges' briefs, the reader's prompt and the pauses' texts change; no setting, declaration a run reads or stored document changes"
+      },
+      "line": "Judges state a criterion that cannot be met as written, the review reader marks it, and a repeated block pauses showing the repeat.",
+      "group": "Plans",
+      "proof": [
+        "JRD-AC15",
+        "JRD-AC16",
+        "JRD-AC17",
+        "RVF-AC2",
+        "RVF-AC3",
+        "IRV-AC13",
+        "IRV-AC29",
+        "RGF-AC7"
+      ],
+      "note": "The briefs of the review judge and the code judge and the outcome stance tell a judge to state `cannot_be_met` only for a fact no step can change; the reader's third mark `cannot be met` pauses the review gate with that reason and no trip back, a blocking finding beside it still counts, and the second blocking review and the second regeneration failure pause as a repeated block (reason `block_repeat`) with the criterion and each visit's cost."
+    },
+    {
+      "id": "E0.9.0-18",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a verification command whose interpreter names a module it cannot find is not environmental",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code and outcome checks of the package; no setting or stored document changes"
+      },
+      "line": "A verification command whose interpreter names a module it cannot find no longer counts as environmental; the code step retries.",
+      "group": "Plans",
+      "proof": [
+        "ts-code-empty"
+      ],
+      "note": "A command that fails at the gate with its exit code at the run's base commit, and whose last lines show the interpreter's own `No module named <module>` line with no count of passed or failed tests, ran no test: the check fails with a finding that says it verified nothing and names the module. The code gate and the outcome gate judge it alike, so a `proceed` answer to another command's environmental failure does not pass it."
+    },
+    {
+      "id": "E0.9.0-19",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code gate runs each proving test file at the base commit and fails one that passes there",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code check of the package and an optional Guard column of a plan row; no setting or stored document changes"
+      },
+      "line": "The code gate runs each proving test file at the base commit and fails one that passes there; a guard row is exempt.",
+      "group": "Plans",
+      "proof": [
+        "PTB-AC1",
+        "PTB-AC2",
+        "PTB-AC3",
+        "PTB-AC4",
+        "PTB-AC5",
+        "PTB-AC6",
+        "PTB-AC7",
+        "PTB-AC8",
+        "PTB-AC9"
+      ],
+      "note": "The check runs the repository's command for each proving test file at the run's base commit with the change's test-side files laid over it, and fails a file that passes there, naming the file and its criteria. A run that did not finish, or a pass with no declared `python_path`, is `not verified`: it is reported with its reason and fails nothing. A plan row whose optional `Guard` column holds text is exempt and listed in the evidence."
+    },
+    {
+      "id": "E0.9.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a check's commands no longer grow with the repository's documents, a retry reuses the reads of an earlier attempt, and a test row's stand-in is not a scope cut",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A check's commands no longer grow with the repository's documents; a retry reuses earlier reads; a test row's stand-in is no scope cut.",
+      "group": "Plans",
+      "proof": [
+        "CMR-AC1",
+        "CMR-AC2",
+        "CMR-AC3",
+        "CMR-AC4",
+        "PRW-AC9"
+      ],
+      "note": "The plan check and the discovery check read the base commit's decision records, and its specs when a replacing record was written, by one command each, so the commands of a check no longer follow the number of records or specs. In a second attempt of the plan or expand gate that changed only the plan, each read of a file at a fixed commit is answered from the earlier attempt and listed as `reused`. The scope rule skips a row of kind `test`, so a model call replaced inside a test by a fixed result is not a scope cut."
+    }
+  ],
+  "release": {
+    "summary": "The plan and expand checks now read a document in a plan's Docs to update only from a list item that begins with its path, so a sentence that says a file is not updated no longer fails the plan.",
+    "highlights": [
+      "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
+      "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read."
+    ]
+  }
+}

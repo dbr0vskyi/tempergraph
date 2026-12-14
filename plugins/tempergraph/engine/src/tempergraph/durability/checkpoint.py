@@ -7,6 +7,7 @@ opened ``immutable``, else ``mode=ro``, which touches only the live writer's sha
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -169,6 +170,37 @@ def resume_input(value: Any) -> Any:
     from langgraph.types import Command
 
     return Command(resume=value)
+
+
+def pause_history(checkpoint: Path, spec: WorkflowSpec, thread_id: str) -> list[dict[str, Any]] | None:
+    """The payload of each pause of a thread as it stood while the pause waited, oldest first, read-only (RDD-B27, RDD-B29).
+
+    One entry `{"unit": <key of the pause channel>, "payload": <the payload>}` each time a key of the `pause` channel
+    holds a payload it did not hold in the snapshot before it (an answer empties the key, so two pauses of one unit are two
+    entries). The checkpoint namespaces of a sub-workflow's children are read with the thread's own (SWF-B8). None when the
+    store is absent or cannot be opened or walked: the caller reads that as "cannot be read", never as "no pause"."""
+    try:
+        with open_readonly(checkpoint) as saver:
+            if saver is None:
+                return None
+            cw = observer_graph(spec, saver)
+            tuples = list(saver.list(cw.config(thread_id)))  # type: ignore[arg-type]  # newest first
+    except Exception:  # noqa: BLE001 - a store that cannot be read gives none (RDD-B29)
+        return None
+    out: list[dict[str, Any]] = []
+    last: dict[tuple[str, str], str | None] = {}
+    for tup in reversed(tuples):
+        ns = str(tup.config["configurable"].get("checkpoint_ns") or "")
+        held = (tup.checkpoint.get("channel_values") or {}).get("pause") or {}
+        if not isinstance(held, dict):
+            continue
+        for key in {k for (n, k) in last if n == ns} | set(held):
+            payload = held.get(key)
+            now = json.dumps(payload, sort_keys=True, default=str) if payload else None
+            if now is not None and now != last.get((ns, str(key))):
+                out.append({"unit": str(key), "payload": payload})
+            last[(ns, str(key))] = now
+    return out
 
 
 def thread_values(checkpoint: Path, spec: WorkflowSpec, thread_id: str) -> dict[str, Any]:

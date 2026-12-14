@@ -27,6 +27,33 @@ def cand(fp: str = "ab12cd34ef56ab78", records: Any = RECORDS, **kw: Any) -> Can
                      records=records)
 
 
+def cand_declaring(declared: Any, fp: str = "ab12cd34ef56ab78", **kw: Any) -> Candidate:
+    """A candidate whose ticket declares exactly `declared`: the cause detail is declared only when it names it."""
+    return Candidate(finding=finding(fingerprint=fp, thread="demo/T-9", **kw), confidence=0.9, attributed=True,
+                     records=RECORDS, declared=declared)
+
+
+def test_lrf_ac5_a_declared_criterion_shows_and_an_undeclared_word_is_redacted(tmp_path: Path) -> None:  # LRF-AC5
+    own = {"workflow": "demo", "units": ["draft"], "criteria": ["cites-sources"]}
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, cand_declaring(own, cause="judge_blocked:cites-sources"))
+    file_one(host, tmp_path, cand_declaring(own, fp="cd" * 8, cause="judge_blocked:k4w7"))
+    declared_issue, undeclared_issue = host.issues
+    assert declared_issue["title"] == "[loop] demo: judge_blocked:cites-sources"
+    assert "`judge_blocked:cites-sources`" in section(declared_issue["body"], "## Summary")
+    assert undeclared_issue["title"] == "[loop] demo: judge_blocked:redacted"
+    assert "k4w7" not in undeclared_issue["title"] + undeclared_issue["body"]
+    assert "`judge_blocked:redacted`" in section(undeclared_issue["body"], "## Summary")
+
+
+def test_lrf_ac5_a_code_the_list_lacks_shows_its_code_and_redacted(tmp_path: Path) -> None:  # LRF-AC5
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, cand_declaring({"workflow": "demo", "units": ["draft"], "criteria": ["zz9"]},
+                                            cause="never_seen_code:zz9", side="engine"))
+    (issue,) = host.issues
+    assert issue["title"] == "[loop] demo: never_seen_code:redacted" and "zz9" not in issue["body"]
+
+
 def file_one(host: MemoryCodeHost, tmp_path: Path, c: Candidate) -> list[dict[str, Any]]:
     return filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
 

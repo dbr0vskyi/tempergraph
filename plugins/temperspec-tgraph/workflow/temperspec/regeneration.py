@@ -233,14 +233,53 @@ def _output(done: Any) -> str:
 ENVIRONMENT = {"refused", "not_started", "signal", "timeout", "foreign_source"}
 
 
+class _AsRegeneration:
+    """A view of a context whose `unit` is `regeneration`: the pass that runs after the code step's session commits
+    with the subject of the regeneration (RGN-B13), whatever unit the context belongs to."""
+
+    def __init__(self, ctx: Any) -> None:
+        self._ctx = ctx
+        self.unit = "regeneration"
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._ctx, name)
+
+
+def _judged(workdir: Path) -> bool | None:
+    """True or False for a report that says whether the unit judged it; None when there is none or it is unreadable."""
+    try:
+        doc = json.loads((workdir / REPORT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return bool(doc.get("judged")) if isinstance(doc, dict) else None
+
+
+def regenerate_before_gate(ctx: Any) -> dict[str, str]:
+    """The pass, run after the code step's own commit and before its gate (RGN-B1, RGN-B21): the report it writes is
+    marked as not yet judged, and the unit's call then judges it and starts no command."""
+    return _pass(ctx, judged=False)
+
+
 def regenerate(ctx: Any) -> dict[str, str]:
-    """The call of the unit (RGN-B6 to RGN-B12): run every due command in declaration order, put the workspace back
-    when anything failed and otherwise commit what the commands wrote. A refused command or one that cannot run
-    ends the pass at once; a plain failure lets the later regenerations run (RGF-B2)."""
+    """The call of the unit: a report not yet judged is marked judged and no command starts; with a report already
+    judged, or none, the pass runs here as it did before the pass moved (a retry at the unit's pause, RGF-B7)."""
+    workdir = Path(ctx.workdir)
+    if _judged(workdir) is False:
+        doc = json.loads((workdir / REPORT).read_text(encoding="utf-8"))
+        doc["judged"] = True
+        (workdir / REPORT).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        return {"regeneration_report": REPORT.as_posix()}
+    return _pass(ctx, judged=True)
+
+
+def _pass(ctx: Any, judged: bool) -> dict[str, str]:
+    """RGN-B6 to RGN-B12: run every due command in declaration order, put the workspace back when anything failed and
+    otherwise commit what the commands wrote. A refused command or one that cannot run ends the pass at once; a plain
+    failure lets the later regenerations run (RGF-B2)."""
     workdir = Path(ctx.workdir)
     (workdir / STATE).mkdir(parents=True, exist_ok=True)
     (workdir / STATE / ".gitignore").write_text("*\n", encoding="utf-8")
-    report: dict[str, Any] = {"declaration_error": "", "runs": []}
+    report: dict[str, Any] = {"declaration_error": "", "runs": [], "judged": judged}
     try:
         regenerations = load_declaration(workdir)
     except DeclarationError as exc:
@@ -256,7 +295,8 @@ def regenerate(ctx: Any) -> dict[str, str]:
     if any(row["state"] != "passed" for row in report["runs"]):
         _restore(workdir, before)
     elif report["runs"]:
-        commit_step(ctx)
+        commit_step(_AsRegeneration(ctx))
+    report["judged"] = judged
     (workdir / REPORT).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     return {"regeneration_report": REPORT.as_posix()}
 

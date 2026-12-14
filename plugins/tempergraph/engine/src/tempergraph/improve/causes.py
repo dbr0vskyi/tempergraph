@@ -6,12 +6,13 @@ carry one `:<detail>` part (a refusal class, a criterion id, an infra cause, a p
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from tempergraph.improve import params
+from tempergraph.improve import params, report_sets
 from tempergraph.model import flow
 
 Klass = Literal["fault", "infra", "designed"]
@@ -23,10 +24,24 @@ class Cause:
     side: str  # engine, workflow, executor, host; `executor` becomes `executor:<name>` on the finding
     remedy: str
     rate: bool = False  # FRC-B16: a detector that fires at a fixed rate; its count is held to a share of threads
+    detail: str = "id"  # LRF-B9: the type of what follows the first `:` of the code (a type of `report_fields`)
+
+
+# The type of the detail of a code, by its base (LRF-B9): `id` is the default (a criterion, unit, capability or
+# refusal class the run declares or records); the rest are fixed words of the engine or the executor.
+DETAIL_TYPES: dict[str, str] = {
+    "infra": "enum", "escalation": "enum", "finalizer_undelivered": "enum", "agent_decided": "enum",
+    "unknown_tool_name": "tool name", "answer_overrode": "enum", "retry_passed_unchanged": "enum",
+    "tool_access": "enum", "guard": "enum", "review_repeat": "enum", "artifact_observation": "enum", "executor_error": "enum", "timeout": "enum",
+    "slow_host": "enum", "usage_limit": "enum", "grant_missing": "tool name", "grant_unused": "tool name",
+}
+# The words the engine writes after the `:` of a code whose detail is an `enum` (LRF-B4, LRF-B9).
+DETAIL_WORDS: dict[str, frozenset[str]] = {b: report_sets.detail_words(b) for b, t in DETAIL_TYPES.items()
+                                           if t == "enum"}
 
 
 # The base code (before any `:`) decides the class, the side and the fixed remedy text.
-CAUSES: dict[str, Cause] = {
+_ENTRIES: dict[str, Cause] = {
     "tool_access": Cause(klass="fault", side="workflow",
                          remedy="Declare the tool or command the step needed in the unit's tools or allow-list"),
     "grant_missing": Cause(klass="fault", side="workflow",
@@ -86,6 +101,9 @@ CAUSES: dict[str, Cause] = {
                            remedy="The session's context grew past its usual size: split the step or trim inputs"),
     "declared_unused": Cause(klass="designed", side="workflow",
                              remedy="Recorded only: a declared skill or subagent type is never called"),
+    "unverified_end": Cause(klass="designed", side="workflow",
+                            remedy="Recorded only: the session ended after a failed write, edit or shell call that "
+                                   "nothing after it repaired; the session review reads its end"),
     "subagent_heavy": Cause(klass="designed", side="workflow",
                             remedy="Recorded only: subagents carry most of the session's tokens"),
     "timeout": Cause(klass="fault", side="workflow", remedy="The session timed out: see its shape and split the step"),
@@ -105,6 +123,10 @@ CAUSES: dict[str, Cause] = {
                                    "tighten the gate that serves this unit"),
     "review_repeat": Cause(klass="fault", side="workflow",
                            remedy="A review category was kept in several sessions or runs of this unit: fix what it names"),
+    "artifact_observation": Cause(klass="fault", side="workflow",
+                                  remedy="The artifact review kept this category on this unit and a repeat or a "
+                                         "model-free finding corroborates it: read the kept observations with "
+                                         "`improve review show` and fix what they name"),
     "check_repeat": Cause(klass="fault", side="workflow",
                           remedy="The same check failure twice although the step changed files: "
                                  "a person decides whether the check, the environment or the prompt is wrong"),
@@ -140,25 +162,62 @@ CAUSES: dict[str, Cause] = {
     "input": Cause(klass="designed", side="workflow", remedy="Recorded only: a designed pause for a person's input"),
     "person_stop": Cause(klass="designed", side="workflow", remedy="Recorded only: a person stopped the run"),
     "cost_cap": Cause(klass="designed", side="workflow", remedy="Recorded only: the run cost cap drained the run"),
+    # LCR-B5: the cost lens's rules, one cause each; the figures are on the finding
+    "cost_repeat_share": Cause(klass="fault", side="workflow",
+                               remedy="Retries are a large share of this unit's cost: tighten its prompt or check so "
+                                      "the first attempt passes more often"),
+    "cost_retry_after_check": Cause(klass="fault", side="workflow",
+                                    remedy="Retries after a failed check cost money: say in the prompt what the check "
+                                           "tests, so the step passes it the first time"),
+    "cost_judge_over_step": Cause(klass="fault", side="workflow",
+                                  remedy="The unit's judge costs more than its step: give the judge a smaller model "
+                                         "or a narrower brief, measured on its calibration cases"),
+    "cost_expensive_unblocked": Cause(klass="fault", side="workflow",
+                                      remedy="A large model runs a step whose judge never blocked it: measure the "
+                                             "step on a smaller model"),
+    "cost_recurring_blocker": Cause(klass="fault", side="workflow",
+                                    remedy="The same criterion blocks this unit in several runs: state it in the "
+                                           "prompt or add a check"),
+    "cost_unpriced_gate": Cause(klass="designed", side="workflow",
+                                remedy="Recorded only: sessions of this unit carry no cost"),
+    "cost_first_attempt_share": Cause(klass="fault", side="workflow",
+                                      remedy="This unit's first attempts are a large share of the runs' cost: measure "
+                                             "a cheaper model, a smaller context or a narrower step for it"),
+    "cost_quiet_judge": Cause(klass="fault", side="workflow",
+                              remedy="This judge passes nearly every verdict at a large share of its step's cost. It "
+                                     "may be right to pass: measure it on cases with known faults before any change, "
+                                     "and do not remove it on this count alone"),
+    "route_rare_arm": Cause(klass="fault", side="workflow",
+                            remedy="An arm of this route is taken in few runs. The share may be right: measure whether "
+                                   "the runs of the other arms needed them (for example a sample of them on this arm) "
+                                   "before changing the route, and do not remove the arm on this count alone"),
+    "cost_first_try_check_fail": Cause(klass="fault", side="workflow",
+                                       remedy="The check fails on the first try in most visits of this unit: say in "
+                                              "the prompt what the check tests"),
 }
+CAUSES: dict[str, Cause] = {k: dataclasses.replace(v, detail=DETAIL_TYPES.get(k, "id")) for k, v in _ENTRIES.items()}
 
 
 def cause_of(code: str) -> Cause:
+    """The class, side, remedy and detail type of a code; a code with no entry is a `fault` of the `engine` (LRF-B18)."""
     if code == "timeout:slow_host":  # SRV-B12: the slow-host shape joins SIL's host side
-        return Cause(klass="infra", side="host", remedy="Recorded only: the session timed out on a slow host")
+        return Cause(klass="infra", side="host", detail="enum",
+                     remedy="Recorded only: the session timed out on a slow host")
     if code == "review_repeat:environment_fault":  # SRV-B26: an environment fault is the host's, never the workflow's
-        return Cause(klass="infra", side="host", remedy="Recorded only: reviews kept an environment fault")
+        return Cause(klass="infra", side="host", detail="enum", remedy="Recorded only: reviews kept an environment fault")
     if code == "answer_overrode:environment":  # FRC-B14: a proceed over a failure the check marked environmental
-        return Cause(klass="infra", side="workflow",
+        return Cause(klass="infra", side="workflow", detail="enum",
                      remedy="An operator proceeded over a failure the check marked environmental: name the check "
                             "and the environment it needs")
     if code.startswith("infra:") and code != "infra:slow_host":  # ENC-B2, ENC-B3: the remedy names the session cause
-        return Cause(klass="infra", side="engine",
+        return Cause(klass="infra", side="engine", detail="enum",
                      remedy=f"A session failed from its infrastructure ({_id(code[6:]) or 'unknown'}): "
                             "make the engine or its environment survive it")
     if code == "review_repeat:request_ambiguous":
-        return Cause(klass="designed", side="workflow", remedy="Recorded only: reviews kept an ambiguous request")
-    return CAUSES.get(code.split(":", 1)[0], Cause(klass="fault", side="engine", remedy="Unclassified cause"))
+        return Cause(klass="designed", side="workflow", detail="enum",
+                     remedy="Recorded only: reviews kept an ambiguous request")
+    return CAUSES.get(code.split(":", 1)[0], Cause(klass="fault", side="engine", detail="enum",
+                                                   remedy="Unclassified cause"))
 
 
 def _unit(session_key: str) -> str:
@@ -425,6 +484,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     for ch, u, code, word in _repeat_words(records):  # RPC-B2 to RPC-B9: from the next records of the unit and item
         count((ch, u, code, ""), word)
     failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FFD-B20: the ids a finding names, by finding key
+    check_counts: dict[tuple[str, str, str, str], dict[str, int]] = {}  # CFF-B1: failing checks naming each id
     error_classes: dict[tuple[str, str, str, str], set[str]] = {}  # LFF-B1: the classes of a unit's engine errors
     last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
     last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
@@ -475,6 +535,9 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             if r.get("result") == "FAIL" and not r.get("environmental"):
                 add(unit, f"check_fail:{unit}")
                 failed_ids.setdefault((child, unit, f"check_fail:{unit}", ""), set()).update(ids)
+                per_id = check_counts.setdefault((child, unit, f"check_fail:{unit}", ""), {})
+                for cid in ids:  # CFF-B1: the checks that name each id
+                    per_id[cid] = per_id.get(cid, 0) + 1
         elif kind == "judgement":
             last_blockers[own] = {_id(x) for x in r.get("blockers") or ()} - {""}
             for cid in r.get("blockers") or ():
@@ -571,15 +634,21 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     for g in grants:
         add(str(g.get("unit") or ""), f"grant_missing:{g.get('capability') or g.get('prefix')}" if g.get("used")
             else f"grant_unused:{g.get('capability') or g.get('prefix')}")
-    return [{"unit": u, "cause": code, "count": n, **({"child": ch} if ch else {}),
+    def split(key: tuple[str, str, str, str], n: int) -> list[tuple[int, str]]:
+        """CFF-B1: one (count, id) for each id when the key's failing checks name two or more ids, else the one."""
+        ids = check_counts.get(key, {})
+        return [(c, i) for i, c in sorted(ids.items())] if len(ids) >= 2 else [(n, "")]
+
+    return [{"unit": u, "cause": code, "count": cnt, **({"child": ch} if ch else {}),
             **({"executor": ex} if ex else {}),
             **({"repeat_class": repeat_class(signals[(ch, u, code, ex)]),
                 "signals": dict(sorted(signals[(ch, u, code, ex)].items()))}
                if (ch, u, code, ex) in signals and code.split(":", 1)[0] in REPEAT_CAUSES else {}),
-            **({"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
+            **({"failed": [cid], "check_id": cid} if cid
+               else {"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
                else {}),
             **({"errors": sorted(error_classes[(ch, u, code, ex)])[:MAX_FAILED]}
                if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),
             **({"executor_version": versions[(ch, u, code, ex)]} if (ch, u, code, ex) in versions else {})}
-            for (ch, u, code, ex), n in out.items()] + _answers(records, ivs)
+            for (ch, u, code, ex), n in out.items() for cnt, cid in split((ch, u, code, ex), n)] + _answers(records, ivs)

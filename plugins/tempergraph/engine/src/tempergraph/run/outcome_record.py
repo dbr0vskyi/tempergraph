@@ -12,8 +12,9 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import WorkflowSpec, counts_as_met
 from tempergraph.model import flow
+from tempergraph.package import held as held_content
 from tempergraph.run.outcome_trust import trust
 
 CHILD_ORIGIN = "subworkflow:"  # SWF-B9: the origin of a child's outcome record from inside a parent, `subworkflow:<parent>`
@@ -42,6 +43,11 @@ def _status(raw: Any) -> str:
     return "n_a" if s == "N/A" else s
 
 
+def _not_selected(record: Mapping[str, Any] | None) -> set[str]:
+    left = (record or {}).get("not_selected")
+    return {str(k) for k in left} if isinstance(left, Mapping) else set()
+
+
 def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: str | None = None
           ) -> dict[str, Any] | None:
     """The `OutcomeRecord` of a thread so far; None for a workflow with no final criteria. `child` names the
@@ -54,6 +60,7 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
     judged = (values.get("judgements") or {}).get(unit)
     att = (values.get("attempts") or {}).get(unit) or {}
     statuses = {s["id"]: _status(s.get("status")) for s in (judged or {}).get("statuses") or [] if s.get("id")}
+    left_out = _not_selected(judged)  # OUT-B36: a criterion its gate did not select counts as n_a
     check_failed = ((att.get("check") or {}).get("result")) == "FAIL"
     humans = [r for r in _jsonl(log_path) if r.get("kind") == "human" and r.get("unit") == unit
               and r.get("child") == child]
@@ -74,20 +81,28 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
             status = "signed" if word == "proceed" else "declined" if word == "stop" else "not_judged"
             grader = (last or {}).get("caller") if status != "not_judged" else None
         else:
-            status = statuses.get(c.id) or ("UNMET" if check_failed else "not_judged")
+            status = statuses.get(c.id) or ("n_a" if c.id in left_out else "UNMET" if check_failed else "not_judged")
             grader = (c.verifier or {}).get("check") if c.verified_by == "check" else {
                 "executor": (judged or {}).get("judge_executor"), "alias": (judged or {}).get("alias")}
-        criteria.append({"id": c.id, "class": c.verified_by or "none", "severity": c.severity, "trust": trust(c, "outcome", spec.package_root, accepted),
+        criteria.append({"id": c.id, "class": c.verified_by or "none", "severity": c.severity, "trust": trust(c, "outcome", held_content.registered_root(spec), accepted),
                          "status": status, "grader": grader})
     intermediate = []
     for name, io in o.intermediate.items():
-        got = {s["id"]: _status(s.get("status")) for s in
-               ((values.get("judgements") or {}).get(name) or {}).get("statuses") or [] if s.get("id")}
+        unit_record = (values.get("judgements") or {}).get(name) or {}
+        got = {s["id"]: _status(s.get("status")) for s in unit_record.get("statuses") or [] if s.get("id")}
+        got.update({cid: "n_a" for cid in _not_selected(unit_record) if cid not in got})
         for c in io.criteria:
             if c.id in got:
                 intermediate.append({"unit": name, "id": c.id, "status": got[c.id]})
-    record: dict[str, Any] = {"revision": o.revision, "verdict": verdict(criteria, reached), "criteria": criteria,
-                              "intermediate": intermediate, "later": []}
+    left: list[dict[str, Any]] = []
+    if child is None:  # OUT-B37: what the continuing start left out is listed by its label and reason, never as met
+        held = (((values.get("run") or {}).get("meta") or {}).get("continues") or {}).get("left_out") or []
+        left = [{"label": e["label"], "reason": e["reason"], "status": "left_out"} for e in held
+                if isinstance(e, Mapping) and "label" in e and "reason" in e]
+    record: dict[str, Any] = {"revision": o.revision, "verdict": verdict(criteria, reached, bool(left)),
+                              "criteria": criteria, "intermediate": intermediate, "later": []}
+    if left:
+        record["left_out"] = left
     if child is not None:  # SWF-B9: a child's record from inside a parent says so (`spec` carries the parent's name there)
         record["origin"] = f"{CHILD_ORIGIN}{spec.name}"
     kids = {name: c["outcome"] for name, c in ((values.get("run") or {}).get("children") or {}).items()
@@ -97,8 +112,9 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
     return record
 
 
-def verdict(criteria: Iterable[Mapping[str, Any]], reached: bool = True) -> str:
-    """OUT-B18, OUT-B19: met, met_with_open, unmet, needs_person or not_reached."""
+def verdict(criteria: Iterable[Mapping[str, Any]], reached: bool = True, left_out: bool = False) -> str:
+    """OUT-B18, OUT-B19: met, met_with_open, unmet, needs_person or not_reached. A criterion left out caps `met` at
+    `met_with_open` (OUT-B38)."""
     if not reached:
         return "not_reached"
     rows = list(criteria)
@@ -109,7 +125,7 @@ def verdict(criteria: Iterable[Mapping[str, Any]], reached: bool = True) -> str:
            for c in blockers):
         return "needs_person"
     if all(c["status"] in PASSED for c in rows):
-        return "met"
+        return "met_with_open" if left_out else "met"
     return "met_with_open"
 
 
@@ -213,7 +229,7 @@ def measures(spec: WorkflowSpec, ledger: Path, since: str | None = None) -> dict
     out = []
     for rev, runs in sorted(by_rev.items()):
         graded = [(t, o) for t, o in runs if o.get("verdict") != "not_reached"]
-        met = [(t, o) for t, o in graded if o.get("verdict") in ("met", "met_with_open")]
+        met = [(t, o) for t, o in graded if counts_as_met(o)]
         escapes = [t for t, _ in met if t in escaped]
         not_verified = [t for t, o in graded if any(c.get("status") == "not_verified" for c in o.get("criteria", []))]
         weak = sorted({c["id"] for _, o in graded for c in o.get("criteria", [])

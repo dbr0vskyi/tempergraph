@@ -69,7 +69,8 @@ def _json(p: Path) -> Any:
 
 
 def test_a_shape_change_is_renewed_by_the_verification(pkg: Path, tmp_path: Path) -> None:
-    """SCF-AC12: rung 10 renews the diagram, the stamp and the verify record after a shape change."""
+    """SCF-AC12: rung 10 renews the diagram, the stamp and the verify record after a shape change.
+    AC 2 and AC 4 of task t1: stable on every shard, and no test deleted, retried or loosened."""
     code, doc = _verify(pkg, tmp_path)
     assert code == 0, json.dumps(doc["rungs"], indent=1)
     first_stamp = _json(pkg / "stamp.json")
@@ -87,7 +88,7 @@ def test_a_shape_change_is_renewed_by_the_verification(pkg: Path, tmp_path: Path
 
 
 def test_an_unchanged_shape_leaves_the_diagram_bytes(pkg: Path, tmp_path: Path) -> None:
-    """SCF-AC12: a second passing verification on the same shape keeps both diagram files byte for byte."""
+    """SCF-AC12: a second passing verification on the same shape keeps both diagram files byte for byte. AC 4 of task t1."""
     assert _verify(pkg, tmp_path)[0] == 0
     before = _held(pkg)
     assert _verify(pkg, tmp_path)[0] == 0
@@ -113,7 +114,7 @@ def _break(pkg: Path, how: str) -> None:
 @pytest.mark.parametrize("how,rung", [("summary", "generated_tests"), ("audit", "audit"),
                                       ("blueprint", "compare")])
 def test_another_wrong_package_still_fails_and_writes_nothing(pkg: Path, tmp_path: Path, how: str, rung: str) -> None:
-    """SCF-AC13: a stale diagram plus another fault fails with that fault's finding; stamp and diagram stay."""
+    """SCF-AC13: a stale diagram plus another fault fails with that fault's finding; stamp and diagram stay. AC 4 of task t1."""
     assert _verify(pkg, tmp_path)[0] == 0
     _change_shape(pkg)
     _break(pkg, how)
@@ -134,8 +135,9 @@ def test_another_wrong_package_still_fails_and_writes_nothing(pkg: Path, tmp_pat
 
 
 def test_only_the_diagram_is_stale_and_rung_four_passes(pkg: Path, tmp_path: Path) -> None:
-    """SCF-AC13: the generated_tests rung leaves the diagram's currency to rung 10."""
+    """SCF-AC13: the generated_tests rung leaves the diagram's currency to rung 10.
+    AC 2 and AC 4 of task t1: stable on every shard, and no test deleted, retried or loosened."""
     assert _verify(pkg, tmp_path)[0] == 0
     _change_shape(pkg)
     code, doc = _verify(pkg, tmp_path)
-    assert _states(doc)["generated_tests"] == "passed"
+    assert _states(doc)["generated_tests"] == "passed", json.dumps([r for r in doc["rungs"] if r["state"] != "passed"], indent=1)

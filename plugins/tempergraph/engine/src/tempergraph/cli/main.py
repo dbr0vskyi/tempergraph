@@ -26,7 +26,7 @@ from tempergraph.cli import author as author_cli
 from tempergraph.cli import install as install_cli
 from tempergraph.cli import upgrade as upgrade_cli
 from tempergraph.cli import workflows as workflows_cli
-from tempergraph.constants import SCHEMA, ExitCode
+from tempergraph.constants import SCHEMA, WAIT_DEFAULT_TIMEOUT_S, WAIT_EXIT_MEANING, ExitCode
 from tempergraph.contracts import WorkflowSpec, thread_id
 from tempergraph.executors.registry import Registry, default_registry
 from tempergraph.store.layout import ROOT_VAR
@@ -106,6 +106,29 @@ def _parse(given: list[str]) -> argparse.Namespace:
     return a
 
 
+def _changed_task_options(p: argparse.ArgumentParser) -> None:
+    """CTN-B11: the words of a changed task, parsed only so that `resume` and `rerun` refuse them; hidden from help."""
+    p.add_argument("request", nargs="*", help=argparse.SUPPRESS)
+    p.add_argument("--input", action="append", default=[], help=argparse.SUPPRESS)
+    p.add_argument("--continues", help=argparse.SUPPRESS)
+    p.add_argument("--changed", action="append", default=[], help=argparse.SUPPRESS)
+    p.add_argument("--left-out", action="append", default=[], help=argparse.SUPPRESS)
+
+
+def _refuse_changed_task(env: Env, a: argparse.Namespace, spec: WorkflowSpec, task: str) -> None:
+    """CTN-B11, CTN-B13: first in `resume` and `rerun`, before any read of state or pinned engine; exit 2."""
+    from tempergraph.run import continuation
+
+    try:
+        continuation.refuse_changed_task(a)
+        root = _root_or_none(env)
+        message = continuation.request_file_changed(root, spec, task, env.cwd) if root is not None else None
+    except continuation.ContinueRefused as exc:
+        raise UsageError(str(exc)) from exc
+    if message:
+        raise UsageError(message)
+
+
 def _parser() -> _Parser:
     p = _TopParser(prog="tempergraph", description="Tempered rails for AI workflows")
     p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use; ignored inside one")
@@ -122,6 +145,16 @@ def _parser() -> _Parser:
                           "it is derived from the request")
     run.add_argument("--input", action="append", default=[], metavar="K=V",
                      help="a workflow input; repeatable")
+    run.add_argument("--continues", metavar="THREAD",
+                     help="start a new thread that continues this earlier thread (<workflow>/<task id> or alias) "
+                          "from the adjusted request, at the tip of its branch; needs --changed or --left-out")
+    run.add_argument("--changed", action="append", default=[], metavar="LABEL=REASON",
+                     help="with --continues: a criterion of the request that changed; repeatable")
+    run.add_argument("--left-out", action="append", default=[], metavar="LABEL=REASON",
+                     help="with --continues: a criterion left out, listed as not met; repeatable")
+    run.add_argument("--reason", dest="operator_reason", choices=OPERATOR_REASONS, metavar="REASON",
+                     help="with --continues: why the task is adjusted, one of: " + ", ".join(OPERATOR_REASONS)
+                          + "; required when an agent starts")
     _run_options(run)
 
     res = sub.add_parser("resume", help="resume a paused, stopped or unfinished thread")
@@ -138,6 +171,9 @@ def _parser() -> _Parser:
                           + "; required when an agent decides at a pause, a person may omit it")
     res.add_argument("--unpin", action="store_true",
                      help="clear the thread's engine pin when this engine can resume it")
+    res.add_argument("--use-registered", action="store_true",
+                     help="move the thread to the workflow's registered content; refused, nothing written, when that "
+                          "content breaks the thread's path")
     res.add_argument("--escalate", action="store_true",
                      help="take the offered one-step model escalation for the next attempt")
     fb = res.add_mutually_exclusive_group()
@@ -149,6 +185,7 @@ def _parser() -> _Parser:
                      help="revoke a ruling by its id; repeatable")
     res.add_argument("--accept-external", action="store_true",
                      help="allow a rewind past units that had external effects, such as a pushed branch")
+    _changed_task_options(res)
     _run_options(res, start=False)
 
     rr = sub.add_parser("rerun", help="a new thread forked from an earlier one at a unit, linked to it")
@@ -170,6 +207,7 @@ def _parser() -> _Parser:
     rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling")
     rr.add_argument("--accept-external", action="store_true",
                     help="allow a rerun past units that had external effects, such as a pushed branch")
+    _changed_task_options(rr)
     _spellings(rr)
     _caller_options(rr)
     rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
@@ -219,13 +257,20 @@ def _parser() -> _Parser:
     gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
                     help="the diagram format: mermaid (the default), md, json or svg")
     gr.add_argument("--overlay", metavar="THREAD", help="show a thread's counts on the diagram; read-only")
-    wa = sub.add_parser("wait", help="block until a thread's outcome")
+    wa = sub.add_parser(
+        "wait", help="block until a thread's outcome",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="exit codes:\n" + "\n".join(f"  {int(c)} {m}" for c, m in WAIT_EXIT_MEANING.items()))
     wa.add_argument("selectors", nargs="+", metavar="selector",
                     help="one or more threads: <workflow>/<task id>, or an alias")
     wa.add_argument("--any", action="store_true",
                     help="watch every named thread and return when the first one stops running")
-    wa.add_argument("--timeout", type=float, default=3600.0,
-                    help="seconds to wait before giving up (default 3600)")
+    wa.add_argument("--timeout", type=float, default=WAIT_DEFAULT_TIMEOUT_S,
+                    help=f"seconds to wait before giving up (default {WAIT_DEFAULT_TIMEOUT_S:g}); "
+                         "0 waits with no time limit; a negative value is refused")
+    wa.add_argument("--skip-stopped", action="store_true",
+                    help="with --any, leave out the named threads that were not running when the wait began")
+    wa.add_argument("--text", action="store_true", help="print the result as text, the reason first")
     hp = sub.add_parser("help", help="this list of verbs, grouped")
     hp.add_argument("--json", action="store_true",
                     help="print every verb, sub-verb, argument and option as one JSON document")
@@ -325,7 +370,7 @@ def _caller_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--as-agent", action="store_true", help="the same as --caller agent")
     p.add_argument("--caller-app", help="the name of the calling agent or pipeline application, recorded with the call")
     p.add_argument("--relayed", action="store_true",
-                   help="the decision is a person's, carried by an agent; checked against the person's last turn")
+                   help="the decision is a person's, carried by an agent; checked against the person's turns after what was shown")
 
 
 # The help text of each named run option (ROP-B2); the setting it spells is named after it.
@@ -529,6 +574,9 @@ def _settings(env: Env, a: argparse.Namespace, mutating: bool = True) -> Any:
         fields["escalate"] = True
     if getattr(a, "carry", False):
         fields["carry"] = True
+    if getattr(a, "continuation", None) is not None:  # CTN-B1: the adjustment is part of the request given here
+        fields["continues"] = a.continuation.adjustment
+        fields["operator_reason"] = getattr(a, "operator_reason", None)
     if getattr(a, "pause_before", None):  # FLX-B10
         fields["pause_before"] = tuple(a.pause_before)
     if hasattr(a, "unset"):
@@ -583,11 +631,41 @@ def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
         return None
 
 
-def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
+def _stop_model(env: Env, out: Any, spec: WorkflowSpec | None) -> dict[str, Any] | None:
+    """SDD-B1 to SDD-B3: the stop document of the thread an exit 3, 4 or 5 ended, as `why` makes it (after the run
+    released its lock); None when it cannot be built, and nothing else of the output changes."""
+    if spec is None or not out.thread_id or out.exit_code not in (ExitCode.PAUSED, ExitCode.STOPPED,
+                                                                   ExitCode.BUDGET_OR_INFRA):
+        return None
+    try:
+        from tempergraph.observe import stop_document
+
+        root = _root_or_none(env)
+        if root is None:
+            return None
+        return stop_document.fit(stop_document.build(root, spec, str(out.thread_id)))
+    except Exception:  # noqa: BLE001 - the exit's own result stands
+        return None
+
+
+def _report(env: Env, out: Any, as_json: bool, since: str | None = None, *,
+            spec: WorkflowSpec | None = None) -> int:
     after = next_commands(out)
-    doc = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason, "thread_id": out.thread_id,
-           "message": out.message, "payload": out.payload, "refusals": out.refusals, "warnings": out.warnings,
-           "next": after}
+    doc: dict[str, Any] = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason,
+                           "thread_id": out.thread_id, "message": out.message, "payload": out.payload,
+                           "refusals": out.refusals, "warnings": out.warnings, "next": after}
+    stop_text: str | None = None
+    model = _stop_model(env, out, spec)
+    if model is not None:
+        try:
+            from tempergraph.observe import stop_document
+
+            stop_json = json.loads(stop_document.to_json(model))
+            stop_text = stop_document.to_text(model)
+            doc["stop"] = stop_json
+        except Exception:  # noqa: BLE001
+            stop_text = None
+            doc.pop("stop", None)
     loop = _loop_exit(env, out, since)
     later: str | None = None
     if loop is not None:
@@ -620,6 +698,8 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
             env.err.write(f"  {later}\n")
     if out.payload and out.payload.get("resume"):
         env.err.write(f"  {out.payload['resume']}\n")
+    if stop_text:  # SDD-B1: after the resume command, before the `next` reads
+        env.err.write(stop_text if stop_text.endswith("\n") else stop_text + "\n")
     for i, cmd in enumerate(after):  # CLI-B27
         env.err.write(f"  {'next: ' if i == 0 else '      '}{cmd}\n")
     return int(out.exit_code)
@@ -641,6 +721,34 @@ def _scheduled(env: Env, a: argparse.Namespace) -> None:
     a.label = ticket["label"]
     a.ticket_flags = dict(ticket["flags"])
     a.profile = list(ticket["profiles"]) or None
+
+
+def _aims_warnings(spec: Any, env: Env) -> list[dict[str, Any]]:
+    """AIM-B8, AIM-B9: the warnings a workflow's declared aims give in this repository; none when they cannot be read."""
+    from tempergraph.improve import aims
+
+    try:
+        root = _root_or_none(env)
+        return aims.check_warnings(spec, root.parent if root is not None else env.cwd, root)
+    except Exception:  # noqa: BLE001 - a warning never stops the check
+        return []
+
+
+def _continuation(env: Env, a: argparse.Namespace, spec: WorkflowSpec, task_id: str) -> Any:
+    """CTN-B1 to CTN-B6: None when the start continues no thread; raises `ContinueRefused` otherwise."""
+    from tempergraph.run import continuation
+
+    if not a.continues:
+        if a.changed or a.left_out:
+            raise continuation.ContinueRefused("continues_missing", "--changed and --left-out need --continues")
+        return None
+    root = _root_or_none(env)
+    if root is None:
+        raise continuation.ContinueRefused("not_git", "not inside a git repository")
+    caller = env.caller(a)
+    return continuation.prepare(root, env.cwd, env.catalog.specs, workflow=spec.name, task_id=task_id,
+                                thread=a.continues, changed=a.changed, left_out=a.left_out, caller=caller,
+                                reason=a.operator_reason, worktree_base=a.worktree_base)
 
 
 def cmd_run(env: Env, a: argparse.Namespace) -> int:
@@ -669,16 +777,36 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
     except PackageNotLoaded as exc:
         _emit(env, {"schema_version": 1, "status": "broken", "workflow": spec.name, "reason": exc.reason})
         return int(CHECK_EXIT["broken"])
+    cont = None
+    if res.status == "ok":
+        from tempergraph.run.continuation import ContinueRefused
+
+        try:
+            cont = _continuation(env, a, spec, res.task_id)
+        except ContinueRefused as exc:  # CTN-B2, CTN-B3, CTN-B4, CTN-B6: before any write; `--check` says the same
+            if not a.check:
+                raise UsageError(str(exc)) from exc
+            _emit(env, {"schema_version": 1, "status": "error", "workflow": spec.name, "task_id": res.task_id,
+                        "thread_id": thread_id(spec.name, res.task_id),
+                        "refusals": [{"code": exc.code, "unit": None, "message": str(exc)}], "warnings": [],
+                        "command_limits": []})
+            return int(CHECK_EXIT["error"])
+        a.continuation = cont
+        if cont is not None:
+            a.worktree_base = cont.base
     if a.check or res.status != "ok":
         doc: dict[str, Any] = {"schema_version": 1, "status": res.status, "workflow": spec.name}
         if res.status == "ok":
             doc.update(task_id=res.task_id, thread_id=thread_id(spec.name, res.task_id))
+            if cont is not None:
+                doc["continues"] = {"thread": cont.adjustment["thread"], "branch": cont.branch,
+                                    "base_commit": cont.base_commit}
             try:
                 settled = settle_start(spec, _settings(env, a, mutating=False),
                                        _root_or_none(env))
             except SettingsRefused as exc:  # the same refusals `run` gives (CLI-AC2, RST-B9)
                 doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message}
-                                                     for f in exc.findings], warnings=[])
+                                                     for f in exc.findings], warnings=[], command_limits=[])
                 _emit(env, doc)
                 return int(CHECK_EXIT["error"])
             rv = settled.run
@@ -692,10 +820,12 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             notice = long_commands_notice(env.cwd)  # TRN-B27: a declaration that protects nothing is said, not silent
             doc.update(refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.refusals],
                        warnings=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.warnings]
-                       + ([{"code": "long_commands_unused", "unit": None, "message": notice}] if notice else []),
+                       + ([{"code": "long_commands_unused", "unit": None, "message": notice}] if notice else [])
+                       + _aims_warnings(spec, env),  # AIM-B8, AIM-B9
                        authoring_warnings={"counts": counts, "total": sum(counts.values()),
                                            "command": f"tempergraph validate {spec.name}"},
-                       judges=rep.judges, settings_digest=settled.resolved.digest)
+                       judges=rep.judges, settings_digest=settled.resolved.digest,
+                       command_limits=_command_limits(env, settled))  # CLRD-B10
             if rep.refusals:
                 doc["status"] = "error"
             else:  # the refusal `run` gives after validation: a child that needs git
@@ -725,6 +855,19 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                                     doc["status"] = "error"
                         except WorkspaceRefused:
                             pass
+                if cont is not None and doc["status"] != "error":  # CTN-B6: a start that would run in place
+                    try:
+                        cplan = resolve_workspace(settled.spec, env.cwd, rv["workspace"], task_id=res.task_id,
+                                                  prefix=str(rv["worktree.branch_prefix"]),
+                                                  base=str(rv.get("worktree.base") or "head"),
+                                                  root=str(rv.get("worktree.root") or "sibling"))
+                        refusal = ("continues_in_place", "a continuation needs its own worktree, and this start "
+                                                         "would run in place") if cplan.mode != "worktree" else None
+                    except WorkspaceRefused as exc:
+                        refusal = (exc.word, str(exc))
+                    if refusal:
+                        doc["refusals"] = [{"code": refusal[0], "unit": None, "message": refusal[1]}]
+                        doc["status"] = "error"
         elif res.status == "needs":
             doc["questions"] = [{"name": q.name, "question": q.question, "choices": list(q.choices or [])}
                                 for q in res.questions]
@@ -743,7 +886,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
 
     since = now_iso()
     out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings)
-    return _report(env, out, a.json, since)
+    return _report(env, out, a.json, since, spec=spec)
 
 
 def cmd_resume(env: Env, a: argparse.Namespace) -> int:
@@ -751,6 +894,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    _refuse_changed_task(env, a, spec, task)
     feedback = a.feedback
     if a.feedback_file:
         path = (env.cwd / a.feedback_file)
@@ -780,7 +924,8 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
     if len(words) > 1:
         raise UsageError("one --decision a resume; only answer:<name>=<value> repeats")
     settings = dataclasses.replace(_settings(env, a), answers=answers, apply_deadline=bool(a.apply_deadline),
-                                   unit=a.unit, operator_reason=a.operator_reason)
+                                   unit=a.unit, operator_reason=a.operator_reason,
+                                   use_registered=bool(a.use_registered))
     if getattr(a, "detach", False):  # DTR-B1, DTR-B4
         from tempergraph.cli import detach_start
         from tempergraph.run.runner import probe_resume
@@ -800,7 +945,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         root = _root_or_none(env)
         if root is not None:
             engine_file.unpin(root, spec.name, task)
-    return _report(env, out, a.json, since)
+    return _report(env, out, a.json, since, spec=spec)
 
 
 def _pinned_engine(env: Env, spec: WorkflowSpec, task: str, a: argparse.Namespace) -> int | None:
@@ -840,6 +985,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    _refuse_changed_task(env, a, spec, task)
     from tempergraph.store.layout import now_iso
 
     since = now_iso()  # SIL-B63: a summary older than this command is never named
@@ -854,7 +1000,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
         _emit(env, {"schema_version": 1, "status": "error", "reason": out.reason, "message": out.message,
                     "refusals": out.refusals or [out.message]})
         return int(out.exit_code)
-    return _report(env, out, a.json, since)
+    return _report(env, out, a.json, since, spec=spec)
 
 
 def _root(env: Env) -> Path:
@@ -881,6 +1027,16 @@ def _root_or_none(env: Env) -> Path | None:
         return state_root_path(env.cwd)
     except NotInRepository:
         return None
+
+
+def _command_limits(env: Env, settled: Any) -> list[dict[str, Any]]:
+    """CLRD-B10: the reading before a run, from the rows the seconds are read from (`runs/<workflow>` under the state
+    root); an empty list outside a repository. Read-only."""
+    from tempergraph.run import limit_reading
+
+    root = _root_or_none(env)
+    runs_root = root / "runs" / settled.spec.name if root is not None else None
+    return limit_reading.command_limits(runs_root, settled.spec, float(settled.run.get("self_check_defer_share") or 0.8))
 
 
 def _one(env: Env, selector: str) -> tuple[WorkflowSpec, str]:
@@ -1108,7 +1264,7 @@ def cmd_why(env: Env, a: argparse.Namespace) -> int:
         raise UsageError(_no_thread(env, a.selector))
     text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
     env.out.write(text if text.endswith("\n") else text + "\n")
-    return 0
+    return 0  # STD-B26: an `unreadable` model is a document too (one line, exit 0); an error past the reads is exit 1
 
 
 def cmd_graph(env: Env, a: argparse.Namespace) -> int:
@@ -1139,30 +1295,31 @@ def cmd_graph(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_wait(env: Env, a: argparse.Namespace) -> int:
-    from tempergraph.durability.status import wait
+    from tempergraph.cli import wait_output
+    from tempergraph.durability.status import _threads, wait
 
-    if a.timeout <= 0:
-        raise UsageError("--timeout must be positive")
+    if not a.timeout >= 0:  # a negative value and nan; 0 is no time limit
+        raise UsageError("--timeout must not be negative")
+    if not a.any and len(a.selectors) > 1:
+        raise UsageError("wait names one thread; several threads need --any (DUR-B16)")
+    pairs: list[tuple[WorkflowSpec, str]] = []
+    for sel in a.selectors:  # WTV-B11: every name selects one thread that exists, before any wait
+        spec, tid = _one(env, sel)
+        if tid not in _threads(_root(env), spec):
+            raise UsageError(_no_thread(env, sel))
+        if tid not in [t for _, t in pairs]:
+            pairs.append((spec, tid))
     if a.any:  # DUR-B16: the first named thread that stops running, verdicts not counted
         from tempergraph.durability.status import wait_any
 
-        pairs: list[tuple[WorkflowSpec, str]] = []
-        for sel in a.selectors:
-            spec, tid = _one(env, sel)
-            if tid not in [t for _, t in pairs]:
-                pairs.append((spec, tid))
-        first = wait_any(_root(env), pairs, a.timeout)
-        _emit(env, {"schema_version": 1, "state": first.state, "exit_code": int(first.exit_code),
-                    "reason": first.reason, "thread_id": first.row.get("thread_id"), "row": first.row,
-                    "threads": first.threads})
-        return int(first.exit_code)
-    if len(a.selectors) > 1:
-        raise UsageError("wait names one thread; several threads need --any (DUR-B16)")
-    spec, tid = _one(env, a.selectors[0])
-    w = wait(_root(env), spec, tid, a.timeout)
-    _emit(env, {"schema_version": 1, "state": w.state, "exit_code": int(w.exit_code), "reason": w.reason,
-                "row": w.row})
-    return int(w.exit_code)
+        outcome: Any = wait_any(_root(env), pairs, a.timeout, skip_stopped=a.skip_stopped)
+    else:
+        outcome = wait(_root(env), pairs[0][0], pairs[0][1], a.timeout)
+    if a.text:
+        env.out.write(wait_output.text(_root(env), pairs, outcome, a.timeout))
+    else:
+        _emit(env, wait_output.document(_root(env), pairs, outcome, any_=a.any))
+    return int(outcome.exit_code)
 
 
 def cmd_help(env: Env, a: argparse.Namespace) -> int:
@@ -1294,10 +1451,11 @@ def run_dir_of(root: Path, workflow: str, task_id: str) -> Path:
 
 
 def _stop_caller(env: Env, a: argparse.Namespace) -> dict[str, Any]:
-    from tempergraph.provenance import decide
+    from tempergraph.provenance import decide, window_start
     from tempergraph.store.layout import home_path
 
-    return decide(env.caller(a), relayed=bool(getattr(a, "relayed", False)), words=("stop",), home=home_path())
+    return decide(env.caller(a), relayed=bool(getattr(a, "relayed", False)), words=("stop",),
+                  since=window_start(), home=home_path())  # PRV-B27
 
 
 def cmd_worktree(env: Env, a: argparse.Namespace) -> int:
@@ -1346,6 +1504,7 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
     spec = _spec(env, a.workflow)
     settings = _settings(env, a, mutating=False)
     findings: list[Any] = []
+    command_limits: list[dict[str, Any]] = []  # CLRD-B10: none when the settings were refused
     try:
         if a.thread:
             from tempergraph.durability.checkpoint import thread_values
@@ -1364,6 +1523,7 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
             settled = settle_start(spec, settings, root)
         rows = rst.rows_json(settled.resolved)
         digest = settled.resolved.digest
+        command_limits = _command_limits(env, settled)
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
     cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
@@ -1371,6 +1531,7 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
+                "command_limits": command_limits,
                 **({"loop_issue_cap": "none"} if no_cap else {}),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0

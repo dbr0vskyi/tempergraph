@@ -24,9 +24,13 @@ def test_pause_prints_next_commands(repo: Path) -> None:
     code, doc, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "P-1", "--json")
     assert code == ExitCode.PAUSED, err
     lines = err.splitlines()
+    # SDD-AC1: the stop document stands between the resume command and the `next` reads, so `next:` no longer follows
+    # the resume command at once
     resume_at = next(i for i, x in enumerate(lines) if "tempergraph resume demo P-1" in x)
-    assert lines[resume_at + 1].strip() == "next: tempergraph status demo/P-1 --detail --unit draft"
-    assert lines[resume_at + 2].strip() == "tempergraph attention"
+    next_at = next(i for i, x in enumerate(lines) if x.strip().startswith("next: "))
+    assert next_at > resume_at + 1
+    assert lines[next_at].strip() == "next: tempergraph status demo/P-1 --detail --unit draft"
+    assert lines[next_at + 1].strip() == "tempergraph attention"
     assert doc["next"] == ["tempergraph status demo/P-1 --detail --unit draft", "tempergraph attention"]
     for cmd in doc["next"]:  # each one is a read the CLI accepts
         code, _, err = cli(repo, None, *cmd.split()[1:])
@@ -97,7 +101,7 @@ def test_wait_any_returns_the_first_thread_that_is_not_running(repo: Path) -> No
 
 
 def test_wait_any_ignores_verdicts_and_times_out(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # DUR-AC14 (DUR-B16): a running thread whose verdict changes does not end the wait; the timeout does, with exit 5
+    # DUR-AC14 (DUR-B16): a running thread whose verdict changes does not end the wait; the timeout does, with exit 124
     from tempergraph.durability import status as st
 
     spec = two_step()
@@ -107,5 +111,5 @@ def test_wait_any_ignores_verdicts_and_times_out(repo: Path, monkeypatch: pytest
     sigs = iter(range(100))
     monkeypatch.setattr(st, "_signature", lambda paths: (next(sigs),))
     out = wait_any(repo / ".tempergraph", [(spec, "demo/R-1")], 2.5, clock=lambda: next(ticks), sleep=lambda s: None)
-    assert out.exit_code == ExitCode.BUDGET_OR_INFRA and out.reason == "timeout" and out.state == "running"
+    assert out.exit_code == ExitCode.WAIT_TIMEOUT and out.reason == "timeout" and out.state == "running"
     assert out.threads == [{"thread_id": "demo/R-1", "state": "running"}]

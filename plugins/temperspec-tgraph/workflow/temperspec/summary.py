@@ -160,6 +160,18 @@ def _existing_gaps(ctx: Any) -> list[str]:
     return sorted(ids)
 
 
+def _verification_line(ctx: Any) -> str:
+    """PRD-B11: the starts and seconds of the run's verification commands, from the last outcome result's facts; none
+    when it holds no such facts."""
+    facts = (getattr(ctx, "facts", None) or {}).get("outcome")
+    if not isinstance(facts, dict):
+        return ""
+    starts, seconds = facts.get("verification-starts"), facts.get("verification-seconds")
+    if starts in (None, "") or seconds in (None, ""):
+        return ""
+    return f"Verification commands: {starts} starts, {seconds} seconds."
+
+
 def build(ctx: Any) -> str:
     """The description, as Markdown."""
     note_text, note_path = _text(ctx, "triage_note")
@@ -199,6 +211,8 @@ def build(ctx: Any) -> str:
     out += ["", "### The change", "", f"- {len(code)} code and test files, {len(specs)} specs, "
             f"{len(records)} decision records."]
     out += [ln for ln in _section(report, "Verification")[:6]]
+    if line := _verification_line(ctx):
+        out.append(line)
     if gaps := _existing_gaps(ctx):
         out.append("Existing gaps: " + ", ".join(gaps) + ".")
     notes = [p for p in (note_path, handoff_path, checks.artifact_path(ctx, "phases")

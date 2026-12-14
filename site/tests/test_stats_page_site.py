@@ -64,9 +64,8 @@ def css_block() -> str:
 def test_the_whole_site_builds_with_the_page_and_no_problem(built: tuple[Path, list[str]]) -> None:
     # RSP-AC23, AC 5
     out, problems = built
-    # An engine release with change notes and no date in `site/blog/releases.json` is the blog's own check and the
-    # release owner's to fix; every other check of SBD-B1 to SBD-B6 must pass for the new page.
-    assert [p for p in problems if not p.startswith("blog: engine ")] == []
+    # SBD-AC11
+    assert problems == []
     page = out / "stats" / "index.html"
     assert page.is_file()
     assert "{{" not in page.read_text(encoding="utf-8")

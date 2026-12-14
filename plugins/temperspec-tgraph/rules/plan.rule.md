@@ -40,10 +40,10 @@ specs: [docs/specs/session-expiry.spec.md]
 Goal: a request on an idle session is refused.
 Weight: light
 
-| Row | Kind | Req | File | Proves | Change | Completed |
-|---|---|---|---|---|---|---|
-| 1.1 | test | R1 | `tests/test_session.py` | SES-AC1 | A request after 31 idle minutes is refused | |
-| 1.2 | code | R1 | `src/auth/session.py` | | End a session idle for 30 minutes | |
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1 | `tests/test_session.py` | SES-AC1 | A request after 31 idle minutes is refused | | |
+| 1.2 | code | R1 | `src/auth/session.py` | | End a session idle for 30 minutes | | |
 
 ## 3. Verification
 
@@ -76,7 +76,7 @@ A plan is a working document for one task, not a spec: it carries its status and
 ## Phases and task rows
 
 - A phase is one unit of work with one goal. Its heading is `### Phase <n>: <name>`, followed by a `Goal:` line and a `Weight:` line.
-- A task row is one logical change in one exact file. Columns: `Row` (an id unique in the plan, such as `1.2`), `Kind` (`test`, `code`, `docs`, `chore` or `remove`), `Req` (the requirement ids it serves, such as `R1` or `R1, R3`), `File`, `Proves`, `Change`, `Completed` (empty until the code step marks it, or the mark kept from an earlier visit of the code step).
+- A task row is one logical change in one exact file. Columns: `Row` (an id unique in the plan, such as `1.2`), `Kind` (`test`, `code`, `docs`, `chore` or `remove`), `Req` (the requirement ids it serves, such as `R1` or `R1, R3`), `File`, `Proves`, `Change`, `Completed` (empty until the code step marks it, or the mark kept from an earlier visit of the code step), and the optional `Guard` column after `Completed`: its text names the behaviour a test row guards that the change must not alter, and a test row with no `Guard` text is asked to fail at the run's base commit.
 - Every row names at least one requirement of the plan, and names none that the plan does not have.
 - A file that goes away is a row of kind `remove`: it asks for no Proves cell and no test row before it. A moved file is a `remove` row for its old path and a row of another kind for its new path.
 - No row names a file whose path starts with `.claude/`; the hand-off names the change a person makes there.
@@ -111,10 +111,13 @@ A phase is heavy when it is much heavier than the others. Mark it `Weight: heavy
 - Never `git push` and never `gh`: only the last stage publishes.
 - **The proof table** follows the commands. It has one row for each numbered acceptance criterion of the triage note: `Criterion` (`AC <n>`), `Test` (the file of a `test` row of the plan) and `Command` (one of the commands listed above, the one that runs that test). It fixes what "done" means before any code exists: the gate runs the command, and checks that a test in the file carries the criterion and is not skipped. A `simple` plan carries the table; for a `complex` plan the expand step writes it.
 - A test carries its criterion in its name or in a comment on it: the spec's id (`SES-AC1`), or `AC <n>` of the task when no spec criterion fits. A test that carries a criterion is never skipped.
+- The code gate runs each proving test file at the run's base commit with the change's test-side files laid over it, and fails a file that passes there. A test row whose `Guard` cell holds text is exempt and listed as a guard; a test row with no `Guard` text is asked to fail at the run's base commit.
 
 ## Docs to update
 
 Every document the change will make false, with the reason, or `None`. Each document listed here is the file of a `docs` row.
+
+Write each listed document as a list item that begins with the document's path, in a code span or as a bare `.md` file name, and give the reason after it: `` - `docs/guide.md`: the install steps change ``. Only a list item that begins with a document's path lists it: a sentence, a paragraph, a table row or an item that begins with other words lists no document, and the one way to say that no document is updated is a list item that begins with `None`, as in the example above. A `None` item may be followed by a sentence that names other files; those files are not listed.
 
 ## Status and marks
 

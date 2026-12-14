@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import uuid
@@ -327,7 +328,7 @@ def build_prompt(cluster: Mapping[str, Any], findings: Sequence[Mapping[str, Any
     lines = "\n".join(json.dumps(dict(f), sort_keys=True, default=str) for f in findings)
     return (
         "You find the cause of one cluster of findings the engine recorded across runs of a workflow. Your folder is "
-        "the workflow package; you may read, search and list files, and nothing else. Do not change any file.\n\n"
+        "a copy of the workflow package; you may read, search and list files, and nothing else. Do not change any file.\n\n"
         f"## Cluster\n{facts}\n## Member findings\n{lines}\n\n## Member runs\n" + "\n".join(member_runs) + "\n"
         + observations + judgements
         + "\n## Evidence you may cite\n" + "\n".join(citable)
@@ -388,6 +389,34 @@ def _guarded(package_dir: Path, session_dir: Path, run: Callable[[], Any]) -> tu
     return res, err, changed
 
 
+def _copy_without_evals(package: Path, dest: Path) -> None:
+    """PCI-B5: a copy of the package for a session: no `.git`, no `__pycache__`, no top-level `evals/` in any letter case (a case-folding folder holds it as `Evals/`), no link whose
+    target lies under `evals/` or outside the package; every other file is copied as a regular file."""
+    base = package.resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    for cur, dirs, files in os.walk(package):
+        here = Path(cur)
+        top = here == package
+        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__") and not (top and d.lower() == "evals")]
+        for d in dirs:
+            (dest / (here / d).relative_to(package)).mkdir(parents=True, exist_ok=True)
+        for name in files:
+            src = here / name
+            if src.is_symlink():
+                try:
+                    target = src.resolve(strict=True).relative_to(base)
+                except (OSError, ValueError):
+                    continue
+                if target.parts and target.parts[0].lower() == "evals":
+                    continue
+            if src.is_file():
+                shutil.copyfile(src, dest / src.relative_to(package))
+
+
+def _snapshot(folder: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
 @dataclass
 class Asked:
     """What `ask` saw: the readable reply (or none), the failure, the spend, and whether the package changed."""
@@ -414,8 +443,15 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
             return Asked(None, {"error_class": "cap_reached"}, spend, False)
         sdir = session_root / f"{analysis_id}.{n}"
         sdir.mkdir(parents=True, exist_ok=True)
+        copy = sdir / "package"
+        try:
+            _copy_without_evals(package_dir, copy)
+            copied = _snapshot(copy)
+        except OSError:
+            shutil.rmtree(copy, ignore_errors=True)
+            return Asked(None, {"error_class": "error"}, spend, False)
         req = SessionRequest(
-            kind="step", prompt=prompt if n == 1 else f"{prompt}\n\n{REASK_SUFFIX}", workdir=package_dir,
+            kind="step", prompt=prompt if n == 1 else f"{prompt}\n\n{REASK_SUFFIX}", workdir=copy,
             alias=ALIAS, session_key=f"analyse.{analysis_id}.{n}.step", tools=READ_TOOLS, timeout_s=TIMEOUT_S,
             session_dir=sdir, enforce_tools=True, read_roots=read_roots,
             options=SessionOptions(effort=EFFORT, cost_cap_usd=left if takes_cap else None))  # type: ignore[arg-type]
@@ -423,6 +459,12 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
             return executor.run_step(r, EventSink())
 
         res, err, changed = _guarded(package_dir, sdir, session)
+        try:
+            changed = changed or _snapshot(copy) != copied
+        except OSError:
+            changed = True
+        finally:
+            shutil.rmtree(copy, ignore_errors=True)
         spend["sessions"] += 1
         if res is not None:
             if res.usage.reported_cost_usd is not None:

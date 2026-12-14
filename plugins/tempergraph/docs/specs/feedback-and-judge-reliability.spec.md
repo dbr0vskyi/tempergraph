@@ -116,6 +116,21 @@ WHEN the loop reads the text of a person's ([OUT-B25](pull-request-read.spec.md)
 - GIVEN that run is an escape and its thread is carried WHEN the loop files its finding and the thread is pushed THEN the canary is in no issue body, issue comment, ledger row, finding or label row and in no file of the state commit
 - GIVEN a review with no comment text WHEN it is read THEN its entry holds its counts and the local evidence holds no text for it
 
+### FBK-B16 A label records how it was decided
+
+WHEN `label`, `evals label` or `evals confirm` writes a label, a row of the ledger (FBK-B8) or a label of a calibration case ([JCL-B9](judge-calibration.spec.md)), THE engine SHALL record in it `decided_by`, `relay` and `person_turn_at` as the call recorded them ([PRV-B4](caller-provenance.spec.md)), `person_turn_at` being null when no person turn backed the call.
+
+- GIVEN a person turn at 10:05 that names `evals label` and an agent's `evals label --relayed` at 10:06 WHEN the label is written THEN it holds `decided_by` `person`, `relay` `turn_named` and `person_turn_at` 10:05
+- GIVEN a person who runs `label` with `--value agree` at a terminal WHEN the row is written THEN its caller block holds `decided_by` `person`, `relay` `direct` and `person_turn_at` null
+- GIVEN an agent's `evals confirm --relayed` backed by a person turn at 10:05 WHEN each label is written THEN each holds `relay` `turn_named` and `person_turn_at` 10:05
+
+### FBK-B17 A label without its decided fields is read like any other
+
+WHEN a label lacks `decided_by`, `relay` or `person_turn_at` THE engine SHALL load, score and count it as it does a label that holds all three.
+
+- GIVEN a case whose reviewed labels hold none of the three WHEN `evals score` or `evals bar` reads the gate THEN both read the labels and the figures count them
+- GIVEN a ledger label row with `source` `person` that holds `decided_by` and `relay` and no `person_turn_at` WHEN reliability is computed THEN the row counts toward `n` as it does with the field
+
 ## Acceptance criteria
 
 - FBK-AC1 (FBK-B9, FBK-B1): Every derived label kind is produced from a fixture run log with no model call
@@ -125,6 +140,8 @@ WHEN the loop reads the text of a person's ([OUT-B25](pull-request-read.spec.md)
 - FBK-AC5 (FBK-B4): A binding change resets the grade to `unmeasured` in a fixture
 - FBK-AC6 (FBK-B5, FBK-B6, FBK-B10, FBK-B13, FBK-B14, FBK-B7): Fixtures cover the per-gate quality lens, harvest from labels, orphan and repeated labels, the queue order and the binding-shift watch
 - FBK-AC7 (FBK-B15): Against a fake code host, a canary planted in the text of a review and of a review comment of a fixture run's pull request is in the run's local evidence and in no `later[]` entry, finding, label row, ledger row, issue body or issue comment after the loop has read the pull request and filed the run's escape, and in no file of the state commit made when the run's thread is carried and pushed
+- FBK-AC8 (FBK-B16): `label`, `evals label` as an agent's `--relayed` call over a fixture host-session journal, and `evals confirm` each write labels that hold `decided_by`, `relay` and `person_turn_at`, the time being the one of the person turn that named the decision for `turn_named` and null for a person at a terminal
+- FBK-AC9 (FBK-B17): A fixture case whose labels hold none of the three fields and a fixture ledger row that holds `decided_by` and `relay` only are loaded, scored and counted in the figures of `evals score`, `evals bar` and the reliability report like labels that hold all three
 
 ## Open questions
 

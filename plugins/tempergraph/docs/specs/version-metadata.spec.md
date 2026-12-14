@@ -12,6 +12,7 @@ The engine and its workflows are released apart, so they drift. This spec owns t
 - `lifecycle-and-evals.spec.md`: same version, different code (LIF-B1); executor compatibility (LIF-B10); diagram model (LIF-B11)
 - `local-observability-store.spec.md`: local observability store
 - `prompt-audit.spec.md`: prompt audit
+- `release-content.spec.md`: the notes of a released version stay as released (RLC-B14)
 - `state-and-run-migration.spec.md`: state and run migration across releases
 - `tool-host.spec.md`: tool host
 - `tool-surface-audit.spec.md`: tool surface audit
@@ -27,6 +28,7 @@ The engine and its workflows are released apart, so they drift. This spec owns t
 
 - Which part of a workflow package's version a change raises: `workflow-upgrade.spec.md`
 - The Git tag that marks each released plugin version, and the CI job that creates it: `version-tags.spec.md`
+- The line and the topic of each note, the summary, highlights, upgrade steps, title and intro of a version, the check that holds them and the skill that writes them: `release-content.spec.md`
 
 ## Behaviours
 
@@ -60,7 +62,7 @@ WHEN the check decides whether a plugin's shipped content differs THE check SHAL
 
 ### VER-B20 Change notes of a higher version
 
-WHEN a plugin's manifest version is higher at the head than at the base, or the plugin has no manifest at the base, THE check SHALL fail the plugin unless the change notes of its head version exist at the head, naming the file it looked for.
+WHEN a plugin's manifest version is higher at the head than at the base, or the plugin has no manifest at the base, THE check SHALL fail the plugin unless the change notes of its head version exist at the head, naming the file it looked for. The notes of a version that is not higher stay as released ([RLC-B14](release-content.spec.md)).
 
 - GIVEN a plugin whose version rose and whose change notes for the new version do not exist WHEN checked THEN the check exits non-zero and names the file it looked for
 - GIVEN the same rise with change notes that hold an entry WHEN checked THEN the plugin passes
@@ -79,7 +81,7 @@ WHEN the change notes that VER-B20 asks for exist but have no content, are not v
 
 - GIVEN the engine plugin raised to a version whose changelog file has an empty `entries` list WHEN the repository check runs THEN it exits non-zero and names the file, though the release check of VER-B28 passes that file
 - GIVEN any other plugin raised with change notes that have no content or are not valid JSON WHEN the repository check runs THEN it exits non-zero and names the file
-- GIVEN change notes whose `entries` list holds one object WHEN the repository check runs THEN the plugin passes
+- GIVEN change notes whose `entries` list holds one object WHEN the repository check runs THEN the plugin is not failed for lacking an entry
 
 ### VER-B22 Versions are semantic and never fall
 
@@ -206,7 +208,7 @@ WHEN a workflow declares its version THE spec SHALL take, appended last to `Work
 WHEN a workflow loads THE engine SHALL compute `content_digest` over the spec's canonical JSON, `outcome.json`, every template, brief, lessons file, skill and agent file, every file the package declares in `step_files` ([PKG-B13](workflow-package.spec.md)), every Python source under `workflow/` and the `dependencies` of its `pyproject.toml`, never `docs/`, `diagram/`, `evals/`, `authoring.json`, `README.md` or `verified_engine` ([PKG](workflow-package.spec.md)); `shape_digest` over the diagram model ([LIF-B11](lifecycle-and-evals.spec.md)); and `workflow_version` as `<version>+<first 12 hex of content_digest>`, the id reports, proposals (`base_version`), lessons (`added_in`) and runs record.
 
 - GIVEN a stamp written WHEN the workflow loads again THEN its `workflow_version` is unchanged
-- GIVEN a run of a package at `0.1.0` WHEN it starts and ends a segment THEN the `run_started` record, the ledger's `run_segment` and `intervention` rows hold `workflow_version` as `0.1.0+<12 hex>`, and a reader that groups by version also matches a row that holds the plain `0.1.0`
+- GIVEN a run of a package at `0.1.0` THEN its start record, `run_segment` and `intervention` rows hold `0.1.0+<12 hex>`, and a reader that groups by version also matches a plain `0.1.0`
 
 ### VER-B1 Content, not the string
 
@@ -265,11 +267,11 @@ WHEN `release.json` is missing or unreadable in an installed engine THE engine S
 - VER-AC12 (VER-B25, VER-B26): The repository's CI workflow runs the check in a job of its own on a pull request into the main branch against its merge base, and on a push to the main branch against the commit the branch pointed to before the push
 - VER-AC13 (VER-B27): A revision the repository does not hold fails the check, naming it
 - VER-AC14 (VER-B28): An engine version with no changelog file fails the release check
-- VER-AC15 (VER-B29): A raised version whose change notes have no content, are not valid JSON or hold no entry fails the repository check naming the file, and the same notes with one entry pass
+- VER-AC15 (VER-B29): A raised version whose change notes have no content, are not valid JSON or hold no entry fails the repository check naming the file, and notes with one entry are not failed for lacking one
 - VER-AC16 (VER-B30): The engine's suite holds a test that fails naming each of the constants, `pyproject.toml` and `release.json` whose version differs from the manifest's, with both versions, and passes when all four agree
 - VER-AC17 (VER-B31): No entry of the repository's `.claude-plugin/marketplace.json` states a version, and the engine's suite fails naming the plugin for an entry that does
 - VER-AC18 (VER-B32): Each engine changelog file's version rises over the previous file's by at least the part its entries call for
-- VER-AC19 (VER-B15): A run records `workflow_version` with its content digest in its start record and ledger rows, and a reader that groups by version matches a plain version written before
+- VER-AC19 (VER-B15): A run records its version with the content digest, and a reader that groups by version matches a plain one
 
 ## Open questions
 

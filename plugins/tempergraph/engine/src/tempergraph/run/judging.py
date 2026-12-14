@@ -10,11 +10,15 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import CheckResult, Criterion, CriterionFinding, GateSpec, Judgement, Verdict
-from tempergraph.security.scrub import head_tail
+from tempergraph.security.scrub import clip, head_tail
 
+REMARK_COUNT = 10  # RMK-B1
+REMARK_LIMIT = 300
+STATEMENT_LIMIT = 300  # CNM-B2
 REQUEST_LIMIT = 32_000
 ACCOUNT_LIMIT = 8_000
 REASK_TAIL = 8_000
@@ -29,7 +33,7 @@ ENGINE_BRIEF = (
     "could not confirm for one criterion does not lower another.")
 CHECK_EVIDENCE = ("Check evidence (the engine ran the workflow's deterministic check after the step; it is not "
                   "the step's claim. Take what it lists as given, and do not count it as out of reach):")
-MECHANICAL_SENTENCE = "The deterministic check verified this criterion; take its evidence as given."
+NOT_DECIDED_SENTENCE = "The check could not decide this criterion; judge it yourself and give the reason for your grade."
 OUT_OF_REACH = ("You cannot read {key} with your tools. Report UNVERIFIABLE for criteria that depend on it; "
                 "do not accept the step's word for it.")
 ANSWER_FORMAT = """## How to answer
@@ -37,19 +41,26 @@ End your answer with one fenced JSON block:
 ```json
 {"criteria": [{"n": 1, "id": "<id or null>", "status": "MET|PARTIAL|UNMET|N/A|UNVERIFIABLE",
   "evidence": "<what you saw, with file and line>", "place": "<where>", "fix": "<one line>",
-  "defect_in": null, "no_change": false, "unread": false}],
- "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>"}
+  "defect_in": null, "owner_unknown": false, "no_change": false, "unread": false, "cannot_be_met": ""}],
+ "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>", "remarks": []}
 ```
+`remarks` takes one line for each observation that no criterion asks about.
+A remark is not a grade and decides nothing: it changes no verdict, spends no retry and pauses no run.
 Confidence: 1.0 you checked every criterion directly; 0.75 most, with small gaps; 0.5 several criteria rest on
 indirect evidence; 0.25 you could check little.
 Grade UNVERIFIABLE a criterion whose grade rests on something your tools cannot reach.
 Set `gap` true when anything you needed was out of reach, and say in `summary` what was out of reach.
 `gap` decides no verdict: the grades alone do, and `gap` is kept for the person who reads the run.
-Use `defect_in` with an earlier artifact key when the defect is in that earlier output. Use `no_change` when the
+Give the `place` of the defect for each criterion you grade PARTIAL or UNMET. Use `defect_in` with an earlier
+artifact key when the defect is in that earlier output; set `owner_unknown` true when you cannot tell whether the
+defect is in this step's output or in an earlier one. Use `no_change` when the
 step's own output cannot fix it (a missing source, a person's decision, an outside system).
 Set `unread` true on a PARTIAL or UNVERIFIABLE grade, and `gap_unread` true beside `gap`, when the grade or the gap
 rests on a place your own tools can open and you did not open it. Give the path and lines to open in that
 finding's `fix` (in `summary` for a gap no finding carries). Never mark a place that is out of reach for your tools.
+Put in a criterion's `cannot_be_met` the fact that prevents the criterion from being met as written, when no output
+of the step could meet it as it is stated; leave it empty otherwise. The row is graded as it would be without it.
+The statement pauses the run and changes no criterion.
 This line is an example and not valid JSON: {criteria: [n: 1, status: MET]}"""
 
 
@@ -108,6 +119,17 @@ def brief_digest(stance: str, brief: str) -> str:
     return hashlib.sha256(json.dumps([stance.strip(), brief.strip()]).encode()).hexdigest()[:16]
 
 
+def text_digest(text: str) -> tuple[str, int]:
+    """JDG-B29: the first 16 hexadecimal digits of the SHA-256 of `text` after the scrubber, each run of blanks one
+    space and the ends trimmed, with the number of characters hashed."""
+    import hashlib
+
+    from tempergraph.security.scrub import scrub
+
+    one = re.sub(r"\s+", " ", scrub(text or "")).strip()
+    return hashlib.sha256(one.encode()).hexdigest()[:16], len(one)
+
+
 def judged(g: Any) -> Any:
     """The gate as its judge sees it (OUT-B10, OUT-B12): without the criteria a person signs or nobody verifies, which
     go to the approval payload or the outcome record. A gate with nothing else keeps its criteria."""
@@ -115,6 +137,13 @@ def judged(g: Any) -> Any:
 
     graded = tuple(c for c in g.criteria if c.verified_by not in ("person", "none"))
     return dataclasses.replace(g, criteria=graded) if graded and len(graded) != len(g.criteria) else g
+
+
+def judge_grades_not_decided(gate: Any, res: CheckResult) -> bool:
+    """NDC-B2: true when at least one `maybe` finding exists and each names a criterion the gate's judge grades."""
+    ids = {c.id for c in judged(gate).criteria if c.id}
+    maybes = [f for f in res.findings if f.status == "maybe"]
+    return bool(maybes) and all(f.criterion in ids for f in maybes)
 
 
 def criteria_digest(criteria: Sequence[Criterion]) -> str:
@@ -136,9 +165,10 @@ def _criterion_line(i: int, c: Criterion, check: CheckResult | None) -> str:
             if scale.get(word):
                 line += f"\n   {label}: {scale[word]}"
     found = [f for f in (check.findings if check else []) if c.id and f.criterion == c.id]
-    if c.mechanical and found:
-        f = found[0]
-        line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {MECHANICAL_SENTENCE}"
+    undecided = [f for f in found if f.status == "maybe"]
+    if undecided:  # NDC-B4: the check could not decide it, so its evidence is not taken as given
+        f = undecided[0]
+        line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {NOT_DECIDED_SENTENCE}"
     elif found and found[0].status == "n_a":
         line += f"\n   The check found this not applicable: {found[0].message}"
     return line
@@ -228,9 +258,14 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
             n=n, status=status, id=rid or None, evidence=str(row.get("evidence") or ""),  # type: ignore[arg-type]
             place=str(row.get("place") or ""), fix=str(row.get("fix") or ""),
             defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
-            unread=bool(row.get("unread"))))
+            unread=bool(row.get("unread")), owner_unknown=row.get("owner_unknown") is True,
+            cannot_be_met=said if isinstance(said := row.get("cannot_be_met"), str) and said.strip() else ""))
     conf = data.get("confidence")
-    return Judgement(criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),
+    raw = data.get("remarks")
+    remarks = tuple(line for line in (clip(r, REMARK_LIMIT) for r in raw if isinstance(r, str) and r.strip())
+                    if line)[:REMARK_COUNT] if isinstance(raw, list) else ()
+    return Judgement(remarks=remarks, criteria=tuple(findings), gap=bool(data.get("gap")),
+                     gap_unread=bool(data.get("gap_unread")),
                      confidence=float(conf) if isinstance(conf, int | float) else 0.0,
                      summary=str(data.get("summary") or "")[:300],
                      coverage=dict(data["coverage"]) if isinstance(data.get("coverage"), dict) else {})
@@ -247,11 +282,15 @@ class Outcome:
     back_to: str | None = None
     reason: str = ""
     statuses: list[dict[str, Any]] = field(default_factory=list)
+    remarks: list[str] = field(default_factory=list)  # RMK-B2: kept apart from `notes`, decides nothing
+    cannot_be_met: dict[str, str] = field(default_factory=dict)  # CNM-B2: criterion id or number -> one scrubbed line
 
     def to_json(self) -> dict[str, Any]:
         return {"verdict": str(self.verdict), "blockers": self.blockers, "notes": self.notes, "gap": self.gap,
+                "remarks": self.remarks,
                 "confidence": self.confidence, "confidence_source": self.confidence_source,
-                "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses}
+                "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses,
+                **({"cannot_be_met": self.cannot_be_met} if self.cannot_be_met else {})}
 
 
 def _graded(judgement: Judgement, gate: GateSpec,
@@ -276,23 +315,58 @@ def _graded(judgement: Judgement, gate: GateSpec,
 class Marking:
     """JDG-B15: the failing blockers of a judgement (numbers of the gate's criteria) that count as the judge's own
     reading (`marked`) and those that do not (`unmarked`), and whether its `gap` is marked."""
-    marked: list[int] = field(default_factory=list)
+    marked: list[int] = field(default_factory=list)  # by the judge or by the count (JUO-B4)
     unmarked: list[int] = field(default_factory=list)
     gap_marked: bool = False
+    by_count: list[int] = field(default_factory=list)  # JUO-B4: the marked blockers only the count marked
+    counted: dict[int, tuple[int, int]] = field(default_factory=dict)  # JUO-B8: n -> (files cited, files opened)
 
 
-def marked_reading(judgement: Judgement, gate: GateSpec, check: CheckResult | None) -> Marking:
+def marked_reading(judgement: Judgement, gate: GateSpec, check: CheckResult | None, *,
+                   opened: frozenset[str] | None = None, changed: Sequence[str] = (),
+                   workspace: Path | None = None) -> Marking:
+    """``opened`` is the files the grading session opened, None when it has no count (JUO-B3); ``changed`` the
+    changed paths recorded for the attempt's judge; ``workspace`` tells the citation which files exist."""
+    from tempergraph.run.unopened import cited_files
+
     out = Marking(gap_marked=bool(judgement.gap and judgement.gap_unread))
+    counting = opened is not None and workspace is not None
+    clear = bool(counting and opened and any(p in opened for p in changed))
+    skip = tuple(getattr(gate, "judge_may_skip", ()) or ())
     for i, c, f, status in _graded(judgement, gate, check):
         if status in ("MET", "N/A") or c.severity != "blocker":
             continue
-        (out.marked if f is not None and f.unread and status in ("PARTIAL", "UNVERIFIABLE") else out.unmarked).append(i)
+        cited: list[str] = []
+        if counting and f is not None:
+            assert opened is not None and workspace is not None
+            cited = cited_files(f.place, f.fix, workspace, skip)
+            out.counted[i] = (len(cited), sum(1 for x in cited if x in opened))
+        if f is not None and f.unread and status in ("PARTIAL", "UNVERIFIABLE"):
+            out.marked.append(i)
+        elif (counting and f is not None and not f.owner_unknown and cited and not clear
+              and out.counted[i][1] == 0):
+            out.marked.append(i)
+            out.by_count.append(i)
+        else:
+            out.unmarked.append(i)
     return out
 
 
-def reread_needed(judgement: Judgement, gate: GateSpec, check: CheckResult | None) -> bool:
+def reread_trigger(m: Marking, judgement: Judgement) -> str:
+    """JUO-B9: what started the re-read: `mark` when the count marked no blocker, `count` when the judge marked no
+    blocker and not its `gap`, `both` otherwise."""
+    if not m.by_count:
+        return "mark"
+    if len(m.by_count) == len(m.marked) and not m.gap_marked:
+        return "count"
+    return "both"
+
+
+def reread_needed(judgement: Judgement, gate: GateSpec, check: CheckResult | None, *,
+                  opened: frozenset[str] | None = None, changed: Sequence[str] = (),
+                  workspace: Path | None = None) -> bool:
     """JDG-B17: a failing blocker or a `gap`, no failing blocker unmarked, and the `gap`, if set, marked."""
-    m = marked_reading(judgement, gate, check)
+    m = marked_reading(judgement, gate, check, opened=opened, changed=changed, workspace=workspace)
     if m.unmarked or (judgement.gap and not m.gap_marked):
         return False
     return bool(m.marked) or judgement.gap
@@ -320,17 +394,24 @@ def reread_prompt(first_prompt: str, judgement: Judgement, marked: Sequence[int]
 
 
 def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | None,
-           back_units: Mapping[str, str] | None = None) -> Outcome:
+           back_units: Mapping[str, str] | None = None, *, opened: frozenset[str] | None = None,
+           changed: Sequence[str] = (), workspace: Path | None = None,
+           decided: Sequence[Mapping[str, str]] = ()) -> Outcome:
     """JDG-B13, JDG-B26. ``back_units``: artifact key -> producing unit, for the allowed back targets on this path.
-    The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing."""
+    The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing. ``decided``: the
+    criteria the check decided (CSL-B5), kept in `statuses` with no number and adding no blocker or note."""
     if judgement is None:
         return Outcome(verdict=Verdict.ESCALATE, gap=True, confidence=0.0, confidence_source="engine_placeholder",
                        reason="unparsed")
     failing: list[tuple[Criterion, CriterionFinding, str]] = []
     escalate = False
-    out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence)
+    out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence,
+                  remarks=list(judgement.remarks))
+    out.statuses.extend({"id": d["id"], "status": d["status"]} for d in decided)
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
+        if f is not None and f.cannot_be_met.strip():  # CNM-B2: kept for criteria of the gate only; grades unchanged
+            out.cannot_be_met[c.id or str(i)] = clip(f.cannot_be_met, STATEMENT_LIMIT)
         if status in ("MET", "N/A"):
             continue
         if c.severity != "blocker":
@@ -342,8 +423,13 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     out.blockers = [{"criterion": c.id or str(f.n), "place": f.place, "problem": f"{status}: {f.evidence}".strip(),
                      "fix": f.fix, **({"no_change": True} if f.no_change else {}),
                      **({"defect_in": f.defect_in} if f.defect_in else {}),
-                     **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {})}
-                    for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only
+                     **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {}),
+                     **({"owner_unknown": True} if f.owner_unknown and not f.defect_in
+                        and status in ("PARTIAL", "UNMET") else {})}
+                    for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only; JBP-B3
+    if out.cannot_be_met:  # CNM-B3: a statement pauses the run whatever the grades, before `unresolved_gap`
+        out.verdict, out.reason = Verdict.ESCALATE, "cannot_be_met"
+        return out
     if escalate:
         out.verdict, out.reason = Verdict.ESCALATE, "unresolved_gap"
         return out
@@ -356,6 +442,13 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
         return out
     if all(f.no_change and c.no_change_policy == "escalate" for c, f, _ in failing):
         out.verdict, out.reason = Verdict.ESCALATE, "no_change"
+        return out
+    if all(b.get("owner_unknown") for b in out.blockers):  # JBP-B4, JBP-B5: `unread` keeps JDG-B15 to JDG-B20
+        out.verdict, out.reason = Verdict.ESCALATE, "no_place"
+        return out
+    m = marked_reading(judgement, gate, check, opened=opened, changed=changed, workspace=workspace)
+    if not m.unmarked and m.marked:  # JUO-B5: every failing blocker rests on an unopened place; no step retry
+        out.verdict, out.reason = Verdict.ESCALATE, "unread_place"
         return out
     out.verdict, out.reason = Verdict.RETRY, "blockers"
     return out

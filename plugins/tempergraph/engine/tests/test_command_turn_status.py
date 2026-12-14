@@ -5,14 +5,19 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import subprocess
+import sys
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from tempergraph.durability import status as st
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.standins import standin
-from tempergraph.observe import stop_document
+from tempergraph.observe import detail, stop_document
 from tempergraph.store.layout import lock_path, run_dir, state_root_path
 
 from .fixtures.workflows import two_step
@@ -109,7 +114,7 @@ def test_dur_ac21_a_resumed_thread_with_an_old_open_wait_shows_none(repo: Path) 
                       sleep=lambda _s: None)
     assert r["state"] == "running" and "turn_wait" not in r
     assert "turn_wait" not in model and "waits" not in stop_document.to_text(model)
-    assert out.exit_code == 5 and "turn_wait" not in out.row
+    assert out.exit_code == 124 and "turn_wait" not in out.row
     append(log, waiting(T3, "pytest", None))  # a wait of the resumed runner is shown again
     with alive(repo):
         assert row(repo)["turn_wait"] == {"prefix": "pytest", "cwd": None, "since": T3}
@@ -122,7 +127,7 @@ def test_dur_ac21_wait_that_times_out_returns_the_same_turn_wait(repo: Path) -> 
     with alive(repo):
         out = st.wait(state_root_path(repo), two_step(), "demo/T-1", 5, clock=lambda: float(next(ticks)),
                       sleep=lambda _s: None)
-    assert out.exit_code == 5 and out.reason == "timeout"
+    assert out.exit_code == 124 and out.reason == "timeout"
     assert out.row["turn_wait"] == {"prefix": "make test", "cwd": "sub", "since": T1}
 
 
@@ -146,3 +151,68 @@ def test_std_ac16_a_running_thread_that_waits_for_no_turn_gets_neither(repo: Pat
         model = stop_document.fit(stop_document.build(state_root_path(repo), two_step(), "demo/T-1"))
     assert "turn_wait" not in model and "waits" not in stop_document.to_text(model)
     assert "turn_wait" not in json.loads(stop_document.to_json(model))
+
+
+def _turn_file(home: Path, repo: Path, pid: int | None) -> Path:
+    """A turn file whose run lives (the lock of demo/T-1) and whose only token names `pid` (None: no `procs`)."""
+    d = home / "locks" / "command-turn"
+    d.mkdir(parents=True, exist_ok=True)
+    doc: dict[str, Any] = {"thread": "demo/T-1", "run_lock": str(lock_path(state_root_path(repo), "demo", "T-1")),
+                           "token": "t1", "tokens": ["t1"]}
+    if pid is not None:
+        doc["procs"] = {"t1": {"pid": pid, "start": None}}
+    f = d / "turn.json"
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    return f
+
+
+def _ended_pid() -> int:
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()
+    return p.pid
+
+
+def test_dur_ac22_status_row_says_the_holder_holds_the_turn_with_no_live_command(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DUR-AC22
+    home = tmp_path / "home"
+    monkeypatch.setenv("TEMPERGRAPH_HOME", str(home))
+    log = finished(repo)
+    root = state_root_path(repo)
+    append(log, waiting(T1, "make test"))
+    wait_seq = last_seq(log)
+    with alive(repo):
+        assert "holder_no_live_command" not in row(repo)["turn_wait"]  # no turn file: nothing added
+        f = _turn_file(home, repo, _ended_pid())
+        before = hashes(home) | hashes(root)
+        r = row(repo)
+        shown = detail.detail(root, two_step(), "demo/T-1")
+        assert hashes(home) | hashes(root) == before  # nothing is written
+        assert r["turn_wait"] == {"prefix": "make test", "cwd": "sub", "since": T1, "holder_no_live_command": True}
+        assert shown is not None and shown["run"]["turn_wait"]["holder_no_live_command"] is True
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
+        try:
+            _turn_file(home, repo, child.pid)
+            assert "holder_no_live_command" not in row(repo)["turn_wait"]
+        finally:
+            child.kill()
+            child.wait()
+        f.write_text("{not json", encoding="utf-8")
+        assert "holder_no_live_command" not in row(repo)["turn_wait"]
+    append(log, {"kind": "turn_wait", "ts": T3, "state": "spent", "waited_s": 1.0, "waiting_seq": wait_seq})
+    _turn_file(home, repo, _ended_pid())
+    with alive(repo):
+        assert "turn_wait" not in row(repo)  # no open wait: no key
+
+
+def test_std_ac16_why_json_holds_holder_no_live_command_and_its_text_line_is_unchanged() -> None:  # STD-AC16
+    now = datetime(2026, 12, 1, 10, 1, tzinfo=UTC)
+    wait = {"prefix": "make test", "cwd": "sub", "since": T1}
+    plain = stop_document.assemble(Path("."), two_step(), "demo/T-1", {"state": "running", "turn_wait": wait},
+                                   None, None, now)  # type: ignore[arg-type]
+    flagged = stop_document.assemble(Path("."), two_step(), "demo/T-1",
+                                     {"state": "running", "turn_wait": {**wait, "holder_no_live_command": True}},
+                                     None, None, now)  # type: ignore[arg-type]
+    assert "holder_no_live_command" not in plain["turn_wait"]
+    assert flagged["turn_wait"]["holder_no_live_command"] is True
+    assert json.loads(stop_document.to_json(flagged))["turn_wait"]["holder_no_live_command"] is True
+    assert stop_document.to_text(flagged) == stop_document.to_text(plain)

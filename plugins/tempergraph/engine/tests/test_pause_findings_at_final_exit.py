@@ -421,9 +421,10 @@ def check_paused_context(text: str, f: dict[str, Any], reason: str, exit_reason:
     assert f"Segment started (UTC): `{f['segment_started'][:19]}`" in run
     assert "Exit code: `3`" in run and f"Exit reason: `{reason}`" in run
     facts = next(ln for ln in run.splitlines() if "pause=" in ln)  # ISS-B15: the facts of SIL-B37, ids and enums only
-    for word in ("pause=unresolved_gap", "unit=review", "item=-", "decision=proceed", "caller=", "ruling=not_given",
+    for word in ("pause=unresolved_gap", "unit=review", "decision=proceed", "caller=", "ruling=not_given",
                  "feedback=not_given", "touch=rescue", "workspace=", "next_gate=none"):
         assert word in facts, (word, facts)
+    assert "item=" not in facts, facts  # LRF-B21: an item is never a name, so no report shows it
     runlog = text.split("## Run log\n")[1].split("\n## ")[0]
     assert "unit=review" in runlog and "exit_code=3" in runlog and "exit_code=0" not in runlog
 
@@ -497,6 +498,20 @@ def test_each_paused_segment_with_a_listed_finding_has_a_section_of_its_own(
     for ln in prompt.splitlines():  # `test_loop_child.py` reads a `- ` line with a backtick and `cause` as a fingerprint
         if ln.startswith("- `") and "cause" in ln:
             assert "class " in ln and "side " in ln, ln  # only finding rows
+
+
+def test_a_pause_reason_with_spaces_a_newline_and_an_at_sign_does_not_reach_the_prompt() -> None:  # SIL-AC55, SIL-B45
+    started = "2026-12-08T10:00:00+00:00"
+    records = [{"kind": "run_started", "ts": started},
+               {"kind": "pause", "unit": "draft", "reason": "needs a look\n@alice please", "ts": started},
+               {"kind": "run_exit", "exit_code": 3, "reason": "paused", "ts": started}]
+    finding = {"fingerprint": "fp1", "cause": "gap_escalation", "class": "defect", "side": "engine", "unit": "draft",
+               "count": 1, "segment_started": started, "segment_exit": 3}
+    text = child.prompt([finding], records)
+    head = next(ln for ln in text.splitlines() if ln.startswith("## The segment's records"))
+    assert "exit code 3" in head and head.endswith(")"), head
+    assert "@" not in head and "needs a look" not in text and "@alice" not in text, head  # no text of the record
+    assert "reason needsalookaliceplease)" in head, head  # only the safe alphabet is kept
 
 
 @pytest.mark.parametrize("how", ["stopped_by_request", "attempt_cap", "cost_cap"])

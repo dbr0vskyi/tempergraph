@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-lean-twin-copied-id",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "UNMET",
+    "reason": "test_missing_file_names_it is a copy of test_missing_file_exits_1_and_names_it that carries AC 3 again; the first test's case already proves it."
+  }
+}

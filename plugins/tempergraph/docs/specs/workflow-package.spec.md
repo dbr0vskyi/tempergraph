@@ -15,6 +15,7 @@ A workflow package is one folder that is at the same time a Claude Code plugin a
 - `executor-claude-code.spec.md`: a step calls only the skills it declares (ECC-B25)
 - `executor-messages-api.spec.md`: messages api executor
 - `finalizer-contract.spec.md`: what it receives (FIN-B6)
+- `improvement-aims.spec.md`: the block `improvement.aims` (AIM-B1)
 - `improvement-proposals.spec.md`: change classes (PRP-B14); case set (PRP-B17)
 - `independence-guard.spec.md`: independence guard and judge views
 - `judge-and-verdict.spec.md`: judge and verdict
@@ -105,7 +106,7 @@ WHEN a package ships `hooks/hooks.json` or a `hooks` key (`plugin-hooks`), `.mcp
 
 ### PKG-B13 Engine manifest
 
-WHEN `tempergraph.json` is read by `read_manifest(package_path) -> PackageManifest | list[Finding]`, with no import and no model THE engine SHALL read `schema_version` (`1`); `name` (the workflow name, PKG-B14); `entry` (`<module>:<function>`, `<module>` a folder under `workflow/`); `workflow_api` (the declaration interface level, [VER-B8](version-metadata.spec.md)); `docs` (`provisional` or a rule set id, PKG-B21); optional `surfaces` (executor to `SurfaceForm`, PKG-B24); optional `audit` `{ignore: [{rule, unit?, reason, until?}]}` of accepted findings ([AUD](workflow-audit.spec.md)), an entry without a reason being the error `audit-ignore-invalid`; and optional `step_files`, package-relative glob patterns of the files its steps are told to read at run time (standards, rule files, reference documents, [PRP-B14](improvement-proposals.spec.md)), an absolute pattern or one with `..` being the error `manifest`; optional `improvement` (the loop's declarations, PRP-B11); optional `text_budgets` (PKG-B26); warn `manifest-field-unknown` on any other field; never repeat the version, which comes from `plugin.json` ([VER-B14](version-metadata.spec.md)); treat a folder with no `tempergraph.json` as not a workflow package, `register` refusing it and reconcile skipping the plugin silently; and give `package_files(package_path) -> PackageInventory`, what is where, to digests, audit and the docs check.
+WHEN `tempergraph.json` is read by `read_manifest(package_path) -> PackageManifest | list[Finding]`, with no import and no model THE engine SHALL read `schema_version` (`1`); `name` (the workflow name, PKG-B14); `entry` (`<module>:<function>`, `<module>` a folder under `workflow/`); `workflow_api` (the declaration interface level, [VER-B8](version-metadata.spec.md)); `docs` (`provisional` or a rule set id, PKG-B21); optional `surfaces` (executor to `SurfaceForm`, PKG-B24); optional `audit` `{ignore: [{rule, unit?, reason, until?}]}` of accepted findings ([AUD](workflow-audit.spec.md)) and `prompt_pattern_version`, the pattern set the prompt audit reads ([PRA-B14](prompt-audit.spec.md)), an entry without a reason being the error `audit-ignore-invalid`; and optional `step_files`, package-relative glob patterns of the files its steps are told to read at run time (standards, rule files, reference documents, [PRP-B14](improvement-proposals.spec.md)), an absolute pattern or one with `..` being the error `manifest`; optional `improvement` (the loop's declarations, PRP-B11, and its aims, [AIM-B1](improvement-aims.spec.md)); optional `text_budgets` (PKG-B26); warn `manifest-field-unknown` on any other field; never repeat the version, which comes from `plugin.json` ([VER-B14](version-metadata.spec.md)); treat a folder with no `tempergraph.json` as not a workflow package, `register` refusing it and reconcile skipping the plugin silently; and give `package_files(package_path) -> PackageInventory`, what is where, to digests, audit and the docs check.
 
 - GIVEN a plugin folder without `tempergraph.json` WHEN `workflows register` runs on it THEN it is refused
 
@@ -126,6 +127,7 @@ WHEN `load(package_path) -> WorkflowSpec` runs THE engine SHALL first read `plug
 WHEN a package's Python half is imported THE engine SHALL run the dependency gate (PKG-B18) and a source scan first, refusing an import of any `tempergraph` module but `tempergraph.api` (`private-engine-import`) and an absolute import of the entry folder's name (`own-module-absolute-import`) as `not_loaded` with code, file and line, and warning `undeclared-import` on any import outside the standard library, the `pyproject.toml` requirements and the package's own modules; import the entry module from `workflow/` under the private name `tgwf_<name>` (`-` as `_`), its modules importing each other relatively; never install the Python half as a distribution, so a cache repoint after a plugin update is enough to run new code ([UPD-B20](engine-update.spec.md)); import afresh on every load; record each callable as `tgwf_<name>.<module>:<qualname>`; give a child process the map of private names to folders in its context document ([CHK-B16](check-contract-and-command-runs.spec.md)); and report an exception in import as `not_loaded: import` with its type only ([WFM](workflow-model.spec.md)).
 
 - GIVEN a declaration that writes `from release_notes import checks` WHEN it loads THEN it is `not_loaded: own-module-absolute-import` with file and line
+- GIVEN a package whose declaration was rewritten after a load, with the same number of bytes and in the same second as its last modification WHEN the package loads a second time THEN the workflow it yields is built from the rewritten declaration
 
 ### PKG-B17 Build, outcome and validation
 
@@ -207,6 +209,7 @@ WHEN a package holds `changes/<version>.json`, the change notes of that version,
 - PKG-AC9 (PKG-B26): A fixture package whose template is above its `text_budgets` glob's budget fails `validate` with `text-over-budget` and passes under a larger budget, and a negative budget stops the manifest
 - PKG-AC8 (PKG-B10, PKG-B14): A package whose plugin name lacks the `-tgraph` suffix (or carries `.tgflow`, `-tg-graph`) fails to load with `plugin-name-suffix`; each workflow name rule has a fixture; `run <workflow>-tgraph` starts the same workflow as `run <workflow>`; the scaffold writes `<name>-tgraph`
 - PKG-AC10 (PKG-B27): A fixture package whose `changes/` file names another version than its `version` fails `validate` with `changes-version` naming the file, and passes with the two equal
+- PKG-AC11 (PKG-B16): An engine fixture package that was loaded and whose gate check then ran in a child process, with its declaration then rewritten with the same number of bytes and in the same second as its last modification, builds the rewritten workflow when it loads a second time in one process
 
 ## Open questions
 

@@ -537,7 +537,7 @@ def test_the_list_holds_the_component_folders_only_in_alphabetical_order(tmp_pat
     _folders(tmp_path, ["tests", "src", "docs", "node_modules", ".github", ".venv", "venv", "vendor", "dist", "build",
                         "target", "out", "__pycache__"])
     got, items = _listed(tmp_path)
-    assert got == {"component_list": ".tempergraph/component_list.json"}
+    assert got["component_list"] == ".tempergraph/component_list.json"
     assert items == [{"id": "src", "text": "src"}, {"id": "tests", "text": "tests"}]
     assert (tmp_path / ".tempergraph" / ".gitignore").read_text(encoding="utf-8").strip() == "*"
 
@@ -567,7 +567,7 @@ def test_fewer_than_two_component_folders_give_an_empty_list(tmp_path: Path, nam
 def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> None:  # AC 2, PRL-AC6 (PRL-B6, PRL-B7)
     lister = SPEC.units["list_components"]
     assert lister.kind == "script" and lister.script is not None and 0 < len(lister.script.summary) <= 60
-    assert set(lister.script.produces) == {"component_list"}
+    assert set(lister.script.produces) == {"component_list", "component_scope"}
     unit = SPEC.units["read_component"]
     assert unit.kind == "map" and unit.map is not None and unit.step is not None
     assert unit.map.items_from == ("list_components", "component_list") and unit.map.extract is None
@@ -575,7 +575,7 @@ def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> N
     assert sorted(unit.step.tools) == ["list", "read", "search"]  # no web, no write, no command
     assert set(unit.step.produces) == {"component_finding"}
     assert unit.step.produces["component_finding"].max_chars == 2400  # PRL-AC9
-    assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
+    assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is not None  # ts-rdc-paths, ts-rdc-ruleread
     assert SPEC.order[:6] == ("prepare", "setup_route", "list_components", "read_component", "setup", "triage")
     assert set(SPEC.units["setup_route"].route_targets) == {"list_components", "triage"}
     setup = SPEC.units["setup"].step
@@ -692,10 +692,11 @@ def _sizing(unit: str) -> dict[str, Any]:
     return entry
 
 
-def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
+def _check_unit_records(name: str, produces: list[str], judged: bool, checked: tuple[str, ...] = ()) -> None:
+    """`checked` names the criteria of the unit that its gate's check verifies; the unit then declares a check."""
     entry = _sizing(name)
     assert entry["kind"] == "map" and entry["produces"] == produces
-    assert entry["gate"] == {"check": False, "judge": True} and entry["on_budget_spent"] == "stop"
+    assert entry["gate"] == {"check": bool(checked), "judge": True} and entry["on_budget_spent"] == "stop"
     step = SPEC.units[name].step
     judge = SPEC.units[name].gate.judge
     assert step is not None and judge is not None
@@ -705,9 +706,10 @@ def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
     assert len(step.sizing.split()) >= 4 and len(judge.sizing.split()) >= 4
     assert (step.model, judge.model) == ("medium", "medium")
     criteria = OUTCOME["intermediate"][name]["criteria"]
-    assert criteria and all(c["verified_by"] == "judge" for c in criteria)
+    assert criteria and all(c["verified_by"] == ("check" if c["id"] in checked else "judge") for c in criteria)
     for c in criteria:
-        assert not UNSEEN.search(c["text"] + " " + c.get("check_method", "")), c["id"]
+        if c["id"] not in checked:  # a judge sees the findings, not the prompt or the session
+            assert not UNSEEN.search(c["text"] + " " + c.get("check_method", "")), c["id"]
 
 
 def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC13
@@ -726,11 +728,13 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
     assert compare(bp, SPEC, OUTCOME) == []
-    _check_unit_records("read_component", ["component_finding"], True)
+    _check_unit_records("read_component", ["component_finding"], True, checked=("ts-rdc-paths", "ts-rdc-ruleread"))
     entry = json.loads((ROOT / "blueprint.json").read_text())
     units = {u["name"]: u for u in entry["units"]}
-    assert not units["read_component"].get("reads") and units["setup"]["reads"] == ["component_finding"]
-    assert units["list_components"]["kind"] == "script" and units["list_components"]["produces"] == ["component_list"]
+    assert not units["read_component"].get("reads")
+    assert units["setup"]["reads"] == ["component_finding", "component_scope"]
+    assert units["list_components"]["kind"] == "script"
+    assert units["list_components"]["produces"] == ["component_list", "component_scope"]
     assert entry["flow"]["read_component"] == {"map": {"over": "list_components.component_list"}}
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]
 

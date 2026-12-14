@@ -195,11 +195,17 @@ def test_ffd_ac21_findings_made_from_run_records_file_only_when_they_hold_an_id(
         {"kind": "unit_entered", "unit": "d"},
         {"kind": "pause", "unit": "d", "pause_kind": "escalation", "reason": "gap"},  # a gap names no id
     ]
+    from tempergraph.improve.record import read_findings
+
     found, got, host = run_records_through_the_loop(tmp_path, recs)
-    assert found["check_fail:a"]["failed"] == ["c-x", "c-y"]  # ids only: no message, place or fix of a finding
+    # CFF-B1: a finding for each id of the check, ids only: no message, place or fix of a finding
+    both = [x for x in read_findings(tmp_path / ".tempergraph", found["check_fail:a"]["workflow"], "R-1")
+            if x["cause"] == "check_fail:a"]
+    assert sorted(x["failed"] for x in both) == [["c-x"], ["c-y"]]
     assert found["check_fail:c"]["failed"] == ["c-z"] and found["retries_spent"]["failed"] == ["c-z"]
     assert "failed" not in found["check_fail:b"] and "failed" not in found["gap_escalation"]
-    assert all(got[c]["op"] == "filed" for c in ("check_fail:a", "check_fail:c", "retries_spent"))
+    assert all(got[c]["op"] == "filed" for c in ("check_fail:c", "retries_spent"))
+    assert got["check_fail:a"]["op"] in ("filed", "grouped")  # the two findings of one cause key share one issue
     for cause in ("check_fail:b", "gap_escalation", "escalation:check"):
         assert got[cause]["op"] == "recorded" and got[cause]["reason"] == "no_failing_thing", cause
     assert len(host.issues) == 3

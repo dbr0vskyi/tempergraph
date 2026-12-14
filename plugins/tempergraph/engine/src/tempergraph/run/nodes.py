@@ -24,6 +24,7 @@ from typing import Any
 from tempergraph import git as gitmod
 from tempergraph.compiler.state import Move, RunState, fold, item_view, own_keys, slot_writes
 from tempergraph.contracts import (
+    CheckFinding,
     CheckResult,
     Executor,
     MapItem,
@@ -46,14 +47,26 @@ from tempergraph.improve.causes import ID_SHAPE
 from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
-from tempergraph.render.prompt import AttemptContext, Blocker, render_step
-from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access
+from tempergraph.render.prompt import AttemptContext, AttemptLimits, Blocker, render_step
+from tempergraph.run import (
+    asking,
+    complexity,
+    continuation,
+    mapping,
+    reserve,
+    scriptcache,
+    selection,
+    tool_access,
+    unopened,
+)
 from tempergraph.run import audit as auditmod
+from tempergraph.run import blocks as blocksmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
-from tempergraph.run.check_worker import run_in_worker
+from tempergraph.run import repairs as repairsmod
+from tempergraph.run.check_worker import WorkerStopped, run_in_worker
 from tempergraph.run.commands import CommandRun, ResolvedCommand
 from tempergraph.run.commands import expand as expand_commands
 from tempergraph.run.guard import guard, view_set
@@ -67,6 +80,7 @@ from tempergraph.run.judging import (
     council_inputs,
     criteria_digest,
     derive,
+    judge_grades_not_decided,
     judged,
     marked_reading,
     parse_judgement,
@@ -74,6 +88,8 @@ from tempergraph.run.judging import (
     render_judge,
     reread_needed,
     reread_prompt,
+    reread_trigger,
+    text_digest,
 )
 from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, session_sink
 from tempergraph.run.session_record import read_session
@@ -98,6 +114,27 @@ def check_evidence(evidence: str | None) -> str:
     return f"{clip(first, 1000)}\n{whole}"
 
 
+_GRADE_LEAD = re.compile(r"^(?:UNMET|PARTIAL|UNVERIFIABLE):[ \t]*")
+
+
+def _blocker_digests(blockers: Sequence[Mapping[str, Any]], workdir: Path) -> dict[str, Any]:
+    """JDG-B29, JBP-B6: `digests` (the finding text of each blocker) and `places` (each blocker whose place is a tracked
+    file with a line), as digests and counts only; no text of the run is in the result."""
+    digests: dict[str, Any] = {}
+    places: dict[str, Any] = {}
+    for b in blockers:
+        cid = str(b["criterion"])
+        # the evidence the judge gave: a blocker of `derive` holds it as `problem`, led by its grade word (`UNMET: …`)
+        text = b.get("evidence") or _GRADE_LEAD.sub("", str(b.get("problem") or ""))
+        digest, chars = text_digest(str(text))
+        digests[cid] = {"digest": digest, "chars": chars}
+        found = gitmod.tracked_place(workdir, str(b.get("place") or ""))
+        if found is not None:
+            pdigest, pchars = text_digest(found[0])
+            places[cid] = {"path": found[0], "line": found[1], "digest": pdigest, "chars": pchars}
+    return {"digests": digests, "places": places}
+
+
 def _output_blocker(issue: str) -> dict[str, Any]:
     """The blocker of one output-contract issue; an over-size value names the key, the size written and allowed (VAL-B10)."""
     if issue.startswith("value_overflow:"):
@@ -105,6 +142,20 @@ def _output_blocker(issue: str) -> dict[str, Any]:
         return {"criterion": "output", "problem": f"value_overflow:{key}: {chars} characters written, {max_chars} allowed",
                 "fix": f"shorten the value of {key} to at most {max_chars} characters"}
     return {"criterion": "output", "problem": issue}
+
+
+def _value_keys(state: Mapping[str, Any]) -> set[str]:
+    """The keys of the values any unit holds (VAL-B14)."""
+    return {k for vals in (state.get("values") or {}).values() if isinstance(vals, dict) for k in vals}
+
+
+def _template_value_chars(template: str, fields: Mapping[str, str | None], state: Mapping[str, Any]) -> dict[str, int]:
+    """VAL-B14: the characters of each value a step template names, by key; numbers only, never a text."""
+    from tempergraph.render.template import fields as template_fields
+
+    keys = _value_keys(state)
+    return {k: len(fields[k] or "") for k in dict.fromkeys(template_fields(template))
+            if k in keys and fields.get(k) is not None}
 
 
 def _skip_match(path: str, pattern: str) -> bool:
@@ -115,9 +166,10 @@ def _skip_match(path: str, pattern: str) -> bool:
 class Drain(Exception):
     """End this process's segment at a boundary; the thread stays resumable (CMP-B5, RCT-B1, BUD cost cap)."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, *, results: list[SessionResult] | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.results: list[SessionResult] = list(results or [])  # sessions no state update holds (OBS-B20)
 
 
 @dataclass(kw_only=True)
@@ -152,6 +204,7 @@ class RunContext:
     self_check_defer_share: float = 0.8  # LTG-B4
     command_turn_wait_s: int = 3600  # TRN-B6
     command_turn_short_share: float = 0.25  # TRN-B26
+    check_timeout_ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -186,12 +239,17 @@ class RunContext:
 
 def _judge_plugin_dir(package_root: Any, workdir: Path, state_root: Path) -> Path | None:
     """GRD-B11, GRD-B13: the package folder a gate judge may read; none when it is above the working folder, or when
-    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records."""
+    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records.
+    The content a thread holds (TPC-B2) lies in its run folder and holds no record, so it is named."""
     if not package_root:
         return None
+    from tempergraph.package.held import is_held
+
     root = Path(package_root)
     r, state = root.resolve(), Path(state_root).resolve()
-    if r in Path(workdir).resolve().parents or r == state or r in state.parents or state in r.parents:
+    if r in Path(workdir).resolve().parents or r == state or r in state.parents:
+        return None
+    if state in r.parents and not is_held(r):
         return None
     return root
 
@@ -419,6 +477,8 @@ class EngineNodes:
         """One session with infra tries and backoff outside the retry budget (BUD-B1, JDG-B5). With `hold`, each
         try takes a reservation first and gives it back, replaced by its real cost, when it ends (BUD-B12)."""
         results: list[SessionResult] = []
+        if req.stop is None:  # RCT-B2: every session kind carries the run's stop object to its launch
+            req = dataclasses.replace(req, stop=self.ctx.stop)
         if req.kind in ("step", "retry"):  # the rendered prompt, kept local for the session review (SRV-B17)
             from tempergraph.improve.record import write_prompt
 
@@ -444,6 +504,7 @@ class EngineNodes:
                 self.ctx.log.write("attempt_start", session_key=req.session_key, kind=req.kind, executor=ex.name,
                                    alias=req.alias, timeout_s=req.timeout_s,
                                    prompt_digest=hashlib.sha256((req.prompt or "").encode()).hexdigest()[:16],
+                                   input_chars=dict((extra or {}).get("input_chars") or {}),  # VAL-B14: numbers only
                                    **{k: extra[k] for k in ("sources", "ladder") if extra and k in extra})
                 try:
                     if judge_views is None:
@@ -472,7 +533,7 @@ class EngineNodes:
                                    **({"lessons_digest": lessons_digest} if lessons_digest else {}),
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),
-                                   **dict(extra or {}))
+                                   **{k: v for k, v in (extra or {}).items() if k != "input_chars"})  # EVT-B16 only
                 if hold is not None:
                     spent = CostTotals()
                     spent.add(res.usage)
@@ -480,6 +541,9 @@ class EngineNodes:
             finally:
                 if hold is not None:
                     self.ledger.release(key, snapshot=hold["snapshot"], real_usd=0.0)  # a no-op once released
+            if res.partial and not res.ok and self.ctx.stop.is_set():  # RCT-B2, RCT-B12: a `now` stop ended the session
+                raise Drain(self.ctx.drain_requested() or "stopped_by_request",  # before any caller parses its result
+                            results=results)
             if res.infra_cause is None or n + 1 >= self.ctx.infra_tries or (res.usage_limit and not res.ok):
                 break  # a usage-limit refusal is never rerun after a backoff (BUD-B17)
             self.ctx.sleep(min(BACKOFF_S[min(n, len(BACKOFF_S) - 1)], self.ctx.backoff_max_s))
@@ -622,7 +686,7 @@ class EngineNodes:
                     "attempt": attempt, "visit": visit, "item": iid, "ok": False, "text": "", "issues": [],
                           "tools": [], "session_id": None, "error_kind": "item_model", "infra_spent": False,
                           "check": None, "escalate": "workflow_fault", "timed_out": False,
-                          "entry_head": entry_head}
+                          "entry_head": entry_head, "map_fault": None}  # a fault belongs to one visit (MAP-B18)
                 return {"attempts": {unit: record}, "maps": maps}
             alias = chosen
         slot_spec = self._slot_spec(unit, iid) if u.contest is not None else None  # CTS-B6: this slot's own overrides
@@ -652,6 +716,8 @@ class EngineNodes:
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
         notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        # RMK-B4: the remarks of the previous unit's judgement for a first attempt, of this unit's own for a retry
+        remarks = tuple(str(r) for r in ((prev_judged if first else judged).get("remarks") or ()))
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -662,9 +728,9 @@ class EngineNodes:
             "check_evidence": str(((prev.get("check") or {}).get("evidence")) or "") if retry else "",
             "previous_report": str(prev.get("text") or "") if retry else "",
             "paths_only": retry and bool(prev.get("cut_off")),
-            "notes": [*notes, *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
-            "visit_reason": str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "") if first else "",
-            "visit_from": str(((state.get("visits") or {}).get(unit) or {}).get("from") or "") if first else "",
+            "notes": [*notes, *(remarks if first or retry else ()), *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
+            "visit_reason": str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
+            "visit_from": str(((state.get("visits") or {}).get(unit) or {}).get("from") or ""),
             "feedback": str(fb.get("text") or "") if fb.get("as") == "feedback" else "",
             "prior_failing": {"findings": [{k: f.get(k) for k in ("criterion", "place", "message")}
                                            for f in prior_check.get("findings") or [] if f.get("status") == "fail"],
@@ -696,6 +762,14 @@ class EngineNodes:
                                     sub="-preview"), thread=self.ctx.thread, limit=self.ctx.self_check_limit,
                 base_branch=str((state.get("workspace") or {}).get("base_branch") or ""))
             ctx = dataclasses.replace(ctx, self_check=selfcheck.command(ticket))
+        timeout_s = ov.get("timeout_s") or st.timeout_s or DEFAULT_TIMEOUT_S
+        idle_s = ov.get("idle_s") or st.idle_s
+        opts = dataclasses.replace(st.session_options or SessionOptions(),
+                                   **({"effort": ov["effort"]} if "effort" in ov else {}))
+        turn_cap = opts.turn_cap
+        ctx = dataclasses.replace(ctx, limits=AttemptLimits(  # PRM-B18: what this attempt is bound by
+            timeout_s=timeout_s, idle_s=idle_s, turn_cap=None if turn_cap is None else int(turn_cap),
+            cost_cap_usd=opts.cost_cap_usd, command_limit_s=u.gate.check_timeout_s if ticket else None))
         rendered = render_step(unit, shown, ctx, caps)
         prompt = rendered.text
         if slot_spec is not None and slot_spec.prompt_variant:  # CTS-B6: appended under its fixed heading
@@ -704,10 +778,7 @@ class EngineNodes:
         req = SessionRequest(
             kind="retry" if retry else "step", prompt=prompt, workdir=workdir, alias=alias, session_key=key,
             tools=tuple(st.tools), commands=(*commands, *([ctx.self_check] if ctx.self_check else [])),
-            timeout_s=ov.get("timeout_s") or st.timeout_s or DEFAULT_TIMEOUT_S,
-            idle_s=ov.get("idle_s") or st.idle_s,
-            options=dataclasses.replace(st.session_options or SessionOptions(),
-                                        **({"effort": ov["effort"]} if "effort" in ov else {})),
+            timeout_s=timeout_s, idle_s=idle_s, options=opts,
             session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key),
             enforce_tools=self.ctx.enforce_tools, in_engine_worktree=self._in_worktree(state),
             plugin_dir=spec.package_root)
@@ -720,6 +791,7 @@ class EngineNodes:
             if up:
                 climb["taken_by"] = up.get("taken_by")
         extra: dict[str, Any] = {"sources": sources} if sources else {}
+        extra["input_chars"] = _template_value_chars(ctx.template, fields, state)  # VAL-B14
         if climb:
             extra["ladder"] = climb
         before = gitmod.fingerprint(workdir)
@@ -734,12 +806,12 @@ class EngineNodes:
 
                 for call in selfcheck.close(self.ctx.state_root, ticket):
                     self.ctx.log.write("self_check", unit=unit, item=iid, attempt=attempt, result=call.get("result"),
-                                       findings=call.get("findings"), duration_s=call.get("duration_s"),
-                                       commands=call.get("commands"))
+                                       findings=call.get("findings"), failed=call.get("failed"),
+                                       duration_s=call.get("duration_s"), commands=call.get("commands"))
         if res.partial and not res.ok:  # RCT-B11: a session the stop request ended is no failed attempt; none is recorded,
             reason = self.ctx.drain_requested()  # so no retry is charged and a resume runs the attempt again
             if reason:
-                raise Drain(reason)
+                raise Drain(reason, results=results)
         after = gitmod.fingerprint(workdir)
         _remove_launcher_owned(workdir, caps.launcher_owned_paths, before)  # EXI-B30: clean up paths the launcher created
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
@@ -748,6 +820,8 @@ class EngineNodes:
             for ov in parsed.overflows:
                 self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
                                    chars=ov["chars"], max_chars=ov["max_chars"], outcome=ov["outcome"])
+        if parsed.blocked_dropped:  # PRM-B17: one record, whatever the session's outcome, and no text of the output
+            self.ctx.log.write("blocked_line_dropped", unit=unit, item=iid, attempt=attempt)
         after_failed, after_env, after_spent = None, False, None
         if res.ok and st.after:
             after_failed, after_env, after_arts, after_spent = self._scripts(st.after, unit, attempt, "after", state,
@@ -785,7 +859,7 @@ class EngineNodes:
             "changed": before != after, "escalate": escalate, "cut_off": res.partial, "check": None,
             "duration_s": res.duration_s, "tool_wall_share": res.tool_wall_share,
             "slow_host": res.timed_out and res.tool_wall_share >= 0.6, "missing_fields": rendered.missing_fields,
-            **({"entry_head": entry_head} if u.map is not None else {}),
+            **({"entry_head": entry_head, "map_fault": None} if u.map is not None else {}),  # a fault belongs to one visit
         }
         if limited:
             record.update(usage_limit_resets_at=res.usage_limit_resets_at, usage_limit_stage="step", reuse=inputs)
@@ -1071,7 +1145,7 @@ class EngineNodes:
         run = {"path": {"units": path_units + [unit]}} if unit not in path_units else {}
         base = {"attempt": int(prev.get("attempt", 0)) + 1, "visit": visit, "ok": True, "text": "", "issues": [],
                 "tools": [], "session_id": None, "escalate": None, "infra_spent": False, "check": None,
-                "item": None, "timed_out": False}
+                "item": None, "timed_out": False, "map_fault": None}
         if m.get("visit") != visit:
             try:
                 items = mapping.read_items(self.ctx.spec, unit, state, workdir)
@@ -1217,19 +1291,25 @@ class EngineNodes:
         """MAP-B12, MAP-B13, KIL-B4: the map's check over the joined result, with no item. A failing check or a killed
         command sets `escalate` on `record`; the gate then asks a person. A `retry` at a command_killed pause runs this
         again after the killed commands ran alone (KIL-B9 to KIL-B11)."""
+        t0 = time.monotonic()
         cres, notes = self._check(unit, state, {**record, "item": None}, workdir)
+        check_s = round(time.monotonic() - t0, 3)
         notes = [*(record.get("alone_notes") or []), *notes]
         record["alone_notes"] = []
         record["check"] = checkmod.to_json(cres)
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9
             cres.runs, self.ctx.command_turn_wait_s)
-        self.ctx.log.write("check", unit=unit, item=None, attempt=None,
+        longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
+        self.ctx.log.write("check", unit=unit, item=None, attempt=None, duration_s=check_s,
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),
+                           **({"longer_limits": longer} if longer else {}),
+                           **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
+                           **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if cres.facts:
             writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
         if killed:
@@ -1240,6 +1320,10 @@ class EngineNodes:
             record.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
         elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
             record["escalate"] = "map_check"
+        elif cres.result == "MAYBE":  # NDC-B8: blocked as a failed one is, no retry, no item, no model session
+            record["escalate"] = "environmental" if checkmod.environmental_route(cres) else "not_decided"
+            record["map_findings"] = checkmod.not_decided_blockers(cres)
+            return
         else:
             return
         record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
@@ -1255,7 +1339,8 @@ class EngineNodes:
             "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
             "session_id": None, "error_kind": f"script_failed:{name}", "infra_spent": False, "check": None,
             "escalate": "environmental" if env else None, "timed_out": False, "script_spent": spent,
-            **({"entry_head": entry_head} if entry_head else {})}
+            **({"entry_head": entry_head} if entry_head else {}),
+            **({"map_fault": None} if self.ctx.spec.units[unit].map is not None else {})}  # one visit's fault (MAP-B18)
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
 
@@ -1274,7 +1359,8 @@ class EngineNodes:
             "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
             "session_id": None, "error_kind": "answers_undelivered", "infra_spent": False, "check": None,
             "escalate": "answers_undelivered", "timed_out": False, "answers_problem": problem, "answers_unit": owner,
-            **({"entry_head": entry_head} if entry_head else {})}
+            **({"entry_head": entry_head} if entry_head else {}),
+            **({"map_fault": None} if self.ctx.spec.units[unit].map is not None else {})}  # one visit's fault (MAP-B18)
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "run": run}
 
@@ -1303,6 +1389,7 @@ class EngineNodes:
                     if held is not None and held.kind == "subworkflow":  # SWF-B12: `{<unit>.<key>}`
                         out.update({f"{owner}.{k}": str(v) for k, v in vals.items()})
         out.update(self._map_lines(unit, state))
+        out["adjustment"] = continuation.adjustment_lines(continuation.reading(state))  # VAL-B15: "" when none
         return out
 
     def _map_lines(self, unit: str, state: Mapping[str, Any]) -> dict[str, str]:
@@ -1345,6 +1432,7 @@ class EngineNodes:
             unit=unit, workdir=workdir, request=state.get("request") or {}, attempt=attempt,
             main_checkout=self.ctx.main_checkout, artifacts=state.get("artifacts") or {},
             values=state.get("values") or {}, settings=dict(self.ctx.settings), git=facts, out_dir=out_dir,
+            adjustment=continuation.reading(state),
             deadline_at=time.monotonic() + timeout_s,
             turn_record=self._turn_recorder(unit, {"attempt": attempt, "item": None}), **self._turn_fields())
 
@@ -1672,9 +1760,10 @@ class EngineNodes:
             if att.get("script_spent") is not None:  # SCR-B13: the command's prefix, never its arguments; no budget
                 placeholder["blockers"] = [{
                     "criterion": "script", "place": str(att["script_spent"]) or None,
-                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}]
-            if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
-                                                      and att.get("map_findings")):  # MAP-B13: the joined check's findings
+                    "problem": f"not started: the machine's turn passed to no other run for "
+                               f"{self.ctx.command_turn_wait_s} s"}]
+            if att.get("escalate") == "map_check" or (att.get("escalate") in (
+                    "command_killed", "machine_busy", "not_decided", "environmental") and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
                 if att.get("escalate") == "machine_busy":  # TRN-B11: then one entry for each command that did not start
                     placeholder["blockers"] += self._busy_judgement([], att.get("turn_spent") or [])["blockers"][1:]
@@ -1696,7 +1785,9 @@ class EngineNodes:
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "council_dissent",
                                           "blockers": [council_dissent_blocker(unit)]}}}
         workdir = self._workdir(state, unit)
+        t0 = time.monotonic()
         cres, notes = self._check(unit, state, att, workdir)
+        check_s = round(time.monotonic() - t0, 3)
         notes = [*(att.get("alone_notes") or []), *notes]
         att["alone_runs"], att["alone_notes"] = [], []  # KIL-B10: the runs alone answered this check only
         att["check"] = checkmod.to_json(cres)
@@ -1711,12 +1802,16 @@ class EngineNodes:
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
             cres.runs, self.ctx.command_turn_wait_s)
+        longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
-                           result="FAIL" if killed or busy else cres.result,
+                           duration_s=check_s, result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))  # KIL-B5, TRN-B12
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
+                           **({"longer_limits": longer} if longer else {}),
+                           **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
+                           **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
             att["command_killed"] = killed
@@ -1758,7 +1853,24 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
-        if g.judge is None:  # a script unit gated by its check alone
+        if cres.result == "MAYBE":  # NDC-B2: never a pass, never a retry, never a send-back
+            if checkmod.environmental_route(cres):  # NDC-B3
+                att["escalate"] = "environmental"
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
+                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                return write
+            if g.judge is not None:  # CSL-B11: a finding on a criterion not selected is for a person
+                left_out = selection.select(judged(g), state, unit, cres).not_selected
+                if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
+                    write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
+                                                  "blockers": checkmod.not_decided_blockers(cres, left_out)}}
+                    return write
+            if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
+                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                return write
+            # NDC-B4: the judge grades the criterion of each not-decided finding
+        elif g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
@@ -1786,7 +1898,8 @@ class EngineNodes:
         start, with its declared prefix and the seconds of `command_turn_wait_s`, never its argument text."""
         listed = list(blockers) or [{"criterion": "check", "problem": "check FAIL"}]
         listed += [{"criterion": "check", "place": e["prefix"] or None,
-                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}
+                    "problem": f"not started: the machine's turn passed to no other run for "
+                               f"{self.ctx.command_turn_wait_s} s"}
                    for e in entries]
         return {"verdict": str(Verdict.ESCALATE), "reason": "machine_busy", "blockers": listed}
 
@@ -1894,6 +2007,57 @@ class EngineNodes:
     def _check(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path
                ) -> tuple[CheckResult, list[str]]:
         u = self.ctx.spec.units[unit]
+        refusals: list[CheckFinding] = []
+        if u.gate.normalise and att.get("ok") is not False:  # NRM-B1: the step runs before every check of the gate
+            ended, refusals = self._normalise(unit, state, att, workdir)
+            if ended is not None:  # NRM-B16: decided as a check past its limit
+                return ended, ["normalise_limit"]
+        got_check, notes = self._check_run(unit, state, att, workdir)
+        if refusals:  # NRM-B7: one failing finding for each refusal, after the check's own
+            got_check = dataclasses.replace(
+                got_check, result="FAIL" if got_check.result != "FAIL" else got_check.result,
+                findings=[*got_check.findings, *refusals])
+        return got_check, notes
+
+    def _normalise(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path,
+                   ) -> tuple[CheckResult | None, list[CheckFinding]]:
+        """NRM-B1 to NRM-B9, NRM-B16: run the gate's kinds on the unit's file artifacts they name, write one `repair`
+        record for each repair or refusal, and return the failing findings of the refusals (or, for a step past
+        its limit, the result that decides the gate)."""
+        gate = self.ctx.spec.units[unit].gate
+        held = (state.get("artifacts") or {}).get(unit) or {}
+        named = {k.artifact for k in gate.normalise}
+        paths = {k: v for k, v in held.items() if k in named and isinstance(v, str)}
+        if not paths:
+            return None, []
+        try:
+            res = repairsmod.run_step(gate.normalise, paths, workdir, gate.check_timeout_s, self.ctx.stop,
+                                      key=f"repair-{unit}-{att.get('attempt', 1)}")
+        except WorkerStopped:  # as for the check worker: a resume runs the attempt again
+            raise Drain(self.ctx.drain_requested() or "stopped_by_request") from None
+        if res.timed_out or res.error is not None:
+            why = f"the normalising step ended at its limit of {gate.check_timeout_s} s" if res.timed_out \
+                else f"the normalising step failed: {res.error}"
+            return CheckResult(result="FAIL", evidence=why, environmental=True), []
+        refusals: list[CheckFinding] = []
+        for key in paths:
+            one = res.artifacts.get(key)
+            if one is None:
+                continue
+            for o in one.outcomes:
+                self.ctx.log.write("repair", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
+                                   artifact=key, kind=o.kind, outcome=o.outcome, reason=o.reason, error=o.error,
+                                   place=o.place, count=o.count)
+                if o.outcome == "refused":
+                    where = f"{paths[key]}:{o.place}" if o.place else paths[key]
+                    refusals.append(CheckFinding(
+                        status="fail", place=where, message=f"repair {o.kind} refused: {o.reason}",
+                        fix="fix the form of the artifact by hand"))
+        return None, refusals
+
+    def _check_run(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path
+                   ) -> tuple[CheckResult, list[str]]:
+        u = self.ctx.spec.units[unit]
         ctx = self._check_context(unit, state, att, workdir)
         skey = att.get("session_key")
         if isinstance(skey, str) and skey.rsplit(".", 1)[-1] in ("step", "retry"):  # CHK-B24: no other check has a record
@@ -1910,7 +2074,10 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att))
+        try:
+            got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop)
+        except WorkerStopped:  # RCT-B2, RCT-B12: no `check` record, no judgement, no gate; a resume runs the attempt again
+            raise Drain(self.ctx.drain_requested() or "stopped_by_request") from None
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
@@ -1921,7 +2088,8 @@ class EngineNodes:
         """TRN-B15: writes a `turn_wait` record for a wait of the check; `waiting_seq` pairs an end with its start."""
         def write(rec: dict[str, Any]) -> int:
             fields = {k: v for k, v in rec.items() if k in ("state", "prefix", "cwd", "at_base", "waited_s",
-                                                            "waiting_seq")}
+                                                            "waiting_seq", "place", "ahead", "holder",
+                                                            "holder_prefix", "cut_short")}
             return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
                                       **fields)
         return write
@@ -1948,7 +2116,7 @@ class EngineNodes:
             attempt=int(att.get("attempt", 1)),
             visit=int(att.get("visit", 1)), main_checkout=self.ctx.main_checkout,
             artifacts=state.get("artifacts") or {}, values=state.get("values") or {}, facts=facts,
-            git=gfacts,
+            git=gfacts, adjustment=continuation.reading(state),
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
             summary_patterns=dict(self.ctx.spec.command_summary_patterns),
@@ -1965,6 +2133,8 @@ class EngineNodes:
             "reuse_store": self._command_store(),
             "defer_share": self.ctx.self_check_defer_share,
             "short_share": self.ctx.command_turn_short_share,  # TRN-B26
+            "ceiling": self.ctx.check_timeout_ceiling,  # CLRD-B3
+            "runs_root": self.ctx.state_root / "runs" / self.ctx.spec.name,  # CLRD-B2
             "turn_wait_s": float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
             "turn_thread": f"{self.ctx.spec.name}/{self.ctx.task_id}",
             "turn_lock": lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id),
@@ -2076,6 +2246,13 @@ class EngineNodes:
         kept = [p for p in listed if not any(_skip_match(p, pat) for pat in patterns)]
         return {"changed_paths": kept[:200], "changed_base": base, "changed_left_out": len(listed) - len(kept)}
 
+    def _judge_opened(self, key: str, views: Any, caps: Any, workdir: Path,
+                      counted: Mapping[str, Any]) -> frozenset[str] | None:
+        """JUO-B2, JUO-B3: the files the judge session `key` opened, from its journal, or None when it has no count."""
+        calls = read_session(session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, key))
+        can_read = any(tool_access.capability_of(caps, t) == "read" for t in views.tools)
+        return unopened.opened_files(calls, workdir, can_read=can_read, changed=counted.get("changed_paths"))
+
     def _judge_session(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], cres: CheckResult | None,
                        workdir: Path, claim: tuple[str, str] | None = None) -> dict[str, Any]:
         spec = self.ctx.spec
@@ -2084,10 +2261,13 @@ class EngineNodes:
         st = u.step if u.step is not None else StepSpec()  # a sub-workflow unit has no step: its judge reads what `produces` exposes
         assert g.judge is not None
         j = g.judge
+        sel = None
         if claim:  # one engine criterion replaces the gate's own; the subject is the claimed unit's output
             g = dataclasses.replace(g, criteria=(claim_criterion(*claim),))
         else:  # OUT-B10, OUT-B12: a judge grades no criterion a person signs or nobody verifies
             g = judged(g)
+            sel = selection.select(g, state, unit, cres)  # CSL-B4, CSL-B9: one set serves the whole attempt
+            g = dataclasses.replace(g, criteria=sel.selected)
         step_ex = st.executor or spec.default_executor
         judge_name = self.ctx.judges.get(unit) or self.ctx.registry.judge_executor(step_ex, j.executor,
                                                                                   self.ctx.judge_override)
@@ -2125,6 +2305,8 @@ class EngineNodes:
         for ref in j.references:  # a reference may name a request input (validation allows it)
             if ref not in refs and ref != "request" and ref in inputs:
                 refs[ref] = str(inputs[ref])
+        if "adjustment" in j.references and (lines := continuation.adjustment_lines(continuation.reading(state))):
+            refs["adjustment"] = lines  # VAL-B16: only when named and there are entries
         req_text = str(inputs.get("request", ""))
         subject = {**{k: str(v) for k, v in arts.items()}, **{k: str(v) for k, v in vals.items()}}
         if u.kind == "council":  # CNL-B4: the judge grades `decision`, with `positions` among its references
@@ -2138,7 +2320,9 @@ class EngineNodes:
             workspace_facts={"branch": gitmod.branch(workdir), "changed": len(gitmod.changed_paths(workdir))},
             feedback=str(((state.get("feedback") or {}).get(unit) or {}).get("text") or ""),
             rulings=tuple(gatemod.active_rulings(spec, state, unit)),
-            visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "")))
+            visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
+            previous_blockers=() if claim else tuple(
+                ((state.get("judgements") or {}).get(unit) or {}).get("earlier_blockers") or ())))
         alias = j.model or "inherit"  # resolved on the judge chain alone (RST-B22, RST-B23, CON-B3)
         attempt = int(att.get("attempt", 1))
         iid = att.get("item")
@@ -2161,8 +2345,22 @@ class EngineNodes:
             unit, int(((state.get("visits") or {}).get(unit) or {}).get("visit", 1)))
         counted = self._judge_count(unit, state, workdir, base, g)  # the digest's `changed_read` (SRV-B11, SRV-B34)
         hold = self._hold(unit, state)
-        res, results = self._session(ex, req, views, extra=counted, hold=hold)
-        all_results = list(results)
+        all_results: list[SessionResult] = []
+
+        value_keys = _value_keys(state)
+        input_chars = {k: len(v) for k, v in {**refs, **subject}.items() if k in value_keys}  # VAL-B14
+
+        def session(r: SessionRequest, chars: Mapping[str, int] = input_chars,
+                    **kw: Any) -> tuple[SessionResult, list[SessionResult]]:
+            # VAL-B14: the characters of the values the session's own prompt names; a re-ask prompt names none
+            kw["extra"] = {**(kw.get("extra") or {}), "input_chars": dict(chars)}
+            try:
+                return self._session(ex, r, views, hold=hold, **kw)
+            except Drain as d:  # OBS-B20: the sessions of this attempt that ran before the stop are still spent
+                raise Drain(d.reason, results=[*all_results, *d.results]) from None
+
+        res, results = session(req, extra=counted)
+        all_results += results
         out: dict[str, Any] = {"judge_executor": judge_name, "alias": alias, "views": list(views.tools)}
         if risk is not None:
             out["risk"] = risk
@@ -2182,7 +2380,7 @@ class EngineNodes:
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
                                       options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
-                res2, r2 = self._session(ex, rreq, views, hold=hold)
+                res2, r2 = session(rreq, {})
                 all_results += r2
                 if not res2.ok and res2.usage_limit:
                     return self._judge_limited(out, res2, state, all_results)
@@ -2198,15 +2396,20 @@ class EngineNodes:
         if gr.status == "discarded":
             judgement = None
         reread: dict[str, Any] | None = None
-        if judgement is not None and reread_needed(judgement, g, cres):  # JDG-B17: one re-read, never a third session
-            mk = marked_reading(judgement, g, cres)
+        changed = list(counted.get("changed_paths") or ())  # JUO-B3: no recorded changed paths, no count
+        opened = self._judge_opened(key, views, caps, workdir, counted) if judgement is not None else None
+        trigger: str | None = None
+        if judgement is not None and reread_needed(  # JDG-B17: one re-read, never a third session
+                judgement, g, cres, opened=opened, changed=changed, workspace=workdir):
+            mk = marked_reading(judgement, g, cres, opened=opened, changed=changed, workspace=workdir)
+            trigger = reread_trigger(mk, judgement)  # JUO-B9
             ckey = self._skey(unit, attempt, "judge_reread", item=iid)
             creq = SessionRequest(kind="judge_reread", prompt=reread_prompt(prompt, judgement, mk.marked, g),
                                   workdir=workdir, alias=alias, session_key=ckey, timeout_s=req.timeout_s,
                                   idle_s=req.idle_s, options=req.options, plugin_dir=req.plugin_dir,
                                   session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, ckey))
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
-            res3, r3 = self._session(ex, creq, views, hold=hold)
+            res3, r3 = session(creq)
             all_results += r3
             if not res3.ok and res3.usage_limit:
                 return self._judge_limited(out, res3, state, all_results)
@@ -2215,7 +2418,8 @@ class EngineNodes:
                 out["_cost"] = self._cost(state, all_results)
                 return out
             gkey = ckey
-            reread = {"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
+            opened = self._judge_opened(ckey, views, caps, workdir, counted)  # the verdict rests on the re-read's reads
+            reread ={"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
             judgement = None  # JDG-B19: the verdict comes from the re-read's judgement alone
             if not res3.timed_out:
                 try:
@@ -2228,7 +2432,7 @@ class EngineNodes:
                                            plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
-                    res4, r4 = self._session(ex, r3req, views, hold=hold)
+                    res4, r4 = session(r3req, {})
                     all_results += r4
                     if not res4.ok and res4.usage_limit:
                         return self._judge_limited(out, res4, state, all_results)
@@ -2251,7 +2455,35 @@ class EngineNodes:
                     bu = spec.units.get(b)
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
-        outcome = derive(judgement, g, cres, {} if claim else back_units)
+        outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
+                         workspace=workdir, decided=sel.decided if sel is not None else ())
+        left: dict[str, Any] = {}  # CSL-B7, CSL-B8: no key when empty
+        if sel is not None:
+            if sel.not_selected:
+                left["not_selected"] = sel.not_selected
+            if sel.unevaluated:
+                left["unevaluated"] = sel.unevaluated
+        cited: dict[str, dict[str, int]] = {}
+        not_opened: list[dict[str, Any]] = []
+        ids = {str(b["criterion"]) for b in outcome.blockers}
+        if judgement is not None and opened is not None:  # JUO-B8: the counts of the session that gave the judgement
+            m = marked_reading(judgement, g, cres, opened=opened, changed=changed, workspace=workdir)
+            for i, c in enumerate(g.criteria, 1):
+                cid = c.id or str(i)
+                if cid in ids:
+                    files, hit = m.counted.get(i, (0, 0))
+                    cited[cid] = {"files": files, "opened": hit}
+        if judgement is not None and outcome.reason == "unread_place":  # JUO-B6, JUO-B7: for the gate's payload only
+            # a session with no count (JUO-B3) opened no file that was counted, so every cited file was not opened
+            seen = opened if opened is not None else frozenset()
+            skip = tuple(getattr(g, "judge_may_skip", ()) or ())
+            by_n = {f.n: f for f in judgement.criteria}
+            for i, c in enumerate(g.criteria, 1):
+                cid = c.id or str(i)
+                if cid in ids:
+                    f = by_n.get(i)
+                    named = unopened.cited_files(f.place, f.fix, workdir, skip) if f is not None else []
+                    not_opened.append({"criterion": cid, "files": [x for x in named if x not in seen]})
         guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
@@ -2264,20 +2496,32 @@ class EngineNodes:
                     # a `defect_in` that is no id names no output: a judge's sentence never reaches the record
                     **({"defect_in": b["defect_in"]} if ID_SHAPE.match(str(b.get("defect_in") or "")) else {}),
                     **({"no_change": True} if b.get("no_change") else {}),
-                    **({"unread": True} if b.get("unread") else {})}) for b in outcome.blockers) if m},
-            confidence=outcome.confidence,
+                    **({"unread": True} if b.get("unread") else {}),
+                    **({"owner_unknown": True} if b.get("owner_unknown") else {})}) for b in outcome.blockers) if m},
+            confidence=outcome.confidence, **_blocker_digests(outcome.blockers, workdir),
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
             criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
+            **left,
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            **({"reread_trigger": trigger} if reread is not None and trigger is not None else {}),
+            **({"cited": cited} if opened is not None and judgement is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"cannot_be_met": dict(outcome.cannot_be_met)} if outcome.cannot_be_met else {}),  # CNM-B2
+            **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
+        out.update(left)
+        if claim is None and judgement is not None:  # JEB-B1: the next judge of this visit and item re-checks these first
+            out["earlier_blockers"] = [{k: b.get(k) for k in ("criterion", "place", "problem", "fix")}
+                                       for b in outcome.blockers]
         out["guard"] = gr.status
+        if not_opened:
+            out["not_opened"] = not_opened
         if guard_facts:
             out["guard_facts"] = guard_facts
         out["_cost"] = self._cost(state, all_results)  # the audit judge's cost is in no counter (JDG-B7)
@@ -2397,7 +2641,7 @@ class EngineNodes:
             place, c3 = cut(b.get("place"))
             head, sep, _ = str(b.get("problem") or "").partition(": ")
             marks = {k: (clip(str(b[k]), 400) if k == "defect_in" else True)
-                     for k in ("unread", "no_change", "defect_in") if b.get(k)}
+                     for k in ("unread", "no_change", "defect_in", "owner_unknown") if b.get(k)}
             rows.append({"criterion": b.get("criterion"), "evidence": evidence, "fix": fix,
                          "status": clip(head, 40) if sep and head else None, "place": place or None,
                          "marks": marks, "clipped": c1 or c2 or c3})
@@ -2409,7 +2653,16 @@ class EngineNodes:
     # -- gate, human, finalizer --------------------------------------------------------------------
 
     def gate(self, unit: str, state: RunState) -> dict[str, Any]:
-        w = gatemod.decide(self.ctx.spec, unit, state, self.ctx.task_id)
+        held: dict[int, tuple[float | None, str]] | None = None
+
+        def visit_cost(visit: int) -> tuple[float | None, str]:
+            """RBP-B5: a visit's cost from the sessions of the run log; a visit with none is not complete, never 0."""
+            nonlocal held
+            if held is None:
+                held = blocksmod.visit_costs(Path(self.ctx.log.path), unit)
+            return held.get(visit, (None, "incomplete"))
+
+        w = gatemod.decide(self.ctx.spec, unit, state, self.ctx.task_id, visit_cost=visit_cost)
         if (state.get("feedback") or {}).get(unit):
             w.setdefault("feedback", {})[unit] = None  # one-time: seen by the attempt and its judge (RRN-B14, RRN-B15)
         r = w["route"][unit]
@@ -2438,6 +2691,8 @@ class EngineNodes:
             p = (rr or {}).get("pick")
             if p and (name == unit or p.get("chosen_by") == "rearm"):
                 self.ctx.log.write("route", unit=name, arm=p["arm"], target=p["target"], chosen_by=p["chosen_by"],
+                                   alternatives=gatemod.alternatives(self.ctx.spec, name, str(p["arm"])),
+                                   values_read=gatemod.values_read(p),
                                    **{k: p[k] for k in ("shadow", "would_choose", "signals", "signals_clipped",
                                                         "fault", "rearmed_from", "rearm_unit", "rearm_cause",
                                                         *gatemod.COMPLEXITY_FIELDS)
@@ -2456,6 +2711,9 @@ class EngineNodes:
                                   if "usage_limit_resets_at" in p else {}),
                                **({"command_killed": p["command_killed"]} if p.get("command_killed") else {}),
                                **({"turn_spent": p["turn_spent"]} if p.get("turn_spent") else {}),
+                               **({"block_repeat": p["block_repeat"]} if p.get("block_repeat") else {}),
+                               **({"cannot_be_met": p["cannot_be_met"], "question": p.get("question")}
+                                  if p.get("cannot_be_met") else {}),
                                **({"questions": len(p["questions"])} if p.get("questions") is not None else {}))
         return w
 
@@ -2478,7 +2736,9 @@ class EngineNodes:
         payload = decision if isinstance(decision, dict) else {"decision": str(decision)}
         w = gatemod.apply_decision(self.ctx.spec, unit, state, payload)
         self.ctx.log.write("human", unit=unit, decision=payload.get("decision"), caller=payload.get("caller"),
-                           feedback=bool(payload.get("feedback")) and not payload.get("ruling"))
+                           feedback=bool(payload.get("feedback")) and not payload.get("ruling"),
+                           operator_reason=payload.get("operator_reason"),
+                           item=((state.get("attempts") or {}).get(unit) or {}).get("item"))  # which item's pause it answers
         if payload.get("council_decision") is not None:  # CNL-B13, EVT-B15: the person's answer is the council's outcome
             held = (state.get("attempts") or {}).get(unit) or {}
             tally = held.get("council", {}).get("tally") or {}

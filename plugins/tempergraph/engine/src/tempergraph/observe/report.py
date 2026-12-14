@@ -94,6 +94,7 @@ class Thread:
     humans: list[dict[str, Any]] = field(default_factory=list)
     exit: dict[str, Any] | None = None
     outcome: dict[str, Any] | None = None  # the latest `outcome` record (OUT-B18, OUT-B19)
+    repairs: list[dict[str, Any]] = field(default_factory=list)  # the `repair` records (NRM-B14)
     folder: Path | None = None
 
 
@@ -187,6 +188,8 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
             t.routes.append(r)
         elif kind == "human":
             t.humans.append(r)
+        elif kind == "repair":
+            t.repairs.append(r)
         elif kind == "outcome":
             t.outcome = r
         elif kind == "run_exit":
@@ -288,19 +291,26 @@ def criteria(ts: list[Thread]) -> list[dict[str, Any]]:
     """Pass, fail and UNVERIFIABLE counts per criterion id, and gate escapes (OBS-B15)."""
     counts: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
     escapes: dict[tuple[str, str], int] = defaultdict(int)
+    held: dict[tuple[str, str], int] = defaultdict(int)  # OBS-B21: records that hold a status of the criterion
     for t in ts:
         passed: set[str] = set()
         for j in t.judgements:
+            raw_left = j.get("not_selected")
+            left_out: dict[str, Any] = raw_left if isinstance(raw_left, dict) else {}
             for c in j.get("statuses") or []:
                 cid = str(c.get("id") or c.get("n"))
+                if cid in left_out:  # not selected: in no figure
+                    continue
                 st = str(c.get("status") or "?")
+                held[(t.workflow, cid)] += 1
                 counts[(t.workflow, cid)][st] += 1
                 if st == "MET" and j.get("gate_verdict") == "PROCEED":
                     passed.add(cid)
                 elif st in ("UNMET", "PARTIAL") and cid in passed:
                     escapes[(t.workflow, cid)] += 1
                     passed.discard(cid)
-    return [{"workflow": wf, "criterion": cid, "statuses": dict(st), "escapes": escapes.get((wf, cid), 0)}
+    return [{"workflow": wf, "criterion": cid, "statuses": dict(st), "escapes": escapes.get((wf, cid), 0),
+             "records": held[(wf, cid)], "n_a": st.get("N/A", 0), "share": round(st.get("N/A", 0) / held[(wf, cid)], 4)}
             for (wf, cid), st in sorted(counts.items())]
 
 
@@ -323,6 +333,27 @@ def gap_flags(ts: list[Thread]) -> dict[str, Any]:
         if fig["gap"]:
             threads_[t.thread_id] = fig
     return {"period": _flag_figure([j for t in ts for j in t.judgements]), "threads": threads_}
+
+
+def _repair_figure(recs: Iterable[dict[str, Any]]) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
+    for r in recs:
+        name = r.get("session_kind")  # the log keeps a record field named `kind` as `session_kind`
+        if not isinstance(name, str):
+            continue
+        fig = out.setdefault(name, {"repaired": 0, "refused": 0})
+        if r.get("outcome") == "repaired":
+            fig["repaired"] += int(r.get("count") or 0)
+        elif r.get("outcome") == "refused":
+            fig["refused"] += 1
+    return dict(sorted(out.items()))
+
+
+def repair_figures(ts: list[Thread]) -> dict[str, Any]:
+    """Per declared kind, the lines repaired and the refusals, for the period and for each thread with a `repair`
+    record (NRM-B14)."""
+    return {"period": _repair_figure(r for t in ts for r in t.repairs),
+            "threads": {t.thread_id: _repair_figure(t.repairs) for t in ts if t.repairs}}
 
 
 def arms(ts: list[Thread]) -> list[dict[str, Any]]:
@@ -425,6 +456,22 @@ def profile_and_loops(ts: list[Thread]) -> tuple[dict[str, Any], list[dict[str, 
              "program_s": {k: round(v, 3) for k, v in sorted(word_s.items())}}, loops)
 
 
+def _thread_cost(t: Thread) -> float | None:
+    """A thread's sessions' cost, reported else estimated; None when no session is priced."""
+    got = [u.get("reported_cost_usd") if u.get("reported_cost_usd") is not None else u.get("estimated_cost_usd")
+           for u in (s.usage for s in t.sessions)]
+    priced = [float(c) for c in got if isinstance(c, int | float)]
+    return round(sum(priced), 6) if priced else None
+
+
+def route_shares(ts: list[Thread]) -> list[dict[str, Any]]:
+    """RAS-B1: per workflow version and route unit, how often each arm was taken and what its runs cost."""
+    from tempergraph.observe import route_share
+
+    return route_share.shares(route_share.RunRoutes(workflow=t.workflow, version=t.version, cost=_thread_cost(t),
+                                                    routes=t.routes) for t in ts)
+
+
 def report(root: Path, since: datetime | None = None, by: str = "unit") -> dict[str, Any]:
     ts = list(threads(root, since))
     sessions = [s for t in ts for s in t.sessions]
@@ -438,7 +485,9 @@ def report(root: Path, since: datetime | None = None, by: str = "unit") -> dict[
         "by_version": _group(sessions, lambda s: f"{s.workflow}@{s.version or '?'}"),
         "units": by_unit(ts), "criteria": criteria(ts), "arms": arms(ts), "timeouts": timeouts(ts), "prompts": prompts(ts),
         "time_profile": profile, "loops": loops, "ladder": ladder(ts),
-        "gap_flag": gap_flags(ts),
+        "gap_flag": gap_flags(ts), "route_share": route_shares(ts),
     }
+    if any(t.repairs for t in ts):
+        doc["repairs"] = repair_figures(ts)
     doc["by"] = by
     return doc

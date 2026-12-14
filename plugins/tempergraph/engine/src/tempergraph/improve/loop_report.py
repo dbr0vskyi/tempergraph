@@ -92,9 +92,18 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
               "issues_commented": sum(1 for r in loop if r.get("kind") == "issue_commented"),
               "proposals": len(props), "by_loop": sum(1 for p in props if p.get("author") == "loop"),
               "trials": len(trials), "shown_better": sum(1 for t in trials if t.get("decision") == "shown_better"),
+              "shown_better_unscorable": sum(int((t.get("unscorable") or {}).get("count") or 0) for t in trials
+                                             if t.get("decision") == "shown_better"),
               "opened": sum(1 for p in props if p.get("state") in ("opened", "merged", "closed")), "merged": None,
               "held_after_release": None}
+    latest: dict[str, dict[str, Any]] = {}  # LCR-B8: each cross-run rule's finding, its latest sighting
+    for f in sorted(findings, key=lambda f: str(f.get("at") or "")):
+        if f.get("lens") == "cost" and f.get("rule"):
+            latest[str(f.get("fingerprint"))] = {"rule": f["rule"], "unit": f.get("unit"), "cause": f.get("cause"),
+                                                 "at": f.get("at"), "files": bool(f.get("files")),
+                                                 "figures": dict(f.get("figures") or {})}
     return {"workflow": workflow, "funnel": funnel,
+            "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
             "issue_precision": {"value": None, "not_derived": NOT_DERIVED},
             "time_to_fix_days": {"value": None, "not_derived": NOT_DERIVED},
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
@@ -140,7 +149,8 @@ def text(doc: Mapping[str, Any]) -> str:
         f = w["funnel"]
         lines.append(f"{w['workflow']}: findings {f['findings']} → clusters {f['clusters']} → issues {f['issues_filed']} "
                      f"(+{f['issues_commented']} comments) → proposals {f['proposals']} ({f['by_loop']} by the loop) → "
-                     f"trials {f['trials']} → shown better {f['shown_better']} → opened {f['opened']} → merged n/a")
+                     f"trials {f['trials']} → shown better {f['shown_better']} "
+                     f"({f['shown_better_unscorable']} cases unscorable) → opened {f['opened']} → merged n/a")
         s = w["loop_spend"]
         lines.append("  spend: " + ", ".join(f"{k} ${v['reported']:.2f} reported, ${v['estimated']:.2f} estimated"
                                              for k, v in s.items()))
@@ -148,6 +158,10 @@ def text(doc: Mapping[str, Any]) -> str:
         lines.append("  label coverage: " + (", ".join(f"{k} {v:.0%}" for k, v in cov.items()) if cov else "no gates"))
         lines.append(f"  reviews {w['reviews']}, days capped {w['skipped_daily_cap']}; precision, time to fix, held "
                      f"after release, saving: not derived ({NOT_DERIVED})")
+        for r in w.get("rules") or ():
+            figs = ", ".join(f"{k} {v}" for k, v in sorted(r["figures"].items()))
+            lines.append(f"  rule {r['rule']} {r['unit'] or '-'}: {figs or 'no figures'}"
+                         + ("" if r["files"] else " (recorded, not filed)"))
         from tempergraph.improve import rates
 
         for c in w.get("clusters") or ():

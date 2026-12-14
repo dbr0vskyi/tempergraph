@@ -98,6 +98,16 @@ def read_items(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], workdir:
     return [MapItem(id=it.id, text=it.text[:ITEM_TEXT]) for it in items]
 
 
+def unlisted_source(spec: WorkflowSpec, unit: str, state: Mapping[str, Any]) -> bool:
+    """HUM-B27: true when a map names `unit` as the source of its list and the value it reads has no pointer yet (the
+    test `read_items` makes first), so a `proceed` at the unit's pause could only end in a missing-list stop."""
+    held = (state.get("artifacts") or {}).get(unit) or {}
+    for u in spec.units.values():
+        if u.map is not None and u.map.items_from[0] == unit and not held.get(u.map.items_from[1]):
+            return True
+    return False
+
+
 def record(state: Mapping[str, Any], unit: str) -> dict[str, Any]:
     return dict((state.get("maps") or {}).get(unit) or {})
 

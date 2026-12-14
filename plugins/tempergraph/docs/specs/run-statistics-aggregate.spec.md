@@ -179,6 +179,14 @@ WHEN the aggregator writes the figures of a group THE aggregator SHALL write non
 - GIVEN rows of runs that finished without an operator's stop WHEN `aggregate` runs THEN the file holds the count and denominator of RSA-B10 and no unattended rate
 - GIVEN a built file WHEN its figures are listed THEN none is the undesigned touches of a run, the agent's own rescue share, the relay quality, a person's wait or the supervision cost of a run
 
+### RSA-B21 A file that cannot be written is refused
+
+WHEN the file `--out` names cannot be written, whatever the cause, THE aggregator SHALL refuse the build ([PRR-B11](published-run-rows.spec.md)) with one line on the error stream, and nothing else on it, that begins `tempergraph: refused:` and names the file and the type name of the error.
+
+- GIVEN `--out` naming a file below a path that is a file WHEN `aggregate` runs THEN it exits with code 2, the error stream holds that one line, standard output holds nothing and no file exists at the path
+- GIVEN `--out` naming a folder that exists WHEN `aggregate` runs THEN it refuses in the same way and the folder holds the files it held
+- GIVEN `--out` naming a file in a folder that can be written WHEN `aggregate` runs THEN it writes the aggregate and exits 0
+
 ## Acceptance criteria
 
 - RSA-AC1 (RSA-B1, RSA-B3): Built twice from one fixture, the second time with the rows in the reverse order, the aggregate holds the same bytes, and each time in it is the end time of a row of the fixture
@@ -197,3 +205,4 @@ WHEN the aggregator writes the figures of a group THE aggregator SHALL write non
 - RSA-AC14 (RSA-B19): `aggregate` on a fixture of rows writes the file `--out` names in a folder it makes and nothing to standard output, writes the same JSON text to standard output when `--out` is absent, and leaves the files of a fixture run store unchanged
 - RSA-AC15 (RSA-B20): The figures of every group of a built file are those of RSA-B10 to RSA-B14, and none of them is a figure that `report --supervision` computes
 - RSA-AC16 (RSA-B1, RSA-B3, RSA-B4, RSA-B5, RSA-B6, RSA-B7, RSA-B8, RSA-B9, RSA-B10, RSA-B11, RSA-B12, RSA-B13, RSA-B14, RSA-B16, RSA-B17): A build over a fixture of rows gives, for every count, denominator, period, version and figure of every group, what the expected aggregate kept with the fixture holds
+- RSA-AC17 (RSA-B21): `aggregate` on a fixture of rows with `--out` naming a file below a file, and with `--out` naming an existing folder, exits with code 2 each time; the error stream holds one line, `tempergraph: refused:` with the file and the type name of the error, and no traceback; standard output holds nothing; and every file of the fixture, a run store included, is as it was

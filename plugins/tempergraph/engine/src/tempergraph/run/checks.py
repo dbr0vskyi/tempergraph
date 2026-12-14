@@ -21,12 +21,13 @@ from typing import Any
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn
+from tempergraph.run import command_turn, recorded
 from tempergraph.run.commands import (
     CommandRefusal,
     CommandRun,
     ResolvedCommand,
     declared_long,
+    environment_reaches,
     long_commands,
     python_path_outside,
     resolve_command,
@@ -38,6 +39,7 @@ ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
 FINDING_TO_RESULT = {"pass": "PASS", "n_a": "PASS", "maybe": "MAYBE", "fail": "FAIL"}
 FACT_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 MAX_FACTS = 20
+ENVIRONMENT_REFUSAL = "not a base run: environment reaches the workspace or main checkout"  # CRO-B8
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -100,6 +102,7 @@ class CheckContext:
     settings: Mapping[str, Any] = field(default_factory=dict)
     criteria: tuple[dict[str, Any], ...] = ()
     allow: tuple[str, ...] = ()
+    adjustment: Mapping[str, Any] | None = None  # CTN-B14: the thread's adjustment, None for a thread that continues none
     # CHK-B24, CHK-B25: the calls the attempt's session made, in order, each `{name, capability, target, ok}`;
     # None where no record is trustworthy (a stand-in that reports tool names only, no call, a dropped tool line, the preview)
     session: tuple[Mapping[str, Any], ...] | None = None
@@ -112,6 +115,7 @@ class CheckContext:
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
     short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
+    ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`, the most a command's seconds pass its limit, times it
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`
     turn_thread: str = ""
@@ -131,10 +135,67 @@ class CheckContext:
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
     _own_dir: Path | None = field(default=None, init=False, repr=False)
+    _overlay_dirs: list[Path] = field(default_factory=list, init=False, repr=False)  # CRO-B4: checkouts with files laid
+    # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
+    runs_root: Path | None = None
+    # CLRD-B1, CLRD-B4: the gate's limit the seconds are read against (None outside a gate's check), the recorder of
+    # each move of the check's limit (the worker's line of it), and the seconds the check's limit has moved so far
+    gate_limit_s: float | None = None
+    limit_record: Callable[[dict[str, Any]], None] | None = None
+    moved_s: float = 0.0
 
     @property
     def deadline_s(self) -> float:
         return max(0.0, self.deadline_at - time.monotonic())
+
+    def recorded_s(self, cmd: ResolvedCommand) -> float | None:
+        """CLRD-B2: the recorded duration of the command (its scrubbed argument list and folder); None when none."""
+        if self.runs_root is None:
+            return None
+        return recorded.recorded_duration(self.runs_root, [scrub(a) for a in cmd.argv], cmd.cwd)
+
+    def _given(self, cmd: ResolvedCommand, base_limit: float, timeout_s: float | None) -> tuple[float, float | None]:
+        """CLRD-B1, CLRD-B3: the seconds a command is given, and the recorded duration they were read from (None when
+        the seconds are `base_limit`). The smaller of 1.25 times the recorded duration and the ceiling times the gate's
+        limit, cut to the command's own limit, counts only when it is above the gate's limit; a preview gives none
+        beyond the gate's limit (LTG-B1), and a script's check has no gate limit."""
+        if self.preview or self.gate_limit_s is None:
+            return base_limit, None
+        rec = self.recorded_s(cmd)
+        if rec is None:
+            return base_limit, None
+        seconds = min(1.25 * rec, self.ceiling * self.gate_limit_s)
+        if timeout_s:
+            seconds = min(seconds, timeout_s)
+        if seconds <= self.gate_limit_s:
+            return base_limit, None
+        return seconds, rec
+
+    def _prepare(self, cmd: ResolvedCommand, timeout_s: float | None) -> tuple[float, float, float | None, float]:
+        """CLRD-B4: the seconds of a command about to start, with the check's limit moved by the seconds beyond what
+        remained (so the minimum start test meets the moved limit). Returns the base limit (heavy and long read it),
+        the seconds given, the recorded duration they were read from, and the seconds moved."""
+        base_left = self.deadline_s
+        base = min(timeout_s, base_left) if timeout_s else base_left
+        seconds, read_from = self._given(cmd, base, timeout_s)
+        moved = max(0.0, seconds - base_left)
+        if moved:
+            self._move(moved)
+        return base, seconds, read_from, moved
+
+    def _move(self, extra: float) -> None:
+        """CLRD-B4: the check's limit moves by `extra` seconds (negative: taken back); the worker is told each move."""
+        self.deadline_at += extra
+        self.moved_s += extra
+        if self.limit_record is not None and extra:
+            self.limit_record({"extra_s": round(extra, 3)})
+
+    def _keep_move(self, r: CommandRun, moved: float) -> CommandRun:
+        """CLRD-B4: a command that did not start (refused, left to the gate, a reuse hit, a spent wait) gives back the
+        seconds it moved the limit by; a command that started keeps them."""
+        if moved and (r.not_started or r.reused or r.left_to_gate or r.turn_spent):
+            self._move(-moved)
+        return r
 
     def read_text(self, path: str | Path, max_bytes: int = 1_000_000) -> str:
         p = (self.workdir / path).resolve()
@@ -147,64 +208,146 @@ class CheckContext:
         return resolve_command(self.allow, text, self.workdir)
 
     def run(self, cmd: ResolvedCommand | str, timeout_s: float | None = None, reuse: bool = False,
-            min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = ()) -> CommandRun:
+            min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = (),
+            leave_out: Sequence[str] = (), overlay: Sequence[str] = ()) -> CommandRun:
         if isinstance(cmd, str):
             got = self.resolve(cmd)
             if isinstance(got, CommandRefusal):
-                return CommandRun(argv=(clip(scrub(cmd), 200),), not_started=True, at_base=at_base,
-                                  extra={"refused": got.reason})
+                return self._added(CommandRun(argv=(clip(scrub(cmd), 200),), not_started=True, at_base=at_base,
+                                              reason="command refused", extra={"refused": got.reason}))
             cmd = got
+        ov = sorted({overlay} if isinstance(overlay, str) else {str(p) for p in overlay})
+        if ov:  # CRO-B2, CRO-B3: refused before any key, store, process or checkout; the run is listed (CRR-B8)
+            why = "overlay needs at_base" if not at_base else self._overlay_refusal(ov)
+            if why:
+                return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, prefix=cmd.prefix,
+                                              cwd=cmd.cwd or None, overlay=ov, reason=why, extra={"refused": why}))
         if python_path_outside(python_path, self.workdir, exists=not at_base):
             listed = [python_path] if isinstance(python_path, str) else [str(p) for p in python_path]
-            return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
-                              extra={"refused": "python path outside the workspace"})
+            return self._added(CommandRun(
+                argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed, prefix=cmd.prefix,
+                cwd=cmd.cwd or None, reason="python path outside the workspace",
+                extra={"refused": "python path outside the workspace"}))
         pp = list(python_path)
-        held = self._alone_hit(cmd, at_base, pp)  # KIL-B10: before the key and the store, whatever the exit code
+        if at_base and self.environment_reaches_here():  # CRO-B8: before any key, stored result, checkout or process
+            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
+                                          prefix=cmd.prefix, cwd=cmd.cwd or None, overlay=ov,
+                                          reason=ENVIRONMENT_REFUSAL, extra={"refused": ENVIRONMENT_REFUSAL}))
+        held = self._alone_hit(cmd, at_base, pp, ov)  # KIL-B10: before the key and the store, whatever the exit code
         if held is not None:
             return self._added(held)
         if at_base:
-            return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
+            r = self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp, ov)
+            r.overlay = ov
+            return r
+        base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
+        return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
+                                              leave_out), moved)
+
+    def environment_reaches_here(self) -> bool:
+        """CRO-B8: the engine's own `PYTHONPATH` leads into the workspace or the main checkout."""
+        return environment_reaches(os.environ.get("PYTHONPATH"), self.workdir, self.main_checkout)
+
+    def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
+        """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
+        root = self.workdir.resolve()
+        paths = sorted(set(paths))
+        if len(paths) > 500:  # CRO-B7: before any path is looked up
+            return "overlay names too many files"
+        total = 0
+        for p in paths:
+            if "\x00" in p:
+                return "overlay path holds a NUL byte"
+            parts = Path(p).parts
+            try:
+                too_long = any(len(c.encode("utf-8", errors="surrogateescape")) > 255 for c in parts)
+            except UnicodeEncodeError:  # a name whose bytes cannot be counted names no file
+                return "overlay path names no file"
+            if too_long:
+                return "overlay path name too long"
+            if parts and parts[0].casefold() == ".git":  # a folder of any letter case: a file system may fold it
+                return "overlay path in the git folder"
+            if not p or Path(p).is_absolute() or ".." in parts:
+                return "overlay path outside the workspace"
+            try:
+                target = (self.workdir / p).resolve()
+                if not target.is_relative_to(root):
+                    return "overlay path outside the workspace"
+                if (parts and parts[0] == ".tempergraph") or target.is_relative_to(root / ".tempergraph"):
+                    return "overlay path in the state root"
+                if not target.is_file():
+                    return "overlay path names no file"
+                total += target.stat().st_size
+            except (OSError, ValueError, RuntimeError):  # RuntimeError: a symbolic-link loop on Python 3.11 and 3.12
+                return "overlay path names no file"
+        if total > 33_554_432:
+            return "overlay files too large"
+        return None
+
+    def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
+                  base: float, seconds: float, read_from: float | None, leave_out: Sequence[str] = ()) -> CommandRun:
+        """The command in the workspace, under the seconds `_prepare` gave it (`seconds`, read from `read_from` when
+        that is not None); `base` is the limit heavy and long are read against (CLRD-B9)."""
         left = self.deadline_s
         if left < min_start_s or left <= 0:
             if self.preview:  # LTG-B1: a preview leaves a command it has no time for to the gate
                 return self._added(self._left(cmd, timeout_s, left, pp, False))
-            r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp)
+            r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp, prefix=cmd.prefix, cwd=cmd.cwd or None,
+                           reason="no time left")
             self.runs.append(r)
             return r
-        key = reuse_key(cmd, self.workdir, pp) if reuse and self.reuse_store is not None else None
+        asked = reuse and self.reuse_store is not None
+        named = sorted(set(leave_out)) if asked else []  # CRR-B4: only a call that asked for reuse records its paths
+        key = reuse_key(cmd, self.workdir, pp, named) if asked else None
         if key is not None:
             hit = _stored(self.reuse_store, key)
             if hit is not None:
                 hit.python_path = pp
+                hit.left_out = named
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        limit = min(timeout_s, left) if timeout_s else left
+        limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
-            recorded = self._recorded_heavy(cmd, limit)
+            recorded = self._recorded_heavy(cmd, base)
             if recorded is not None:
                 return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
         waited = 0.0
         if self.preview:  # TRN-B16
-            token, spent = self._preview_take(cmd, limit, pp, False, timeout_s, left)
+            token, spent = self._preview_take(cmd, base, pp, False, timeout_s, left)
         else:
-            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, False)
+            token, spent, taken, waited = self._take(cmd, base, timeout_s, pp, False)
+            if read_from is None or waited:
+                limit = taken
         if spent is not None:
             return spent
         over = self._other_holds()
         try:
             r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix))
+                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix),
+                            on_start=self._on_start(token))
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
+        self._stamp(r, read_from)
+        r.left_out = named
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
-                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta())
+                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta(),
+                             unit=self._unit())
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
             self._row(key, cmd, r, False)
         return r
+
+    def _unit(self) -> str | None:
+        """CLRD-B6: the unit a row holds: the gate's, and None for a command with no gate (a script's)."""
+        return self.unit if self.gate_limit_s is not None else None
+
+    def _stamp(self, r: CommandRun, read_from: float | None) -> None:
+        """CLRD-B6: the gate's limit the run was read against, and the recorded duration its seconds beyond the limit came
+        from (None when they were no more than the limit)."""
+        r.gate_limit_s, r.limit_read_from_s = self.gate_limit_s, read_from
 
     def _row(self, key: str | None, cmd: ResolvedCommand, r: CommandRun, at_base: bool) -> None:
         """KIL-B22, KIL-B23: the row of a finished command. A call that asked for reuse keeps its key, unless the exit
@@ -212,19 +355,37 @@ class CheckContext:
         if self.reuse_store is None:
             return
         reusable = key is not None and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ())
-        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable)
+        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable,
+               unit=self._unit())
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
-                     pp: list[str]) -> CommandRun:
+                     pp: list[str], ov: list[str] | None = None) -> CommandRun:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
+        at, seconds, read_from, moved = self._prepare(cmd, timeout_s)
+        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from,
+                                                      ov or []), moved)
+
+    def _run_at_base_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
+                          pp: list[str], at: float, seconds: float, read_from: float | None,
+                          ov: list[str] | None = None) -> CommandRun:
+        """The command at the base under the seconds `_prepare` gave it; `at` is the base limit (CLRD-B9)."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
         if self.preview and (left < min_start_s or left <= 0):  # LTG-B1: only for lack of time at the base
             return self._added(self._left(cmd, timeout_s, left, pp, True))
-        if left < min_start_s or left <= 0 or not gitmod.is_commit_id(base):
-            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
-        key = base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp) \
-            if reuse and self.reuse_store is not None else None
+        if left < min_start_s or left <= 0:
+            return self._added(self._unstarted(cmd, pp, "no time left"))
+        if not gitmod.is_commit_id(base):
+            return self._added(self._unstarted(cmd, pp, "no base commit"))
+        files: dict[str, tuple[bytes, bool]] = {}
+        if ov:  # CRO-B5: each file is read once, for the key and for the copy
+            try:
+                files = self._read_overlay(ov)
+            except OSError:
+                return self._added(self._unstarted(cmd, pp, "checkout failed"))
+            okey = overlay_reuse_key(cmd, self.workdir, base, pp, files)
+        asked = reuse and self.reuse_store is not None
+        key = (okey if ov else base_reuse_key(cmd, self.workdir, base, pp)) if asked else None
         if key is not None:
             hit = _stored(self.reuse_store, key, at_base=True)
             if hit is not None:
@@ -232,41 +393,54 @@ class CheckContext:
                 return self._added(hit)
         try:
             if cmd.cwd and not gitmod.folder_in_commit(self.workdir, base, cmd.cwd):
-                return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
-            where = self._checkout(base)
+                return self._added(self._unstarted(cmd, pp, "folder not in base commit"))
+            where = self._overlay_checkout(base, ov, files)[0] if ov else self._checkout(base)
         except (gitmod.GitError, OSError):
-            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+            return self._added(self._unstarted(cmd, pp, "checkout failed"))
         if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
-            return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
-                              extra={"refused": "python path outside the workspace"})
+            return self._added(self._unstarted(cmd, pp, "python path outside the workspace",
+                                               extra={"refused": "python path outside the workspace"}))
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        limit = min(timeout_s, left) if timeout_s else left
+        limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         waited = 0.0
         if self.preview:  # TRN-B16
-            token, spent = self._preview_take(cmd, limit, pp, True, timeout_s, left)
+            token, spent = self._preview_take(cmd, at, pp, True, timeout_s, left)
         else:
-            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, True)
+            token, spent, taken, waited = self._take(cmd, at, timeout_s, pp, True)
+            if read_from is None or waited:
+                limit = taken
         if spent is not None:
             return spent
         over = self._other_holds()
         try:
             r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix))
+                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix),
+                            on_start=self._on_start(token))
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
         r.at_base = True
+        r.overlay = list(ov or [])
+        self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
         self._added(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
                 store_killed(self.reuse_store,
-                             key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
-                             meta=self._preview_meta())
+                             key or (okey if ov else base_reuse_key(cmd, self.workdir, base, pp)), r, at_base=True,
+                             meta=self._preview_meta(), unit=self._unit())
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
         return r
+
+    @staticmethod
+    def _unstarted(cmd: ResolvedCommand, pp: list[str], reason: str,
+                   extra: dict[str, Any] | None = None) -> CommandRun:
+        """CRR-B7: the run of a command at the base that did not start, with the prefix and folder a run holds, so the
+        digest of the check's commands is the same whatever their states."""
+        return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp, prefix=cmd.prefix,
+                          cwd=cmd.cwd or None, reason=reason, extra=extra or {})
 
     def _preview_meta(self) -> dict[str, Any] | None:
         """KIL-B1, LTG-B2: the fields a preview's killed row holds, so a later preview of the visit leaves the command."""
@@ -279,7 +453,8 @@ class CheckContext:
         """LTG-B1: the run of a command the preview does not start; no process and no row."""
         limit = min(timeout_s, left) if timeout_s else left
         return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=pp, left_to_gate=True,
-                          prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, recorded_s=recorded)
+                          prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, recorded_s=recorded,
+                          reason="left to the gate")
 
     def _recorded_heavy(self, cmd: ResolvedCommand, limit: float) -> tuple[float] | None:
         """LTG-B2, LTG-B3: (seconds of the recorded run,) when the visit's kill or the latest record makes the command
@@ -306,10 +481,20 @@ class CheckContext:
         return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
                                                                               self.short_share)
 
-    def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float) -> None:
+    def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float,
+              where: tuple[int, int, str | None, str | None] | None = None) -> None:
+        """TRN-B15, TRQ-B3: a wait record; `where` (place, ahead, holder, holder prefix) is given on `waiting` and
+        `moved` only, and holds ids and numbers, never argument text."""
         if self.turn_record is not None:
-            self.turn_record({"state": state, "prefix": cmd.prefix, "cwd": cmd.cwd or None, "at_base": at_base,
-                              "waited_s": round(waited, 3)})
+            rec: dict[str, Any] = {"state": state, "prefix": cmd.prefix, "cwd": cmd.cwd or None, "at_base": at_base,
+                                   "waited_s": round(waited, 3)}
+            if where is not None:
+                rec["place"], rec["ahead"] = where[0], where[1]
+                if where[2] is not None:
+                    rec["holder"] = where[2]
+                if where[3] is not None:
+                    rec["holder_prefix"] = where[3]
+            self.turn_record(rec)
 
     def _other_holds(self) -> bool:
         """KIL-B19: whether another run holds the machine's turn now (a read; False for a context with no turn)."""
@@ -327,8 +512,22 @@ class CheckContext:
         assert self.turn_home is not None and self.turn_lock is not None
         if self.turn_off:
             return None, self._spent(cmd, limit, pp, at_base), limit, 0.0
+        clock = self.turn_clock
+        began = clock()
+        here: list[tuple[int, int, str | None, str | None]] = []
+        announced = [False]
+
+        def on_place(place: int, ahead: int, holder: str | None, holder_prefix: str | None) -> None:
+            here[:] = [(place, ahead, holder, holder_prefix)]
+            if announced[0]:  # TRQ-B4: a change of place writes `moved`, which never ends the wait
+                self._note("moved", cmd, at_base, clock() - began, here[0])
+
+        def on_wait(state: str) -> None:
+            announced[0] = True
+            self._note(state, cmd, at_base, 0.0, here[0] if here else None)
+
         got = command_turn.acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix, self.turn_wait_s,
-                                   on_wait=lambda s: self._note(s, cmd, at_base, 0.0), clock=self.turn_clock,
+                                   on_wait=on_wait, on_place=on_place, clock=clock,
                                    sleep=self.turn_sleep, token=self.turn_token or None)
         if got.waited_s > 0:
             self.waited_s += got.waited_s
@@ -343,7 +542,15 @@ class CheckContext:
 
     def _spent(self, cmd: ResolvedCommand, limit: float, pp: list[str], at_base: bool) -> CommandRun:
         return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=pp,
-                                      prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, turn_spent=True))
+                                      prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, turn_spent=True,
+                                      reason="no turn"))
+
+    def _on_start(self, token: str | None) -> Callable[[int], None] | None:
+        """TRH-B2: the callback that names the command's process in the hold of `token`; None with no token or turn."""
+        home = self.turn_home
+        if not token or home is None:
+            return None
+        return lambda pid: command_turn.attach(home, token, pid)
 
     def _free(self, token: str | None) -> None:
         if token and self.turn_home is not None:
@@ -362,12 +569,14 @@ class CheckContext:
             return None, self._added(self._left(cmd, timeout_s, left, pp, at_base))
         return got.token, None
 
-    def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str]) -> CommandRun | None:
-        """The latest run alone of this place, argument list, folder and Python path, marked reused; None when none."""
+    def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str],
+                   ov: Sequence[str] = ()) -> CommandRun | None:
+        """The latest run alone of this place, argument list, folder, Python path and overlay, marked reused; None
+        when none (CRO-B5: a call answers only a run alone with the same overlay)."""
         argv = tuple(scrub(a) for a in cmd.argv)
         for r in reversed(self.alone):
             if r.at_base == at_base and tuple(r.argv) == argv and (r.cwd or None) == (cmd.cwd or None) \
-                    and list(r.python_path) == pp:
+                    and list(r.python_path) == pp and list(r.overlay) == list(ov):
                 return dataclasses.replace(r, reused=True)
         return None
 
@@ -378,11 +587,7 @@ class CheckContext:
     def _checkout(self, base: str) -> Path:
         """The folder of the workspace in the checkout of `base`, made once per context (CHK-B18)."""
         if self._base_workdir is None:
-            if self.base_dir is None:
-                self._own_dir = Path(tempfile.mkdtemp(prefix="tempergraph-base-"))
-            root = self._own_dir or self.base_dir
-            assert root is not None
-            root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            root = self._checkout_root()
             dest = root / "base"
             try:
                 self._base_workdir = gitmod.base_checkout(self.workdir, base, dest)
@@ -392,8 +597,63 @@ class CheckContext:
             self.base_checkout = dest
         return self._base_workdir
 
+    def _checkout_root(self) -> Path:
+        """The folder the context's checkouts are made in: `base_dir`, or a temporary folder of its own."""
+        if self.base_dir is None and self._own_dir is None:
+            self._own_dir = Path(tempfile.mkdtemp(prefix="tempergraph-base-"))
+        root = self._own_dir or self.base_dir
+        assert root is not None
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        return root
+
+    def _read_overlay(self, overlay: Sequence[str]) -> dict[str, tuple[bytes, bool]]:
+        """CRO-B5: each named workspace file read once, its bytes and executable bit; OSError when one cannot be read."""
+        read: dict[str, tuple[bytes, bool]] = {}
+        for p in sorted(overlay):
+            f = self.workdir / p
+            read[p] = (f.read_bytes(), bool(f.stat().st_mode & 0o111))
+        return read
+
+    def _overlay_checkout(self, base: str, overlay: Sequence[str],
+                          files: Mapping[str, tuple[bytes, bool]] | None = None
+                          ) -> tuple[Path, dict[str, tuple[bytes, bool]]]:
+        """CRO-B1, CRO-B4: a checkout of `base` of its own with a copy of each named workspace file laid in it. Each
+        file is read once (bytes and executable bit) unless `files` holds them; a copy replaces whatever the base holds
+        at its place, never writing through a link, and a place that is a folder, or a parent that is a file or a link,
+        raises OSError. Returns the folder of the workspace in the checkout and the files read; a checkout that fails
+        is removed."""
+        read = dict(files) if files is not None else {
+            p: ((self.workdir / p).read_bytes(), bool((self.workdir / p).stat().st_mode & 0o111))
+            for p in sorted(overlay)}
+        root = self._checkout_root()
+        dest = root / f"overlay-{len(self._overlay_dirs) + 1}"
+        self._overlay_dirs.append(dest)
+        try:
+            folder = gitmod.base_checkout(self.workdir, base, dest)
+            for rel, (data, executable) in sorted(read.items()):
+                place = folder
+                for part in Path(rel).parts[:-1]:
+                    place = place / part
+                    if place.is_symlink() or (place.exists() and not place.is_dir()):
+                        raise NotADirectoryError(f"overlay parent is not a folder: {part}")
+                    place.mkdir(exist_ok=True)
+                target = place / Path(rel).name
+                if target.is_symlink() or target.is_file():
+                    target.unlink()
+                elif target.exists():
+                    raise IsADirectoryError(f"overlay place is a folder: {rel}")
+                target.write_bytes(data)
+                target.chmod(0o755 if executable else 0o644)
+        except (gitmod.GitError, OSError):
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
+        return folder, read
+
     def cleanup(self) -> None:
         """CHK-B21: remove the base checkout this context made, and the folder it made for it."""
+        for d in self._overlay_dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        self._overlay_dirs = []
         if self.base_checkout is not None:
             shutil.rmtree(self.base_checkout, ignore_errors=True)
         if self._own_dir is not None:
@@ -401,19 +661,46 @@ class CheckContext:
         self.base_checkout = self._base_workdir = self._own_dir = None
 
 
-def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, unit: str, visit: int,
-                   python_path: Sequence[str] = ()) -> str:
-    """CHK-B20: argv, resolved program, the command's folder, the base commit, the unit, the visit and the python
-    path (CRE-B6); never the workspace's head, status or files."""
+def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str] = ()) -> str:
+    """CHK-B20: argv, resolved program, the command's folder, the base commit and the python path (CRE-B6); no unit
+    and no visit, so the units of a thread share a result; never the workspace's head, status or files."""
     prog = shutil.which(cmd.argv[0]) if cmd.argv else None
-    parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base, unit, visit]
+    parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base]
     if python_path:
         parts.append(list(python_path))
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = ()) -> str:
+def overlay_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str],
+                      files: Mapping[str, tuple[bytes, bool]]) -> str:
+    """CRO-B5: the key of a command at the base with named workspace files laid over it: a marker of its own, the
+    argument list, folder, resolved program, base commit, Python path and each named path (sorted) with the digest of
+    its bytes and executable bit. Never equal to `base_reuse_key` or `reuse_key`."""
+    prog = shutil.which(cmd.argv[0]) if cmd.argv else None
+    parts: list[Any] = ["at_base_overlay", list(cmd.argv), cmd.cwd, prog, base, list(python_path),
+                        [[p, hashlib.sha256(data).hexdigest(), executable] for p, (data, executable) in sorted(files.items())]]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def _left_out_of(path: str, leave_out: Sequence[str]) -> bool:
+    """CRR-B3: whether `path` equals a named path or lies under it, by whole components. A malformed path (empty,
+    absolute, holding `..`) names no file of the workspace and leaves none out."""
+    parts = path.split("/")
+    for named in leave_out:
+        want = named.rstrip("/").split("/")
+        if not named or named.startswith("/") or ".." in want or "" in want:
+            continue
+        if parts[:len(want)] == want:
+            return True
+    return False
+
+
+def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = (),
+              leave_out: Sequence[str] = ()) -> str:
     """CHK-B12, CHK-B13: argv, working folder, resolved program and the content of the tree, no history.
+
+    `leave_out` names workspace paths (a folder stands for every file under it) that are part of the key as a sorted
+    list and whose files are not read (CRR-B1 to CRR-B3); none named adds nothing to the digest.
 
     The tree is every file git tracks and every untracked file git does not ignore (every file outside a git
     repository), outside the state root, each by path, bytes and executable bit, read once. A commit of unchanged
@@ -424,7 +711,12 @@ def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = 
     h.update(json.dumps([list(cmd.argv), cmd.cwd, prog]).encode())
     if python_path:
         h.update(json.dumps(["python_path", list(python_path)]).encode())
+    named = sorted(set(leave_out))
+    if named:
+        h.update(json.dumps(["left_out", named]).encode())
     for path in sorted(_tree_files(workdir)):
+        if named and _left_out_of(path, named):
+            continue
         f = workdir / path
         try:
             if not f.is_file():
@@ -468,6 +760,8 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
                 continue
             r = row["run"]
             if r.get("outcome") == "killed":  # KIL-B3: a killed row is never returned as reused
+                continue
+            if r.get("finished") is False:  # CHK-B13: a run that did not finish is never returned
                 continue
             limit = r.get("limit_s")  # a row with no `outcome` is a finished run (KIL-B3)
             return CommandRun(argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
@@ -553,14 +847,15 @@ def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str 
 
 
 def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False,
-           meta: Mapping[str, Any] | None = None) -> None:
+           meta: Mapping[str, Any] | None = None, unit: str | None = None) -> None:
     """Appends one row. The row of a call that asked for no reuse (empty key) or whose exit code is listed is a duration
-    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23)."""
+    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23). `unit` is the gate's unit, None for a
+    command with no gate (CLRD-B6)."""
     if store is None:
         return
     try:
         store.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json()}
+        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json(), "unit": unit}
         if meta:
             row.update(meta)
         if no_reuse:
@@ -572,9 +867,9 @@ def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
 
 
 def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
-                 meta: Mapping[str, Any] | None = None) -> None:
+                 meta: Mapping[str, Any] | None = None, unit: str | None = None) -> None:
     """KIL-B1: the row of a command killed at its limit, written before the call that ran it returns."""
-    _store(store, key, run, at_base=at_base, meta=meta)
+    _store(store, key, run, at_base=at_base, meta=meta, unit=unit)
 
 
 def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
@@ -591,7 +886,20 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         left_to_gate=bool(doc.get("left_to_gate")),
         recorded_s=float(doc["recorded_s"]) if doc.get("recorded_s") is not None else None,
         turn_spent=bool(doc.get("turn_spent")), waited_s=float(doc.get("waited_s") or 0),
-        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")))
+        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")),
+        gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
+        limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
+        left_out=[str(p) for p in doc.get("left_out") or []],
+        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""))
+
+
+def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """CLRD-B7: the entries of the commands given more seconds than their gate's limit, in the order they ran, each
+    `{prefix, cwd, at_base, limit_s, gate_limit_s, limit_read_from_s}` with no argument text."""
+    return [{"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None, "at_base": bool(r.get("at_base")),
+             "limit_s": r.get("limit_s"), "gate_limit_s": r.get("gate_limit_s"),
+             "limit_read_from_s": r.get("limit_read_from_s")}
+            for r in runs if r.get("limit_read_from_s") is not None]
 
 
 def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, timeout_s: float) -> CommandRun | None:
@@ -607,8 +915,12 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     at_base = bool(killed.get("at_base"))
     if isinstance(cmd, CommandRefusal) or python_path_outside(pp, ctx.workdir, exists=not at_base):
         return None
+    if at_base and ctx.environment_reaches_here():  # CRO-B8
+        return None
     where = ctx.workdir
     base = ""
+    ov = sorted({str(p) for p in killed.get("overlay") or []}) if at_base else []
+    files: dict[str, tuple[bytes, bool]] = {}
     if at_base:
         base = ctx.git.base if ctx.git is not None else ""
         if not gitmod.is_commit_id(base):
@@ -616,29 +928,40 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         try:
             if cmd.cwd and not gitmod.folder_in_commit(ctx.workdir, base, cmd.cwd):
                 return None
-            where = ctx._checkout(base)
+            if ov:  # CRO-B5: the same refusals as `run`, then the files laid again
+                if ctx._overlay_refusal(ov):
+                    return None
+                files = ctx._read_overlay(ov)
+            where = ctx._overlay_checkout(base, ov, files)[0] if ov else ctx._checkout(base)
         except (gitmod.GitError, OSError):
             return None
         if python_path_outside(pp, where):
             return None
+    ctx.gate_limit_s = float(timeout_s)  # CLRD-B1: the seconds are read against the gate's limit, as the check's are
+    seconds, read_from = ctx._given(cmd, timeout_s, None)  # a run alone moves no deadline (CLRD-B4)
     token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
     over = ctx._other_holds()
     try:
-        r = run_command(cmd, where, out_path, timeout_s, main=ctx.main_checkout, python_path=pp,
-                        summary_pattern=ctx.summary_patterns.get(cmd.prefix))
+        r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
+                        summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token))
         r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
         ctx._free(token)
     if r.exit_code is None and not r.timed_out:
         return None  # it did not start
+    ctx._stamp(r, read_from)
     r.at_base = at_base
+    r.overlay = ov
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
-    key = base_reuse_key(cmd, ctx.workdir, base, ctx.unit, ctx.visit, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
-    _store(ctx.reuse_store, key, r, at_base=at_base,
+    if ov:
+        key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files)
+    else:
+        key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
+    _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
            no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
 
@@ -648,13 +971,22 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
     """KIL-B4, KIL-B6, KIL-B7: from a check result's `runs`, the entries of the commands killed at their limit, in
     order, with no argument text, and the killed runs themselves (argument list, Python path, output path) for the
     judge node. `last_finished_s` is the `duration_s` of the latest finished row of the store with the same argument
-    list and folder, in the workspace or at the base, None when no row has one."""
+    list and folder, in the workspace or at the base, None when no row has one. KIL-B6, CLRD-B11: each entry also holds
+    `gate_limit_s` (the row's) and `limit_read_from`, `learned` when the row's `limit_read_from_s` is a number, else
+    `configured`; `unfinished_commands` entries do not hold them."""
     killed = [r for r in runs if r.get("timed_out")]
     if not killed:
         return [], []
     keys = ("prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s", "output_path", "waited_s",
             "overlapped", "reported_failure")
-    return [{k: e[k] for k in keys} for e in _entries(killed, store_rows(store))], [dict(r) for r in killed]
+    out = []
+    for r, e in zip(killed, _entries(killed, store_rows(store)), strict=True):
+        gate = r.get("gate_limit_s")
+        entry = {k: e[k] for k in keys}
+        entry["gate_limit_s"] = float(gate) if gate is not None else None
+        entry["limit_read_from"] = "learned" if r.get("limit_read_from_s") is not None else "configured"
+        out.append(entry)
+    return out, [dict(r) for r in killed]
 
 
 def turn_spent_commands(runs: Sequence[Mapping[str, Any]], wait_s: float | None = None
@@ -716,6 +1048,40 @@ def command_counts(runs: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     return out
 
 
+def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], int, str | None]:
+    """CRR-B5, CRR-B6: one entry for each command a check asked for, in order, `(commands, count, digest)`. An entry
+    holds `state` (`killed`, `reused`, `not_started` or `run`), `prefix`, `cwd`, `at_base` and `left_out` when the run
+    holds it, and no argument text; the digest is the SHA-256 of the argument lists, folders, python paths and
+    `at_base` flags in order, so it follows the list and not the states."""
+    entries: list[dict[str, Any]] = []
+    for r in runs:
+        state = ("killed" if r.get("timed_out") else "reused" if r.get("reused")
+                 else "not_started" if r.get("not_started") else "run")
+        entry: dict[str, Any] = {"state": state, "prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None,
+                                 "at_base": bool(r.get("at_base"))}
+        if state in ("killed", "not_started"):  # CRR-B10: a word of the closed set, never argument text
+            word = str(r.get("reason") or ("limit" if state == "killed" else ""))
+            if word:
+                entry["reason"] = word
+        if r.get("left_out"):
+            entry["left_out"] = [str(p) for p in r["left_out"]]
+        if r.get("overlay"):
+            entry["overlay"] = [str(p) for p in r["overlay"]]
+        entries.append(entry)
+    if not runs:
+        return [], 0, None
+    parts = [[[str(a) for a in r.get("argv") or []], r.get("cwd") or None,
+              [str(p) for p in r.get("python_path") or []], bool(r.get("at_base"))] for r in runs]
+    digest = hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode("utf-8")).hexdigest()
+    return entries, len(entries), digest
+
+
+def command_fields(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The keys a `check` record adds for its commands: all three, or none when the check asked for no command."""
+    entries, count, digest = command_entries(runs)
+    return {"commands": entries, "command_count": count, "command_digest": digest} if entries else {}
+
+
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
     notes: list[str] = []
@@ -736,8 +1102,53 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
                              fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
                 for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
-                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs))
+                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
+                      reason=clip(scrub(res.reason), 200))
     return out, notes
+
+
+MAX_NOT_DECIDED = 20
+
+
+def _one_line(text: str, limit: int = 200) -> str:
+    return clip(" ".join(scrub(str(text or "")).split()), limit)
+
+
+def not_decided(res: CheckResult) -> list[dict[str, str]]:
+    """NDC-B1: what a `MAYBE` result did not decide: one entry for each `maybe` finding (criterion, `check` when it
+    names none, and the reason, `no reason given` when blank), plus one for the result when it has a reason or no
+    finding has that status; at most 20; empty for any other result."""
+    if res.result != "MAYBE":
+        return []
+    out: list[dict[str, str]] = []
+    maybes = [f for f in res.findings if f.status == "maybe"]
+    for f in maybes:
+        out.append({"criterion": str(f.criterion or "check"), "reason": _one_line(f.message) or "no reason given"})
+    if res.reason.strip() or not maybes:
+        out.append({"criterion": "check", "reason": _one_line(res.reason) or "no reason given"})
+    return out[:MAX_NOT_DECIDED]
+
+
+def environmental_route(res: CheckResult) -> bool:
+    """NDC-B3: a result marked environmental, or one with a command run that did not start or did not finish, takes
+    the route of an environmental result."""
+    return bool(res.environmental) or any(r.get("not_started") or not r.get("finished", True) for r in res.runs)
+
+
+NOT_SELECTED_SENTENCE = "This criterion was not selected for this run, so no judge grades it."
+
+
+def not_decided_blockers(res: CheckResult, not_selected: Any = ()) -> list[dict[str, Any]]:
+    """NDC-B5, HUM-B21: a blocker row for each `maybe` finding (criterion, place, the reason as the problem, fix), or one
+    row of criterion `check` with the result's reason when no finding has that status. CSL-B11: the problem of a row
+    whose criterion is in `not_selected` ends with a fixed sentence that it was not selected."""
+    def problem(f: Any) -> str:
+        text = _one_line(f.message) or "no reason given"
+        return f"{text} {NOT_SELECTED_SENTENCE}" if f.criterion and f.criterion in not_selected else text
+
+    rows = [{"criterion": f.criterion or "check", "place": f.place, "problem": problem(f),
+             "fix": f.fix} for f in res.findings if f.status == "maybe"]
+    return rows[:MAX_NOT_DECIDED] or [{"criterion": "check", "problem": _one_line(res.reason) or "no reason given"}]
 
 
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
@@ -745,6 +1156,7 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
     if gate.check is None:
         return CheckResult(result="PASS", evidence=""), []
     ctx.deadline_at = time.monotonic() + gate.check_timeout_s
+    ctx.gate_limit_s = float(gate.check_timeout_s)  # CLRD-B1: the limit the commands' seconds are read against
     fn = gate.check.resolve()
     try:
         try:
@@ -792,4 +1204,4 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs}
+            "facts": res.facts, "runs": res.runs, "reason": res.reason}

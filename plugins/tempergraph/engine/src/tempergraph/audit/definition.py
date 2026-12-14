@@ -123,6 +123,48 @@ class Definition:
                         self.add("single-criterion-gate-judge-only", name, f"criterion {self.cid(c)!r} names a "
                                  "fact a check could compute, and the gate has no check", item=self.cid(c))
 
+    # -- gate design rules (GDR-B8 to GDR-B15) ------------------------------------------------------------
+    @staticmethod
+    def is_check_criterion(c: Criterion) -> bool:
+        return c.mechanical or c.verified_by == "check"
+
+    @staticmethod
+    def is_judge_own(c: Criterion) -> bool:
+        return not c.mechanical and c.verified_by in (None, "judge")
+
+    def gate_design(self) -> None:
+        gates: list[tuple[str, bool, tuple[Criterion, ...] | list[Criterion]]] = [
+            (name, u.gate.judge is not None, u.gate.criteria) for name, u in self.units()]
+        o = self.spec.outcome
+        if o is not None:
+            gates.append(("outcome", any(c.verified_by == "judge" for c in o.final), o.final))
+        limit = int(P["judge_own_criteria"])
+        for unit, has_judge, criteria in gates:
+            own: list[str] = []
+            for c in criteria:
+                cid = self.cid(c)
+                if self.is_check_criterion(c):
+                    if not c.consumer:
+                        self.add("check-criterion-no-consumer", unit, f"check criterion {cid!r} states no consumer",
+                                 item=cid, field=f"units.{unit}.gate.criteria[{cid}].consumer")
+                    if c.check_reads == "prose":
+                        self.add("check-criterion-matches-prose", unit,
+                                 f"check criterion {cid!r} is declared to read prose", item=cid,
+                                 field=f"units.{unit}.gate.criteria[{cid}].check_reads")
+                    if has_judge:
+                        self.add("judge-shown-check-criterion", unit,
+                                 f"the judge of {unit} is shown check criterion {cid!r}, which it cannot decide",
+                                 item=cid)
+                elif has_judge and self.is_judge_own(c):
+                    own.append(cid)
+                if c.about_package:
+                    self.add("criterion-about-the-package", unit,
+                             f"criterion {cid!r} is about the package, which no run can meet or miss", item=cid)
+            if len(own) > limit:
+                self.add("judge-own-criteria-over-limit", unit,
+                         f"the judge of {unit} has {len(own)} criteria of its own (over {limit})",
+                         evidence={"count": len(own), "limit": limit, "criteria": own})
+
     # -- C3 ---------------------------------------------------------------------------------------------
     def c3(self) -> None:
         total_s = 0.0
@@ -235,7 +277,7 @@ class Definition:
                 tiers.append(self._tier(u.step.model or self.spec.model_profile.get(name)))
             if j is not None:
                 tiers.append(self._tier(j.model))
-                spans = len(j.references) + len(j.subject)
+                spans = len([r for r in j.references if r != "adjustment"]) + len(j.subject)
                 if self._tier(j.model) in SMALL and spans > 1:
                     self.add("small-judge-cross-file", name, f"the judge of {name} is on a small model and reads "
                              f"{spans} artifacts", session="judge", evidence={"artifacts": spans, "model": j.model},
@@ -284,6 +326,7 @@ class Definition:
         self._frontmatter(root)
         self._step_files(root)
         self._structure()
+        self._patterns(root)
 
     def _structure(self) -> None:
         """PRA-B13: how each model-facing file is built, against the audit's parameters; advisory only."""
@@ -302,6 +345,25 @@ class Definition:
             self.add("prompt-repeated-text", None, f"a sentence is repeated in {len(where)} files: "
                      f"{sentence[:80]!r}", item=sentence[:80], file=where[0],
                      evidence={"files": where, "chars": len(sentence)})
+
+    def _patterns(self, root: Path | None) -> None:
+        """PRA-B14: the dated prompt patterns of the pattern-set version, advisory (info) and one finding per file."""
+        from tempergraph.audit import prompt_patterns as pp
+        from tempergraph.audit.text_health import model_facing
+
+        version = pp.version_of(root)
+        for file, tf in model_facing(self.spec).items():
+            units = [u.split(":")[0] for u in tf.used_by]
+            enforced = any((u_ := self.spec.units.get(n)) is not None and u_.gate.check is not None for n in units)
+            kinds = tuple(k for k in pp.SETS.get(version, ()) if k != "cap" or (units and not enforced))
+            for kind in kinds:
+                hits = pp.find(tf.text, version, (kind,))
+                if hits:
+                    self.add(pp.RULES[kind], units[0] if units else None, f"{file} line {hits[0].line}: "
+                             f"{hits[0].text!r} ({len(hits)} found, pattern set {version})", item=file,
+                             file=None if file.startswith("inline:") else file, line=hits[0].line,
+                             evidence={"rule_version": version, "count": len(hits),
+                                       "lines": [h.line for h in hits][:10]})
 
     def _step_files(self, root: Path | None) -> None:
         """PRA-B7: every `step_files` pattern of the package's manifest matches a file of the package."""
@@ -372,7 +434,7 @@ class Definition:
             self.add("change-notes-incomplete", None, f"{rel} is still marked draft", file=rel)
 
     def run(self) -> list[AuditFinding]:
-        for part in (self.c1, self.c3, self.c5, self.councils, self.c6, self.prompts, self.change_notes,
+        for part in (self.c1, self.gate_design, self.c3, self.c5, self.councils, self.c6, self.prompts, self.change_notes,
                      self.outcome):
             part()
         return self.found

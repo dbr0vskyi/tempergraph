@@ -42,7 +42,8 @@ A finding is `blocking` when it is a wrong or missing result, a failure, a hang,
 
 - One item for each finding, numbered from 1 with no gap, each as ``N. `file:line` mark: text``.
 - `file` is a path from the repository root of a file that exists, and `line` a line number inside it.
-- The mark is `blocking` or `not blocking`, nothing else.
+- The mark is `blocking`, `not blocking` or `cannot be met`, nothing else.
+- `cannot be met` is only for a fact no step of the run can change that keeps a criterion from being met as written. Write it with the criterion's number and the fact, for example ``3. `docs/a.md:1` cannot be met: criterion 2 names a file that no step can make exist``. A defect a step could fix is never marked so: it is `blocking`.
 - When you find nothing, the section holds the single word `None`.
 
 ## Limits

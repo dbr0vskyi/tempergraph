@@ -41,6 +41,10 @@ REQ_ID = re.compile(r"\bR\d+\b")
 # Words that say a requirement or a row does less than asked; the plan judge then looks at the scope.
 SCOPE_CUT = re.compile(r"\b(stub(?:s|bed)?|for now|placeholder|temporar(?:y|ily)|hard-?coded|v1 only|not yet|"
                        r"later (?:release|version|task)|follow-?up task|skip(?:ped)? for|mock(?:ed)? out|TODO)\b", re.I)
+# The same for a `test` row (PRW-B9): a stub, a mock or a hard-coded result is a stand-in used inside the test and says
+# nothing of the test's own scope; a test that is skipped, a placeholder or left for later does say it.
+TEST_SCOPE_CUT = re.compile(r"\b(for now|placeholder|v1 only|not yet|for later|later (?:release|version|task)|"
+                            r"follow-?up task|skip(?:ped)?|TODO)\b", re.I)
 # The signs that make a phase heavy, and so the plan `complex` (the plan rule lists the same four).
 HEAVY_SIGNS = ("refactor", "many-tests", "large-context", "long-running")
 ROUTES = ("discovery", "plan", "discovery-only", "quick")
@@ -780,6 +784,24 @@ def listed_paths(lines: list[str]) -> list[str]:
     return out
 
 
+DOC_ITEM = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.*)$")
+BARE_MD = re.compile(r"^(\S+\.md)\b")
+
+
+def listed_document(line: str) -> str | None:
+    """The document a line of Docs to update lists (PDL-B1, PDL-B2): only a list item whose first thing is a path in a
+    code span, or a file name ending `.md` written without one. Any other line, and the rest of an item, lists nothing."""
+    item = DOC_ITEM.match(line)
+    if not item:
+        return None
+    rest = item.group(1)
+    if (m := re.match(r"`([^`]+)`", rest)):
+        path = m.group(1).strip()
+        return path if "/" in path or path.endswith(".md") else None
+    b = BARE_MD.match(rest)
+    return b.group(1) if b else None
+
+
 @dataclass
 class Row:
     id: str
@@ -791,6 +813,7 @@ class Row:
     completed: str = ""  # the Completed cell as written: empty until the code step marks it `✓ <date>`
     change: str = ""
     has_req: bool = True  # the table has a `Req` column
+    guard: str = ""  # the `Guard` cell: text naming the behaviour a test row guards; empty when none or no column
 
 
 @dataclass
@@ -807,6 +830,7 @@ class Plan:
     missing: list[str] = field(default_factory=list)
     status: str = ""
     requirements: dict[str, str] = field(default_factory=dict)  # requirement id -> its statement
+    requirement_ids: dict[str, set[str]] = field(default_factory=dict)  # requirement id -> ids of its Spec ids cell
     docs: list[str] = field(default_factory=list)  # paths under `## 4. Docs to update`
 
 
@@ -840,6 +864,7 @@ def parse_plan(text: str) -> Plan:
                 plan.requirement_criteria |= {int(n) for n in re.findall(r"\bAC\s*(\d+)\b", cells[1], re.I)}
                 if REQ_ID.fullmatch(cells[0].strip("*` ")):
                     plan.requirements[cells[0].strip("*` ")] = cells[2] if len(cells) > 2 else ""
+                    plan.requirement_ids[cells[0].strip("*` ")] = linked_ids(" ".join(cells[3:]))
         elif section.startswith("2."):
             if m and len(m.group(1)) == 3:
                 phase, header = m.group(2).strip(), None
@@ -855,7 +880,7 @@ def parse_plan(text: str) -> Plan:
                                      file=got.get("file", "").strip("`"), proves=got.get("proves", ""),
                                      phase=phase, req=REQ_ID.findall(got.get("req", "")),
                                      completed=got.get("completed", "").strip(), change=got.get("change", ""),
-                                     has_req="req" in header))
+                                     has_req="req" in header, guard=got.get("guard", "").strip()))
         elif section.startswith("3.") and (b := re.match(r"^\s*[-*]\s+`([^`]+)`", line)):
             plan.commands.append(b.group(1).strip())
         elif section.startswith("3.") and (cells := _cells(line)):
@@ -865,14 +890,15 @@ def parse_plan(text: str) -> Plan:
             got = dict(zip(header, cells, strict=False))
             plan.proof.append((got.get("criterion", ""), got.get("test", "").strip("` "),
                                got.get("command", "").strip("` ")))
-        elif section.startswith("4."):
-            plan.docs += listed_paths([line])
+        elif section.startswith("4.") and (listed := listed_document(line)):
+            plan.docs.append(listed)
     return plan
 
 
 def link_problems(plan: Plan) -> list[str]:
     """Rows against requirements and docs: every row names a requirement of the plan in its `Req` cell, every
-    requirement is named by a row, and every document under Docs to update is the file of a `docs` row."""
+    requirement is named by a row, and every document that a list item under Docs to update begins with is the file of
+    a `docs` row."""
     bad: list[str] = []
     named: set[str] = set()
     for r in plan.rows:
@@ -887,7 +913,8 @@ def link_problems(plan: Plan) -> list[str]:
         named |= set(r.req)
     bad += [f"requirement {q} is named by no task row" for q in plan.requirements if q not in named]
     doc_rows = {r.file for r in plan.rows if r.kind == "docs"}
-    bad += [f"`{d}` is under Docs to update but no `docs` row changes it" for d in plan.docs if d not in doc_rows]
+    bad += [f"`{d}` is under Docs to update with no `docs` row, so the document would be left as it was although "
+            "the change makes it false" for d in plan.docs if d not in doc_rows]
     return list(dict.fromkeys(bad))
 
 
@@ -927,9 +954,11 @@ def mark_problems(plan: Plan, done: bool, kept: dict[str, str] | None = None) ->
 
 
 def scope_cuts(plan: Plan) -> list[str]:
-    """Requirements and rows whose words say they do less than asked (`stub`, `for now`, …)."""
+    """Requirements and rows whose words say they do less than asked (`stub`, `for now`, …); a `test` row is read
+    for the words that cut the test itself down, not for a stand-in used inside it (PRW-B9)."""
     out = [f"requirement {q}: \"{m.group(0)}\"" for q, text in plan.requirements.items() if (m := SCOPE_CUT.search(text))]
-    out += [f"row `{r.id}`: \"{m.group(0)}\"" for r in plan.rows if (m := SCOPE_CUT.search(r.change))]
+    out += [f"row `{r.id}`: \"{m.group(0)}\"" for r in plan.rows
+            if (m := (TEST_SCOPE_CUT if r.kind == "test" else SCOPE_CUT).search(r.change))]
     return out
 
 
@@ -1082,11 +1111,9 @@ def report_notes(text: str) -> dict[str, str]:
 INVENTORY_PURPOSE_MAX = 300
 
 
-def inventory(specs: Sequence[tuple[str, str]]) -> str:
-    """The capability list: for each spec (path, text), its path, its title, the first sentence of its Purpose (or
-    its earlier layout's Overview), the specs that name it under `## Depends on` (its "used by", never written by hand)
-    and its behaviour headings, without statements or scenarios. Generated from the
-    specs, never edited by hand (documents rule 3), so triage and discovery can find the spec that owns a rule."""
+def users(specs: Sequence[tuple[str, str]]) -> dict[str, set[str]]:
+    """Spec path -> the specs that name it under `## Depends on`, over (path, text) pairs: its "used by" (CAPL-B4),
+    which no spec writes by hand."""
     known = {path for path, _ in specs}
     used_by: dict[str, set[str]] = {}
     for path, text in specs:
@@ -1095,6 +1122,15 @@ def inventory(specs: Sequence[tuple[str, str]]) -> str:
                 hit = resolve_spec(path, target, known)
                 if hit and hit != path:
                     used_by.setdefault(hit, set()).add(path)
+    return used_by
+
+
+def inventory(specs: Sequence[tuple[str, str]]) -> str:
+    """The capability list: for each spec (path, text), its path, its title, the first sentence of its Purpose (or
+    its earlier layout's Overview), the specs that name it under `## Depends on` (its "used by", never written by hand)
+    and its behaviour headings, without statements or scenarios. Generated from the
+    specs, never edited by hand (documents rule 3), so triage and discovery can find the spec that owns a rule."""
+    used_by = users(specs)
     out = ["# Capabilities", "",
            "Generated from the repository's specs at the start of the run. Do not edit: change a spec instead.", ""]
     for path, text in specs:

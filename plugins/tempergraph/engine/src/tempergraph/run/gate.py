@@ -13,6 +13,7 @@ from typing import Any
 
 from tempergraph.contracts import Decision, RouteView, UnitSpec, Verdict, WorkflowSpec
 from tempergraph.model import flow
+from tempergraph.run import blocks as blocksmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run import mapping
@@ -20,10 +21,16 @@ from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
-                             "usage_limit", "command_killed", "machine_busy", "answers_undelivered"})
+                             "usage_limit", "command_killed", "machine_busy", "answers_undelivered",
+                             "not_decided"})
 HUMAN_CAP = 100
 BLOCKERS_SHOWN = 20
 BLOCKER_CHARS = 1000
+UNOPENED_FILES = 20  # JUO-B6: files shown for each blocker of an `unread_place` pause
+UNOPENED_CHARS = 200
+CANNOT_BE_MET_QUESTION = ("the judge says a criterion cannot be met as written: check the fact, and if it holds, "
+                          "adjust the task outside this run")  # CNM-B5
+UNREAD_PLACE_QUESTION = "no retry was started: the judge did not open the places its grades rest on"
 BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
 REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
 
@@ -108,6 +115,21 @@ def _signals(raw: Any) -> tuple[dict[str, Any], int]:
                 v, clipped = v[:SIGNAL_CHARS], clipped + 1
         out[str(k)[:SIGNAL_CHARS]] = v
     return out, clipped
+
+
+def alternatives(spec: WorkflowSpec, unit: str, arm: str) -> list[str]:
+    """OBS-B8: the arms the route or switch of `unit` could have taken instead of `arm`, in declared order."""
+    u = spec.units.get(unit)
+    if u is None:
+        return []
+    arms = list(u.switch.arms) if u.switch is not None else list(u.route_targets)
+    return [a for a in arms if a != arm]
+
+
+def values_read(pick: Mapping[str, Any]) -> list[str]:
+    """OBS-B8: the names of the values a pick read (its signals, or a complexity switch's measures), never a value."""
+    names = {str(k) for k in (pick.get("signals") or {})} | {str(k) for k in (pick.get("measures") or {})}
+    return sorted(names)
 
 
 def _switch_pick(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], view: RouteView) -> dict[str, Any]:
@@ -259,12 +281,15 @@ def resume_command(spec: WorkflowSpec, task_id: str, decisions: list[str], unit:
 
 
 def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: Mapping[str, Any],
-                  task_id: str, blockers: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+                  task_id: str, blockers: list[dict[str, Any]] | None = None, *,
+                  block_repeat: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     u = spec.units[unit]
     s = flow.successors(spec, unit)
     words = ["proceed", "retry"] + [f"back:{t}" for t in u.gate.back_targets] + ["stop"]
     if kind == "approval":
         words = ["proceed", "retry", "stop"]
+    if kind in ("escalation", "budget", "approval") and mapping.unlisted_source(spec, unit, state):
+        words = [w for w in words if w != "proceed"]  # HUM-B27: it could only go on to a map with no list
     arts = sorted(((state.get("artifacts") or {}).get(unit) or {}).keys())
     rubric = [{"n": i, "id": c.id, "text": c.text, "severity": c.severity} for i, c in enumerate(u.gate.criteria, 1)]
     ws = state.get("workspace") or {}
@@ -307,6 +332,21 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         facts = ((state.get("judgements") or {}).get(unit) or {}).get("guard_facts")
         if facts:
             out["guard"] = dict(facts)
+    if reason == "unread_place":  # JUO-B6, JUO-B7: why no retry started and, for each listed blocker, the files not opened
+        held = ((state.get("judgements") or {}).get(unit) or {}).get("not_opened") or []
+        shown_ids = {str(b.get("criterion")) for b in shown}
+        out["question"] = UNREAD_PLACE_QUESTION
+        out["not_opened"] = [
+            {"criterion": str(e.get("criterion")), "files": [_file_name(str(f)) for f in list(e.get("files") or [])[:UNOPENED_FILES]]}
+            for e in held if not shown_ids or str(e.get("criterion")) in shown_ids]
+    if reason == "cannot_be_met":  # CNM-B5: each statement of the judgement in the order of the gate's criteria
+        held = ((state.get("judgements") or {}).get(unit) or {}).get("cannot_be_met") or {}
+        out["question"] = CANNOT_BE_MET_QUESTION
+        out["cannot_be_met"] = [
+            {"criterion": cid, "fact": _bounded(str(held[cid]))}
+            for i, c in enumerate(u.gate.criteria, 1) if (cid := c.id or str(i)) in held]
+    if reason == "block_repeat":  # RBP-B5: each repeating criterion with its visits, their cost and the total
+        out["block_repeat"] = list(block_repeat or [])
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
         out["tool_access"] = list((((state.get("attempts") or {}).get(unit) or {}).get("tool_access")) or [])
     if reason == "check_repeat":  # BUD-B16: the failing findings the check returned twice in a row
@@ -333,6 +373,12 @@ def _bounded(text: str) -> str:
     return one if len(one) <= BLOCKER_CHARS else one[:BLOCKER_CHARS - 1] + "…"
 
 
+def _file_name(text: str) -> str:
+    """JUO-B6: a file name scrubbed and cut to UNOPENED_CHARS with a final `…`."""
+    one = scrub(text)
+    return one if len(one) <= UNOPENED_CHARS else one[:UNOPENED_CHARS - 1] + "…"
+
+
 def _finding_line(b: Mapping[str, Any]) -> str:
     """HUM-B16: the criterion, the place, the message and the fix of one finding, and nothing else."""
     head = f"[{b['criterion']}]" if b.get("criterion") else ""
@@ -344,7 +390,24 @@ def _finding_line(b: Mapping[str, Any]) -> str:
     return line
 
 
-def decide(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], task_id: str) -> dict[str, Any]:
+def decide(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], task_id: str, *,
+           visit_cost: blocksmod.VisitCost | None = None) -> dict[str, Any]:
+    """The state write of one gate decision. RBP-B2, RBP-B3: it also writes the `blocks` memory, the visit added to each
+    criterion a BACK names and each criterion graded MET forgotten."""
+    w = _decide(spec, unit, state, task_id, visit_cost)
+    u = spec.units[unit]
+    judged = (state.get("judgements") or {}).get(unit) or {}
+    r = (w.get("route") or {}).get(unit) or {}
+    reason = ((w.get("pause") or {}).get(unit) or {}).get("reason")
+    back = judged.get("verdict") == Verdict.BACK and r.get("token") == "BACK" and not r.get("rearm")
+    visit = int(((state.get("visits") or {}).get(unit) or {}).get("visit", 1))
+    blocked = blocksmod.blocked_on(u, judged.get("blockers")) if back or reason == "block_repeat" else None
+    memory = blocksmod.write(state, unit, visit, blocksmod.graded_met(u, judged), blocked)
+    return _merge(w, {"blocks": memory}) if memory else w
+
+
+def _decide(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], task_id: str,
+            visit_cost: blocksmod.VisitCost | None) -> dict[str, Any]:
     u: UnitSpec = spec.units[unit]
     g = u.gate
     s = flow.successors(spec, unit)
@@ -474,6 +537,12 @@ def decide(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], task_id: str
         target = judged.get("back_to")
         if not target or target not in g.back_targets:
             return to_human("escalation", "back_target_not_allowed")
+        again = blocksmod.repeating(state, unit, blocksmod.blocked_on(u, judged.get("blockers")))
+        if again:  # RBP-B1: a criterion an earlier visit ended blocked on pauses the run; no loop count is charged
+            visit = int(((state.get("visits") or {}).get(unit) or {}).get("visit", 1))
+            payload = pause_payload(spec, unit, "escalation", "block_repeat", state, task_id, judged.get("blockers"),
+                                    block_repeat=blocksmod.entries(state, unit, again, visit, visit_cost))
+            return _merge(route("ESCALATE", s.escalate[0], kind="escalation"), {"pause": {unit: payload}})
         if int(loops.get(target, 0)) >= g.loop_budget:
             return spent("loop_budget")
         loops[target] = int(loops.get(target, 0)) + 1

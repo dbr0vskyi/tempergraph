@@ -10,7 +10,7 @@ Part of the [overview](overview.spec.md). On the arm `phases` of `code_mode` the
 
 - [ ] ts-phs-rows Every row of the phase is marked completed with its date
 - [ ] ts-phs-changed The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)
-- [ ] ts-phs-proof Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped
+- [ ] ts-phs-proof Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)
 - [ ] ts-phs-order A source file of the phase is not changed before the phase's test files are first written (SRC-B6)
 - [ ] ts-phs-commit Every file the phase changed is committed
 - [ ] ts-phs-change Each row of the phase has its change in the file the row names

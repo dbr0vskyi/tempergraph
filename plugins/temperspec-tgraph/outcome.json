@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 44,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -28,7 +28,7 @@
   "check_timeout_s": 3600,
   "judge": {
     "model": "medium",
-    "stance": "The task's acceptance criteria and the files on the run's branch are the truth; everything a step said is a claim to verify. Judge meaning, not wording. Behind every MET, quote the line you relied on, with its path and line number. Grade a criterion PARTIAL, not MET, when its only evidence is lines a search printed. When you searched and then read the file around the line, quote the line from the file you read. A criterion the gate's check verified is graded from the check's finding: quote that finding from the evidence as the line behind its MET, and never grade it UNVERIFIABLE because you cannot run the check yourself. For each criterion you grade PARTIAL or UNMET, state in its evidence the place of the defect and the fix, in one line. Open with the read tool the file a row or a criterion names before you grade it. Lines a search printed are not a reading of that file. When a grade fails only because you did not open a place you could open, set unread true and give the path and lines to open as its fix."
+    "stance": "The task's acceptance criteria and the files on the run's branch are the truth; everything a step said is a claim to verify. Judge meaning, not wording. Behind every MET, quote the line you relied on, with its path and line number. Grade a criterion PARTIAL, not MET, when its only evidence is lines a search printed. When you searched and then read the file around the line, quote the line from the file you read. A criterion the gate's check verified is graded from the check's finding: quote that finding from the evidence as the line behind its MET, and never grade it UNVERIFIABLE because you cannot run the check yourself. For each criterion you grade PARTIAL or UNMET, state in its evidence the place of the defect and the fix, in one line. Open with the read tool the file a row or a criterion names before you grade it. Lines a search printed are not a reading of that file. When a grade fails only because you did not open a place you could open, set unread true and give the path and lines to open as its fix. Grade a criterion UNMET only when its finding's place names where in the work under review the defect is, as a path with its lines or as a part of a document. Grade a criterion PARTIAL or UNVERIFIABLE, and never UNMET, when it is not met only because you did not open a place you could open or could not tell what a place holds. When one place you did not open decides the grades of two or more criteria, set unread true on each of those grades and give that place's path and lines as its fix. State `cannot_be_met`, with the fact, only when a fact no output of any step can change keeps a criterion from being met as written, never for a defect a step could fix or for a place you did not open. A statement changes no grade: a defect you found stays UNMET with its place, whether or not you state `cannot_be_met`."
   },
   "final": [
     {
@@ -118,8 +118,8 @@
       "id": "ts-traced",
       "severity": "blocker",
       "verified_by": "check",
-      "text": "Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped, except an existing gap, which is reported as a warning (SBS-B7)",
-      "check_method": "Compare each edited spec with its version at the run's own base (the merge of the base branch is not counted): the criteria added or reworded, and those proving a behaviour block that changed; search the test folders for each id and read the lines above it for a skip mark; every criterion when there is no base; N/A when the run delivers documents only",
+      "text": "Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped and, where the repository's test collection can be read, that the collection lists (TRM-B6), except an existing gap, which is reported as a warning (SBS-B7)",
+      "check_method": "Compare each edited spec with its version at the run's own base (the merge of the base branch is not counted): the criteria added or reworded, and those proving a behaviour block that changed; where the repository's declared collection can be read, build the traceability matrix and count only a collected test that is not skipped, otherwise search the test folders for each id and read the lines above it for a skip mark; every criterion when there is no base; N/A when the run delivers documents only",
       "source": "created",
       "verifier": {
         "check": "tgwf_temperspec.checks:outcome_check"
@@ -199,6 +199,34 @@
       "statement": "The findings of the reading of one component folder say what the folder holds, or state what was searched, and name the files they rest on",
       "criteria": [
         {
+          "id": "ts-rdc-paths",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each path named in the `component_finding` artifact exists in the workspace",
+          "source": "created",
+          "check_method": "Check each path named by `component_finding` in the workspace",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:read_component_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
+        {
+          "id": "ts-rdc-ruleread",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each existing rule file named by the `read_component` prompt has a read-tool call in the session record",
+          "source": "created",
+          "check_method": "Read the session record and confirm a read-tool call for each rule file named by the prompt",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:read_component_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
+        {
           "id": "ts-rdc-answers",
           "severity": "blocker",
           "verified_by": "judge",
@@ -249,7 +277,7 @@
       ]
     },
     "setup": {
-      "statement": "A repository with no overview spec gets one, and one spec per component, that describe the code as it is",
+      "statement": "A repository with no overview spec gets one, and a spec for each component the task touches, that describe the code as it is; every other component is listed in the overview with no spec yet",
       "criteria": [
         {
           "id": "ts-set-form",
@@ -342,6 +370,39 @@
           ]
         },
         {
+          "id": "ts-set-scope",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "With a request that names some component folders and not all of them, by their names or by paths inside them, setup reads and specifies only those components, listing each other component folder in the overview in one line `- <name> (`<folder>/`): no spec yet`",
+          "check_method": "Read the component scope the run wrote: each folder out of scope has its no spec yet line in the overview",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
+          "id": "ts-set-fallback",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "With a request that names no component folder, setup reads and specifies every component, and the setup note says that the request named none",
+          "check_method": "Read the component scope the run wrote: with a request that named no folder, the setup note gives that reason",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
+          "id": "ts-set-later",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A later run whose request names a component folder that the overview lists with no spec yet goes through setup for that component only: it writes that component's spec, replaces the folder's line in the overview with the spec's path and changes no other spec",
+          "check_method": "Read the component scope the run wrote: on a later run no folder in scope keeps its no spec yet line, and no spec the setup note does not list changed",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
           "id": "ts-set-ruleread",
           "severity": "blocker",
           "verified_by": "check",
@@ -393,7 +454,7 @@
           "id": "ts-set-cover",
           "severity": "warning",
           "verified_by": "judge",
-          "text": "Every top-level part of the code base belongs to a component with a spec or is listed as not covered",
+          "text": "Every top-level part of the code base belongs to a component with a spec, is listed in the overview with no spec yet or is listed as not covered",
           "check_method": "List the top-level folders and entry points; match each with the note's component table and its Not covered list",
           "source": "interview",
           "verifier": {
@@ -653,17 +714,6 @@
           }
         },
         {
-          "id": "ts-dsh-limit",
-          "severity": "warning",
-          "verified_by": "check",
-          "text": "The short visit's prompt tells the session to read at most 10 files",
-          "check_method": "Read the short visit's prompt file of the package for the reading limit, phrase by phrase",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_short_check"
-          }
-        },
-        {
           "id": "ts-dsh-ruleread",
           "severity": "blocker",
           "verified_by": "check",
@@ -794,20 +844,6 @@
           "verified_by": "check",
           "text": "Every spec the discovery step wrote is within the repository's spec budget: at most 400 lines and at most 30 KB (30,720 bytes)",
           "check_method": "Count the lines of each spec this step changed or the hand-off lists, the earlier layout included, and the bytes of its file; over means strictly more",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          },
-          "serves": [
-            "ts-spec-cap"
-          ]
-        },
-        {
-          "id": "ts-dis-over",
-          "severity": "blocker",
-          "verified_by": "check",
-          "text": "A spec over the budget in lines or in bytes fails the discovery check with a finding, carried to the next discovery attempt, that names the spec with its figure over the budget and says to split the spec by capability",
-          "check_method": "One fail finding per spec over, with its path, each figure over and the fix `split the spec by capability`; the engine's retry prompt carries each finding to the next attempt",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -1006,17 +1042,6 @@
           }
         },
         {
-          "id": "ts-dis-adrpointer",
-          "severity": "blocker",
-          "verified_by": "check",
-          "text": "The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line that names a spec or a decision record by its path, directly under its title or directly under a pointer line that the record already holds, whatever form its body has",
-          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: equal as text, or differing by exactly one added non-blank line that holds a path ending `.spec.md` or `.adr.md`, directly under the title or directly under a pointer line the record already holds, with its set-apart blank lines; pass it whatever form its body has",
-          "source": "interview",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          }
-        },
-        {
           "id": "ts-dis-adrlead",
           "severity": "warning",
           "verified_by": "check",
@@ -1124,8 +1149,19 @@
           "id": "ts-dis-uncertain",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong",
-          "check_method": "Read the uncertainty rows of the triage note that say Blocks or Shapes; find each id under the hand-off's Uncertainties closed with Answered, Owner or Assumed, and If wrong on an assumption",
+          "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or, for a question the owner did not answer, an assumption with what it costs if wrong",
+          "check_method": "Read the uncertainty rows of the triage note that say Blocks or Shapes; find each id under the hand-off's Uncertainties closed with Answered, Owner or Assumed, and If wrong on an assumption; an assumption holds for a question the owner did not answer",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-answered",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A line under `Decisions` or `Uncertainties closed` of the hand-off that says `Assumed:` or `default taken` for a question the owner answered, or says `answered` or `Owner:` with an option other than the owner's, fails the discovery check with a finding that names the question, and the same lines for a question the owner did not answer do not fail it (OWQ-B12, OWQ-B13)",
+          "check_method": "Read the answers file the answers artifact names, without the names under defaulted; for each answered question read the hand-off lines under Decisions and Uncertainties closed that name it, and fail one that says Assumed or default taken, or answered with another option than the owner's",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -1148,72 +1184,6 @@
           "verified_by": "check",
           "text": "Each owner decision about a conflict is closed in the hand-off as the architectural behaviours spec states (ABH-B11, ABH-B12)",
           "check_method": "Read each `conflicts` row of the triage note: its state in the hand-off is not met, and a kept row leaves no spec, decision record or research note under Changed documents",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          }
-        },
-        {
-          "id": "ts-dis-narrow",
-          "verified_by": "check",
-          "text": "Every discovery prompt tells the session to search for ids and names, to read the line ranges it needs instead of whole files, and to stop reading once each gap has its answer",
-          "check_method": "Read each discovery prompt file of the package for the three instructions, phrase by phrase",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-dis-preview",
-          "severity": "warning",
-          "verified_by": "check",
-          "text": "The engine's check preview is declared on the discovery step, and the discovery prompt tells the session to call it after its last document and the hand-off are written, and to end when the preview lists no failing finding or says that its limit for the attempt is reached (CHK-B17)",
-          "check_method": "Read the discovery prompt file of the package for the instructions, phrase by phrase; the step's declaration is read by the package's tests",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          }
-        },
-        {
-          "id": "ts-dis-previewed",
-          "severity": "warning",
-          "verified_by": "check",
-          "text": "A preview of the discovery gate's check lists each failing finding with the criterion, place and fix that the gate's check gives for the same files: the hand-off `<task id>.handoff.md` beside the triage note plus the run's changed documents, committed or not (CHK-B17)",
-          "check_method": "Proved by the package's tests, which run the check as a preview and as the gate on the same files; the gate's check records it not applicable",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          }
-        },
-        {
-          "id": "ts-dis-pending",
-          "severity": "warning",
-          "verified_by": "check",
-          "text": "A preview of the discovery gate's check lists no failure for what only the end of the session settles: the commit that follows the session, the path of the hand-off that the session has not handed over yet, and a criterion that needs the record of the finished session, so that a workspace which the gate's check passes gets no failing finding from the preview (CHK-B25, SRC-B8)",
-          "check_method": "Proved by the package's tests, which preview a workspace the gate's check passes; the gate's check records it not applicable",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          }
-        },
-        {
-          "id": "ts-dis-gate",
-          "severity": "warning",
-          "verified_by": "check",
-          "text": "The discovery gate's check grades each criterion of the gate with the severity and the verifier the package declares for it, whether or not the session called the preview (CHK-B17)",
-          "check_method": "Proved by the package's tests, which hold each declared criterion and the step's and judge's sizing to the trunk's; the gate's check records it not applicable",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:discovery_check"
-          }
-        },
-        {
-          "id": "ts-dis-mended",
-          "severity": "warning",
-          "verified_by": "check",
-          "text": "A discovery attempt whose session mended each failing finding its preview listed passes the discovery gate's check, so that no retry session follows the check, and an attempt whose session left a failing finding in place fails the check with that finding",
-          "check_method": "Proved by the package's fixture run with a scripted session; the gate's check records it not applicable",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -1254,8 +1224,8 @@
           "id": "ts-plan-links",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document under Docs to update is the file of a docs row",
-          "check_method": "Match the Req cell of each row against the requirement table, and the paths under Docs to update against the files of the docs rows; N/A for a complex plan, whose rows the expand step writes",
+          "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document that an item under Docs to update begins with is the file of a docs row, so that a document made false by the work is not left as it was (PDL-B1 to PDL-B3)",
+          "check_method": "Match the Req cell of each row against the requirement table, and the list items under Docs to update that begin with a path against the files of the docs rows (a sentence, or a list item that begins with other words, lists no document); N/A for a complex plan, whose rows the expand step writes",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:plan_check"
@@ -1339,15 +1309,59 @@
           ]
         },
         {
-          "id": "ts-plan-reading",
+          "id": "ts-plan-pins",
+          "severity": "blocker",
           "verified_by": "check",
-          "text": "The plan prompt tells the session to start from the hand-off's reading list and to open another file only for what the list does not answer",
-          "check_method": "Read the plan prompt file of the package for the two instructions, phrase by phrase",
+          "text": "The verification list of a simple plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B1 to VFL-B4, VFL-B7)",
+          "check_method": "From the file-to-spec index of the files the plan edits, fail each test that carries an edited spec's id, tests its form or names an edited file by path and that no verification command runs, the last unless the plan names it; N/A for a complex plan",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:plan_check"
           },
-          "severity": "warning"
+          "serves": [
+            "ts-verify"
+          ]
+        },
+        {
+          "id": "ts-plan-budget",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "No spec the plan edits is over 400 lines or 30,720 bytes when the plan check runs (VFL-B5)",
+          "check_method": "Measure the lines and bytes of each spec the plan edits against 400 lines and 30,720 bytes",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:plan_check"
+          },
+          "serves": [
+            "ts-spec-cap"
+          ]
+        },
+        {
+          "id": "ts-plan-arch",
+          "severity": "blocker",
+          "verified_by": "judge",
+          "text": "No plan row contradicts an architectural behaviour, a `Does not own` row or an accepted decision record of a spec that owns the file the row changes, as the plan check gives them from the file-to-spec index (ABH-B23 to ABH-B25)",
+          "check_method": "Read the check evidence `Architecture of the files the plan's rows change`, open each spec and record it names, and read each row's Change against them",
+          "source": "interview",
+          "verifier": {
+            "references": [
+              "triage_note"
+            ],
+            "scale": {
+              "met": "no row's change makes false a behaviour, a `Does not own` row or an accepted record given for its file",
+              "partial": "no row contradicts one, but a row's Change leaves unclear whether it keeps one given for its file",
+              "unmet": "a row's change would make false an architectural behaviour, put into its file a rule a `Does not own` row gives to another spec, or go against an accepted decision record given for its file",
+              "evidence": "per row the check evidence names: the row id, its file and the behaviour id or record path it keeps, quoted",
+              "n_a": "the check found it not applicable: no spec that owns a file of the plan's rows is marked, has a `Does not own` row or names a record, or the plan has no task rows yet",
+              "seeds": [
+                "met-ts-plan-arch",
+                "unmet-ts-plan-arch"
+              ]
+            }
+          },
+          "serves": [
+            "ts-accepted"
+          ]
         }
       ]
     },
@@ -1386,8 +1400,8 @@
           "id": "ts-exp-links",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every task row names a requirement of the plan, every requirement is named by a row, and every document under Docs to update is the file of a docs row",
-          "check_method": "Match the Req cell of each row against the requirement table, and the paths under Docs to update against the files of the docs rows",
+          "text": "Every task row names a requirement of the plan, every requirement is named by a row, and every document that an item under Docs to update begins with is the file of a docs row, so that a document made false by the work is not left as it was (PDL-B1 to PDL-B3)",
+          "check_method": "Match the Req cell of each row against the requirement table, and the list items under Docs to update that begin with a path against the files of the docs rows (a sentence, or a list item that begins with other words, lists no document)",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:expand_check"
@@ -1482,6 +1496,20 @@
           "serves": [
             "ts-accepted"
           ]
+        },
+        {
+          "id": "ts-exp-pins",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The verification list of the expanded plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B6)",
+          "check_method": "The reading of `ts-plan-pins` on the expanded plan",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:expand_check"
+          },
+          "serves": [
+            "ts-verify"
+          ]
         }
       ]
     },
@@ -1520,8 +1548,8 @@
           "id": "ts-phs-proof",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped",
-          "check_method": "Open the file of every test row of the phase, find the criterion id of its Proves cell, and read the lines above it for a skip mark",
+          "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+          "check_method": "Open the file of every test row of the phase, find the criterion id of its Proves cell, and read the lines above it for a skip mark; where the repository's declared collection can be read, build the traceability matrix and count only a collected test of the row's file that is not skipped",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:phase_check"
@@ -1662,8 +1690,8 @@
           "id": "ts-code-proof",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped",
-          "check_method": "Open the file of every test row (in the quick lane, the note's test files), find the criterion id of its Proves cell, and read the lines above it for a skip mark",
+          "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+          "check_method": "Open the file of every test row (in the quick lane, the note's test files), find the criterion id of its Proves cell, and read the lines above it for a skip mark; where the repository's declared collection can be read (never in the quick lane), build the traceability matrix and count only a collected test of the row's file that is not skipped",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -1671,6 +1699,20 @@
           "serves": [
             "ts-accepted",
             "ts-traced"
+          ]
+        },
+        {
+          "id": "ts-code-without",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each test file that a test row of the plan proves a criterion with, where a command runs that file alone, fails when run at the run's base commit with only the change's test-side files laid over it, unless the plan marks its row a guard (PTB-B1, PTB-B4, PTB-B5)",
+          "check_method": "Run the command of each proving test file at the run's base commit with the change's test-side files laid over it, and fail a file whose run exits 0; a guard row is exempt, a run that did not finish is not verified, and the criterion is not applicable on the quick lane, with no test row or with no command for any file",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "serves": [
+            "ts-accepted"
           ]
         },
         {
@@ -1855,182 +1897,6 @@
           }
         },
         {
-          "id": "ts-code-once",
-          "verified_by": "check",
-          "text": "The code prompt tells the session to run only the test files a phase's rows name after that phase, and each verification command of the plan once, after the last phase, with the plan marked completed and the code report written, and to change no file after that run (in the quick lane, the note's `Verify` commands once, after the last criterion and the report, with no file changed after that run)",
-          "check_method": "Read the code prompt file of the package for the instructions, phrase by phrase",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-reuse",
-          "verified_by": "check",
-          "text": "The code gate runs a verification command only when no result of that command is recorded for the same tree, so a retry or a later visit of the code step on an unchanged tree runs nothing again (CHK-B13)",
-          "check_method": "Read the gate's own command runs: each verification command asked for with reuse, none started twice on one tree, and the count taken from a recorded result",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-base",
-          "verified_by": "check",
-          "text": "A verification command that fails at the gate and fails with the same non-zero exit code at the run's base commit makes the code check return an environmental result, so the gate escalates with no retry and no judge (CHK-B18, CHK-B14)",
-          "check_method": "Read the gate's own run of each failing command and its run at the base commit: the same non-zero exit code at both marks the check result environmental",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "blocker"
-        },
-        {
-          "id": "ts-code-touch",
-          "verified_by": "check",
-          "text": "A verification command that fails at the gate and fails with a different non-zero exit code at the run's base commit makes the check environmental when no path the run changed (written from the repository root or from the folder the command ran in) appears in the last lines the command printed at the gate, and fails the check, so the code step retries, when one does",
-          "check_method": "Read the gate's run and the base run of each failing command, and look for each changed path, from the root and from the command's folder, in the last lines the command printed at the gate",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "blocker"
-        },
-        {
-          "id": "ts-code-passes",
-          "verified_by": "check",
-          "text": "A verification command that exits 0 at the run's base commit and fails at the gate fails the check, so the code step retries",
-          "check_method": "Read the base run of each command that failed at the gate: exit 0 there is a failing finding the step can fix, never an environmental result",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "blocker"
-        },
-        {
-          "id": "ts-code-nobase",
-          "verified_by": "check",
-          "text": "A verification command that fails at the gate and was not compared with the run's base commit (the run has no base commit, the command could not start there, or the command did not finish at the gate or at the base) fails the check, so the code step retries with evidence saying the command was not compared",
-          "check_method": "Read the gate's run and the base run of each failing command: a missing base commit, a base run that did not start or finish, or a gate run that did not finish is a failing finding that says it was not compared",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "blocker"
-        },
-        {
-          "id": "ts-code-mixed",
-          "verified_by": "check",
-          "text": "When a verification command is judged environmental and another finding of the code check also fails, the check fails so that the code step retries with only the findings it can fix listed, while its evidence still names the environmental command",
-          "check_method": "Read the code check's findings and evidence: an environmental command is not a failing finding when another finding fails, and its line still leads the evidence",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "blocker"
-        },
-        {
-          "id": "ts-code-evidence",
-          "verified_by": "check",
-          "text": "The code check's evidence names each verification command that failed at the gate with its exit code at the gate and at the run's base commit, with the reason it was judged environmental, caused by the change or not compared",
-          "check_method": "Read the evidence and the findings of the code check: each failing command has one line with the command, both exit codes and the reason",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-preview",
-          "verified_by": "check",
-          "text": "The engine's check preview is declared on the code step, and the code prompt tells the session to make its one run of each verification command of the plan through that preview",
-          "check_method": "Read the code prompt file of the package for the instruction, phrase by phrase; the step's declaration is read by the package's tests",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-spend",
-          "verified_by": "check",
-          "text": "A verification command that exits 0 at the gate is never run at the run's base commit, and one that fails is run there at most once per visit of the code step, however many attempts the visit takes (CHK-B20)",
-          "check_method": "Read the gate's own command runs: no base run of a command that exited 0, and a base run asked for with reuse so that a retry of the visit takes it from the recorded result",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-previewed",
-          "verified_by": "check",
-          "text": "A preview of the code gate's check, run after the last phase with the plan marked completed, runs each verification command of the plan (in the quick lane, the note's `Verify` commands) that the engine does not leave to the gate, lists each one that fails with its exit code, lists each one that the engine killed at its limit or left to the gate as not finished and not as failing, and reports no failure for the code report the session has not handed over yet, for the commit that follows the session or for a marked removal row whose file the workflow removes after the session (FRM-B7)",
-          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the preview branch of the check, including the commands the engine leaves or kills, which are listed as not finished, and the exemption of a marked removal row whose file is still in the workspace",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-session",
-          "verified_by": "check",
-          "text": "The code gate does not run a verification command again when the session ran it through the check preview on the same tree content, though the session's files were committed after that run (CHK-B13)",
-          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the reuse across the commit",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-rerun",
-          "verified_by": "check",
-          "text": "The code gate runs a verification command again when any file of the tree changed after the session's run of it (CHK-B13)",
-          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the new run after a change",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-ran",
-          "verified_by": "check",
-          "text": "The code gate's evidence names each verification command of the plan that the gate ran or reused, with the word `reused` or `run`",
-          "check_method": "Read the gate's own command runs: one evidence line per verification command, `reused` for a stored result and `run` for a started command",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-left",
-          "verified_by": "check",
-          "text": "The code prompt tells the session that a verification command the preview reports as left to the gate is run by the gate after the session, that it does not wait for that command or call the preview again for it, that its failure comes back as the gate's finding, and that `tests_passed` is `yes` when every command the preview ran exited 0 and `no` when one of them failed",
-          "check_method": "Graded from the code prompt by `code_check`: each sentence the criterion names is looked for in the prompt file",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
-          "id": "ts-code-leftrun",
-          "verified_by": "check",
-          "text": "A verification command that the preview left to the gate is started by the code gate, once on an unchanged tree, and a failure of it at the gate fails `ts-code-verify`, so that the next attempt of the code step is told it as the gate's finding",
-          "check_method": "The gate cannot see the preview: it records n_a, and the package's tests prove that the gate starts the left command once and fails on its failure",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:code_check"
-          },
-          "severity": "warning"
-        },
-        {
           "id": "ts-code-named",
           "verified_by": "check",
           "text": "Each acceptance criterion of the task has a test that the code report names, that a test file holds, that carries the criterion's id and that is not skipped, or a reason of one sentence why no test through a public entry point exists (CRT-B3, CRT-B4)",
@@ -2141,6 +2007,46 @@
           "serves": [
             "ts-accepted"
           ]
+        },
+        {
+          "id": "ts-code-covered",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A file the run changed that a test of a spec the run did not touch reads is listed as a lead that names the spec, the file and the test, and fails nothing (FSI-B9)",
+          "check_method": "Compute the file-to-spec index for each changed file that is not a test or a document; for each spec that owns it through a test that reads it (by path or module name) and that the run did not edit, the plan's front matter does not name and no plan row or requirement names an id of, report a maybe naming the spec, the file and the test",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
+        },
+        {
+          "id": "ts-code-lean",
+          "severity": "warning",
+          "verified_by": "judge",
+          "text": "Each test the change adds that duplicates another test, asserts nothing the code could fail, or is pinned to an implementation detail (a private name, a call count, the exact wording of a document or a message) is named with its `path:line` as a lead in an unmet warning that blocks nothing, or graded not applicable when the change adds no test",
+          "check_method": "Read each test function the change adds against the other tests of the change and of the repository, and against the code it calls",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "plan"
+            ],
+            "scale": {
+              "met": "no added test duplicates another, asserts nothing the code could fail or is pinned to an implementation detail",
+              "partial": "an added test was not read against the other tests or the code it calls",
+              "unmet": "an added test duplicates another, asserts nothing the code could fail or is pinned to an implementation detail",
+              "evidence": "per lead: the test with its path:line and its kind (duplicate, tautology or pinned)",
+              "seeds": [
+                "unmet-ts-code-lean-twin-real-run",
+                "unmet-ts-code-lean-twin-copied-id",
+                "unmet-ts-code-lean-tautology-self-compare",
+                "unmet-ts-code-lean-tautology-no-assert",
+                "unmet-ts-code-lean-pinned-wording",
+                "unmet-ts-code-lean-pinned-private",
+                "met-ts-code-lean-clean-classes",
+                "met-ts-code-lean-clean-extended"
+              ]
+            }
+          }
         }
       ]
     },
@@ -2181,20 +2087,6 @@
           "verified_by": "check",
           "text": "Every file the step left is committed, with nothing uncommitted in the workspace",
           "check_method": "Read the workspace status after the step's commit",
-          "source": "created",
-          "verifier": {
-            "check": "tgwf_temperspec.checks:review_check"
-          },
-          "serves": [
-            "ts-accepted"
-          ]
-        },
-        {
-          "id": "ts-rev-step",
-          "severity": "blocker",
-          "verified_by": "check",
-          "text": "In the quick lane every blocking finding sends the run to the code step, in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step",
-          "check_method": "Sort the blocking findings against the paths the change touched and read the run's commit subjects for the first trip",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:review_check"
@@ -2292,7 +2184,7 @@
     "A test carries its criterion as text (the spec's id, or `AC <n>`); the check finds the text and a skip mark near it, and does not prove that the named test is the one the command ran.",
     "The code judge's reading budget (one file per 50 changed source lines, a floor of 10 files and a ceiling of 50) is made of first values with no run behind them; the share of code gates whose judge grades an alignment criterion UNVERIFIABLE for files beyond the budget is the measure to tune them by.",
     "The spec budget is fixed at 400 lines and 30,720 bytes for every repository, with no setting; it is measured once, at discovery (ts-dis-budget), while ts-spec-cap at the outcome gate counts lines only.",
-    "The code gate cannot see the session's own run of the verification commands through the check preview, so it records n_a for ts-code-previewed, ts-code-session and ts-code-rerun; the package's tests prove them. ts-code-preview is read from the prompt and ts-code-ran from the gate's own command runs.",
+    "The code gate cannot see the session's own run of the verification commands through the check preview, and what a prompt tells the session or how the gate reuses a command run is a package fact: the package's tests prove it and no gate grades it. The gate's evidence names each verification command as `reused`, `run` or `not run`.",
     "No unit criterion serves ts-spec-fresh (OUT-B16), so a failed guard is not sent back to discovery: the outcome gate pauses with kind escalation for a failing ts-spec-fresh, for an environmental ts-verify and for either beside a failure a step could repair; a person brings the head of the base branch into the run's branch and answers retry.",
     "The triage check given no conversation value reads no sort: the engine's fixture rung gives a check no settings, so ts-tri-owner is not applicable to each triage fixture, and the cases of `never`, `blocking` and `always` are proved by the package's tests.",
     "Two subjects start reading sessions and three run at a time; both are first values with no measured run behind them, and the judges of one gate stay one, each reading gate having a judge of its own (spec parallel-reading, its open questions).",
@@ -2526,6 +2418,42 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-09T12:00:00.000Z",
+      "note": "issue q5: 27 criteria about the package itself leave the gates (8 blockers: ts-dis-over, ts-dis-adrpointer, ts-rev-step, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed; and 19 others), each stated as a package fact in the spec of its step and carried by a test of the package (specs gate-criteria, code, discovery, discovery-short, plan, independent-review); the stance of the outcome judge gains the three sentences of judge-reading JRD-B10 to JRD-B12; no other criterion changes severity"
+    },
+    {
+      "revision": 40,
+      "origin": "authored",
+      "at": "2026-12-12T12:00:00.000Z",
+      "note": "issue 426, slice q6b: ts-phs-proof, ts-code-proof and ts-traced count a criterion as proved only by a collected test that is not skipped where the repository's declared test collection can be read (spec traceability-matrix, TRM-B6); no criterion is added or removed and no severity changes"
+    },
+    {
+      "revision": 41,
+      "origin": "authored",
+      "at": "2026-12-13T12:00:00.000Z",
+      "note": "issue 564: a first run specifies only the components the request names and lists the rest with no spec yet (ts-set-scope), every component when it names none (ts-set-fallback), and a later run specifies a listed component the request names (ts-set-later); ts-set-cover counts a component with no spec yet (spec setup)"
+    },
+    {
+      "revision": 42,
+      "origin": "authored",
+      "at": "2026-12-13T13:00:00.000Z",
+      "note": "issue 567: the code judge lists duplicate, tautological and pinned added tests as leads (ts-code-lean, judge, warning) (spec code); the prompt instruction for one test per behaviour and input class (ts-code-onetest) is a package fact of the spec code, proven by a test of the package, and no criterion"
+    },
+    {
+      "revision": 43,
+      "origin": "authored",
+      "at": "2026-12-13T14:00:00.000Z",
+      "note": "issues 128, 464 and 562: the file-to-spec index, computed at each check from the specs, the plan's rows and the ids the tests carry, never stored (spec file-spec-index); the plan check asks the verification list for the tests that pin each spec and file the plan edits and fails a spec over the budget (ts-plan-pins, ts-plan-budget; ts-exp-pins at expand; spec verification-list); the plan judge grades each row against the architectural behaviours, `Does not own` rows and records of the specs that own its file (ts-plan-arch; spec architectural-behaviours); the code check reports a changed file a test of an untouched spec reads as a lead (ts-code-covered); the related specs include the specs that depend on an edited spec; the outcome check records the fact `collateral-edits`. The plan gate holds 10 blocker criteria and the expand gate 9, so the audit reports `oversized-step` at both, as at triage, discovery and code"
+    },
+    {
+      "revision": 44,
+      "origin": "authored",
+      "at": "2026-12-13T15:00:00.000Z",
+      "note": "issue 136: the read_component gate also checks that each file named by its finding exists and each rule file named by its prompt was opened with the read tool (ts-rdc-paths, ts-rdc-ruleread; spec read-component)"
     }
   ]
 }

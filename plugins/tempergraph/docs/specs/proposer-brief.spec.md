@@ -7,6 +7,7 @@ What the proposer's session is told and offered when it works on a cluster: the 
 ## Depends on
 
 - `cause-analysis.spec.md`: the newest analysis record of a cluster (CAN-B24); the sub-causes of a record (CAN-B32)
+- `gate-design-rules.spec.md`: the rendering of the rules (GDR-B6); the set's version (GDR-B2)
 - `gate-judgement-files.spec.md`: the data mark and the statement about it (GJF-B4, GJF-B9)
 - `improvement-proposals.spec.md`: the cluster's facts (PRP-B12); the proposal record (PRP-B13)
 
@@ -79,6 +80,20 @@ WHEN the engine reads the candidate a reply names THE engine SHALL take every li
 - GIVEN a reply with the line `**Candidate: None** - no candidate fits` WHEN the proposal is recorded THEN `candidate` is null and `candidate_reason` is `no candidate fits`
 - GIVEN a reply that writes `CANDIDATE: 2` twice WHEN the proposal is recorded THEN `candidate` is 2
 
+### PBR-B9 The prompt states the gate design rules in force
+
+WHEN the proposer's session starts THE engine SHALL state in its prompt the gate design rules in force, as [GDR-B6](gate-design-rules.spec.md) renders them, with the version of the set.
+
+- GIVEN a set at version 3 of two rules WHEN the proposer starts on a cluster of the producer side THEN its prompt states version 3 and the id and sentence of both rules
+- GIVEN the same set WHEN the proposer starts on a cluster of the grader side THEN its prompt holds the same text
+
+### PBR-B10 The proposal record names the rule set version
+
+WHEN a proposal is recorded THE engine SHALL put in its record `rules_version`, the version of the gate design rule set in force ([GDR-B2](gate-design-rules.spec.md)).
+
+- GIVEN a proposer whose prompt stated version 3 WHEN its proposal is recorded THEN the record holds `rules_version` 3
+- GIVEN a person's patch recorded while version 3 is in force WHEN the proposal is recorded THEN the record holds `rules_version` 3
+
 ## Acceptance criteria
 
 - PBR-AC1 (PBR-B1): The prompt a scripted proposer receives for a fixture cluster states its cause, side, unit, number of runs, number of distinct requests and repeat cost
@@ -86,3 +101,5 @@ WHEN the engine reads the candidate a reply names THE engine SHALL take every li
 - PBR-AC3 (PBR-B4, PBR-B5): For fixture clusters with no analysis record, with a `refused` newest record over an older `recorded` one and with a `no_cause_found` newest record, the prompt says that no cause is recorded and names the newest state, no cause file exists and the prompt asks for no `CANDIDATE:` line; for a cluster with a `recorded` newest record the prompt asks for the line in both forms
 - PBR-AC4 (PBR-B6, PBR-B7): A scripted proposer whose reply has `CANDIDATE: 2`, `CANDIDATE: none: the cause lies in the criterion`, no such line or `CANDIDATE: 3` against a record of two candidates leaves proposal records that hold the analysis id with `candidate` 2, with `candidate` null and that reason, and two records `refused` with `candidate_unstated` that started no judge session; a cluster offered no cause file leaves a record with none of the three fields
 - PBR-AC5 (PBR-B7, PBR-B8): Against a record of two candidates, a scripted proposer whose reply writes the line with a full stop after the number, inside markdown emphasis, indented, in lower case, with a list mark and `#`, or with text after the number each leaves a record with `candidate` 2 and no `candidate_unstated` refusal; `none` in another letter case inside emphasis leaves `candidate` null with its reason; a line with no number, two lines naming candidates 1 and 2, and one line naming both each leave a record `refused` with `candidate_unstated` that started no judge session
+- PBR-AC6 (PBR-B9): The prompt that a scripted proposer receives for a fixture cluster of the producer side and for one of the grader side each holds the rendering of the set in force: its version and the id and sentence of each rule
+- PBR-AC7 (PBR-B10): A proposal recorded from a scripted proposer's reply and one recorded from a person's patch each hold `rules_version` equal to the version in force, and the first equals the version that its prompt stated

@@ -52,6 +52,7 @@ You gather evidence, rank hypotheses and tell the person what to run next. **You
 | 4 | Stopped |
 | 5 | Budget spent, or an infrastructure failure |
 | 6 | An advisory verb found issues at the level asked |
+| 124 | A `wait` whose timeout passed with a thread still running; no run failed |
 | 127 | The engine is not installed; hand over to the install skill |
 
 ## Older records are data

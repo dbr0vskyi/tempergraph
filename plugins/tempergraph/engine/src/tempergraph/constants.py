@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import IntEnum
 
-ENGINE_VERSION = "0.11.4"
+ENGINE_VERSION = "0.12.0"
 RELEASE = 2  # the release this engine builds (ADR `first-release-is-simple-trusted-workflows-on-one-machine`, ADR `release-two-adds-upgrade-ladders-judge-risk-and-complexity-routing`)
 WORKFLOW_API = 1  # the declaration interface level (PKG-B13, VER-B8)
 LOADS_WORKFLOW_API_FROM = 1
@@ -25,8 +25,22 @@ class ExitCode(IntEnum):
     STOPPED = 4
     BUDGET_OR_INFRA = 5  # budget spent or infra failure
     ADVISORY = 6  # an advisory verb found issues at the level asked for
+    WAIT_TIMEOUT = 124  # a wait's time limit passed with a thread still running; belongs to `wait` alone
     NOT_INSTALLED = 127  # engine not installed (shim)
 
+
+# Seconds `wait` waits before giving up when `--timeout` is not given.
+WAIT_DEFAULT_TIMEOUT_S = 3600.0
+
+# What each exit code of `wait` means, in the words of the exit-code table (CON-B13).
+WAIT_EXIT_MEANING: dict[ExitCode, str] = {
+    ExitCode.FINISHED: "finished (for one thread without --any, also a new gate verdict)",
+    ExitCode.USAGE: "usage or preflight refusal, nothing waited for",
+    ExitCode.PAUSED: "paused for a person",
+    ExitCode.STOPPED: "stopped",
+    ExitCode.BUDGET_OR_INFRA: "budget spent or infra failure",
+    ExitCode.WAIT_TIMEOUT: "timeout passed with a thread still running",
+}
 
 # Schema versions of persisted documents (CON-B14, CON-B1, CON-B15).
 SCHEMA = {

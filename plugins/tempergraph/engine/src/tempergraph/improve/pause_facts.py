@@ -11,7 +11,6 @@ returned (SIL-B38). A fact that cannot be read is `not recorded`, never a guess;
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -71,7 +70,7 @@ def pause_reason(seg_records: Sequence[Mapping[str, Any]], findings: Sequence[Ma
     pick = next((p for f in findings for p in reversed(pauses)
                  if str(p.get("unit") or "") == str(f.get("unit") or "")
                  and str(p.get("child") or "") == str(f.get("child") or "")), pauses[-1])
-    return re.sub(r"[^A-Za-z0-9_.:-]", "", str(pick.get("reason") or pick.get("pause_kind") or "-")) or "-"
+    return str(pick.get("reason") or pick.get("pause_kind") or "-")  # a word outside the closed list is refused there
 
 
 def _touch(row: Mapping[str, Any]) -> str:

@@ -229,24 +229,21 @@ def test_a_preview_with_no_session_record_marks_the_rule_read_not_applicable(tmp
     assert all(f.status != "fail" for f in found if f.criterion == "ts-dis-ruleread")
 
 
-def test_a_preview_records_the_criteria_only_a_package_test_proves_as_not_applicable(tmp_path: Path) -> None:
-    # AC 2, ts-dis-pending
-    _copy(PASSING, tmp_path)
-    found = _run(_ctx(tmp_path, preview=True))
-    for crit in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended"):
-        assert [f.status for f in found if f.criterion == crit] == ["n_a"]
+FOUR = ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended")
 
 
-def test_the_gate_records_the_criteria_only_a_package_test_proves_as_not_applicable(tmp_path: Path) -> None:
-    # ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended: what their `check_method` says the gate records
+def test_a_preview_and_the_gate_emit_no_finding_under_the_criteria_only_a_package_test_proves(tmp_path: Path) -> None:
+    # AC 2, GCR-AC1, ts-dis-pending, ts-dis-previewed, ts-dis-gate, ts-dis-mended
     _copy(PASSING, tmp_path)
-    found = _run(_ctx(tmp_path, preview=False))
-    for crit in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended"):
-        assert [f.status for f in found if f.criterion == crit] == ["n_a"]
+    for preview in (True, False):
+        found = _run(_ctx(tmp_path, preview=preview))
+        for crit in FOUR:
+            assert [f.status for f in found if f.criterion == crit] == []
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
-    said = {c["id"]: c["check_method"] for c in _criteria(outcome)}
-    for crit in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended"):
-        assert "the gate's check records it not applicable" in said[crit]
+    assert not set(FOUR) & {c["id"] for c in _criteria(outcome)}
+    section = (ROOT / "docs" / "specs" / "discovery.spec.md").read_text(encoding="utf-8").split("## 7. Package facts")[1]
+    for crit in FOUR:
+        assert f"- [ ] {crit} " in section
 
 
 def _criteria(node: Any) -> list[dict[str, Any]]:

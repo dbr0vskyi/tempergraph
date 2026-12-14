@@ -1,4 +1,4 @@
-"""`evals score|bar|label` (JCL-B14, JCL-B18), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
+"""`evals score|bar|label` (JCL-B14, JCL-B18; `label` by a caller that is no person records a proposal, LPC-B1), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
 
 Only `evals score`, `improve propose` (without `--patch`), `improve analyse` (one read-only session, CAN-B1),
 `improve trial` and `improve aa` start sessions;
@@ -32,10 +32,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"),
                     help="who is calling: person, agent or pipeline; a declaration can only lower trust")
     pc.add_argument("--relayed", action="store_true",
-                    help="the decision is a person's, carried by an agent; checked against the person's last turn")
+                    help="the decision is a person's, carried by an agent; checked against the person's turns after what was shown, in the agent's session")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
-    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
-                                     "reach, label")
+    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, suite, bench, harvest, "
+                                     "draft, add, reach, label, sheet, confirm")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -72,6 +72,30 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     verdict.add_argument("--fail", dest="failed", action="store_true", help="the trial failed")
     gr_.add_argument("--reason", required=True, help="why, in a sentence")
     gr_.add_argument("--json", action="store_true", help="print the recorded grade as JSON")
+    su = esub.add_parser("suite", help="check a bench suite: its cases and setups, with no model call")
+    susub = su.add_subparsers(dest="suite_action", parser_class=parser_class)
+    suc = susub.add_parser("check", help="name every fault of a suite file and list its cells (no model call)")
+    suc.add_argument("workflow", help="the workflow whose package holds the suite")
+    suc.add_argument("suite", help="the suite name, the file evals/suites/<suite>.json of the package")
+    suc.add_argument("--json", action="store_true", help="print the cells and faults as JSON")
+    be = esub.add_parser("bench", help="run a bench suite's cases under each of its setups and compare them")
+    besub = be.add_subparsers(dest="bench_action", parser_class=parser_class)
+    ber = besub.add_parser("run", help="run every cell of a suite, each in its own worktree, within a cap (spends)")
+    ber.add_argument("workflow", help="the workflow whose package holds the suite")
+    ber.add_argument("suite", help="the suite name, the file evals/suites/<suite>.json of the package")
+    ber.add_argument("--cap", type=float, default=None, metavar="USD",
+                     help="the most the whole run may spend, in USD (default 20)")
+    ber.add_argument("--check", action="store_true",
+                     help="list the cells and an estimate from recorded runs; start nothing")
+    ber.add_argument("--again", action="store_true", help="run cells that already have a row again")
+    ber.add_argument("--json", action="store_true", help="print the cells and rows as JSON")
+    bep = besub.add_parser("report", help="each setup's pass rates, time and cost, and a paired result of two "
+                                          "setups (no model call)")
+    bep.add_argument("workflow", help="the workflow whose package holds the suite")
+    bep.add_argument("suite", help="the suite name")
+    bep.add_argument("--pair", nargs=2, metavar=("A", "B"), help="decide setup B against setup A on the cases both "
+                                                                 "completed")
+    bep.add_argument("--json", action="store_true", help="print the figures as JSON")
     hv = esub.add_parser("harvest", help="turn recorded judge misses into local calibration case candidates")
     hv.add_argument("workflow", help="the workflow")
     hv.add_argument("gate", help="the gate whose judge misses are harvested")
@@ -98,7 +122,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rpl.add_argument("--cap", type=float, default=None, metavar="USD",
                      help="the most the replay may spend, in USD")
     rpl.add_argument("--json", action="store_true", help="print the comparison as JSON")
-    la = esub.add_parser("label", help="write or confirm one gold label as a reviewer")
+    la = esub.add_parser("label", help="write or confirm one gold label as a reviewer; a caller that is no person "
+                              "records a proposed label apart from the labels")
     la.add_argument("case", metavar="WORKFLOW/GATE/CASE",
                     help="the calibration case, as <workflow>/<gate>/<case>")
     la.add_argument("--criterion", required=True, help="the criterion id")
@@ -108,6 +133,23 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     la.add_argument("--reviewer", help="the reviewer's handle (default the caller)")
     la.add_argument("--json", action="store_true", help="print the label as JSON")
     _caller(la)
+    sh_ = esub.add_parser("sheet", help="print a gate's proposed labels that wait for a person, under one digest "
+                                        "(no model call, nothing written into the package)")
+    sh_.add_argument("workflow", help="the workflow")
+    sh_.add_argument("gate", help="the gate whose proposed labels are printed")
+    sh_.add_argument("--json", action="store_true", help="print the sheet as JSON")
+    cf = esub.add_parser("confirm", help="a person writes the proposed labels of a printed sheet as their own "
+                                         "labels, in bulk (no model call)")
+    cf.add_argument("workflow", help="the workflow")
+    cf.add_argument("gate", help="the gate whose sheet is confirmed")
+    cf.add_argument("--digest", required=True, help="the digest `evals sheet` printed; only that sheet is confirmed")
+    cf.add_argument("--case", action="append", default=[], metavar="C[:ID]",
+                    help="confirm only this case, or this criterion of it (repeatable)")
+    cf.add_argument("--except", dest="excepts", action="append", default=[], metavar="C:ID",
+                    help="leave this entry waiting (repeatable)")
+    cf.add_argument("--reviewer", help="the reviewer's handle (default the caller)")
+    cf.add_argument("--json", action="store_true", help="print the confirmation as JSON")
+    _caller(cf)
     lq = sub.add_parser("labels", help="the labelling queue and judge reliability grades")
     lsub = lq.add_subparsers(dest="action", parser_class=parser_class)
     qu = lsub.add_parser("queue", help="the gate judgements a person should label next, most useful first")
@@ -127,13 +169,17 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rt.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
     rt.add_argument("--json", action="store_true", help="print the rows as JSON")
     pr = isub.add_parser("propose",
-                         help="draft a change for one cluster, from a person's patch or a proposer session")
+                         help="draft a change for one cluster, from a patch (a person's, or another caller's "
+                              "under the proposer's rules) or a proposer session")
     pr.add_argument("workflow", help="the workflow")
     pr.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
-    pr.add_argument("--patch", metavar="FILE", help="a person's unified diff over the package")
+    pr.add_argument("--patch", metavar="FILE",
+                    help="a unified diff over the package; only a caller classified person gets the "
+                         "person's path, any other is recorded as the proposer's")
     pr.add_argument("--rule", help="the general rule the change states (needed with --patch)")
     pr.add_argument("--executor", help="the executor of the proposer session")
     pr.add_argument("--json", action="store_true", help="print the proposal as JSON")
+    _caller(pr)
     tr = isub.add_parser("trial",
                          help="run a proposal against the current version on the same cases, in pairs")
     tr.add_argument("proposal", help="the proposal id")
@@ -169,6 +215,11 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                                          "read-only")
     rp.add_argument("--json", action="store_true", help="print the reports as JSON")
     rp.add_argument("--all-roots", action="store_true", help="every state root of the machine index")
+    rsub = rp.add_subparsers(dest="reports_action", parser_class=parser_class)
+    rs = rsub.add_parser("show", help="print the facts and the local text of one finding, read-only")
+    rs.add_argument("thread", help="the thread, as <workflow>/<task id> or by its alias")
+    rs.add_argument("finding", help="the fingerprint the report shows under `## Fingerprint`")
+    rs.add_argument("--json", action="store_true", help="print the local report as JSON")
     ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
@@ -185,6 +236,21 @@ def _usage(msg: str) -> Exception:
     from tempergraph.cli.main import UsageError
 
     return UsageError(msg)
+
+
+def _needs_the_person(verb: str) -> str:
+    """The refusal of a relayed `evals confirm` or `evals label` that no person's message backs (LPC-B13, LPC-B16)."""
+    after = "after the sheet was printed, " if verb == "evals confirm" else "written in the last 10 minutes, "
+    return (f"{verb}: no label was written; a message of the person that names `{verb}`, {after}with no negation "
+            f"word before it in its sentence, is needed. Ask the person to say \"run {verb}\", or to run "
+            f"`tempergraph {verb}` in their own terminal")
+
+
+def _label_counts(figures: Any) -> str:
+    """JCL-B24: how many labels a score read and how many of them a person confirmed in bulk."""
+    if not isinstance(figures, dict) or "labels_read" not in figures:
+        return ""
+    return f"; labels read {figures['labels_read']}, {figures.get('labels_bulk_confirmed', 0)} bulk-confirmed"
 
 
 def _suites(env: Any, a: argparse.Namespace) -> int:
@@ -234,12 +300,90 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _bench(env: Any, a: argparse.Namespace) -> int:
+    """`evals suite check` (EVS-B20, no model call), `evals bench run` (EVS-B21 to EVS-B26) and
+    `evals bench report` (EVS-B27 to EVS-B29, no model call)."""
+    from tempergraph import settings as rst
+    from tempergraph.cli.main import _emit, _root_or_none, _spec
+    from tempergraph.improve import bench
+    from tempergraph.store.layout import home_path
+
+    if a.action == "bench":
+        return _bench_verbs(env, a)
+    if getattr(a, "suite_action", None) != "check":
+        raise _usage("evals suite needs check")
+    spec = _spec(env, a.workflow)
+    try:
+        doc = bench.check(spec, a.suite, env.cwd, files=rst.load_files(_root_or_none(env), home_path()),
+                          executors=env.registry.available())
+    except bench.BenchRefused as exc:
+        raise _usage(str(exc)) from exc
+    if a.json:
+        _emit(env, doc)
+    elif doc["problems"]:
+        env.out.write("".join(f"{p['where']}: {p['message']} ({p['code']})\n" for p in doc["problems"]))
+    else:
+        env.out.write(f"suite {a.suite}: {len(doc['cases'])} cases under {len(doc['setups'])} setups "
+                      f"({', '.join(doc['setups'])}), k {doc['k']}: {len(doc['cells'])} cells\n")
+    return 2 if doc["problems"] else 0
+
+
+def _bench_verbs(env: Any, a: argparse.Namespace) -> int:
+    from tempergraph import settings as rst
+    from tempergraph.cli.main import _emit, _root, _spec
+    from tempergraph.improve import bench, suites
+    from tempergraph.store.layout import home_path
+
+    action = getattr(a, "bench_action", None)
+    if action not in ("run", "report"):
+        raise _usage("evals bench needs run or report")
+    spec = _spec(env, a.workflow)
+    root = _root(env)
+    if action == "report":
+        try:
+            rep = bench.report(root, spec.name, a.suite, pair_with=tuple(a.pair) if a.pair else None)
+        except bench.BenchRefused as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, rep)
+        else:
+            env.out.write(bench.report_text(rep))
+        return 0
+    try:
+        doc = bench.run(spec, a.suite, root, env.cwd, env.registry, cap_usd=a.cap, again=bool(a.again),
+                        check_only=bool(a.check), files=rst.load_files(root, home_path()))
+    except (bench.BenchRefused, suites.SuiteRefused) as exc:
+        raise _usage(str(exc)) from exc
+    est = doc["estimate"]
+    if a.json:
+        _emit(env, doc)
+    elif a.check:
+        lines = [f"{c['case']} #{c['repetition']} {c['setup']}: {c['state'].replace('_', ' ')}" for c in doc["cells"]]
+        lines.append(f"{est['cells']} cells would run; estimate "
+                     + (f"${est['total']:.2f} (${est['per_cell']:.2f} a cell, median of {est['from_runs']} "
+                        "recorded runs)" if est["total"] is not None else "unknown: the workflow has no ended run")
+                     + f"; cap ${doc['cap_usd']:.2f}")
+        env.out.write("\n".join(lines) + "\n")
+    else:
+        counts: dict[str, int] = {}
+        for r in doc["results"]:
+            counts[r["status"]] = counts.get(r["status"], 0) + 1
+        env.out.write(f"{a.workflow} bench {a.suite}: {len(doc['results'])} cells, "
+                      + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(counts.items()))
+                      + f"; ${doc['cost_usd']:.2f} of ${doc['cap_usd']:.2f}"
+                      + (" (the cap stopped the run; rerun with a higher --cap to run the cells left)"
+                         if doc["partial"] else "") + "\n")
+    return 5 if doc.get("partial") else 0
+
+
 def cmd_evals(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli.main import _emit, _root_or_none, _spec
     from tempergraph.improve import calibration as cal
 
     if a.action in ("run", "report", "grade"):
         return _suites(env, a)
+    if a.action in ("suite", "bench"):
+        return _bench(env, a)
     if a.action in ("harvest", "replay"):
         from tempergraph.cli.main import _root
         from tempergraph.improve import harvest as hv
@@ -286,29 +430,89 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
                     env.out.write(f"{w['workflow']} {g['gate']}" + (f" level {g['level']}" if g.get("level") else "")
                                   + f": {g['state']}"
                                   + (f" ({'; '.join(g['failing'])})" if g["failing"] else "")
-                                  + (f"; needs {', '.join(g['needed'])}" if g["needed"] else "") + "\n")
+                                  + (f"; needs {', '.join(g['needed'])}" if g["needed"] else "")
+                                  + _label_counts(g.get("figures")) + "\n")
         return 0
     if a.action == "label":
         parts = a.case.split("/")
         if len(parts) != 3:
             raise _usage("evals label: the case is WORKFLOW/GATE/CASE")
         spec = _spec(env, parts[0])
-        from tempergraph.provenance import decide
+        from tempergraph.provenance import decide, window_start
         from tempergraph.store.layout import home_path
 
-        decided = decide(env.caller(a), relayed=bool(a.relayed), words=("evals", "label"), home=home_path())
+        caller = env.caller(a)
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals label",), since=window_start(),  # PRV-B27
+                         home=home_path())
+        if a.relayed and decided.get("relay") == "turn_only":  # LPC-B16: the level of a confirmation
+            raise _usage(_needs_the_person("evals label"))
+        by_person = decided.get("decided_by") == "person"
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
             case = cal.write_label(spec, parts[1], parts[2], a.criterion, a.expected, a.reason, reviewer,
-                                   person=decided.get("decided_by") == "person")
+                                   person=by_person, caller=decided)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
         doc = {"case": case.case_id, "gate": case.gate, "state": case.state, "split": case.split,
-               "criterion": a.criterion, "expected": a.expected, "by_person": decided.get("decided_by") == "person"}
+               "criterion": a.criterion, "expected": a.expected, "by_person": by_person, "proposed": not by_person}
         if a.json:
             _emit(env, doc)
-        else:
+        elif by_person:
             env.out.write(f"label {a.expected} on {a.case} {a.criterion} written; case is {case.state}\n")
+        else:
+            env.out.write(f"proposed label {a.expected} on {a.case} {a.criterion} recorded; case is {case.state}\n")
+        return 0
+    if a.action == "sheet":
+        from tempergraph.improve import label_proposals as lp
+
+        spec = _spec(env, a.workflow)
+        try:
+            doc = lp.sheet(spec, a.gate)
+        except cal.CalibrationError as exc:
+            raise _usage(str(exc)) from exc
+        lp.record_sheet(_root_or_none(env), doc)
+        if a.json:
+            _emit(env, doc)
+            return 0
+        lines = [f"{e['case']} {e['criterion']} {e['expected']}: {e['reason']} (proposed by "
+                 f"{e['proposer'].get('kind') or 'unknown'}, host {e['proposer'].get('host') or 'unknown'}, "
+                 f"app {e['proposer'].get('caller_app') or 'none'})"
+                 for e in doc["entries"]] or [f"{a.workflow} {a.gate}: no proposed label waits for a person"]
+        if doc["stale"]:
+            lines.append("stale, not on the sheet:")
+            lines += [f"  {e['case']} {e['criterion']}" for e in doc["stale"]]
+        lines += [f"digest {doc['digest']}", doc["line"]]
+        env.out.write("\n".join(lines) + "\n")
+        return 0
+    if a.action == "confirm":
+        from tempergraph.improve import label_proposals as lp
+        from tempergraph.provenance import decide
+        from tempergraph.store.layout import home_path
+
+        spec = _spec(env, a.workflow)
+        caller = env.caller(a)
+        since = lp.printed_at(_root_or_none(env), spec.name, a.gate, a.digest)  # LPC-B17
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals confirm",), since=since, home=home_path())
+        if decided.get("decided_by") != "person":
+            if a.relayed and decided.get("relay") == "claimed":
+                raise _usage(_needs_the_person("evals confirm"))
+            raise _usage("evals confirm: only a person confirms proposed labels; nothing was written")
+        if decided.get("relay") == "turn_only":
+            raise _usage(_needs_the_person("evals confirm"))
+        reviewer = a.reviewer or os.environ.get("USER") or "unknown"
+        try:
+            doc = lp.confirm(spec, a.gate, a.digest, a.case, a.excepts, reviewer,
+                             {k: v for k, v in decided.items()
+                              if k not in ("host_session", "trace_id", "call_id")},
+                             _root_or_none(env))
+        except cal.CalibrationError as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, doc)
+            return 0
+        lines = [f"{c['case']}: {len(c['written'])} labels written; case is {c['state']}"
+                 + (f"; still lacks {', '.join(c['lacking'])}" if c["lacking"] else "") for c in doc["cases"]]
+        env.out.write("\n".join(lines) + "\n")
         return 0
     if a.action == "score":
         spec = _spec(env, a.workflow)
@@ -330,11 +534,11 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         else:
             env.out.write(f"scored {a.workflow} {a.gate}: {st.state}, {rec['usage']['sessions']} sessions, "
                           f"${rec['usage']['cost_usd']:.2f}" + (" (partial: cap reached)" if rec["partial"] else "")
-                          + "\n")
+                          + _label_counts(rec["figures"]) + "\n")
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay or label")
+    raise _usage("evals needs score, bar, run, report, grade, suite, bench, harvest, draft, add, reach, replay, label, sheet or confirm")
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:
@@ -428,6 +632,23 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
 
+    if a.action == "reports" and getattr(a, "reports_action", None) == "show":  # LFR-B1, LFR-B7, LFR-B8: read-only
+        from tempergraph.cli.main import UsageError, _one
+        from tempergraph.improve import local_report
+
+        try:
+            spec, thread = _one(env, str(a.thread))
+        except UsageError as exc:
+            raise _usage(f"unknown thread: {exc}") from exc
+        try:
+            shown = local_report.build(_root(env), spec, thread, str(a.finding))
+        except local_report.Refused as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, shown)
+        else:
+            env.out.write(local_report.text(shown))
+        return 0
     if a.action == "reports":  # SIL-B60, SIL-B61: read-only, no code host
         from tempergraph.cli.observe_cli import roots
         from tempergraph.improve import reports
@@ -504,8 +725,10 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
                     raise _usage("improve propose --patch needs --rule <the general rule the change states>")
                 from pathlib import Path
 
+                kind = env.caller(a).get("kind")  # PCI-B8: read once, before the patch file is read or anything written
                 text = Path(a.patch).read_text(encoding="utf-8")
-                rec = prp.record(root, spec, cl, text, author="person", rule=a.rule)
+                rec = prp.record(root, spec, cl, text, author="person" if kind == "person" else "proposer",
+                                 rule=a.rule)
             else:
                 name = a.executor or spec.default_executor
                 rec = prp.propose(root, spec, cl, env.registry.get(name))
@@ -514,6 +737,9 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             if rec.get("refusal") == "literal" and rec.get("literal_hits"):  # PLC-B9: where each hit is, no text
                 line += "\n" + "; ".join(f"{h['kind']} {h['file']} line {h['line']} length {h['length']}"
                                          for h in rec["literal_hits"])
+            for left in rec.get("leftover_evals") or ():  # PCI-B18: a copy an earlier session left, never touched
+                line += (f"\nleftover evals copy {left['path']} of worktree {left['worktree']}: it can be deleted, "
+                         "or moved back into that worktree as its `evals`")
             _out(env, a, rec, line)
             return 0 if rec["state"] != "refused" else 2
         if a.action == "trial":
@@ -535,9 +761,12 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             told = _notice(env, root, made)  # SIL-B57: a result comment on another repository's issue is a report
             if told:
                 out = {**out, "notice": told}
+            lost = out.get("unscorable")
             _out(env, a, out, f"trial {out['trial_id']}: {out['decision']}"
                  + (f" ({out['reason']})" if out.get("reason") else "")
-                 + f", {out['counts']['wins']} wins {out['counts']['losses']} losses {out['counts']['ties']} ties")
+                 + f", {out['counts']['wins']} wins {out['counts']['losses']} losses {out['counts']['ties']} ties"
+                 + (f", {lost['count']} unscorable: "
+                    + ", ".join(f"{c['case']} ({c['why']})" for c in lost["cases"]) if lost else ""))
             return 0
         if a.action == "aa":
             spec = _spec(env, a.workflow)
@@ -642,7 +871,7 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
         before = [dict(e) for e in box.entries()]
         results = (filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC), confirmation="by hand")
                    if before else [])  # LIT-B1: a person or an agent sends it after the loop built it
-        sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
+        sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented", "analysis_commented"))
         dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
         doc: dict[str, Any] = {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
                                "caller": caller}
@@ -712,16 +941,18 @@ def cmd_promote_check(env: Any, a: argparse.Namespace) -> int:
     """PRO-B6: read-only without `--stamp`; exit 0 when every criterion is met, 6 when any is not."""
     from tempergraph.cli.main import _emit, _root, _spec
     from tempergraph.improve import promotion as pro
-    from tempergraph.provenance import decide
+    from tempergraph.provenance import decide, window_start
     from tempergraph.store.layout import home_path
 
     spec = _spec(env, a.workflow)
     if a.executor and a.executor not in env.registry.available():
         raise _usage(f"executor {a.executor!r} is not registered in this release (not_in_release)")
+    since = window_start()  # PRV-B27: taken before the check, which may run long
     try:
         rep = pro.check(spec, _root(env), to=a.to, executor=a.executor, size=a.window)
         if a.stamp:
-            caller = decide(env.caller(a), relayed=bool(a.relayed), words=("stamp", "promote"), home=home_path())
+            caller = decide(env.caller(a), relayed=bool(a.relayed), words=("stamp", "promote"), since=since,
+                            home=home_path())
             rep = pro.stamp(spec, rep, caller)
     except pro.PromotionRefused as exc:
         raise _usage(str(exc)) from exc

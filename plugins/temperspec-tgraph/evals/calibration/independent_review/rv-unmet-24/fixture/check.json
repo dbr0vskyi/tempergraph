@@ -8,12 +8,6 @@
     },
     {
       "status": "pass",
-      "criterion": "ts-rev-step",
-      "place": "plan",
-      "message": "a blocking finding goes back to the `plan` step"
-    },
-    {
-      "status": "pass",
       "criterion": "ts-rev-session"
     },
     {

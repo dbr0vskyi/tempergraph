@@ -40,6 +40,7 @@ class FinalizerContext:
     out_dir: Path | None = None
     runs: list[CommandRun] = field(default_factory=list)
     settings: Mapping[str, Any] = field(default_factory=dict)  # FIN-B12: the workflow's resolved settings
+    adjustment: Mapping[str, Any] | None = None  # CTN-B14: a copy of the thread's adjustment, None when it continues none
 
     def resolve(self, text: str) -> ResolvedCommand | CommandRefusal:
         return resolve_command(self.allow, text, self.workdir)
@@ -91,6 +92,8 @@ def recorded_pull_request(result: Mapping[str, Any] | None, workdir: Path | None
 
 
 def run_finalizer(ctx: RunContext, state: Mapping[str, Any]) -> dict[str, Any]:
+    from tempergraph.run import continuation
+
     spec = ctx.spec
     if spec.finalizer is None:
         return {"outcome": "none"}
@@ -103,6 +106,7 @@ def run_finalizer(ctx: RunContext, state: Mapping[str, Any]) -> dict[str, Any]:
         values=state.get("values") or {}, facts=state.get("facts") or {}, open_warnings=open_warnings,
         degraded=False, run_options={"mode": ws.get("mode")}, git=checkmod.git_facts(workdir),
         allow=tuple(spec.allow_commands), main=ctx.main_checkout, settings=dict(ctx.settings),
+        adjustment=continuation.reading(state),
         out_dir=ctx.state_root / "runs" / spec.name / ctx.task_id / "finalizer")
     box: dict[str, Any] = {}
     fn = spec.finalizer.resolve()

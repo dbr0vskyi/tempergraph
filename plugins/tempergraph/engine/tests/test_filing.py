@@ -25,11 +25,21 @@ def finding(**kw: Any) -> dict[str, Any]:
     return {**base, **kw}
 
 
+def declared_names(f: dict[str, Any]) -> dict[str, Any]:  # LRF-AC2
+    """The names a run declares for a fixture finding: its workflow, unit, failed ids and criteria (the failed ids
+    and the cause's detail), as the ticket's `declared` holds them."""
+    detail = str(f.get("cause") or "").partition(":")[2]
+    names = {"workflow": f.get("workflow"), "units": [f.get("unit")],
+             "criteria": [*(f.get("failed") or ()), *(f.get("criteria") or ()), detail],
+             "checks": [], "aliases": []}
+    return {k: ([x for x in v if x] if isinstance(v, list) else v) for k, v in names.items() if v}
+
+
 def friction(**kw: Any) -> Candidate:
     return Candidate(finding=finding(**kw), confidence=0.9, attributed=True)
 
 
-def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7
+def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7, AC 1
     assert decide(friction(), [], "team/notes").action == "file"
     assert decide(friction(side="host", cause="slow_host"), [], "team/notes").reason == "host"
     assert decide(friction(**{"class": "infra"}), [], "team/notes").action == "record"

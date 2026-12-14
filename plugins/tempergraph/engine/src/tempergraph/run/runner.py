@@ -9,6 +9,9 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import shutil
+import tempfile
+import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -32,7 +35,7 @@ from tempergraph.durability.checkpoint import (
     snapshot,
     update_values,
 )
-from tempergraph.durability.control import StopWatcher, take_stop
+from tempergraph.durability.control import StopWatcher, TakenStop, take_stop
 from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.durability.status import breakpoint_at, classify
 from tempergraph.executors.launcher import StopRequest
@@ -42,8 +45,10 @@ from tempergraph.git import main_checkout
 from tempergraph.model import flow, subworkflow
 from tempergraph.model.diagram import diagram_model
 from tempergraph.model.validate import Finding
+from tempergraph.package import held as held_content
+from tempergraph.package.loader import PackageNotLoaded, load_package
+from tempergraph.run import continuation, outcome_record, subrun, supervision
 from tempergraph.run import gate as gatemod
-from tempergraph.run import outcome_record, subrun, supervision
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
 from tempergraph.run.nodes import Drain, EngineNodes, RunContext
 from tempergraph.run.outcome import with_outcome
@@ -120,6 +125,8 @@ class RunSettings:
     unit: str | None = None  # `resume --unit`: which of several pending gates the decision answers (HUM-B3)
     operator_reason: str | None = None  # `resume --reason`: one fixed word on the decision's ledger row (CLI-B24)
     schedule: Mapping[str, Any] | None = None  # a scheduled run's `{schedule_id, fire_id, slot}` (TCK-B24)
+    use_registered: bool = False  # `resume --use-registered`: move the thread to the registered content (TPC-B4)
+    continues: Mapping[str, Any] | None = None  # `run --continues`: the continued thread and the adjustment (CTN-B1)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
 
     def all_flags(self) -> dict[str, Any]:
@@ -319,13 +326,21 @@ def _stage(spec: WorkflowSpec, settings: RunSettings) -> tuple[str, bool]:
 def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, settings: RunSettings,
              judges: Mapping[str, str], log: RunLog, stop: StopRequest, watcher_box: dict[str, Any],
              main: Path | None, settled: Settled) -> RunContext:
+    lock = threading.Lock()  # the watcher thread (a `now` taken) and the boundary (a `drain`) both record (RCT-B7)
+
+    def record(taken: TakenStop) -> None:
+        with lock:
+            if not watcher_box.get("logged"):  # one record for a taken request
+                log.write("stop_requested", mode=taken.mode, caller=taken.caller)
+                watcher_box["logged"] = True
+
+    watcher_box["record"] = record
+
     def drain() -> str | None:
         w = watcher_box.get("w")
         taken = w.check() if w is not None else None
         if taken is not None:
-            if not watcher_box.get("logged"):
-                log.write("stop_requested", mode=taken.mode, caller=taken.caller)
-                watcher_box["logged"] = True
+            record(taken)
             return "stopped_by_request"
         return None
 
@@ -341,6 +356,7 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      self_check_defer_share=float(rv.get("self_check_defer_share") or 0.8),
                      command_turn_wait_s=int(rv.get("command_turn_wait_s") or 3600),
                      command_turn_short_share=float(rv.get("command_turn_short_share") or 0.25),
+                     check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
                      audit_seed=settings.audit_seed,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))
@@ -396,6 +412,23 @@ def _dry_segment(settings: RunSettings, meta: Mapping[str, Any], settled: Settle
     return True
 
 
+def _carry_continuation(first_input: dict[str, Any], root: Path, spec: WorkflowSpec, source: str) -> None:
+    """CTN-B10: a rerun keeps the source's `continues` and request digest in the new thread's own meta."""
+    from tempergraph.durability.checkpoint import thread_values
+
+    meta = first_input.setdefault("run", {}).setdefault("meta", {})
+    if "continues" in meta or "/" not in source:
+        return
+    try:
+        held = (thread_values(enginefile.checkpoint_of(root, spec.name, source.partition("/")[2]),
+                              with_outcome(spec), source).get("run") or {}).get("meta") or {}
+    except Exception:  # noqa: BLE001 - a source that cannot be read adds nothing to the rerun
+        return
+    for key in ("continues", "request_file_digest"):
+        if held.get(key) and key not in meta:
+            meta[key] = held[key]
+
+
 def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, settings: RunSettings,
            judges: Mapping[str, str], first_input: Any, settled: Settled, *,
            before: Callable[[Any], None] | None = None, executors: Mapping[str, str] | None = None,
@@ -421,7 +454,10 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         if callable(first_input):  # an answer to one of several pending gates is addressed after `before`
             first_input = first_input(cw)
         meta = (((cw.graph.get_state(cfg).values or {}).get("run") or {}).get("meta") or {})
-        shape = diagram_model(spec)["digest"]
+        if rerun_of and isinstance(first_input, dict):  # a rerun from `start` forks the empty first checkpoint
+            _carry_continuation(first_input, root, spec, str(rerun_of.get("thread") or ""))
+        begun = (((first_input.get("run") or {}).get("meta") or {}) if isinstance(first_input, dict) else {})
+        shape =diagram_model(spec)["digest"]
         was = enginefile.last(enginefile.read(root, spec.name, task_id))
         kids = children_of(spec)  # SWF-B8: each child as it is registered now
         try:  # MIG-B8: the thread's engine record; never changes the run (OVR-B4)
@@ -442,6 +478,10 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                   executors={"steps": dict(executors or {}), "judges": dict(judges)},
                   settings_digest=settled.resolved.digest, profiles=list(settled.options.profiles),
                   **({"rerun_of": dict(rerun_of)} if rerun_of else {}),
+                  **({"continues": dict(cont)}
+                     if (cont := meta.get("continues") or begun.get("continues")) else {}),
+                  **({"request_file_digest": digest}
+                     if (digest := meta.get("request_file_digest") or begun.get("request_file_digest")) else {}),
                   **({"dry_run": True} if _dry_segment(settings, meta, settled, log.path) else {}),
                   overridden_keys=rst.overridden_keys(settled.resolved),
                   **({"capture_lowered": cap.lowered()} if cap.lowered() else {}),
@@ -469,7 +509,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             log.write("grant", unit=g["unit"], capability=g.get("capability"), prefix=g.get("prefix"),
                       action=g["action"], answers=_answers(log.path, g), by=dict(settings.caller), via=settings.origin)
         outcome: RunOutcome
-        with StopWatcher(root, spec.name, task_id, stop, poll_s=1.0) as watcher:
+        unbooked: CostTotals | None = None
+        with StopWatcher(root, spec.name, task_id, stop, poll_s=1.0, on_take=box["record"]) as watcher:
             box["w"] = watcher
             try:
                 cw.graph.invoke(first_input, cfg, **({"interrupt_before": stops} if stops else {}))
@@ -479,6 +520,14 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                 code = ExitCode.BUDGET_OR_INFRA if d.reason == "cost_cap" else ExitCode.STOPPED
                 outcome = RunOutcome(exit_code=code, reason=d.reason, thread_id=tid,
                                      message=f"{tid} stopped at a boundary ({d.reason}); resume continues it")
+                if d.results:  # OBS-B20: sessions the stop ended are in no state update; book them before the cost is read
+                    held = CostTotals.from_json(((cw.graph.get_state(cfg).values or {}).get("run") or {})
+                                                .get("cost"))
+                    base = dict(held.to_json()["counters"])
+                    for ended in d.results:
+                        held.add(ended.usage)
+                    if not update_values(cw, cfg, {"run": {"cost": {**held.to_json(), "_base": base}}}):
+                        unbooked = held  # several tasks pending: the run's own figures still hold the sessions
         final = cw.graph.get_state(cfg).values or {}
         if outcome.exit_code is ExitCode.FINISHED and (final.get("workspace") or {}).get("state") in (
                 "released", "removed"):
@@ -487,6 +536,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         inside = subrun.pending_cost(cw, tid)  # SWF-B4: a child stopped or paused in has not handed its spend back
         if inside is not None and inside.sessions > cost.sessions:
             cost = inside
+        if unbooked is not None and unbooked.sessions > cost.sessions:
+            cost = unbooked
         orec = outcome_record.build(spec, final, log.path)
         if orec is not None and orec["verdict"] != "not_reached":
             log.write("outcome", **orec)  # OUT-B18, OUT-B19; a thread's latest `outcome` record is its record
@@ -531,7 +582,9 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                        "settings_digest": settled.resolved.digest, **deg,
                        "overridden_keys": rst.overridden_keys(settled.resolved),
                        "grants": _grants_used(spec, registry, settled, final),
-                       "supervision": sup, **({"outcome": orec} if orec is not None else {})})
+                       "supervision": sup, **({"outcome": orec} if orec is not None else {}),
+                       **({"criteria_left_out": n_left} if (n_left := len(
+                           (((final.get("run") or {}).get("meta") or {}).get("continues") or {}).get("left_out") or ())) else {})})
         for unit, kid in ((final.get("run") or {}).get("children") or {}).items():
             # SWF-B9: the outcome record of a child that ran inside this thread counts in the child's own measures. It is
             # no run segment of the child and no folder of its own: the thread, the log and the `run_segment` row are the parent's
@@ -862,6 +915,9 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                                  root=str(rv.get("worktree.root") or "sibling"))
     except WorkspaceRefused as exc:
         return _refuse(exc.word, str(exc), tid=tid)
+    if settings.continues is not None and plan.mode != "worktree":  # CTN-B6: a continuation needs its own worktree
+        return _refuse("continues_in_place", "a continuation needs its own worktree at the tip of the continued "
+                                             "branch, and this start would run in place", tid=tid)
     if spec.input.kind == "file" and plan.base_ref not in ("head", "") and plan.main is not None:
         err = file_missing_at_base(plan.main, plan.base_commit, plan.base_ref, inputs.get("file", ""))
         if err:
@@ -919,13 +975,21 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                            {"schema_version": 1, "files": {k: list(v) for k, v in manifestmod.scan(plan.path).items()}})
         RunLog(run_dir(root, spec.name, task_id) / "run.jsonl").write(
             "task", chars=sum(len(v) for v in inputs.values()), request=clip(scrub(inputs.get("request", "")), 200))
+        file_digest = None
+        if spec.input.kind == "file" and inputs.get("file"):  # CTN-B12: the request file's bytes at the start
+            given = Path(inputs["file"])
+            file_digest = continuation.request_file_digest(given if given.is_absolute() else target / given)
         initial = {"request": {"task_id": task_id, "inputs": dict(inputs)}, "workspace": rec.to_json(),
                    "run": {"meta": {"origin": settings.origin, "label": clip(scrub(settings.label or ""), 80) or None,
                                     **({"schedule": dict(settings.schedule)} if settings.schedule else {}),
+                                    **({"continues": dict(settings.continues)} if settings.continues else {}),
+                                    **({"request_file_digest": file_digest} if file_digest else {}),
                                     **({"dry_run": True} if settings.dry_run else {})},
                            "options": settled.snapshot_json()}}
-        out = _drive(spec, task_id, root, registry, settings, rep.judges, initial, settled,
-                     executors=rep.step_executors, workspace=rec.to_json())
+        spec, kept = held_content.on_start(spec, children_of(spec), run_dir(root, spec.name, task_id))  # TPC-B1, TPC-B2
+        with subworkflow.holding(kept):
+            out = _drive(spec, task_id, root, registry, settings, rep.judges, initial, settled,
+                         executors=rep.step_executors, workspace=rec.to_json())
         fetch = ([f"base_fetch: failed; the worktree starts from the local copy of {rec.base_branch}"]
                  if rec.base_fetch == "failed" else [])  # WTR-B21, WTR-B7
         out.warnings = list(plan.warnings) + fetch + [f"{w.code}: {w.message}" for w in rep.warnings]
@@ -1008,7 +1072,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
             break
         engine = dataclasses.replace(settings, caller=dict(ENGINE_CALLER, call_id=uuid.uuid4().hex), relayed=False,
                                      flags={}, profiles=None, unset=(), reload_settings=False, ruling=False,
-                                     ruling_for=(), revoke_rulings=(), accept_external=False)
+                                     ruling_for=(), revoke_rulings=(), accept_external=False, use_registered=False)
         nxt = _resume(spec, task_id, target, registry, decision="retry", feedback=None, settings=engine)
         assert nxt is not None
         if nxt.exit_code is ExitCode.USAGE:
@@ -1057,7 +1121,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             return _refuse("decision_invalid", "--escalate goes with a retry, not another decision", tid=tid)
         d = Decision.parse("retry")
     human_payload: dict[str, Any] = {"feedback": feedback, "caller": dict(settings.caller),
-                                     "escalate": settings.escalate,
+                                     "escalate": settings.escalate, "operator_reason": settings.operator_reason,
                                      "ruling": {"applies_to": list(settings.ruling_for)} if settings.ruling else None,
                                      "revoke": list(settings.revoke_rulings)}
     declared = spec
@@ -1071,7 +1135,18 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             lock.acquire()
         except LockHeld:
             return _refuse("running", f"{tid} is running", tid=tid)
+    holds = contextlib.ExitStack()
     try:
+        folder = run_dir(root, spec.name, task_id)
+        declared, kept, unheld = held_content.on_resume(declared, folder)  # TPC-B2, TPC-B5: the content the thread holds
+        moves: dict[str, Path] = {}
+        if settings.use_registered:  # TPC-B4: the registered content is tested as the thread's content; nothing is written yet
+            declared, kept, unheld, moves = _stage_move(spec, declared, kept, unheld)
+            if moves:
+                holds.callback(shutil.rmtree, next(iter(moves.values())).parent, True)
+        holds.enter_context(subworkflow.holding(kept))
+        holds_content = (not settings.use_registered and held_content.content_dir(folder, spec.name).is_dir()
+                         and spec.name not in {n for _, n in unheld})
         stale = None if probe else take_stop(root, spec.name, task_id, stale=True)
         saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
         try:
@@ -1085,7 +1160,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         gone = _child_gone(declared, snap, kids, tid)  # SWF-B8: a child removed while the parent was paused inside it
         if gone is not None:
             return gone
-        changed = _child_changed(declared, was, snap, kids, tid)  # SWF-B3: the change rules, applied to the child's units
+        changed = _child_changed(declared, was, snap, kids, tid,  # SWF-B3: the change rules, applied to the child's units
+                                 " or resume without `--use-registered`" if holds_content else "")
         if changed is not None:
             return changed
         if was.get("units") and was.get("workflow_version") != _content_version(declared):  # MIG-B15
@@ -1098,7 +1174,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if broken:
                 return _refuse("workflow_changed", f"{tid} cannot resume on workflow version "
                                f"{_content_version(declared)}: {'; '.join(broken)}. Reinstall the version it ran "
-                               f"on ({was.get('workflow_version')}) and resume, or start a new thread", broken,
+                               f"on ({was.get('workflow_version')}) and resume, or start a new thread"
+                               + (" or resume without `--use-registered`" if holds_content else ""), broken,
                                tid=tid)
         try:
             pause = last_record(run_dir(root, spec.name, task_id) / "run.jsonl", "pause")
@@ -1157,7 +1234,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if d.word == "stop":  # the segment ends; the thread stays unfinished and a resume continues it
                 intervention(root, spec, task_id, touch, d, feedback, settings, settled)
                 stop_log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
-                stop_log.write("human", unit=unit, decision="stop", caller=dict(settings.caller), feedback=False)
+                stop_log.write("human", unit=unit, decision="stop", caller=dict(settings.caller), feedback=False,
+                               operator_reason=settings.operator_reason)
                 write_json(exit_file(root, spec.name, task_id), {"schema_version": 1,
                                                                   "exit_code": int(ExitCode.STOPPED),
                                                                   "reason": "person"})
@@ -1330,6 +1408,13 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             ws_update = None
         if probe:  # every refusal is behind us; nothing was written
             return None
+        if moves:  # TPC-B4: every refusal has passed; the held folders take the staged copies
+            spec, moved = _commit_move(spec, folder, moves)
+            holds.enter_context(subworkflow.holding({**kept, **moved}))
+            kept = {**kept, **moved}
+        spec, more = held_content.hold_missing(spec, folder, unheld)  # TPC-B5: the content the thread did not hold
+        if more:
+            holds.enter_context(subworkflow.holding({**kept, **more}))
         prior = before
         if touch is not None and d is not None:
             intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision=row_decision)
@@ -1351,7 +1436,68 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         out.warnings.extend(carry_warnings)
         return _carry_exit(root, spec, task_id, settings, out)
     finally:
+        holds.close()
         lock.release()
+
+
+def _stage_move(spec: WorkflowSpec, declared: WorkflowSpec, kept: dict[str, Path], unheld: list[tuple[Path, str]],
+                ) -> tuple[WorkflowSpec, dict[str, Path], list[tuple[Path, str]], dict[str, Path]]:
+    """TPC-B4: copy the registered content of the workflow and of each child it runs to a scratch folder and load the
+    workflow from the copy, so the migration tests (MIG-B15, SWF-B3) run on it. Writes nothing in the thread's folders.
+    Returns the spec to test, the child folders to read, the contents still to be held as they were, and the staged
+    folder of each name."""
+    scratch = Path(tempfile.mkdtemp(prefix="tempergraph-move-"))
+    moves: dict[str, Path] = {}
+    try:
+        root = held_content.registered_root(spec)
+        if root is not None:
+            moves[spec.name] = held_content.stage(root, scratch)
+            declared = load_package(moves[spec.name]).spec
+
+        def walk(parent: WorkflowSpec, depth: int) -> None:
+            if depth > subworkflow.MAX_DEPTH:
+                return
+            for unit in subworkflow.units_of(parent):
+                rec = parent.units[unit].subworkflow
+                assert rec is not None
+                if rec.workflow in moves:
+                    continue
+                got = subworkflow.read_child(rec.workflow)  # the registry's entry, never a held folder
+                child_root = held_content.registered_root(got.spec) if isinstance(got, subworkflow.Child) else None
+                if not isinstance(got, subworkflow.Child) or got.builtin or child_root is None:
+                    continue
+                moves[rec.workflow] = held_content.stage(child_root, scratch)
+                walk(got.spec, depth + 1)
+
+        with subworkflow.holding({}):
+            walk(declared, 0)
+    except BaseException:
+        shutil.rmtree(scratch, ignore_errors=True)
+        raise
+    if not moves:
+        shutil.rmtree(scratch, ignore_errors=True)
+    children = {n: p for n, p in moves.items() if n != spec.name}
+    return declared, {**kept, **children}, [(r, n) for r, n in unheld if n not in moves], moves
+
+
+def _commit_move(spec: WorkflowSpec, folder: Path, moves: Mapping[str, Path]) -> tuple[WorkflowSpec, dict[str, Path]]:
+    """TPC-B4: swap each held folder for its staged copy when the versions differ (or none was held), and point the
+    spec at the held folder of the workflow. Returns the spec to run and the held folder of each child."""
+    paths: dict[str, Path] = {}
+    for name, staged in moves.items():
+        try:
+            now = held_content.load_held(folder, name)
+        except PackageNotLoaded:
+            now = None
+        if now is None or now.workflow_version != load_package(staged).workflow_version:
+            held_content.replace(folder, name, staged)
+        if name == spec.name:
+            loaded = held_content.load_held(folder, name)
+            assert loaded is not None
+            spec = dataclasses.replace(spec, package_root=loaded.spec.package_root)
+        else:
+            paths[name] = held_content.content_dir(folder, name).resolve()
+    return spec, paths
 
 
 def _inside(spec: WorkflowSpec, snap: Any, kids: Mapping[str, Any]) -> list[str]:
@@ -1383,8 +1529,8 @@ def _child_gone(spec: WorkflowSpec, snap: Any, kids: Mapping[str, Any], tid: str
     return None
 
 
-def _child_changed(spec: WorkflowSpec, was: Mapping[str, Any], snap: Any, kids: Mapping[str, Any], tid: str
-                   ) -> RunOutcome | None:
+def _child_changed(spec: WorkflowSpec, was: Mapping[str, Any], snap: Any, kids: Mapping[str, Any], tid: str,
+                   hint: str = "") -> RunOutcome | None:
     """SWF-B3: the change-under-a-thread rules (MIG-B15) applied, per child, to the units of a child whose version
     changed while the parent was paused inside it."""
     options = ((snap.values.get("run") or {}).get("options") or {})
@@ -1403,7 +1549,7 @@ def _child_changed(spec: WorkflowSpec, was: Mapping[str, Any], snap: Any, kids: 
         if broken:
             return _refuse("workflow_changed", f"{tid} cannot resume: the child {rec.workflow if rec else unit!r} changed "
                            f"to {_content_version(got.spec)}: {'; '.join(broken)}. Reinstall the version it ran on "
-                           f"({held.get('workflow_version')}) and resume, or start a new thread", broken, tid=tid)
+                           f"({held.get('workflow_version')}) and resume, or start a new thread{hint}", broken, tid=tid)
     return None
 
 

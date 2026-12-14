@@ -15,13 +15,14 @@ A workflow's finalizer runs once after the last pass (and after an approval paus
 - `run-settings-and-overrides.spec.md`: the workflow's resolved settings (RST-B25)
 - `security.spec.md`: canary (SEC-B2); scrubbing (SEC-B8)
 - `step-values-and-template-keys.spec.md`: template keys (VAL-B8)
+- `thread-continuation.spec.md`: the adjustment (CTN-B14)
 - `worktree-mode.spec.md`: worktree mode
 
 ## Behaviours
 
 ### FIN-B6 What it receives
 
-WHEN the finalizer is called THE engine SHALL give it `task_id`, `thread_id`, `workflow`, `branch`, `base` and `workdir` as in the run ([VAL-B8](step-values-and-template-keys.spec.md); `base` the workspace record's `base_branch` and `workdir` the run worktree in worktree mode, [WTR](worktree-mode.spec.md)); `artifacts`, `values` and `facts`, every pointer, value and check fact in final state by unit and item; `open_warnings`, the count, never the text, of warnings left unmet by every unit's final judgement; `degraded`, true when a gate's fallback was taken ([FLX-B9](flow-extensions.spec.md)); `run_options`, the options recorded at start it may read (`dry_run` and the resolved workspace `mode`); `git` (`GitFacts`, [CHK](check-contract-and-command-runs.spec.md)); `resolve(text)` and `run(cmd, timeout_s)` as for checks, through the finalizer's own allow-list entries; and `scrub(text)` and `clip(text, n)`, the engine's scrubber ([SEC-B8](security.spec.md)) and a clip that never splits a character; and never the request text, a person's feedback, a step's final text, judge text or the evidence file, so the publish boundary holds by construction.
+WHEN the finalizer is called THE engine SHALL give it `task_id`, `thread_id`, `workflow`, `branch`, `base` and `workdir` as in the run ([VAL-B8](step-values-and-template-keys.spec.md); `base` the workspace record's `base_branch` and `workdir` the run worktree in worktree mode, [WTR](worktree-mode.spec.md)); `artifacts`, `values` and `facts`, every pointer, value and check fact in final state by unit and item; `adjustment`, the labels and reasons the caller gave when the thread started ([CTN-B14](thread-continuation.spec.md)); `open_warnings`, the count, never the text, of warnings left unmet by every unit's final judgement; `degraded`, true when a gate's fallback was taken ([FLX-B9](flow-extensions.spec.md)); `run_options`, the options recorded at start it may read (`dry_run` and the resolved workspace `mode`); `git` (`GitFacts`, [CHK](check-contract-and-command-runs.spec.md)); `resolve(text)` and `run(cmd, timeout_s)` as for checks, through the finalizer's own allow-list entries; and `scrub(text)` and `clip(text, n)`, the engine's scrubber ([SEC-B8](security.spec.md)) and a clip that never splits a character; and never the request text, a person's feedback, a step's final text, judge text or the evidence file, so the publish boundary holds by construction.
 
 - GIVEN a finalizer context WHEN its fields are listed THEN none holds request, feedback, step or judge text
 

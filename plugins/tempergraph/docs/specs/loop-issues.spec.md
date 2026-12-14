@@ -13,6 +13,7 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 - `loop-failure-facts.spec.md`: the records the run-log excerpt keeps first (LFF-B11)
 - `loop-issue-cap.spec.md`: under a cap, a create is sent only below it (ICAP-B3) and one whose count cannot be read waits (ICAP-B7); under none, one whose issue list cannot be read waits (ICAP-B21)
 - `loop-issue-text.spec.md`: the first line of a body (LIT-B1)
+- `loop-report-fields.spec.md`: the types of the values a run-log line holds (LRF-B2)
 - `runs-without-a-final-exit.spec.md`: the friction judge is told what answered a pause (SIL-B37)
 - `self-improvement.spec.md`: de-duplication by cause (SIL-B2); pattern rule (SIL-B3); fault sides (SIL-B11); filing by attribution or by count (SIL-B18); code host unreachable (SIL-B19)
 
@@ -33,7 +34,7 @@ WHEN the loop opens an issue THE loop SHALL give it the labels of `issue_labels`
 WHEN the loop opens an issue THE loop SHALL write its body as the first line of LIT-B1, the hidden line of SIL-B18, the cause line of ISS-B7 and the hidden lines of other fingerprints, then `## Summary` (cause, side, workflow and every unit), `## Possibly related` (PBD-B7), `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log` (ISS-B8, ISS-B10), `## Evidence` (ISS-B12), `## What was answered` (ISS-B19, for its causes), `## Fingerprint` and `## Suggested remedy`, in that order.
 
 - GIVEN a filed workflow-side finding of a cause other than those of ISS-B19 WHEN its issue body is read THEN its first line is the line of LIT-B1, its second the hidden line, its third the cause line, and its headings are `## Summary`, `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log`, `## Evidence`, `## Fingerprint` and `## Suggested remedy` in that order, each with text under it
-- GIVEN that body WHEN its `## Fingerprint` section is read THEN it shows the fingerprint of the hidden line, and its `## Suggested remedy` section shows the cause's drafted remedy
+- GIVEN that body WHEN its `## Fingerprint` section is read THEN it shows the fingerprint of the hidden line, and its `## Suggested remedy` section shows its remedy line
 
 ### ISS-B3 A close as not planned or as a duplicate that names no target mutes the fingerprint
 
@@ -77,7 +78,7 @@ WHEN findings would file THE loop SHALL make one issue, within any cap of [ICAP-
 
 ### ISS-B8 Environment
 
-WHEN the loop opens an issue or adds a "seen again" comment THE loop SHALL write under `## Environment` the engine version of the run and of the loop, the workflow version, the executors and their CLI versions, the models, aliases and efforts of the units' sessions, the loop's judge executor, the improvement mode, and the machine's Python version, operating system and architecture, each as read from the run log and the machine and left out when unreadable.
+WHEN the loop opens an issue or adds a "seen again" comment THE loop SHALL write under `## Environment` the engine version of the run and of the loop, the workflow version, the executors and their CLI versions, the models, aliases and efforts of the units' sessions, the loop's judge executor, the improvement mode, and the machine's Python version, operating system with its release, and architecture, each as read from the run log and the machine and left out when unreadable.
 
 - GIVEN a run whose log records engine 0.3.0, executor `claude` at CLI 2.1.330 and model `claude-opus-4-5` WHEN its finding files THEN `## Environment` shows each of them and the loop's own engine version
 - GIVEN that issue open WHEN the finding files again THEN the comment holds `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log` and `## Evidence`
@@ -98,10 +99,10 @@ WHEN the loop looks for the issues of ISS-B7 THE loop SHALL read the repository'
 
 ### ISS-B10 A run-log excerpt with no free text
 
-WHEN the loop writes `## Run log` THE loop SHALL show the run-log records of the findings' units and the run's start and exit, one line each, at most 40 (saying how many records were left out), each line holding only its time, kind, unit and the values of a fixed list of keys whose value is a number, a boolean, or an id, enum, version or model name of at most 64 characters with no space, slash or `@`, or a list or map of those; changed paths show only as their number.
+WHEN the loop writes `## Run log` THE loop SHALL show the run-log records of the findings' units and the run's start and exit, one line each, at most 40 (saying how many were left out and from which end), each line holding only its time, kind, unit and the values of a fixed list of keys, each of a type of LRF-B2: a number, a boolean, or an id, enum, version or model name of at most 64 characters with no space, slash or `@`, or a list or map of those; changed paths show only as their number.
 
 - GIVEN a run log whose records hold a canary in the request, a check's notes, a judge's gap, a session's transcript path and a changed path, and a model name that holds `@` WHEN its finding files THEN the canary is in no issue or comment and that model name is not shown
-- GIVEN 55 records of the unit, none of which made its cause ([LFF-B11](loop-failure-facts.spec.md)) WHEN the excerpt is written THEN it holds the last 40 and says 16 were left out
+- GIVEN 55 records of the unit, none of which made its cause (LFF-B11) WHEN the excerpt is written THEN it holds the last 40 and says that the 16 earliest were left out (LFF-B13)
 - GIVEN a record of another unit WHEN the excerpt is written THEN it is not shown
 
 ### ISS-B12 Pattern figures in the evidence
@@ -170,7 +171,7 @@ WHEN the loop opens an issue for a finding of cause `answer_overrode`, `upstream
 ## Acceptance criteria
 
 - ISS-AC1 (ISS-B1): Against a fake code host, a workflow-side, an engine-side and an executor-side finding each open an issue with the default labels, `machine-filed` and their side label, a workflow's declared `issue_labels` replaces the default list for its workflow-side findings only, and a declared value that is not a list of names leaves the default labels
-- ISS-AC2 (ISS-B2): Against a fake code host, the body of a filed issue starts with the first line of LIT-B1, the hidden line and the cause line and holds `## Summary`, `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log`, `## Evidence`, `## Fingerprint` and `## Suggested remedy` in that order, with the fingerprint under `## Fingerprint` and the cause's drafted remedy under the last
+- ISS-AC2 (ISS-B2): Against a fake code host, the body of a filed issue starts with the first line of LIT-B1, the hidden line and the cause line and holds `## Summary`, `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log`, `## Evidence`, `## Fingerprint` and `## Suggested remedy` in that order, with the fingerprint under `## Fingerprint` and its remedy line under the last
 - ISS-AC3 (ISS-B3): Against a fake code host that holds an issue closed as not planned or as a duplicate whose comments name no target, a finding of its fingerprint opens no issue, adds no comment and is recorded `muted` when the close was 10 days ago, opens a new issue when the close was 31 days ago, comments on a second, open issue of the fingerprint instead of muting, and is muted by a later close as not planned over an earlier close as completed
 - ISS-AC4 (ISS-B4): Against a fake code host that holds an issue closed as completed, a finding of its fingerprint opens one new issue whose `## Summary` names the closed issue as a possible regression, on any close date, and the next occurrence comments on that new issue and opens no third
 - ISS-AC5 (ISS-B5): Against a fake code host that holds an issue closed with no reason, or with a reason the loop does not read, a finding of its fingerprint opens a new issue that names no regression and is not muted
@@ -178,7 +179,7 @@ WHEN the loop opens an issue for a finding of cause `answer_overrode`, `upstream
 - ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units in one filing opens one issue naming the three units with their three hidden lines, a later unit of the cause comments on it, an issue with only a fingerprint line takes that fingerprint's comments, another cause opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
 - ISS-AC8 (ISS-B8, ISS-B11): Against a fake code host and a fixture run log, an issue shows the run's and the loop's engine versions, the workflow version, executor, CLI version, model, alias, mode, Python and OS, the thread, exit code, reason and cost, and the status, logs and rerun commands of its thread and unit, and a "seen again" comment holds the same sections; end to end, a loop child's issue shows the engine version, the thread and run-log lines
 - ISS-AC9 (ISS-B9): Against a fake code host, one filing of three causes reads the open and the closed list once each, and an issue opened by one filing is commented on by the next; the GitHub client reads the list of issues by the loop's label and state, makes no search, and leaves out pull requests
-- ISS-AC10 (ISS-B10): A canary placed in a fixture run log's request, notes, evidence, gap, transcript, changed paths and in free-text values of listed keys reaches no issue or comment, a value of a listed key that holds `@` is left out, the excerpt keeps 40 lines, the last 40 when no record made the cause (LFF-B11), and counts the rest, and another unit's records are not shown
+- ISS-AC10 (ISS-B10): A canary placed in a fixture run log's request, notes, evidence, gap, transcript, changed paths and in free-text values of listed keys reaches no issue or comment, a value of a listed key that holds `@` is left out, the excerpt keeps 40 lines, the last 40 when no record made the cause (LFF-B11), and counts the rest as the earliest (LFF-B13), and another unit's records are not shown
 - ISS-AC11 (ISS-B12): Against a fake code host, the issue of an outcome finding and the issue of a friction finding that each file by the pattern rule from three runs with three distinct requests show 3 runs, 3 requests and the machines counted under `## Evidence`, the "seen again" comment of a fourth run shows 4 runs and 4 requests, and the issue of a friction finding attributed at 0.9 from one run shows no figure of the pattern rule
 - ISS-AC12 (ISS-B13): Against a fake code host, three exits of one workflow in one UTC day with one open issue of the cause leave one comment on it and two `loop_result` records with op `comment_capped` that hold its number and no text, no second issue opens, and an exit on the next UTC day adds a second comment
 - ISS-AC13 (ISS-B14): Against a fake code host and a fixture thread that paused, was resumed and finished, the body of the issue for a finding of the paused segment shows under `## Run` that segment's start, exit code 3 and the reason of its pause, which differs from the reason of its exit record, also when no row of facts was made for the finding, and under `## Run log` that segment's records of the finding's unit and none of the last segment's, and the body for a finding of the last segment shows exit code 0 and the last segment's start

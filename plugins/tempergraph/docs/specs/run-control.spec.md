@@ -7,10 +7,18 @@ The one control an observer may ask for: stop a live run. A person asks for it w
 ## Depends on
 
 - `caller-provenance.spec.md`: classification (PRV-B13)
+- `check-contract-and-command-runs.spec.md`: the check worker (CHK-B16)
 - `durability-and-resume.spec.md`: cut-off attempt (DUR-B2)
+- `executor-interface.spec.md`: graceful stop (EXI-B15)
 - `local-observability-store.spec.md`: state root top level (LOS-B7); run folder (LOS-B8); session folder (LOS-B9)
 - `run-events.spec.md`: run started (EVT-B10); keys added to existing records (EVT-B16)
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
+
+## Does not own
+
+- The launcher's stop contract, its grace period and the kill of a process tree: `executor-interface.spec.md`
+- The check worker and its limit: `check-contract-and-command-runs.spec.md`
+- What a session that a stop cut off adds to the thread's cost: `observability-and-cost.spec.md`
 
 ## Behaviours
 
@@ -23,9 +31,10 @@ WHEN `stop <selector> [--drain | --now] [--caller …] [--relayed]` names a live
 
 ### RCT-B7 The running engine acts on the request
 
-WHEN a request file exists for the thread it runs THE engine SHALL notice it between records and at least once a second while a session runs, write `stop_requested` ([EVT-B10 to EVT-B16](run-events.spec.md)), remove the file, stop by the mode and exit 4 with reason `stopped_by_request`.
+WHEN a request file exists for the thread it runs THE engine SHALL notice it between records and at least once a second while a session runs, write `stop_requested` ([EVT-B10 to EVT-B16](run-events.spec.md)), remove the file, stop by the mode and exit 4 with reason `stopped_by_request`, writing the record of a `now` request when it notices the file and that of a `drain` request when the run stops before its next attempt or unit.
 
-- GIVEN a session that writes no record for a minute WHEN a request file appears THEN `stop_requested` is written within 2 seconds and the file is gone
+- GIVEN a session that writes no record for a minute WHEN a `now` request file appears THEN `stop_requested` is written within 2 seconds and the file is gone
+- GIVEN a `drain` request noticed while a session runs WHEN that session and its gate finish THEN `stop_requested` is written as the run stops, before it starts the next attempt or unit
 - GIVEN a stopped run WHEN its status is read THEN the thread is `unfinished` and the exit reason is `stopped_by_request`
 
 ### RCT-B1 Drain
@@ -37,10 +46,11 @@ WHEN a `drain` stop is requested THE engine SHALL let the session in flight fini
 
 ### RCT-B2 Now
 
-WHEN a `now` stop is requested THE engine SHALL run the stop contract on the open session at once (graceful stop, 10 s grace, tree kill) and record the attempt as interrupted with its partial usage.
+WHEN a `now` stop is requested THE engine SHALL run the stop contract ([EXI-B15](executor-interface.spec.md)) at once (graceful stop, 10 s grace, tree kill) on every session the run has open, whatever its kind and executor, and on the worker the engine starts for a gate's check ([CHK-B16](check-contract-and-command-runs.spec.md)), and leave each attempt it cuts off interrupted (RCT-B12).
 
-- GIVEN a run whose shell tool has run for 20 minutes WHEN `stop --now` is requested THEN within 15 s the session's process tree is gone and the attempt is recorded interrupted
+- GIVEN a run whose shell tool has run for 20 minutes WHEN `stop --now` is requested THEN within 15 s the session's process tree is gone and the attempt is interrupted
 - GIVEN that thread WHEN it is resumed THEN the interrupted attempt runs again under the same number ([DUR-B2](durability-and-resume.spec.md))
+- GIVEN a run with a judge session open and a run with a gate's check worker running WHEN `stop --now` is requested on each THEN within 15 s the judge session's process group is gone and the worker's process group is gone
 
 ### RCT-B3 Not live
 
@@ -89,6 +99,14 @@ WHEN `resume` names a thread that stopped by request and carries no decision THE
 - GIVEN a step session in unit `a`, whose retry budget is 1, that a `now` stop ended WHEN `resume` runs with no decision THEN that attempt runs under the number it had, the retry budget is unspent and the run ends with the exit it would have had without the stop
 - GIVEN a run drained while items of a concurrent map ran WHEN `resume` runs with no decision THEN the items that had not started run, no item runs twice and the run ends with the exit it would have had without the stop
 
+### RCT-B12 An interrupted attempt has no outcome
+
+WHEN a `now` stop cuts a session off with a `partial` result ([EXI-B15](executor-interface.spec.md)) or cuts off the worker the engine started for a gate's check before its check returned THE engine SHALL leave the attempt interrupted: no check result, judgement or gate verdict, no retry or infra try charged and no further session started for it.
+
+- GIVEN a step session that a `now` stop cuts off WHEN the run exits THEN the exit is 4 with reason `stopped_by_request`, the log holds no `gate` record for the attempt and its retry budget is unspent
+- GIVEN a judge session that a `now` stop cuts off WHEN the run exits THEN the log holds no `judgement` or `gate` record for the attempt and no judge re-ask has started
+- GIVEN a check worker that a `now` stop cuts off WHEN the run exits THEN the log holds no `check` record for the attempt and the run exits 4 with reason `stopped_by_request`, not paused at the gate
+
 ## Acceptance criteria
 
 - RCT-AC1 (RCT-B1, RCT-B2): The drain and now scenarios pass with scripted executors and a real process tree, on Linux and macOS
@@ -103,6 +121,10 @@ WHEN `resume` names a thread that stopped by request and carries no decision THE
 - RCT-AC10 (RCT-B10): A request file that does not parse drains the run
 - RCT-AC11 (RCT-B11): For each of the modes `drain` and `now`, a plain `resume` of a fixture thread stopped by request ends with the exit the same fixture has without the stop, asks for no decision, leaves no request file, and leaves every budget counter as the unstopped fixture has it
 - RCT-AC12 (RCT-B11): A plain `resume` of a fixture thread drained inside a concurrent map of five items, the request written during a step or a judge session of one item, ends as finished with every item's step run once and the join after them
+- RCT-AC13 (RCT-B2): After a `now` request written while a step session, a judge session or a gate's check worker is open, listing that session's or worker's process group within 15 s finds no live process
+- RCT-AC14 (RCT-B7): A `now` request written while a session writes no record leaves its `stop_requested` record within 2 s of the request, and a `drain` request leaves its record as the run stops before its next attempt or unit
+- RCT-AC15 (RCT-B12, RCT-B11): For a step session that is a real process started through the launcher, a `now` request written while it is open ends the run with exit 4 and reason `stopped_by_request`, leaves no `gate` record and no retry charge for the attempt, and a plain `resume` runs the attempt under the number it had
+- RCT-AC16 (RCT-B12): A `now` request written while a judge session is open leaves no `judgement`, `gate` or judge re-ask record for the attempt, and one written while a gate's check worker is running leaves no `check` record for it; each run exits 4 with reason `stopped_by_request`
 
 ## Open questions
 

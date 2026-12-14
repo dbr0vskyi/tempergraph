@@ -12,6 +12,8 @@ What a run leaves behind so a person or a later analysis can see what it did, wh
 - `check-contract-and-command-runs.spec.md`: check contract and command runs
 - `compiler-and-flow.spec.md`: compiler and flow
 - `complexity-routing.spec.md`: declaring a complexity switch (CXR-B7)
+- `criterion-selection.spec.md`: a criterion a judge was not asked (CSL-B7)
+- `durability-and-resume.spec.md`: status document (DUR-B11)
 - `engine-cli.spec.md`: engine cli
 - `finalizer-contract.spec.md`: finalizer contract
 - `judge-and-verdict.spec.md`: judge and verdict
@@ -79,9 +81,10 @@ WHEN a run reaches each of these points THE engine SHALL write the record named:
 
 ### OBS-B8 Route record
 
-WHEN a route or switch picks a target THE engine SHALL record the unit, the arm and `chosen_by` (`predicate`, `default`, `operator` or `rearm`); for a switch also `shadow`, `would_choose` and `signals`; for a step's route the step values it read in `signals` (at most 10, as [SWM](measured-switches.spec.md)); and for a complexity switch `zone`, `measures`, `rules_digest` and `rules_source` ([CMP](compiler-and-flow.spec.md), [CXR-B7](complexity-routing.spec.md)).
+WHEN a route or switch picks a target THE engine SHALL record the unit, the arm, `chosen_by` (`predicate`, `default`, `operator` or `rearm`), `alternatives` (the other arms it could have taken, in declared order) and `values_read` (the names of the values the pick read, never their values), once per pick; for a switch also `shadow`, `would_choose` and `signals`; for a step's route the step values it read in `signals` (at most 10, as [SWM](measured-switches.spec.md)); and for a complexity switch `zone`, `measures`, `rules_digest` and `rules_source` ([CMP](compiler-and-flow.spec.md), [CXR-B7](complexity-routing.spec.md)).
 
 - GIVEN a complexity switch that picks its detailed arm WHEN the route record is written THEN it carries the zone, the measures and the rules digest
+- GIVEN a step's route with the targets `b` and `c` that reads the value `mode` and picks `c` WHEN the route record is written THEN it carries `alternatives` `["b"]` and `values_read` `["mode"]` and not the value of `mode`
 
 ### OBS-B9 Human and audit records
 
@@ -153,6 +156,22 @@ WHEN an operator runs `report [30d|7d|24h|all]` THE engine SHALL show, for the p
 - GIVEN a judgement the engine could not read WHEN `report` runs THEN it is counted among the judgements and not among those that set `gap`
 - GIVEN a period in which no judgement set `gap` WHEN `report` runs THEN the period shows its judgements and 0 that set `gap`, and no thread has a figure
 
+### OBS-B20 A session a stop cut off is counted
+
+WHEN a `now` stop cuts a session off THE engine SHALL count the session in the thread's cost ([DUR-B11](durability-and-resume.spec.md)) and in the cost of the run's `run_exit` record ([EVT-B15, EVT-B16](run-events.spec.md)) as it counts a session that ends by itself: with the usage it reported, or as unmeasured when it reported none (OBS-B10), never as 0.
+
+- GIVEN a step session that reported 0.30 USD before a `now` stop killed it WHEN `status` reads the thread THEN its `cost` holds the 0.30 and the `run_exit` record's cost holds it too
+- GIVEN a session that a `now` stop cut off before it reported any usage WHEN `status` reads the thread THEN its cost is `incomplete` and shows no 0 for that session
+- GIVEN a thread whose session a `now` stop cut off after it reported 0.30 USD WHEN it is resumed and the attempt that runs in its place spends 0.50 USD THEN the thread's cost holds 0.80 USD, the cut-off session's 0.30 and the new session's 0.50
+
+### OBS-B21 The report shows each criterion's share of N/A answers
+
+WHEN an operator runs `report [30d|7d|24h|all]` THE engine SHALL show, in its text and its JSON form, for each criterion id of which a `judgement` record of the period holds a status, the number of those records, the number of them that hold N/A for it and that number as a share of the records.
+
+- GIVEN four records of the period that hold a status of criterion `c1`, one of them N/A WHEN `report` runs THEN `c1` shows 4 records, 1 N/A and a share of 25%
+- GIVEN a record of the period whose `not_selected` holds `c1` ([CSL-B7](criterion-selection.spec.md)) WHEN `report` runs THEN the record is in none of the figures of `c1`
+- GIVEN a criterion of which no record of the period holds a status WHEN `report` runs THEN no figure is shown for it
+
 ## Acceptance criteria
 
 - OBS-AC1 (OBS-B3): A failure injected into each recording step leaves the run and its exit code unchanged
@@ -161,3 +180,5 @@ WHEN an operator runs `report [30d|7d|24h|all]` THE engine SHALL show, for the p
 - OBS-AC4 (OBS-B1, OBS-B7, OBS-B8, OBS-B9): The analyzer counts only `agent_run` records as model calls, and each record kind is written with its fields by a fixture run
 - OBS-AC5 (OBS-B4, OBS-B5, OBS-B6, OBS-B14, OBS-B15, OBS-B16, OBS-B17, OBS-B18): Each report row reproduces a hand-computed fixture, including a cut-off first attempt and a gate escape
 - OBS-AC6 (OBS-B19): `report`, in its text and its JSON form, gives for fixture threads whose scripted judges set `gap` in a judgement followed by a pause for an UNVERIFIABLE blocker, in one followed by a retry and in one followed by a pass, beside a judgement the engine could not read, the figures of a hand count for each thread and for the period: the judgements, those that set `gap`, those followed by a pause by its reason, and those followed by none
+- OBS-AC7 (OBS-B20): After a `now` request cuts a fixture run's session off, `status` and the `run_exit` record give one thread cost that counts that session, with the usage it reported or as `incomplete` when it reported none, and the cost after the resume holds that session and the one that ran in its place
+- OBS-AC8 (OBS-B21): `report`, in its text and its JSON form, over fixture runs whose scripted judge answers N/A for a criterion in one of four judgements of the period, and in whose records another criterion is not selected, shows 4 records, 1 N/A and 25% for the first and no figure for the second

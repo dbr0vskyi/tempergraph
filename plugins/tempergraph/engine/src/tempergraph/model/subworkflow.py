@@ -8,8 +8,9 @@ here and no model is called (the run is `tempergraph.run.subrun`). A child that 
 
 from __future__ import annotations
 
+import contextlib
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -57,8 +58,25 @@ def _child(name: str, spec: WorkflowSpec, builtin: bool) -> Child:
                  produced=frozenset(produced), deliverables=keys, builtin=builtin or bool(spec.builtin))
 
 
+_HELD: dict[str, Path] = {}  # child name -> the held folder of the call in progress (TPC-B2)
+
+
+@contextlib.contextmanager
+def holding(paths: Mapping[str, Path]) -> Iterator[None]:
+    """For the length of a call, `read_child` loads each named child from the folder the thread holds."""
+    before = dict(_HELD)
+    _HELD.clear()
+    _HELD.update(paths)
+    try:
+        yield
+    finally:
+        _HELD.clear()
+        _HELD.update(before)
+
+
 def read_child(name: str, home: Path | None = None) -> Child | ChildUnknown:
-    """Resolve a child by name: the engine's own built-in, else the home registry's entry, loaded as a package."""
+    """Resolve a child by name: the engine's own built-in, else the home registry's entry, loaded as a package from
+    the folder the thread holds when the call in progress names one, else from the entry's path."""
     from tempergraph.catalog import Catalog, builtins
 
     shipped = builtins(Catalog()).specs
@@ -75,7 +93,7 @@ def read_child(name: str, home: Path | None = None) -> Child | ChildUnknown:
     if entry is None:
         return ChildUnknown(name, "no registry entry names it")
     try:
-        loaded = load_package(Path(str(entry.get("path") or "")))
+        loaded = load_package(_HELD.get(name) or Path(str(entry.get("path") or "")))
     except PackageNotLoaded as exc:
         return ChildUnknown(name, f"it does not load ({exc.reason})")
     except Exception as exc:  # noqa: BLE001 - a bad package is an answer, never a raise

@@ -105,6 +105,11 @@ def child_input(parent: Mapping[str, Any], inputs: Mapping[str, str], options: M
         run["cost"] = {k: v for k, v in cost.items() if k != "_base"}
     if options:
         run["options"] = dict(options)
+    from tempergraph.run import continuation  # CTN-B14: a reading-only copy; `run.meta` is not carried
+
+    held = continuation.reading(parent)
+    if held is not None:
+        run["adjustment_read"] = held
     if run:
         out["run"] = run
     return out
@@ -225,5 +230,8 @@ class RunState(TypedDict, total=False):
     # attempt ended (CNL-B7, CNL-B10, CNL-B14). Written once by the unit's step node, which is the one writer of a unit's key.
     council: Annotated[dict[str, Any], merge_units]
     rulings: Annotated[dict[str, Any], merge_units]  # id -> ruling (own reducer, never cleared by a trip back)
+    # unit -> criterion -> the visit numbers whose gate ended BACK on it (RBP-B2, RBP-B3). Written by the gate alone; no
+    # trip back, rewind or answer clears it (RBP-B4), so it is kept apart from `clear_from` as `rulings` is.
+    blocks: Annotated[dict[str, Any], merge_units]
     finalized: Annotated[dict[str, Any], replace]
     run: Annotated[dict[str, Any], merge_run]  # run-level facts: {"stopped": {...}, "path": [...]}

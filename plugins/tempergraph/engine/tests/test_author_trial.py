@@ -8,6 +8,7 @@ import copy
 import io
 import json
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -254,6 +255,71 @@ def test_trial_report_and_grades(pkg: Path, repo: Path) -> None:
                          "--reason", "x")
     assert code == 2 and "not a criterion" in err
     assert json.loads((pkg / "tempergraph.json").read_text()).get("improvement_mode") == mode_before
+
+
+AGENT_SIGNALS = ({"CLAUDE_CODE_CHILD_SESSION": "1", "CLAUDE_CODE_SESSION_ID": "sess-1"}, False)
+
+
+def test_a_relayed_grade_counts_the_turns_after_the_trial_only(pkg: Path, repo: Path) -> None:
+    """PRV-AC10, FBK-AC8, AC 2, AC 3: `author grade --relayed` counts only the person turns after the trial's
+    record, for the grade, for the ledger label and for the case label alike, and both labels record the
+    decided fields."""
+    from tempergraph.observe.supervision_cost import append
+    from tempergraph.run.events import records
+    from tempergraph.store.layout import home_path, run_dir
+
+    reg = registry([step], seed_answers() + [draft_judge("MET"), verdict("MET", sid="j-outcome")])
+    code, doc, err = cli(repo, reg, "author", "verify", str(pkg), "--trial", "--case", "case-1", "--json")
+    assert code == 0, err
+    trial = json.loads((pkg / "authoring.json").read_text())["trial"]
+    workflow, _, task = trial["thread"].partition("/")
+    gate = [r for r in records(run_dir(repo / ".tempergraph", workflow, task) / "run.jsonl")
+            if r.get("kind") == "gate" and r.get("unit") == "draft"][-1]
+    before = datetime.fromisoformat(str(gate["ts"])) + timedelta(milliseconds=1)  # after the gate, before the trial
+    assert before < datetime.fromisoformat(str(trial["at"]))
+    append(home_path(), "claude-code", "sess-1",
+           [{"entry": "person_turn", "at": before.isoformat(), "names": ["grade"]}])
+
+    def relayed_grade() -> dict[str, Any]:
+        out, errs = io.StringIO(), io.StringIO()
+        c = main(["author", "grade", str(pkg), "--unit", "draft", "--criterion", "rn-faithful", "--status", "UNMET",
+                  "--reason", "Entry two misstates its change.", "--relayed", "--json"],
+                 registry=reg, cwd=repo, out=out, err=errs, signals=AGENT_SIGNALS)
+        assert c == 0, errs.getvalue()
+        return json.loads(out.getvalue())
+
+    def written() -> tuple[dict[str, Any], dict[str, Any]]:
+        rows = [json.loads(ln) for ln in (repo / ".tempergraph" / "ledger.jsonl").read_text().splitlines()]
+        case = json.loads((pkg / "evals" / "calibration" / "draft" / f"trial-{task}" / "case.json").read_text())
+        return [r for r in rows if r.get("kind") == "label"][-1], case["labels"][0]
+
+    got = relayed_grade()  # the only turn came before the trial: no relay
+    ledger, case = written()
+    assert got["by_person"] is False and got["label"]["source"] == "agent" and ledger["source"] == "agent"
+    for caller in (ledger["caller"], case["caller"]):
+        assert (caller["decided_by"], caller["relay"], caller["person_turn_at"]) == ("agent", "claimed", None)
+    assert case["by_person"] is False
+
+    after = (datetime.fromisoformat(str(trial["at"])) + timedelta(hours=1)).isoformat()
+    append(home_path(), "claude-code", "sess-1", [{"entry": "person_turn", "at": after, "names": ["grade"]}])
+    got = relayed_grade()  # a turn after the trial that names the verb
+    ledger, case = written()
+    assert got["by_person"] is True and ledger["source"] == "person" and case["by_person"] is True
+    for caller in (ledger["caller"], case["caller"]):
+        assert (caller["decided_by"], caller["relay"], caller["person_turn_at"]) == ("person", "turn_named", after)
+    assert not {"host_session", "trace_id", "call_id"} & set(case["caller"])
+    for key in ("decided_by", "relay", "person_turn_at"):  # one decision: both labels hold the same fields
+        assert ledger["caller"][key] == case["caller"][key]
+
+    # a trial record with no `at` counts the turns of the 10 minutes before the call
+    rec = json.loads((pkg / "authoring.json").read_text())
+    rec["trial"].pop("at")
+    (pkg / "authoring.json").write_text(json.dumps(rec))
+    recent = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
+    append(home_path(), "claude-code", "sess-1", [{"entry": "person_turn", "at": recent, "names": ["grade"]}])
+    relayed_grade()
+    ledger, case = written()
+    assert case["caller"]["person_turn_at"] == recent == ledger["caller"]["person_turn_at"]
 
 
 def test_trial_verbs_need_a_trial(pkg: Path, repo: Path) -> None:

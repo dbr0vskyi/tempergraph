@@ -52,6 +52,19 @@ def test_every_command_and_option_has_help_and_no_spec_ids() -> None:
     assert not cited, "help names a spec id:\n" + "\n".join(cited)
 
 
+def test_every_relayed_help_counts_the_turns_after_what_was_shown() -> None:
+    # AC 2: no `--relayed` help speaks of the person's last turn or message
+    found = []
+    for path, p in _parsers(_parser()):
+        for a in p._actions:
+            if "--relayed" in a.option_strings:
+                found.append((" ".join(path) or "tempergraph", " ".join(str(a.help).split())))
+    assert found
+    for where, text in found:
+        assert "last turn" not in text and "last message" not in text, f"{where}: {text}"
+        assert "turns after what was shown" in text, f"{where}: {text}"
+
+
 def test_resume_help_describes_its_arguments_and_spelled_settings() -> None:
     # CLI-AC22 (CLI-B31): the GIVEN of the spec, through the printed help
     resume = dict(_parsers(_parser()))[("resume",)]
@@ -60,6 +73,35 @@ def test_resume_help_describes_its_arguments_and_spelled_settings() -> None:
                           ("--feedback FEEDBACK", "feedback for the next attempt"),
                           ("--model MODEL", "the model of every step")):
         assert f"{option} {words}" in flat, option
+
+
+def test_wait_help_shows_the_default_timeout_and_the_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
+    # CLI-AC24 (CLI-B33), AC 3: what `tempergraph wait --help` prints
+    default = dict(_parsers(_parser()))[("wait",)].parse_args(["x/y"]).timeout
+    assert main(["wait", "--help"]) == 0
+    printed = capsys.readouterr().out
+    flat = " ".join(printed.split())
+    assert f"default {default:g}" in flat
+    for code, words in (
+        ("0", "finished"), ("2", "usage or preflight refusal"), ("3", "paused for a person"),
+        ("4", "stopped"), ("5", "budget spent or infra failure"),
+        ("124", "timeout passed with a thread still running"),
+    ):
+        assert f"{code} {words}" in flat, code
+    assert "new gate verdict" in flat and "without --any" in flat
+    assert "5 budget spent or infra failure (also" not in flat  # 5 is no timeout
+    assert not SPEC_REF.search(printed)
+
+
+def test_wait_help_says_what_timeout_zero_and_skip_stopped_do(capsys: pytest.CaptureFixture[str]) -> None:
+    # CLI-AC25 (CLI-B34), AC 2: --timeout 0, a negative value and --skip-stopped in `wait --help`
+    assert main(["wait", "--help"]) == 0
+    printed = capsys.readouterr().out
+    flat = " ".join(printed.split())
+    assert "--timeout" in flat and "0 waits with no time limit" in flat
+    assert "negative" in flat and "refused" in flat
+    assert "--skip-stopped" in flat and "not running when the wait began" in flat
+    assert not SPEC_REF.search(printed)
 
 
 def _tree_names(doc: dict) -> set[tuple[str, ...]]:

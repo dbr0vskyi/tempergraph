@@ -7,6 +7,7 @@ The authoring interview ([AUT](workflow-authoring.spec.md)) ends in three drafts
 ## Depends on
 
 - `audit-rule-catalog.spec.md`: audit rule catalog; the change-note rule (ARC-B17)
+- `author-verify-report.spec.md`: what the report names on a rung after a failed one (AVR-B1)
 - `caller-provenance.spec.md`: caller provenance
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `engine-update.spec.md`: workflow registry (UPD-B20)
@@ -133,7 +134,7 @@ WHEN `scaffold --update` or `--update-docs` runs THE scaffold SHALL keep `scaffo
 
 WHEN `author verify <workflow>` runs on a package folder or a registered workflow THE engine SHALL run the rungs in order, stop at the first failing one with exit 2 and report each finding with `code`, `message` and `remedy`, `--json` printing `rungs[]` with `state` passed, failed, skipped, refused or waiting: 1 load and validate ([PKG-B15](workflow-package.spec.md), WFM, OUT's validation and the criteria lint at authoring severities, `criterion-no-seed` a warning here); 2 blueprint comparison (names, order, artifacts and reads, checks, judge references, sign-offs, failure and approval policy, back and route targets, map and wait parameters and the outcome digest, never summaries, models, criteria texts or prompts; an accepted difference recorded as a decision); 3 the literal check; 4 the generated tests on stand-ins; 5 coverage and trust ([OUT-B14](run-outcome.spec.md)), a final criterion or blocker settled by a decision whose `subject` or `criterion` is its id; 6 `audit --layer definition --layer host` ([AUD](workflow-audit.spec.md)) with no `error`; and 7 `workflows register <path> --check`, then `register` ([UPD-B20](engine-update.spec.md)).
 
-- GIVEN a package with an unrecorded literal WHEN `author verify` runs THEN rung 3 fails, exit 2, and rungs 4 to 10 are skipped
+- GIVEN a package with an unrecorded literal WHEN `author verify` runs THEN rung 3 fails, exit 2, and rungs 4 to 10 are skipped, each naming rung 3 as [AVR-B1](author-verify-report.spec.md) says
 - GIVEN a package whose allow-list holds `git status` and `@repository` and a repository with no `tempergraph.commands.json` WHEN `author verify` runs THEN rung 6 raises no finding for `@repository` ([AUD-B17](workflow-audit.spec.md))
 
 ### SCF-B19 Rung 8, judge seeds

@@ -44,7 +44,10 @@ def binding(recs: list[dict[str, Any]], unit: str, attempt: Any, before_seq: int
 
 
 def label(root: Path, thread: str, gate: str, value: str, caller: dict[str, Any], *,
-          criterion: str | None = None, attempt: int | None = None, relayed: bool = False) -> dict[str, Any]:
+          criterion: str | None = None, attempt: int | None = None, relayed: bool = False,
+          decided: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`decided` is the block a caller already decided for its own moment (`author grade`, PRV-B27); with none
+    the label decides the call itself, counting the turns after the gate's record."""
     if value not in VALUES:
         raise LabelRefused(f"--value must be one of {', '.join(VALUES)}")
     workflow, _, task = thread.partition("/")
@@ -73,7 +76,8 @@ def label(root: Path, thread: str, gate: str, value: str, caller: dict[str, Any]
                    None) or {}
     from tempergraph.provenance import decide
 
-    decided = decide(caller, relayed=relayed, words=("label", value), since=g.get("ts"), home=home_path())
+    if decided is None:
+        decided = decide(caller, relayed=relayed, words=("label", value), since=g.get("ts"), home=home_path())
     by = decided.get("decided_by")
     source = "person" if by == "person" else "agent"  # unknown callers and unproven relays never grade (FBK-B2)
     now = now_iso()
@@ -92,4 +96,5 @@ def label(root: Path, thread: str, gate: str, value: str, caller: dict[str, Any]
             "observed_after_s": round(t1 - t0, 1) if t0 is not None and t1 is not None else None,
             "binding": binding(recs, gate, g.get("attempt"), g.get("seq")),
             "confidence": (judged or {}).get("confidence"), "confidence_source": (judged or {}).get("confidence_source"),
-            "caller": {k: decided.get(k) for k in ("kind", "confidence", "decided_by", "relay", "host", "call_id")}}
+            "caller": {k: decided.get(k) for k in ("kind", "confidence", "decided_by", "relay", "host", "call_id",
+                                                              "person_turn_at")}}

@@ -64,7 +64,8 @@ def test_kil_ac15_a_preview_leaves_a_row_with_none_of_the_preview_fields(
         assert ctx.run("sleep 0.1").finished
     rows = _rows(store)
     assert len(rows) == 1 and rows[0]["no_reuse"] is True
-    assert not {"preview", "unit", "item", "visit"} & set(rows[0])
+    assert not {"preview", "item", "visit"} & set(rows[0])
+    assert rows[0].get("unit") is None  # CLRD-B6: a command with no gate holds a null unit, not the preview's own unit
     ctx.cleanup()
 
 

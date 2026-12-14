@@ -236,3 +236,90 @@ def test_rcm_ac5_the_code_step_commands_come_from_the_repository(tmp_path: Path,
     bare = tmp_path / "bare"
     bare.mkdir()
     assert set(expand(step.commands, bare)) == set(GIT_COMMANDS)
+
+
+# -- RCM-B12 to RCM-B14: what the repository declares for the base run of a proving test file -----------------
+
+trace = importlib.import_module("tgwf_temperspec.traceability")
+
+
+def _declared(root: Path, **doc: Any) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "tempergraph.commands.json").write_text(json.dumps({"schema_version": 1, **doc}))
+    return root
+
+
+def test_rcm_ac12_a_test_file_is_run_by_the_first_declared_command_that_holds_it(tmp_path: Path) -> None:
+    # RCM-AC12
+    py = _declared(tmp_path / "py", commands=["python -m pytest"], test_file_commands=["python -m pytest"])
+    got = trace.test_file_command(py, "tests/test_a.py")
+    assert (got.command, got.folder) == ("python -m pytest tests/test_a.py", "")
+    web = _declared(tmp_path / "web", commands=["npm test"], test_file_commands=["cd web && npm test --"])
+    got = trace.test_file_command(web, "web/src/a.test.js")
+    assert (got.command, got.folder) == ("cd web && npm test -- src/a.test.js", "web")
+    assert trace.test_file_command(web, "tests/test_a.py") is None
+    stray = _declared(tmp_path / "stray", commands=["pytest"], test_file_commands=["make one"])
+    assert trace.test_file_command(stray, "tests/test_a.py") is None
+    assert trace.test_file_command(tmp_path / "none", "tests/test_a.py") is None
+
+
+def test_rcm_ac13_test_helpers_choose_a_file_and_ignore_entries_that_are_no_path(tmp_path: Path) -> None:
+    # RCM-AC13
+    root = _declared(tmp_path / "h", test_helpers=["conftest.py", "fixtures"])
+    helpers = trace.test_helpers(root)
+    assert helpers == ["conftest.py", "fixtures"]
+    assert trace.is_helper(helpers, "conftest.py") and trace.is_helper(helpers, "fixtures/data.json")
+    assert not trace.is_helper(helpers, "src/util.py")
+    bad = _declared(tmp_path / "bad", test_helpers=["/etc/hosts", "../x", 7, "conftest.py"])
+    assert trace.test_helpers(bad) == ["conftest.py"]
+    assert trace.test_helpers(tmp_path / "none") == []
+
+
+def test_rcm_ac14_python_path_is_a_list_or_not_declared(tmp_path: Path) -> None:
+    # RCM-AC14
+    assert trace.python_path(_declared(tmp_path / "a", python_path=["lib"])) == ["lib"]
+    assert trace.python_path(_declared(tmp_path / "b", python_path=[])) == []
+    assert trace.python_path(_declared(tmp_path / "c", python_path="lib")) is None
+    assert trace.python_path(_declared(tmp_path / "d")) is None
+    assert trace.python_path(tmp_path / "none") is None
+
+
+def _python_path_run(tmp_path: Path, declared: dict[str, Any]) -> tuple[dict[str, Any] | None, Any]:
+    """The code gate on a repository whose folder `lib` reads `base` at the base commit and `head` in the workspace:
+    what the base run of the proving test file saw (None when it wrote nothing), and the gate's result."""
+    import sys
+
+    here = str(ROOT / "tests")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    files = importlib.import_module("test_proving_base_files")
+    out = tmp_path / "seen.json"
+    test = ("import json\nimport os\nimport pathlib\n\n\ndef test_p():  # AC 1\n    try:\n        import mod\n"
+            "        value = mod.VALUE\n    except ImportError:\n        value = None\n"
+            f"    pathlib.Path({str(out)!r}).write_text(json.dumps({{'v': value, 'pp': os.environ.get('PYTHONPATH', '')}}))\n")
+    f = "tests/test_p.py"
+    root, base = files.build(tmp_path, base={"lib/mod.py": "VALUE = 'base'\n"},
+                             head={f: test, "lib/mod.py": "VALUE = 'head'\n"},
+                             rows=[("1.1", "test", f, "AC 1", ""), ("1.2", "code", "lib/mod.py", "", "")],
+                             proof=[("AC 1", f, f"pytest {f}")], declared=declared)
+    res, _ = files.gate(root, base)
+    return (json.loads(out.read_text()) if out.exists() else None), res
+
+
+def test_rcm_ac14_a_base_run_puts_the_declared_folders_of_the_base_first(tmp_path: Path) -> None:
+    # RCM-AC14, AC 3
+    seen, _ = _python_path_run(tmp_path / "a", {"python_path": ["lib"]})
+    assert seen is not None and seen["v"] == "base" and "lib" in seen["pp"]
+    seen, _ = _python_path_run(tmp_path / "b", {"python_path": []})
+    assert seen is not None and seen["v"] is None and "lib" not in seen["pp"]
+    seen, res = _python_path_run(tmp_path / "c", {"python_path": "lib"})  # no list: none declared
+    assert seen is not None and seen["v"] is None
+    assert "may have used the changed source" in res.evidence
+
+
+def test_rcm_ac14_a_folder_the_base_commit_lacks_starts_no_process(tmp_path: Path) -> None:
+    # RCM-AC14, AC 3
+    seen, res = _python_path_run(tmp_path, {"python_path": ["missing"]})
+    assert seen is None
+    line = next(ln for ln in res.evidence.splitlines() if "tests/test_p.py" in ln and "at the base" in ln)
+    assert "not run" in line and "not verified" in line

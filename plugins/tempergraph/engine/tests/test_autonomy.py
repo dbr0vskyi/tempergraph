@@ -398,7 +398,9 @@ def test_a_review_repeat_across_runs_is_proposed_on_at_propose(repo: Path, monke
     assert out["acted"]["proposal"] == "p1" and opened == ["p1"]
     saved = prp.load_proposal(root, "p1")["cluster"]
     assert saved["cause"] == "review_repeat:prompt_misread" and saved["unit"] == "code"
-    assert not host.issues and not host.comments and out["results"] == []
+    (issue,) = host.issues  # SRV-B28: the repeat files as well as going to the proposer
+    assert "review_repeat:prompt_misread" in issue["title"] and not host.comments
+    assert [r["op"] for r in out["results"]] == ["filed"]
 
 
 def test_a_review_repeat_across_runs_is_only_listed_at_file(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -411,6 +413,7 @@ def test_a_review_repeat_across_runs_is_only_listed_at_file(repo: Path, monkeypa
     out = child.process(t, registry(standin("claude", judges=[kept_block()])), host)
     assert out["acted"]["proposal"] is None and opened == []
     assert not (root / "improve" / "proposals").exists()
-    assert not host.issues and not host.comments
+    (issue,) = host.issues  # SRV-B28: one issue for the repeat, no comment
+    assert "review_repeat:prompt_misread" in issue["title"] and not host.comments
     (c,) = prp.clusters(root, "demo")  # what `improve backlog` lists
     assert c["cause"] == "review_repeat:prompt_misread" and c["unit"] == "code"

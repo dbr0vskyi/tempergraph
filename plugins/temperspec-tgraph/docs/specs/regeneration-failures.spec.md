@@ -10,6 +10,7 @@ How a regeneration that fails reaches the code step, once: what the code step is
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the last lines of a command's output that the engine's command run keeps (CHK-B12), the head commit a check reads (CHK-B10) and the place, message and evidence of a check's result (CHK-B14)
 - `../../../tempergraph/docs/specs/engine-identity.spec.md`: the engine build and the source that a report names (EID-B1, EID-B2)
 - `../../../tempergraph/docs/specs/gate-and-human.spec.md`: a gate with no judge sends the run back with its findings, bounded by its loop budget (HUM-B15 to HUM-B17)
+- `../../../tempergraph/docs/specs/repeated-block-pause.spec.md`: the pause for a block that repeats, and what it shows (RBP-B1, RBP-B5)
 - Outside: the JSON reports of `tempergraph author verify` and `tempergraph upgrade-check`
 
 ## Does not own
@@ -64,13 +65,13 @@ WHEN a failed regeneration sends the run back THE workflow SHALL run the code st
 
 - GIVEN a run that built its plan one phase at a time and a regeneration that fails once WHEN the run goes back THEN one more code session runs and neither the expand step nor a phase item starts
 - GIVEN a run that built its plan at once and a regeneration that fails once WHEN the run goes back THEN one more code session runs and neither the plan step nor the discovery step runs
-- GIVEN the code step passes its gate after the visit WHEN the run goes on THEN the regeneration unit runs a second time, before the review
+- GIVEN the code step's second session has ended WHEN the run goes on THEN the regeneration runs a second time, before the code gate reads the tree ([RGN-B1](regeneration.spec.md))
 
-### RGF-B7 A failure after the trip pauses the run
+### RGF-B7 A failure after the trip pauses the run as a repeated block
 
-WHEN a regeneration fails after the run has gone back to the code step once for a failed regeneration THE workflow SHALL pause the run instead of sending it back a second time, listing the findings left in the pause.
+WHEN a regeneration fails after the run has gone back to the code step once for a failed regeneration THE workflow SHALL pause the run with the reason `block_repeat` instead of sending it back a second time, listing the findings left and naming the criterion `ts-rgn-passed` and each visit of the regeneration unit that blocked on it with its cost ([RBP-B1 and RBP-B5](../../../tempergraph/docs/specs/repeated-block-pause.spec.md)).
 
-- GIVEN a regeneration that fails on the first pass and on the second pass after the code step's visit WHEN the unit ends the second time THEN the run pauses and the pause lists the findings of the second failure
+- GIVEN a regeneration that fails on the first pass and on the second pass after the code step's visit WHEN the unit ends the second time THEN the run pauses with the reason `block_repeat`, the pause lists the findings of the second failure and names `ts-rgn-passed` with the visits 1 and 2 of the unit and the cost of each, which reads as not complete and not as 0 because the unit starts no session ([RGN-B2](regeneration.spec.md)), and when an operator set the unit's `on_budget_spent` to `stop` the process exits 3 with the same pause and does not exit 5
 - GIVEN a regeneration that fails the first time and passes after the visit WHEN the unit ends the second time THEN the run does not pause
 - GIVEN a run that the review sent back to the code step and a regeneration that fails for the first time after that visit WHEN the unit ends THEN the run goes back to the code step
 
@@ -126,8 +127,8 @@ WHEN the check makes the finding of a failure that RGF-B12 treats as one of the 
 - RGF-AC3 (RGF-B3): Fixture reports of `author verify` (one whose failed rung lists one finding, one whose failed rung lists two findings) and of `upgrade-check` (one with one failed check and its evidence, one with two failed checks) each give one finding for each failure listed, with the rung or check, code, unit, message and remedy the report gives, so that a file the report names is named
 - RGF-AC4 (RGF-B4): A fixture command that exits 2 with errors printed, one that prints JSON of another form and exits 1, and one that prints an `upgrade-check` report that lists no failure and exits 2, each come back as one finding holding the command, its exit code and the last lines of its output
 - RGF-AC5 (RGF-B5): The code prompt says that a visit whose reason lists the findings of a failed regeneration fixes those findings and changes nothing else, and the brief of such a visit holds the numbered findings under its reason, each naming its regeneration, its rung or check and its code, and holds no text of the command's output beyond what the findings of RGF-B3 and RGF-B4 hold
-- RGF-AC6 (RGF-B6): In a fixture run on each arm the trip back starts one code session and no expand step, no phase item, no plan step and no discovery step, and the unit runs a second time, before the review, after the code step passes
-- RGF-AC7 (RGF-B7): A fixture run whose regeneration fails twice pauses after the second failure and the pause lists the findings left, a run whose second pass succeeds does not pause, and a run that the review sent back is sent back to the code step by a first regeneration failure
+- RGF-AC6 (RGF-B6): In a fixture run on each arm the trip back starts one code session and no expand step, no phase item, no plan step and no discovery step, and the regeneration runs a second time, after that session and before the code gate reads the tree
+- RGF-AC7 (RGF-B7): A fixture run whose regeneration fails twice pauses after the second failure with the reason `block_repeat`, and the pause lists the findings left and names `ts-rgn-passed` with the visits 1 and 2 of the unit, each with a cost marked not complete, the same run with the unit's `on_budget_spent` set to `stop` pauses the same way and the process exits 3 and not 5, a run whose second pass succeeds does not pause, and a run that the review sent back is sent back to the code step by a first regeneration failure
 - RGF-AC8 (RGF-B8): A fixture command whose program does not exist, one the unit refuses, a regeneration whose `python_path` the engine refuses and a command that has not finished after 600 seconds each pause the run at the unit with kind `escalation` and send nothing back, and a command that exits with 1 is sent back and does not pause
 - RGF-AC9 (RGF-B9): The findings that a fixture regeneration gives for a finding of a report's unit, for a command that printed no report and for a command that is refused, does not start, is ended by a signal or times out each hold the regeneration's name as the first word of their place
 - RGF-AC10 (RGF-B10): The message of a finding made from a fixture report of a rung or a check, with a code and a build, holds the exit code, the rung or check, the code and the build in that order, and the message of a finding of a command that printed no report holds the exit code and `not reported` in that order before the last lines of its output

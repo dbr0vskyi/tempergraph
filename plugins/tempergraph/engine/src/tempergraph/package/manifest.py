@@ -160,12 +160,17 @@ def improvement_findings(engine: Mapping[str, Any]) -> list[Finding]:
     if improvement is not None and not isinstance(improvement, dict):
         return [_err("manifest-field-invalid", "tempergraph.json improvement must be an object, such as "
                      "{\"issue_cap\": 2}; the package declares no cap", "warning")]
+    found: list[Finding] = []
+    if isinstance(improvement, dict) and "aims" in improvement:  # AIM-B2: refused, each problem by its full path
+        from tempergraph.improve.aims import problems
+
+        found = [_err("manifest-field-invalid", f"tempergraph.json {p}") for p in problems(improvement["aims"])]
     if isinstance(improvement, dict) and "issue_cap" in improvement:
         cap = improvement["issue_cap"]
         if not (isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50):
-            return [_err("manifest-field-invalid", f"tempergraph.json improvement.issue_cap {cap!r} must be a "
+            return found + [_err("manifest-field-invalid", f"tempergraph.json improvement.issue_cap {cap!r} must be a "
                          "whole number from 0 to 50; the package declares no cap", "warning")]
-    return []
+    return found
 
 
 def improvement_findings_of(package_path: Path) -> list[Finding]:

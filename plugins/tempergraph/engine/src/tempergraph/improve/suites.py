@@ -318,9 +318,9 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
 
 def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path, registry: Any, trial: int,
                        run_id: str, *, judge_state: Callable[[str], str],
-                       settings: Callable[..., Any] | None = None) -> dict[str, Any]:
+                       settings: Callable[..., Any] | None = None, arm: str | None = None) -> dict[str, Any]:
     """One whole run on a fixed case as a dry run, with the recorded answers applied to its pauses in order
-    (EVS-B12)."""
+    (EVS-B12). `arm` tells apart the threads of one case and trial run under several setups (EVS-B21)."""
     from tempergraph import git as gitmod
     from tempergraph.constants import ExitCode
     from tempergraph.improve.trials import ChildRuns, _records, run_cost
@@ -335,7 +335,7 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
         return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "invalid", "code",
                     reason="base_missing", binding=binding)
     runner = ChildRuns(repo=repo, registry=registry, settings=settings)
-    runner(spec, case, f"ev{trial}", run_id)
+    runner(spec, case, arm or f"ev{trial}", run_id)
     task = runner.tasks[-1]
     root = state_root_path(repo)
     caller = {"kind": "pipeline", "decided_by": "engine", "caller_app": "evals"}
@@ -364,7 +364,9 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
                           and r.get("path")), repo)))
     failures = assertion_failures(entry["end_state"], work, gitmod.changed_paths(work, case.base)) \
         if finished and work.is_dir() else []
-    more = {"cost_usd": round(run_cost(recs), 6), "failures": failures, "binding": binding, "task": task}
+    verdict = next((r.get("verdict") for r in reversed(recs) if r.get("kind") == "outcome"), None)
+    more = {"cost_usd": round(run_cost(recs), 6), "failures": failures, "binding": binding, "task": task,
+            "exit_code": ex.get("exit_code"), "exit_reason": ex.get("reason"), "outcome": verdict}
     if paused:
         return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "paused", "code", **more)
     last = next((str(r.get("unit")) for r in reversed(recs) if r.get("kind") == "judgement"), "")
@@ -537,11 +539,12 @@ def report(spec: WorkflowSpec, root: Path) -> dict[str, Any]:
     """`evals report`: the latest run of each suite, the graduation list, stale and `needs_person` results,
     and cases that never passed. No model call."""
     rows = [r for r in read_results(root) if r.get("workflow") == spec.name]
-    current: dict[str, Callable[[str], str]] = {"step": lambda s: step_binding(spec, s) if s in spec.units else "",
-                                               "workflow": lambda s: workflow_binding(spec)}
     suites: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
-        suites[(str(r.get("kind")), str(r.get("subject")), str(r.get("role")))].append(r)
+        if r.get("kind") != "bench":  # a bench row is a cell of a comparison, read by `evals bench report`
+            suites[(str(r.get("kind")), str(r.get("subject")), str(r.get("role")))].append(r)
+    current: dict[str, Callable[[str], str]] = {"step": lambda s: step_binding(spec, s) if s in spec.units else "",
+                                               "workflow": lambda s: workflow_binding(spec)}
     out = []
     graduation: list[dict[str, str]] = []
     never: list[dict[str, Any]] = []

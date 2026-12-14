@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -80,9 +81,10 @@ class StopWatcher:
     ``drain`` is only remembered: the run stops at its next boundary (RCT-B1)."""
 
     def __init__(self, state_root: Path, workflow: str, task_id: str, session_stop: StopRequest,
-                 poll_s: float = POLL_S) -> None:
+                 poll_s: float = POLL_S, on_take: Callable[[TakenStop], None] | None = None) -> None:
         self.args = (state_root, workflow, task_id)
         self.session_stop = session_stop
+        self.on_take = on_take
         self.poll_s = poll_s
         self.taken: TakenStop | None = None
         self._done = threading.Event()
@@ -92,6 +94,8 @@ class StopWatcher:
         got = take_stop(*self.args)
         if got is not None and (self.taken is None or got.mode == "now"):
             self.taken = got
+            if got.mode == "now" and self.on_take is not None:  # RCT-B7: a `now` request is recorded when taken
+                self.on_take(got)
         if self.taken is not None and self.taken.mode == "now":
             self.session_stop.request("stop")
         return self.taken

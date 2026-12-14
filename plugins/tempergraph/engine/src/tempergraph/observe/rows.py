@@ -240,6 +240,9 @@ def run_row(log: Path, recs: Iterable[dict[str, Any]], segment: int | None = Non
         # copied from the segment's supervision record, the builder the ledger row uses too (SUP-AC2)
         **_supervision_fields(sup),
         "ended_at": exit_.get("ts"),
+        # CST-B25: the count of criteria the thread's start left out, only when there is one
+        **({"criteria_left_out": n_left} if (n_left := len(((started or {}).get("continues") or {}).get("left_out")
+                                                           or ())) else {}),
     }
 
 
@@ -406,6 +409,7 @@ def totals(rows: list[dict[str, Any]]) -> dict[str, Any]:
             "reported_usd": round(sum(rep), 6) if rep else None, "estimated_usd": round(sum(est), 6) if est else None,
             "completeness": "incomplete" if incomplete else "estimated" if estimated else "complete",
             "lower_bound": incomplete,
+            "criteria_left_out": sum(int(r.get("criteria_left_out") or 0) for r in rows),  # CST-B26: a row without it is 0
             "exits": dict(sorted(_count(str(r.get("exit_code")) for r in rows).items()))}
 
 

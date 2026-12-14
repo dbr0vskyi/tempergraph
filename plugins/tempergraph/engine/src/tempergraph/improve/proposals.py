@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -23,6 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from tempergraph import gate_design_rules
 from tempergraph.contracts import Criterion, TextRef, WorkflowSpec
 from tempergraph.docs import read_json, write_json
 from tempergraph.improve import lessons as lessonsmod
@@ -491,13 +493,28 @@ def literal_hits(added: Sequence[Added], shingles: set[str]) -> list[dict[str, A
 # -- patches -------------------------------------------------------------------------------------------------
 
 def patch_paths(patch: str) -> list[str]:
+    """Every path a patch names: its `---`/`+++` headers and, for the changes git writes without them (a pure
+    rename or copy, a change of mode only, a binary file), its `rename`/`copy` lines and its `diff --git` line."""
     paths = []
     for ln in patch.splitlines():
         if ln.startswith(("--- ", "+++ ")):
-            p = ln[4:].split("\t", 1)[0].strip()
+            p = ln[4:].split("\t", 1)[0].strip().strip('"')
             if p == "/dev/null":
                 continue
             paths.append(p[2:] if p.startswith(("a/", "b/")) else p)
+        elif ln.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
+            paths.append(ln.split(" ", 2)[2].strip().strip('"'))
+        elif ln.startswith("diff --git "):
+            rest = ln[len("diff --git "):].strip()
+            if rest.startswith('"') and '" "' in rest:  # git quotes a name with a non-ASCII or special character
+                left, _, right = rest.partition('" "')
+                left, right = left.lstrip('"'), right.rstrip('"')
+                if left.startswith("a/") and right == "b/" + left[2:]:
+                    paths.append(left[2:])
+                continue
+            half = len(rest) // 2
+            if len(rest) % 2 == 1 and rest[:half].startswith("a/") and rest[half + 1:] == "b/" + rest[2:half]:
+                paths.append(rest[2:half])  # the same path on both sides; a rename names each side on its own line
     return paths
 
 
@@ -566,6 +583,7 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
                                "side", "unit", "cause", "runs", "findings", "issues", "threads")},
                            "author": author, "patch": patch, "classes": [], "side": None,
                            "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
+                           "rules_version": gate_design_rules.load().version,  # PBR-B10
                            "at": now_iso(), **dict(extra or {})}
 
     def refuse(code: str, **why: Any) -> dict[str, Any]:
@@ -579,6 +597,12 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("empty_patch")
     if not _inside(patch_paths(patch)):
         return refuse("outside_package")
+    linked = _evals_link_target(pkg)  # PCI-B19: the folder a link `evals` names counts as `evals`
+    held_parts = linked.relative_to(Path(os.path.realpath(pkg))).parts if linked is not None else ()
+    if author in ("proposer", "loop") and any((Path(p).parts[:1] and Path(p).parts[0].lower() == "evals")
+                                             or (held_parts and Path(p).parts[:len(held_parts)] == held_parts)
+                                             for p in patch_paths(patch)):  # any letter case: a folder may be case-folded
+        return refuse("evals_touched")  # PCI-B1: the cases a proposal is graded on are no part of what it changes
     if lessonsmod.literals(rec["rule"]) or re.search(r"\b\w+-\d+\b|#\d+", rec["rule"]):
         return refuse("literal", literal=["rule"])
     with tempfile.TemporaryDirectory(prefix="tg-proposal-") as tmp:
@@ -736,6 +760,53 @@ def _judgement(text: str, gate: Any) -> Any:
         return None
 
 
+def _put_back(held: Path, dest: Path) -> None:
+    """Put the withheld folder back as it was (links, empty folders, modes kept), never over a path the
+    session wrote and never through a link (PCI-B13)."""
+    if not os.path.lexists(held):
+        return  # a failed move left nothing to put back
+    if not os.path.lexists(dest):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(held), str(dest))  # a held link moves back as that link
+        return
+    if held.is_symlink():
+        return  # the session's own path stays as it is; the link stays beside the worktree
+    if dest.is_symlink() or not dest.is_dir() or not held.is_dir():
+        return  # the session's own path stays as it is
+    for entry in sorted(os.listdir(held)):
+        src, dst = held / entry, dest / entry
+        if not os.path.lexists(dst):
+            shutil.move(str(src), str(dst))
+        elif src.is_dir() and not src.is_symlink():
+            _put_back(src, dst)
+
+
+def _evals_link_target(pkg: Path) -> Path | None:
+    """The folder a package's `evals` link names when it lies inside the package under another name: its cases
+    are as much `evals` as the link (PCI-B19)."""
+    link = pkg / "evals"
+    if not link.is_symlink():
+        return None
+    base, target = Path(os.path.realpath(pkg)), Path(os.path.realpath(link))
+    return target if base in target.parents and target.is_dir() else None
+
+
+def _leftover_evals(folder: Path) -> list[dict[str, str]]:
+    """Each withheld `evals` copy an earlier session left beside the worktrees: its path and its worktree (the
+    marker's, else the sibling `improve--<id>`)."""
+    out: list[dict[str, str]] = []
+    for copy in sorted(folder.glob("improve--*.evals")) if folder.is_dir() else ():
+        worktree = folder / copy.name.removesuffix(".evals")
+        try:
+            doc = json.loads((folder / f"{copy.name}.from").read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("worktree"), str) and doc["worktree"]:
+                worktree = Path(doc["worktree"])
+        except (OSError, ValueError):
+            pass
+        out.append({"path": str(copy), "worktree": str(worktree)})
+    return out
+
+
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
             alias: str = "medium", effort: str = "max") -> dict[str, Any]:
@@ -763,6 +834,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     pid = uuid.uuid4().hex[:12]
     branch = f"improve/{pid}"
     wt = (worktrees or repo.parent / f"{repo.name}.worktrees") / f"improve--{pid}"
+    leftover_evals = _leftover_evals(wt.parent)  # PCI-B18: named, never touched
     try:
         git(["worktree", "add", "-q", "-b", branch, str(wt), "HEAD"], repo)
     except GitError as exc:
@@ -777,16 +849,37 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     files_folder = wt.parent / f"improve--{pid}.judgements"  # a folder of its own: no member run's folder is written
     judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl),
                                                        files_folder)
-    prompt = (PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl) + offer.section
-              + judgements)
+    prompt = (PROPOSER_BRIEF + "\n\n" + gate_design_rules.render_shipped() + "\n" + _brief(cl)
+              + _observations_block(root, spec.name, cl) + offer.section + judgements)  # PBR-B9
     roots = ((offer.folder,) if offer.folder is not None else ()) + tuple(judgement_folders)
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
                          timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+    # PCI-B2: the cases are withheld, beside the worktree; with `evals` a link, so is the folder inside the
+    # package that it names (PCI-B19)
+    held: list[tuple[Path, Path, Path]] = []
+    if (work_pkg / "evals").is_dir():  # a folder or a link to a folder; an absent `evals` stays absent
+        held.append((wt.parent / f"improve--{pid}.evals", work_pkg / "evals", wt.parent / f"improve--{pid}.evals.from"))
+        target = _evals_link_target(work_pkg)
+        if target is not None:
+            held.append((wt.parent / f"improve--{pid}-target.evals", target,
+                         wt.parent / f"improve--{pid}-target.evals.from"))
     try:
+        for held_evals, source, marker in held:
+            marker.write_text(json.dumps({"worktree": str(wt), "package": str(work_pkg)}), encoding="utf-8")
+            shutil.move(str(source), str(held_evals))
         res = executor.run_step(req, EventSink())
     finally:
+        for held_evals, source, marker in held:  # PCI-B3: back before the diff, the judge and the commit, in failure too
+            _put_back(held_evals, source)  # PCI-B13
+            if held_evals.is_symlink():
+                if os.path.lexists(source):  # the session wrote the path: the held link goes
+                    held_evals.unlink()
+            elif held_evals.exists() and os.path.lexists(source):
+                shutil.rmtree(held_evals, ignore_errors=True)
+            if not os.path.lexists(held_evals):
+                marker.unlink(missing_ok=True)
         shutil.rmtree(cause_folder, ignore_errors=True)
         shutil.rmtree(files_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
@@ -797,6 +890,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
     extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
+    if leftover_evals:
+        extra["leftover_evals"] = leftover_evals
     candidate_ok = True
     if offer.analysis_id is not None:  # PBR-B6 to PBR-B8: the candidate taken, read from the `CANDIDATE:` lines
         said = read_candidate(res.text or "", offer.candidates)
@@ -961,12 +1056,15 @@ def report_body(rec: Mapping[str, Any], trial: Mapping[str, Any] | None, *, repo
         rows.append("**Weakens a gate**: " + "; ".join(d["what"] for d in rec.get("details") or []
                                                        if d.get("class") == "weakening"))
     if trial:
+        from tempergraph.improve.trials import unscorable_line
+
         c = trial.get("counts") or {}
         rows += ["", f"**Trial** `{trial.get('trial_id')}`: {trial.get('decision')}"
                  + (f" ({trial.get('reason')})" if trial.get("reason") else "")
                  + f" on `{trial.get('target_metric')}`.",
                  f"Pairs: {c.get('wins', 0)} wins, {c.get('losses', 0)} losses, {c.get('ties', 0)} ties "
                  f"out of sample; {c.get('in_sample', 0)} in-sample pairs reported apart.",
+                 *([line] if (line := unscorable_line(trial)) else []),
                  "Guards: " + ", ".join(f"{g.get('name')} {g.get('state')}" for g in trial.get("guards") or []) + ".",
                  f"Noise floor: {trial.get('noise_floor')}. Spend: A ${float((trial.get('spend') or {}).get('A', 0)):.2f},"
                  f" B ${float((trial.get('spend') or {}).get('B', 0)):.2f}."]

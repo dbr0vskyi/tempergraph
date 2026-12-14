@@ -1,5 +1,7 @@
 # Review observations are candidates, corroborated before they file
 
+Stands beside [ADR `review-repeats-and-corroborated-artifact-observations-file`](review-repeats-and-corroborated-artifact-observations-file.adr.md), which files the counted and corroborated findings this record keeps local.
+
 | | |
 |---|---|
 | Status | proposed |

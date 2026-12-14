@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from tempergraph.api import CheckResult
+from tempergraph.contracts import CheckFinding
 from tempergraph.executors.standins import standin
 from tempergraph.observe import report as rep
 from tempergraph.observe import rows
@@ -91,6 +93,41 @@ def test_gate_escape_and_timeouts(repo: Path) -> None:  # OBS-B15, OBS-B6
     doc = rep.report(root, None)
     assert [c["escapes"] for c in doc["criteria"] if c["criterion"] == "tests"] == [1]
     assert [t["class"] for t in doc["timeouts"]] == ["hung", "stalled"]
+
+
+def c1_passes(ctx: Any) -> CheckResult:  # the check decides the mechanical criterion `c1`: MET
+    return CheckResult(result="PASS", evidence="ok", findings=[CheckFinding(status="pass", criterion="c1")])
+
+
+def c1_not_applicable(ctx: Any) -> CheckResult:  # ... or N/A, with the reason the check gives
+    return CheckResult(result="PASS", evidence="ok", findings=[
+        CheckFinding(status="n_a", criterion="c1", message="not applicable here")])
+
+
+def test_obs_ac8_report_shows_the_share_of_n_a_answers_per_criterion(repo: Path) -> None:  # OBS-AC8 (OBS-B21); AC 5
+    from tempergraph.constants import ExitCode
+
+    from .fixtures.workflows import crit
+    from .test_criterion_selection import fixture, mech, on_arm, run
+
+    # four runs on the `light` arm: `c1` is decided MET, MET, N/A, MET and `c2` (applies on `full`) is left out
+    for i, check in enumerate([c1_passes, c1_passes, c1_not_applicable, c1_passes], 1):
+        spec = fixture(mech("c1"), on_arm("c2", "full"), crit("c-any"), check=check)
+        out, _ = run(repo, spec, "light", [judge(verdict_block("MET"))], f"T-{i}")
+        assert out.exit_code is ExitCode.FINISHED, out.message
+    # one run on the `full` arm: `c2` is shown to the judge and graded MET
+    spec = fixture(mech("c1"), on_arm("c2", "full"), crit("c-any"), check=c1_passes)
+    out, _ = run(repo, spec, "full", [judge(verdict_block("MET", "MET"))], "T-5")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    doc = rep.report(state_root_path(repo), None)
+    figures = {c["criterion"]: c for c in doc["criteria"]}
+    assert (figures["c1"]["records"], figures["c1"]["n_a"], figures["c1"]["share"]) == (5, 1, 0.2)
+    assert figures["c1"]["statuses"] == {"MET": 4, "N/A": 1}
+    # the four records that list `c2` as not selected are in no figure of it: only the `full` run counts
+    assert (figures["c2"]["records"], figures["c2"]["n_a"], figures["c2"]["share"]) == (1, 0, 0.0)
+    code, text, _ = cli(repo, None, "report", "all")
+    assert code == 0 and "criterion demo.c1: MET 4, N/A 1 · 5 records, 1 N/A, 20%" in text
+    assert "criterion demo.c2: MET 1 · 1 records, 0 N/A, 0%" in text
 
 
 def _flag_thread(root: Path, task: str, units: list[tuple[str, dict[str, Any], str, str | None]]) -> None:

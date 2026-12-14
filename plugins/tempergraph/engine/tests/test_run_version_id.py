@@ -35,3 +35,11 @@ def test_the_plain_form_still_matches_its_id() -> None:
     assert same_version("0.1.0", ID) and same_version(ID, "0.1.0") and same_version(ID, ID)
     assert not same_version("0.1.0+aaaaaaaaaaaa", ID)
     assert not same_version("0.2.0", ID) and not same_version(None, ID)
+
+
+def test_the_lens_and_digest_readers_accept_both_forms(tmp_path: Path) -> None:
+    from tempergraph.improve.lenses import _final_rows
+
+    rows = [{"kind": "run_segment", "workflow": "w", "workflow_version": v, "exit_code": 0} for v in ("0.1.0", ID, "0.2.0")]
+    (tmp_path / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    assert len(_final_rows(tmp_path, "w", ID)) == 2

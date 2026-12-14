@@ -11,7 +11,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
+
+if TYPE_CHECKING:
+    from tempergraph.executors.launcher import StopRequest
 
 # ---------------------------------------------------------------------------------------------
 # Callable references (PKG-B19, PKG-B20): callables are recorded as `<module>:<qualname>`.
@@ -75,6 +78,17 @@ ProducesKind = ArtifactKind | ValueKind
 
 
 @dataclass(frozen=True, kw_only=True)
+class Condition:
+    """CON-B18: one fact a criterion's applying depends on, named by exactly one of `route` (a unit with a route or
+    a switch), `value` (a step's value key) or `fact` (`<unit>.<key>`), and the texts at which it holds (`in_`)."""
+
+    route: str | None = None
+    value: str | None = None
+    fact: str | None = None
+    in_: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, kw_only=True)
 class Criterion:
     text: str
     check_method: str = ""
@@ -88,6 +102,11 @@ class Criterion:
     verifier: Mapping[str, Any] | None = None
     source: str | None = None
     serves: tuple[str, ...] = ()
+    # Optional gate design fields (CON-B16); none by default.
+    consumer: str | None = None
+    check_reads: Literal["field", "prose"] | None = None
+    about_package: bool = False
+    applies: tuple[Condition, ...] = ()  # CON-B18: empty means it applies on every run
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -157,6 +176,16 @@ class JudgeSpec:
 
 
 @dataclass(frozen=True, kw_only=True)
+class NormaliseKind:
+    """CON-B17: one declared kind of form-only repair of a file artifact, with its extract function."""
+
+    name: str
+    artifact: str
+    repair: CallableRef | None = None
+    extract: CallableRef | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class GateSpec:
     check: CallableRef | None = None
     check_timeout_s: int = 1800
@@ -170,6 +199,7 @@ class GateSpec:
     loop_budget: int = 1
     retry_budget: int = 2
     judge_may_skip: tuple[str, ...] = ()
+    normalise: tuple[NormaliseKind, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -600,7 +630,8 @@ class InfraCause(StrEnum):
     THROTTLED = "throttled"
 
 
-ErrorKind = Literal["model", "refused", "cap_reached", "turn_cap", "denied", "auth", "unknown"]
+ErrorKind = Literal["model", "refused", "cap_reached", "turn_cap", "denied", "auth", "unknown",
+                    "member_changed_the_workspace", "no_decision"]  # the last two are the council's (`council_run`)
 SessionKind = Literal["step", "retry", "judge", "judge_reask", "judge_reread", "grouping", "member", "member_reask", "chair"]
 
 
@@ -692,6 +723,7 @@ class SessionRequest:
     in_engine_worktree: bool = False
     plugin_dir: Path | None = None  # PKG-B23, PKG-B24, GRD-B11: step sessions and a gate's judge sessions; a judge reads it by a path rule, never loads it
     read_roots: tuple[Path, ...] = ()  # CAN-B20: folders a `read` session may also read (a judge launch sends a rule for each); executors without it ignore it
+    stop: StopRequest | None = field(default=None, compare=False, repr=False)  # RCT-B2: the run's stop object, handed to the launch
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -820,6 +852,8 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner_unknown: bool = False
+    cannot_be_met: str = ""  # CNM-B2: the judge's raw statement that this criterion cannot be met as written
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -830,6 +864,7 @@ class Judgement:
     gap_unread: bool = False
     confidence: float = 0.0
     summary: str = ""
+    remarks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -851,6 +886,7 @@ class CheckResult:
     findings: list[CheckFinding] = field(default_factory=list)
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
+    reason: str = ""
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1031,3 +1067,11 @@ class OutcomeSpec:
 
 Trust = Literal["deterministic", "calibrated", "uncalibrated", "human", "unverified"]
 OutcomeVerdict = Literal["met", "met_with_open", "unmet", "needs_person", "not_reached"]
+
+
+def counts_as_met(record: Mapping[str, Any] | None) -> bool:
+    """OUT-B19, OUT-B39: whether an outcome record counts in a met rate: `met` or `met_with_open`, and no criterion
+    left out, so that work a start left out is never counted as met."""
+    if not record:
+        return False
+    return record.get("verdict") in ("met", "met_with_open") and not record.get("left_out")

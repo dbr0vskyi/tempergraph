@@ -476,6 +476,10 @@ def test_sbs_ac12_the_facts_carry_every_id_whole_within_the_limit_and_the_findin
     ids = [i for k in keys for i in res.facts[k].split()]
     assert sorted(ids) == sorted(f"SP-AC{n}" for n in range(1, count + 1))
     assert len([f for f in res.findings if f.criterion == "ts-traced"]) == 12
+    # VCG-AC5: the starts and the seconds are facts beside every existing-gap id, whole and within 20 keys of 200 characters
+    assert len(res.facts) <= 20 and all(len(str(v)) <= 200 for v in res.facts.values())
+    assert "verification-starts" in res.facts and "verification-seconds" in res.facts
+    assert list(res.facts)[:2] == ["verification-starts", "verification-seconds"]
 
 
 def test_sbs_ac12_a_test_file_the_run_renamed_while_dropping_the_id_still_fails(tmp_path: Path) -> None:  # SBS-AC12, AC 9

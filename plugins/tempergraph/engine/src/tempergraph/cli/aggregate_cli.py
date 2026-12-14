@@ -1,6 +1,6 @@
 """The verb `aggregate` (spec RSA-B2, RSA-B19, RSA-B20; PRR-B1 to PRR-B14): the run statistics aggregate of published
 run rows, written as JSON to a file or to standard output. Read-only: it reads its source and the commit id it is
-given, and nothing else (no run store, network or clock). A refusal exits 2 with no output and no file written.
+given, and nothing else (no run store, network or clock). A refusal (including an output that cannot be written) exits 2 with no output and no file written.
 """
 
 from __future__ import annotations
@@ -66,5 +66,9 @@ def cmd_aggregate(env: Any, a: argparse.Namespace) -> int:
     if a.out is None:
         env.out.write(data.decode("utf-8"))
         return 0
-    _write(_path(env, a.out), data)
+    try:
+        _write(_path(env, a.out), data)
+    except OSError as exc:
+        env.err.write(f"tempergraph: refused: {a.out} cannot be written ({type(exc).__name__})\n")
+        return int(ExitCode.USAGE)
     return 0

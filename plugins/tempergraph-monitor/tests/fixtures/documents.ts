@@ -48,7 +48,9 @@ export const status = {
       "exit_reason": "escalation",
       "engine": "0.4.0",
       "engine_digest": "c9cb325a724e",
-      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py"
+      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
+      "workflow_version": "0.1.0",
+      "registered_version": null
     }
   ]
 } as const
@@ -101,6 +103,8 @@ export const detailPaused = {
     "engine": "0.4.0",
     "engine_digest": "c9cb325a724e",
     "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
+    "workflow_version": "0.1.0",
+    "registered_version": null,
     "segment": 0,
     "last_seq": 59,
     "run_dir": "/work/repo/.tempergraph/runs/demo/T-1",
@@ -228,10 +232,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
                 "evidence": "ok ok"
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -352,10 +357,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
                 "evidence": "ok ok"
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -476,10 +482,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
                 "evidence": "ok ok"
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -554,7 +561,8 @@ export const detailPaused = {
         "completeness": "complete"
       },
       "duration_s": 0.767,
-      "share": 0.6
+      "share": 0.6,
+      "answered_pauses": []
     },
     {
       "name": "review",
@@ -614,10 +622,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
                 "evidence": null
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -744,10 +753,11 @@ export const detailPaused = {
               "check": {
                 "result": "PASS",
                 "environmental": false,
-                "duration_s": null,
+                "duration_s": 0.001,
                 "output_path": null,
                 "evidence": null
               },
+              "self_checks": [],
               "judge": {
                 "sessions": [
                   {
@@ -828,7 +838,8 @@ export const detailPaused = {
         "completeness": "complete"
       },
       "duration_s": 0.138,
-      "share": 0.4
+      "share": 0.4,
+      "answered_pauses": []
     }
   ],
   "pause": {

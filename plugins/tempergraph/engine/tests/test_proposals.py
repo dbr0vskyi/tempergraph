@@ -255,6 +255,22 @@ def proposer_ex(edit: dict[str, str], *, verdict: str = "MET", outside: bool = F
     return standin("claude", steps=[step], judges=[answer("```json\n" + json.dumps(block) + "\n```", tools=("Read",))])
 
 
+def test_a_proposal_holds_the_rules_version_in_force_pbr_ac7(repo: Path, pkg: Path) -> None:
+    # Proves PBR-AC7 and AC 2: a proposer's record equals the version its prompt stated; a person's patch holds it too
+    from tempergraph import gate_design_rules as gdr
+
+    root = state_root_path(repo)
+    seen: list[str] = []
+    spy = spying_ex(seen)
+    got = prp.propose(root, load(pkg), CLUSTER, spy)
+    version = gdr.load().version
+    assert got["rules_version"] == version
+    assert gdr.render_shipped() in seen[0]
+    by_person = prp.record(root, load(pkg), CLUSTER, patch(pkg, {"prompts/draft.md": PROMPT}), author="person", rule=RULE)
+    assert by_person["state"] == "drafted" and by_person["rules_version"] == version
+    assert prp.load_proposal(root, by_person["proposal_id"])["rules_version"] == version
+
+
 def test_the_proposer_works_on_its_own_branch(repo: Path, pkg: Path) -> None:  # PRP-B4
     root = state_root_path(repo)
     spec = load(pkg)
@@ -340,9 +356,10 @@ def test_a_cluster_with_no_review_evidence_gets_the_prompt_it_got_before(repo: P
     seen: list[str] = []
     prp.propose(root, load(pkg), {**CLUSTER, "threads": ["release-notes/W-5"], "findings": ["fp5"]}, spying_ex(seen))
     # PBR-AC3: the fixed brief, the cluster block and the sentence that no cause is recorded, and no candidate line
+    from tempergraph import gate_design_rules
     from tempergraph.improve.proposer_brief import no_cause_sentence
 
-    assert seen == [prp.PROPOSER_BRIEF + "\n\n" + prp._brief({**CLUSTER, "threads": ["release-notes/W-5"],
+    assert seen == [prp.PROPOSER_BRIEF + "\n\n" + gate_design_rules.render_shipped() + "\n" + prp._brief({**CLUSTER, "threads": ["release-notes/W-5"],
                                                              "findings": ["fp5"]}) + no_cause_sentence(None)]
     assert "CANDIDATE:" not in seen[0] and "no cause is recorded" in seen[0]
 

@@ -18,6 +18,7 @@ How run numbers from every repository and every machine end up in one place a pe
 - `supervision-cost.spec.md`: supervision cost
 - `supervision-metrics.spec.md`: supervision metrics
 - `telemetry-export.spec.md`: telemetry export
+- `thread-continuation.spec.md`: the criteria a start left out (CTN-B7)
 
 ## Behaviours
 
@@ -90,6 +91,20 @@ WHEN `stats forget` is given `--month` THE engine SHALL refuse with exit 2 ([CON
 WHEN a row is built THE engine SHALL build a `run` row at every `run_exit` ([EVT-B15](run-events.spec.md)) by the same function as the stats row and the ledger row, with `row_id` (UUID), `schema_version`, `machine_id`, `user`, `repo_id`, `workflow`, `workflow_version`, `thread_hash`, `segment`, `alias`, `ticket`, `origin`, `parent` and `schedule_id` (hashed like `thread_hash`, [TCK](schedule-ticks-and-unattended-fires.spec.md)), executors and models used, exit code and reason, `units_run`, `repeats` by cause, `gate_verdicts` counts, `escapes`, tokens by kind, `reported_cost_usd`, `estimated_cost_usd`, completeness flag, `wall_s`, `agent_s`, `person_wait_s` and the supervision fields `touches_undesigned`, `touches_by_decider`, `agent_own_rescues`, `level`, `level_by` and `callers_unknown` ([SUP](supervision-metrics.spec.md)); a `heartbeat` (one file replaced atomically, at `run_started`, `pause` and `run_exit` and at most every 60 s while a thread is alive) with `machine_id`, `label`, `at` and the running and paused threads (`repo_id`, `workflow`, `alias`, `state`, current unit, attempt, `estimated_cost_usd` so far, `waiting_for_person_s`, `waiting_on`); a `supervision` row when a thread's supervision cost closes ([SCO](supervision-cost.spec.md)) with `row_id`, `thread_hash`, `workflow`, `workflow_version`, marginal and turn tokens and estimated cost by category, hashed host sessions with their hosts and models, reported session figures and completeness; and, opt-in, a `session` row per `agent_run` with `row_id`, `thread_hash`, `unit`, `kind`, executor, alias, model, tokens, costs, `duration_s`, `outcome` and `tool_calls` count; field names follow the per-user stats rows so one reader serves both.
 
 - GIVEN a run exit WHEN its `run` row and stats row are compared THEN their figures are equal
+
+### CST-B25 The count of criteria left out is in the rows
+
+WHEN a thread whose start left criteria out ([CTN-B7](thread-continuation.spec.md)) ends a segment THE engine SHALL add `criteria_left_out`, the number of those criteria, as a number to its `run` row, stats row and ledger row, built by the function of CST-B9, and to the row delivered to a sink, and add no such field for a thread that left none out.
+
+- GIVEN a run whose start left out two criteria WHEN it exits THEN its `run` row, stats row and ledger row hold `criteria_left_out` 2, and the row delivered to a sink holds the number and no label or reason
+- GIVEN a run whose start only changed a criterion WHEN it exits THEN its rows hold no `criteria_left_out`
+
+### CST-B26 `stats` totals the criteria left out
+
+WHEN `stats` totals the rows of a group THE engine SHALL show `criteria_left_out` for the group, the sum of its rows' counts, a row without the field counting 0.
+
+- GIVEN a group of three rows holding the counts 2 and 1 and no field WHEN `stats` totals it THEN `criteria_left_out` is 3
+- GIVEN a group none of whose rows holds the field WHEN `stats` totals it THEN `criteria_left_out` is 0
 
 ### CST-B10 Sinks configured
 
@@ -193,6 +208,7 @@ WHEN a sink's write raises at a run's end THE engine SHALL keep the exit code th
 - CST-AC12 (CST-B22): After that failure, with the file replaceable, `stats forget` removes the root from the index and its rows from the stats
 - CST-AC13 (CST-B23): A row of a root with a folder, appended to the current month's stats while `stats forget` runs, is in the stats when the verb ends
 - CST-AC14 (CST-B24): `stats forget` given `--month`, with or without `--check`, exits 2, says that the verb takes no month and leaves the index and every stats file as they were
+- CST-AC15 (CST-B25, CST-B26): A fixture run through `run` and `resume` with a scripted judge, started with two left-out entries, leaves `criteria_left_out` 2 in its `run` row, stats row and ledger row, equal in the three, and in a sink row as a number with no label or reason, a run that left none out leaves the field in none, and `stats` over both shows `criteria_left_out` 2 for the two runs
 
 ## Open questions
 

@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tempergraph.api import callable_ref
-from tempergraph.contracts import Criterion, GateSpec
+from tempergraph.contracts import Criterion, EventSink, GateSpec
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors import launcher
 from tempergraph.run import check_worker, command_turn
@@ -199,3 +202,151 @@ def test_a_worker_ended_at_its_limit_while_holding_the_turn_frees_it_at_once(
     res, notes = run_in_worker(_gate(limit(3)), ctx, on_turn=Seen())
     assert res.environmental and notes == ["check_worker_limit"]
     assert _turn_free(home)
+
+
+class _Spy(EventSink):
+    """A sink whose `process_started` records the worker's process id (the launcher calls it, EVT-B17)."""
+
+    def __init__(self, pids: list[int]) -> None:
+        super().__init__()
+        self.pids = pids
+
+    def process_started(self, pid: int) -> None:
+        self.pids.append(pid)
+
+
+def _spy_launch(monkeypatch: pytest.MonkeyPatch, pids: list[int], clock: Callable[[], float] | None = None) -> None:
+    real = launcher.launch
+
+    def launch(spec: Any, parse_line: Any, sink: Any, **kw: Any) -> Any:
+        if clock is not None:
+            kw["clock"] = clock
+        return real(spec, parse_line, _Spy(pids), **kw)
+
+    monkeypatch.setattr(launcher, "launch", launch)
+
+
+def _command_pid(home: Path, worker_pids: list[int]) -> int | None:
+    """The process the turn file names for a token that is not the worker's own (the command, once attached)."""
+    try:
+        doc = json.loads((home / "locks" / "command-turn" / "turn.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    for entry in (doc.get("procs") or {}).values():
+        if isinstance(entry, dict) and isinstance(entry.get("pid"), int) and entry["pid"] not in worker_pids:
+            return int(entry["pid"])
+    return None
+
+
+def _until(fn: Callable[[], Any], within_s: float = 30) -> Any:
+    deadline = time.monotonic() + within_s
+    while time.monotonic() < deadline:
+        got = fn()
+        if got:
+            return got
+        time.sleep(0.05)
+    raise AssertionError("did not happen in time")
+
+
+def _ended(pid: int) -> bool:
+    return not command_turn._proc_live({"pid": pid, "start": None})
+
+
+def _start_worker(gate: GateSpec, ctx: Any) -> threading.Thread:
+    t = threading.Thread(target=lambda: run_in_worker(gate, ctx, on_turn=Seen()), daemon=True)
+    t.start()
+    return t
+
+
+def test_a_command_outliving_its_signalled_worker_keeps_the_turn_until_it_ends(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    # AC 1, TRH-AC1 (TRH-B1, TRN-B3, TRQ-B1): the worker is ended with a signal while its command runs, the runner stays alive
+    monkeypatch.setattr(command_turn, "POLL_S", 0.05)
+    ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 4", 90.0, wait_s=3600, holder=False)
+    assert ctx.turn_lock is not None
+    a = RunLock(ctx.turn_lock).acquire()
+    b = RunLock(tmp_path / "b.lock").acquire()
+    pids: list[int] = []
+    _spy_launch(monkeypatch, pids)
+    taken: list[float] = []
+    waiter = threading.Thread(target=lambda: taken.append(
+        (command_turn.acquire(home, "wf/b", b.path, "make test", 60), time.monotonic())[1]), daemon=True)
+    try:
+        worker = _start_worker(_gate(limit(3)), ctx)
+        cmd = _until(lambda: _command_pid(home, pids))
+        waiter.start()
+        os.killpg(pids[0], signal.SIGKILL)
+        worker.join(30)
+        assert not worker.is_alive() and not _ended(cmd)
+        time.sleep(0.5)
+        assert (home / "locks" / "command-turn" / "turn.json").exists()  # the command stands: A's hold stands
+        assert command_turn.held_by_other(home, "wf/b", b.path) and not taken
+        _until(lambda: _ended(cmd))
+        ended_at = time.monotonic()
+        waiter.join(30)
+        assert taken and taken[0] - ended_at < 5  # B takes the turn within 5 s after A's last live command
+        assert command_turn.try_acquire(home, "wf/me", a.path, "sleep") is None  # A's next long command queues behind B
+        state = json.loads((home / "locks" / "command-turn" / "turn.json").read_text(encoding="utf-8"))
+        assert state["thread"] == "wf/b"
+    finally:
+        a.release()
+        b.release()
+
+
+def test_a_preview_command_that_ended_with_its_worker_frees_the_turn_for_the_gate(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    # AC 2, TRH-AC2 (TRH-B2, CHK-B15): the engine ends the worker at its limit and takes its command with it
+    monkeypatch.setattr(command_turn, "POLL_S", 0.05)
+    ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 30", 90.0, wait_s=3600, holder=False)
+    assert ctx.turn_lock is not None
+    a = RunLock(ctx.turn_lock).acquire()
+    b = RunLock(tmp_path / "b.lock").acquire()
+    pids: list[int] = []
+    seen: list[int] = []
+
+    def clock() -> float:  # the worker's limit passes once its command has named its process in the hold
+        cmd = _command_pid(home, pids)
+        if cmd is not None and not seen:
+            seen.append(cmd)
+        return time.monotonic() + (100_000.0 if seen else 0.0)
+
+    _spy_launch(monkeypatch, pids, clock)
+    try:
+        res, notes = run_in_worker(_gate(limit(3)), ctx, on_turn=Seen())
+        assert res.environmental and notes == ["check_worker_limit"]
+        assert _turn_free(home) and seen and _until(lambda: _ended(seen[0]))  # given up at once, command ended
+        got_b = command_turn.try_acquire(home, "wf/b", b.path, "make test")  # B is served between them
+        assert got_b is not None and got_b.token
+        assert command_turn.try_acquire(home, "wf/me", a.path, "sleep") is None  # the gate's command queues
+        command_turn.release(home, got_b.token)
+        assert command_turn.try_acquire(home, "wf/me", a.path, "sleep") is not None  # then starts in the turn
+    finally:
+        a.release()
+        b.release()
+
+
+def test_a_preview_command_alive_after_a_signalled_worker_holds_the_turn_for_the_gate(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    # AC 2, TRH-AC2 (TRH-B2, TRN-B16, TRN-B18): the command still runs after the worker was signalled: the hold stands and
+    # the gate's command of the same run shares it; the turn is free once the command's process ends
+    ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 3", 90.0, wait_s=3600, holder=False)
+    assert ctx.turn_lock is not None
+    a = RunLock(ctx.turn_lock).acquire()
+    pids: list[int] = []
+    _spy_launch(monkeypatch, pids)
+    try:
+        worker = _start_worker(_gate(limit(3)), ctx)
+        cmd = _until(lambda: _command_pid(home, pids))
+        os.killpg(pids[0], signal.SIGKILL)
+        worker.join(30)
+        assert not worker.is_alive() and not _ended(cmd) and not _turn_free(home)
+        other = tmp_path / "b.lock"
+        assert command_turn.held_by_other(home, "wf/b", other)
+        gate_token = command_turn.try_acquire(home, "wf/me", a.path, "sleep")
+        assert gate_token is not None and gate_token.token  # the gate's command starts in the turn
+        command_turn.release(home, gate_token.token)
+        assert command_turn.held_by_other(home, "wf/b", other)  # the live command still holds it
+        _until(lambda: _ended(cmd))
+        assert not command_turn.held_by_other(home, "wf/b", other)
+    finally:
+        a.release()

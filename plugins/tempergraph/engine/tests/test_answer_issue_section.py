@@ -7,7 +7,7 @@ import pytest
 from tempergraph.improve import filing
 from tempergraph.improve.filing import Candidate, Decision
 
-from .test_filing import CANARY, finding
+from .test_filing import CANARY, declared_names, finding
 
 CAUSES = ["answer_overrode:check", "upstream_confirmed:draft", "retry_passed_unchanged:unresolved_gap",
           "retry_same_failure", "resume_no_progress"]
@@ -15,7 +15,9 @@ CAUSES = ["answer_overrode:check", "upstream_confirmed:draft", "retry_passed_unc
 
 def _decision(**kw: object) -> Decision:
     f = finding(**kw)
-    return Decision(action="file", reason="pattern_met", candidate=Candidate(finding=f, lens="friction"),
+    # the ticket declares the criteria the finding names (LRF-B3: an id no declaration names is not published)
+    return Decision(action="file", reason="pattern_met",
+                    candidate=Candidate(finding=f, lens="friction", declared=declared_names(f)),
                     repo="team/notes", counts={"runs": 3, "requests": 3, "machines": 1})
 
 
@@ -25,7 +27,7 @@ def _answered_fields() -> dict[str, object]:
 
 
 @pytest.mark.parametrize("cause", CAUSES)
-def test_section_for_each_cause(cause: str) -> None:  # ISS-AC18
+def test_section_for_each_cause(cause: str) -> None:  # ISS-AC18, AC 1
     text = filing.body(_decision(cause=cause, **_answered_fields()))
     assert text.index("## Evidence") < text.index("## What was answered") < text.index("## Fingerprint")
     section = text.split("## What was answered", 1)[1].split("## Fingerprint", 1)[0]

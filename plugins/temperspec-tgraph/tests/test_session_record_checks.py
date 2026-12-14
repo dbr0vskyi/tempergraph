@@ -141,12 +141,52 @@ def test_a_search_a_failed_read_a_path_form_and_a_missing_rule_file(tmp_path: Pa
     assert fails(found) == ["task-notes.rule.md"]
 
 
-def test_the_check_reads_only_the_session_it_is_given(tmp_path: Path) -> None:  # AC 1, SRC-AC3 (SRC-B1)
+def test_a_visit_list_with_no_opening_of_a_scoped_rule_file_fails_naming_it(tmp_path: Path) -> None:
+    # AC 1, SRC-AC3 (SRC-B1)
     first_attempt = reads(*checks._rule_names("plan"))  # opened them all; never handed to the check
     retry = [call("read", "src/x.py"), call("edit", "plan.md")]
     assert first_attempt
     _, found = run("plan", ctx_for("plan", tmp_path, retry))
     assert fails(found) == scoped("plan")
+
+
+@pytest.mark.parametrize("unit", UNITS)
+def test_a_retry_that_opens_nothing_passes_when_the_first_attempt_opened_every_rule_file(unit: str,
+                                                                                         tmp_path: Path) -> None:
+    # AC 1, SRC-AC3 (SRC-B1)
+    first = reads(*checks._rule_names(unit))
+    retry = [call("read", "src/x.py"), call("edit", "plan.md")]
+    _, found = run(unit, ctx_for(unit, tmp_path, retry, visit_session=[*first, *retry]))
+    assert [f.status for f in found] == ["pass"]
+
+
+@pytest.mark.parametrize("unit", UNITS)
+def test_a_rule_file_no_session_of_the_visit_opened_fails_naming_it(unit: str, tmp_path: Path) -> None:
+    # AC 1, SRC-AC3 (SRC-B1)
+    names = checks._rule_names(unit)
+    for i, missing in enumerate(scoped(unit)):
+        first = reads(*[n for n in names if n != missing])
+        retry = [call("read", "src/x.py")]
+        _, found = run(unit, ctx_for(unit, tmp_path / str(i), retry, visit_session=[*first, *retry]))
+        assert fails(found) == [missing] and found[0].fix
+
+
+def test_a_failed_read_in_the_first_attempt_counts_as_no_opening(tmp_path: Path) -> None:
+    # AC 1, SRC-AC3 (SRC-B1)
+    first = [call("read", f"{RULES}/plan.rule.md", ok=False), *reads("documents.rule.md")]
+    retry = [call("read", "src/x.py")]
+    _, found = run("plan", ctx_for("plan", tmp_path, retry, visit_session=[*first, *retry]))
+    assert fails(found) == ["plan.rule.md"]
+
+
+@pytest.mark.parametrize("unit", UNITS)
+def test_a_visit_list_with_no_record_or_a_call_with_no_target_is_not_applicable(unit: str, tmp_path: Path) -> None:
+    # AC 2, SRC-AC11 (SRC-B8)
+    own = reads(*checks._rule_names(unit))
+    cases = [None, [*own, call("read", None)], [*own, call("edit", None)]]
+    for i, visit in enumerate(cases):
+        _, found = run(unit, ctx_for(unit, tmp_path / str(i), own, visit_session=visit))
+        assert [f.status for f in found] == ["n_a"] and "no session record to read" in found[0].message
 
 
 @pytest.mark.parametrize("unit", UNITS)
@@ -203,6 +243,25 @@ def test_src_ac17_a_write_before_the_rule_arrived_fails(tmp_path: Path) -> None:
     session = [call("read", "docs/plans/gone.plan.md", ok=False), call("write", "docs/plans/new.plan.md")]
     _, found = run("plan", ctx_for("plan", tmp_path / "b", session, rules=["plan.rule.md"]))
     assert fails(found) == ["plan.rule.md"]
+
+
+def test_src_ac18_attachment_is_judged_on_the_attempts_own_session(tmp_path: Path) -> None:
+    # SRC-AC18 (SRC-B13)
+    rules = ["documents.rule.md", "plan.rule.md"]
+    first = [call("read", "docs/plans/old.plan.md"), *reads("documents.rule.md")]
+    # the retry's own session reads a governed file before it writes: attached by path
+    own = [call("read", "docs/plans/old.plan.md"), call("write", "docs/plans/new.plan.md")]
+    _, found = run("plan", ctx_for("plan", tmp_path / "a", own, rules=rules, visit_session=[*first, *own]))
+    assert [f.status for f in found] == ["pass"] and "attached by path: plan.rule.md" in found[0].place
+    # only an earlier session attached it: the retry's own session neither read nor attached nor opened it
+    own = [call("read", "src/x.py"), call("edit", "plan.md")]
+    _, found = run("plan", ctx_for("plan", tmp_path / "b", own, rules=rules, visit_session=[*first, *own]))
+    assert fails(found) == ["plan.rule.md"]
+    # a first attempt that wrote before the rule arrived does not fail a retry that opens the rule
+    first = [call("write", "docs/plans/new.plan.md"), *reads("documents.rule.md")]
+    own = [*reads("plan.rule.md")]
+    _, found = run("plan", ctx_for("plan", tmp_path / "c", own, rules=rules, visit_session=[*first, *own]))
+    assert [f.status for f in found] == ["pass"]
 
 
 def test_src_ac17_rule_paths_reads_the_front_matter() -> None:  # SRC-AC17 (SRC-B13)

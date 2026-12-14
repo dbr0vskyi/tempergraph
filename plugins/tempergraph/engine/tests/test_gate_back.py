@@ -101,7 +101,7 @@ def sessions(ex: Any) -> list[str]:
     return [c.kind for c in ex.calls]
 
 
-def test_a_failing_check_goes_back_with_numbered_findings(repo: Path) -> None:  # HUM-AC11 (HUM-B15, HUM-B16), AC 9
+def test_a_failing_check_goes_back_with_numbered_findings(repo: Path) -> None:  # HUM-AC11 (HUM-B15, HUM-B16), AC 9, AC 1
     plan(fail(finding("c-a", "first problem", "notes.md", "do it"), finding("c-b", "second problem"),
               finding("c-ok", "fine", status="pass")), PASS)
     ex = standin("claude", steps=[A_DONE, A_DONE], judges=[judge(), judge()])
@@ -135,7 +135,8 @@ def test_a_failure_with_no_finding_retries_the_script_unit(repo: Path) -> None: 
 
 
 def test_a_second_failure_pauses_with_kind_budget_and_the_findings(repo: Path) -> None:  # HUM-AC12 (HUM-B17)
-    plan(fail(finding("c-a", "first failure")), fail(finding("c-a", "second failure", "x.md", "fix x")))
+    # the second failure is on another criterion: a second block on one criterion pauses with `block_repeat` (RBP-B1)
+    plan(fail(finding("c-a", "first failure")), fail(finding("c-b", "second failure", "x.md", "fix x")))
     ex = standin("claude", steps=[A_DONE, A_DONE], judges=[judge(), judge()])
     out = go(repo, ex, fixture())
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget"
@@ -145,7 +146,7 @@ def test_a_second_failure_pauses_with_kind_budget_and_the_findings(repo: Path) -
 
 
 def test_a_second_failure_under_stop_exits_5(repo: Path) -> None:  # HUM-AC12 (HUM-B17, BUD)
-    plan(fail(finding("c-a", "first failure")), fail(finding("c-a", "second failure")))
+    plan(fail(finding("c-a", "first failure")), fail(finding("c-b", "second failure")))  # another criterion (RBP-B1)
     ex = standin("claude", steps=[A_DONE, A_DONE], judges=[judge(), judge()])
     out = go(repo, ex, fixture(on_budget_spent="stop"))
     assert out.exit_code is ExitCode.BUDGET_OR_INFRA and int(out.exit_code) == 5

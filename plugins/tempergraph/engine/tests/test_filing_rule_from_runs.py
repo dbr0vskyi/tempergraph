@@ -26,7 +26,7 @@ from tempergraph.store.layout import run_dir, state_root_path
 from .fixtures.workflows import crit, named
 from .test_answered_records import pause_env
 from .test_finalizer_outcomes import CANARY
-from .test_friction_causes import BACK, chain
+from .test_friction_causes import BACK, BACK_A, BACK_B, chain
 from .test_gate_back import A_DONE, PASS, _state_file, fail, finding, fixture, plan, planned_check  # noqa: F401
 from .test_run import DRAFT, NO_SLEEP, REVIEW, judge, registry, verdict_block
 
@@ -62,17 +62,20 @@ def attribute_all(req: Any) -> Any:
     return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
 
-def through_the_loop(repo: Path, task: str, dry_run: bool = False) -> tuple[
+def through_the_loop(repo: Path, task: str, dry_run: bool = False, spec: Any = None) -> tuple[
         dict[str, dict[str, Any]], dict[str, dict[str, Any]], MemoryCodeHost]:
     """The loop child over the findings file of thread `demo/<task>` as the run left it. Returns the findings by
-    cause, the child's results by cause and the host."""
+    cause, the child's results by cause and the host. With a `spec`, the ticket carries the names that workflow
+    declares, as a ticket of a run does (LRF-B3)."""
     root = state_root_path(repo)
     lines = read_findings(root, "demo", task)
     ticket = {"ticket_id": f"w-{task}", "thread": f"demo/{task}", "workflow": "demo", "task_id": task,
               "state_root": str(root), "issue_repository": "team/notes", "dry_run": dry_run, "executor": "claude",
               "fingerprints": sorted({x["fingerprint"] for x in lines}),
               "lenses": {"friction": True, "outcome": False}}
-    host = MemoryCodeHost(down=True) if dry_run else MemoryCodeHost()
+    if spec is not None:
+        ticket["declared"] = child.declared_names(spec)
+    host =MemoryCodeHost(down=True) if dry_run else MemoryCodeHost()
     out = child.process(ticket, registry(standin("claude", judges=[attribute_all])), host)
     by_fp = {r["fingerprint"]: r for r in out["results"] if "fingerprint" in r}
     lines = sorted(lines, key=lambda x: bool(x["unit"]))  # of two findings of a cause, the one at a unit is returned
@@ -100,9 +103,12 @@ def failing_check_run(repo: Path, task: str = "T-1") -> None:
 def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path, dry_run: bool) -> None:
     # FFD-AC21, FFD-AC17, AC 1, AC 3
     failing_check_run(repo)
-    found, got, host = through_the_loop(repo, "T-1", dry_run)
-    assert found["check_fail:draft"]["failed"] == ["c-x", "c-y"] and found["check_fail:draft"]["class"] == "fault"
-    assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
+    _, got, host = through_the_loop(repo, "T-1", dry_run)
+    # CFF-B1: one finding for each id, one issue for their one cause key
+    both = [x for x in read_findings(state_root_path(repo), "demo", "T-1") if x["cause"] == "check_fail:draft"]
+    assert sorted(x["failed"] for x in both) == [["c-x"], ["c-y"]] and {x["class"] for x in both} == {"fault"}
+    # the one issue holds both findings: the second is `grouped` with the first
+    assert got["check_fail:draft"]["op"] in (("would_file",) if dry_run else ("filed", "grouped"))
     assert len(host.issues) == (0 if dry_run else 1)
     no_canary(repo, "T-1", host)
 
@@ -118,7 +124,8 @@ def test_a_failed_id_that_is_no_id_is_left_out_of_the_finding_and_the_report(rep
     assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
     no_canary(repo, "T-1", host)
     if not dry_run:
-        assert "failed `c-ok`." in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
+        # LRF-B3: this ticket declares no `c-ok`, so the report reads `not recorded`, not the id
+        assert "failed `c-ok`." not in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
 
 
 def test_a_check_that_fails_only_values_that_are_no_ids_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, #210
@@ -180,16 +187,17 @@ def test_a_trip_back_and_the_block_that_began_it_are_avoidable_and_file(repo: Pa
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, dry_run: bool) -> None:
     # FFD-AC18, FFD-AC11, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
-    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
-    out = run(repo, chain(loop_budget=1), ex, "T-1")
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
+                 judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])  # the second block is on the second criterion
+    out = run(repo, chain(loop_budget=1, second=True), ex, "T-1")
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("loop_budget_spent", "trip_back:draft", "judge_blocked:c-review"):
         assert found[cause]["class"] == "fault", cause
         assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
         assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
-    assert found["judge_blocked:c-review"]["count"] == 2
-    assert len(host.issues) == (0 if dry_run else 3)
+    assert found["judge_blocked:c-review"]["count"] == 1  # the count follows the criteria blocked: `c-review` once
+    assert len(host.issues) == (0 if dry_run else 4)  # the block on `c-review-b` is a cause of its own
 
 
 def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault() -> None:  # FRC-AC19, AC 2
@@ -239,9 +247,9 @@ def test_an_answer_past_an_environmental_failure_is_recorded_local_in_three_runs
 def test_an_answer_past_a_failing_check_files_by_the_count_only_when_it_names_a_criterion(repo: Path) -> None:
     # FFD-AC7, FFD-AC17, AC 1
     override_runs(repo, False, (finding("c-a", CANARY),))
-    found, got, host = through_the_loop(repo, "T-3")
+    found, got, host = through_the_loop(repo, "T-3", spec=fixture())  # LRF-B3: `c-a` is a criterion the fixture declares
     assert found["answer_overrode:check"]["criteria"] == {"c-a": 1}
-    assert got["answer_overrode:check"]["op"] == "filed"
+    assert got["answer_overrode:check"]["op"] == "filed", got["answer_overrode:check"]
     assert [i for i in host.issues if "answer_overrode:check" in i["body"]]
     no_canary(repo, "T-3", host)
 

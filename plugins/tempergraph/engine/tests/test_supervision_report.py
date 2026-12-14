@@ -121,10 +121,27 @@ def test_label_is_metadata_only(repo: Path) -> None:  # FBK-B8, FBK-AC3, IMD-AC1
     ledger = (state_root_path(repo) / "ledger.jsonl").read_text().splitlines()
     labels = [json.loads(x) for x in ledger if '"kind": "label"' in x]
     assert len(labels) == 2
+    for lab in labels:  # FBK-AC8: the decided block, the turn's time null for a person at a terminal
+        assert set(lab["caller"]) == {"kind", "confidence", "decided_by", "relay", "host", "call_id", "person_turn_at"}
+    assert labels[0]["caller"]["person_turn_at"] is None
     assert all("notes" not in json.dumps(lab) for lab in labels)  # the run's request text
     assert cli(repo, None, "label", "demo/L-1", "nope", "--value", "agree")[0] == 2
     assert cli(repo, None, "label", "demo/L-1", "draft", "--value", "agree", "--criterion", "zzz")[0] == 2
     assert cli(repo, None, "label", "demo/L-1", "draft", "--value", "maybe")[0] == 2
+
+
+def test_a_relayed_label_row_holds_the_turn_time(repo: Path) -> None:  # FBK-AC8
+    from .test_provenance import journal
+
+    seen = Seen()
+    paused(repo, "L-2", seen)
+    at = "2999-01-01T00:00:00+00:00"
+    journal(home_path(), {"at": at, "names": ["agree"]})
+    code, doc, err = cli(repo, None, "label", "demo/L-2", "draft", "--value", "agree", "--relayed", "--json",
+                         signals=(CC, False))
+    assert code == 0, err
+    assert doc["source"] == "person" and doc["caller"]["relay"] == "turn_named"
+    assert doc["caller"]["person_turn_at"] == at
 
 
 def test_no_planted_text_crosses_to_the_aggregate(repo: Path, tmp_path: Path, monkeypatch: Any) -> None:  # IMD-AC1

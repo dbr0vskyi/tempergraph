@@ -13,6 +13,7 @@ The workflow declaration every workflow package writes and the engine reads ([AD
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10); step-node forms (CMP-B16)
 - `contest-unit.spec.md`: contest unit
 - `council-unit.spec.md`: council unit
+- `criterion-selection.spec.md`: when a criterion applies and is selected (CSL-B1, CSL-B3)
 - `durability-and-resume.spec.md`: durability and resume
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `engine-cli.spec.md`: engine cli
@@ -21,6 +22,7 @@ The workflow declaration every workflow package writes and the engine reads ([AD
 - `finalizer-contract.spec.md`: what it returns (FIN-B8)
 - `flow-extensions.spec.md`: fallback target (FLX-B9)
 - `gate-and-human.spec.md`: a failed check goes back when the gate declares it (HUM-B15)
+- `gate-normalising-step.spec.md`: what the engine does with a gate's kinds of repair (NRM)
 - `improvement-proposals.spec.md`: improvement proposals and trials
 - `local-observability-store.spec.md`: local observability store
 - `loop-filing-state.spec.md`: the dry run as a run setting (LFS-B1)
@@ -118,10 +120,11 @@ WHEN a thread's state or a person's decision is written THE engine SHALL use onl
 
 ### CON-B13 Exit codes
 
-WHEN the engine CLI exits THE engine CLI SHALL exit with `0` finished, `1` internal error, `2` usage or preflight refusal with nothing spent or created, `3` paused for a person, `4` stopped, `5` budget spent or infra failure, `6` an advisory verb found issues (`audit --fail-on`, [AUD](workflow-audit.spec.md)), or `127` engine not installed (the shim).
+WHEN the engine CLI exits THE engine CLI SHALL exit with `0` finished, `1` internal error, `2` usage or preflight refusal with nothing spent or created, `3` paused for a person, `4` stopped, `5` budget spent or infra failure, `6` an advisory verb found issues (`audit --fail-on`, [AUD](workflow-audit.spec.md)), `124` a `wait` whose timeout passed with a thread still running ([DUR-B5, DUR-B16](durability-and-resume.spec.md)), or `127` engine not installed (the shim).
 
 - GIVEN a run that pauses at an approval WHEN the process ends THEN it exits 3
 - GIVEN a run whose infra tries are spent WHEN it ends THEN it exits 5
+- GIVEN a thread that stays running and a thread whose run ended in an infrastructure failure WHEN `wait --timeout 5` names each in turn THEN the first exits 124 after 5 s and the second exits 5 at once
 
 ### CON-B14 Persisted documents are versioned
 
@@ -143,6 +146,52 @@ WHEN a reader meets a document with a newer major schema version THE reader SHAL
 
 - GIVEN a status document of schema version 3 and a reader of version 2 WHEN it is read THEN the reader refuses and the state root is unchanged
 
+### CON-B16 Optional criterion fields
+
+WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7, the optional `consumer` (text naming who or what reads the fact the criterion verifies), `check_reads` (`field` when the check reads a structured field of what it checks, `prose` when it matches a pattern in prose) and `about_package` (default false; true when the criterion states something about the package itself and not about a run's result).
+
+- GIVEN a criterion that declares `consumer` as a text WHEN the workflow loads THEN the criterion holds that text
+- GIVEN a criterion that declares none of the three WHEN the workflow loads THEN it holds no `consumer`, no `check_reads` and `about_package` false
+- GIVEN a criterion that declares `check_reads` as a word other than `field` or `prose` WHEN the workflow is validated THEN it fails
+
+### CON-B17 A gate's normalising step
+
+WHEN a gate is declared THE engine SHALL read, besides the fields of CON-B7, the optional `normalise`: kinds of repair, each with a `name`, the `artifact` key it repairs, a `repair` and an `extract`, the two being model-free callables that write no state, `(text: str) -> str` and `(text: str) -> Any` returning a JSON value, and SHALL read a gate that declares none as one with no normalising step ([NRM](gate-normalising-step.spec.md)).
+
+- GIVEN a gate that declares two kinds WHEN the workflow is loaded THEN the gate holds both, each with its name, artifact, repair and extract
+- GIVEN a gate that declares none WHEN the workflow is loaded THEN it has no normalising step
+
+### CON-B18 A criterion's conditions
+
+WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7 and CON-B16, the optional `applies`: a list of conditions, each naming one fact by `route` (a unit with a route or a switch), `value` (a step's value key) or `fact` (`<unit>.<key>`, a fact that unit's check records) and the texts at which it holds as `in`, and SHALL read a criterion that declares none as one that applies on every run ([CSL](criterion-selection.spec.md)).
+
+- GIVEN a criterion that declares `applies` with a condition on `route` `a` that lists `x` in `in` WHEN the workflow loads THEN the criterion holds that condition
+- GIVEN a criterion that declares no `applies` WHEN the workflow loads THEN it holds no condition and applies on every run
+
+### CON-B19 A condition names one source and lists texts
+
+WHEN a workflow is validated THE engine SHALL refuse a criterion whose `applies` is not a list of conditions that each name exactly one of `route`, `value` and `fact` and list at least one text in `in`.
+
+- GIVEN a condition that names both `route` and `value` WHEN the workflow is validated THEN it fails
+- GIVEN a condition whose `in` is empty WHEN the workflow is validated THEN it fails
+- GIVEN two conditions that each name one source and list a text WHEN the workflow is validated THEN the criterion's `applies` is accepted
+
+### CON-B20 A condition names what the workflow declares
+
+WHEN a workflow is validated THE engine SHALL refuse a condition that names what the workflow does not declare: a `route` unit that has no route and is no switch, a text in `in` that is no arm of that unit (for a route, no target), a `value` key that no unit produces as a value, or a `fact` unit the workflow lacks.
+
+- GIVEN a condition on the route of a switch `a` with arms `x` and `y` that lists `z` WHEN the workflow is validated THEN it fails
+- GIVEN a condition on the value `k` and no unit that produces `k` as a value WHEN the workflow is validated THEN it fails
+- GIVEN a condition on the route of a switch `a` with arms `x` and `y` that lists `x` WHEN the workflow is validated THEN it passes
+
+### CON-B21 A condition sits on a criterion a judge grades
+
+WHEN a workflow is validated THE engine SHALL refuse a criterion that declares `applies` and has no `id`, or that is `mechanical` or verified by `check`, `person` or `none`, so that conditions sit only on criteria that a judge grades and a record can name.
+
+- GIVEN a judged criterion that declares `applies` and no `id` WHEN the workflow is validated THEN it fails
+- GIVEN a `mechanical` criterion that declares `applies` WHEN the workflow is validated THEN it fails
+- GIVEN a judged criterion with an `id` that declares `applies` WHEN the workflow is validated THEN it passes
+
 ## Acceptance criteria
 
 - CON-AC1 (CON-B4, CON-B5, CON-B6, CON-B7): Every field these behaviours name is accepted by the builders of `tempergraph.api`, and a field outside them is refused at load
@@ -153,3 +202,8 @@ WHEN a reader meets a document with a newer major schema version THE reader SHAL
 - CON-AC6 (CON-B13): The exit codes in CON-B13 equal the engine's constants, checked by a drift test
 - CON-AC7 (CON-B9): A workflow whose input examples do not resolve fails validation, and a `needs` answer carries its questions
 - CON-AC8 (CON-B12): A fresh `run` on a thread not in state `none` exits 2, and every recorded state and decision is one CON-B12 names
+- CON-AC9 (CON-B16): The builders of `tempergraph.api` accept a criterion that declares `consumer`, `check_reads` and `about_package` and the criterion holds the three, a criterion that declares none holds no `consumer`, no `check_reads` and `about_package` false, and a `check_reads` other than `field` or `prose` fails validation
+- CON-AC10 (CON-B13): `wait --timeout 5` over a fixture thread that stays running exits 124 after 5 s, `wait` over a fixture thread whose run ended in an infrastructure failure exits 5, and a fixture run that finishes, one that pauses, one that is stopped, one that spends its budget and one that fails for infrastructure each end with an exit code other than 124
+- CON-AC11 (CON-B17): The builders of `tempergraph.api` accept a gate that declares `normalise` with two kinds, the gate holds both with their `name`, `artifact`, `repair` and `extract`, and a gate that declares none holds no kind
+- CON-AC12 (CON-B18): The builders of `tempergraph.api` accept a criterion that declares `applies` with one condition of each source and the criterion holds the three, and a criterion that declares none holds none and applies on every run
+- CON-AC13 (CON-B19, CON-B20, CON-B21): Validation refuses a criterion whose conditions are malformed, a condition that names a route, an arm, a value key or a unit the workflow lacks, and a condition on a criterion with no id or one that no judge grades, and accepts the same workflow with each mended

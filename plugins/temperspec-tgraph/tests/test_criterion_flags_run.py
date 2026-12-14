@@ -7,6 +7,7 @@ The session and the judge are the stand-ins of `test_phase_coding.py`; the code 
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -53,12 +54,13 @@ class FlagStand(pc.Stand):
             return super().run_judge(req, views, sink)
         self.judged.append(req.prompt)
         self._enter("judge", req)
-        criteria = pc.SPEC.units["code"].gate.criteria
+        # the criteria the prompt lists, as the engine numbers them: one the check decided is not listed (CSL-B5, CSL-B9)
+        shown = re.findall(r"^(\d+)\. \[([^\]]*)\]", req.prompt.rpartition("## Criteria\n")[2], re.MULTILINE)
         said = self.verdicts[len(self.judged) - 1] if len(self.judged) <= len(self.verdicts) else {}
         rows = []
-        for i, c in enumerate(criteria, start=1):
-            status, evidence, fix = said.get(c.id, ("MET", "stand-in", ""))
-            rows.append({"n": i, "id": c.id, "status": status, "evidence": evidence, "place": "tests/test_p1.py",
+        for n, cid in shown:
+            status, evidence, fix = said.get(cid, ("MET", "stand-in", ""))
+            rows.append({"n": int(n), "id": cid, "status": status, "evidence": evidence, "place": "tests/test_p1.py",
                          "fix": fix, "defect_in": None, "no_change": False})
         block = {"criteria": rows, "gap": False, "confidence": 0.9}
         return answer("Reviewed.\n```json\n" + json.dumps(block) + "\n```", tools=("Read",),

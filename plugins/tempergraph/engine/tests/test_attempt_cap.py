@@ -76,13 +76,20 @@ def stops_at_cap(repo: Path, out: Any) -> list[dict[str, Any]]:
     return [r for r in recs if r["kind"] == "attempt_start" and r["session_kind"] in ("step", "retry")]
 
 
+def alternating_backs(n: int) -> list[Any]:
+    """The judges of `n` draft and review visits whose review blocks `c-review` and `c-review-b` in turn: no BACK blocks
+    a criterion the visit before it ended blocked on, so the repeated-block pause (RBP-B1) never takes part."""
+    backs = [verdict_block("UNMET", "MET", defect_in="notes"), verdict_block("MET", "UNMET", defect_in="notes")]
+    return [j for i in range(n) for j in (judge(), judge(backs[i % 2]))]
+
+
 def test_two_units_that_send_each_other_back_stop_at_the_cap(repo: Path) -> None:  # CMP-AC12 (CMP-B5, CMP-B19)
-    back = verdict_block("UNMET", defect_in="notes")
     spec = two_step()
     units = dict(spec.units)
-    units["review"] = dataclasses.replace(units["review"], gate=dataclasses.replace(units["review"].gate, loop_budget=10))
+    units["review"] = dataclasses.replace(units["review"], gate=dataclasses.replace(
+        units["review"].gate, loop_budget=10, criteria=(crit("c-review"), crit("c-review-b"))))
     spec = dataclasses.replace(spec, units=units)
-    ex = standin("claude", steps=[DRAFT, REVIEW] * 6, judges=[judge(), judge(back)] * 6)
+    ex = standin("claude", steps=[DRAFT, REVIEW] * 6, judges=alternating_backs(6))
     out = start(spec, "T-1", {"request": "x"}, repo, registry(ex), dataclasses.replace(NO_SLEEP, flags={"run.attempt_cap": 2}))
     started = stops_at_cap(repo, out)
     assert len(started) == 2 + 2  # each unit's first attempt counts nothing; the next two visits count the cap
@@ -111,7 +118,8 @@ def _cap_catalog(spec: WorkflowSpec) -> Any:
 def _loop_spec() -> WorkflowSpec:
     spec = two_step()
     units = dict(spec.units)
-    units["review"] = dataclasses.replace(units["review"], gate=dataclasses.replace(units["review"].gate, loop_budget=10))
+    units["review"] = dataclasses.replace(units["review"], gate=dataclasses.replace(
+        units["review"].gate, loop_budget=10, criteria=(crit("c-review"), crit("c-review-b"))))
     return dataclasses.replace(spec, units=units)
 
 
@@ -150,8 +158,7 @@ def _check_report(doc: dict[str, Any], records: list[dict[str, Any]], counted: i
 def test_the_exit_at_the_cap_says_what_repeated(repo: Path) -> None:  # CMP-AC14 (CMP-B20)
     from .test_cli import cli
 
-    back = verdict_block("UNMET", defect_in="notes")
-    ex = standin("claude", steps=[DRAFT, REVIEW] * 6, judges=[judge(), judge(back)] * 6)
+    ex = standin("claude", steps=[DRAFT, REVIEW] * 6, judges=alternating_backs(6))
     code, doc, _ = cli(repo, ex, "run", "demo", "x", "--task-id", "L-1", "--set", "run.attempt_cap=2", "--json",
                        catalog=_cap_catalog(_loop_spec()))
     assert code == 4 and doc["reason"] == "attempt_cap", doc

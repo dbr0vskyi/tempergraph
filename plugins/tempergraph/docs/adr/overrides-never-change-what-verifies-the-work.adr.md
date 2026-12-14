@@ -1,5 +1,7 @@
 # Overrides change cost, time, repetition and model choice, never what verifies the work
 
+Stands beside [`a-run-only-flags-a-criterion-and-an-adjustment-is-made-outside-it`](a-run-only-flags-a-criterion-and-an-adjustment-is-made-outside-it.adr.md), which decides the same for a run's own sessions, the engine acting alone and a person's answer at a pause, and decides where a change to a criterion is made.
+
 | | |
 |---|---|
 | Status | accepted |

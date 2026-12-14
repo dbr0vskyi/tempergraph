@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import Criterion, OutcomeSpec, Trust, WorkflowSpec
+from tempergraph.package import held
 
 TRUSTED: frozenset[str] = frozenset({"deterministic", "calibrated", "human"})
 
@@ -63,7 +64,7 @@ def _accepted(spec: WorkflowSpec) -> Callable[[str], bool]:
 
 def coverage(outcome: OutcomeSpec, spec: WorkflowSpec,
              accepted: Callable[[str], bool] | None = None) -> list[Coverage]:
-    root = spec.package_root
+    root = held.registered_root(spec)  # check fixtures lie outside the content a thread holds
     accepted = accepted or _accepted(spec)
     gated = [n for n in spec.order if (u := spec.units.get(n)) is not None
              and (u.kind == "step" or u.gate.check is not None or u.gate.judge is not None)]
@@ -87,7 +88,7 @@ def profile(outcome: OutcomeSpec, spec: WorkflowSpec, accepted: Callable[[str], 
             ) -> dict[str, int]:
     """Counts per trust over every criterion, final and intermediate (`outcome show`)."""
     counts: dict[str, int] = {}
-    root = spec.package_root
+    root = held.registered_root(spec)
     accepted = accepted or _accepted(spec)
     for c in outcome.final:
         t = trust(c, "outcome", root, accepted)

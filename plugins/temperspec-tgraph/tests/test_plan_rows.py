@@ -183,9 +183,86 @@ def test_prw_ac6_plan_expand_and_rule_name_the_remove_kind_and_the_moved_file() 
                 in text), parts
 
 
+def test_prw_ac8_the_briefs_and_the_rule_name_the_guard_column() -> None:
+    # PRW-AC8, AC 2
+    for parts in (("prompts", "plan.md"), ("prompts", "expand.md"), ("rules", "plan.rule.md")):
+        text = _said(*parts)
+        assert "`guard` column" in text, parts
+        assert "text names the behaviour a test row guards" in text, parts
+        assert "a test row with no `guard` text is asked to fail at the run's base commit" in text, parts
+
+
+def test_prw_ac8_a_guard_column_is_read_and_raises_no_finding(tmp_path: Path) -> None:
+    # PRW-AC8, AC 2
+    text = _plan_text([TEST_ROW, ("1.2", "code", "src/a.py", "", "Change a")])
+    guarded = text.replace("| Completed |\n|---|---|---|---|---|---|---|", "| Completed | Guard |\n|---|---|---|---|---|---|---|---|")
+    guarded = guarded.replace("| Assert it | |", "| Assert it | | keeps the old output |").replace(
+        "| Change a | |", "| Change a | | |")
+    rows = fmt.parse_plan(guarded).rows
+    assert [r.guard for r in rows] == ["keeps the old output", ""]
+    assert [r.guard for r in fmt.parse_plan(text).rows] == ["", ""]
+    plain = fmt.parse_plan(text).rows[0]
+    assert fmt.row_text(rows[0]) == fmt.row_text(plain)
+    for name, body in (("with", guarded), ("without", text)):
+        root = tmp_path / name
+        base = _repo(root, [TEST_ROW])
+        _write(root, PLAN, body)
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "docs(temperspec): plan again")
+        failing = _failing(root, "plan", base)
+        assert not [f for f in failing if "guard" in f.message.lower()], [f.message for f in failing]
+
+
 def test_prw_ac7_plan_and_expand_say_a_file_under_claude_gets_no_row() -> None:
     # PRW-AC7, AC 1
     for parts in (("prompts", "plan.md"), ("prompts", "expand.md")):
         text = _said(*parts)
         assert "no row names a file whose path starts with `.claude/`" in text, parts
         assert "the plan's hand-off section names the change a person makes" in text, parts
+
+
+# -- PRW-B9: the scope rule reads the row's kind ---------------------------------------------------------------
+
+
+def _scope_findings(root: Path, rows: list[Row], statement: str, unit: str) -> list[str]:
+    base = _repo(root, rows)
+    text = _plan_text(rows).replace("| R1 | AC 1 | x |", f"| R1 | AC 1 | {statement} |")
+    _write(root, PLAN, text)
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "docs(temperspec): plan again")
+    key = {"plan": {"plan": PLAN}, "expand": {"phases": PLAN}}[unit]
+    ctx = CheckContext(unit=unit, workdir=root, request={}, artifacts={unit: key}, values={},
+                       git=git_facts(root, base), allow=SPEC.allow_commands,
+                       out_dir=root.parent / f"{root.name}.out", deadline_at=time.monotonic() + 60)
+    res, _ = run_check(SPEC.units[unit].gate, ctx)
+    criterion = {"plan": "ts-plan-scope", "expand": "ts-exp-scope"}[unit]
+    return [f.message for f in res.findings if f.criterion == criterion and f.status == "maybe"]
+
+
+def test_prw_ac9_a_test_row_stand_in_is_no_scope_cut_and_other_kinds_still_are(tmp_path: Path) -> None:
+    # PRW-AC9, AC 4
+    clean = [("1.1", "test", "tests/test_a.py", "AC 1", "The model call is replaced inside the test by a fixed "
+              "result, hard-coded in the fixture"),
+             ("1.2", "code", "src/a.py", "", "Change a"), ("1.3", "docs", "src/b.py", "", "Doc b")]
+    for unit in ("plan", "expand"):
+        assert _scope_findings(tmp_path / f"clean-{unit}", clean, "Do it", unit) == []
+        cut_rows = [clean[0], ("1.2", "code", "src/a.py", "", "A stub of a, for now"),
+                    ("1.3", "docs", "src/b.py", "", "A placeholder doc")]
+        found = _scope_findings(tmp_path / f"rows-{unit}", cut_rows, "Do it", unit)
+        assert any("`1.2`" in m for m in found) and any("`1.3`" in m for m in found), found
+        assert not any("`1.1`" in m for m in found), found
+        found = _scope_findings(tmp_path / f"req-{unit}", clean, "Only a stub for now", unit)
+        assert any("requirement R1" in m for m in found), found
+
+
+def test_prw_ac9_a_test_row_that_says_the_test_itself_is_cut_is_still_a_lead(tmp_path: Path) -> None:
+    # PRW-AC9, AC 4: only a stand-in used inside the test is let through; a test that is skipped, a placeholder or
+    # left for later is a test that does less than asked
+    cut = [("1.1", "test", "tests/test_a.py", "AC 1", "A placeholder test that asserts nothing yet"),
+           ("1.2", "test", "tests/test_b.py", "AC 1", "The test is skipped for now"),
+           ("1.3", "test", "tests/test_c.py", "AC 1", "Left for later: the model call is replaced by a stub"),
+           ("1.4", "code", "src/a.py", "", "Change a")]
+    for unit in ("plan", "expand"):
+        found = _scope_findings(tmp_path / f"cut-{unit}", cut, "Do it", unit)
+        for row in ("1.1", "1.2", "1.3"):
+            assert any(f"`{row}`" in m for m in found), (row, found)

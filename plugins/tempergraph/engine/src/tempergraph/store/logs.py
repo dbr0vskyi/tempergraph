@@ -215,6 +215,8 @@ def prunable(t: Thread, now: float, older_than_days: float = LOG_DAYS, keep_fail
         hooks = t.folder / "hooks"
         if hooks.is_dir():
             out += sorted(hooks.glob("*.log"))
+        if (t.folder / "content").is_dir():  # TPC-B6: the package content the thread held
+            out.append(t.folder / "content")
     if age >= max(EVIDENCE_DAYS, older_than_days) and (t.folder / "evidence").is_dir():
         out.append(t.folder / "evidence")
     return out

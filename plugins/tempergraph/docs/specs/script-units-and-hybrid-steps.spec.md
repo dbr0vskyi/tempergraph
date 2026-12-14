@@ -113,6 +113,13 @@ WHEN the wait of a long command ([TRN-B25](command-turns.spec.md)) of a script f
 - GIVEN a step whose `before` script's wait is spent WHEN the step runs THEN no session starts and the attempt escalates without charging the retry budget
 - GIVEN a script unit whose command is not long ([TRN-B25](command-turns.spec.md)) and another run's long command holding the machine's turn WHEN the unit runs THEN the command starts without a wait and the run does not pause
 
+### SCR-B14 A script's artifacts join the unit's
+
+WHEN a `before` or `after` script of a hybrid step ends ok THE engine SHALL add the artifacts it produces to the unit's artifacts for the attempt, a key that the step's session also published keeping the session's value.
+
+- GIVEN an `after` script that produces the file artifact `report` and a session that published no `report` WHEN the attempt ends THEN the unit's artifacts hold `report` with the script's value
+- GIVEN a `before` script and a session that both publish `report` WHEN the attempt ends THEN the unit's `report` holds the session's value
+
 ## Acceptance criteria
 
 - SCR-AC1 (SCR-B6, SCR-B5): Every refusal of SCR-B6 has a fixture workflow that fails validation with its own finding code
@@ -124,3 +131,4 @@ WHEN the wait of a long command ([TRN-B25](command-turns.spec.md)) of a script f
 - SCR-AC7 (SCR-B11): In an engine fixture run on a git repository whose branch merged the head of its base branch before a step's `before` script ran, the callable of that script and the check of the step's gate read the same `git.own_base`, the merged commit, while `git.base` is still the commit the run's worktree started from; in a run that merged nothing a callable reads a `git.own_base` equal to `git.base`, and in a run in place an empty one
 - SCR-AC8 (SCR-B12): An engine fixture run whose script unit's callable raises pauses with reason `environmental` and one blocker of criterion `script` that names the unit and the exception type and holds no text of the exception
 - SCR-AC9 (SCR-B13): An engine fixture run whose script unit's command waits for another run's long command until `command_turn_wait_s` passes starts no process for the command, charges no budget and pauses with reason `environmental` and one blocker of criterion `script` that names the command's declared prefix and the seconds of the bound and holds no argument text; the `before` script of a fixture step in the same case starts no session; and a fixture script unit whose command is not long starts it without a wait and does not pause while another run's long command holds the turn ([TRN-B25](command-turns.spec.md))
+- SCR-AC10 (SCR-B14): An engine fixture hybrid step whose `after` script produces a file artifact that its session did not publish leaves that artifact in the unit's artifacts, where the gate's check reads it, and a key that a script and the session both publish holds the session's value

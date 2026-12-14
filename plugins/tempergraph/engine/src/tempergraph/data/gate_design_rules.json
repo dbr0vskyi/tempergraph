@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "digest": "bd48a3370acc92414b42ff9264921be97b3f746e83ae9d401e41a7ee7ee310c5",
+  "retired": [],
+  "rules": [
+    {
+      "id": "check-criterion-states-its-consumer",
+      "sentence": "A check criterion states the consumer that reads its result, so a check no one reads is not kept.",
+      "test": "A criterion that is `mechanical` or declares `verified_by: check` has a `consumer` that holds text other than spaces.",
+      "audit_rule": "check-criterion-no-consumer"
+    },
+    {
+      "id": "check-criterion-reads-a-field",
+      "sentence": "A check criterion reads a structured field where one exists and does not match prose.",
+      "test": "A check criterion that declares `check_reads: prose` breaks the rule; one that declares `check_reads: field` or none does not.",
+      "audit_rule": "check-criterion-matches-prose"
+    },
+    {
+      "id": "judge-decides-few-criteria",
+      "sentence": "A judge decides at most 5 criteria of its own, blockers and warnings alike.",
+      "test": "Count the criteria of a gate with a judge that are no check criterion and do not declare `verified_by: person` or `verified_by: none`; more than 5 breaks the rule.",
+      "audit_rule": "judge-own-criteria-over-limit"
+    },
+    {
+      "id": "judge-is-shown-only-what-it-decides",
+      "sentence": "A judge is not listed a check criterion, because the check decides it and the judge can only repeat the check's finding.",
+      "test": "A gate that has a judge and lists a check criterion breaks the rule; a gate with a check and no judge does not.",
+      "audit_rule": "judge-shown-check-criterion"
+    },
+    {
+      "id": "criterion-is-about-the-work",
+      "sentence": "A criterion states something a run can meet or miss and is not about the package that holds the workflow.",
+      "test": "A criterion that declares `about_package: true` breaks the rule; one that declares none does not.",
+      "audit_rule": "criterion-about-the-package"
+    }
+  ]
+}

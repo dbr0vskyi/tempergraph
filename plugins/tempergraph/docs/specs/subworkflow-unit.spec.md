@@ -18,6 +18,7 @@ A sub-workflow unit runs another registered workflow, the child, as one unit of 
 - `self-improvement.spec.md`: self-improvement loop
 - `state-and-run-migration.spec.md`: what a thread records (MIG-B8); a workflow changed under a thread (MIG-B15)
 - `step-values-and-template-keys.spec.md`: template keys (VAL-B8)
+- `thread-package-content.spec.md`: the move to the registered content (TPC-B4)
 - `upgrade-workflow.spec.md`: built-in upgrade workflow
 - `version-metadata.spec.md`: workflow version fields (VER-B14); workflow change notes (VER-B17)
 - `workflow-package.spec.md`: loading manifests and levels (PKG-B15)
@@ -40,9 +41,10 @@ WHEN a child unit pauses (approval, escalation, ask, wait) THE engine SHALL paus
 
 ### SWF-B3 A changed child under a paused parent
 
-WHEN a parent paused inside a child resumes after the child's version changed THE engine SHALL apply the change-under-a-thread rules ([MIG-B15](state-and-run-migration.spec.md)) to the child's units, per child, with one `workflow_changed` record naming `child: <unit>`.
+WHEN a parent paused inside a child is moved to the registered content ([TPC-B4](thread-package-content.spec.md)) and a child's registered version differs from the one the thread holds THE engine SHALL apply the change-under-a-thread rules ([MIG-B15](state-and-run-migration.spec.md)) to the child's units, per child, with one `workflow_changed` record whose `child` names the unit.
 
-- GIVEN a parent paused inside `setup` on child `0.3.0+aaa` WHEN the child is upgraded to `0.3.1+bbb` and the parent resumes THEN one `workflow_changed` record names `child: setup`
+- GIVEN a parent paused inside `setup` on child `0.3.0+aaa` WHEN the child is upgraded to `0.3.1+bbb` and the parent resumes with the request to move it THEN one `workflow_changed` record names `child: setup`
+- GIVEN the same parent WHEN it resumes without the request THEN `setup` continues on `0.3.0+aaa` and no `workflow_changed` record is written
 
 ### SWF-B4 One cap
 

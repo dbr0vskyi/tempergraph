@@ -257,6 +257,33 @@ def prefix(workdir: Path) -> str:
     return git(["rev-parse", "--show-prefix"], workdir, check=False).strip().rstrip("/")
 
 
+_PLACE = re.compile(r"^(?P<path>[^\s:]+):(?P<first>\d+)(?:-(?P<last>\d+))?$")
+
+
+def tracked_place(workdir: Path, place: str) -> tuple[str, int] | None:
+    """JBP-B6: `place` read whole as `<path>:<line>` or `<path>:<first>-<last>` is the repository path, relative to the
+    top folder, and the first line when the repository tracks that file and it exists in `workdir`. An absolute path,
+    a `..`, a place with no line, an untracked or missing file, a folder that is no repository and any git failure
+    give None."""
+    m = _PLACE.match(place.strip())
+    if m is None:
+        return None
+    rel = m.group("path")
+    parts = rel.split("/")
+    if rel.startswith("/") or ".." in parts or "" in parts or int(m.group("first")) < 1:
+        return None
+    if not (workdir / rel).is_file():
+        return None
+    try:
+        listed = git(["ls-files", "--full-name", "-z", "--", rel], workdir, check=False)
+    except GitError:
+        return None
+    full = [p for p in listed.split("\0") if p]
+    if len(full) != 1:
+        return None
+    return full[0], int(m.group("first"))
+
+
 def base_checkout(workdir: Path, commit: str, dest: Path) -> Path:
     """CHK-B18: a clean checkout of `commit` of the repository that holds `workdir`, in the new folder `dest` outside
     both that repository and its main checkout. It shares the repository's objects and records nothing in it: no

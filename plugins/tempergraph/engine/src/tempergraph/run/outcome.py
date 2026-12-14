@@ -15,6 +15,7 @@ from tempergraph.contracts import (
     CallableRef,
     CheckFinding,
     CheckResult,
+    Condition,
     Criterion,
     GateSpec,
     IntermediateOutcome,
@@ -25,11 +26,33 @@ from tempergraph.contracts import (
     WorkflowSpec,
 )
 from tempergraph.model import flow
+from tempergraph.model.conditions import condition_problems
 from tempergraph.model.validate import Finding
 
 OUTCOME_FILE = "outcome.json"
 VERIFIED_BY = frozenset({"check", "judge", "person", "none"})
 SEVERITIES = frozenset({"blocker", "warning"})
+
+
+def _conditions(raw: Any) -> tuple[Condition, ...] | None:
+    """OUT-B33: the `applies` of a criterion as conditions; None when it is not a list of such objects."""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        return None
+    out: list[Condition] = []
+    for item in raw:
+        if not isinstance(item, Mapping) or not set(item) <= {"route", "value", "fact", "in"}:
+            return None
+        texts = item.get("in")
+        if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts):
+            return None
+        sources = {k: item.get(k) for k in ("route", "value", "fact")}
+        if not all(v is None or isinstance(v, str) for v in sources.values()):
+            return None
+        out.append(Condition(route=sources["route"], value=sources["value"], fact=sources["fact"],
+                             in_=tuple(texts)))
+    return tuple(out)
 
 
 def _criterion(raw: Any, where: str, out: list[Finding]) -> Criterion | None:
@@ -45,16 +68,30 @@ def _criterion(raw: Any, where: str, out: list[Finding]) -> Criterion | None:
     if sev not in SEVERITIES:
         out.append(Finding(code="outcome-criterion-invalid", unit=where, message=f"{raw['id']}: severity {sev!r}"))
         return None
+    reads = raw.get("check_reads")
+    if reads not in (None, "field", "prose"):
+        out.append(Finding(code="outcome-criterion-invalid", unit=where,
+                           message=f"{raw['id']}: `check_reads` must be field or prose"))
+        return None
+    consumer = raw.get("consumer")
     verifier: Mapping[str, Any] = raw["verifier"] if isinstance(raw.get("verifier"), Mapping) else {}
     if by == "none" and not str(verifier.get("reason") or "").strip():
         out.append(Finding(code="outcome-none-unexplained", unit=where,
                            message=f"{raw['id']}: `verified_by: none` needs a reason"))
+    applies = _conditions(raw.get("applies"))
+    if applies is None:
+        out.append(Finding(code="outcome-criterion-invalid", unit=where,
+                           message=f"{raw['id']}: `applies` must be a list of objects that each hold one of "
+                                   "`route`, `value` and `fact` and a list `in`"))
+        return None
     policy = raw.get("no_change_policy", "escalate")
-    return Criterion(id=str(raw["id"]), text=str(raw["text"]), check_method=str(raw.get("check_method") or ""),
-                     severity=sev, no_change_policy=policy if policy in ("escalate", "retry") else "escalate",
+    return Criterion(applies=applies, id=str(raw["id"]), text=str(raw["text"]),
+                     check_method=str(raw.get("check_method") or ""), severity=sev, no_change_policy=policy if policy in ("escalate", "retry") else "escalate",
                      unverified_system=raw.get("unverified_system"), mechanical=by == "check", verified_by=by,
                      verifier=dict(verifier), source=raw.get("source"),
-                     serves=tuple(str(s) for s in raw.get("serves") or ()))
+                     serves=tuple(str(s) for s in raw.get("serves") or ()),
+                     consumer=str(consumer) if consumer else None, check_reads=reads,
+                     about_package=raw.get("about_package") is True)
 
 
 def parse_outcome(data: Any) -> OutcomeSpec | list[Finding]:
@@ -128,6 +165,10 @@ def check_against(outcome: OutcomeSpec, spec: WorkflowSpec) -> list[Finding]:
     for name, u in spec.units.items():
         if u.kind in ("step", "map") and name not in outcome.intermediate:
             out.append(Finding(code="outcome-unit-missing", unit=name, message=f"{name} has no intermediate outcome"))
+    for where, crits in [("final", outcome.final), *((n, io.criteria) for n, io in outcome.intermediate.items())]:
+        for c in crits:
+            for problem in condition_problems(c, spec):
+                out.append(Finding(code="outcome-criterion-invalid", unit=where, message=problem))
     for name, io in outcome.intermediate.items():
         found = spec.units.get(name)
         if found is not None and found.gate.check is None and any(c.verified_by == "check" for c in io.criteria):

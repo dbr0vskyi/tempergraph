@@ -14,7 +14,7 @@ import re
 import signal
 import subprocess
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -154,6 +154,16 @@ class CommandRun:
     waited_s: float = 0.0  # KIL-B18: the seconds this command waited for the machine's turn
     overlapped: bool = False  # KIL-B19: another run held the turn when the command started or when it ended
     reported_failure: bool = False  # KIL-B20: a line of its output matches the `summary_pattern` of its prefix
+    gate_limit_s: float | None = None  # CLRD-B6: the gate's limit the command's seconds were read against, None: no gate
+    limit_read_from_s: float | None = None  # CLRD-B6: the recorded duration the seconds beyond the gate's limit came from
+    left_out: list[str] = field(default_factory=list)  # CRR-B4: the paths the call left out of the reuse key, sorted, once
+    overlay: list[str] = field(default_factory=list)  # CRO-B1: the workspace paths laid over the base checkout, sorted, once
+    reason: str = ""  # CRR-B10: why a run did not run to its end (a word of the closed set), empty for a run that did
+
+    @property
+    def ran_and_failed(self) -> bool:
+        """CRR-B11: True only for a run that finished with an exit code other than 0."""
+        return self.finished and self.exit_code is not None and self.exit_code != 0
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
@@ -164,6 +174,10 @@ class CommandRun:
                 "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s,
                 "waited_s": round(self.waited_s, 3), "overlapped": self.overlapped,
                 "reported_failure": self.reported_failure,
+                "gate_limit_s": self.gate_limit_s, "limit_read_from_s": self.limit_read_from_s,
+                **({"left_out": list(self.left_out)} if self.left_out else {}),
+                **({"overlay": list(self.overlay)} if self.overlay else {}),
+                **({"reason": self.reason} if self.reason else {}),
                 **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
 
 
@@ -179,6 +193,25 @@ def python_path_outside(python_path: object, workdir: Path, exists: bool = True)
             return True
         target = (workdir / p).resolve()
         if (exists and not target.is_dir()) or not target.is_relative_to(root):
+            return True
+    return False
+
+
+def environment_reaches(value: str | None, workdir: Path, main: Path | None = None) -> bool:
+    """CRO-B8: True when an entry of a `PYTHONPATH` value names the workspace, the main checkout or a place inside
+    either, links followed. An empty, relative or `~` entry is skipped; a folder that does not exist is resolved as far
+    as it goes. With no main checkout only the workspace is compared."""
+    if not value:
+        return False
+    roots = [workdir.resolve()] + ([main.resolve()] if main is not None else [])
+    for entry in value.split(os.pathsep):
+        if not entry or entry.startswith("~") or not os.path.isabs(entry):
+            continue
+        try:
+            target = Path(entry).resolve(strict=False)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if any(target == r or target.is_relative_to(r) for r in roots):
             return True
     return False
 
@@ -237,7 +270,7 @@ def _placeholders(text: str, workdir: Path, main: Path | None) -> str:
 def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: float, *,
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
                 env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
-                summary_pattern: str | None = None) -> CommandRun:
+                summary_pattern: str | None = None, on_start: Callable[[int], None] | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
@@ -253,8 +286,12 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
                 env=env, start_new_session=(os.name == "posix"))
         except OSError as exc:
             run.extra["error"] = type(exc).__name__
+            run.not_started, run.reason = True, "runner missing"  # CRR-B9: no process was created
             run.duration_s = time.monotonic() - t0
             return run
+        if on_start is not None:  # TRH-B2: the command's process is named as soon as it exists
+            with contextlib.suppress(Exception):  # observability never changes the command
+                on_start(proc.pid)
         try:
             proc.wait(timeout=max(0.1, timeout_s))
         except subprocess.TimeoutExpired:

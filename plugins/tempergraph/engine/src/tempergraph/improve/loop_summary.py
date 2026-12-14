@@ -7,7 +7,8 @@ a review ended failed when the latest `review_done` or `review_failed` record of
 a `review_failed` record naming no session counts as one review of class `error`. `capped` is the creates the exit kept
 for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap or the word `none` for no cap (SIL-B53). `held_back` is the findings
 recorded instead of filed counted by reason, `{}` when none, in a filing, a dry run and under autonomy `record`
-(SIL-B54). `attention` and the detail
+(SIL-B54). `undeclared_field` is the reports withheld because they would hold a field the list of report fields
+does not declare, held only when above 0 (LRF-B20). `attention` and the detail
 document read it (CLI-B20, RDD-B7).
 """
 
@@ -63,7 +64,8 @@ def _held_back(results: Sequence[Mapping[str, Any]]) -> dict[str, int]:
 def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
           filing: str | None = None, filing_source: str | None = None,
           issue_cap: int | str | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
-          withheld: int = 0, notice: str | None = None) -> dict[str, Any]:
+          withheld: int = 0, notice: str | None = None,
+          lens_rows: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
 
     `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's cap or the word `none` for no cap (SIL-B53).
@@ -81,8 +83,15 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
     unread = sum(1 for r in results if r.get("op") == "list_unreadable")
     if unread:  # SIL-B53: the creates kept because an issue list could not be read (LFS-B18), held only when any
         out["list_unreadable"] = unread
+    undeclared = sum(1 for r in results if r.get("op") == "undeclared_field")
+    # a report withheld for a refused value (LRG-B2) counts in `withheld` only: the child counts it from the ledger
+    # rows, and the summary holds no member of its own for it
+    if undeclared:  # LRF-B20: the reports withheld for a field the list does not declare, held only when any
+        out["undeclared_field"] = undeclared
     if notice:
         out["notice"] = notice
+    if lens_rows:  # LCR-B8: the cross-run rules' findings of this child, held only when any
+        out["rules"] = [dict(r) for r in lens_rows]
     if issue_cap is not None:
         out["issue_cap"] = issue_cap
     if filing is not None:

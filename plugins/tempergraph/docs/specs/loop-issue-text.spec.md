@@ -12,6 +12,7 @@ A person who reads an issue or a comment the loop wrote did not ask for it, and 
 - `self-improvement.spec.md`: the hidden line of a finding (SIL-B18) and its fingerprint (SIL-B2), the comment that measures a shipped fix (SIL-B5)
 - `improvement-proposals.spec.md`: the comment a trial leaves on the issues of a proposal (PRP-B25)
 - `loop-issue-cap.spec.md`: the verb that sends the filing outbox by hand (ICAP-B13)
+- `loop-report-fields.spec.md`: the type a cause's code declares for its detail (LRF-B9)
 
 ## Does not own
 
@@ -44,11 +45,11 @@ WHEN the loop writes the title of an issue or the text of an issue or a comment 
 
 ### LIT-B3 A cause's detail that is not an id is not shown
 
-WHEN the detail of a cause, what follows its first `:`, holds `@` or is not an id as [ISS-B10](loop-issues.spec.md) describes one THE loop SHALL show in its place a fixed word, the same whatever the detail, wherever the title or the text of an issue or a comment shows the cause.
+WHEN the detail of a cause, what follows its first `:`, holds `@`, is not an id as [ISS-B10](loop-issues.spec.md) describes one or is not admitted by the type its code declares ([LRF-B9](loop-report-fields.spec.md)) THE loop SHALL show in its place a fixed word, the same whatever the detail, wherever the title or the text of an issue or a comment shows the cause.
 
 - GIVEN a cause `unknown_tool_name` whose detail, a tool name, holds `@` WHEN its finding files THEN the title and `## Summary` show the cause's code and a fixed word where the detail stood, and no comment of that cause shows the tool name
 - GIVEN two causes of one code whose tool names hold `@` and differ WHEN both file THEN two issues open with the same title, and the hidden lines of each hold the fingerprint ([SIL-B2](self-improvement.spec.md)) and the cause key ([ISS-B7](loop-issues.spec.md)) of its own cause as it is
-- GIVEN a cause whose detail is an id WHEN its finding files THEN the title and `## Summary` show the detail
+- GIVEN a cause whose detail is an id that the type of its code admits WHEN its finding files THEN the title and `## Summary` show the detail
 
 ### LIT-B4 The agent marker stays first
 
@@ -68,6 +69,6 @@ WHEN a person or an agent sends by hand a write the loop queued ([ICAP-B13](loop
 
 - LIT-AC1 (LIT-B1): Against a fake code host, the body of a new issue, and the text of a comment on an open loop issue, of a comment on a pre-bound issue and of a comment on a target, each begin with `Written by tempergraph's improvement loop (unconfirmed).` and keep each of their hidden lines on a line of its own after it; the line for a write sent after a confirmation is `Written by tempergraph's improvement loop (confirmed).`; a text with each of the four lines, the two of the first wording and the two of the older one, is read as the loop's own; and a canary placed in the run's free text is in no first line
 - LIT-AC2 (LIT-B2): Against a fake code host, a fixture run whose model id, unit name and unknown tool name each hold `@` files an issue and each kind of comment, no title, body or comment holds `@`, and a model id and a unit name that hold none are shown
-- LIT-AC3 (LIT-B3): Against a fake code host, a cause whose detail holds `@` and one whose detail holds a space show a fixed word for the detail in the title, in `## Summary` and in each kind of comment, two such causes that differ only in their details open two issues with the same title and with the hidden lines of their own causes, and a cause whose detail is an id shows it
+- LIT-AC3 (LIT-B3): Against a fake code host, a cause whose detail holds `@` and one whose detail holds a space show a fixed word for the detail in the title, in `## Summary` and in each kind of comment, two such causes that differ only in their details open two issues with the same title and with the hidden lines of their own causes, and a cause whose detail is an id that the type of its code admits shows it
 - LIT-AC4 (LIT-B4): Against a fake code host, a trial's result comment, sent with no confirmation and sent by hand, has the agent marker as its first line and the line for its kind of send as its second line, holds no `@`, and is read as the loop's own comment
 - LIT-AC5 (LIT-B5): Against a fake code host, a send by hand of queued writes leaves each entry kept for the cap and each entry put back after a refusal with the text it had, and the loop's own later send of them says it was sent with no confirmation

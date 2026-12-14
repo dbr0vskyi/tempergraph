@@ -201,6 +201,29 @@ def test_the_code_brief_never_marks_a_file_beyond_the_budget_unread() -> None:  
     assert "is never marked unread" in brief
 
 
+UNMET_ONLY_WITH_A_PLACE = ("grade a criterion unmet only when its finding's place names where in the work under review "
+                           "the defect is, as a path with its lines or as a part of a document")
+PARTIAL_WHEN_UNOPENED = ("grade a criterion partial or unverifiable, and never unmet, when it is not met only because "
+                         "you did not open a place you could open or could not tell what a place holds")
+MARK_EACH_OF_MANY = ("when one place you did not open decides the grades of two or more criteria, set unread true on "
+                     "each of those grades and give that place's path and lines as its fix")
+
+
+@pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
+def test_every_judge_text_grades_unmet_only_with_a_place(name: str) -> None:  # JRD-AC11, AC 2
+    assert UNMET_ONLY_WITH_A_PLACE in _texts()[name]
+
+
+@pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
+def test_every_judge_text_grades_what_it_did_not_open_partial_never_unmet(name: str) -> None:  # JRD-AC12, AC 2
+    assert PARTIAL_WHEN_UNOPENED in _texts()[name]
+
+
+@pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
+def test_every_judge_text_marks_each_grade_resting_on_one_unopened_place(name: str) -> None:  # JRD-AC13, AC 2
+    assert MARK_EACH_OF_MANY in _texts()[name]
+
+
 def test_the_outcome_record_takes_revision_30_for_issue_204() -> None:  # AC 9
     outcome = json.loads((ROOT / "outcome.json").read_text())
     entry = next(e for e in outcome["revisions"] if e["revision"] == 30)
@@ -224,9 +247,38 @@ def test_every_judge_text_grades_search_lines_alone_partial(name: str) -> None: 
 # -- the follow-through of the change ----------------------------------------------------------------------
 
 
+CANNOT_BE_MET = ("state `cannot_be_met`, with the fact, only when a fact no output of any step can change keeps a "
+                 "criterion from being met as written, never for a defect a step could fix or for a place you did not open")
+STATEMENT_CHANGES_NO_GRADE = ("a statement changes no grade: a defect you found stays unmet with its place, "
+                              "whether or not you state `cannot_be_met`")
+THREE_TEXTS = ["independent_review", "code", "outcome stance"]
+
+
+@pytest.mark.parametrize("name", THREE_TEXTS)
+def test_the_review_code_and_outcome_texts_tell_when_a_criterion_cannot_be_met(name: str) -> None:  # JRD-AC15, AC 1
+    assert CANNOT_BE_MET in _texts()[name]
+
+
+@pytest.mark.parametrize("name", THREE_TEXTS)
+def test_the_review_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statement(name: str) -> None:
+    # JRD-AC16, AC 1
+    assert STATEMENT_CHANGES_NO_GRADE in _texts()[name]
+
+
+def test_the_review_brief_states_what_the_reader_marked_and_lists_each_blocking_finding() -> None:
+    # JRD-AC17, AC 2
+    text = _texts()["independent_review"]
+    assert "for each finding the reader marked `cannot be met`, state `cannot_be_met` for `ts-rev-blockers`" in text
+    assert "with the fact the reader wrote" in text and "do not judge whether the fact holds" in text
+    assert "list no finding marked `cannot be met` among the blocking findings" in text
+    assert ("grade `ts-rev-blockers` unmet and list each blocking finding by its number, file, line and text "
+            "whenever the reader marked one blocking, whether or not a finding is marked `cannot be met`") in text
+
+
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
-    assert len(seeds) == 21  # the ten realpath cases of the five shapes, the flagged case and the earlier ten
+    # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases
+    assert len(seeds) == 29
     for seed in seeds:
         evidence = json.loads((seed / "fixture" / "check.json").read_text())["evidence"]
         for prefix in ("Changed source lines:", "Reading budget:", SOURCE_LINE):

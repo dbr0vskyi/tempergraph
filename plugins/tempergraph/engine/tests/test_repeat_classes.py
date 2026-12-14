@@ -15,7 +15,7 @@ from tempergraph.executors.standins import standin
 from tempergraph.improve import causes
 
 from .fixtures.workflows import crit, two_step
-from .test_friction_causes import BACK, chain, of
+from .test_friction_causes import BACK, BACK_A, BACK_B, chain, of
 from .test_run import DRAFT, REVIEW, go, judge
 
 WORDS = {"defect_elsewhere", "paused", "judge_unread", "unchanged", "repeated", "repaired", "unrecorded"}
@@ -115,8 +115,10 @@ def test_rpc_ac3_a_gate_that_sends_the_run_back_twice_counts_two() -> None:  # R
 
 
 def test_rpc_ac3_a_spent_loop_budget_is_defect_elsewhere_once(repo: Path) -> None:  # RPC-AC3, AC 3
-    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
-    assert go(repo, ex, chain(loop_budget=1)).exit_code is ExitCode.PAUSED
+    # the second block is on the second criterion: a second block on one criterion pauses with `block_repeat` (RBP-B1)
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
+                 judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])
+    assert go(repo, ex, chain(loop_budget=1, second=True)).exit_code is ExitCode.PAUSED
     (f,) = of(repo, "loop_budget_spent")
     assert f["repeat_class"] == "avoidable" and f["signals"] == {"defect_elsewhere": 1} and f["class"] == "fault"
 

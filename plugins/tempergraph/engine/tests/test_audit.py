@@ -726,3 +726,97 @@ def test_outcome_trust_and_coverage(tmp_path: Path) -> None:
     rep = audit(lp.spec, {"definition"}, ctx(tmp_path), manifest=lp.manifests.engine)
     f = next(f for f in rep.findings if f.rule == "outcome-uncovered")
     assert f.item == "rn-complete" and f.evidence["missing_units"] == ["draft"]
+
+
+# -- the five gate design findings (GDR-B8 to GDR-B15) -----------------------------------------------------------
+
+GDR_RULES = ("check-criterion-no-consumer", "check-criterion-matches-prose", "judge-own-criteria-over-limit",
+             "judge-shown-check-criterion", "criterion-about-the-package")
+
+
+def gdr_found(rep: AuditReport, rule: str | None = None) -> list[AuditFinding]:
+    return [f for f in rep.findings if f.rule in GDR_RULES and (rule is None or f.rule == rule)]
+
+
+def gate_of(*criteria: Criterion, judged: bool = True) -> Gate:
+    return Gate(check=draft_check, judge=judge(references=["notes"]) if judged else None, criteria=list(criteria))
+
+
+def test_gdr_ac5_the_judge_count_and_the_check_criteria_are_told_apart(tmp_path: Path) -> None:
+    """GDR-AC5: a judge's own criteria and a check criterion are told apart."""
+    own = [crit(f"j{i}", f"Part {i} reads well", severity="warning") for i in range(6)]
+    gate = gate_of(*own, crit("m1", "The file exists", mechanical=True), crit("v-check", verified_by="check"),
+                   crit("v-person", verified_by="person"), crit("v-none", verified_by="none"))
+    rep = run(wf({"draft": clean_step(gate=gate)}, allow_commands=["git status"]), tmp_path)
+    assert {f.item for f in gdr_found(rep, "check-criterion-no-consumer")} == {"m1", "v-check"}
+    (over,) = gdr_found(rep, "judge-own-criteria-over-limit")
+    assert over.unit == "draft" and over.evidence["count"] == 6
+
+
+def test_gdr_ac5_five_judged_criteria_are_within_the_limit(tmp_path: Path) -> None:
+    gate = gate_of(*[crit(f"j{i}", f"Part {i} reads well", severity="warning") for i in range(5)])
+    rep = run(wf({"draft": clean_step(gate=gate)}, allow_commands=["git status"]), tmp_path)
+    assert gdr_found(rep) == []
+
+
+def test_gdr_ac6_the_outcome_gate_is_read_as_the_unit_outcome(tmp_path: Path) -> None:
+    """GDR-AC6: the final criteria of outcome.json are read as the unit `outcome`."""
+    from tempergraph.contracts import OutcomeSpec
+
+    gate = gate_of(crit("u-check", verified_by="check"), judged=False)
+    spec = wf({"draft": clean_step(gate=gate)}, allow_commands=["git status"])
+    final = (Criterion(id="o-check", text="The release file exists", verified_by="check"),
+             Criterion(id="o-pkg", text="The package stays small", verified_by="person", about_package=True))
+    spec = dataclasses.replace(spec, outcome=OutcomeSpec(schema_version=1, revision=1, statement="Notes", deliverables=(),
+                                                         final=final, intermediate={}))
+    rep = run(spec, tmp_path)
+    got = {(f.rule, f.unit, f.item) for f in gdr_found(rep)}
+    assert got == {("check-criterion-no-consumer", "draft", "u-check"), ("check-criterion-no-consumer", "outcome", "o-check"),
+                   ("criterion-about-the-package", "outcome", "o-pkg")}
+
+
+def broken_gate() -> Gate:
+    return gate_of(*[crit(f"j{i}", f"Part {i} reads well", severity="warning") for i in range(5)],
+                   crit("c-pkg", "The package stays small", severity="warning", about_package=True),
+                   crit("c-prose", verified_by="check", check_reads="prose"))
+
+
+def test_gdr_ac7_one_workflow_breaks_each_of_the_five_and_one_breaks_none(tmp_path: Path) -> None:
+    """GDR-AC7: exactly one finding of each rule on the unit and criterion that break it; a clean workflow none."""
+    rep = run(wf({"draft": clean_step(gate=broken_gate())}, allow_commands=["git status"]), tmp_path)
+    got = {f.rule: (f.unit, f.item) for f in gdr_found(rep)}
+    assert len(gdr_found(rep)) == 5
+    assert got == {"check-criterion-no-consumer": ("draft", "c-prose"), "check-criterion-matches-prose": ("draft", "c-prose"),
+                   "judge-own-criteria-over-limit": ("draft", None), "judge-shown-check-criterion": ("draft", "c-prose"),
+                   "criterion-about-the-package": ("draft", "c-pkg")}
+    ok = gate_of(crit("k1", mechanical=True, consumer="the release step", check_reads="field"), judged=False)
+    clean = wf({"draft": clean_step(gate=ok), "review": clean_step(gate=gate_of(crit("r1")))}, allow_commands=["git status"])
+    assert gdr_found(run(clean, tmp_path)) == []
+
+
+@pytest.mark.parametrize(("reads", "fires"), [("prose", True), ("field", False), (None, False)])
+def test_gdr_ac7_only_check_reads_prose_fires(tmp_path: Path, reads: Any, fires: bool) -> None:
+    gate = gate_of(crit("k1", verified_by="check", consumer="the release step", check_reads=reads), judged=False)
+    rep = run(wf({"draft": clean_step(gate=gate)}, allow_commands=["git status"]), tmp_path)
+    assert bool(gdr_found(rep, "check-criterion-matches-prose")) is fires
+
+
+def test_gdr_ac7_a_check_with_no_judge_does_not_fire_judge_shown(tmp_path: Path) -> None:
+    gate = gate_of(crit("k1", verified_by="check", consumer="a step"), judged=False)
+    rep = run(wf({"draft": clean_step(gate=gate)}, allow_commands=["git status"]), tmp_path)
+    assert gdr_found(rep, "judge-shown-check-criterion") == []
+
+
+def test_gdr_ac7_two_gates_listing_one_id_give_two_findings(tmp_path: Path) -> None:
+    gate = gate_of(crit("shared", verified_by="check"), judged=False)
+    spec = wf({"a": clean_step(gate=gate), "b": clean_step(gate=gate)}, allow_commands=["git status"])
+    rep = run(spec, tmp_path)
+    assert sorted(f.unit or "" for f in gdr_found(rep, "check-criterion-no-consumer")) == ["a", "b"]
+
+
+def test_gdr_ac7_a_criterion_with_no_id_is_named_by_its_first_forty_characters(tmp_path: Path) -> None:
+    text = "The release notes file is present and well formed in the workspace"
+    gate = gate_of(Criterion(text=text, verified_by="check"), judged=False)
+    rep = run(wf({"draft": clean_step(gate=gate)}, allow_commands=["git status"]), tmp_path)
+    (f,) = gdr_found(rep, "check-criterion-no-consumer")
+    assert f.item == text[:40]

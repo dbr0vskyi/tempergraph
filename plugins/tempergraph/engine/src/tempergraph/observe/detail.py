@@ -17,7 +17,7 @@ from typing import Any
 from tempergraph.constants import SCHEMA
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.durability import engine_file
-from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_readonly, snapshot
+from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_readonly, pause_history, snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import loop_summary
@@ -125,11 +125,24 @@ class _Fold:
         self.budgets: dict[str, dict[str, Any]] = {}
         self.touches: list[dict[str, Any]] = []
         self.pause: dict[str, Any] | None = None
+        self.open_pauses: dict[str, list[dict[str, Any]]] = {}  # pause key -> its `pause` records not yet answered
+        self.answered: dict[str, list[dict[str, Any]]] = {}  # unit -> its answered pauses, in the order asked
         self.supervision: dict[str, Any] | None = None
         self.segment_start: dict[str, Any] | None = None
         self.segment_exit: dict[str, Any] | None = None
         self.last_unit: str | None = None
         self.plan_digest: str | None = None
+        self.repairs: dict[str, dict[str, int]] = {}  # NRM-B13: kind name -> repaired lines and refusals
+
+    def _on_repair(self, r: Mapping[str, Any], unit: str | None) -> None:
+        name = r.get("session_kind")  # the log keeps a record field named `kind` as `session_kind`
+        if not isinstance(name, str):
+            return
+        fig = self.repairs.setdefault(name, {"repaired": 0, "refused": 0})
+        if r.get("outcome") == "repaired":
+            fig["repaired"] += int(r.get("count") or 0)
+        elif r.get("outcome") == "refused":
+            fig["refused"] += 1
 
     def _unit(self, name: str) -> dict[str, Any]:
         return self.units.setdefault(name, {"visits": []})
@@ -146,7 +159,7 @@ class _Fold:
 
     def _entry(self, unit: str, number: Any, item: Any, ts: Any) -> dict[str, Any]:
         att: dict[str, Any] = {"attempt": number, "item": item, "started_at": ts, "ended_at": None, "step": None,
-                               "check": None, "judge": None, "gate": None, "repeat_cause": None}
+                               "check": None, "self_checks": [], "judge": None, "gate": None, "repeat_cause": None}
         if self._contest(unit):  # RDD-B19, RDD-B20: a slot's verdict, keys, `skipped` and `winner` come with the pick
             att.update(verdict=None, keys=None, skipped=False, winner=None)
         return att
@@ -308,6 +321,17 @@ class _Fold:
             att["check"] = {"result": r.get("result"), "environmental": r.get("environmental"),
                             "duration_s": r.get("duration_s"), "output_path": r.get("output_path"),
                             "evidence": _text(r.get("evidence"), EVIDENCE_CLIP)}
+            for key in ("commands", "command_count", "command_digest"):
+                if key in r:
+                    att["check"][key] = r[key]
+
+    def _on_self_check(self, r: Mapping[str, Any], unit: str | None) -> None:
+        """RDD-B30: one entry for each preview call, in the order the records came."""
+        att = self._open(unit, r.get("item"), r.get("attempt")) if unit else None
+        if att is not None:
+            failed = r.get("failed")
+            att["self_checks"].append({"result": r.get("result"), "failed": list(failed) if isinstance(failed, list) else None,
+                                       "findings": r.get("findings"), "duration_s": r.get("duration_s")})
 
     def _on_judgement(self, r: Mapping[str, Any], unit: str | None) -> None:
         att = self._open(unit, r.get("item"), r.get("attempt")) if unit else None
@@ -322,6 +346,10 @@ class _Fold:
                             blockers=[{"id": b, "evidence": None, "fix": None} for b in r.get("blockers") or []],
                             confidence=r.get("confidence"), confidence_source=r.get("confidence_source"),
                             guard=r.get("guard"))
+        left = r.get("not_selected")  # RDD-B31: each criterion the gate left out, with the condition that left it out
+        att["judge"].pop("not_selected", None)
+        if isinstance(left, Mapping) and left:
+            att["judge"]["not_selected"] = {str(k): v for k, v in left.items()}
 
     def _on_gate(self, r: Mapping[str, Any], unit: str | None) -> None:
         att = self._open(unit, r.get("item")) if unit else None
@@ -342,10 +370,46 @@ class _Fold:
             else:
                 att["repeat_cause"] = "retry"
 
+    @staticmethod
+    def _pause_key(r: Mapping[str, Any], unit: str | None) -> str | None:
+        if not unit:
+            return None
+        child = r.get("child")
+        return f"{child}/{unit}" if isinstance(child, str) and child else unit
+
     def _on_pause(self, r: Mapping[str, Any], unit: str | None) -> None:
         self.pause = dict(r)
+        key = self._pause_key(r, unit)
+        if key is not None:
+            self.open_pauses.setdefault(key, []).append(dict(r))
+
+    def _answer_pause(self, r: Mapping[str, Any], unit: str | None) -> None:
+        """RDD-B27, RDD-B28: the `human` record answers the open `pause` record of its unit and item (the oldest when it names
+        no item); one with no open pause of its unit is ignored. The four texts stay null until the checkpoint history is read."""
+        key = self._pause_key(r, unit)
+        if key is None:
+            return
+        if not self.open_pauses.get(key):
+            key = next((k for k, v in self.open_pauses.items() if v and k.endswith(f"/{unit}")), key)
+        queue = self.open_pauses.get(key)
+        if not queue:
+            return
+        item = r.get("item")  # the `human` record names the item it answered; an older record names none (oldest pause)
+        at = next((i for i, held in enumerate(queue) if held.get("item") == item), None) if item is not None else 0
+        if at is None:
+            return
+        p = queue.pop(at)
+        name = key.split("/", 1)[0] if "/" in key else key
+        reason = r.get("operator_reason")
+        self.answered.setdefault(name, []).append({
+            "kind": p.get("pause_kind"), "reason": _text(p.get("reason")), "item": p.get("item"),
+            "decisions": [str(d) for d in p.get("decisions") or []], "blockers": None, "tool_access": None,
+            "guard": None, "questions": None,
+            "answer": {"decision": r.get("decision"), "operator_reason": _text(reason)},
+            "_key": key})
 
     def _on_human(self, r: Mapping[str, Any], unit: str | None) -> None:
+        self._answer_pause(r, unit)
         raw = r.get("caller")
         caller: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
         waited = _secs((self.pause or {}).get("ts"), r.get("ts")) if self.pause else None
@@ -469,6 +533,20 @@ def _snapshot(root: Path, spec: WorkflowSpec, tid: str) -> Snapshot:
         return snapshot(observer_graph(spec, saver), tid)
 
 
+def map_list(spec: WorkflowSpec, unit: str | None, recs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """RDD-B26, STD-B29: the unit that publishes the stopped map's list, the value the map reads and the problem from
+    the newest `map_items` record of the map (`map_list_missing` is `missing`, any other word `unusable`; None when the
+    log holds no such record). None when `unit` is no map."""
+    u = spec.units.get(unit) if unit else None
+    m = getattr(u, "map", None)
+    if m is None:
+        return None
+    error = next((r.get("error") for r in reversed(recs)
+                  if r.get("kind") == "map_items" and r.get("unit") == unit and not r.get("child")), None)
+    problem = None if not error else ("missing" if error == "map_list_missing" else "unusable")
+    return {"publisher": m.items_from[0], "value": m.items_from[1], "problem": problem}
+
+
 def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None, with_live: bool = True,
            now: datetime | None = None) -> dict[str, Any] | None:
     """`status --detail <selector> --json` (RDD-B7 to RDD-B15). None when `unit` names no unit of the workflow."""
@@ -493,6 +571,7 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
     for r in recs:
         fold.feed(r)
 
+    _fill_answered(fold, root, spec, tid, task, unit)
     current = fold.last_unit
     alive = bool(row.get("alive"))
     open_keys = {k for k, s in fold.sessions.items() if s.get("ended_at") is None}
@@ -533,7 +612,8 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
                 attempts.append(out)
             visits.append({**v, "attempts": attempts})
         entry = {"name": name, "state": _state(name, u, row, current, contest), "visits": visits, "cost": cost,
-                 "duration_s": round(sum(durations), 3) if durations else None, "share": None}
+                 "duration_s": round(sum(durations), 3) if durations else None, "share": None,
+                 "answered_pauses": [{k: x for k, x in p.items() if k != "_key"} for p in fold.answered.get(name, [])]}
         per_unit.append((entry, cost))
         units_out.append(entry)
     for entry, cost in per_unit:
@@ -562,11 +642,57 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         "events_tail": tail(recs),
         "truncated": truncated,
     }
+    if fold.repairs:  # NRM-B13: absent for a thread with no `repair` record
+        doc["repairs"] = fold.repairs
+    if (fold.segment_exit or {}).get("reason") == "map":  # RDD-B26
+        stopped = ((values.get("run") or {}).get("stopped") or {}).get("unit") or fold.last_unit
+        listed = map_list(spec, str(stopped) if stopped else None, recs)
+        if listed is not None:
+            doc["run"]["map_list"] = listed
     if unit is not None:
         doc["units"] = [u for u in units_out if u["name"] == unit]
         doc["plan"] = [p for p in doc["plan"] if p["name"] == unit]
         return doc
     return cut(doc)
+
+
+def _clipped(v: Any) -> Any:
+    """RDD-B27: a text of an answered pause, scrubbed and clipped to 200 characters wherever it stands in the value."""
+    if isinstance(v, str):
+        return clip(scrub(v), TEXT_CLIP)
+    if isinstance(v, Mapping):
+        return {str(k): _clipped(x) for k, x in v.items()}
+    if isinstance(v, list | tuple):
+        return [_clipped(x) for x in v]
+    return v
+
+
+def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: str, only: str | None) -> None:
+    """RDD-B27, RDD-B29: the blockers, refused tool access, guard and questions of each answered pause, from the checkpoint
+    history (read once, and only when the run log shows an answered pause of a unit that is returned). Each pause takes the
+    payload that came in the same order for its unit. Null when the history cannot be read or holds none for it."""
+    wanted = {name: held for name, held in fold.answered.items() if held and (only is None or name == only)}
+    if not wanted:
+        return
+    history = pause_history(engine_file.checkpoint_of(root, spec.name, task), spec, tid)
+    if history is None:
+        return
+    seen: dict[tuple[str, Any], int] = {}
+    for held in wanted.values():
+        for p in held:
+            key = p["_key"]
+            mine = [e["payload"] for e in history if isinstance(e["payload"], Mapping) and (
+                e["payload"].get("unit") == key or e["unit"] == key or ("/" in key and e["unit"] == key.rpartition("/")[2]))
+                and (p["item"] is None or e["payload"].get("item") in (None, p["item"]))]  # the pause of this item
+            n = seen.get((key, p["item"]), 0)
+            seen[(key, p["item"])] = n + 1
+            if n >= len(mine):
+                continue
+            payload = mine[n]
+            p["blockers"] = [_clipped(b) for b in payload.get("blockers") or [] if isinstance(b, Mapping)]
+            p["tool_access"] = [_clipped(t) for t in payload.get("tool_access") or [] if isinstance(t, Mapping)]
+            p["guard"] = _clipped(payload["guard"]) if payload.get("guard") else None
+            p["questions"] = [_clipped(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
 
 
 def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None) -> None:
@@ -634,7 +760,9 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
         payload_source = False
         p = {"kind": rec.get("pause_kind"), "unit": rec.get("unit"), "item": rec.get("item"),
              "reason": rec.get("reason"), "decisions": rec.get("decisions"), "resume": rec.get("resume"),
-             **{k: rec[k] for k in ("tool_access", "guard", "escalation", "command_killed") if rec.get(k)},
+             "question": rec.get("question"),
+             **{k: rec[k] for k in ("tool_access", "guard", "escalation", "command_killed", "block_repeat",
+                                    "cannot_be_met") if rec.get(k)},
              **({"usage_limit_resets_at": rec["usage_limit_resets_at"]} if "usage_limit_resets_at" in rec else {})}
         unit = p["unit"] or gate.get("unit")
     if p is None:
@@ -648,7 +776,8 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
     block: dict[str, Any] = {
         "unit": unit, "kind": p.get("kind") or (rec or {}).get("pause_kind"), "item": p.get("item"),
         "reason": _text(p.get("reason")),
-        "question": _text(p.get("question") or p.get("reason")) if payload_source else None,
+        "question": (_text(p.get("question") or p.get("reason")) if payload_source
+                     else _text(p.get("question")) if p.get("reason") == "cannot_be_met" else None),
         "artifacts": [{"key": k, "path": _artifact_path(spec, values, unit, k)} for k in p.get("artifacts") or []],
         "blockers": blockers, "blockers_left_out": int(p.get("blockers_left_out") or 0),
         "decisions": list(p.get("decisions") or []), "resume": [resume] if resume else [],
@@ -678,6 +807,22 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
                 "overlapped" if c.get("overlapped") else "",
                 "reported a failure" if c.get("reported_failure") else "",
                 f"output {c['output_path']}" if c.get("output_path") else "") if x))
+    if p.get("reason") == "unread_place":  # JUO-B11: each blocker's criterion and the files the judge did not open
+        block["not_opened"] = [
+            {"criterion": scrub(str(e.get("criterion"))), "files": [scrub(str(f)) for f in e.get("files") or []]}
+            for e in p.get("not_opened") or [] if isinstance(e, Mapping)]
+        lines += [f"not opened, {e['criterion']}: {', '.join(e['files']) or 'no file cited'}"
+                  for e in block["not_opened"]]
+    if p.get("reason") == "block_repeat":  # RBP-B7: each entry with the cost of each visit and the total, and a line each
+        block["block_repeat"] = [_clipped(e) for e in p.get("block_repeat") or [] if isinstance(e, Mapping)]
+        for e in block["block_repeat"]:
+            visits = [v.get("visit") if isinstance(v, Mapping) else v for v in e.get("visits") or []]
+            total = e.get("cost")
+            figure = "cost unknown" if total is None or e.get("completeness") == "incomplete" else f"cost {total} USD"
+            lines.append(f"block repeat, {e.get('criterion')}: visits {', '.join(str(v) for v in visits)} {figure}")
+    if p.get("reason") == "cannot_be_met":  # CNM-B7: each statement with its criterion and fact, and a line each
+        block["cannot_be_met"] = [_clipped(e) for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
+        lines += [f"cannot be met, {e.get('criterion')}: {e.get('fact')}" for e in block["cannot_be_met"]]
     block["lines"] = lines
     return block
 

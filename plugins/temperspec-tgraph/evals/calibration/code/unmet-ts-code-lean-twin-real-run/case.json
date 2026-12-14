@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-lean-twin-real-run",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "UNMET",
+    "reason": "test_summary_on_a_real_file is a twin of test_two_lines_and_five_words: the same command, the same class of input (a non-empty file) and the same assertion, written again as a 'real run' of AC 1."
+  }
+}

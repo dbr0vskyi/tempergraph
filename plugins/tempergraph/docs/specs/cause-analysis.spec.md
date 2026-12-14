@@ -11,6 +11,7 @@ A cluster of findings says that something repeats, not why. A cause analysis ask
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `improvement-proposals.spec.md`: clusters and the backlog (PRP-B12); engine side (PRP-B10); change classes (PRP-B14); the digest of a package (PRP-B16); show a record (PRP-B22); the operator's setting that lowers the autonomy (PRP-B31)
 - `loop-filing-state.spec.md`: the dry run setting (LFS-B1)
+- `proposal-case-isolation.spec.md`: the files of `evals/` the session is not given (PCI-B5)
 - `proposal-literal-check.spec.md`: literals and request words (PLC-B1)
 - `security.spec.md`: readers of review evidence (SEC-B10)
 - `self-improvement.spec.md`: the loop's alias and effort (SIL-B17)
@@ -58,6 +59,7 @@ WHEN `improve --help` is given THE engine SHALL list the action `analyse` with a
 WHEN the session starts THE engine SHALL give it the tools `read`, `search` and `list` ([CON-B11](contracts.spec.md)) in the package folder and no other tool, so that none writes or runs a command.
 
 - GIVEN an analysis WHEN its session starts THEN its tools are `read`, `search` and `list` and none of `edit`, `write` or `shell`
+- GIVEN a package with an `evals/` folder WHEN its session starts THEN its working folder holds no file under `evals/` ([PCI-B5](proposal-case-isolation.spec.md))
 
 ### CAN-B6 A changed package is refused
 

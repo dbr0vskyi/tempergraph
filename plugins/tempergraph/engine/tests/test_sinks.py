@@ -226,3 +226,19 @@ def test_detached_flusher_delivers(repo: Path, tmp_path: Path, monkeypatch: pyte
     assert not sinks.outbox(home, "team").exists() and list(team.glob("machines/*/runs/*.jsonl"))
     assert detach.start("tempergraph.observe.sinks", ("sync",), home) is False  # constant words only
     assert detach.start("os", ("flush",), home) is False
+
+
+def test_the_sink_row_holds_the_left_out_count_only_when_there_is_one(repo: Path, tmp_path: Path) -> None:  # CST-AC15
+    finished(repo, "PLAIN")
+    code, _, err = cli(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()]), "run", "demo",
+                       "notes", "--task-id", "LEFT", "--continues", "demo/PLAIN", "--left-out", "docs=later",
+                       "--left-out", "perf=next")
+    assert code == 0, err
+    found, _ = rows.read_rows(sorted((home_path() / "stats").glob("*.jsonl")))
+    by_thread = {r["thread_id"]: r for r in found if r.get("kind") == "run"}
+    sink = sinks.Sink(name="share", kind="folder", path=tmp_path / "share")
+    left = sinks.sink_row(by_thread["demo/LEFT"], sink, b"k" * 32)
+    plain = sinks.sink_row(by_thread["demo/PLAIN"], sink, b"k" * 32)
+    assert left["criteria_left_out"] == 2 and type(left["criteria_left_out"]) is int
+    assert "docs" not in json.dumps(left) and "later" not in json.dumps(left)
+    assert "criteria_left_out" not in plain

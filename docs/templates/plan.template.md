@@ -26,10 +26,10 @@ specs: [docs/specs/session-expiry.spec.md]
 Goal: a request on an idle session is refused.
 Weight: light
 
-| Row | Kind | Req | File | Proves | Change | Completed |
-|---|---|---|---|---|---|---|
-| 1.1 | test | R1 | `tests/test_session.py` | SES-AC1 | A request after 31 idle minutes is refused | |
-| 1.2 | code | R1 | `src/auth/session.py` | | End a session idle for 30 minutes | |
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1 | `tests/test_session.py` | SES-AC1 | A request after 31 idle minutes is refused | | |
+| 1.2 | code | R1 | `src/auth/session.py` | | End a session idle for 30 minutes | | |
 
 ## 3. Verification
 

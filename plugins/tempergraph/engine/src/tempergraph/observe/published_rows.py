@@ -9,7 +9,7 @@ segment, so a run takes the sum (spec RSA-B6).
 
 | Fact                                  | Row field                                  | Reads as          |
 |---------------------------------------|--------------------------------------------|-------------------|
-| schema version                        | `schema_version` (must be 1)               |                   |
+| schema version                        | `schema_version` (must be 1)              |                   |
 | machine, thread id, segment number    | `machine`, `thread_id`, `segment`          |                   |
 | engine version, workflow version      | `engine_version`, `workflow_version`       |                   |
 | start and end time                    | `started_at`, `ended_at` (ISO 8601; no     |                   |
@@ -116,7 +116,8 @@ def _parse_time(value: Any) -> datetime | None:
 
 def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
     """Return the segment the row gives, or the facts at fault (`<fact>: <why>`)."""
-    if row.get("schema_version") not in SCHEMA_VERSIONS or isinstance(row.get("schema_version"), bool):
+    version = row.get("schema_version")
+    if type(version) is not int or version not in SCHEMA_VERSIONS:
         return None, ["schema_version: not a version this reader knows"]
     bad: list[str] = []
 

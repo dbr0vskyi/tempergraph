@@ -13,14 +13,18 @@ import contextlib
 import json
 import os
 import secrets
+import signal
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from tempergraph.durability import lock
 
 POLL_S = 0.5
+LOCK_WAIT_S = 10.0  # how long a look waits for the lock on the turn's file before it gives up (TRH-B3)
 _DIR = ("locks", "command-turn")
 
 
@@ -50,16 +54,54 @@ def _runner_pid(run_lock: Path) -> int | None:
     return pid if isinstance(pid, int) else None
 
 
-def _held(state: dict[str, object] | None) -> bool:
-    """TRN-B4: the turn is held only while the runner that took it holds its run lock. A thread resumed after its
-    runner was lost holds the same lock file with another process, so the old file does not hold the turn."""
-    if state is None or not isinstance(state.get("run_lock"), str):
-        return False
-    run_lock = Path(str(state["run_lock"]))
+def _run_alive(run_lock: Path, runner_pid: object) -> bool:
+    """TRN-B4: a run is alive while the runner that wrote its entry holds its run lock. A thread resumed after its
+    runner was lost holds the same lock file with another process, so the old entry names a run that is gone."""
     if not lock.is_held(run_lock):
         return False
-    then, now = state.get("runner_pid"), _runner_pid(run_lock)
-    return not (isinstance(then, int) and now is not None and then != now)
+    now = _runner_pid(run_lock)
+    return not (isinstance(runner_pid, int) and now is not None and runner_pid != now)
+
+
+def _proc_stat(pid: int) -> tuple[str, int] | None:
+    """The state letter and the start time (clock ticks) of a process from `/proc/<pid>/stat`; None where the file
+    cannot be read or parsed."""
+    try:
+        raw = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        rest = raw.rsplit(")", 1)[1].split()
+        return rest[0], int(rest[19])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _start_time(pid: int) -> int | None:
+    stat = _proc_stat(pid)
+    return stat[1] if stat else None
+
+
+def _proc_entry(pid: int) -> dict[str, object]:
+    return {"pid": pid, "start": _start_time(pid)}
+
+
+def _proc_live(entry: object) -> bool:
+    """TRH-B2: a process stands behind a token while it exists, is no zombie and is the one that was recorded (a
+    recorded start time that differs from the process now at that id is a reused id). A process that cannot be
+    tested counts as live."""
+    if not isinstance(entry, dict):
+        return True
+    pid = entry.get("pid")
+    if not _pid_alive(pid):
+        return False
+    if not isinstance(pid, int) or pid <= 0:
+        return True
+    stat = _proc_stat(pid)
+    if stat is None:
+        return True
+    state, start = stat
+    if state in ("Z", "X"):
+        return False
+    recorded = entry.get("start")
+    return not (isinstance(recorded, int) and recorded != start)
 
 
 def _tokens(state: dict[str, object]) -> list[str]:
@@ -70,6 +112,43 @@ def _tokens(state: dict[str, object]) -> list[str]:
         return [t for t in many if isinstance(t, str)]
     one = state.get("token")
     return [one] if isinstance(one, str) else []
+
+
+def _procs(state: dict[str, object]) -> dict[str, object]:
+    procs = state.get("procs")
+    return procs if isinstance(procs, dict) else {}
+
+
+def _live_tokens(state: dict[str, object]) -> list[str]:
+    """The tokens with a live process behind them; a token with no `procs` entry (a file of an earlier engine)
+    counts as live (TRH-B1)."""
+    procs = _procs(state)
+    return [t for t in _tokens(state) if t not in procs or _proc_live(procs[t])]
+
+
+def _held(state: dict[str, object] | None) -> bool:
+    """TRN-B4, TRH-B1: the turn is held while the runner that took it holds its run lock and a live process stands
+    behind at least one token."""
+    if state is None or not isinstance(state.get("run_lock"), str):
+        return False
+    if not _run_alive(Path(str(state["run_lock"])), state.get("runner_pid")):
+        return False
+    return bool(_live_tokens(state))
+
+
+def no_live_command(home: Path) -> bool:
+    """DUR-B22: whether the turn file names a run that lives while no live process stands behind any token. Read-only:
+    it writes no file and makes no lock file; False when the file is missing or unreadable."""
+    state = _read(_paths(home)[0])
+    if state is None or not isinstance(state.get("run_lock"), str):
+        return False
+    return _run_alive(Path(str(state["run_lock"])), state.get("runner_pid")) and not _live_tokens(state)
+
+
+def _with_tokens(state: dict[str, object], tokens: list[str], extra: dict[str, object] | None = None) -> dict[str, object]:
+    """The state holding exactly `tokens`, with the `procs` of the others dropped."""
+    procs = {t: p for t, p in {**_procs(state), **(extra or {})}.items() if t in tokens}
+    return {**state, "token": tokens[0], "tokens": tokens, "procs": procs}
 
 
 def _own(state: dict[str, object], thread: str, run_lock: Path) -> bool:
@@ -94,45 +173,188 @@ def _write(path: Path, doc: dict[str, object]) -> None:
 def try_acquire(home: Path, thread: str, run_lock: Path, prefix: str, token: str | None = None) -> Turn | None:
     """Take the turn only if it is free (TRN-B16). None when it is held; a home folder that cannot be written
     gives a taken turn with no token (TRN-B17). `token` is the one the caller will release it by, when it has one."""
-    path, lock_file = _paths(home)
     try:
-        with lock.exclusive(lock_file, timeout_s=10.0):
-            state = _read(path)
-            token = token or secrets.token_hex(8)
-            if state is not None and _held(state):
-                if not _own(state, thread, run_lock):
-                    return None
-                tokens = [*_tokens(state), token]  # another item of the holding run joins: the turn is shared
-                _write(path, {**state, "token": tokens[0], "tokens": tokens})
-                return Turn("taken", token)
-            _write(path, {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
-                          "token": token, "tokens": [token], "prefix": prefix, "since": time.time()})
-            return Turn("taken", token)
+        return _step(home, thread, run_lock, prefix, token or secrets.token_hex(8), wait=False)[0]
     except lock.LockHeld:
         return None
     except OSError:
         return Turn("taken", None)
 
 
+@dataclass(frozen=True)
+class _Find:
+    """What a waiter learns at one poll: its place, who holds the turn, and how often the turn has passed."""
+    place: int
+    ahead: int
+    holder: str | None
+    holder_prefix: str | None
+    passes: int
+
+
+def _queue_path(home: Path) -> Path:
+    return home.joinpath(*_DIR) / "queue.json"
+
+
+def _load_queue(path: Path) -> dict[str, Any]:
+    """The queue file as `{seq, passes, runs}`; a file that is missing, unreadable or not JSON is an empty queue."""
+    raw: dict[str, Any] = _read(path) or {}
+    listed = raw.get("runs")
+    runs = [r for r in listed if isinstance(r, dict) and isinstance(r.get("waiters"), list)
+            and isinstance(r.get("thread"), str) and isinstance(r.get("run_lock"), str)] \
+        if isinstance(listed, list) else []
+    seq, passes = raw.get("seq"), raw.get("passes")
+    return {"seq": seq if isinstance(seq, int) else 0, "passes": passes if isinstance(passes, int) else 0,
+            "runs": runs}
+
+
+def _pid_alive(pid: object) -> bool:
+    if not isinstance(pid, int) or pid <= 0 or sys.platform == "win32":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _prune(queue: dict[str, Any], mine: tuple[str, str], token: str) -> None:
+    """TRQ-B6: drop every run other than the caller's whose run lock is not held, and every waiter whose process is
+    gone; the caller's own waiter is alive by being here."""
+    runs = []
+    for run in queue["runs"]:
+        if (run["thread"], run["run_lock"]) != mine and not _run_alive(Path(run["run_lock"]), run.get("runner_pid")):
+            continue
+        run["waiters"] = [w for w in run["waiters"] if isinstance(w, dict) and isinstance(w.get("seq"), int)
+                          and (w.get("token") == token or _pid_alive(w.get("pid")))]
+        if run["waiters"]:
+            runs.append(run)
+    queue["runs"] = runs
+
+
+def _ordered(queue: dict[str, Any]) -> list[dict[str, Any]]:
+    """TRQ-B1, TRQ-B2: the runs by the lowest sequence number of their live waiters."""
+    return sorted(queue["runs"], key=lambda r: min(w["seq"] for w in r["waiters"]))
+
+
+def _save_queue(path: Path, queue: dict[str, Any], before: str) -> None:
+    if queue["runs"]:
+        if json.dumps(queue, sort_keys=True) != before:
+            _write(path, queue)
+    elif path.exists():
+        path.unlink()
+
+
+def _step(home: Path, thread: str, run_lock: Path, prefix: str, token: str, wait: bool) -> tuple[Turn | None, _Find | None]:
+    """One look at the turn under its lock. A run takes a free turn only as the first of the queue; a waiter that
+    does not get it is entered in the queue (`wait`), and what it learns is returned."""
+    path, lock_file = _paths(home)
+    qpath = _queue_path(home)
+    mine = (thread, str(run_lock))
+    with lock.exclusive(lock_file, timeout_s=LOCK_WAIT_S):
+        state, queue = _read(path), _load_queue(qpath)
+        before = json.dumps(queue, sort_keys=True)
+        _prune(queue, mine, token)
+        held = state is not None and _held(state)
+        own = state is not None and held and _own(state, thread, run_lock)
+        order = _ordered(queue)
+        others = [r for r in order if (r["thread"], r["run_lock"]) != mine]
+        if own or (not held and (not others or (order[0]["thread"], order[0]["run_lock"]) == mine)):
+            if state is not None and own:
+                # another item of the holding run joins: the turn is shared; tokens with no live process are dropped
+                tokens = [*_live_tokens(state), token]
+                _write(path, _with_tokens(state, tokens, {token: _proc_entry(os.getpid())}))
+            else:
+                _write(path, {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
+                              "token": token, "tokens": [token], "prefix": prefix, "since": time.time(),
+                              "procs": {token: _proc_entry(os.getpid())}})
+                if others:
+                    queue["passes"] += 1
+            for run in queue["runs"]:
+                run["waiters"] = [w for w in run["waiters"] if w.get("token") != token]
+            queue["runs"] = [r for r in queue["runs"] if r["waiters"]]
+            _save_queue(qpath, queue, before)
+            return Turn("taken", token), None
+        if not wait:
+            _save_queue(qpath, queue, before)
+            return None, None
+        entry = next((r for r in queue["runs"] if (r["thread"], r["run_lock"]) == mine), None)
+        if entry is None:
+            entry = {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock), "waiters": []}
+            queue["runs"].append(entry)
+        if not any(w.get("token") == token for w in entry["waiters"]):
+            queue["seq"] += 1
+            entry["waiters"].append({"token": token, "pid": os.getpid(), "seq": queue["seq"]})
+        place = next(i for i, r in enumerate(_ordered(queue)) if (r["thread"], r["run_lock"]) == mine) + 1
+        _save_queue(qpath, queue, before)
+        h_thread = state.get("thread") if held and state is not None else None
+        h_prefix = state.get("prefix") if held and state is not None else None
+        return None, _Find(place, place - 1, h_thread if isinstance(h_thread, str) else None,
+                           h_prefix if isinstance(h_prefix, str) else None, queue["passes"])
+
+
+def release_wait(home: Path, token: str | None) -> None:
+    """TRQ-B5: take a waiter out of the queue by its token; the file goes with its last waiter. Writes nothing when
+    no queue exists."""
+    qpath = _queue_path(home)
+    if not token or not qpath.exists():
+        return
+    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(_paths(home)[1], timeout_s=LOCK_WAIT_S):
+        queue = _load_queue(qpath)
+        before = json.dumps(queue, sort_keys=True)
+        for run in queue["runs"]:
+            run["waiters"] = [w for w in run["waiters"] if w.get("token") != token]
+        queue["runs"] = [r for r in queue["runs"] if r["waiters"]]
+        _save_queue(qpath, queue, before)
+
+
 def acquire(home: Path, thread: str, run_lock: Path, prefix: str, wait_s: float,
             on_wait: Callable[[str], None] | None = None, clock: Callable[[], float] = time.monotonic,
-            sleep: Callable[[float], None] = time.sleep, token: str | None = None) -> Turn:
-    """Take the turn, polling every half second for at most `wait_s` seconds (TRN-B6). `on_wait("waiting")` is
-    called once, when the turn is first found held. A wait that reaches its bound returns `spent` and takes nothing."""
-    t0 = clock()
-    announced = False
-    while True:
-        got = try_acquire(home, thread, run_lock, prefix, token)
-        if got is not None:
-            return Turn("taken", got.token, clock() - t0 if announced else 0.0)
-        if not announced:
-            announced = True
-            if on_wait is not None:
-                on_wait("waiting")
-        left = wait_s - (clock() - t0)
-        if left <= 0:
-            return Turn("spent", None, clock() - t0)
-        sleep(min(POLL_S, left))
+            sleep: Callable[[float], None] = time.sleep, token: str | None = None, *,
+            on_place: Callable[[int, int, str | None, str | None], None] | None = None) -> Turn:
+    """Take the turn in the order of the asks, polling every half second (TRQ-B1). A wait ends after `wait_s`
+    seconds in which the turn passed to no other run, counted from the ask or from the last time it passed (TRN-B7),
+    and returns `spent`, taking nothing. `on_wait("waiting")` is called once, when the turn is first found held or
+    asked for by an earlier run; `on_place(place, ahead, holder, holder_prefix)` when the place is first known and
+    whenever it changes."""
+    token = token or secrets.token_hex(8)
+    t0 = bound_from = clock()
+    announced, taken = False, False
+    last_passes: int | None = None
+    last_place: tuple[int, int, str | None, str | None] | None = None
+    try:
+        while True:
+            try:
+                got, find = _step(home, thread, run_lock, prefix, token, wait=True)
+            except lock.LockHeld:
+                got, find = None, None
+            except OSError:
+                taken = True
+                return Turn("taken", None)
+            if got is not None:
+                taken = True
+                return Turn("taken", got.token, clock() - t0 if announced else 0.0)
+            if find is not None:
+                if last_passes is not None and find.passes != last_passes:
+                    bound_from = clock()  # the turn passed to another run: the bound counts from now
+                last_passes = find.passes
+                here = (find.place, find.ahead, find.holder, find.holder_prefix)
+                if here != last_place:
+                    last_place = here
+                    if on_place is not None:
+                        on_place(*here)
+            if not announced:
+                announced = True
+                if on_wait is not None:
+                    on_wait("waiting")
+            left = wait_s - (clock() - bound_from)
+            if left <= 0:
+                return Turn("spent", None, clock() - t0)
+            sleep(min(POLL_S, left))
+    finally:
+        if not taken:
+            release_wait(home, token)
 
 
 TAIL_BYTES = 262_144
@@ -152,6 +374,7 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
         return None
     waiting: dict[int, dict[str, object]] = {}
     ended: set[int] = set()
+    latest: dict[int, dict[str, object]] = {}
     for line in raw.splitlines():
         try:
             rec = json.loads(line)
@@ -160,18 +383,77 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
         if isinstance(rec, dict) and rec.get("kind") == "run_started":
             waiting.clear()  # a runner that started after the wait began is not the one that waited: its wait is over
             ended.clear()
+            latest.clear()
             continue
         if not isinstance(rec, dict) or rec.get("kind") != "turn_wait":
             continue
         if rec.get("state") == "waiting" and isinstance(rec.get("seq"), int):
             waiting[rec["seq"]] = rec
-        elif isinstance(rec.get("waiting_seq"), int):
+        elif rec.get("state") == "moved" and isinstance(rec.get("waiting_seq"), int):
+            latest[rec["waiting_seq"]] = rec  # a move names its wait and never ends it
+        elif isinstance(rec.get("waiting_seq"), int) and rec.get("state") in ("taken", "spent"):
             ended.add(rec["waiting_seq"])
     for seq in sorted(waiting):
         if seq not in ended:
             w = waiting[seq]
-            return {"prefix": w.get("prefix"), "cwd": w.get("cwd"), "since": w.get("ts")}
+            out: dict[str, object] = {"prefix": w.get("prefix"), "cwd": w.get("cwd"), "since": w.get("ts")}
+            place = latest.get(seq, w)
+            out.update({k: place[k] for k in ("place", "ahead", "holder", "holder_prefix") if k in place})
+            return out
     return None
+
+
+def attach(home: Path, token: str | None, pid: int) -> None:
+    """TRH-B2: name the command's process as the one that stands behind the token, in place of the process that took
+    the turn. A missing file, a missing token or a locked file changes nothing; it never raises."""
+    if not token:
+        return
+    path, lock_file = _paths(home)
+    if not path.exists():
+        return
+    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(lock_file, timeout_s=LOCK_WAIT_S):
+        state = _read(path)
+        if state is None or token not in _tokens(state):
+            return
+        _write(path, {**state, "procs": {**_procs(state), token: _proc_entry(pid)}})
+
+
+def release_ended(home: Path, token: str | None) -> None:
+    """Give a token up only when no process stands behind it (TRH-B2): a worker that returned or was signalled leaves
+    the hold of a command that still lives."""
+    if not token:
+        return
+    state = _read(_paths(home)[0])
+    if state is None or token not in _tokens(state):
+        return
+    entry = _procs(state).get(token)
+    if entry is not None and _proc_live(entry):
+        return
+    release(home, token)
+
+
+def end_commands(home: Path, token: str | None) -> None:
+    """CHK-B15: the engine ended the worker, so its command goes with it: end the process group of the live command
+    named for the token (a command leads its own session, so its id is its group id) and give the token up. A process
+    that is not a group leader is left alone and its token stays. Never raises."""
+    if not token:
+        return
+    state = _read(_paths(home)[0])
+    if state is None or token not in _tokens(state):
+        return
+    entry = _procs(state).get(token)
+    if isinstance(entry, dict) and isinstance(entry.get("pid"), int) and entry["pid"] > 0 and _proc_live(entry):
+        pid = int(entry["pid"])
+        if sys.platform == "win32":
+            return
+        try:
+            if os.getpgid(pid) != pid:
+                return
+            if pid != os.getpid() and pid != os.getpgrp():  # before `attach` the entry is the taker: never signal our own
+                os.killpg(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    release(home, token)
 
 
 def release(home: Path, token: str | None) -> None:
@@ -181,12 +463,13 @@ def release(home: Path, token: str | None) -> None:
     path, lock_file = _paths(home)
     if not path.exists():
         return  # no turn was taken in this home folder: nothing to give up, and the lock file is not made (LOS-B20)
-    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(lock_file, timeout_s=10.0):
+    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(lock_file, timeout_s=LOCK_WAIT_S):
         state = _read(path)
         if state is None or token not in _tokens(state):
             return
-        rest = [t for t in _tokens(state) if t != token]
+        live = _live_tokens(state)
+        rest = [t for t in _tokens(state) if t != token and t in live]  # a token with no live process goes too
         if rest:  # another item of the holding run still has its command: the turn stays taken
-            _write(path, {**state, "token": rest[0], "tokens": rest})
+            _write(path, _with_tokens(state, rest))
         else:
             path.unlink()

@@ -357,7 +357,8 @@ def report_text(doc: dict[str, Any]) -> str:
     for c in doc["criteria"]:
         esc = f" · {c['escapes']} escapes" if c["escapes"] else ""
         out.append(f"  criterion {c['workflow']}.{c['criterion']}: "
-                   + ", ".join(f"{k} {v}" for k, v in sorted(c["statuses"].items())) + esc)
+                   + ", ".join(f"{k} {v}" for k, v in sorted(c["statuses"].items()))
+                   + f" · {c['records']} records, {c['n_a']} N/A, {round(c['share'] * 100)}%" + esc)
     flags = doc.get("gap_flag")
     if flags:
         def _fig(f: dict[str, Any]) -> str:
@@ -366,6 +367,16 @@ def report_text(doc: dict[str, Any]) -> str:
 
         out.append(f"gap flag: {_fig(flags['period'])}")
         out += [f"  {tid}: {_fig(f)}" for tid, f in flags["threads"].items()]
+    repairs = doc.get("repairs")
+    if repairs:
+        def _kinds(figs: dict[str, dict[str, int]]) -> str:
+            return ", ".join(f"{k} repaired {v['repaired']} refused {v['refused']}" for k, v in figs.items())
+
+        out.append(f"repairs: {_kinds(repairs['period'])}")
+        out += [f"  {tid}: {_kinds(f)}" for tid, f in repairs["threads"].items()]
+    from tempergraph.observe import route_share
+
+    out += route_share.text(doc.get("route_share") or [])  # RAS-B1
     out += [f"  {t['class']}: {t['thread_id']} {t['unit']} attempt {t['attempt']}" for t in doc["timeouts"]]
     out += [f"  loop: {lp['thread_id']} {lp['session_key']} {lp['tool']} ×{lp['repeats']}" for lp in doc["loops"]]
     return "\n".join(out) + "\n"
@@ -481,8 +492,16 @@ def cmd_attention(env: Any, a: argparse.Namespace) -> int:
         return 0
     if not doc["items"] and not doc["loop"] and "trigger_stale" not in doc:
         env.out.write("Nothing is waiting on a person.\n")
+    shown: set[str] = set()  # SDD-B4: a thread's stop document once, beneath the first of its items
     for i in doc["items"]:
         env.out.write(line(i) + "\n")
+        tid = i.get("thread_id")
+        if tid and tid not in shown and isinstance(i.get("stop"), dict):
+            shown.add(tid)
+            from tempergraph.observe import stop_document
+
+            model = {k: v for k, v in i["stop"].items() if k != "schema_version"}  # the model `fit` made, as built
+            env.out.write(stop_document.to_text(model).rstrip("\n") + "\n")
     if "trigger_stale" in doc:  # TCK-B7
         env.out.write(stale_line(doc["trigger_stale"]) + "\n")
     for s in doc["loop"]:  # CLI-B20: the loop's summaries after the items, never among them

@@ -151,18 +151,88 @@ def phase_items(ctx: Any) -> list[dict[str, str]]:
 
 NOT_COMPONENTS = {"node_modules", ".venv", "venv", "vendor", "dist", "build", "target", "out", "__pycache__", "docs"}
 COMPONENT_LIST = Path(".tempergraph") / "component_list.json"
+COMPONENT_SCOPE = Path(".tempergraph") / "component_scope.json"
+# ts-set-scope: the overview's line of a component folder with no spec yet, `- <name> (`<folder>/`): no spec yet`
+UNSPECIFIED = re.compile(r"^\s*-\s*(?P<name>[^`(\n]+?)\s*\(`(?P<folder>[^`/\n]+)/?`\)\s*:\s*no spec yet\.?\s*$", re.M)
+NAMES_NONE = "the request names no component folder"
+
+
+def component_folders(workdir: Path) -> list[str]:
+    """The top-level folders that are not hidden, not a dependency, build-output or documentation folder."""
+    return sorted(p.name for p in Path(workdir).iterdir()
+                  if p.is_dir() and not p.name.startswith(".") and p.name not in NOT_COMPONENTS)
+
+
+def overview_text(workdir: Path) -> str | None:
+    """The text of the repository's first overview spec, or None when it has none."""
+    for path, files in _folders(workdir):
+        for name in sorted(files):
+            if name.endswith("overview.spec.md"):
+                return (Path(workdir) / path / name).read_text(encoding="utf-8", errors="replace")
+    return None
+
+
+def unspecified(text: str) -> list[tuple[str, str]]:
+    """(name, folder) of each component the overview lists with no spec yet, in the order of the overview."""
+    return [(m.group("name").strip(), m.group("folder").strip()) for m in UNSPECIFIED.finditer(text)]
+
+
+def request_text(ctx: Any) -> str:
+    """Every text input of the run's request (`ctx.request` is `{task_id, inputs}`), joined."""
+    req = getattr(ctx, "request", None) or {}
+    inputs = req.get("inputs") if isinstance(req.get("inputs"), dict) else req
+    return "\n".join(str(v) for v in (inputs or {}).values() if isinstance(v, str))
+
+
+def touched(request: str, folders: list[str]) -> list[str]:
+    """The folders the request names, by their names as a whole word or by paths inside them, in the given order."""
+    return [f for f in folders if re.search(rf"(?<![\w.-]){re.escape(f)}(?![\w-])", request, re.I)]
+
+
+def _scope(workdir: Path, request: str) -> dict[str, Any]:
+    """Which component folders setup reads and specifies, and which the overview lists with no spec yet
+    (ts-set-scope, ts-set-fallback, ts-set-later). `mode` is `later` on a repository that has an overview, `some`
+    when the request names some folders and not all, and `all` otherwise, with the reason in `reason`."""
+    text = overview_text(workdir)
+    if text is not None:
+        open_ = [f for _, f in unspecified(text)]
+        chosen = touched(request, open_)
+        return {"mode": "later", "specify": chosen, "unspecified": [f for f in open_ if f not in chosen],
+                "reason": ""}
+    names = component_folders(workdir)
+    hit = touched(request, names)
+    if hit and len(hit) < len(names):
+        return {"mode": "some", "specify": hit, "unspecified": [n for n in names if n not in hit], "reason": ""}
+    reason = NAMES_NONE if names and not hit else ""
+    return {"mode": "all", "specify": names, "unspecified": [], "reason": reason}
+
+
+def scope_line(scope: dict[str, Any]) -> str:
+    """The scope as the setup prompt states it."""
+    spans = ", ".join(f"`{f}/`" for f in scope.get("specify", [])) or "none"
+    rest = ", ".join(f"`{f}/`" for f in scope.get("unspecified", [])) or "none"
+    if scope.get("mode") == "later":
+        return (f"The overview exists. Specify only these component folders, which the request names and the overview "
+                f"lists with no spec yet: {spans}. Replace each one's `no spec yet` line in the overview with its "
+                f"spec's path, keep the other lines of the overview as they are, and change no other spec.")
+    if scope.get("mode") == "some":
+        return (f"Specify only these component folders, which the request names: {spans}. List each other component "
+                f"folder in the overview's Purpose in one line `- <name> (`<folder>/`): no spec yet`, and write no spec "
+                f"for it: {rest}.")
+    why = f" Write in the setup note, under Not covered, that {scope['reason']}." if scope.get("reason") else ""
+    return f"Specify every component.{why}"
 
 
 def list_components(ctx: Any) -> dict[str, str]:
-    """The script unit before `read_component`: the top-level folders of the repository that are not hidden, not
-    a dependency, build-output or documentation folder, as the list the map reads, in alphabetical order. Fewer
-    than two folders give an empty list, so no reading session starts (PRL-B4, PRL-B5)."""
+    """The script unit before `read_component`: the component folders setup specifies (ts-set-scope, ts-set-fallback,
+    ts-set-later), as the list the map reads, in alphabetical order, and the scope the setup prompt states. With no
+    overview, fewer than two component folders give an empty list, so no reading session starts (PRL-B4, PRL-B5)."""
     workdir = Path(ctx.workdir)
-    names = sorted(p.name for p in workdir.iterdir()
-                   if p.is_dir() and not p.name.startswith(".") and p.name not in NOT_COMPONENTS)
+    scope = _scope(workdir, request_text(ctx))
+    names = list(scope["specify"]) if scope["mode"] != "all" or len(scope["specify"]) >= 2 else []
     items: list[dict[str, str]] = []
     used: set[str] = set()
-    for name in names if len(names) >= 2 else []:
+    for name in names:
         base = re.sub(r"[^A-Za-z0-9_-]", "-", name)[:40]
         if not base[:1].isalnum():
             base = ("d" + base)[:40]
@@ -176,8 +246,9 @@ def list_components(ctx: Any) -> dict[str, str]:
     target = workdir / COMPONENT_LIST
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(items, indent=2) + "\n", encoding="utf-8")
+    (workdir / COMPONENT_SCOPE).write_text(json.dumps(scope, indent=2) + "\n", encoding="utf-8")
     (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")  # commit_step excludes the folder as well
-    return {"component_list": COMPONENT_LIST.as_posix()}
+    return {"component_list": COMPONENT_LIST.as_posix(), "component_scope": scope_line(scope)}
 
 
 CAPABILITIES = Path(".tempergraph") / "capabilities.md"
@@ -191,7 +262,13 @@ def write_inventory(workdir: Path) -> None:
              for path, files in _folders(root) for name in sorted(files) if name.endswith(".spec.md")]
     target = root / CAPABILITIES
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(specfmt.inventory(specs), encoding="utf-8")
+    text = specfmt.inventory(specs)
+    overview = overview_text(root)
+    open_ = unspecified(overview) if overview is not None else []
+    if open_:  # CAPL-B6
+        text = text.rstrip("\n") + "\n\n## Components with no spec yet\n\n" + "".join(
+            f"- {name} (`{folder}/`): no spec yet\n" for name, folder in open_)
+    target.write_text(text, encoding="utf-8")
     (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
 
 
@@ -551,7 +628,16 @@ def prepare(ctx: Any) -> dict[str, str]:
     write_commands(workdir)
     write_inventory(workdir)
     commit_step(ctx)
-    return {"setup_ready": "yes"} if has_overview(workdir) else {"setup_needed": "yes"}
+    return setup_due(workdir, request_text(ctx))
+
+
+def setup_due(workdir: Path, request: str) -> dict[str, str]:
+    """`setup_needed` for a repository with no overview spec, and for one whose overview lists with no spec yet a
+    component folder the request names (ts-set-later); `setup_ready` otherwise."""
+    text = overview_text(workdir)
+    if text is None:
+        return {"setup_needed": "yes"}
+    return {"setup_needed": "yes"} if touched(request, [f for _, f in unspecified(text)]) else {"setup_ready": "yes"}
 
 
 def commit_step(ctx: Any) -> dict[str, str]:

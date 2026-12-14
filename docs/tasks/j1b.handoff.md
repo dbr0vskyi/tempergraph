@@ -1,0 +1,103 @@
+# Hand-off: j1b
+
+## Problem
+
+An agent may prepare labels for calibration cases and a person confirms them in bulk from a review sheet; the person stays the one who labels, and a confirmation covers only what the sheet showed. No spec stated a proposed label, a sheet, a bulk confirmation or a count of bulk-confirmed labels, and the label verb run by a caller that is no person replaces a person's label of the same criterion. Discovery wrote the proposed label, the sheet and the confirmation as one new spec beside the calibration spec, and changed the calibration, CLI and plugin-shell specs where each owns a rule.
+
+## Gaps closed
+
+- G1: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B1, LPC-B2, LPC-B3, LPC-B4); `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B18: a call by a caller that is no person records a proposed label and no label)
+- G2: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B5, LPC-B6, LPC-B7, LPC-B9, LPC-B15); `plugins/tempergraph/docs/specs/engine-cli.spec.md` (CLI-B14 lists `evals sheet` and `evals confirm` by id)
+- G3: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B10, LPC-B11, LPC-B12, LPC-B13, LPC-B14)
+- G4: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B10: the label's `reviewer`, the confirmation's caller block, `prepared_by`, `confirmed`); `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B24: `labels_read` and `labels_bulk_confirmed` in the text and `--json` of `evals score` and `evals bar`)
+- G5: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B23: a case is `reviewed` when a person's label holds for every criterion the gate declares, check-verified criteria included)
+- G6: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B8: proposing, printing and confirming make no case `tune`, change no split and record no second review). JCL-B11, JCL-B4 and JCL-B15 are unchanged: criterion 5's last sentence is JCL-B11 as it stands (JCL-AC4 proves it), and `review_agreement` reads `second_review` only, which no verb of the new spec writes
+- G7: `plugins/tempergraph/docs/specs/plugin-shell.spec.md` (SHL-B18: the eval skill records proposed labels only when a person asks and says they are proposals; SHL-B19: it never runs `evals confirm`; SHL-B5 reworded so that "never label" reads "never write a gold label, never confirm a proposed label")
+
+## Uncertainties closed
+
+- U1: Assumed: LPC-B1 says a proposed label is recorded "apart from the case's labels" and names no file or key (the task's `proposals[]` in `case.json` is not binding). Read: a key the engine does not know survives `Case.save` (`plugins/tempergraph/engine/src/tempergraph/improve/calibration.py`, lines 181-187, `**self.doc`), and the fixture digest covers `fixture/` only (lines 92-98), so a store beside or inside `case.json` changes no digest. The sheet's digest covers, per entry, the case, criterion, status, reason, proposer, the digest of the criterion's text and check method and the digest of the case's fixture (LPC-B6). If wrong: a named store is one clause in LPC-B1, and no other behaviour changes
+- U2: Assumed: two new verbs, `evals sheet <workflow> <gate> [--json]` and `evals confirm <workflow> <gate> --digest <digest> [--case <case>[:<criterion>]]… [--except <case>:<criterion>]… [--json]`, and the label fields `prepared_by` and `confirmed`. The task's `evals label --sheet` and `--confirm` are not taken because `evals label` takes WORKFLOW/GATE/CASE and requires `--criterion`, `--expected` and `--reason` (`plugins/tempergraph/engine/src/tempergraph/cli/improve.py`, lines 101-110 and 291-294), so two verbs leave its synopsis alone. `--case` takes `<case>[:<criterion>]` so that one option names a gate (none given), cases, or cases with criteria. If wrong: the names change in LPC-B5, LPC-B10, LPC-B11 and CLI-B14 only
+- U3: Answered: today a call by a caller that is no person stores a label with `by_person` false and replaces every label of the same criterion, a person's included, so a `reviewed` case falls back to `candidate` (`plugins/tempergraph/engine/src/tempergraph/improve/calibration.py`, lines 294-300; the test at `plugins/tempergraph/engine/tests/test_calibration.py`, lines 422-426, asserts only `by_person` false). A proposed label differs: it is recorded apart (LPC-B1), reads as no label (LPC-B3) and replaces only an earlier proposed label (LPC-B2). Assumed: a proposed label for a criterion that holds a person's label that is not stale is kept and waits for nobody (LPC-B4), not refused, because no file says which and keeping makes preparing a whole case repeatable for an agent. If wrong: refusing means LPC-B1 and LPC-B4 gain an exit-2 refusal and a scenario, a small change
+- U4: Assumed: a stale proposed label is never confirmed (it is not on the sheet, LPC-B4, LPC-B7); a criterion with no entry in the set gets no label and its case stays `candidate` by JCL-B23; a `--case` or `--except` value that matches no entry, and an empty set, are refused with exit 2 and nothing written (LPC-B14). The pattern is read in CCI-B11 of `plugins/tempergraph/docs/specs/calibration-case-intake.spec.md` and the code: `UsageError` ends the process with `ExitCode.USAGE` (`plugins/tempergraph/engine/src/tempergraph/cli/main.py`, lines 46-47 and 1484-1486), which is 2, "usage or preflight refusal, nothing spent or created" (`plugins/tempergraph/engine/src/tempergraph/constants.py`, line 23). If wrong: an exception that names no entry would be ignored instead of refused, and LPC-B14 loses one case
+- U5: Assumed: bearable enough to build, JCL-B9's "one per criterion" unchanged, so check-verified criteria still need labels, now confirmable in bulk. Read: a case is `reviewed` only when every criterion the gate declares holds a person's label (`plugins/tempergraph/engine/src/tempergraph/improve/calibration.py`, lines 283 and 299-300), and `usable` skips any other case (lines 228-230); JCL-B23 states that rule. Measured on the task's counts: bulk confirmation takes the typed commands from 812 (28 cases of 29 criteria) and 250 (50 cases of 5) to one confirmation per gate plus one `--except` per disagreement; it does not shorten the reading, which stays 812 and 250 entries, 672 and 200 of them for check-verified criteria, listed after the judged ones (LPC-B5). No rule bounds a sheet's size. Whether that is bearable is a judgement the first real sheet settles, and the task's own count of label commands after it lands measures it. If wrong: the owner decides whether check-verified criteria may be left unlabelled, which rewrites JCL-B9, JCL-B23 and the state rule in the code; see Open questions
+- U6: Assumed: the unit is labels, not cases. `labels_read` is the labels of the reviewed cases that a score reads and that are not stale (`Usable.labels`, `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py`, lines 210-246), `labels_bulk_confirmed` those of them that a confirmation wrote (JCL-B24). It is one more figure of the score record, stored when the gate is scored (line 587) and recomputed by `evals bar` for a gate that is not `stale` (line 888), so a reader sees the labels as they are when the figures are computed. If wrong: if the owner meant findings (labels of judged blockers on holdout cases), JCL-B24 changes its definition and the check-verified labels, 672 of 812 in the task's example, leave the count
+- U7: Answered: a changed criterion text makes a bulk-confirmed label stale by JCL-B12 as it does any label. `usable` compares only a label's criterion digest and leaves its other fields (`plugins/tempergraph/engine/src/tempergraph/improve/calibration.py`, lines 236-241), so the marks stay on the label and a stale label is read by no score and counted by no figure (JCL-B24). A label that a person rewrites with `evals label`, or that a later confirmation writes, replaces the whole label of the criterion (line 296), marks included, so it is counted as it was last written. A person who edits the brief after confirming makes no case `tune`: `mark_tune` has two callers, `read_for_edit` (lines 268-272) and the authoring trial's seeds (`plugins/tempergraph/engine/src/tempergraph/author/trial.py`, lines 120-122), and nothing reads a person's own edit. JCL-B11 stays as it is, which is what criterion 5's last sentence asks, and the sheet's fixed line says what the engine cannot see (LPC-B15)
+
+## Changed documents
+
+- `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md`: new (prefix LPC)
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: JCL-B18 reworded with its scenarios; JCL-B23 and JCL-B24 and JCL-AC14 and JCL-AC15 new; one Depends-on row and a Does-not-own section
+- `plugins/tempergraph/docs/specs/engine-cli.spec.md`: CLI-B14 names the two verbs by id; one Depends-on row
+- `plugins/tempergraph/docs/specs/plugin-shell.spec.md`: SHL-B5 reworded; SHL-B18 and SHL-B19 new; SHL-AC7 names them; one Depends-on row
+- `plugins/tempergraph/docs/specs/README.md`: one index line for the new spec, as the README asks of a new spec
+
+## Decisions
+
+- The triage note lists no owner decision, so no pause was asked and none was answered; no option was taken by default
+- The proposed label is a record apart from `labels[]` (assumption A1 of the triage note holds); JCL-B18's "a label by a non-person caller being a `candidate`, not gold" is rewritten, not extended, because that label replaced a person's label of the same criterion
+- The sheet and the confirmation are two new verbs of `evals`, not options of `evals label` (U2)
+- The new capability is a spec of its own, the way `calibration-case-intake.spec.md` sits beside the calibration spec, because the rules about one more kind of record, two verbs and their refusals would take the calibration spec past its 30 KB budget; the calibration spec keeps the rules that are about its own labels, states and figures (JCL-B23, JCL-B24) and links the new spec
+- A person is `decided_by: person` as `caller-provenance.spec.md` defines it, the same test `evals label` applies today (assumption A3)
+- A confirmation takes the digest of the whole gate's sheet, and any change anywhere on the sheet refuses it; a person who labels an exception singly first prints the sheet again, because the digest then differs
+- Stale proposed labels are listed apart and are outside the digest, so nothing a person was not shown can be confirmed
+- JCL-B23 names `evals label` and a confirmation as the writers it governs, so the authoring trial's own candidate writer (`plugins/tempergraph/engine/src/tempergraph/author/trial.py`, line 371, which keeps a harvested case `candidate` on purpose) stays outside it
+- CLI-B14 (about 2,200 characters) and SHL-B5 (about 1,300 characters) were over 500 characters before this run; discovery added one list entry to the first and reworded one clause of the second, and restructured neither. The preview's `ts-dis-adrpair` leads name pairs of records that no change of this run touches; no record was edited
+- No decision record was written: no gap is `decision needed`, and no accepted record is changed or contradicted
+
+## Inferred behaviours
+
+- LPC-B2: a later proposed label replaces an earlier one for the same criterion of a case; read in `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (line 296, the replace-by-criterion rule of labels) and JCL-B9 ("one per criterion"); the task is silent
+- LPC-B4: a proposed label beside a person's label that is not stale waits for nobody; derived from criterion 1 ("never replaces or changes a label a person wrote") and the stale rule JCL-B12
+- LPC-B9: printing a sheet leaves every file of the package as it was; the pattern of CCI-B3 in `plugins/tempergraph/docs/specs/calibration-case-intake.spec.md`
+- LPC-B12: the five kinds of change it names (added, changed, made stale, answered, removed) come from criterion 4's "names what changed" and the rule of LPC-B4
+- LPC-B14: the refusals for a name that matches nothing and for an empty set; the pattern of CCI-B11 in `plugins/tempergraph/docs/specs/calibration-case-intake.spec.md`
+- LPC-B15: the sheet's fixed line; from the task's "Proposed design (not binding)", which says the engine cannot see a person read, and the risk line of `plugins/tempergraph/docs/adr/calibration-cases-split-tune-and-holdout.adr.md` (line 38); no numbered criterion asks for it
+- JCL-B23: extracted from `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 283 and 299-300, `read`); the test at `plugins/tempergraph/engine/tests/test_calibration.py` (lines 412-420) pins part of it (one label of two criteria leaves the gate unscored)
+- JCL-B24: `labels_read`, the base the count is read against; the task asks only for the count
+
+## Open questions
+
+- Is a bulk confirmation bearable for a gate whose sheet holds hundreds of entries for check-verified criteria? Options: a) keep JCL-B9 as it is, check-verified criteria labelled and confirmed in bulk; b) let a case be `reviewed` with its check-verified criteria unlabelled, which rewrites JCL-B9 and JCL-B23; c) add a verb that derives the proposed labels of check-verified criteria from a recorded `check.json` with no model, which is new engine work. Until answered: a
+- Is a relayed decision whose person turn does not name the confirmation (`relay: turn_only`, `plugins/tempergraph/docs/specs/caller-provenance.spec.md` PRV-B4) enough to confirm in bulk? Options: a) the test `evals label` applies, `decided_by: person` with any relay; b) only `direct`, since a person turn can never name `evals confirm` among a pause's decision words, as PRV-B21 asks for a widening. Until answered: a
+- May a package file hold the whole caller block? A block carries `host_session`, `trace_id` and `call_id` (PRV-B16), which identify a session, and a case file lies in the package that may be published (SEC-B9 in `plugins/tempergraph/docs/specs/security.spec.md`). Options: a) the label and the proposed label hold the block without those three fields; b) they hold the whole block. Until answered: a
+
+## Left to the plan
+
+- U8: where a proposed label lies (a key in `case.json` or a file beside it) and where the record of a printed sheet lies, which LPC-B9 puts outside the package and LPC-B12 needs so that a refusal can name what changed; how long that record is kept, and what the refusal says when it is gone (LPC-B12 asks it to say that no sheet of that digest was printed in this state root)
+- The digest must be checked against the sheet as it is at the moment of writing: an agent that proposes while a person confirms, and two confirmations at once, are two writers of one `case.json`; each case file needs an atomic write, and the plan says what a failure after some cases were written leaves
+- A `case.json` written before this change may hold labels with `by_person` false, written by `evals label` run by a caller that is no person. They stay in `labels[]`, count as no person's label, are no proposed label and appear on no sheet; the plan decides whether to leave them or to read them as proposed labels
+- A proposed label naming a criterion the gate no longer declares, or a case that was removed: the plan reads the first as stale and the second as removed for the refusal of LPC-B12; no verb removes a proposed label, so a stale one stays listed until a later proposed label replaces it
+- The text of `evals sheet` and of `evals confirm` and their `--json` documents: per case the state after a confirmation and the criteria still unlabelled; the sheet's size has no bound and no paging is asked for
+- The reviewer's handle: `evals label` takes `--reviewer` and defaults to `$USER` (`plugins/tempergraph/engine/src/tempergraph/cli/improve.py`, lines 108 and 300); LPC-B10 says only "the person as `reviewer`", so the plan decides whether `evals confirm` takes the same option and default
+- `evals score` prints no figure in its text today; JCL-B24 asks for the two counts in the text of `evals score` and `evals bar` and in their `--json`
+- The help text of `evals` lists its actions (`plugins/tempergraph/engine/src/tempergraph/cli/improve.py`, lines 37-38) and gains the two verbs; any test that lists the actions follows
+- The skill text and the guide follow SHL-B18 and SHL-B19: `plugins/tempergraph/skills/evals/SKILL.md` says "never writes a gold label itself" (line 3), "a label you invent keeps the case a candidate" (lines 22-23) and "Never write the label yourself" (line 52); the guide `plugins/tempergraph/docs/guides/improving-workflows.guide.md` (lines 157-168) must stay true to it
+- `plugins/tempergraph/engine/tests/test_calibration.py` (lines 401-430) asserts the label an agent's `evals label` writes (`by_person` false): it asserts the behaviour LPC-B1 replaces
+- Not built, by the task's scope: no verb derives proposed labels from a recorded check, and no verb removes a proposed label
+- Outside every criterion, an existing defect that a bulk confirmation inherits: a label write restamps the case's fixture digest and criteria digest (`plugins/tempergraph/engine/src/tempergraph/improve/calibration.py`, lines 297-298), so a write revives the labels the case's older fixture produced; a candidate issue
+
+## Reach
+
+- `plugins/tempergraph/engine/src/tempergraph/author/trial.py` (lines 105-123 and 323-373): a second writer of `labels[]`; `_candidate` writes a label with `by_person` from the caller and replaces the label of the same criterion, so a caller that is no person can still replace a person's label there; LPC-B1 covers `evals label` only
+- `plugins/tempergraph/engine/src/tempergraph/provenance.py` (lines 153-178): `decide` gives the `decided_by` and `relay` that the person test of LPC-B13 reads; `evals sheet` is read-only and reads no signal
+- `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 210-251, 587, 617-740, 832-901): `usable`, `case_set_digest`, `figures`, `State.to_json` and `state` feed the scored cases and the figures that JCL-B24 extends; a score's `case_set_digest` hashes labels by status only, so a confirmation that writes new reviewed cases turns an `accepted` state `stale` (JCL-B17) as any new reviewed case does
+- `plugins/tempergraph/engine/tests/test_contract_tables.py` (lines 60-82): every built long option must appear in a spec; `--digest`, `--case` and `--except` are named in LPC-B10 and LPC-B11
+
+## Reading list
+
+- `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B1 to LPC-B15, LPC-AC1 to LPC-AC11): the behaviours to build and the criteria that prove them
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, JCL-B11, JCL-B12, JCL-B17, JCL-B18, JCL-B23, JCL-B24, JCL-AC14, JCL-AC15): the labels, the state rule and the count
+- `plugins/tempergraph/docs/specs/plugin-shell.spec.md` (SHL-B5, SHL-B18, SHL-B19, SHL-AC7): the eval skill's rules
+- `plugins/tempergraph/docs/specs/engine-cli.spec.md` (CLI-B14, CLI-AC7): the verb listing and the options test
+- `plugins/tempergraph/docs/specs/caller-provenance.spec.md` (PRV-B4, PRV-B12, PRV-B14, PRV-B16): the person test, the relay, the caller block and read-only verbs
+- `plugins/tempergraph/docs/specs/calibration-case-intake.spec.md` (CCI-B3, CCI-B11, CCI-B13): the patterns the new behaviours follow
+- `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 161-200, 210-302, 617-740, 832-901): the case, `usable`, `write_label`, the figures and the state
+- `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` (lines 37-110, 184-187, 237-312): the parsers, the usage error and the `evals label` action to extend
+- `plugins/tempergraph/engine/src/tempergraph/provenance.py` (lines 153-178): the person test
+- `plugins/tempergraph/engine/src/tempergraph/author/trial.py` (lines 105-123, 323-373): the second writer of labels and a caller of `mark_tune`
+- `plugins/tempergraph/engine/tests/test_calibration.py` (lines 240, 396-430): the tests of the behaviour LPC-B1 replaces
+- `plugins/tempergraph/engine/tests/test_contract_tables.py` (lines 60-82): the options drift test
+- `plugins/tempergraph/skills/evals/SKILL.md` (lines 3, 22-23, 35-40, 52): the skill text to bring in line with SHL-B18 and SHL-B19
+- `plugins/tempergraph/docs/guides/improving-workflows.guide.md` (lines 85, 157-168): the guide that follows the skill
+- `plugins/tempergraph/docs/adr/calibration-cases-split-tune-and-holdout.adr.md` (lines 16 and 37-38): the holdout rule and the risk that the sheet's line names

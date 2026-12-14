@@ -7,11 +7,12 @@ The `tempergraph` plugin wraps the engine CLI in skills a person uses from a con
 ## Depends on
 
 - `blueprint-and-scaffold.spec.md`: blueprint, scaffold and authoring checks
-- `caller-provenance.spec.md`: caller provenance; decider (PRV-B14); person turns (PRV-B15)
+- `caller-provenance.spec.md`: caller provenance; decider (PRV-B14); person turns (PRV-B15); a relayed confirmation (PRV-B24)
 - `decision-reasons.spec.md`: an agent's decision names its reason (CLI-B30)
 - `durability-and-resume.spec.md`: wait for the first of several threads (DUR-B16)
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `judge-calibration.spec.md`: judge calibration and acceptance
+- `label-proposals-and-bulk-confirmation.spec.md`: proposed labels and their confirmation (LPC-B1, LPC-B10, LPC-B13)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `lifecycle-skills.spec.md`: upgrade skill procedure (LSK-B13)
 - `local-observability-store.spec.md`: ignored by git (LOS-B4)
@@ -25,7 +26,7 @@ The `tempergraph` plugin wraps the engine CLI in skills a person uses from a con
 
 ### SHL-B5 The skills and what they never do
 
-WHEN the plugin is installed THE plugin SHALL ship the run driver `tempergraph:run` (turn a request into CLI calls, start in the background, report outcomes by exit code, walk the person through each pause; never answer a pause, default a value the workflow asks for or edit run state), the orchestrator ([OSK](orchestrator-skill.spec.md)), the optional schedule skill ([TCK-B21, TCK-B22](schedule-ticks-and-unattended-fires.spec.md); never fire runs from Claude Code's own scheduled tasks, save a schedule the person did not confirm or schedule a tool grant), the project bootstrap `tempergraph:bootstrap` (the state-root ignore rule only; never stage, commit or delete), the install, update and upgrade skills ([LSK](lifecycle-skills.spec.md)), the authoring skill `tempergraph:author` ([AUT](workflow-authoring.spec.md), [AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md); never edit the engine or draw a diagram by model), the operator `tempergraph:operate` (SHL-B17), the troubleshooter `tempergraph:troubleshoot` (read-only diagnosis with ranked hypotheses and next actions; never write, commit, install or run a mutating command) and the eval skill `tempergraph:evals` (never call a model from the runner, never grade, never label).
+WHEN the plugin is installed THE plugin SHALL ship the run driver `tempergraph:run` (turn a request into CLI calls, start in the background, report outcomes by exit code, walk the person through each pause; never answer a pause, default a value the workflow asks for or edit run state), the orchestrator ([OSK](orchestrator-skill.spec.md)), the optional schedule skill ([TCK-B21, TCK-B22](schedule-ticks-and-unattended-fires.spec.md); never fire runs from Claude Code's own scheduled tasks, save a schedule the person did not confirm or schedule a tool grant), the project bootstrap `tempergraph:bootstrap` (the state-root ignore rule only; never stage, commit or delete), the install, update and upgrade skills ([LSK](lifecycle-skills.spec.md)), the authoring skill `tempergraph:author` ([AUT](workflow-authoring.spec.md), [AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md); never edit the engine or draw a diagram by model), the operator `tempergraph:operate` (SHL-B17), the troubleshooter `tempergraph:troubleshoot` (read-only diagnosis with ranked hypotheses and next actions; never write, commit, install or run a mutating command) and the eval skill `tempergraph:evals` (never call a model from the runner, never grade, never write a gold label, never confirm a proposed label).
 
 - GIVEN any shipped skill WHEN the structure test reads it THEN it has frontmatter, its links resolve and it names no shipped workflow
 - GIVEN a backticked `tempergraph …` call in a skill WHEN the structure test reads it THEN it is a verb of the CLI with options the parser builds
@@ -110,6 +111,27 @@ WHEN the eval skill runs THE eval skill SHALL run the free checks first (`evals 
 
 - GIVEN a live suite WHEN the skill would start it THEN it has stated the cap first
 
+### SHL-B18 The eval skill proposes labels only when a person asks
+
+WHEN a person asks the eval skill to prepare labels for calibration cases THE eval skill SHALL record each one as a proposed label with `evals label` and say to the person that it is a proposal ([LPC-B1](label-proposals-and-bulk-confirmation.spec.md)).
+
+- GIVEN a person who asks for labels for a case WHEN the skill prepares them THEN each is recorded with `evals label` and the skill has said that it is a proposal
+- GIVEN no request to prepare labels WHEN the skill meets a case that lacks labels THEN it records no proposed label
+
+### SHL-B19 The eval skill leaves the confirmation to the person
+
+WHEN a sheet of proposed labels is ready to confirm, whoever asks, THE eval skill SHALL leave `evals confirm` to the person and never run it ([LPC-B10](label-proposals-and-bulk-confirmation.spec.md)).
+
+- GIVEN a printed sheet and a person who asks the skill to confirm it WHEN the skill answers THEN it has run no `evals confirm` and has given the person the command
+- GIVEN a skill that prepared the proposed labels itself WHEN the sheet is ready THEN it has run no `evals confirm`
+
+### SHL-B20 The eval skill says how a person confirms
+
+WHEN proposed labels are ready to confirm THE eval skill SHALL tell the person how to confirm them, by the commands to run in their own terminal or by the words that name the confirmation to an agent that relays it ([LPC-B13](label-proposals-and-bulk-confirmation.spec.md), [PRV-B24](caller-provenance.spec.md)).
+
+- GIVEN proposed labels that wait for a person WHEN the skill hands them over THEN it names `evals sheet <workflow> <gate>` and `evals confirm <workflow> <gate> --digest <digest>` as the commands to run in the person's own terminal
+- GIVEN the same hand-over WHEN the skill tells the person what to say to an agent that relays the confirmation THEN it says that the person's own message must name `evals confirm`, that a relayed confirmation is refused when it does not, and that the skill runs none itself
+
 ### SHL-B14 Host hooks write the supervision journal
 
 WHEN Claude Code fires `SessionStart`, `UserPromptSubmit`, `PostToolUse` on `Bash`, `Stop`, `SubagentStop` or `SessionEnd` THE plugin's hooks in `plugins/tempergraph/hooks/hooks.json` SHALL run `tempergraph supervision hook <Event> >/dev/null 2>&1 || true` with a 2 s timeout, writing the supervision journal ([SCO-B10, SCO-B11](supervision-cost.spec.md)): person turns with matched decision words and never the text ([PRV-B15](caller-provenance.spec.md)), engine commands, usage numbers read from the transcript, and `supervision close` at `SessionEnd`.
@@ -138,7 +160,8 @@ WHEN a tracker integration (issue states, autonomy levels, rollout) is wanted TH
 - SHL-AC5 (SHL-B8): The ignore rule is added once with the file's line endings, and tracked state files are reported and not untracked
 - SHL-AC6 (SHL-B14, SHL-B15): The hooks run with a 2 s timeout, never fail the host call, and write nothing inside an engine session or with supervision off
 - SHL-AC8 (SHL-B12, SHL-B17): The troubleshooter's grant holds the reads `events`, `logs` and `attention` and no mutating command, and the operator skill's every `run` and `resume` call carries `--as-agent`, its every `resume` with `--decision` carries `--reason`, and its waits on several threads use `wait --any`
-- SHL-AC7 (SHL-B4, SHL-B6, SHL-B9, SHL-B10, SHL-B11, SHL-B13, SHL-B16): A rubric scenario covers each skill rule these behaviours state
+- SHL-AC7 (SHL-B4, SHL-B6, SHL-B9, SHL-B10, SHL-B11, SHL-B13, SHL-B16, SHL-B18, SHL-B19): A rubric scenario covers each skill rule these behaviours state
+- SHL-AC9 (SHL-B20): The eval skill's text names the two commands a person runs in their own terminal to confirm a sheet and says that the person's own message to an agent that relays the confirmation must name `evals confirm`
 
 ## Open questions
 

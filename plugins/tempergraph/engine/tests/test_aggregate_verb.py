@@ -13,6 +13,7 @@ import re
 import socket
 import time
 from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -97,9 +98,22 @@ def test_prr_ac2_marker_in_an_unread_field_gives_the_same_bytes(tmp_path: Path) 
     assert marker not in out_b.read_text()
 
 
-# RSA-AC2 (and AC 1): no network, run store, home or clock is reached
+# RSA-AC2 and RSA-B2 (and AC 1): no network, run store, home or clock is reached; the date read from
+# `datetime.now` is another day, so the file would differ if the build read the clock
 def test_rsa_ac2_ac1_nothing_but_the_rows_is_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cli_main = importlib.import_module("tempergraph.cli.main")
+    run_aggregate = importlib.import_module("tempergraph.observe.run_aggregate")
+    published_rows = importlib.import_module("tempergraph.observe.published_rows")
+
+    class OtherDay(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> OtherDay:  # type: ignore[override]
+            return cls(2031, 7, 9, 12, 0, 0, tzinfo=tz)
+
+        @classmethod
+        def utcnow(cls) -> OtherDay:  # type: ignore[override]
+            return cls(2031, 7, 9, 12, 0, 0)
+
     src = write_rows(tmp_path / "rows.jsonl", fixture_rows())
     plain = tmp_path / "plain.json"
     assert aggregate(str(src), "--out", str(plain), "--commit", COMMIT)[0] == 0
@@ -117,6 +131,8 @@ def test_rsa_ac2_ac1_nothing_but_the_rows_is_read(tmp_path: Path, monkeypatch: p
         patch.setattr(socket, "socket", unreachable)
         patch.setattr(time, "time", unreachable)
         patch.setattr(time, "localtime", unreachable)
+        patch.setattr(run_aggregate, "datetime", OtherDay)
+        patch.setattr(published_rows, "datetime", OtherDay)
         assert aggregate(str(src), "--out", str(out), "--commit", COMMIT)[0] == 0
     assert out.read_bytes() == plain.read_bytes()
     assert not gone.exists()
@@ -158,9 +174,44 @@ def test_rsa_ac12_ac1_no_commit_given_is_stated(tmp_path: Path) -> None:
     assert json.loads(out.read_text())["source"]["commit"] is None
 
 
-# AC 3: a commit id that is empty or not hexadecimal is refused with exit 2, no output, no file
+# RSA-AC17 and RSA-B21: an --out that cannot be written is refused with exit 2, one line, no file
+@pytest.mark.parametrize("case", ["below_a_file", "existing_folder"])
+def test_rsa_ac17_rsa_b21_unwritable_out_is_refused(tmp_path: Path, case: str) -> None:  # AC 1
+    src = write_rows(tmp_path / "r.jsonl", [make_row()])
+    if case == "below_a_file":
+        blocker = tmp_path / "blocker"
+        blocker.write_text("x", encoding="utf-8")
+        out = blocker / "deep" / "out.json"
+    else:
+        out = tmp_path / "folder"
+        out.mkdir()
+    code, stdout, stderr = aggregate(str(src), "--out", str(out))
+    assert code == 2
+    assert stdout == ""
+    assert "Traceback" not in stderr
+    lines = stderr.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("tempergraph: refused:")
+    assert str(out) in lines[0]
+    assert "Error" in lines[0]
+    assert not list(tmp_path.rglob(".aggregate-*.tmp"))
+    if case == "below_a_file":
+        assert blocker.read_text(encoding="utf-8") == "x"
+    else:
+        assert out.is_dir() and not list(out.iterdir())
+
+
+def test_rsa_ac17_rsa_b21_writable_out_in_a_new_folder_still_writes(tmp_path: Path) -> None:
+    src = write_rows(tmp_path / "r.jsonl", [make_row()])
+    out = tmp_path / "new" / "out.json"
+    code, stdout, stderr = aggregate(str(src), "--out", str(out))
+    assert code == 0, stderr
+    assert stdout == "" and out.is_file()
+
+
+# RSA-AC12 and RSA-B18: a commit id that is empty or not hexadecimal is refused with exit 2, no output, no file
 @pytest.mark.parametrize("bad", ["main", "", "abc/def", "12g4"])
-def test_ac3_commit_that_is_not_hexadecimal_is_refused(tmp_path: Path, bad: str) -> None:
+def test_rsa_ac12_rsa_b18_commit_that_is_not_hexadecimal_is_refused(tmp_path: Path, bad: str) -> None:  # AC 3
     src = write_rows(tmp_path / "r.jsonl", [make_row()])
     out = tmp_path / "out.json"
     code, stdout, stderr = aggregate(str(src), "--out", str(out), "--commit", bad)

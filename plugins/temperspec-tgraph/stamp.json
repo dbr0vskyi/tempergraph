@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "engine_version": "0.11.4",
+  "engine_version": "0.12.0",
   "workflow_api": 1,
-  "workflow_version": "0.8.0+c25945c51b83",
-  "docs_digest": "81707889b26eceb0a2d0006bb693c228092f5ebfe3ae1934231e21693fd356fc",
+  "workflow_version": "0.9.0+363eb9a7e8a3",
+  "docs_digest": "e9bbedc1791ef369540df3a3f2668bdc075a4895968709f0e5e129ec520d7890",
   "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
     {
@@ -111,6 +111,7 @@
       "Write"
     ]
   },
+  "revisit": {},
   "audit": [
     "hold-time-exposure|code||workflow/temperspec/__init__.py",
     "hold-time-exposure|discovery||workflow/temperspec/__init__.py",
@@ -134,6 +135,7 @@
     "outcome-unverified-blocker|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|phase|ts-phs-change|outcome.json",
     "outcome-unverified-blocker|phase|ts-phs-scope|outcome.json",
+    "outcome-unverified-blocker|plan|ts-plan-arch|outcome.json",
     "outcome-unverified-blocker|plan|ts-plan-spec|outcome.json",
     "outcome-unverified-blocker|read_component|ts-rdc-answers|outcome.json",
     "outcome-unverified-blocker|read_component|ts-rdc-cited|outcome.json",
@@ -144,25 +146,29 @@
     "outcome-unverified-blocker|triage|ts-tri-gaps|outcome.json",
     "oversized-step|code||workflow/temperspec/__init__.py",
     "oversized-step|discovery||workflow/temperspec/__init__.py",
+    "oversized-step|expand||workflow/temperspec/__init__.py",
+    "oversized-step|plan||workflow/temperspec/__init__.py",
+    "oversized-step|setup||workflow/temperspec/__init__.py",
     "oversized-step|triage||workflow/temperspec/__init__.py",
     "readiness:needs-work|code||",
     "readiness:needs-work|discovery||",
     "readiness:needs-work|outcome||",
     "readiness:needs-work|phase||",
+    "readiness:needs-work|plan||",
     "readiness:needs-work|setup||",
     "validate:criterion-overlap|code||",
     "validate:criterion-overlap|discovery||",
     "validate:criterion-overlap|phase||",
+    "validate:criterion-overlap|plan||",
     "validate:criterion-overlap|setup||",
     "validate:criterion-overlap|||",
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 38,
+  "outcome_revision": 44,
   "baseline": {
     "error": 0,
-    "warning": 54
+    "warning": 41
   },
-  "upgrade_id": "temperspec-0.11.4",
-  "stamped_at": "2026-12-09T22:34:18.550Z"
+  "stamped_at": "2026-12-14T11:22:35.334Z"
 }

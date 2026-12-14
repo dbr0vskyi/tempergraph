@@ -39,6 +39,9 @@ def test_verbs_on_a_state_root_with_no_lost_runner_start_nothing(repo: Path, mon
     codes = [cli(repo, ex, "status")[0], cli(repo, ex, "attention")[0],
              cli(repo, ex, "stop", "demo/T-1")[0], cli(repo, ex, "stop", "demo/T-2")[0]]
     assert codes == [0, 0, ExitCode.USAGE, ExitCode.USAGE]  # a paused thread holds no lock either
+    for task in ("T-1", "T-2"):  # `why` of the finished and the paused thread, in both forms
+        assert cli(repo, ex, "why", f"demo/{task}")[0] == 0
+        assert cli(repo, ex, "why", f"demo/{task}", "--json")[0] == 0
     assert ex.calls == [] and started == []  # no session, no loop child
     assert sorted(child.tickets_dir(home_path()).glob("*.json")) == tickets_before
     assert (hash_tree(root), hash_tree(home_path())) == before

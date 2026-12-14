@@ -1,7 +1,8 @@
 """temperspec: a task goes from triage through discovery and a plan to tested code and a draft pull request.
 
 `prepare` runs no session: it installs the rule files and the project note, and sends a repository that has
-no overview spec through `setup`, which writes the overview and one spec per component from the code as it is.
+no overview spec through `setup`, which writes the overview and a spec for each component the request names (every
+component when it names none) from the code as it is.
 Setup starts with its reading sessions: `list_components` lists the component folders and `read_component` reads
 each in a read-only session, three at a time, before `setup` writes the specs from their findings (spec
 parallel-reading).
@@ -78,11 +79,12 @@ from .checks import (
     owner_answers_check,
     phase_check,
     plan_check,
+    read_component_check,
     review_check,
     setup_check,
     triage_check,
 )
-from .regeneration import regenerate, regeneration_check
+from .regeneration import regenerate, regenerate_before_gate, regeneration_check
 from .removal import remove_marked
 from .routing import (
     commit_step,
@@ -193,7 +195,14 @@ def workflow() -> Any:
                     "takes a default for each owner decision, no step stops for one, and the pull request lists the "
                     "defaults as assumptions to confirm. `blocking` sorts the same way and pauses the run once, after "
                     "the reading sessions, for the owner decisions, each with its default. `always` pauses once in the same way and "
-                    "also asks whether the reading of each findable gap is right")},
+                    "also asks whether the reading of each findable gap is right"),
+                  "base_failures": Setting(
+            kind="choice", default="answer_once", choices=["answer_once", "each_gate"],
+            meaning="How often a run asks about a verification command that fails the same way at the run's base "
+                    "commit. `answer_once`: a `proceed` answer at the code gate's pause stands for the same command, "
+                    "exit code and failure at the later gates of the run. `each_gate`: every gate whose command "
+                    "fails so pauses again; `--set settings.base_failures=each_gate` on a resume revokes the "
+                    "standing answer")},
         units={
             "prepare": Script(
                 call=prepare, summary="Install rules and the project note; see if setup is due",
@@ -203,7 +212,8 @@ def workflow() -> Any:
             "setup_route": Route(select=route_setup, targets=["list_components", "triage"]),
             "list_components": Script(
                 call=list_components, summary="List the component folders to read", side_effects="workspace",
-                gate=Gate(), produces={"component_list": "file"}),
+                gate=Gate(), produces={"component_list": "file",
+                                       "component_scope": Value(max_chars=4000, overflow="keep")}),
             "read_component": Map(
                 items_from=("list_components", "component_list"), mode="concurrent", concurrency=3,
                 on_empty="skip",
@@ -211,9 +221,10 @@ def workflow() -> Any:
                     prompt=text("prompts/read_component.md"), summary="Read one component folder; report findings",
                     **_sized("read_component"), tools=READ, timeout_s=1200,
                     produces={"component_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
-                    gate=Gate(judge=_judge("read_component", []), on_budget_spent="stop"))),
+                    gate=Gate(check=read_component_check, judge=_judge("read_component", []),
+                              on_budget_spent="stop"))),
             "setup": Step(
-                prompt=text("prompts/setup.md"), summary="Write the overview spec and one spec per component",
+                prompt=text("prompts/setup.md"), summary="Write the overview and a spec per component in scope",
                 **_sized("setup"), tools=[*READ, "edit", "write"], timeout_s=3600,
                 produces={"overview": "file", "setup_note": "file"}, after=[_commit()],
                 gate=Gate(check=setup_check, judge=_judge("setup", ["overview", "setup_note"]),
@@ -224,7 +235,8 @@ def workflow() -> Any:
                 produces={"triage_note": "file", "gaps": Value(choices=["some", "none"]),
                           "route": Value(choices=list(specfmt.ROUTES)),
                           "covered": Value(choices=["no", "yes"], optional=True)},
-                after=[_commit()], route=route_triage, route_targets=["discovery_short", "read_gap", "plan", "code"],
+                after=[_commit()], self_check=True,
+                route=route_triage, route_targets=["discovery_short", "read_gap", "plan", "code"],
                 gate=Gate(check=triage_check, judge=_judge("triage", ["triage_note"]), on_budget_spent="stop")),
             "discovery_short": Step(
                 prompt=text("prompts/discovery_short.md"),
@@ -298,7 +310,12 @@ def workflow() -> Any:
                 **_sized("code"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=5400,
                 produces={"code_report": "file", "tests_passed": Value(choices=["yes", "no"])},
                 # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
-                after=[_removal(), _commit()], self_check=True,
+                # RGN-B21: the due regenerations run and commit after the step's own commit, so the gate below
+                # sees the regenerated tree; the unit `regeneration` judges that pass.
+                after=[_removal(), _commit(),
+                       Script(call=regenerate_before_gate, name="regeneration_pass", side_effects="workspace",
+                              summary="Regenerate declared files that changed, before the gate")],
+                self_check=True,
                 # The limit is for the whole check, every verification command together. The engine's own
                 # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
                 gate=Gate(check=code_check, check_timeout_s=3600,
@@ -307,9 +324,11 @@ def workflow() -> Any:
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
                                                 "plan": "optional"}, timeout_s=1800),
                           back_targets=["plan", "discovery", "triage"])),
-            # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session runs the
-            # regenerations the repository declares in `tempergraph.regenerations.json` for the files whose inputs the run
-            # changed, and commits what they wrote; its gate's check turns what the call recorded into a verdict.
+            # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session judges
+            # the pass of the regenerations the repository declares in `tempergraph.regenerations.json` for the files
+            # whose inputs the run changed; the pass ran after the code step's session and before its gate (the `after`
+            # script of the step) and committed what the commands wrote; the unit's gate check turns the record into a
+            # verdict, and a call with no pass to judge runs it (a retry).
             # RGF-B1 to RGF-B8: a failure goes back to the code step alone, on both arms, once; a second failure
             # pauses, and a failure of the environment pauses at once.
             "regeneration": Script(

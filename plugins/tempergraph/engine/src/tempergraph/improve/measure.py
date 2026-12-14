@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from tempergraph.contracts import counts_as_met
 from tempergraph.improve import params
 from tempergraph.improve.codehost import CodeHost
 from tempergraph.improve.loop_text import first_line
@@ -67,12 +68,14 @@ def window_figures(root: Path, workflow: str, label: str, segs: Sequence[Mapping
                 sessions += 1
                 retries += r.get("session_kind") == "retry"
     outcomes: dict[str, int] = {}
+    met = 0
     for rows in threads.values():
-        o = (rows[-1].get("outcome") or {}).get("verdict")
+        rec = rows[-1].get("outcome") or {}
+        o = rec.get("verdict")
         if o:
             outcomes[o] = outcomes.get(o, 0) + 1
+            met += counts_as_met(rec)  # OUT-B39: a run that left a criterion out is not counted as met
     graded = sum(v for k, v in outcomes.items() if k != "not_reached")
-    met = outcomes.get("met", 0) + outcomes.get("met_with_open", 0)
     return {"version": version, "runs": n, "cost_per_run": round(cost / n, 4) if n else None,
             "repeat_share": round(retries / sessions, 3) if sessions else None,
             "gate_pass_rate": round(passes / gates, 3) if gates else None,

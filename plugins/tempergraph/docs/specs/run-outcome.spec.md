@@ -11,7 +11,8 @@ Every workflow states what a good outcome of one run is, and everything that gra
 - `check-contract-and-command-runs.spec.md`: check failures (CHK-B15)
 - `check-time-limit.spec.md`: the outcome gate's check limit (CLIM-B4)
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10)
-- `contracts.spec.md`: workflow fields (CON-B4)
+- `contracts.spec.md`: workflow fields (CON-B4); optional criterion fields (CON-B16); a criterion's conditions (CON-B18 to CON-B21)
+- `criterion-selection.spec.md`: a criterion a gate did not select (CSL-B7)
 - `eval-suites.spec.md`: check cases (EVS-B9); judge-graded rates carry the judge's error (EVS-B15)
 - `feedback-and-judge-reliability.spec.md`: feedback labels and judge reliability
 - `gate-and-human.spec.md`: gate and human nodes
@@ -24,6 +25,7 @@ Every workflow states what a good outcome of one run is, and everything that gra
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
 - `self-improvement.spec.md`: lenses (SIL-B10)
 - `supervision-metrics.spec.md`: touches (SUP-B9); workflow aggregates (SUP-B12); supervision criteria for promotion (SUP-B17)
+- `thread-continuation.spec.md`: the criteria a start left out (CTN-B7)
 - `version-metadata.spec.md`: workflow version fields (VER-B14)
 - `workflow-audit.spec.md`: workflow audit
 - `workflow-authoring.spec.md`: verification search order (AUT-B18); decisions and assumptions (AUT-B22); revise mode (AUT-B25)
@@ -171,6 +173,55 @@ WHEN `outcome show` and `outcome candidates` count the escapes of a workflow THE
 - GIVEN a `met` run whose `later[]` holds an entry with one review in state `changes_requested` WHEN `outcome show` runs THEN it is counted as an escape
 - GIVEN a `met_with_open` run whose `later[]` holds an entry with a review in state `changes_requested`, and a `met` run whose `later[]` entries hold approvals and follow-up commits that changed only files the run did not write WHEN `outcome show` runs THEN neither is counted
 
+### OUT-B33 Optional criterion fields in the outcome file
+
+WHEN a criterion of `outcome.json` declares `consumer`, `check_reads`, `about_package` or `applies` THE engine SHALL read each onto the criterion of the gate that carries it, as [CON-B16, CON-B18](contracts.spec.md) read them.
+
+- GIVEN an intermediate criterion that declares `consumer` and `about_package: true` WHEN its unit's gate is built THEN the gate's criterion holds both
+- GIVEN a final criterion that declares `check_reads: prose` WHEN the outcome gate is built THEN the gate's criterion holds `check_reads` as `prose`
+- GIVEN a final criterion that declares `applies` with one condition WHEN the outcome gate is built THEN the gate's criterion holds that condition
+
+### OUT-B34 An unknown check source is an invalid criterion
+
+WHEN a criterion of `outcome.json` declares `check_reads` as a word other than `field` or `prose` THE engine SHALL report `outcome-criterion-invalid` for it, as OUT-B22 does for an unknown `verified_by`.
+
+- GIVEN a criterion with `check_reads: robot` WHEN the package validates THEN it reports `outcome-criterion-invalid`
+
+### OUT-B35 An unusable condition is an invalid criterion
+
+WHEN a criterion of `outcome.json` declares an `applies` that [CON-B19, CON-B20 or CON-B21](contracts.spec.md) refuse THE engine SHALL report `outcome-criterion-invalid` for it, as OUT-B22 does for an unknown `verified_by`.
+
+- GIVEN a final criterion whose condition lists an arm that its switch does not declare WHEN the package validates THEN it reports `outcome-criterion-invalid`
+
+### OUT-B36 A criterion that was not selected is not applicable
+
+WHEN the outcome record counts a criterion, final or intermediate, that the gate holding it did not select ([CSL-B7](criterion-selection.spec.md)) THE engine SHALL give it the status `n_a`, so that it neither fails the verdict nor leaves it `met_with_open`.
+
+- GIVEN a final judged criterion that applies only when switch `a` took `x`, a run whose `a` took `y` and every other final criterion MET WHEN the outcome record is written THEN the criterion is `n_a` and the verdict is `met`
+- GIVEN an intermediate criterion that its unit's gate did not select WHEN the record is written THEN its entry in `intermediate[]` has the status `n_a`
+
+### OUT-B37 A criterion the start left out is listed as not met
+
+WHEN the outcome record of a thread that continues another ([CTN-B7](thread-continuation.spec.md)) is written THE engine SHALL add `left_out[]` to it, one entry for each criterion the start left out, holding its `label`, its `reason` and the status `left_out`, which no verdict, rate or count reads as `MET`, and add no key when the start left none out.
+
+- GIVEN a start that left out `c3` for a stated reason and a run whose gates all pass WHEN the record is written THEN `left_out[]` holds one entry with the label `c3`, that reason and the status `left_out`
+- GIVEN a start that only changed `c2` WHEN the record is written THEN the record has no `left_out` key
+- GIVEN a run that continues no thread WHEN the record is written THEN it holds the keys of OUT-B18 and no `left_out`
+
+### OUT-B38 A criterion left out caps the verdict
+
+WHEN the outcome record lists a criterion as left out and OUT-B18 would give the verdict `met` THE engine SHALL give `met_with_open`.
+
+- GIVEN every blocker MET and one criterion left out WHEN the record is written THEN the verdict is `met_with_open`
+- GIVEN a blocker UNMET and one criterion left out WHEN the record is written THEN the verdict is `unmet`
+- GIVEN a run that ended before the outcome gate and one criterion left out THEN the verdict is `not_reached`
+
+### OUT-B39 A criterion left out is never counted as met
+
+WHEN a measure counts `met` or `met_with_open` records THE engine SHALL not count one that lists a criterion left out ([OUT-B37](run-outcome.spec.md)).
+
+- GIVEN two passed runs, one with a criterion left out WHEN the met rate is counted THEN it is 1 of 2
+
 ## Acceptance criteria
 
 - OUT-AC1 (OUT-B8, OUT-B9, OUT-B10, OUT-B12, OUT-B22): Every outcome validation code has a fixture `outcome.json` that fails with its own code
@@ -180,6 +231,10 @@ WHEN `outcome show` and `outcome candidates` count the escapes of a workflow THE
 - OUT-AC5 (OUT-B5, OUT-B6, OUT-B7, OUT-B20, OUT-B21): The revision classifier labels each change kind from parsed files only, and a weakening by any caller but a person is refused
 - OUT-AC6 (OUT-B17): The outcome lens of self-improvement reads the outcome record and starts no judge of its own when the record has a judged verdict
 - OUT-AC10 (OUT-B26): A fixture workflow with a `met` run that was rerun, a `met_with_open` run that was rerun, a `met` run whose `later[]` holds an entry with a review in state `changes_requested`, a `met` run whose `later[]` holds an entry with a follow-up commit that changed a file it wrote, a `met_with_open` run whose `later[]` holds an entry with a review in state `changes_requested`, and a `met` run with none of these shows exactly the first four as escapes in `outcome show` and `outcome candidates`
+- OUT-AC16 (OUT-B33, OUT-B34): An `outcome.json` whose intermediate and final criteria declare `consumer`, `check_reads` and `about_package` gives the gates criteria that hold the three, and one whose `check_reads` is another word than `field` or `prose` is `outcome-criterion-invalid`
+- OUT-AC17 (OUT-B33, OUT-B35, OUT-B36): An `outcome.json` whose criteria declare `applies` gives the gates criteria that hold the conditions, one whose condition lists an arm its switch lacks is `outcome-criterion-invalid`, and the outcome record of a fixture run whose gates did not select a final and an intermediate criterion gives each `n_a` and the verdict `met`
+- OUT-AC18 (OUT-B37, OUT-B38): A fixture run through `run` and `resume` with a scripted judge, started with `--continues` and one left-out entry and with every gate passing, writes an outcome record whose `left_out[]` holds that entry with the status `left_out` and whose verdict is `met_with_open`, while the same fixture started with only a `--changed` entry, and one that continues no thread, write a record with no `left_out` key and the verdict `met`
+- OUT-AC19 (OUT-B39): Ledger rows of a run that left a criterion out and one that did not give met shares counting the second only
 
 ## Open questions
 

@@ -206,6 +206,8 @@ def sink_row(row: dict[str, Any], sink: Sink, key: bytes) -> dict[str, Any]:
     """The row a sink receives from a local `run` row: hashed names, no free text (CST-B11, CST-B5)."""
     who = _who(row.get("state_root"))
     out = {k: row.get(k) for k in COPY}
+    if isinstance(row.get("criteria_left_out"), int) and row["criteria_left_out"] > 0:
+        out["criteria_left_out"] = row["criteria_left_out"]  # CST-B25: a number, and no key when none was left out
     out["thread_hash"] = digest(key, str(row.get("thread_id")))
     out["repo_id"] = _repo_id(sink, key, who)
     out["user"] = (digest(key, who.email) if who.email else None) if sink.user == "hash" \

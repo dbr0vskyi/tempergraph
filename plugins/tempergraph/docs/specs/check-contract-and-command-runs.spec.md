@@ -7,6 +7,8 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 ## Depends on
 
 - `budgets-and-failures.spec.md`: cause picks the counter (BUD-B1); trip back clears (BUD-B4)
+- `command-run-reuse.spec.md`: the key of a stored run (CRR-B1)
+- `command-run-overlay.spec.md`: files laid over the base checkout (CRO-B1), the refusal of a call (CRO-B8)
 - `contracts.spec.md`: unit fields (CON-B5); input and routing declarations (CON-B9)
 - `finalizer-contract.spec.md`: finalizer contract
 - `judge-and-verdict.spec.md`: judge and verdict
@@ -28,12 +30,13 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 ## Does not own
 
 - A command killed at its limit, from its row to its run alone: `killed-commands.spec.md`
+- The key of a stored run in the workspace, the paths a call leaves out and what the `check` record lists of a check's commands: `command-run-reuse.spec.md`
 
 ## Behaviours
 
 ### CHK-B10 The context a check receives
 
-WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` named by `GateSpec.check`, is called THE engine SHALL give it `unit`, `item` (for a mapped item, [MAP](map-unit.spec.md)), `visit` and `attempt`; `preview` (true under `self-check`, a check needing no branch on it); `workdir` (the attempt's workspace, OVR-B12); `main_checkout` (read-only, for a resolver's decisions such as which interpreter to use); `request` (`{task_id, inputs}`, [CON-B9](contracts.spec.md)); `artifacts` (every artifact the unit's path produced, by key, item-keyed for map items); `values` ([VAL](step-values-and-template-keys.spec.md)); `facts` (earlier checks' facts on this path, by unit and key); `git` (`GitFacts` from the engine's git reader before the check starts, or `None` outside git: `branch`, `base`, `head`, `base_head`, `own_base`, `clean` meaning no tracked change and no untracked file outside the state root, `pushed` meaning the head commit is on a remote-tracking ref, `changed_paths` from `own_base` at most 500 with a count beyond, `commits_since_base` ids and scrubbed subjects at most 100); `changed_paths` (git's, or outside git the manifest's, [WSP-B15, WSP-B24](workspace-and-concurrency.spec.md)); `session` (the attempt's session record, or `None`, CHK-B24, CHK-B25); `settings` (the workflow's resolved settings, read-only); `criteria` (the gate's `{id, mechanical}` list); `deadline_s` (seconds left of the gate's check limit); `read_text(path, max_bytes=1_000_000)`, refusing a path outside `workdir`; `resolve(text)`; and `run(cmd, timeout_s=None, reuse=False, min_start_s=0, at_base=False, python_path=())`, `CheckResult` and `CheckFinding` being shared types ([SSN-B8](session-contract.spec.md)).
+WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` named by `GateSpec.check`, is called THE engine SHALL give it `unit`, `item` (for a mapped item, [MAP](map-unit.spec.md)), `visit` and `attempt`; `preview` (true under `self-check`, a check needing no branch on it); `workdir` (the attempt's workspace, OVR-B12); `main_checkout` (read-only, for a resolver's decisions such as which interpreter to use); `request` (`{task_id, inputs}`, [CON-B9](contracts.spec.md)); `artifacts` (every artifact the unit's path produced, by key, item-keyed for map items); `values` ([VAL](step-values-and-template-keys.spec.md)); `adjustment` ([CTN-B14](thread-continuation.spec.md)); `facts` (earlier checks' facts on this path, by unit and key); `git` (`GitFacts` from the engine's git reader before the check starts, or `None` outside git: `branch`, `base`, `head`, `base_head`, `own_base`, `clean` meaning no tracked change and no untracked file outside the state root, `pushed` meaning the head commit is on a remote-tracking ref, `changed_paths` from `own_base` at most 500 with a count beyond, `commits_since_base` ids and scrubbed subjects at most 100); `changed_paths` (git's, or outside git the manifest's, [WSP-B15, WSP-B24](workspace-and-concurrency.spec.md)); `session` (the attempt's session record, or `None`, CHK-B24, CHK-B25); `settings` (the workflow's resolved settings, read-only); `criteria` (the gate's `{id, mechanical}` list); `deadline_s` (seconds left of the gate's check limit); `read_text(path, max_bytes=1_000_000)`, refusing a path outside `workdir`; `resolve(text)`; and `run(cmd, timeout_s=None, reuse=False, min_start_s=0, at_base=False, python_path=(), leave_out=(), overlay=())`, `CheckResult` and `CheckFinding` being shared types ([SSN-B8](session-contract.spec.md)).
 
 - GIVEN `read_text` on a path outside the workspace WHEN called THEN it is refused and the check sees an error value
 
@@ -61,22 +64,21 @@ WHEN a check, the tool host or a step's commands block resolves a command THE en
 
 ### CHK-B12 Command runs
 
-WHEN `run` starts a resolved command through the engine's check launch site ([SEC-B7](security.spec.md)) THE engine SHALL launch the list argv with no shell, standard input closed, in `cwd` or `workdir` (at the base, the same folder of the base checkout, CHK-B18) and with the engine's environment less credentials, as for the tool host; write output to `<thread>/checks/<unit>/<attempt>/<n>.out`, never a pipe; limit it to `min(timeout_s, deadline_s)`, ending the whole process tree on expiry (POSIX process group, Windows job object); not start it, returning `not_started: true`, when `deadline_s < min_start_s`; count as a result an exit code in the prefix's `finished_exit_codes` (default any normal exit) and as `finished: false` a signal, a kill, the limit or an unlisted code; and return a `CommandRun` of the scrubbed `argv`, `program_path`, `exit_code`, `finished`, `timed_out`, `not_started`, `reused`, `at_base`, `duration_s`, `output_path` and `tail` (the last 40 lines and any line matching the prefix's `summary_pattern`, scrubbed, at most 8,000 characters), with the workspace, main checkout, home folder and interpreter prefix replaced by `<workdir>`, `<main>`, `<home>` and `<python>` in `tail` and `program_path`, the environment evidence; `finished_exit_codes`, `no_reuse_exit_codes` and `summary_pattern` being optional per-prefix fields of the command allow-list entry.
+WHEN `run` starts a resolved command through the engine's check launch site ([SEC-B7](security.spec.md)) THE engine SHALL launch the list argv with no shell, standard input closed, in `cwd` or `workdir` (at the base, the same folder of the base checkout, CHK-B18) and with the engine's environment less credentials, as for the tool host; write output to `<thread>/checks/<unit>/<attempt>/<n>.out`, never a pipe; limit it to `min(timeout_s, deadline_s)` (CLRD-B1/B4), ending the whole process tree on expiry (POSIX process group, Windows job object); not start it, returning `not_started: true`, when `deadline_s < min_start_s`; count as a result an exit code in the prefix's `finished_exit_codes` (default any normal exit) and as `finished: false` a signal, a kill, the limit or an unlisted code; and return a `CommandRun` of the scrubbed `argv`, `program_path`, `exit_code`, `finished`, `timed_out`, `not_started`, `reused`, `at_base`, `duration_s`, `output_path` and `tail` (the last 40 lines and any line matching the prefix's `summary_pattern`, scrubbed, at most 8,000 characters), with the workspace, main checkout, home folder and interpreter prefix replaced by `<workdir>`, `<main>`, `<home>` and `<python>` in `tail` and `program_path`, the environment evidence; `finished_exit_codes`, `no_reuse_exit_codes` and `summary_pattern` being optional per-prefix fields of the command allow-list entry.
 
 - GIVEN a child that outlives its parent WHEN the limit passes THEN no process of the tree remains
 
 ### CHK-B13 Reuse of command runs
 
-WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true`, the key a digest of argv, working folder, `python_path`, resolved program path and the content of the tree, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`; the content of the tree is every file git tracks and every untracked file git does not ignore (every file, outside a git repository), outside the state root, each by path, bytes and executable bit ([decision](../adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md)).
+WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key ([CRR-B1](command-run-reuse.spec.md), CHK-B20 at the base), marked `reused: true`, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
 
 - GIVEN an earlier run that exited 0 or 1 WHEN the key matches THEN it is reused
 - GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes` WHEN the key matches THEN it is never returned as reused and runs again
-- GIVEN an earlier run made while files were not yet committed WHEN those files are committed with no other change and the same command runs with `reuse=True` THEN the earlier run is reused
-- GIVEN an earlier run WHEN a tracked file changes, or an untracked file that git does not ignore is added or removed, and the same command runs with `reuse=True` THEN it runs again
+- GIVEN a run stored by another thread WHEN the key matches THEN it is not returned and the command runs
 
 ### CHK-B18 A command run at the base
 
-WHEN `run` is called with `at_base=True` and the run has a base commit (`git.base`, the commit its worktree started from, [WTR-B21, WTR-B24](worktree-mode.spec.md)) THE engine SHALL run the command, as it resolves for the workspace, in a clean checkout of that commit made outside the workspace and the main checkout, starting in the same folder of the repository as a run in the workspace would, with the launch, environment, limit, output file and record of CHK-B12, and return the run's record marked `at_base: true`.
+WHEN `run` is called with `at_base=True` and the run has a base commit (`git.base`, [WTR-B21, WTR-B24](worktree-mode.spec.md)) THE engine SHALL run the command, as it resolves for the workspace, in a clean checkout of that commit (`overlay`: CRO-B1) made outside the workspace and the main checkout, starting in the same folder of the repository as a run in the workspace would, with the launch, environment, limit, output file and record of CHK-B12, the record marked `at_base: true`.
 
 - GIVEN a command that exits 1 in the workspace and exits 0 on the base commit WHEN `run` is called with `at_base=True` THEN the run reads `exit_code: 0` and `at_base: true` and no file of the workspace has changed
 - GIVEN a commit and an uncommitted edit since the base WHEN a command that prints a changed file runs at the base THEN it prints the file as the base commit has it
@@ -84,18 +86,17 @@ WHEN `run` is called with `at_base=True` and the run has a base commit (`git.bas
 
 ### CHK-B19 A run at the base that cannot start
 
-WHEN `run` is called with `at_base=True` and the run has no base commit, or the base commit cannot be checked out, or the command's folder is not in the base commit THE engine SHALL not start the command, return `not_started: true` with `at_base: true` and change nothing in the repository.
+WHEN `run` is called with `at_base=True` and the run has no base commit, or the base commit cannot be checked out, or the command's folder is not in the base commit, or CRO-B8 refuses the call THE engine SHALL not start the command, return `not_started: true` with `at_base: true` and change nothing in the repository.
 
 - GIVEN a run with no base commit (outside git, or in place) WHEN `run` is called with `at_base=True` THEN the run is `not_started` and nothing is checked out
 - GIVEN `cd newpkg && pytest` and a base commit that holds no `newpkg` folder WHEN run at the base THEN the run is `not_started`
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL store what CHK-B13 stores.
+WHEN `run` is called with `at_base=True`, `reuse=True`, no `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path` and the base commit and never of the workspace's head, status or files, the unit or the visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
 
-- GIVEN a run at the base in attempt 1 of a visit WHEN attempt 2 of the same visit asks for the same command at the base after a file of the workspace changed THEN no process starts and the run is `reused: true`
-- GIVEN the same command asked for at the base in the next visit of the unit WHEN the check runs THEN it starts again
-- GIVEN a run at the base killed at the limit WHEN the same command is asked for again in the visit THEN it starts again
+- GIVEN a run at the base by one unit WHEN another unit of the thread asks for the same command at the same base commit after a file of the workspace changed THEN no process starts and the run is `reused: true`
+- GIVEN a run at the base WHEN the same command is asked for at another base commit THEN it starts
 
 ### CHK-B21 The base checkout leaves nothing behind
 
@@ -127,7 +128,7 @@ WHEN a check raises THE engine SHALL record a check FAIL with the exception type
 
 ### CHK-B16 The check worker and its limit
 
-WHEN a check runs THE engine SHALL run it in a child engine process, the check worker, that receives the context as a document on standard input like the library executors' workers ([ADR `in-process-executors-run-in-a-worker-process`](../adr/in-process-executors-run-in-a-worker-process.adr.md)), carrying the engine's import path and the map of workflow packages' private import names to their folders ([PKG](workflow-package.spec.md)) so it imports the check by its reference alone; bound the whole check by the gate's check limit; and end the worker and its process tree at the limit plus 30 s.
+WHEN a check runs THE engine SHALL run it in a child engine process, the check worker, that receives the context as a document on standard input like the library executors' workers ([ADR `in-process-executors-run-in-a-worker-process`](../adr/in-process-executors-run-in-a-worker-process.adr.md)), carrying the engine's import path and the map of workflow packages' private import names to their folders ([PKG](workflow-package.spec.md)) so it imports the check by its reference alone; bound the whole check by the gate's check limit, and end the worker and its process tree at the limit plus 30 s.
 
 - GIVEN a check whose code hangs WHEN the limit plus 30 s passes THEN the worker and its tree are ended
 
@@ -146,13 +147,14 @@ WHEN a check FAILs a `mechanical` criterion THE engine SHALL start no judge sess
 
 ### CHK-B2 Mechanical pass is given
 
-WHEN a check passes a `mechanical` criterion THE judge brief SHALL show the criterion with the check's finding and the fixed sentence that the check verified it and its evidence is to be taken as given, the judge grading only what the check does not cover.
+WHEN a check decides a `mechanical` criterion, by a finding that names it with status `pass` or `n_a` and none with status `maybe`, THE engine SHALL give the judge that finding as evidence and not ask the judge to grade the criterion.
 
-- GIVEN a passed mechanical criterion WHEN the judge runs THEN its brief marks the criterion verified by the check
+- GIVEN a passed `mechanical` criterion WHEN the prompt is rendered THEN it is not listed and its finding is given as evidence
+- GIVEN a `mechanical` criterion with a `maybe` finding WHEN the prompt is rendered THEN it is listed for grading
 
 ### CHK-B3 Not applicable
 
-WHEN a check marks a criterion `n_a` with a reason THE judge SHALL be shown the criterion as N/A with that reason, and an N/A from the judge on it SHALL count as reasoned ([JDG](judge-and-verdict.spec.md)).
+WHEN a check marks a criterion that is not `mechanical` `n_a` with a reason THE judge SHALL be shown the criterion as N/A with that reason, and an N/A from the judge on it SHALL count as reasoned ([JDG](judge-and-verdict.spec.md)).
 
 - GIVEN no plan folder and `{criterion: plan-search, status: n_a, message: "no plan folder"}` WHEN the judge grades THEN the criterion shows as N/A with that reason
 
@@ -168,7 +170,7 @@ WHEN a check resolves and runs a plan's verification items THE engine SHALL repo
 
 ### CHK-B5 Reuse after a judge-only failure
 
-WHEN a check runs again with `reuse=True` after a judge-only failure and nothing in the tree changed THE engine SHALL not run the command, mark it `reused: true` and say so in the evidence, and SHALL run it again when one file changed.
+WHEN a check runs again with `reuse=True` after a judge-only failure and nothing in the tree ([CRR-B2](command-run-reuse.spec.md)) changed THE engine SHALL not run the command, mark it `reused: true` and say so in the evidence, and SHALL run it again when one file of the tree changed.
 
 - GIVEN a 25-minute suite that passed and a judge RETRY WHEN the next attempt changes nothing THEN the suite is not run and the run is `reused: true`
 - GIVEN one file changed WHEN the check runs THEN the suite runs again
@@ -213,7 +215,7 @@ WHEN a gate's check runs on the same workspace in workflows whose steps use diff
 - CHK-AC6 (CHK-B17, CHK-B7): `self-check` writes no state, verdict, fact or budget change (state digest before and after), and its runs are reused by the gate's check on an unchanged tree
 - CHK-AC7 (CHK-B6, CHK-B10, CHK-B14): Facts survive a resume and are cleared by a trip back exactly as artifacts are
 - CHK-AC8 (CHK-B18, CHK-B19): In a scratch git repository with a commit and an uncommitted edit after the base, a command run at the base prints the base commit's files, starts in its folder of the base checkout, reads `at_base: true` and changes no file of the workspace; with no base commit, or with no such folder in the base commit, the run is `not_started`
-- CHK-AC9 (CHK-B20): A command asked for at the base in two attempts of one visit starts once and the second run is `reused: true` although the workspace changed between them; it starts again in the next visit and after a run killed at the limit
+- CHK-AC9 (CHK-B20): A command asked for at the base by two units of one thread starts once and the second run is `reused: true` although the workspace changed between them; it starts at another base commit and after a run killed at the limit
 - CHK-AC10 (CHK-B21): After a check that ran a command at the base returns, and after one whose worker was ended at its limit, the base checkout's folder is gone and the scratch repository's worktree list, branch list and status are as before
 - CHK-AC11 (CHK-B14): A check FAIL marked `environmental` whose `runs` hold a workspace run and a run `at_base: true` escalates with no judge and no retry, and the check record holds its evidence and both runs
 - CHK-AC12 (CHK-B13, CHK-B17): A command run by the check preview while a step's files are not yet committed is reused by the gate's check once those files are committed with no other change, and runs again at the gate when one file changed after the preview (a scratch git repository, offline)

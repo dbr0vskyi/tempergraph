@@ -2,7 +2,15 @@
 
 ## Purpose
 
-Which commands a run may use to verify its work: the commands a plan lists under Verification, the commands after `Verify:` in a quick-lane triage note, the commands the code gate and the outcome check run, and the commands the code step's session may run in its shell. They come from the repository and not from a list fixed in the workflow, so a repository of any language can use the workflow. A repository declares them in `tempergraph.commands.json` at its root, the file the engine reads for a step or check that lists `@repository` ([CHK-B11](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)); the engine's workflow audit reads that entry as the commands the audited repository declares and not as a program ([AUD-B17](../../../tempergraph/docs/specs/workflow-audit.spec.md), [AUD-B18](../../../tempergraph/docs/specs/workflow-audit.spec.md), [AUD-B19](../../../tempergraph/docs/specs/workflow-audit.spec.md)), which the package's model-free authoring check depends on. Read-only `git` (`git --version`, `git status`, `git diff`, `git log` and `git show`) is allowed in every repository, whatever the file says. For a Python repository that has no such file, prepare writes one that declares the Python commands the workflow allowed before it read the file, so a Python repository keeps the commands it had. The owners of repositories that are not Python, who declare their own commands, and the owners of Python repositories, whose runs keep their commands, depend on it. A file inside a folder of copies or fixtures does not count as the repository's own, as in the [project note](project-note.spec.md). Part of the [overview](overview.spec.md), where `ts-verify` is the criterion about verification commands; the units it touches are [prepare](prepare.spec.md), [triage](triage.spec.md), [plan](plan.spec.md), [expand](expand.spec.md) and [code](code.spec.md).
+Which commands a run may use to verify its work: the commands a plan lists under Verification, the commands after `Verify:` in a quick-lane triage note, the commands the code gate and the outcome check run, and the commands the code step's session may run in its shell. A repository may also list, under `collect_commands` in the same file, the commands that print its tests, which the phase check, the code check and the outcome check run to read the repository's test collection (RCM-B10, RCM-B11). They come from the repository and not from a list fixed in the workflow, so a repository of any language can use the workflow. A repository declares them in `tempergraph.commands.json` at its root, the file the engine reads for a step or check that lists `@repository` ([CHK-B11](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)); the engine's workflow audit reads that entry as the commands the audited repository declares and not as a program ([AUD-B17](../../../tempergraph/docs/specs/workflow-audit.spec.md), [AUD-B18](../../../tempergraph/docs/specs/workflow-audit.spec.md), [AUD-B19](../../../tempergraph/docs/specs/workflow-audit.spec.md)), which the package's model-free authoring check depends on. Read-only `git` (`git --version`, `git status`, `git diff`, `git log` and `git show`) is allowed in every repository, whatever the file says. For a Python repository that has no such file, prepare writes one that declares the Python commands the workflow allowed before it read the file, so a Python repository keeps the commands it had. The owners of repositories that are not Python, who declare their own commands, and the owners of Python repositories, whose runs keep their commands, depend on it. A file inside a folder of copies or fixtures does not count as the repository's own, as in the [project note](project-note.spec.md). In the same file a repository may declare how one test file is run, which files are test-side helpers and which folders its tests import the source from; the code check reads them to run a proving test file at the run's base commit (RCM-B12 to RCM-B14). Part of the [overview](overview.spec.md), where `ts-verify` is the criterion about verification commands; the units it touches are [prepare](prepare.spec.md), [triage](triage.spec.md), [plan](plan.spec.md), [expand](expand.spec.md) and [code](code.spec.md).
+
+## Depends on
+
+- `../../../tempergraph/docs/specs/command-run-environment.spec.md`: the folders a run at the base puts first on the Python import path (CRE-B7)
+
+## Does not own
+
+- What the code check does with how one test file is run, with the helpers and with the source folders a repository declares: `proving-tests-at-the-base.spec.md`
 
 ## Behaviours
 
@@ -85,6 +93,46 @@ WHEN prepare wrote `tempergraph.commands.json` and the file still holds what pre
 - GIVEN a run whose prepare wrote the file WHEN the code gate runs THEN its evidence lists `tempergraph.commands.json` as written by prepare and not among the changed paths or the changed source files
 - GIVEN a run whose prepare wrote the file and a step that then added a command to it WHEN the code gate runs THEN the file is among the changed paths, and in the quick lane `ts-code-lane` fails naming it
 
+### RCM-B10 A repository declares the commands that print its tests
+
+WHEN a run that is not on the quick lane has a `tempergraph.commands.json` that lists commands under `collect_commands` THE phase check, the code check and the outcome check SHALL run each of them that starts with a command the repository declares under `commands`, in the folder a leading `cd <folder> &&` names, to read the repository's test collection.
+
+- GIVEN a file whose `commands` list `python -m pytest` and whose `collect_commands` list `python -m pytest --collect-only -q` WHEN the code check runs THEN it runs the second command
+- GIVEN a file whose `commands` list `python -m pytest` and whose `collect_commands` list `npm run list-tests` WHEN the code check runs THEN it does not run that command
+- GIVEN a file whose `commands` list `npm test` and whose `collect_commands` list `cd web && npm test -- --list` WHEN the code check runs THEN it runs that command in the folder `web`
+
+### RCM-B11 The lines a collection command prints are the collected tests
+
+WHEN a collection command finishes with exit code 0 THE checks SHALL take each line of its output of the form `path::name` as one collected test, the file being the path relative to the folder the command ran in and the test being the name without a bracketed tail and without any part before a further `::`.
+
+- GIVEN the output lines `tests/test_a.py::test_x` and `2 tests collected` WHEN a check reads them THEN the collection holds one test, `test_x` of `tests/test_a.py`
+- GIVEN the output line `tests/test_a.py::TestSession::test_x[1]` WHEN a check reads it THEN the collection holds the test `test_x` of `tests/test_a.py`
+- GIVEN the output line `tests/test_a.py::test_x` of a command that ran after `cd web &&` WHEN a check reads it THEN the collection holds the test `test_x` of `web/tests/test_a.py`
+
+### RCM-B12 A repository declares how one test file is run
+
+WHEN a repository's `tempergraph.commands.json` lists commands under `test_file_commands` THE code check SHALL run a test file with the first listed command that starts with a command declared under `commands` and holds the file, giving the file's path as the command's last word, written from the folder a leading `cd <folder> &&` names; a command holds the files inside that folder, or any file when it has no `cd`.
+
+- GIVEN a file whose `commands` list `python -m pytest` and whose `test_file_commands` list `python -m pytest` WHEN the code check runs `tests/test_a.py` THEN it runs `python -m pytest tests/test_a.py`
+- GIVEN a file whose `commands` list `npm test` and whose `test_file_commands` list `cd web && npm test --` WHEN the code check runs `web/src/a.test.js` THEN it runs `cd web && npm test -- src/a.test.js` in the folder `web`, and for `tests/test_a.py` it finds no command
+- GIVEN a file whose `test_file_commands` list `make one` and whose `commands` list no command that `make one` starts with WHEN the code check looks for the command of a test file THEN it uses none of them
+
+### RCM-B13 A repository declares its test-side helpers
+
+WHEN a repository's `tempergraph.commands.json` lists paths under `test_helpers` THE code check SHALL treat each file at a listed path and each file inside a listed folder as a test file when it chooses the files to lay over the base commit for the base run of a proving test file, and SHALL ignore an entry that is no path inside the repository.
+
+- GIVEN a file whose `test_helpers` list `conftest.py` and `fixtures` and a change that adds `conftest.py` and `fixtures/data.json` WHEN the code check chooses the files to lay THEN it chooses both
+- GIVEN the same file and a change that adds `src/util.py` WHEN the code check chooses the files to lay THEN it does not choose `src/util.py`
+- GIVEN a file whose `test_helpers` list `/etc/hosts`, `../x` and a number WHEN the code check reads it THEN it counts none of the three as a helper and goes on
+
+### RCM-B14 A repository declares the folders its tests import the source from
+
+WHEN a repository's `tempergraph.commands.json` has a list `python_path` of folders of the repository, an empty list included, THE code check SHALL start each base run of a proving test file with those folders of the base commit first on the Python import path ([CRE-B7](../../../tempergraph/docs/specs/command-run-environment.spec.md)), and with none when the list is empty.
+
+- GIVEN a `python_path` of `["lib"]` and a module in `lib` that reads `base` at the base commit and `head` in the workspace WHEN the code check runs a proving test file at the base that prints the module's value THEN it prints `base`
+- GIVEN a `python_path` of `["lib"]` and a base commit that holds no folder `lib` WHEN the code check starts a base run THEN no process starts and the run is refused
+- GIVEN a `python_path` that is a text and not a list WHEN the code check reads it THEN the repository declares no `python_path`
+
 ## Acceptance criteria
 
 - RCM-AC1 (RCM-B1): For a repository with a `package.json`, no Python project file and a `tempergraph.commands.json` that declares `npm test` and `npm run lint`, the plan check reports no refusal for a plan that lists `npm test -- --run` and `cd web && npm run lint`, the expand check none for a plan that lists `npm test`, and the triage check none for a quick-lane note whose `Verify` line is `npm test`
@@ -96,3 +144,8 @@ WHEN prepare wrote `tempergraph.commands.json` and the file still holds what pre
 - RCM-AC7 (RCM-B7): For a Python repository whose file declares only `make check`, for a repository with a `pyproject.toml` whose file is not valid JSON, and for a repository that is not Python whose file declares `npm test`, prepare leaves `tempergraph.commands.json` byte for byte as it was and commits no change to it
 - RCM-AC8 (RCM-B8): For a repository with only a `package.json`, for one whose only `pyproject.toml` is in `evals/case/`, and for one whose only `setup.py` is in `node_modules/pkg/`, prepare writes no `tempergraph.commands.json`
 - RCM-AC9 (RCM-B9): For a run whose prepare wrote the file, the code gate lists `tempergraph.commands.json` as written by prepare and not among the changed paths or the changed source files, and in the quick lane `ts-code-lane` passes for a change of only the files the triage note names; after a step edits the file, it is among the changed paths and `ts-code-lane` fails naming it
+- RCM-AC10 (RCM-B10): For a repository whose file lists `python -m pytest` under `commands`, the code check runs `python -m pytest --collect-only -q` when `collect_commands` lists it, runs nothing for an entry that no listed command covers, and runs `cd web && npm test -- --list` in the folder `web` when `commands` lists `npm test`
+- RCM-AC11 (RCM-B11): The collection read from the output lines `tests/test_a.py::test_x` and `2 tests collected` holds one test, `test_x` of `tests/test_a.py`; the line `tests/test_a.py::TestSession::test_x[1]` gives the test `test_x` of the same file, and the line `tests/test_a.py::test_x` printed by a command run after `cd web &&` gives the test of `web/tests/test_a.py`
+- RCM-AC12 (RCM-B12): For a repository whose file lists `python -m pytest` under `commands` and `test_file_commands`, the code check runs `python -m pytest tests/test_a.py` for `tests/test_a.py`; for one whose `commands` list `npm test` and whose `test_file_commands` list `cd web && npm test --` it runs `cd web && npm test -- src/a.test.js` in the folder `web` for `web/src/a.test.js` and finds no command for `tests/test_a.py`; and it uses no entry that no listed command covers
+- RCM-AC13 (RCM-B13): For a repository whose `test_helpers` list `conftest.py` and `fixtures`, the code check chooses a changed `conftest.py` and a changed file inside `fixtures` and not a changed `src/util.py`, and it counts none of the entries `/etc/hosts`, `../x` and a number
+- RCM-AC14 (RCM-B14): In a scratch git repository whose folder `lib` holds a module that reads `base` at the base commit and `head` in the workspace, a base run of a proving test file with `python_path` `["lib"]` prints `base`; a `python_path` that names a folder the base commit lacks starts no process and is refused; an empty list puts no folder first; and a `python_path` that is no list declares none

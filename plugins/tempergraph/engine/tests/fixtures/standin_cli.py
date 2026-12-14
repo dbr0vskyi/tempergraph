@@ -91,6 +91,9 @@ def main() -> int:
             continue
         sys.stdout.write((item if isinstance(item, str) else json.dumps(item)) + "\n")
         sys.stdout.flush()
+    if sc.get("stuck_result"):  # OBS-AC7: a reported result, then a process that ignores the stop signal
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        _emit(sc["stuck_result"])
     if sc.get("hang"):
         time.sleep(sc["hang"])
     if sc.get("kill_self"):

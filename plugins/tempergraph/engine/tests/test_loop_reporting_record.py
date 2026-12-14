@@ -126,7 +126,14 @@ def test_ac2_the_record_replaces_one_record_and_leaves_the_other_two_as_accepted
     naming = sorted(
         p.name for p in (DOCS / "adr").iterdir() if p.name != RECORD and RECORD in p.read_text(encoding="utf-8")
     )
-    assert naming == sorted([f"{REPLACED}.adr.md", "README.md"])
+    # AC 2 (LRRP-AC2): the records of the change that adds the place of a finding name the accepted record too
+    assert naming == sorted(
+        [
+            f"{REPLACED}.adr.md",
+            "README.md",
+            "a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding.adr.md",
+        ]
+    )
 
 
 # spec stem -> (ids named by a mark, the request that moves them). A mark stands while its request is not built: the
