@@ -133,6 +133,7 @@ class CheckContext:
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
     _own_dir: Path | None = field(default=None, init=False, repr=False)
+    _overlay_dirs: list[Path] = field(default_factory=list, init=False, repr=False)  # CRO-B4: checkouts with files laid
     # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
     runs_root: Path | None = None
     # CLRD-B1, CLRD-B4: the gate's limit the seconds are read against (None outside a gate's check), the recorder of
@@ -206,26 +207,50 @@ class CheckContext:
 
     def run(self, cmd: ResolvedCommand | str, timeout_s: float | None = None, reuse: bool = False,
             min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = (),
-            leave_out: Sequence[str] = ()) -> CommandRun:
+            leave_out: Sequence[str] = (), overlay: Sequence[str] = ()) -> CommandRun:
         if isinstance(cmd, str):
             got = self.resolve(cmd)
             if isinstance(got, CommandRefusal):
                 return CommandRun(argv=(clip(scrub(cmd), 200),), not_started=True, at_base=at_base,
                                   extra={"refused": got.reason})
             cmd = got
+        ov = sorted({overlay} if isinstance(overlay, str) else {str(p) for p in overlay})
+        if ov:  # CRO-B2, CRO-B3: refused before any key, store, process or checkout; the run is not added (CRE-B4)
+            why = "overlay needs at_base" if not at_base else self._overlay_refusal(ov)
+            if why:
+                return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, prefix=cmd.prefix,
+                                  cwd=cmd.cwd or None, overlay=ov, extra={"refused": why})
         if python_path_outside(python_path, self.workdir, exists=not at_base):
             listed = [python_path] if isinstance(python_path, str) else [str(p) for p in python_path]
             return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
                               prefix=cmd.prefix, cwd=cmd.cwd or None, extra={"refused": "python path outside the workspace"})
         pp = list(python_path)
-        held = self._alone_hit(cmd, at_base, pp)  # KIL-B10: before the key and the store, whatever the exit code
+        held = self._alone_hit(cmd, at_base, pp, ov)  # KIL-B10: before the key and the store, whatever the exit code
         if held is not None:
             return self._added(held)
         if at_base:
-            return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
+            r = self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp, ov)
+            r.overlay = ov
+            return r
         base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
         return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
                                               leave_out), moved)
+
+    def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
+        """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
+        root = self.workdir.resolve()
+        for p in paths:
+            parts = Path(p).parts
+            if not p or Path(p).is_absolute() or ".." in parts:
+                return "overlay path outside the workspace"
+            target = (self.workdir / p).resolve()
+            if not target.is_relative_to(root):
+                return "overlay path outside the workspace"
+            if (parts and parts[0] == ".tempergraph") or target.is_relative_to(root / ".tempergraph"):
+                return "overlay path in the state root"
+            if not target.is_file():
+                return "overlay path names no file"
+        return None
 
     def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
                   base: float, seconds: float, read_from: float | None, leave_out: Sequence[str] = ()) -> CommandRun:
@@ -301,14 +326,15 @@ class CheckContext:
                unit=self._unit())
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
-                     pp: list[str]) -> CommandRun:
+                     pp: list[str], ov: list[str] | None = None) -> CommandRun:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
         at, seconds, read_from, moved = self._prepare(cmd, timeout_s)
-        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from),
-                               moved)
+        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from,
+                                                      ov or []), moved)
 
     def _run_at_base_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
-                          pp: list[str], at: float, seconds: float, read_from: float | None) -> CommandRun:
+                          pp: list[str], at: float, seconds: float, read_from: float | None,
+                          ov: list[str] | None = None) -> CommandRun:
         """The command at the base under the seconds `_prepare` gave it; `at` is the base limit (CLRD-B9)."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
@@ -316,8 +342,15 @@ class CheckContext:
             return self._added(self._left(cmd, timeout_s, left, pp, True))
         if left < min_start_s or left <= 0 or not gitmod.is_commit_id(base):
             return self._added(self._unstarted(cmd, pp))
-        key = base_reuse_key(cmd, self.workdir, base, pp) \
-            if reuse and self.reuse_store is not None else None
+        files: dict[str, tuple[bytes, bool]] = {}
+        if ov:  # CRO-B5: each file is read once, for the key and for the copy
+            try:
+                files = self._read_overlay(ov)
+            except OSError:
+                return self._added(self._unstarted(cmd, pp))
+            okey = overlay_reuse_key(cmd, self.workdir, base, pp, files)
+        asked = reuse and self.reuse_store is not None
+        key = (okey if ov else base_reuse_key(cmd, self.workdir, base, pp)) if asked else None
         if key is not None:
             hit = _stored(self.reuse_store, key, at_base=True)
             if hit is not None:
@@ -326,7 +359,7 @@ class CheckContext:
         try:
             if cmd.cwd and not gitmod.folder_in_commit(self.workdir, base, cmd.cwd):
                 return self._added(self._unstarted(cmd, pp))
-            where = self._checkout(base)
+            where = self._overlay_checkout(base, ov, files)[0] if ov else self._checkout(base)
         except (gitmod.GitError, OSError):
             return self._added(self._unstarted(cmd, pp))
         if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
@@ -351,6 +384,7 @@ class CheckContext:
         finally:
             self._free(token)
         r.at_base = True
+        r.overlay = list(ov or [])
         self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
@@ -358,7 +392,7 @@ class CheckContext:
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
                 store_killed(self.reuse_store,
-                             key or base_reuse_key(cmd, self.workdir, base, pp), r, at_base=True,
+                             key or (okey if ov else base_reuse_key(cmd, self.workdir, base, pp)), r, at_base=True,
                              meta=self._preview_meta(), unit=self._unit())
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
@@ -496,12 +530,14 @@ class CheckContext:
             return None, self._added(self._left(cmd, timeout_s, left, pp, at_base))
         return got.token, None
 
-    def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str]) -> CommandRun | None:
-        """The latest run alone of this place, argument list, folder and Python path, marked reused; None when none."""
+    def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str],
+                   ov: Sequence[str] = ()) -> CommandRun | None:
+        """The latest run alone of this place, argument list, folder, Python path and overlay, marked reused; None
+        when none (CRO-B5: a call answers only a run alone with the same overlay)."""
         argv = tuple(scrub(a) for a in cmd.argv)
         for r in reversed(self.alone):
             if r.at_base == at_base and tuple(r.argv) == argv and (r.cwd or None) == (cmd.cwd or None) \
-                    and list(r.python_path) == pp:
+                    and list(r.python_path) == pp and list(r.overlay) == list(ov):
                 return dataclasses.replace(r, reused=True)
         return None
 
@@ -512,11 +548,7 @@ class CheckContext:
     def _checkout(self, base: str) -> Path:
         """The folder of the workspace in the checkout of `base`, made once per context (CHK-B18)."""
         if self._base_workdir is None:
-            if self.base_dir is None:
-                self._own_dir = Path(tempfile.mkdtemp(prefix="tempergraph-base-"))
-            root = self._own_dir or self.base_dir
-            assert root is not None
-            root.mkdir(parents=True, exist_ok=True, mode=0o700)
+            root = self._checkout_root()
             dest = root / "base"
             try:
                 self._base_workdir = gitmod.base_checkout(self.workdir, base, dest)
@@ -526,8 +558,63 @@ class CheckContext:
             self.base_checkout = dest
         return self._base_workdir
 
+    def _checkout_root(self) -> Path:
+        """The folder the context's checkouts are made in: `base_dir`, or a temporary folder of its own."""
+        if self.base_dir is None and self._own_dir is None:
+            self._own_dir = Path(tempfile.mkdtemp(prefix="tempergraph-base-"))
+        root = self._own_dir or self.base_dir
+        assert root is not None
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        return root
+
+    def _read_overlay(self, overlay: Sequence[str]) -> dict[str, tuple[bytes, bool]]:
+        """CRO-B5: each named workspace file read once, its bytes and executable bit; OSError when one cannot be read."""
+        read: dict[str, tuple[bytes, bool]] = {}
+        for p in sorted(overlay):
+            f = self.workdir / p
+            read[p] = (f.read_bytes(), bool(f.stat().st_mode & 0o111))
+        return read
+
+    def _overlay_checkout(self, base: str, overlay: Sequence[str],
+                          files: Mapping[str, tuple[bytes, bool]] | None = None
+                          ) -> tuple[Path, dict[str, tuple[bytes, bool]]]:
+        """CRO-B1, CRO-B4: a checkout of `base` of its own with a copy of each named workspace file laid in it. Each
+        file is read once (bytes and executable bit) unless `files` holds them; a copy replaces whatever the base holds
+        at its place, never writing through a link, and a place that is a folder, or a parent that is a file or a link,
+        raises OSError. Returns the folder of the workspace in the checkout and the files read; a checkout that fails
+        is removed."""
+        read = dict(files) if files is not None else {
+            p: ((self.workdir / p).read_bytes(), bool((self.workdir / p).stat().st_mode & 0o111))
+            for p in sorted(overlay)}
+        root = self._checkout_root()
+        dest = root / f"overlay-{len(self._overlay_dirs) + 1}"
+        self._overlay_dirs.append(dest)
+        try:
+            folder = gitmod.base_checkout(self.workdir, base, dest)
+            for rel, (data, executable) in sorted(read.items()):
+                place = folder
+                for part in Path(rel).parts[:-1]:
+                    place = place / part
+                    if place.is_symlink() or (place.exists() and not place.is_dir()):
+                        raise NotADirectoryError(f"overlay parent is not a folder: {part}")
+                    place.mkdir(exist_ok=True)
+                target = place / Path(rel).name
+                if target.is_symlink() or target.is_file():
+                    target.unlink()
+                elif target.exists():
+                    raise IsADirectoryError(f"overlay place is a folder: {rel}")
+                target.write_bytes(data)
+                target.chmod(0o755 if executable else 0o644)
+        except (gitmod.GitError, OSError):
+            shutil.rmtree(dest, ignore_errors=True)
+            raise
+        return folder, read
+
     def cleanup(self) -> None:
         """CHK-B21: remove the base checkout this context made, and the folder it made for it."""
+        for d in self._overlay_dirs:
+            shutil.rmtree(d, ignore_errors=True)
+        self._overlay_dirs = []
         if self.base_checkout is not None:
             shutil.rmtree(self.base_checkout, ignore_errors=True)
         if self._own_dir is not None:
@@ -542,6 +629,17 @@ def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: 
     parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base]
     if python_path:
         parts.append(list(python_path))
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
+def overlay_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str],
+                      files: Mapping[str, tuple[bytes, bool]]) -> str:
+    """CRO-B5: the key of a command at the base with named workspace files laid over it: a marker of its own, the
+    argument list, folder, resolved program, base commit, Python path and each named path (sorted) with the digest of
+    its bytes and executable bit. Never equal to `base_reuse_key` or `reuse_key`."""
+    prog = shutil.which(cmd.argv[0]) if cmd.argv else None
+    parts: list[Any] = ["at_base_overlay", list(cmd.argv), cmd.cwd, prog, base, list(python_path),
+                        [[p, hashlib.sha256(data).hexdigest(), executable] for p, (data, executable) in sorted(files.items())]]
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -752,7 +850,8 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")),
         gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
         limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
-        left_out=[str(p) for p in doc.get("left_out") or []])
+        left_out=[str(p) for p in doc.get("left_out") or []],
+        overlay=[str(p) for p in doc.get("overlay") or []])
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -779,6 +878,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         return None
     where = ctx.workdir
     base = ""
+    ov = sorted({str(p) for p in killed.get("overlay") or []}) if at_base else []
+    files: dict[str, tuple[bytes, bool]] = {}
     if at_base:
         base = ctx.git.base if ctx.git is not None else ""
         if not gitmod.is_commit_id(base):
@@ -786,7 +887,11 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         try:
             if cmd.cwd and not gitmod.folder_in_commit(ctx.workdir, base, cmd.cwd):
                 return None
-            where = ctx._checkout(base)
+            if ov:  # CRO-B5: the same refusals as `run`, then the files laid again
+                if ctx._overlay_refusal(ov):
+                    return None
+                files = ctx._read_overlay(ov)
+            where = ctx._overlay_checkout(base, ov, files)[0] if ov else ctx._checkout(base)
         except (gitmod.GitError, OSError):
             return None
         if python_path_outside(pp, where):
@@ -807,10 +912,14 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         return None  # it did not start
     ctx._stamp(r, read_from)
     r.at_base = at_base
+    r.overlay = ov
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
-    key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
+    if ov:
+        key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files)
+    else:
+        key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
     _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
            no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
@@ -911,6 +1020,8 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
                                  "at_base": bool(r.get("at_base"))}
         if r.get("left_out"):
             entry["left_out"] = [str(p) for p in r["left_out"]]
+        if r.get("overlay"):
+            entry["overlay"] = [str(p) for p in r["overlay"]]
         entries.append(entry)
     if not runs:
         return [], 0, None

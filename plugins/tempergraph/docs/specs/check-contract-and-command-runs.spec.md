@@ -8,6 +8,7 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 
 - `budgets-and-failures.spec.md`: cause picks the counter (BUD-B1); trip back clears (BUD-B4)
 - `command-run-reuse.spec.md`: the key of a stored run (CRR-B1)
+- `command-run-overlay.spec.md`: files laid over the base checkout (CRO-B1)
 - `contracts.spec.md`: unit fields (CON-B5); input and routing declarations (CON-B9)
 - `finalizer-contract.spec.md`: finalizer contract
 - `judge-and-verdict.spec.md`: judge and verdict
@@ -19,7 +20,6 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 - `self-improvement.spec.md`: self-improvement loop
 - `session-contract.spec.md`: judgement block (SSN-B8)
 - `step-values-and-template-keys.spec.md`: step values and template keys
-- `thread-continuation.spec.md`: the adjustment (CTN-B14)
 - `visit-session-record.spec.md`: a check is given the calls of every session of the visit (VSR-B1)
 - `workflow-model.spec.md`: workflow model and validation
 - `workflow-package.spec.md`: workflow package
@@ -36,7 +36,7 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 
 ### CHK-B10 The context a check receives
 
-WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` named by `GateSpec.check`, is called THE engine SHALL give it `unit`, `item` (for a mapped item, [MAP](map-unit.spec.md)), `visit` and `attempt`; `preview` (true under `self-check`, a check needing no branch on it); `workdir` (the attempt's workspace, OVR-B12); `main_checkout` (read-only, for a resolver's decisions such as which interpreter to use); `request` (`{task_id, inputs}`, [CON-B9](contracts.spec.md)); `artifacts` (every artifact the unit's path produced, by key, item-keyed for map items); `values` ([VAL](step-values-and-template-keys.spec.md)); `adjustment` ([CTN-B14](thread-continuation.spec.md)); `facts` (earlier checks' facts on this path, by unit and key); `git` (`GitFacts` from the engine's git reader before the check starts, or `None` outside git: `branch`, `base`, `head`, `base_head`, `own_base`, `clean` meaning no tracked change and no untracked file outside the state root, `pushed` meaning the head commit is on a remote-tracking ref, `changed_paths` from `own_base` at most 500 with a count beyond, `commits_since_base` ids and scrubbed subjects at most 100); `changed_paths` (git's, or outside git the manifest's, [WSP-B15, WSP-B24](workspace-and-concurrency.spec.md)); `session` (the attempt's session record, or `None`, CHK-B24, CHK-B25); `settings` (the workflow's resolved settings, read-only); `criteria` (the gate's `{id, mechanical}` list); `deadline_s` (seconds left of the gate's check limit); `read_text(path, max_bytes=1_000_000)`, refusing a path outside `workdir`; `resolve(text)`; and `run(cmd, timeout_s=None, reuse=False, min_start_s=0, at_base=False, python_path=(), leave_out=())`, `CheckResult` and `CheckFinding` being shared types ([SSN-B8](session-contract.spec.md)).
+WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` named by `GateSpec.check`, is called THE engine SHALL give it `unit`, `item` (for a mapped item, [MAP](map-unit.spec.md)), `visit` and `attempt`; `preview` (true under `self-check`, a check needing no branch on it); `workdir` (the attempt's workspace, OVR-B12); `main_checkout` (read-only, for a resolver's decisions such as which interpreter to use); `request` (`{task_id, inputs}`, [CON-B9](contracts.spec.md)); `artifacts` (every artifact the unit's path produced, by key, item-keyed for map items); `values` ([VAL](step-values-and-template-keys.spec.md)); `adjustment` ([CTN-B14](thread-continuation.spec.md)); `facts` (earlier checks' facts on this path, by unit and key); `git` (`GitFacts` from the engine's git reader before the check starts, or `None` outside git: `branch`, `base`, `head`, `base_head`, `own_base`, `clean` meaning no tracked change and no untracked file outside the state root, `pushed` meaning the head commit is on a remote-tracking ref, `changed_paths` from `own_base` at most 500 with a count beyond, `commits_since_base` ids and scrubbed subjects at most 100); `changed_paths` (git's, or outside git the manifest's, [WSP-B15, WSP-B24](workspace-and-concurrency.spec.md)); `session` (the attempt's session record, or `None`, CHK-B24, CHK-B25); `settings` (the workflow's resolved settings, read-only); `criteria` (the gate's `{id, mechanical}` list); `deadline_s` (seconds left of the gate's check limit); `read_text(path, max_bytes=1_000_000)`, refusing a path outside `workdir`; `resolve(text)`; and `run(cmd, timeout_s=None, reuse=False, min_start_s=0, at_base=False, python_path=(), leave_out=(), overlay=())`, `CheckResult` and `CheckFinding` being shared types ([SSN-B8](session-contract.spec.md)).
 
 - GIVEN `read_text` on a path outside the workspace WHEN called THEN it is refused and the check sees an error value
 
@@ -78,7 +78,7 @@ WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in
 
 ### CHK-B18 A command run at the base
 
-WHEN `run` is called with `at_base=True` and the run has a base commit (`git.base`, the commit its worktree started from, [WTR-B21, WTR-B24](worktree-mode.spec.md)) THE engine SHALL run the command, as it resolves for the workspace, in a clean checkout of that commit made outside the workspace and the main checkout, starting in the same folder of the repository as a run in the workspace would, with the launch, environment, limit, output file and record of CHK-B12, and return the run's record marked `at_base: true`.
+WHEN `run` is called with `at_base=True` and the run has a base commit (`git.base`, [WTR-B21, WTR-B24](worktree-mode.spec.md)) THE engine SHALL run the command, as it resolves for the workspace, in a clean checkout of that commit (`overlay`: CRO-B1) made outside the workspace and the main checkout, starting in the same folder of the repository as a run in the workspace would, with the launch, environment, limit, output file and record of CHK-B12, the record marked `at_base: true`.
 
 - GIVEN a command that exits 1 in the workspace and exits 0 on the base commit WHEN `run` is called with `at_base=True` THEN the run reads `exit_code: 0` and `at_base: true` and no file of the workspace has changed
 - GIVEN a commit and an uncommitted edit since the base WHEN a command that prints a changed file runs at the base THEN it prints the file as the base commit has it
@@ -93,7 +93,7 @@ WHEN `run` is called with `at_base=True` and the run has no base commit, or the 
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path` and the base commit and never of the workspace's head, status or files, the unit or the visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
+WHEN `run` is called with `at_base=True`, `reuse=True` and no `overlay` THE engine SHALL return an earlier run at the base in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path` and the base commit and never of the workspace's head, status or files, the unit or the visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
 
 - GIVEN a run at the base by one unit WHEN another unit of the thread asks for the same command at the same base commit after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN a run at the base WHEN the same command is asked for at another base commit THEN it starts

@@ -1067,6 +1067,29 @@
       "audience": "workflow",
       "kind": "added",
       "breaking": false,
+      "surface": "capability",
+      "subject": "A check's `run` takes `overlay`, the workspace files laid over the base checkout for a command run with `at_base=True`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call with no `overlay` is as before: its key, run, record entry and checkout do not change"
+      },
+      "proof": [
+        "CRO-AC1",
+        "CRO-AC2",
+        "CRO-AC3",
+        "CRO-AC4",
+        "CRO-AC5"
+      ],
+      "line": "A check's `run` takes `overlay` with `at_base=True` to lay named workspace files over the base checkout, refusing paths it cannot lay.",
+      "group": "Checks",
+      "note": "`run` takes `overlay`, a list of workspace paths, with `at_base=True`: the command runs in a checkout of the base commit of its own in which each named path holds a copy of the workspace's file (bytes and executable bit) and every other path holds the base's. A path that names no file, lies outside the workspace or in the state root, or an `overlay` with `at_base=False`, starts nothing and reads `not_started` with the reason. The checkout is removed when the check ends, and the workspace and its git state are untouched. The stored result is keyed on the base, the command and the content of the named files, the run and the `check` record's entry name the paths and no content, and a killed command is run alone with the same files (CRO-B1 to CRO-B5)."
+    },
+    {
+      "id": "E0.12.0-49",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
       "surface": "template",
       "subject": "A workflow reads the adjustment of the thread it runs in: the template key `{adjustment}`, a judge reference `adjustment`, and the `adjustment` field of `CheckContext` and `FinalizerContext`.",
       "detect": [],
