@@ -110,6 +110,28 @@ def record_start(workdir: Path, command: str, seconds: float, at_base: bool = Fa
     target.write_text(json.dumps({"rows": rows}, indent=2) + "\n", encoding="utf-8")
 
 
+def write_base_proof(workdir: Path, line: str) -> None:
+    """Keep the code check's `Base proof:` line beside the tally, for the review check (JRD-B16)."""
+    target = workdir / DIRECTORY / "base-proof.txt"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    target.write_text(line, encoding="utf-8")
+
+
+def read_base_proof(workdir: Path) -> str | None:
+    """The kept `Base proof:` line, or `None` when the code check kept none."""
+    try:
+        text = (workdir / DIRECTORY / "base-proof.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return text or None
+
+
+def clear_base_proof(workdir: Path) -> None:
+    """Remove the kept line; nothing happens when there is none."""
+    (workdir / DIRECTORY / "base-proof.txt").unlink(missing_ok=True)
+
+
 def totals(workdir: Path) -> tuple[int, float]:
     """The number of processes started and the seconds they ran."""
     rows = _rows(workdir)

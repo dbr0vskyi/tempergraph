@@ -1,0 +1,9 @@
+# Review: n6b
+
+## Findings
+
+1. `plugins/temperspec-tgraph/tests/test_code_base.py:178` not blocking: the edit left `fails =_run(...)` without a space after `=`; the line is otherwise unchanged by the hunk and the typo is a stray style slip
+2. `plugins/temperspec-tgraph/workflow/temperspec/checks.py:3148` not blocking: when the plan's proof-table command names the file but its runner is not one of the repository's declared `commands` (for example `pytest tests/a.py` where only `python -m pytest` is declared), `_plan_command` returns the refusal "the plan's command carries an argument that is not the file", although the file is the only argument; the reason text is wrong for that case (the file is still not verified, so nothing is passed wrongly)
+3. `plugins/temperspec-tgraph/workflow/temperspec/checks.py:3836` not blocking: the review check now puts the `Base proof:` line before the `Blocking findings, go back to the ... step:` header, while `tests/test_gate_criteria.py:374` and `tests/test_independent_review.py:475` read the first line of that evidence; they pass only because no code check ran in their working directory, and no test holds the two together in one run
+4. `plugins/temperspec-tgraph/tests/test_proving_base_unfinished.py:65` not blocking: criterion 4 lets an existing test change only when it pins the `at the base: run|reused|not run` form or the count of base runs of a trip back; this test changed `scripted(1)` to carry a failed-test tail because the verdict reading changed, which that rule does not name, and this change cannot show the reason is listed (the same holds for `test_proving_base_verdicts.py` and the `AC 4` comment edits)
+5. `plugins/temperspec-tgraph/changes/0.9.0.json:476` not blocking: the new entry's `proof` list names PTB-AC10 to PTB-AC15 but not RCM-AC15, JRD-AC18 or JRD-AC19, which this change also adds

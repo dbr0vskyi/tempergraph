@@ -173,9 +173,9 @@ def test_a_changed_path_is_read_from_the_folder_the_command_ran_in(tmp_path: Pat
 
 
 def test_a_command_that_was_not_compared_fails_the_check(tmp_path: Path) -> None:
-    # ts-code-nobase, ts-code-evidence, AC 3, AC 4
+    # ts-code-nobase, ts-code-evidence, AC 3, AC 4, PTB-AC15
     root, base = _repo(tmp_path / "repo", PYTEST)
-    fails = _run(PYTEST, 1, at_base=False, tail="boom")
+    fails =_run(PYTEST, 1, at_base=False, tail="boom")
     cases = {
         "no base commit": (None, {(PYTEST, False): fails}, "the run has no base commit"),
         "could not start": (base, {(PYTEST, False): fails, (PYTEST, True): _run(PYTEST, None, at_base=True, not_started=True)},
@@ -191,9 +191,9 @@ def test_a_command_that_was_not_compared_fails_the_check(tmp_path: Path) -> None
         found = _verify_finding(res)
         assert res.result == "FAIL" and not res.environmental, name
         assert found.status == "fail" and "not compared" in found.message and reason in found.message, (name, found)
-        if name in ("no base commit", "gate timed out"):
-            # The one base call allowed is the proving test file's own run (PTB-B1); no comparison run is made.
-            assert ctx.calls.count((PYTEST, True)) <= 1, name
+        # A failing verification command starts no base run of a proving file (PTB-B18), so the only base run of the
+        # command is its comparison run: none when no comparison is made, one when it is.
+        assert ctx.calls.count((PYTEST, True)) == (1 if name in ("could not start", "base timed out") else 0), name
 
 
 def test_a_mixed_failure_lists_only_what_the_step_can_fix(tmp_path: Path) -> None:

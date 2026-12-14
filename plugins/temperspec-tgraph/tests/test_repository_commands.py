@@ -263,6 +263,36 @@ def test_rcm_ac12_a_test_file_is_run_by_the_first_declared_command_that_holds_it
     assert trace.test_file_command(tmp_path / "none", "tests/test_a.py") is None
 
 
+def test_rcm_ac15_a_repository_declares_how_a_runner_ends_when_a_test_failed(tmp_path: Path) -> None:
+    # RCM-AC15
+    def read(name: str, failures: Any, **more: Any) -> Any:
+        root = _declared(tmp_path / name, commands=["python -m pytest", "npm test"],
+                         test_file_commands=["python -m pytest", "cd web && npm test --"],
+                         test_file_failures=failures, **more)
+        return trace.test_file_failures(root, "tests/test_a.py")
+
+    got = read("codes", {"python -m pytest": {"exit_codes": [1]}})
+    assert got is not None and tuple(got.exit_codes) == (1,) and got.pattern is None
+    web = _declared(tmp_path / "web", commands=["npm test"], test_file_commands=["cd web && npm test --"],
+                    test_file_failures={"cd web && npm test --": {"exit_codes": [1], "pattern": "Tests: +[1-9][0-9]* failed"}})
+    got = trace.test_file_failures(web, "web/src/a.test.js")
+    assert got is not None and tuple(got.exit_codes) == (1,) and got.pattern == "Tests: +[1-9][0-9]* failed"
+    only = read("pattern", {"python -m pytest": {"pattern": "FAILED"}})
+    assert only is not None and tuple(only.exit_codes) == () and only.pattern == "FAILED"
+    assert read("badre", {"python -m pytest": {"pattern": "("}}) is None
+    assert read("neither", {"python -m pytest": {}}) is None
+    assert read("unlisted", {"make one": {"exit_codes": [1]}}) is None
+    assert read("nokey", None) is None
+    assert read("nolist", {"python -m pytest": "1"}) is None
+    dropped = read("dropped", {"python -m pytest": {"exit_codes": [0, "1", True, 2]}})
+    assert dropped is not None and tuple(dropped.exit_codes) == (2,)
+    assert read("allbad", {"python -m pytest": {"exit_codes": [0, "1", True]}}) is None
+    assert trace.test_file_failures(tmp_path / "none", "tests/test_a.py") is None
+    (tmp_path / "broken").mkdir()
+    (tmp_path / "broken" / "tempergraph.commands.json").write_text("{")
+    assert trace.test_file_failures(tmp_path / "broken", "tests/test_a.py") is None
+
+
 def test_rcm_ac13_test_helpers_choose_a_file_and_ignore_entries_that_are_no_path(tmp_path: Path) -> None:
     # RCM-AC13
     root = _declared(tmp_path / "h", test_helpers=["conftest.py", "fixtures"])
