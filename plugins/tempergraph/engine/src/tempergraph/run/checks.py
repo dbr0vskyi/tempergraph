@@ -258,7 +258,11 @@ class CheckContext:
             if "\x00" in p:
                 return "overlay path holds a NUL byte"
             parts = Path(p).parts
-            if any(len(c.encode("utf-8", errors="surrogateescape")) > 255 for c in parts):
+            try:
+                too_long = any(len(c.encode("utf-8", errors="surrogateescape")) > 255 for c in parts)
+            except UnicodeEncodeError:  # a name whose bytes cannot be counted names no file
+                return "overlay path names no file"
+            if too_long:
                 return "overlay path name too long"
             if parts and parts[0] == ".git":
                 return "overlay path in the git folder"
@@ -273,7 +277,7 @@ class CheckContext:
                 if not target.is_file():
                     return "overlay path names no file"
                 total += target.stat().st_size
-            except (OSError, ValueError):
+            except (OSError, ValueError, RuntimeError):  # RuntimeError: a symbolic-link loop on Python 3.11 and 3.12
                 return "overlay path names no file"
         if total > 33_554_432:
             return "overlay files too large"

@@ -126,6 +126,21 @@ def test_cro_ac6_another_letter_case_and_a_255_byte_name_are_not_refused_by_thos
     assert not r.extra.get("refused") and r.finished and r.exit_code == 0
 
 
+@pytest.mark.parametrize("bad", ["loop.py", "\ud800", "x\udfffy.py"])
+def test_cro_ac6_a_link_loop_or_an_unencodable_name_is_a_refusal_not_an_exception(
+        overlay_repo: tuple[Path, str], tmp_path: Path, bad: str) -> None:
+    # CRO-AC6, AC 3: a lookup that raises ends as `overlay path names no file`
+    repo, base = overlay_repo
+    os.symlink("loop.py", repo / "loop.py")
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    r = ctx.run("pwd", at_base=True, overlay=["a.py", bad])
+    assert r.not_started and r.exit_code is None and r.at_base
+    assert r.extra["refused"] == "overlay path names no file"
+    assert not (tmp_path / "out").exists()  # no process was started
+    assert not bases.exists() or not list(bases.iterdir())  # no checkout was made
+
+
 def test_cro_ac7_more_than_500_distinct_paths_are_refused_before_any_path_is_looked_up(
         overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
     # CRO-AC7, AC 3
