@@ -4,7 +4,7 @@
 
 | Row | Status | Note |
 |---|---|---|
-| AC 1 | done | No test starts at the package's readers (`traceability.py`), because the engine's tests may not import a workflow package (EWB-B2); the engine test of the same file reads the real declaration and `git ls-files` and checks the rule those readers apply (RCM-B12 to RCM-B15), and the package's own `test_repository_commands.py` proves the readers on scratch repositories. |
+| AC 1 | done | `plugins/temperspec-tgraph/tests/test_repository_own_declaration.py::test_n6c_ac1_a_changed_test_file_gets_a_one_file_command` |
 | AC 2 | done | The criterion is about a repository test, so its only entry point is that test's own check of the tree, `declaration_problems` in `plugins/tempergraph/engine/tests/test_commands_declaration_covers_test_folders.py`, which no command or caller of the system runs. |
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_commands_declaration_covers_test_folders.py::test_ac3_the_command_lists_stay_as_they_were` |
 
@@ -32,8 +32,8 @@ Existing tests changed: none. The one reader of the repository's own file, `test
 
 Specs read for the check of step 7 (the plan's three are not repeated): `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md`, `command-run-overlay.spec.md`, `command-run-reuse.spec.md` and `engine-identity.spec.md` (engine), and `plugins/temperspec-tgraph/docs/specs/regeneration.spec.md` and `regeneration-failures.spec.md`. Their tests read `tempergraph.commands.json` or name `python_path`, so I read each behaviour that names `python_path`, the key of a command run and of an entry of `tempergraph.regenerations.json`. None reads the keys this change adds to the commands file, and no source file changed, so none is made false.
 
-The test of AC 1 builds the command text it compares with from the declaration, so it holds the declaration to the rule of RCM-B12 and does not run the package's reader; that is the limit named in the AC 1 row.
+Row 1.5 (the trip back): `plugins/temperspec-tgraph/tests/test_repository_own_declaration.py` loads the package and calls its readers (`test_file_command`, `test_file_failures`, `test_helpers`, `is_helper`, `python_path`) on this repository's real file for every tracked `test_*.py` in a `tests` folder outside `evals/` (1170 tests passed in a plain run of that file; ruff clean). Its tests fail at the base because the base file holds none of the four keys, so each reader returns `None` or an empty list there. The engine tests of rows 1.1 to 1.3 stay and hold the declaration to the tree from the engine's side.
 
 ## Deviations
 
-- None. A change note is not written (no file of a package changed, A3).
+- None. Row 1.5 adds a test file of the package and no package behaviour changes. A change note is not written (no file of a package changed, A3).
