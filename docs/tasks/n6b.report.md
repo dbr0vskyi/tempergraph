@@ -7,7 +7,7 @@
 | AC 1 | done | `plugins/temperspec-tgraph/tests/test_proving_base_verdict.py::test_ptb_ac10_a_base_run_that_ran_no_test_is_not_verified_whatever_its_exit_code` |
 | AC 2 | done | `plugins/temperspec-tgraph/tests/test_proving_base_count.py::test_ptb_ac14_one_line_counts_the_verdicts_and_names_each_file_not_verified` |
 | AC 3 | done | `plugins/temperspec-tgraph/tests/test_proving_base_skip.py::test_ptb_ac15_a_failed_verification_command_starts_no_base_run_of_a_proving_file` |
-| AC 4 | done | `plugins/temperspec-tgraph/tests/test_proving_base_unfinished.py::test_ptb_ac6_a_base_run_that_did_not_run_to_its_end_is_not_verified_and_fails_nothing` |
+| AC 4 | done | `plugins/temperspec-tgraph/tests/test_proving_base_unfinished.py::test_ptb_ac6_a_plan_whose_only_file_is_not_verified_has_no_failing_finding` |
 
 ## Verification
 
@@ -44,4 +44,5 @@ Specs read for step 7 (not named by the plan, none made false):
   - With two proof-table rows for one file, the first that names it decides.
   - The `Base proof:` line is the first of the base evidence lines, and `code_check` finds it by prefix to store it.
   - `_shown_command` reads `traceability._commands_doc` and `_texts`, which are private to that module.
+- This visit added `AC 4` to the comment of one test in `tests/test_proving_base_unfinished.py` (comment only), because the proof table points AC 4 at that file and no test there carried the id.
 - The change note `E0.9.0-21` is 24 words. An earlier note said 25, which was a miscount.

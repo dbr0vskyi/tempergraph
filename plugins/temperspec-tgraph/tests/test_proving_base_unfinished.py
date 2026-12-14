@@ -51,7 +51,7 @@ def test_ptb_ac6_a_base_run_that_did_not_run_to_its_end_is_not_verified_and_fail
 
 
 def test_ptb_ac6_a_plan_whose_only_file_is_not_verified_has_no_failing_finding(tmp_path: Path) -> None:
-    # PTB-AC6, AC 3
+    # PTB-AC6, AC 3, AC 4: `ts-code-without` stays the one criterion that carries the findings, as on the base
     res = _gate(tmp_path, {"only": scripted(0, timed_out=True)}, {"python_path": ["src"]})
     assert [f for f in without(res) if f.status == "fail"] == []
     assert [f for f in without(res) if f.status == "maybe"], res.evidence
