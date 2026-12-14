@@ -138,6 +138,49 @@ def test_pci_ac16_both_arms_are_scored_on_arm_a_labels_and_a_case_on_fewer_label
         assert "c-extra" in pair_ids(out)
 
 
+def test_pci_ac16_improve_trial_lists_a_two_label_case_a_patch_left_on_fewer_labels(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 1, PCI-AC16 (PCI-B14, PCI-B10): through `improve trial` and `--json`, a two-label case whose patch rewords
+    # one criterion, renames one or rewords both is listed whole and paired in no figure; a patch that keeps both
+    # labels pairs it with one figure over the same two labels
+    from tempergraph.cli import improve as cli_improve
+
+    seed(pkg)
+    put_two_label_case(pkg, "c-two")
+    judge_says_met(monkeypatch)
+    monkeypatch.setattr(cli_improve, "_host", lambda: MemoryCodeHost())
+    root, spec = state_root_path(repo), load(pkg)
+    catalog = Catalog(specs={spec.name: spec})
+    both = json.loads(outcome_edit(pkg, reword=True))
+    for c in draft_criteria(both):
+        if c["id"] == "rn-sections":
+            c["text"] = c["text"] + " (reworded)"
+
+    def drafted_grader(edits: dict[str, str | None]) -> str:
+        rec = prp.record(root, spec, CLUSTER, patch(pkg, edits), author="person", rule=RULE)
+        assert rec["state"] == "drafted", rec
+        return str(rec["proposal_id"])
+
+    for edit, why in [(outcome_edit(pkg, reword=True), "labels_stale"), (outcome_edit(pkg, rename=True), "invalid"),
+                      (json.dumps(both, indent=2), "labels_stale")]:
+        edits = {"outcome.json": edit, BRIEF: STANCE}
+        code, text, err = cli(repo, standin("claude"), "improve", "trial", drafted_grader(edits), catalog=catalog)
+        assert code == 0, err
+        assert f"c-two ({why})" in text
+        code, doc, err = cli(repo, standin("claude"), "improve", "trial", drafted_grader(edits), "--json",
+                             catalog=catalog)
+        assert code == 0, err
+        listed = {c["case"]: c["why"] for c in doc["unscorable"]["cases"]}
+        assert listed["c-two"] == why and doc["unscorable"]["count"] == len(listed)
+        assert "c-two" not in pair_ids(doc)
+
+    code, doc, err = cli(repo, standin("claude"), "improve", "trial", drafted_grader({BRIEF: STANCE}), "--json",
+                         catalog=catalog)
+    assert code == 0, err
+    two = [p for p in doc["pairs"] if p["case"] == "c-two"][0]
+    assert "unscorable" not in doc and two["a"] == two["b"] == 0.5
+
+
 def test_pci_ac17_every_case_arm_b_does_not_score_is_listed_once_with_a_reason_of_the_set(
         repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # AC 4, PCI-AC17 (PCI-B15)

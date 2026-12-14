@@ -9,6 +9,8 @@
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_proposer_evals_restore.py::test_pci_ac15_a_link_evals_comes_back_as_that_link` |
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_grader_trial_case_set.py::test_pci_ac17_every_case_arm_b_does_not_score_is_listed_once_with_a_reason_of_the_set` |
 
+AC 1 and AC 4 also start at the CLI: `plugins/tempergraph/engine/tests/test_grader_trial_case_set.py::test_pci_ac16_improve_trial_lists_a_two_label_case_a_patch_left_on_fewer_labels` runs `improve trial` and `improve trial --json` over a two-label case for a patch that rewords one criterion, one that renames one and one that rewords both, and for a patch that keeps both. `trial_grader` is the entry point of the function-level tests of PCI-AC16 and PCI-AC17 because a reason of `candidate` or `fixture_changed` for arm B cannot arise through the CLI: both arms read the cases of the live package (PCI-B4), so no patch changes a case's state or fixture for arm B alone; the PCI-AC17 test therefore replaces `cal.usable` for arm B, and that is the only way to reach those two reasons.
+
 Further tests that carry criteria of the plan: `test_unscorable_counts.py::test_pci_ac19_the_loop_report_gives_listed_cases_of_shown_better_trials` (PCI-AC19), `test_unscorable_counts.py::test_pci_ac11_the_cli_shows_the_listing_of_a_two_label_case` (PCI-AC11, passed from the start as the plan expected), `test_proposer_evals_restore.py::test_pci_ac20_a_copy_an_earlier_session_left_is_named_and_not_touched`, `...::test_pci_ac20_a_put_back_that_raises_keeps_the_copy_and_its_marker` and `...::test_pci_ac20_improve_propose_names_each_copy_and_what_can_be_done` (PCI-AC20), and `test_proposer_evals_restore.py::test_pci_ac15_a_failed_session_leaves_the_link_and_an_absent_evals_stays_absent` (PCI-AC15).
 
 ## Verification
@@ -24,6 +26,14 @@ Specs read for step 7 (outside the plan's front matter), by searching the spec f
 - `improvement-proposals.spec.md` (PRP-B4, PRP-B8, PRP-B13, PRP-B19, PRP-B23): the draft body gains one count line (PRP-B8 lists "pairs as counts, ..." and stays true), the proposal record gains a `leftover_evals` key only when a copy is found (PRP-B13 states the record's fields and does not forbid more), PRP-B19 is untouched (a listed case is still not counted), and the withheld copy already stood beside the worktree before this change (PRP-B4's "never writing outside the package" is about the proposer's patch).
 - `workflow-lessons.spec.md` (line 84): names `shown_better` as a decision only; not affected.
 
+Read in full against the code (`trials.py` `unscorable_line` and `result_text`, `proposals.py` `report_body`, `loop_report.py` funnel):
+
+- PRP-B8 (draft body "pairs as counts, metrics, spend, noise floor, classes, the rule sentence"): the body gains one count line, `Unscorable cases: <n> (<why> <n>, ...).`, with reason words and no case id; it is a count of the same kind as the pair counts, so the behaviour stays true.
+- PRP-B13 (the proposal record's fields): the record keeps every field it lists; `leftover_evals` is an added key written only when a leftover copy is found, so the behaviour stays true.
+- PRP-B19 (decision rule): `decide()` in `trials.py` still takes only the pairs, so a listed case is counted in no decision; unchanged.
+- PRP-B25 (result comment "holding the decision and the figures of the trial report of PRP-B8 and no run text"): the comment holds the same count line, which is a figure of that report; it holds no case id, label or fixture text, so the behaviour stays true.
+- IMD-B22 (the funnel lists `shown_better` among its steps): the funnel gains `shown_better_unscorable`, the sum of listed cases over `shown_better` trials, beside `shown_better`; every listed step keeps its meaning, so the behaviour stays true.
+
 No behaviour of these specs is made false by the change, so the plan is not at fault.
 
 ## Deviations
@@ -31,4 +41,5 @@ No behaviour of these specs is made false by the change, so the plan is not at f
 - Row 1.1: the "reword both" case uses a custom outcome edit that rewords both criteria, because the existing `outcome_edit(reword, rename)` renames one criterion, which lists `invalid`.
 - Row 2.2: the PCI-AC19 fixture uses three `shown_better` trials (listing 2, 1 and none) and a `not_shown` one listing 4, so `shown_better` is 3 and `shown_better_unscorable` is 3, instead of the plan's 2 and 3.
 - Test comments of `test_proposer_evals_restore.py`: the previous attempt was refused because the test named for AC 3 carried `PCI-AC15` but not the literal `AC 3` that the tests of AC 1, 2 and 4 carry. The comments of `test_pci_ac15_a_link_evals_comes_back_as_that_link` and `test_pci_ac20_a_copy_an_earlier_session_left_is_named_and_not_touched` now start `AC 3, PCI-AC..`; no assertion changed, and the file's 10 tests pass.
+- Row 1.1's file `test_grader_trial_case_set.py` holds one more test than the row names, `test_pci_ac16_improve_trial_lists_a_two_label_case_a_patch_left_on_fewer_labels`, which proves AC 1 through `improve trial` and `--json` for the reworded-one, renamed and reworded-both cases (the previous review asked for CLI coverage); the file's 9 tests pass.
 - No row is left unmarked; every row carries its mark of 2026-12-14.
