@@ -760,12 +760,14 @@ def _judgement(text: str, gate: Any) -> Any:
 def _put_back(held: Path, dest: Path) -> None:
     """Put the withheld folder back as it was (links, empty folders, modes kept), never over a path the
     session wrote and never through a link (PCI-B13)."""
-    if not os.path.lexists(held) or held.is_symlink():
+    if not os.path.lexists(held):
         return  # a failed move left nothing to put back
     if not os.path.lexists(dest):
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(held), str(dest))
+        shutil.move(str(held), str(dest))  # a held link moves back as that link
         return
+    if held.is_symlink():
+        return  # the session's own path stays as it is; the link stays beside the worktree
     if dest.is_symlink() or not dest.is_dir() or not held.is_dir():
         return  # the session's own path stays as it is
     for entry in sorted(os.listdir(held)):
@@ -774,6 +776,22 @@ def _put_back(held: Path, dest: Path) -> None:
             shutil.move(str(src), str(dst))
         elif src.is_dir() and not src.is_symlink():
             _put_back(src, dst)
+
+
+def _leftover_evals(folder: Path) -> list[dict[str, str]]:
+    """Each withheld `evals` copy an earlier session left beside the worktrees: its path and its worktree (the
+    marker's, else the sibling `improve--<id>`)."""
+    out: list[dict[str, str]] = []
+    for copy in sorted(folder.glob("improve--*.evals")) if folder.is_dir() else ():
+        worktree = folder / copy.name.removesuffix(".evals")
+        try:
+            doc = json.loads((folder / f"{copy.name}.from").read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("worktree"), str) and doc["worktree"]:
+                worktree = Path(doc["worktree"])
+        except (OSError, ValueError):
+            pass
+        out.append({"path": str(copy), "worktree": str(worktree)})
+    return out
 
 
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
@@ -803,6 +821,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     pid = uuid.uuid4().hex[:12]
     branch = f"improve/{pid}"
     wt = (worktrees or repo.parent / f"{repo.name}.worktrees") / f"improve--{pid}"
+    leftover_evals = _leftover_evals(wt.parent)  # PCI-B18: named, never touched
     try:
         git(["worktree", "add", "-q", "-b", branch, str(wt), "HEAD"], repo)
     except GitError as exc:
@@ -825,15 +844,23 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                          timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
     held_evals = wt.parent / f"improve--{pid}.evals"  # PCI-B2: the cases are withheld, beside the worktree
-    withheld = (work_pkg / "evals").is_dir()
+    marker = wt.parent / f"improve--{pid}.evals.from"
+    withheld = (work_pkg / "evals").is_dir()  # a folder or a link to a folder; an absent `evals` stays absent
     try:
         if withheld:
+            marker.write_text(json.dumps({"worktree": str(wt), "package": str(work_pkg)}), encoding="utf-8")
             shutil.move(str(work_pkg / "evals"), str(held_evals))
         res = executor.run_step(req, EventSink())
     finally:
         if withheld:  # PCI-B3: back before the diff, the judge and the commit, in failure too (a failed move too)
             _put_back(held_evals, work_pkg / "evals")  # PCI-B13
-            shutil.rmtree(held_evals, ignore_errors=True)
+            if held_evals.is_symlink():
+                if os.path.lexists(work_pkg / "evals"):  # the session wrote the path: the held link goes
+                    held_evals.unlink()
+            elif held_evals.exists() and os.path.lexists(work_pkg / "evals"):
+                shutil.rmtree(held_evals, ignore_errors=True)
+            if not os.path.lexists(held_evals):
+                marker.unlink(missing_ok=True)
         shutil.rmtree(cause_folder, ignore_errors=True)
         shutil.rmtree(files_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
@@ -844,6 +871,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
     extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
+    if leftover_evals:
+        extra["leftover_evals"] = leftover_evals
     candidate_ok = True
     if offer.analysis_id is not None:  # PBR-B6 to PBR-B8: the candidate taken, read from the `CANDIDATE:` lines
         said = read_candidate(res.text or "", offer.candidates)
@@ -1008,12 +1037,15 @@ def report_body(rec: Mapping[str, Any], trial: Mapping[str, Any] | None, *, repo
         rows.append("**Weakens a gate**: " + "; ".join(d["what"] for d in rec.get("details") or []
                                                        if d.get("class") == "weakening"))
     if trial:
+        from tempergraph.improve.trials import unscorable_line
+
         c = trial.get("counts") or {}
         rows += ["", f"**Trial** `{trial.get('trial_id')}`: {trial.get('decision')}"
                  + (f" ({trial.get('reason')})" if trial.get("reason") else "")
                  + f" on `{trial.get('target_metric')}`.",
                  f"Pairs: {c.get('wins', 0)} wins, {c.get('losses', 0)} losses, {c.get('ties', 0)} ties "
                  f"out of sample; {c.get('in_sample', 0)} in-sample pairs reported apart.",
+                 *([line] if (line := unscorable_line(trial)) else []),
                  "Guards: " + ", ".join(f"{g.get('name')} {g.get('state')}" for g in trial.get("guards") or []) + ".",
                  f"Noise floor: {trial.get('noise_floor')}. Spend: A ${float((trial.get('spend') or {}).get('A', 0)):.2f},"
                  f" B ${float((trial.get('spend') or {}).get('B', 0)):.2f}."]

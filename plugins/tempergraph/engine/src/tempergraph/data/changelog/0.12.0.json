@@ -1157,6 +1157,30 @@
       "line": "A base run whose environment reaches the workspace is refused, and a run that did not finish is recorded, not read as failed.",
       "group": "Checks",
       "note": "A command run with `at_base=True` whose `PYTHONPATH` names the workspace or the main checkout, or lies inside either, starts nothing and reads `not_started` with the reason. An `overlay` of more than 500 distinct paths, or of files whose bytes total more than 33,554,432, is refused before any path is looked up and no checkout is made. A refused call, a command that did not start and a killed command each add an entry to `commands` with its state and `reason`, and a refused run is kept in `ctx.runs`. `ran_and_failed` is yes only for a run that finished with an exit code other than 0, a reused run too, so a gate's `MAYBE` route is taken for a run that did not run to its end (CRO-B6 to CRO-B9, CRR-B6 to CRR-B9)."
+    },
+    {
+      "id": "E0.12.0-52",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial scores both arms on arm A's labels and lists a case with one of five reasons; `evals` as a link or absent comes back as it was.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting or declaration changes; trials recorded before have no new key"
+      },
+      "proof": [
+        "PCI-AC15",
+        "PCI-AC16",
+        "PCI-AC17",
+        "PCI-AC18",
+        "PCI-AC19",
+        "PCI-AC20"
+      ],
+      "line": "Trial pairs share arm A's labels, listed cases carry five reasons with counts in the texts, and a leftover `evals` copy is named.",
+      "group": "Improvement loop",
+      "note": "A grader trial pairs a case only when arm B scores every label arm A scored, with both figures over those labels; every other case is listed whole with `invalid`, `candidate`, `fixture_changed`, `labels_stale` or `other`. The result comment, the draft pull request body and `report --loop` (`shown_better_unscorable`) hold counts and reason words, no case id. The proposer's `evals` as a link comes back as that link and an absent one stays absent, and `improve propose` names each withheld copy a killed session left, with its worktree, in its output and `leftover_evals` (PCI-B14 to PCI-B18)."
     }
   ],
   "release": {
