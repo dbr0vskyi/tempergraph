@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the code gate and the outcome gate do with the verification commands of a run beyond starting them: which files of the run do not count when a gate asks whether the tree has changed since a command last ran, when the outcome gate starts no process for a command the code gate ran, how the outcome gate's evidence names each command, which list of commands the outcome gate accepts, and how many processes the run starts for verification commands and for how many seconds. A *verification command* is a command that the plan lists, or in the quick lane the `Verify` line of the triage note; the check preview that the code step's session runs asks for the same commands as the code gate. The stored result of a command, its key and the paths a call leaves out are the engine's ([command run reuse](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What the code gate and the outcome gate do with the verification commands of a run beyond starting them: which files of the run do not count when a gate asks whether the tree has changed since a command last ran, when the outcome gate starts no process for a command the code gate ran, how the outcome gate's evidence names each command, which list of commands the outcome gate accepts, and how many processes the run starts for verification commands and for the base runs of proving test files, and for how many seconds. A *verification command* is a command that the plan lists, or in the quick lane the `Verify` line of the triage note; the check preview that the code step's session runs asks for the same commands as the code gate. The stored result of a command, its key and the paths a call leaves out are the engine's ([command run reuse](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -10,6 +10,7 @@ What the code gate and the outcome gate do with the verification commands of a r
 - `outcome-gate.spec.md`: what the run does when the outcome check fails for a fact no step can change (OGT-B13)
 - `regeneration.spec.md`: the regenerations commit their files before the code gate reads the tree (RGN-B1)
 - `review-findings.spec.md`: where the findings document is written and how it is named (RVF-B1)
+- `proving-tests-at-the-base.spec.md`: the base run of a proving test file, which the starts and the seconds count (PTB-B1)
 - `../../../tempergraph/docs/specs/command-run-reuse.spec.md`: the paths a call leaves out (CRR-B3), the state of a command and the check record that lists it (CRR-B5, CRR-B6)
 
 ## Does not own
@@ -54,11 +55,11 @@ WHEN the list of verification commands the outcome check is given differs, as a 
 
 ### VCG-B5 The starts and the seconds of the run's verification commands are recorded
 
-WHEN the outcome check runs THE outcome check SHALL record, as its facts `verification-starts` and `verification-seconds`, the number of processes the run has started for verification commands and the seconds those processes ran, a command answered from an earlier run counting none.
+WHEN the outcome check runs THE outcome check SHALL record, as its facts `verification-starts` and `verification-seconds`, the number of processes the run has started for verification commands and for the base runs of proving test files ([PTB-B1](proving-tests-at-the-base.spec.md)) and the seconds those processes ran, a command or base run answered from an earlier run counting none.
 
 - GIVEN a command that the session's preview started and ran for 120 seconds and that the code gate and the outcome gate answered from that run WHEN the outcome check runs THEN `verification-starts` is 1 and `verification-seconds` is 120
 - GIVEN the same command and a source file changed after the code gate, so that the outcome gate started it a second time for 100 seconds WHEN the outcome check runs THEN `verification-starts` is 2 and `verification-seconds` is 220
-- GIVEN a command that failed at the code gate after 100 seconds and was started at the run's base commit for 50 seconds WHEN the outcome check runs THEN both starts and the 150 seconds are counted
+- GIVEN a command that failed at the code gate after 100 seconds and was started at the run's base commit for 50 seconds, and a base run of a proving test file that started and ran for 30 seconds WHEN the outcome check runs THEN the three starts and the 180 seconds are counted
 
 ## Acceptance criteria
 
@@ -66,4 +67,4 @@ WHEN the outcome check runs THE outcome check SHALL record, as its facts `verifi
 - VCG-AC2 (VCG-B2): A fixture run, on the arm that builds the plan at once and in the quick lane, with a declared script that counts its starts shows 0 starts at the outcome gate when only the findings document changed since the code gate, 1 start when a source, test or spec file changed, and 0 starts when the code step's change made a declared regeneration due and the code gate ran the script after the regeneration committed its files
 - VCG-AC3 (VCG-B3): The evidence of the outcome check of a fixture run names a command with `reused` when it was answered from an earlier run, with `run` when it started and with `not run` for every command of a list that holds a refused command, and the check's record holds the states `reused` and `run` with the run's notes as the paths left out
 - VCG-AC4 (VCG-B4): A fixture run whose plan lists one command fewer after the code gate fails `ts-verify` naming the removed command, one that lists a narrower command names it as added and the original as removed, and one whose list differs from the code gate's first pass and not from its last, or only in order or by a repeated command, does not fail for the list
-- VCG-AC5 (VCG-B5): The outcome check's facts of a fixture run with a declared script that counts its starts hold the number of processes started and the seconds they ran, counting a start at the run's base commit and none for a command answered from an earlier run
+- VCG-AC5 (VCG-B5): The outcome check's facts of a fixture run with a declared script that counts its starts hold the number of processes started and the seconds they ran, counting a start at the run's base commit and a base run of a proving test file as one start each, and none for a command or base run answered from an earlier run
