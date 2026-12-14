@@ -26,13 +26,15 @@ State on 2026-12-11: four questions are open in section A, Q55, Q56, Q52 and the
 
 State on 2026-12-13 (holds over the line of 2026-12-11 where they differ): nine questions are open in section A: Q55 (holds `q6a` and `e2a`), Q56 (holds `v1`), Q57 (holds `o1c2`), Q58, Q59, Q60 (holds the narrow rewrite of `u1`), Q61, and the carried Q52 and g4b limit question. Q58, Q59 and Q61 hold no run. The owner's 2026-12-12 decision ("Own repo only" for `l2`, given 2026-12-10) is built and landed. Decisions of the operator on 2026-12-12 and 2026-12-13 are in `HANDOVER.md`, "Decided 2026-12-12 and 2026-12-13" (D65 to D76).
 
+State on 2026-12-14 (holds over the lines of 2026-12-13 where they differ): nineteen questions are open in section A: Q55 (holds `q6a` and `e2a`), Q56 (holds `v1`), Q57 (holds `o1c2`), Q58, Q59, Q60 (holds the narrow rewrite of `u1`), Q61, Q62 to Q71 (new, below), and the carried Q52 and g4b limit question. Q65 holds `n2` and Q66 holds the main part of #591; Q62 and Q63 concern what #586 merges to `main`; Q64, Q67 to Q71 hold no run (Q67 to Q69 and Q71 state what the operator chose for now). The owner's instructions of 2026-12-13 ("merge the open pull requests into trunk for a single one", "Read issue #617", "Do the re-score when appropriate", "Prioritize quality over cost", "You're on your own till tomorrow, do your best effort to find answers and make best decisions based on our goals") are D77 to D81 in `HANDOVER.md`, "Decided 2026-12-13 and 2026-12-14" (D77 to D94); the operator's decisions taken under the last one are marked as open to the owner's correction. Q56 stays the owner's: an attempt to land the label files was denied by the permission system and not retried (D92).
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q62.
+- Ids are stable: a removed id is not reused. The next free id is Q72.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -110,6 +112,97 @@ The operator's notes give no recommendation; the operator's own rule (D68) follo
 
 - a. Declare it (to be measured on the first run that uses it). Trade-off: a collect-only per gate that waits for the machine's turn, which the slots already contend for (D73); the matrix then works on this repository's own runs.
 - b. Leave it undeclared. Trade-off: the feature stays dormant here and its check on a comment id or an uncollected file does not run.
+
+The operator's notes give no recommendation. Meanwhile: b.
+
+### Q62. Are the task ids of other threads that a cross-run report names published in reports to other repositories, or withheld there? (#579, batch C, D83)
+
+The landing of #579 (batch C) widened one gate on purpose and the landing review asks that the owner judge it. A cross-run finding names the runs and sessions it rests on; the runs are the folder names of OTHER threads of the same workflow, that is their task ids (word-shaped, up to 64 characters, at most 20 a report). Before, a report published only the finding's own thread id. `issue_context.finding_names` now admits the runs and sessions a finding names, and a credential-shaped or spaced value is still refused by the type. The change is on trunk and so in what #586 merges to `main`. It is the same class as the thread id a report already published, but wider, and your decision of 2026-12-10 for `l2` ("Own repo only", D65) withholds a finding's path and a declared criterion text in a report to any other repository.
+
+- a. Keep as built: other threads' task ids are published in a cross-run report to any repository that receives reports. Trade-off: a task id is a name the operator chose for a piece of work; a reader of another repository sees up to 20 of them in a report.
+- b. Withhold there: in a report to a repository other than the run's own, the runs and sessions read `withheld` (with a count), as D65 does for paths; the own repository shows them. Trade-off: a cross-run finding in another repository loses the names of the runs that corroborate it; a small request builds it on the `l2` rule.
+
+The operator's notes give no recommendation ("withhold there?"). Meanwhile: a (as built on trunk).
+
+### Q63. Is a closed remedy rule added so that the cost and rare-arm caution is published in an issue body? (#579, batch C, LRR-B1)
+
+#579 added findings for a cost rule and for a rare route arm, each with a remedy sentence that carries a caution ("measure a cheaper model", "the share may be right", "do not remove the arm"). Trunk's rule LRR-B1 decides what an issue's remedy line may be: a rule's words from a closed table, or "not determined from the recorded facts", never the cause's own sentence. The landing fitted the PR's tests to that rule, so the caution stays on the finding's own `remedy` (local) and the issue says "not determined from the recorded facts" (specs LCR-B5 and RAS-B4 say so). The landing decided this as the orchestrator's; the owner has not.
+
+- a. Add a rule to the closed `remedy_rules` table for the cost and the rare-arm cause, with the caution as its words. Trade-off: a person who reads the issue sees the caution that a share alone is no reason to remove an arm or a judge; the closed table grows by rules whose words are part of what the engine publishes.
+- b. Keep it as landed. Trade-off: the issue states no remedy for these two causes; a reader may take the share as a reason to remove an arm or a judge; the caution is only in the local finding.
+
+The operator's notes give no recommendation. Meanwhile: b (as landed).
+
+### Q64. Does the ratchet on oversized steps stay at 6, or are blockers demoted or split so that it goes back to 3? (#583, #584, batch B)
+
+`tests/test_gate_criteria.py` holds a ratchet: no more oversized steps (over 8 blockers) than at the base commit, `OVERSIZED_CEILING`. After batch B it finds six, not three: setup, triage, discovery, plan, expand and code. The new blockers of #583 (setup: `ts-set-scope`, `ts-set-later`) and #584 (plan: `ts-plan-pins`, `ts-plan-budget`, `ts-plan-arch`; expand: `ts-exp-pins`) push setup, plan and expand over. The landing raised the ceiling from 3 to 6 to keep CI green and demoted no author's severity; the stamp baseline shows three new `oversized-step` rows.
+
+- a. Keep 6. Trade-off: the ratchet no longer reports the growth of the three steps that were under it; the six steps are named and counted, and a seventh fails.
+- b. Demote or split the blockers of setup, plan and expand (a request), then lower the ceiling. Trade-off: it changes what the authors of #583 and #584 meant to block on, or splits a step; the ceiling is 3 again and protects against growth.
+
+The operator's notes give no recommendation. Meanwhile: a.
+
+### Q65. Does PRP-B20 widen to first-pass yield for a judged unit, and does the default target of a trial move? (#589, request `n2`)
+
+PRP-B20 refuses a trial before spend when its target is a judge grade (`gate_pass`, `criterion_met`, `outcome_met`) and the judge is not graded `reliable`. #589 asks that `first_pass_yield(unit)` of a unit whose gate has a judge be refused as well, because its first verdict is the judge's whenever the check passes (the reason of the record `paired-trial-on-a-fixed-case-set`). On trunk the code does what PRP-B20 says: it names three targets and leaves that one out, so this is a change to a stated rule, not a fix. It has a visible effect: `first_pass_yield(<unit>)` is the default target of a step-side trial (`improve/trials.py` near line 336), so every default trial of a judged unit would be refused until its judge is reliable and accepted, and two existing tests (`test_a_trial_decides_on_paired_cases`, `test_in_sample_case_is_reported_apart` in `tests/test_proposals.py`) run exactly that trial and would need a target or an accepted judge.
+
+- a. Widen PRP-B20 to `first_pass_yield` of a unit with a judge and move the default target of a step-side trial to one that stays open (`run_cost` is the one PRP-B20 leaves open), by a request. Trade-off: no default trial spends on a target the judge decides; every default trial of a judged unit changes target, and the two tests change.
+- b. Keep PRP-B20 as written. Trade-off: a default trial on a judged unit starts and spends with no accepted judge.
+
+The operator's notes give no recommendation. Meanwhile: b. `n2` is HELD; its draft holds only the undisputed part (a refusal that names `run_cost` as a target that stays open, and a trial on `first_pass_yield` of a unit whose gate has no judge keeps the target), too thin to run alone.
+
+### Q66. Is the accepted record on environmental failures superseded, so that failing test ids are compared with the base? (#591, request `n4`)
+
+The accepted record `a-failing-command-the-change-did-not-cause-is-environmental` chose the same exit code at the base (its option A) and rejected comparing failing lines (option D: a parser per tool, and the run record keeps only 40 lines); it states as a consequence that a new failure behind an old one with the same exit code escalates, and `ts-code-base` repeats it. #591 asks for more: compare the failing test ids at the gate with those at the base, and make the same exit code not enough when the ids cannot be read. The part nobody disputes landed as `n4` (a command whose runner never started is "verified nothing"). The main part changes a decided rule and needs a superseding record (the old one gets a pointer line, never an edit). Its engine need, a command run at the base with named files laid over it, landed as `n5`.
+
+- a. Supersede: a new record states that the gate compares the failing test ids with the base's where it can read them, and the once-per-run answer covers only base failures; a request builds it on `n5`. Trade-off: a new failure behind an old one is found; a parser per test tool, and the 40-line limit of the run record, come back as costs.
+- b. Keep the record. Trade-off: the same exit code stays enough, so a new failure behind an old one with the same exit code is read as environmental.
+
+The operator's notes give no recommendation. Meanwhile: b; #591 stays open and assigned.
+
+### Q67. Does a case that a grader patch made unscorable count as a loss, bar "shown better", or only get listed? (#590, request `n3c`, PRP-B19)
+
+A grader trial compares the cases that both arms score. A patch that rewords a criterion whose label a reviewed case holds makes that case `labels_stale`; one that renames a criterion id makes it `invalid`; the case is not scored for the patched arm and so leaves the pairs unseen. `n3c` fixes the pair set by arm A and lists these cases (count, case ids, the JCL-B12 reason) in the trial record and the output. PRP-B19 (the decision counts out-of-sample non-tied pairs; `too_few_pairs` under 8) is an accepted rule and `n3c` does not change it.
+
+- a. Listed, not counted (taken for now, as the request states). Trade-off: a patch can make hard cases unscorable and still be `shown_better` on the rest; a reader sees the list and decides.
+- b. Count each such case as a loss of the patch in PRP-B19. Trade-off: a patch that rewords a criterion needs its cases relabelled first or it loses them; the rule changes an accepted behaviour.
+- c. Bar `shown_better` when any case was made unscorable. Trade-off: the strictest; a harmless rewording blocks the decision.
+
+The operator answered the run's own question at its pause (U1 = a, G4 = a: listed, not counted) and leaves the rule to you. Meanwhile: a.
+
+### Q68. Does "verified nothing" pause at once instead of two retries? (#591, `n4`)
+
+Since `n4`, a code-gate command whose runner never started (an interpreter that names a module it cannot find, with no test count, and the same exit at the base) reads "verified nothing": a plain failure of the check, so the code step is sent back twice (retry budget 2) and then the gate pauses; it never passes by itself. A retry cannot install the module, so the two retries are spent for nothing, with a possible effort escalation; the spec is silent on what happens when the retries run out.
+
+- a. Pause at once as an environment fault. Trade-off: no retries are spent; a false "verified nothing" (a count-less runner whose test prints a line that starts `pythonN: No module named`; rare) also pauses at once.
+- b. Keep as built: retry twice, then pause. Trade-off: two useless retries per such incident, and the cost of the step sessions they start.
+
+The operator's notes give no recommendation. Meanwhile: b.
+
+### Q69. Is a collection error that fails the same at the base "verified nothing" or environmental? (#582, `n4` landing review)
+
+Since #582 the package's reading of a run that ran no test includes a pattern for "error during collection": a test collection that fails the same at the base reads "verified nothing" (sent back, never environmental). The accepted record `a-failing-command-the-change-did-not-cause-is-environmental` says the same exit code at the base is environmental. The two differ for a collection error, for example an import error in a conftest. `n4` did not change it; the record was not edited.
+
+- a. Keep the reading of #582 (the collection error is "verified nothing"). Trade-off: the code step is sent back for a fault it cannot fix; the gate pauses after the retries.
+- b. Restore the record's wording: the same exit code at the base is environmental, a collection error included (the pattern is removed from the reading, or a superseding record states the exception). Trade-off: a command that ran no test at all passes as environmental when it fails the same at the base.
+
+The operator's notes give no recommendation. Meanwhile: a (as built).
+
+### Q70. May a command run at the base get an environment other than the engine's own, the base checkout first? (CHK-B18's open question, request `n5b`)
+
+A command a check runs at the base (with or without files laid over it, `n5`) gets the engine's own environment less credential names, on purpose (CRE-B1, CHK-B12). With `PYTHONPATH` at the workspace, or an editable install of the project, a command at the base imports the live workspace's source and writes `__pycache__` into it; measured at the `n5` landing, also with `python_path=["."]`. CHK-B18 holds the question open ("should a run at the base put the checkout ahead of an installed copy; until answered: no"). `n5b` is written so that it is met without changing the environment: it states the limit and detects the exposure, and a call that was exposed is reported as not valid as a base run.
+
+- a. Yes: a command run at the base gets an environment in which the base checkout comes first and no variable points at the workspace. Trade-off: every base run changes, against CRE-B1's decision that a command gets the engine's own environment; a package could no longer rely on an installed copy in a base run.
+- b. No (taken for now): the environment stays the engine's own; the package passes `python_path` for its source folders and the exposure is stated and detected. Trade-off: on a repository with an editable install a base run can still import the live source; its result reads "may have used the changed source" and counts as not verified.
+
+The operator's notes give no recommendation. Meanwhile: b.
+
+### Q71. Does a proving test that passes at the base fail the gate when the source folders are unknown, or read "not verified"? (#592, request `n6`)
+
+`n6` (landed) runs each proving test file at the base with only the change's test files laid over it; a proving test that passes there sends the run back, because it proves nothing about the change. Where the repository declares no `python_path`, the base run may have imported the changed source (Q70), so a pass cannot be trusted. `n6` reads such a pass as "not verified", with the evidence, and never fails the gate for it; only an exit 0 with a declared `python_path` fails it. On THIS repository nothing is declared (`python_path`, `test_file_commands`, `test_helpers`), so the check is active, costs a base run for each proving file whose plan row names a command, and cannot enforce. Declaring them is the request `n6b` (to be written); the traceability matrix has the same kind of declaration open (Q61).
+
+- a. Fail the gate when the source folders are unknown. Trade-off: the check enforces at once on this repository; a proving test that is sound but imports through an editable install is sent back falsely.
+- b. "Not verified" (as built). Trade-off: no false block; the check enforces only where a repository declares its source folders, and until `n6b` it does not enforce here.
 
 The operator's notes give no recommendation. Meanwhile: b.
 
