@@ -62,9 +62,9 @@ def test_ptb_ac7_a_pass_at_the_base_without_a_declared_python_path_is_not_verifi
     res = _gate(tmp_path / "none", {"a": scripted(0)}, {})
     assert [f for f in without(res) if f.status == "fail"] == []
     assert "may have used the changed source" in _line(res, "a") and "not verified" in _line(res, "a")
-    failing = _gate(tmp_path / "nonzero", {"a": scripted(1)}, {})
+    failing = _gate(tmp_path / "nonzero", {"a": scripted(1, tail="1 failed, 1 passed")}, {})  # a test showed a fail
     assert [f for f in without(failing) if f.status in ("fail", "maybe")] == []
-    assert "not verified" not in failing.evidence
+    assert "not verified" not in failing.evidence and "fails without the change" in _line(failing, "a")
 
 
 def test_ptb_ac7_a_declared_python_path_even_an_empty_list_makes_a_pass_at_the_base_a_failure(tmp_path: Path) -> None:

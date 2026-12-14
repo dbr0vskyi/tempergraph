@@ -3153,6 +3153,57 @@ def _unfinished(run: Any) -> str | None:
     return None
 
 
+# PTB-B13, PTB-B14, PTB-B19, PTB-B20: the readings of a base run that ran to its end (its own, so that
+# `RAN_NOTHING`, `RAN_SOME` and `_ran_nothing` stay as the gate's other checks read them)
+BASE_NO_TEST = re.compile(RAN_NOTHING.pattern, RAN_NOTHING.flags)
+BASE_COUNTED = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+BASE_FAILED = re.compile(r"\b[1-9]\d* failed\b", re.I)
+BASE_IMPORT = re.compile(r"ImportError|ModuleNotFoundError|Cannot find module")
+FAILS, PASSES, UNVERIFIED = "fails without the change", "passes without the change", "not verified"
+NO_PYTHON_PATH = "the base run may have used the changed source: no `python_path` is declared"
+SOURCE_SENTENCE = "A base run sees whatever source its command's environment gives it."
+
+
+def _base_verdict(ctx: Any, file: str, run: Any) -> tuple[str, str, str]:
+    """The verdict of a base run, its reason (for `not verified`) and whether tests ran (`yes`, `no`, `not shown`):
+    PTB-B13 (ran no test), PTB-B14 (an import error), PTB-B19 (a test failed) and PTB-B20 (a failing run that shows
+    no failed test), where a declared reading of the runner (RCM-B15) decides what a failed test is."""
+    why = _unfinished(run)
+    if why is not None:
+        return UNVERIFIED, why, "not shown"
+    tail = str(run.tail or "")
+    if run.exit_code != 0 and BASE_IMPORT.search(tail) is not None:  # PTB-B13 leaves the runs PTB-B14 reads
+        return UNVERIFIED, "it ended at an import error", "not shown"
+    if BASE_NO_TEST.search(tail) is not None and BASE_COUNTED.search(tail) is None:
+        return UNVERIFIED, "it ran no test", "no"
+    if run.exit_code == 0:
+        return PASSES, "", "yes" if BASE_COUNTED.search(tail) is not None else "not shown"
+    reading = traceability.test_file_failures(Path(ctx.workdir), file)
+    if reading is None:
+        failed = BASE_FAILED.search(tail) is not None
+    else:
+        failed = ((not reading.exit_codes or run.exit_code in reading.exit_codes)
+                  and (reading.pattern is None or re.search(reading.pattern, tail) is not None))
+    if failed:
+        return FAILS, "", "yes"
+    return UNVERIFIED, "nothing shows a test ran", "not shown"
+
+
+def _shown_command(work: Path, cmd: str, file: str) -> str:
+    """The command of a base run as the evidence shows it: the declared command up to the file, else the proof
+    table's command up to its runner; never an argument."""
+    got = traceability.test_file_command(work, file)
+    if got is not None:
+        arg = file[len(got.folder) + 1:] if got.folder else file
+        return got.command[:-len(arg)].strip() if got.command.endswith(arg) else got.command
+    doc = traceability._commands_doc(work)
+    runners = traceability._texts(doc, "commands")
+    folder = IN_FOLDER_PATH.match(cmd)
+    head, rest = (cmd[:folder.end()], cmd[folder.end():]) if folder else ("", cmd)
+    fits = [c for c in runners if rest == c or rest.startswith(c + " ")]
+    return " ".join((head + (max(fits, key=len) if fits else rest.split(" ", 1)[0])).split())
+
+
 def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding], list[str]]:
     """ts-code-without (PTB-B1 to PTB-B12): the base run of each proving test file, its findings and evidence lines."""
     def na(why: str) -> tuple[list[CheckFinding], list[str]]:
@@ -3178,17 +3229,21 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding
         run = ctx.run(commands[f], at_base=True, overlay=overlay, python_path=declared or [], reuse=True, min_start_s=0)
         _tally(ctx, commands[f], run)
         state = "reused" if run.reused else "not run" if run.not_started or getattr(run, "left_to_gate", False) else "run"
-        why = _unfinished(run)
+        verdict, why, ran = _base_verdict(ctx, f, run)
         asked = [r for r in rows if r.file == f and not r.guard]
-        if why is None and run.exit_code == 0:
+        if verdict == PASSES:
             if declared is None:
-                why = "the base run may have used the changed source: no `python_path` is declared"
+                verdict, why = UNVERIFIED, NO_PYTHON_PATH
             else:
                 found += [_find("fail", WITHOUT, f, f"`{f}` proves {', '.join(_row_ids(r))} and passes without the change",
                                 FIX_WITHOUT) for r in asked]
-        if why is not None and asked:
+        if verdict == UNVERIFIED and asked:
             found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
-        lines.append(f"`{f}` at the base: {state}" + (f" (not verified: {why})" if why is not None else ""))
+        code = "none" if run.exit_code is None else str(run.exit_code)
+        lines.append(f"`{f}` at the base: {state}: command `{_shown_command(work, commands[f], f)}`, {len(overlay)} "
+                     f"files laid, exit {code}, tests ran {ran}, " + (f"{UNVERIFIED}: {why}" if verdict == UNVERIFIED else verdict))
+    if declared is None:
+        lines.append(SOURCE_SENTENCE)
     return found or [_ok(WITHOUT)], lines
 
 

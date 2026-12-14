@@ -125,9 +125,9 @@ def without(res: Any) -> list[Any]:
     return [f for f in res.findings if f.criterion == CRITERION]
 
 
-def scripted(exit_code: int | None, **kw: Any) -> CommandRun:
+def scripted(exit_code: int | None, *, tail: str = "", **kw: Any) -> CommandRun:
     ok = exit_code is not None and not kw
-    return CommandRun(argv=("pytest",), exit_code=exit_code, finished=ok, at_base=True, duration_s=0.1, **kw)
+    return CommandRun(argv=("pytest",), exit_code=exit_code, finished=ok, at_base=True, duration_s=0.1, tail=tail, **kw)
 
 
 # -- PTB-B1: the checkout of the base run -----------------------------------------------------------------------
