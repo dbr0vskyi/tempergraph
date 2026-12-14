@@ -281,6 +281,29 @@ def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> N
         assert LEFT in str(session["prompt"]) and CHANGED in str(session["prompt"]), session["unit"]
 
 
+def test_ctd_ac2_a_rerun_thread_reads_the_same_adjustment(tmp_path: Path) -> None:  # CTD-AC2, AC 1
+    from tempergraph.run.rerun import rerun
+
+    repo = _repo(tmp_path / "repo")
+    first = Stand()
+    registry = Registry()
+    registry.register(first)
+    settings = RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}, continues=THREAD)
+    out = start(_spec(), TASK, {"request": "x"}, repo, registry, settings)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    again = Stand()
+    registry2 = Registry()
+    registry2.register(again)
+    out = rerun(_spec(), TASK, repo, registry2, start_at="triage",
+                settings=RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
+    assert getattr(out, "exit_code", None) is ExitCode.FINISHED, getattr(out, "message", out)
+    for unit in ("triage", "discovery", "plan"):
+        (prompt,) = _prompts(again, "step", unit)
+        assert LEFT in _line(prompt, "c3") and CHANGED in _line(prompt, "c1"), unit
+    for unit in JUDGES:
+        assert LEFT in _prompts(again, "judge", unit)[0], unit
+
+
 def test_ctd_ac5_the_review_judge_is_told_to_set_aside_a_finding_whose_only_ground_is_a_left_out_criterion(
         tmp_path: Path) -> None:  # CTD-AC5, AC 1
     left = {"thread": "temperspec/BASE", "changed": [], "left_out": [{"label": "c3", "reason": LEFT}]}
