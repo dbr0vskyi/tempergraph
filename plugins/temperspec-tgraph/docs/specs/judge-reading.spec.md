@@ -2,13 +2,14 @@
 
 ## Purpose
 
-What each judge of the temperspec workflow is told to read and to cite before it grades. The code gate hands its judge the list of changed source files and a reading budget sized to the change, so that the judge reads the code before it grades alignment ([code](code.spec.md)); every judge is asked for the line behind a MET, so that a grade rests on a file it read and not on search fragments. A grade that fails for want of a reading is marked and never graded UNMET, and an UNMET grade names where the defect is, so that a step is not sent back for what its judge did not open. The judges of the review, code and final gates are also told when to state that a criterion cannot be met as written, and that the statement changes no grade. The owner who reads an escalation and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
+What each judge of the temperspec workflow is told to read and to cite before it grades. The code gate hands its judge the list of changed source files and a reading budget sized to the change, so that the judge reads the code before it grades alignment ([code](code.spec.md)); every judge is asked for the line behind a MET, so that a grade rests on a file it read and not on search fragments. A grade that fails for want of a reading is marked and never graded UNMET, and an UNMET grade names where the defect is, so that a step is not sent back for what its judge did not open. The judges of the review, code and final gates are also told when to state that a criterion cannot be met as written, and that the statement changes no grade. The judges of the code and review gates are also handed the base-proof line of the code check and told that it is a fact of the check. The owner who reads an escalation and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: how a judge marks a grade that rests on a place it did not open (JDG-B16), and when the engine re-reads a marked judgement (JDG-B17)
 - `../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md`: the statement a judge may put in a criterion's row and the grade it leaves as it is (CNM-B1, CNM-B4)
 - `outcome-gate.spec.md`: the facts no step can change that pause the outcome gate (OGT-B13)
+- `proving-tests-at-the-base.spec.md`: the `Base proof:` line of the code check's evidence, and a file counted `not verified` in it (PTB-B21)
 - `regeneration.spec.md`: which changed files were written by the regeneration unit alone (RGN-B13)
 - `review-findings.spec.md`: the mark `cannot be met` of a finding (RVF-B2)
 
@@ -122,6 +123,21 @@ WHEN the judge of the review gate is briefed THE workflow SHALL tell the judge t
 - GIVEN the brief of the judge of the review gate WHEN it is read THEN it tells the judge to state, for each finding the reader marked `cannot be met`, that `ts-rev-blockers` cannot be met as written with the fact the reader wrote, and not to judge whether the fact holds
 - GIVEN the same brief WHEN it is read THEN it tells the judge to list no finding marked `cannot be met` among the blocking findings that the step the run goes back to is told
 
+### JRD-B16 The code gate and the review gate hand their judge the base-proof line
+
+WHEN the code gate or the review gate hands its judge the check evidence of a run whose code check asked for base runs THE gate SHALL include in that evidence the `Base proof:` line of the code check ([PTB-B21](proving-tests-at-the-base.spec.md)), as the code check gave it.
+
+- GIVEN a code check whose evidence holds `Base proof: 1 fail without the change, 0 pass, 1 not verified` WHEN the code gate hands its judge the check evidence THEN the evidence holds that line
+- GIVEN the same run WHEN the review gate hands its judge the check evidence THEN the evidence holds the same line
+- GIVEN a run whose code check asked for no base run WHEN either gate hands its judge the check evidence THEN the evidence holds no `Base proof:` line
+
+### JRD-B17 A base-proof line is a fact of the check
+
+WHEN the judge of the code gate or the judge of the review gate is briefed THE workflow SHALL tell the judge that a `Base proof:` line of its check evidence states what the base runs of the code check showed, a fact of the check and not a `maybe` finding, and that a proving test file counted `not verified` has no base run that shows it fails without the change.
+
+- GIVEN the brief of the judge of the code gate and the brief of the judge of the review gate WHEN each text is read THEN each tells the judge that a `Base proof:` line is a fact of the check and not a `maybe` finding, and that a file counted `not verified` has no base run showing that it fails without the change
+- GIVEN the same texts WHEN each is read THEN each says that a pass of `ts-code-without` does not show that a file counted `not verified` fails without the change
+
 ## Acceptance criteria
 
 - JRD-AC1 (JRD-B1): The check evidence of the code gate for a change that touches source files of 120, 80 and 30 changed lines, one Markdown document and one file that only the regeneration unit's commit changed lists exactly the three source files, in the order of 120, 80 and 30 lines, each with its count, and states 230 changed source lines
@@ -141,3 +157,5 @@ WHEN the judge of the review gate is briefed THE workflow SHALL tell the judge t
 - JRD-AC15 (JRD-B13): The brief of the judge of the review gate, the brief of the judge of the code gate and the stance of the outcome judge each tell the judge to state that a criterion cannot be met as written, with the fact, only for a fact no output of any step of the run can change, and never for a defect a step could fix or for a place the judge did not open
 - JRD-AC16 (JRD-B14): The same three texts each tell the judge that a statement changes no grade and that a defect it found is graded UNMET with its place, and the brief of the judge of the review gate tells it, when the reader marked a finding blocking, to grade `ts-rev-blockers` UNMET and to list each blocking finding by its number, file, line and text, whether or not the findings document holds a finding marked `cannot be met`
 - JRD-AC17 (JRD-B15): The brief of the judge of the review gate tells the judge to state, for each finding the reader marked `cannot be met`, that `ts-rev-blockers` cannot be met as written with the fact the reader wrote, not to judge whether the fact holds, and to list no such finding among the blocking findings
+- JRD-AC18 (JRD-B16): The check evidence that the code gate and the review gate hand their judge in a fixture run whose code check asked for base runs holds the `Base proof:` line of the code check as the code check gave it, and holds none in a fixture run whose code check asked for no base run
+- JRD-AC19 (JRD-B17): The brief of the judge of the code gate and the brief of the judge of the review gate each tell the judge that a `Base proof:` line of the check evidence is a fact of the check and not a `maybe` finding, that a proving test file counted `not verified` has no base run showing that it fails without the change, and that a pass of `ts-code-without` does not show it

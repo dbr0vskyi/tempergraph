@@ -456,6 +456,30 @@
         "PRW-AC9"
       ],
       "note": "The plan check and the discovery check read the base commit's decision records, and its specs when a replacing record was written, by one command each, so the commands of a check no longer follow the number of records or specs. In a second attempt of the plan or expand gate that changed only the plan, each read of a file at a fixed commit is answered from the earlier attempt and listed as `reused`. The scope rule skips a row of kind `test`, so a model call replaced inside a test by a fixed result is not a scope cut."
+    },
+    {
+      "id": "E0.9.0-21",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a base run that ran no test is no proof, and the code check counts the proof of the proving test files in one line",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
+      },
+      "line": "No-test base runs are no proof; a non-file argument is not verified; one Base proof line counts; a failed verification starts no base run.",
+      "group": "Plans",
+      "proof": [
+        "PTB-AC10",
+        "PTB-AC11",
+        "PTB-AC12",
+        "PTB-AC13",
+        "PTB-AC14",
+        "PTB-AC15"
+      ],
+      "note": "A base run of a proving test file counts as proof only when it ran a test and a test failed; a run that ran no test or ended at an import error is `not verified`. A plan's command with an argument that is not the file, or that runs in a folder that does not hold it, starts no base run. The code check gives one `Base proof:` line with the counts, the review check and both judges are told it, and a verification command that failed starts no base run."
     }
   ],
   "release": {
