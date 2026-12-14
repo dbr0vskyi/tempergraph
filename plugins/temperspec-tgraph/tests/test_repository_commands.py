@@ -236,3 +236,49 @@ def test_rcm_ac5_the_code_step_commands_come_from_the_repository(tmp_path: Path,
     bare = tmp_path / "bare"
     bare.mkdir()
     assert set(expand(step.commands, bare)) == set(GIT_COMMANDS)
+
+
+# -- RCM-B12 to RCM-B14: what the repository declares for the base run of a proving test file -----------------
+
+trace = importlib.import_module("tgwf_temperspec.traceability")
+
+
+def _declared(root: Path, **doc: Any) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "tempergraph.commands.json").write_text(json.dumps({"schema_version": 1, **doc}))
+    return root
+
+
+def test_rcm_ac12_a_test_file_is_run_by_the_first_declared_command_that_holds_it(tmp_path: Path) -> None:
+    # RCM-AC12
+    py = _declared(tmp_path / "py", commands=["python -m pytest"], test_file_commands=["python -m pytest"])
+    got = trace.test_file_command(py, "tests/test_a.py")
+    assert (got.command, got.folder) == ("python -m pytest tests/test_a.py", "")
+    web = _declared(tmp_path / "web", commands=["npm test"], test_file_commands=["cd web && npm test --"])
+    got = trace.test_file_command(web, "web/src/a.test.js")
+    assert (got.command, got.folder) == ("cd web && npm test -- src/a.test.js", "web")
+    assert trace.test_file_command(web, "tests/test_a.py") is None
+    stray = _declared(tmp_path / "stray", commands=["pytest"], test_file_commands=["make one"])
+    assert trace.test_file_command(stray, "tests/test_a.py") is None
+    assert trace.test_file_command(tmp_path / "none", "tests/test_a.py") is None
+
+
+def test_rcm_ac13_test_helpers_choose_a_file_and_ignore_entries_that_are_no_path(tmp_path: Path) -> None:
+    # RCM-AC13
+    root = _declared(tmp_path / "h", test_helpers=["conftest.py", "fixtures"])
+    helpers = trace.test_helpers(root)
+    assert helpers == ["conftest.py", "fixtures"]
+    assert trace.is_helper(helpers, "conftest.py") and trace.is_helper(helpers, "fixtures/data.json")
+    assert not trace.is_helper(helpers, "src/util.py")
+    bad = _declared(tmp_path / "bad", test_helpers=["/etc/hosts", "../x", 7, "conftest.py"])
+    assert trace.test_helpers(bad) == ["conftest.py"]
+    assert trace.test_helpers(tmp_path / "none") == []
+
+
+def test_rcm_ac14_python_path_is_a_list_or_not_declared(tmp_path: Path) -> None:
+    # RCM-AC14
+    assert trace.python_path(_declared(tmp_path / "a", python_path=["lib"])) == ["lib"]
+    assert trace.python_path(_declared(tmp_path / "b", python_path=[])) == []
+    assert trace.python_path(_declared(tmp_path / "c", python_path="lib")) is None
+    assert trace.python_path(_declared(tmp_path / "d")) is None
+    assert trace.python_path(tmp_path / "none") is None

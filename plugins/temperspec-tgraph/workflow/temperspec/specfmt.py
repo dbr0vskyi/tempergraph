@@ -809,6 +809,7 @@ class Row:
     completed: str = ""  # the Completed cell as written: empty until the code step marks it `✓ <date>`
     change: str = ""
     has_req: bool = True  # the table has a `Req` column
+    guard: str = ""  # the `Guard` cell: text naming the behaviour a test row guards; empty when none or no column
 
 
 @dataclass
@@ -875,7 +876,7 @@ def parse_plan(text: str) -> Plan:
                                      file=got.get("file", "").strip("`"), proves=got.get("proves", ""),
                                      phase=phase, req=REQ_ID.findall(got.get("req", "")),
                                      completed=got.get("completed", "").strip(), change=got.get("change", ""),
-                                     has_req="req" in header))
+                                     has_req="req" in header, guard=got.get("guard", "").strip()))
         elif section.startswith("3.") and (b := re.match(r"^\s*[-*]\s+`([^`]+)`", line)):
             plan.commands.append(b.group(1).strip())
         elif section.startswith("3.") and (cells := _cells(line)):
