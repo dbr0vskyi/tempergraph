@@ -1131,6 +1131,32 @@
       "line": "A grader trial lists cases it could not score and records its case-set digest; the proposer's `evals/` is restored whole.",
       "group": "Improvement loop",
       "note": "A grader trial's record holds `unscorable` (the count and each case with `invalid` or `labels_stale`) for cases arm A scores and the patch leaves arm B unable to score, and `improve trial` and `--json` show it; the decision counts the pairs that exist only. The record holds `case_set_digest` of the cases before the patch. After the proposer's session, also when it fails, the worktree's `evals/` is put back with its files, modes, links and empty folders (PCI-B9 to PCI-B13)."
+    },
+    {
+      "id": "E0.12.0-51",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A command run at the base is refused when its environment reaches the workspace, an overlay over 500 paths or 33,554,432 bytes is refused, every run that did not start or finish has a `commands` entry with a `reason`, and `ran_and_failed` is yes only for a finished run with a non-zero exit code.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call whose `PYTHONPATH` names the workspace or the main checkout with `at_base=True` now reads `not_started` and a check that wants the old behaviour runs the command at the head; a call within the bounds, and a run that finished, are as before"
+      },
+      "proof": [
+        "CRO-AC6",
+        "CRO-AC7",
+        "CRO-AC8",
+        "CRO-AC9",
+        "CRR-AC6",
+        "CRR-AC7",
+        "CRR-AC8",
+        "CRR-AC9"
+      ],
+      "line": "A base run whose environment reaches the workspace is refused, and a run that did not finish is recorded, not read as failed.",
+      "group": "Checks",
+      "note": "A command run with `at_base=True` whose `PYTHONPATH` names the workspace or the main checkout, or lies inside either, starts nothing and reads `not_started` with the reason. An `overlay` of more than 500 distinct paths, or of files whose bytes total more than 33,554,432, is refused before any path is looked up and no checkout is made. A refused call, a command that did not start and a killed command each add an entry to `commands` with its state and `reason`, and a refused run is kept in `ctx.runs`. `ran_and_failed` is yes only for a run that finished with an exit code other than 0, a reused run too, so a gate's `MAYBE` route is taken for a run that did not run to its end (CRO-B6 to CRO-B9, CRR-B6 to CRR-B9)."
     }
   ],
   "release": {

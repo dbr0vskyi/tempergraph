@@ -283,7 +283,8 @@ def test_cre_ac6_a_run_at_the_base_imports_from_the_base_checkouts_own_folders(r
     before = len(ctx.runs)
     late = ctx.run("python imp.py", at_base=True, python_path=["new"])  # a folder only the head holds
     assert late.not_started and late.at_base and late.extra["refused"] == "python path outside the workspace"
-    assert len(ctx.runs) == before
+    assert len(ctx.runs) == before + 1  # CRR-AC6: the refused run is a command of the check
+    assert ctx.runs[-1] is late and ctx.runs[-1].not_started
     ctx.cleanup()
 
 

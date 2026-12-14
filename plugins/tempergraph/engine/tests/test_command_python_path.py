@@ -62,7 +62,8 @@ def test_cre_ac3_a_path_outside_the_workspace_starts_nothing(tmp_path: Path) -> 
     for bad in (["/usr/lib"], ["../x"], ["missing"], ["link"], "a", ["a", "../x"]):
         r = ctx.run("python show.py", python_path=bad)
         assert r.not_started and r.extra["refused"] == REASON and r.exit_code is None, bad
-    assert ctx.runs == []
+        assert ctx.runs[-1] is r  # CRR-AC6: each refused call is a command of the check
+    assert len(ctx.runs) == 6 and all(x.not_started for x in ctx.runs)
 
 
 def test_cre_ac3_the_text_is_refused_first_and_an_existing_folder_starts(tmp_path: Path) -> None:
@@ -71,4 +72,4 @@ def test_cre_ac3_the_text_is_refused_first_and_an_existing_folder_starts(tmp_pat
     r = ctx.run("rm -rf x", python_path=["../x"])
     assert r.not_started and r.extra["refused"] == "not declared"
     ok = ctx.run("python show.py", python_path=["a"])
-    assert ok.finished and ok.exit_code == 0 and ctx.runs == [ok]
+    assert ok.finished and ok.exit_code == 0 and ctx.runs == [r, ok]  # CRR-AC6: the refused call is listed first

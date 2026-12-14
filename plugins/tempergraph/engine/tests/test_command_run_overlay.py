@@ -66,7 +66,7 @@ def _refused(ctx: CheckContext, tmp_path: Path, bases: Path, *overlay: str, at_b
     r = ctx.run("pwd", at_base=at_base, overlay=list(overlay))
     assert r.not_started and r.exit_code is None
     assert r.at_base is at_base
-    assert ctx.runs == []  # CRE-B4: the refused run is returned, not added
+    assert ctx.runs and ctx.runs[-1] is r and r.not_started  # CRR-AC6: the refused run is a command of the check
     assert not (tmp_path / "out").exists()  # no process was started
     assert not bases.exists() or not list(bases.iterdir())  # no checkout was made
     return str(r.extra["refused"])
@@ -90,6 +90,102 @@ def test_cro_ac2_a_path_that_cannot_be_laid_refuses_the_run(
     bases = tmp_path / "bases"
     ctx = make(repo, tmp_path, base, base_dir=bases)
     assert _refused(ctx, tmp_path, bases, *overlay) == reason
+
+
+@pytest.mark.parametrize(("overlay", "reason"), [
+    ((".git/config",), "overlay path in the git folder"),
+    ((".git",), "overlay path in the git folder"),
+    ((".GIT/config",), "overlay path in the git folder"),  # a file system that folds case lays it over `.git`
+    (("a.py", ".git/config"), "overlay path in the git folder"),
+    (("a\x00b.py",), "overlay path holds a NUL byte"),
+    (("x" * 256,), "overlay path name too long"),
+    (("sub/" + "y" * 256,), "overlay path name too long"),
+    (("é" * 128,), "overlay path name too long"),  # 256 bytes
+    (("nope.py", "a" * 256), "overlay path name too long"),  # sorted order: the long name comes first
+])
+def test_cro_ac6_a_git_nul_or_long_path_is_a_refusal_not_an_exception(
+        overlay_repo: tuple[Path, str], tmp_path: Path, overlay: tuple[str, ...], reason: str) -> None:
+    # CRO-AC6, AC 3
+    repo, base = overlay_repo
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    r = ctx.run("pwd", at_base=True, overlay=list(overlay))
+    assert r.not_started and r.exit_code is None and r.at_base
+    assert r.extra["refused"] == reason
+    assert not (tmp_path / "out").exists()  # no process was started
+    assert not bases.exists() or not list(bases.iterdir())  # no checkout was made
+
+
+def test_cro_ac6_a_nested_git_folder_and_a_255_byte_name_are_not_refused_by_those_reasons(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC6: only a first component `.git` (any letter case) is the git folder
+    repo, base = overlay_repo
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
+    assert ctx.run("pwd", at_base=True, overlay=["sub/.git/x"]).extra["refused"] == "overlay path names no file"
+    (repo / ("n" * 255)).write_text("n\n")
+    r = ctx.run("pwd", at_base=True, overlay=["n" * 255])
+    assert not r.extra.get("refused") and r.finished and r.exit_code == 0
+
+
+@pytest.mark.parametrize("bad", ["loop.py", "\ud800", "x\udfffy.py"])
+def test_cro_ac6_a_link_loop_or_an_unencodable_name_is_a_refusal_not_an_exception(
+        overlay_repo: tuple[Path, str], tmp_path: Path, bad: str) -> None:
+    # CRO-AC6, AC 3: a lookup that raises ends as `overlay path names no file`
+    repo, base = overlay_repo
+    os.symlink("loop.py", repo / "loop.py")
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    r = ctx.run("pwd", at_base=True, overlay=["a.py", bad])
+    assert r.not_started and r.exit_code is None and r.at_base
+    assert r.extra["refused"] == "overlay path names no file"
+    assert not (tmp_path / "out").exists()  # no process was started
+    assert not bases.exists() or not list(bases.iterdir())  # no checkout was made
+
+
+def test_cro_ac7_more_than_500_distinct_paths_are_refused_before_any_path_is_looked_up(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC7, AC 3
+    repo, base = overlay_repo
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    r = ctx.run("pwd", at_base=True, overlay=[f"missing{i:04d}.py" for i in range(501)])
+    assert r.not_started and r.extra["refused"] == "overlay names too many files"
+    assert not (tmp_path / "out").exists()
+    assert not bases.exists() or not list(bases.iterdir())
+
+
+def test_cro_ac7_500_paths_start_and_a_path_named_twice_counts_once(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC7
+    repo, base = overlay_repo
+    names = [f"f{i:04d}.txt" for i in range(500)]
+    for n in names:
+        (repo / n).write_text("x\n")
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
+    for asked in (names, names + names[:1] * 3):
+        r = ctx.run("pwd", at_base=True, overlay=asked)
+        assert not r.extra.get("refused") and r.finished and r.exit_code == 0
+
+
+def test_cro_ac7_files_over_32_mib_in_all_are_refused_and_exactly_32_mib_start(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC7, AC 3
+    repo, base = overlay_repo
+    limit = 33_554_432
+    with open(repo / "big1.bin", "wb") as fh:
+        fh.truncate(limit - 1)
+    (repo / "one.bin").write_bytes(b"x")
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    ok = ctx.run("pwd", at_base=True, overlay=["big1.bin", "one.bin"])
+    assert not ok.extra.get("refused") and ok.finished
+    (repo / "two.bin").write_bytes(b"xy")
+    shutil.rmtree(bases, ignore_errors=True)
+    shutil.rmtree(tmp_path / "out", ignore_errors=True)
+    r = ctx.run("pwd", at_base=True, overlay=["big1.bin", "two.bin"])
+    assert r.not_started and r.extra["refused"] == "overlay files too large"
+    assert not (tmp_path / "out").exists()
+    assert not bases.exists() or not list(bases.iterdir())
 
 
 def test_cro_ac2_the_default_output_folder_is_not_the_state_root(
@@ -459,6 +555,57 @@ def test_kil_ac7_a_preview_leaves_an_overlaid_command_to_the_gate_while_the_turn
     assert r2.finished and not r2.left_to_gate and r2.overlay == ["README.md"]
     ctx.cleanup()
     free.cleanup()
+
+
+ENV_REASON = "not a base run: environment reaches the workspace or main checkout"
+
+
+def test_cro_ac8_an_environment_that_reaches_the_workspace_refuses_before_a_stored_overlay_result_or_a_held_run(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRO-AC8, CRO-B5, KIL-B10: the refusal comes before the key, the store and the run held alone
+    counter = tmp_path / "counter"
+    (repo / "count.py").write_text(count_script(counter))
+    (repo / "new.txt").write_text("new\n")
+    base = commit_all(repo, "base")
+    (repo / "count.py").write_text(count_script(counter) + "# in the workspace\n")
+    store = tmp_path / "runs.jsonl"
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+
+    def fresh(tag: str) -> CheckContext:
+        ctx = laid_ctx(repo, tmp_path, base, base_dir=tmp_path / f"bases-{tag}", tag=tag)
+        ctx.allow, ctx.reuse_store = ("python", "cat"), store
+        return ctx
+
+    first = fresh("a").run("python count.py", at_base=True, reuse=True, overlay=["count.py"])
+    assert first.finished and starts(counter) == 1
+    killed = CommandRun(argv=("cat", "new.txt"), timed_out=True, outcome="killed", prefix="cat", at_base=True,
+                        overlay=["new.txt"]).to_json()
+    alone_ctx = fresh("alone")
+    held = run_alone(alone_ctx, killed, tmp_path / "alone" / "1.out", 20)
+    assert held is not None and held.finished
+
+    # the same two calls, with the variable led into the workspace: refused, never answered
+    monkeypatch.setenv("PYTHONPATH", str(repo))
+    before = {p: p.read_bytes() for p in repo.iterdir() if p.is_file()}
+    stored_ctx = fresh("b")
+    r = stored_ctx.run("python count.py", at_base=True, reuse=True, overlay=["count.py"])
+    assert r.not_started and not r.reused and r.extra["refused"] == ENV_REASON and starts(counter) == 1
+    held_ctx = fresh("c")
+    held_ctx.alone = [held]
+    r2 = held_ctx.run("cat new.txt", at_base=True, overlay=["new.txt"])
+    assert r2.not_started and not r2.reused and r2.extra["refused"] == ENV_REASON
+    assert run_alone(fresh("d"), killed, tmp_path / "alone" / "2.out", 20) is None
+    for tag in "bcd":
+        assert not (tmp_path / f"bases-{tag}").exists() or not list((tmp_path / f"bases-{tag}").iterdir())
+    assert before == {p: p.read_bytes() for p in repo.iterdir() if p.is_file()}
+
+    # with the variable removed the stored result and the held run answer as before
+    monkeypatch.delenv("PYTHONPATH")
+    assert fresh("e").run("python count.py", at_base=True, reuse=True, overlay=["count.py"]).reused
+    assert starts(counter) == 1
+    held_ctx2 = fresh("f")
+    held_ctx2.alone = [held]
+    assert held_ctx2.run("cat new.txt", at_base=True, overlay=["new.txt"]).reused
 
 
 def test_crr_ac4_a_call_with_no_overlay_is_as_it_was(repo: Path, tmp_path: Path) -> None:
