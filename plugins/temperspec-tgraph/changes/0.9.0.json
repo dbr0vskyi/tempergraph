@@ -467,7 +467,8 @@
       "A due regeneration runs before the code gate's commands, and the outcome gate reuses the commands the code gate passed.",
       "A `proceed` answer to a failure that is also there at the base stands for the later gates, and the setting `base_failures` revokes it.",
       "The plan and expand gates fail a verification list that leaves out a test pinning an edited spec, and a spec over the size budget.",
-      "A first run specifies only the components the request names and lists the others."
+      "A first run specifies only the components the request names and lists the others.",
+      "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read."
     ],
     "upgrade": [
       {
