@@ -25,6 +25,10 @@ Most runs are not started or resumed by a person typing `tempergraph`. A Claude 
 - `supervision-cost.spec.md`: supervision cost
 - `supervision-metrics.spec.md`: supervision metrics
 
+## Does not own
+
+- What `--relayed` does on `improve propose --patch`, and the author a patch from a caller that is no person is recorded under: `proposal-case-isolation.spec.md`
+
 ## Behaviours
 
 ### PRV-B1 A person at a terminal
