@@ -4,8 +4,8 @@
 
 | Row | Status | Note |
 |---|---|---|
-| AC 1 | done | `plugins/tempergraph/engine/tests/test_commands_declaration_covers_test_folders.py::test_ac1_each_test_file_has_a_command_that_ends_with_its_path` |
-| AC 2 | done | `plugins/tempergraph/engine/tests/test_commands_declaration_covers_test_folders.py::test_ac2_a_test_folder_that_no_entry_covers_is_a_problem` |
+| AC 1 | done | No test starts at the package's readers (`traceability.py`), because the engine's tests may not import a workflow package (EWB-B2); the engine test of the same file reads the real declaration and `git ls-files` and checks the rule those readers apply (RCM-B12 to RCM-B15), and the package's own `test_repository_commands.py` proves the readers on scratch repositories. |
+| AC 2 | done | The criterion is about a repository test, so its only entry point is that test's own check of the tree, `declaration_problems` in `plugins/tempergraph/engine/tests/test_commands_declaration_covers_test_folders.py`, which no command or caller of the system runs. |
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_commands_declaration_covers_test_folders.py::test_ac3_the_command_lists_stay_as_they_were` |
 
 ## Verification
@@ -30,7 +30,9 @@ Why each new test fails at the base: the base `tempergraph.commands.json` holds 
 
 Existing tests changed: none. The one reader of the repository's own file, `test_long_commands_declaration.py::test_trn_ac14_the_repositorys_own_file_marks_its_test_suites`, pins `long_commands`, which is unchanged.
 
-Specs read for the check of step 7: none beyond the plan's. The change adds keys to a data file and one test; no source file that gives anything to someone outside changed.
+Specs read for the check of step 7 (the plan's three are not repeated): `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md`, `command-run-overlay.spec.md`, `command-run-reuse.spec.md` and `engine-identity.spec.md` (engine), and `plugins/temperspec-tgraph/docs/specs/regeneration.spec.md` and `regeneration-failures.spec.md`. Their tests read `tempergraph.commands.json` or name `python_path`, so I read each behaviour that names `python_path`, the key of a command run and of an entry of `tempergraph.regenerations.json`. None reads the keys this change adds to the commands file, and no source file changed, so none is made false.
+
+The test of AC 1 builds the command text it compares with from the declaration, so it holds the declaration to the rule of RCM-B12 and does not run the package's reader; that is the limit named in the AC 1 row.
 
 ## Deviations
 
