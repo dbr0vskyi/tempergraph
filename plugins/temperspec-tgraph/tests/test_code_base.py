@@ -191,9 +191,9 @@ def test_a_command_that_was_not_compared_fails_the_check(tmp_path: Path) -> None
         found = _verify_finding(res)
         assert res.result == "FAIL" and not res.environmental, name
         assert found.status == "fail" and "not compared" in found.message and reason in found.message, (name, found)
-        if name in ("no base commit", "gate timed out"):
-            # The one base call allowed is the proving test file's own run (PTB-B1); no comparison run is made.
-            assert ctx.calls.count((PYTEST, True)) <= 1, name
+        # A failing verification command starts no base run of a proving file (PTB-B18), so the only base run of the
+        # command is its comparison run: none when no comparison is made, one when it is.
+        assert ctx.calls.count((PYTEST, True)) == (1 if name in ("could not start", "base timed out") else 0), name
 
 
 def test_a_mixed_failure_lists_only_what_the_step_can_fix(tmp_path: Path) -> None:

@@ -15,7 +15,7 @@ import re
 import shlex
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from tempergraph.api import CheckFinding, checks
 
@@ -3123,13 +3123,43 @@ def _names_file(cmd: str, file: str) -> bool:
     return file in words or bool(prefix and file.startswith(prefix) and file[len(prefix):] in words)
 
 
-def _file_command(ctx: Any, plan: fmt.Plan, file: str) -> str | None:
-    """PTB-B3: the declared command that runs `file`, else the command of a proof-table row that has it as its test
-    and names it."""
+ARGUMENT_REFUSAL = "the plan's command carries an argument that is not the file"
+
+
+class _Refusal(NamedTuple):
+    """PTB-B15: the plan's command for a file that no base run may use, and why."""
+    reason: str
+
+
+def _plan_command(work: Path, cmd: str, file: str) -> str | _Refusal | None:
+    """PTB-B15: a proof-table command that names `file`, when every word after the declared runner it starts with is
+    the file's path (a lone `--` before it allowed); a refusal when not; `None` when it does not name the file."""
+    if not _names_file(cmd, file):
+        return None
+    folder = IN_FOLDER_PATH.match(cmd)
+    rest = cmd[folder.end():] if folder else cmd
+    prefix = folder.group(1).strip("/") + "/" if folder else ""
+    runners = traceability._texts(traceability._commands_doc(work), "commands")
+    fits = [c for c in runners if rest == c or rest.startswith(c + " ")]
+    if not fits:
+        return _Refusal(ARGUMENT_REFUSAL)
+    after = rest[len(max(fits, key=len)):].split()
+    if after[:1] == ["--"]:
+        after = after[1:]
+    own = {file} | ({file[len(prefix):]} if prefix and file.startswith(prefix) else set())
+    return cmd if len(after) == 1 and after[0] in own else _Refusal(ARGUMENT_REFUSAL)
+
+
+def _file_command(ctx: Any, plan: fmt.Plan, file: str) -> str | _Refusal | None:
+    """PTB-B3, PTB-B15: the declared command that runs `file`, else the command of a proof-table row that has it as
+    its test and names it, when its words after the runner are the file alone."""
     got = traceability.test_file_command(Path(ctx.workdir), file)
     if got is not None:
         return got.command
-    return next((cmd for _, test, cmd in plan.proof if test == file and _names_file(cmd, file)), None)
+    for _, test, cmd in plan.proof:
+        if test == file and (found := _plan_command(Path(ctx.workdir), cmd, file)) is not None:
+            return found
+    return None
 
 
 def _row_ids(row: fmt.Row) -> list[str]:
@@ -3161,6 +3191,7 @@ BASE_FAILED = re.compile(r"\b[1-9]\d* failed\b", re.I)
 BASE_IMPORT = re.compile(r"ImportError|ModuleNotFoundError|Cannot find module")
 FAILS, PASSES, UNVERIFIED = "fails without the change", "passes without the change", "not verified"
 NO_PYTHON_PATH = "the base run may have used the changed source: no `python_path` is declared"
+BASE_PROOF = "Base proof:"
 SOURCE_SENTENCE = "A base run sees whatever source its command's environment gives it."
 
 
@@ -3204,8 +3235,11 @@ def _shown_command(work: Path, cmd: str, file: str) -> str:
     return " ".join((head + (max(fits, key=len) if fits else rest.split(" ", 1)[0])).split())
 
 
-def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding], list[str]]:
-    """ts-code-without (PTB-B1 to PTB-B12): the base run of each proving test file, its findings and evidence lines."""
+def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = False
+               ) -> tuple[list[CheckFinding], list[str]]:
+    """ts-code-without (PTB-B1 to PTB-B12, PTB-B15, PTB-B18, PTB-B21): the base run of each proving test file, its
+    findings and evidence lines, the `Base proof:` line first among them. After a failed verification command no
+    command is run."""
     def na(why: str) -> tuple[list[CheckFinding], list[str]]:
         return [_find("n_a", WITHOUT, message=why)], []
 
@@ -3214,6 +3248,8 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding
     rows = [r for r in plan.rows if r.kind == "test" and r.file]
     if not any(r.kind == "test" for r in plan.rows):
         return na("the plan has no row of kind `test`")
+    if verify_failed:
+        return na("a verification command failed")
     work = Path(ctx.workdir)
     files = list(dict.fromkeys(r.file for r in rows))
     commands = {f: c for f in files if (work / f).is_file() and (c := _file_command(ctx, plan, f))}
@@ -3222,15 +3258,27 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding
     found: list[CheckFinding] = []
     lines = [f"Exemption (guard): `{r.file}` proves {', '.join(_row_ids(r))}: {r.guard}" for r in rows if r.guard]
     overlay, declared = _test_side(ctx), traceability.python_path(work)
+    counted: dict[str, tuple[str, str]] = {}  # PTB-B21: the verdict and reason of each file a row without a guard proves
     for f in files:
-        if f not in commands:
-            lines.append(f"`{f}` at the base: not run ({'no command runs it' if (work / f).is_file() else 'the file is missing'})")
+        asked = [r for r in rows if r.file == f and not r.guard]
+        refused = commands.get(f)
+        if refused is None or isinstance(refused, _Refusal):
+            why = refused.reason if refused is not None else (
+                "no command runs it" if (work / f).is_file() else "the file is missing")
+            if refused is not None:
+                lines.append(f"`{f}` at the base: not run: {UNVERIFIED}: {why}")
+                if asked:
+                    found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
+            else:
+                lines.append(f"`{f}` at the base: not run ({why})")
+            if asked:
+                counted[f] = (UNVERIFIED, why)
             continue
-        run = ctx.run(commands[f], at_base=True, overlay=overlay, python_path=declared or [], reuse=True, min_start_s=0)
-        _tally(ctx, commands[f], run)
+        command: str = refused
+        run = ctx.run(command, at_base=True, overlay=overlay, python_path=declared or [], reuse=True, min_start_s=0)
+        _tally(ctx, command, run)
         state = "reused" if run.reused else "not run" if run.not_started or getattr(run, "left_to_gate", False) else "run"
         verdict, why, ran = _base_verdict(ctx, f, run)
-        asked = [r for r in rows if r.file == f and not r.guard]
         if verdict == PASSES:
             if declared is None:
                 verdict, why = UNVERIFIED, NO_PYTHON_PATH
@@ -3239,11 +3287,18 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding
                                 FIX_WITHOUT) for r in asked]
         if verdict == UNVERIFIED and asked:
             found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
+        if asked:
+            counted[f] = (verdict, why)
         code = "none" if run.exit_code is None else str(run.exit_code)
-        lines.append(f"`{f}` at the base: {state}: command `{_shown_command(work, commands[f], f)}`, {len(overlay)} "
+        lines.append(f"`{f}` at the base: {state}: command `{_shown_command(work, command, f)}`, {len(overlay)} "
                      f"files laid, exit {code}, tests ran {ran}, " + (f"{UNVERIFIED}: {why}" if verdict == UNVERIFIED else verdict))
     if declared is None:
         lines.append(SOURCE_SENTENCE)
+    tally = [v for v, _ in counted.values()]
+    proof = (f"{BASE_PROOF} {tally.count(FAILS)} fail without the change, {tally.count(PASSES)} pass, "
+             f"{tally.count(UNVERIFIED)} not verified")
+    named = "; ".join(f"`{f}` ({why})" for f, (v, why) in counted.items() if v == UNVERIFIED)
+    lines.insert(0, f"{proof}: {named}" if named else proof)
     return found or [_ok(WITHOUT)], lines
 
 
@@ -3329,9 +3384,14 @@ def code_check(ctx: Any) -> Any:
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
-    base_found, base_lines = _base_runs(ctx, plan, quick)
+    base_found, base_lines = _base_runs(ctx, plan, quick, any(f.status == "fail" for f in verified))
     found += base_found
     lines += base_lines
+    proof_line = next((ln for ln in base_lines if ln.startswith(BASE_PROOF)), None)
+    if proof_line is not None:  # JRD-B16: kept for the review check; never outlives its check
+        verification.write_base_proof(Path(ctx.workdir), proof_line)
+    else:
+        verification.clear_base_proof(Path(ctx.workdir))
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
     leads = _leads(ctx)  # its git runs are asked for with reuse
     matrix_lines: list[str] = []
