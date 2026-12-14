@@ -17,7 +17,9 @@ This visit was the join over phases 1 to 4, which had built and marked all rows.
 
 - Phase 1: `tests/test_command_run_overlay.py`, 39 passed, the new CRO-AC6 and CRO-AC7 tests failed first for the right reasons.
 - Phase 2: `tests/test_base_run_environment.py`, 3 tests passed; ruff clean on the changed files.
-- Phase 3: `tests/test_check_record_commands.py`, `tests/test_command_run_reuse.py`, `tests/test_command_run_overlay.py`, `tests/test_command_python_path.py` and `tests/test_check_at_base.py` passed with `-n 0`; ruff clean on `src` and the two new test files.
+- Phase 1 (second visit): `tests/test_command_run_overlay.py`, 42 passed; the link-loop and lone-surrogate test failed first with `UnicodeEncodeError`, then passed after the `run/checks.py` fix.
+- Phase 2 (second visit): `tests/test_command_run_overlay.py` and `tests/test_base_run_environment.py` passed; the stored-overlay-result and held-run test of row 2.5 was added.
+- Phase 3: `tests/test_check_record_commands.py`, `tests/test_command_run_reuse.py`, `tests/test_command_run_overlay.py`, `tests/test_command_python_path.py` and `tests/test_check_at_base.py` passed with `-n 0`; ruff clean on `src` and the two new test files. A later visit added a test through `CheckContext` and `command_entries` for the causes the record test cannot reach (16 passed in `tests/test_check_record_commands.py`).
 - Phase 4: `tests/test_repository_versions.py`, `tests/test_release_content.py` and `tests/test_version_places.py` passed after the entry's `line` was shortened under the 25-word limit.
 - The plan's three commands (the pytest list, `ruff check src tests`, `mypy`) are run once through `tempergraph self-check`, as the last step.
 
