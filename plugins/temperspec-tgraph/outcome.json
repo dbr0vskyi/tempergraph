@@ -1702,6 +1702,20 @@
           ]
         },
         {
+          "id": "ts-code-without",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each test file that a test row of the plan proves a criterion with, where a command runs that file alone, fails when run at the run's base commit with only the change's test-side files laid over it, unless the plan marks its row a guard (PTB-B1, PTB-B4, PTB-B5)",
+          "check_method": "Run the command of each proving test file at the run's base commit with the change's test-side files laid over it, and fail a file whose run exits 0; a guard row is exempt, a run that did not finish is not verified, and the criterion is not applicable on the quick lane, with no test row or with no command for any file",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
+        {
           "id": "ts-code-lane",
           "severity": "blocker",
           "verified_by": "check",

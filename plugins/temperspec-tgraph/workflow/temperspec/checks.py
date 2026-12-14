@@ -2987,9 +2987,114 @@ def _refused_removals(ctx: Any, criterion: str) -> tuple[list[CheckFinding], set
     return found, {str(r.get("row", "")) for r in refused}
 
 
+WITHOUT = "ts-code-without"
+FIX_WITHOUT = ("make the test fail without the change: assert what the change does; a test that guards behaviour the "
+               "change must not alter is marked in the `Guard` column of its plan row")
+STATE_ROOT = ".tempergraph/"
+
+
+def _test_side(ctx: Any) -> list[str]:
+    """PTB-B2: the files of the run's change that the workspace holds and that are test files or declared helpers."""
+    work = Path(ctx.workdir)
+    helpers = traceability.test_helpers(work)
+    out: set[str] = set()
+    for path in ctx.git.changed_paths:
+        parts = str(path).split("/")
+        if str(path).startswith(STATE_ROOT) or not (work / str(path)).is_file():
+            continue
+        if any(d in TEST_DIRS for d in parts[:-1]) or TEST_FILE.match(parts[-1]) or traceability.is_helper(helpers, str(path)):
+            out.add(str(path))
+    return sorted(out)
+
+
+def _names_file(cmd: str, file: str) -> bool:
+    """A command names a file when one of its words is the file's path from the root or, after a leading
+    `cd <folder> &&`, from that folder."""
+    folder = IN_FOLDER_PATH.match(cmd)
+    words = (cmd[folder.end():] if folder else cmd).split()
+    prefix = folder.group(1).strip("/") + "/" if folder else ""
+    return file in words or bool(prefix and file.startswith(prefix) and file[len(prefix):] in words)
+
+
+def _file_command(ctx: Any, plan: fmt.Plan, file: str) -> str | None:
+    """PTB-B3: the declared command that runs `file`, else the command of a proof-table row that has it as its test
+    and names it."""
+    got = traceability.test_file_command(Path(ctx.workdir), file)
+    if got is not None:
+        return got.command
+    return next((cmd for _, test, cmd in plan.proof if test == file and _names_file(cmd, file)), None)
+
+
+def _row_ids(row: fmt.Row) -> list[str]:
+    return fmt.ANY_ID.findall(row.proves) or [f"AC {n}" for n in sorted(fmt.task_criteria(row.proves))]
+
+
+def _unfinished(run: Any) -> str | None:
+    """The reason a base run did not run to its end, read before any exit code (PTB-B7); None when it did."""
+    if getattr(run, "left_to_gate", False):
+        return "the engine leaves the run to the gate"
+    if run.turn_spent:
+        return "the run was given no turn"
+    if run.not_started:
+        return str((run.extra or {}).get("refused") or "the run could not start (refused, no base commit or no program)")
+    if run.timed_out:
+        return "the run was killed at its limit"
+    if not run.finished:
+        return "the run did not finish (ended by a signal)"
+    if run.exit_code is None:
+        return "the run holds no exit code"
+    return None
+
+
+def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding], list[str]]:
+    """ts-code-without (PTB-B1 to PTB-B12): the base run of each proving test file, its findings and evidence lines."""
+    def na(why: str) -> tuple[list[CheckFinding], list[str]]:
+        return [_find("n_a", WITHOUT, message=why)], []
+
+    if quick:
+        return na("the run is on the quick lane")
+    rows = [r for r in plan.rows if r.kind == "test" and r.file]
+    if not any(r.kind == "test" for r in plan.rows):
+        return na("the plan has no row of kind `test`")
+    work = Path(ctx.workdir)
+    files = list(dict.fromkeys(r.file for r in rows))
+    commands = {f: c for f in files if (work / f).is_file() and (c := _file_command(ctx, plan, f))}
+    if not commands:
+        return na("no command that runs one test file")
+    found: list[CheckFinding] = []
+    lines = [f"Exemption (guard): `{r.file}` proves {', '.join(_row_ids(r))}: {r.guard}" for r in rows if r.guard]
+    overlay, declared = _test_side(ctx), traceability.python_path(work)
+    for f in files:
+        if f not in commands:
+            lines.append(f"`{f}` at the base: not run ({'no command runs it' if (work / f).is_file() else 'the file is missing'})")
+            continue
+        run = ctx.run(commands[f], at_base=True, overlay=overlay, python_path=declared or [], reuse=True, min_start_s=0)
+        _tally(ctx, commands[f], run)
+        state = "reused" if run.reused else "not run" if run.not_started or getattr(run, "left_to_gate", False) else "run"
+        why = _unfinished(run)
+        asked = [r for r in rows if r.file == f and not r.guard]
+        if why is None and run.exit_code == 0:
+            if declared is None:
+                why = "the base run may have used the changed source: no `python_path` is declared"
+            else:
+                found += [_find("fail", WITHOUT, f, f"`{f}` proves {', '.join(_row_ids(r))} and passes without the change",
+                                FIX_WITHOUT) for r in asked]
+        if why is not None and asked:
+            found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
+        lines.append(f"`{f}` at the base: {state}" + (f" (not verified: {why})" if why is not None else ""))
+    return found or [_ok(WITHOUT)], lines
+
+
 def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-proof, ts-code-lane, ts-code-commit,
-    ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads, ts-code-covered.
+    ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads, ts-code-covered, ts-code-without.
+
+    ts-code-without (PTB-B1 to PTB-B12): after the marks pass, each proving test file that has a command (declared, or
+    the proof table's that names it) is run once at the run's base commit with the change's test-side files laid
+    over it, the declared `python_path` and reuse; a file that passes there fails the criterion unless its row has
+    `Guard` text (listed as an exemption). A run that did not run to its end, and a pass with no `python_path`
+    declared, is `not verified` (status `maybe`). The quick lane, a plan with no test row and a repository with no
+    command for any proving file grade the criterion not applicable. Each start is added to the tally.
 
     ts-code-covered (FSI-B9): a `maybe` finding, which fails nothing, for each changed file that a test of a spec the
     run did not touch reads, naming the spec, the file and the test.
@@ -3062,6 +3167,9 @@ def code_check(ctx: Any) -> Any:
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
+    base_found, base_lines = _base_runs(ctx, plan, quick)
+    found += base_found
+    lines += base_lines
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
     leads = _leads(ctx)  # its git runs are asked for with reuse
     matrix_lines: list[str] = []

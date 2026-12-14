@@ -183,7 +183,12 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 # (blockers), `ts-set-fallback`, `ts-code-lean`, `ts-plan-pins`, `ts-plan-budget`, `ts-plan-arch`, `ts-exp-pins`
 # (blockers), `ts-code-covered`, `ts-rdc-paths` and `ts-rdc-ruleread` (blockers), so the figures to take 27 from (8 of them
 # blockers) are 159 and 120.
-BASE_CRITERIA, BASE_BLOCKERS = 159, 120
+BASE_CRITERIA, BASE_BLOCKERS = 160, 121  # 159 and 120, and `ts-code-without` (a blocker) added since the base
+
+
+def test_ac_1_ts_code_without_is_a_blocker_of_the_code_gate() -> None:  # AC 1
+    held = {c.id: c.severity for c in loaded_criteria()}
+    assert held.get("ts-code-without") == "blocker"
 # The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
 # At the base commit `outcome.json` gave triage 10, discovery 20 and code 20 blockers (over the limit of 8) and every
 # other unit 8 or fewer; templates and file artifacts are under their limits: three findings. The blockers that the

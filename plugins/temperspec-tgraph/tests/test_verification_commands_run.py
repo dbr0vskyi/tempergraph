@@ -384,6 +384,25 @@ def test_vcg_ac5_a_command_that_failed_and_was_started_at_the_base_commit_counts
     assert sorted(r["at_base"] for r in rows) == [False, True]
 
 
+def test_vcg_ac5_the_base_run_of_a_proving_test_file_counts_one_start_and_a_reused_one_none(tmp_path: Path) -> None:
+    # VCG-AC5, AC 5
+    env = _repo(tmp_path)
+    plan = (env.root / "phases.md").read_text(encoding="utf-8")
+    _write(env.root, "phases.md", plan.replace(f"| `tests/test_config.py` | `{SLOW}` |",
+                                               "| `tests/test_config.py` | `pytest tests/test_config.py` |"))
+    _commit(env.root, "the proof table names the test file")
+    code = _code(env)
+    assert "`tests/test_config.py` at the base: run" in code.evidence, code.evidence
+    starts, seconds = verification.totals(env.root)
+    rows = json.loads((env.root / ".tempergraph" / "verification" / "tally.json").read_text())["rows"]
+    assert starts == 2 and seconds > 0 and sorted(r["at_base"] for r in rows) == [False, True]  # the command, the base run
+    res = _outcome(env, code)
+    assert verification.totals(env.root)[0] == 2 and res.facts["verification-starts"] == "2"
+    again = _code(env)  # the same tree: both answered from the store
+    assert "`tests/test_config.py` at the base: reused" in again.evidence
+    assert verification.totals(env.root)[0] == 2
+
+
 # -- the regenerations run before the code gate (RGN-B1, RGN-B21) --------------------------------------------------
 
 SEEN_FILE = "gate-seen.jsonl"  # beside the repository: the engine may load this module twice, so no module state

@@ -14,6 +14,7 @@ What a task row of a plan may be, and what the plan check and the expand check r
 - Which completed marks of a plan's rows survive a trip back to the plan: `kept-marks.spec.md`
 - That a file the repository declares as the output of a regeneration gets no task row: `regeneration.spec.md`
 - The sections of a plan, its complexity and its trace to the task's criteria: `plan.spec.md`
+- What the code gate does with a test row that is marked as a guard: `proving-tests-at-the-base.spec.md`
 
 ## Behaviours
 
@@ -70,6 +71,14 @@ WHEN the plan step and the expand step are briefed THE workflow SHALL tell each 
 - GIVEN the prompt of the plan step and the prompt of the expand step WHEN each is read THEN each says that no row names a file whose path starts with `.claude/`
 - GIVEN the same two prompts WHEN each is read THEN each says that the plan's hand-off section names the change that a person makes in such a file
 
+### PRW-B8 The planning steps are told how a guard is marked
+
+WHEN the plan step and the expand step are briefed THE workflow SHALL tell each that a test row of behaviour the change must not alter is marked by text in a `Guard` column of its task table, naming the behaviour, and that a test row with no such text is asked to fail at the run's base commit.
+
+- GIVEN the prompt of the plan step, the prompt of the expand step and the plan rule WHEN each is read THEN each names the `Guard` column and says that its text names the behaviour the test row guards
+- GIVEN the same three texts WHEN each is read THEN each says that a test row with no `Guard` text is asked to fail at the run's base commit
+- GIVEN a plan whose task table has a `Guard` column and a plan whose task table has none WHEN the plan check runs on each THEN it makes no finding about the column for either
+
 ## Acceptance criteria
 
 - PRW-AC1 (PRW-B1): The plan check on a fixture simple plan with a row of kind `refactor` and the expand check on a fixture expanded plan with a row that has no file each fail and name the row, and the plan check on a fixture plan with one row of each of the five kinds makes no finding about a kind
@@ -79,3 +88,4 @@ WHEN the plan step and the expand step are briefed THE workflow SHALL tell each 
 - PRW-AC5 (PRW-B5): The plan check and the expand check each fail and name both rows of a fixture plan in which a removal row and a `code` row, or two removal rows, name one file, and make no finding about a removal row whose file another row names only in its Change cell
 - PRW-AC6 (PRW-B6): The prompt of the plan step, the prompt of the expand step and the plan rule each list the kind `remove` for a file that goes away and say that a moved file has a `remove` row for its old path and a row of another kind for its new path
 - PRW-AC7 (PRW-B7): The prompt of the plan step and the prompt of the expand step each say that a file whose path starts with `.claude/` gets no task row and that the plan's hand-off section names the change a person makes there
+- PRW-AC8 (PRW-B8): The prompt of the plan step, the prompt of the expand step and the plan rule each name the `Guard` column, say that its text names the behaviour a test row guards and say that a test row with no such text is asked to fail at the run's base commit, and the plan check makes no finding about the column for a fixture plan that has it and for one that lacks it

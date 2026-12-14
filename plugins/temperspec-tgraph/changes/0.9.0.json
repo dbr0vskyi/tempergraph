@@ -406,6 +406,33 @@
         "ts-code-empty"
       ],
       "note": "A command that fails at the gate with its exit code at the run's base commit, and whose last lines show the interpreter's own `No module named <module>` line with no count of passed or failed tests, ran no test: the check fails with a finding that says it verified nothing and names the module. The code gate and the outcome gate judge it alike, so a `proceed` answer to another command's environmental failure does not pass it."
+    },
+    {
+      "id": "E0.9.0-19",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code gate runs each proving test file at the base commit and fails one that passes there",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code check of the package and an optional Guard column of a plan row; no setting or stored document changes"
+      },
+      "line": "The code gate runs each proving test file at the base commit and fails one that passes there; a guard row is exempt.",
+      "group": "Plans",
+      "proof": [
+        "PTB-AC1",
+        "PTB-AC2",
+        "PTB-AC3",
+        "PTB-AC4",
+        "PTB-AC5",
+        "PTB-AC6",
+        "PTB-AC7",
+        "PTB-AC8",
+        "PTB-AC9"
+      ],
+      "note": "The check runs the repository's command for each proving test file at the run's base commit with the change's test-side files laid over it, and fails a file that passes there, naming the file and its criteria. A run that did not finish, or a pass with no declared `python_path`, is `not verified`: it is reported with its reason and fails nothing. A plan row whose optional `Guard` column holds text is exempt and listed in the evidence."
     }
   ],
   "release": {

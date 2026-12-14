@@ -43,6 +43,72 @@ def declared(workdir: Path) -> list[str]:
     return list(dict.fromkeys(" ".join(c.split()) for c in got if isinstance(c, str) and c.strip()))
 
 
+class TestFileCommand(NamedTuple):
+    """The command that runs one test file (RCM-B12) and the folder it runs in (empty: the repository's root)."""
+    command: str
+    folder: str
+
+
+def _commands_doc(workdir: Path) -> dict[str, Any]:
+    try:
+        doc = json.loads((workdir / COMMANDS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _texts(doc: dict[str, Any], key: str) -> list[str]:
+    got = doc.get(key)
+    return [" ".join(c.split()) for c in got if isinstance(c, str) and c.strip()] if isinstance(got, list) else []
+
+
+def test_file_command(workdir: Path, file: str) -> TestFileCommand | None:
+    """RCM-B12: the first `test_file_commands` command that starts with a declared `commands` command and holds
+    `file`, with the file's path, written from the command's folder, as its last word; `None` when none does."""
+    doc = _commands_doc(workdir)
+    declared_commands = _texts(doc, "commands")
+    for text in _texts(doc, "test_file_commands"):
+        m = _CD.match(text)
+        folder = m.group(1).strip("/") if m else ""
+        rest = text[m.end():] if m else text
+        if not any(rest == c or rest.startswith(c + " ") for c in declared_commands):
+            continue
+        if folder and not file.startswith(folder + "/"):
+            continue
+        return TestFileCommand(f"{text} {file[len(folder) + 1:] if folder else file}", folder)
+    return None
+
+
+def test_helpers(workdir: Path) -> list[str]:
+    """RCM-B13: the `test_helpers` entries that are paths inside the repository; an absolute path, a path with a
+    `..` part and an entry that is no text are dropped."""
+    got = _commands_doc(workdir).get("test_helpers")
+    out: list[str] = []
+    for entry in got if isinstance(got, list) else []:
+        if not isinstance(entry, str) or not entry.strip():
+            continue
+        path = posixpath.normpath(entry.strip())
+        if path.startswith("/") or ".." in path.split("/") or path == ".":
+            continue
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def is_helper(helpers: list[str], path: str) -> bool:
+    """RCM-B13: `path` is a listed helper file or lies inside a listed helper folder."""
+    return any(path == h or path.startswith(h + "/") for h in helpers)
+
+
+def python_path(workdir: Path) -> list[str] | None:
+    """RCM-B14: the `python_path` list of folders (an empty list included), or `None` when the key is absent or
+    holds no list."""
+    got = _commands_doc(workdir).get("python_path")
+    if not isinstance(got, list):
+        return None
+    return [p for p in got if isinstance(p, str)]
+
+
 def parse_lines(text: str, workdir: Path, folder: str = "") -> list[Collected]:
     """RCM-B11: each line `path::name` is a test; the file is relative to `folder`, the name has no bracketed tail and
     no part before a further `::`. An absolute path or a path that is no file of the repository is no test."""

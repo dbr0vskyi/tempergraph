@@ -192,7 +192,8 @@ def test_a_command_that_was_not_compared_fails_the_check(tmp_path: Path) -> None
         assert res.result == "FAIL" and not res.environmental, name
         assert found.status == "fail" and "not compared" in found.message and reason in found.message, (name, found)
         if name in ("no base commit", "gate timed out"):
-            assert (PYTEST, True) not in ctx.calls, name
+            # The one base call allowed is the proving test file's own run (PTB-B1); no comparison run is made.
+            assert ctx.calls.count((PYTEST, True)) <= 1, name
 
 
 def test_a_mixed_failure_lists_only_what_the_step_can_fix(tmp_path: Path) -> None:
@@ -287,6 +288,11 @@ def test_outcome_json_holds_the_criteria_of_the_code_spec() -> None:
         assert row["text"] == texts[cid].strip(), cid
         assert row["verified_by"] == "check" and row["check_method"].strip(), cid
         assert row["verifier"] == {"check": "tgwf_temperspec.checks:code_check"}, cid
+    # AC 5: ts-code-without is a criterion of the gate (a blocker) with the text of its row at the top of the spec.
+    without = rows["ts-code-without"]
+    assert without["text"] == texts["ts-code-without"].strip()
+    assert without["verified_by"] == "check" and without["severity"] == "blocker"
+    assert without["verifier"] == {"check": "tgwf_temperspec.checks:code_check"}
     # The entry for this change, wherever later changes put the file's revision.
     entry = next(r for r in doc["revisions"] if "issue 54" in r.get("note", ""))
     assert entry["revision"] >= 8 and entry["origin"] == "authored"

@@ -183,6 +183,36 @@ def test_prw_ac6_plan_expand_and_rule_name_the_remove_kind_and_the_moved_file() 
                 in text), parts
 
 
+def test_prw_ac8_the_briefs_and_the_rule_name_the_guard_column() -> None:
+    # PRW-AC8, AC 2
+    for parts in (("prompts", "plan.md"), ("prompts", "expand.md"), ("rules", "plan.rule.md")):
+        text = _said(*parts)
+        assert "`guard` column" in text, parts
+        assert "text names the behaviour a test row guards" in text, parts
+        assert "a test row with no `guard` text is asked to fail at the run's base commit" in text, parts
+
+
+def test_prw_ac8_a_guard_column_is_read_and_raises_no_finding(tmp_path: Path) -> None:
+    # PRW-AC8, AC 2
+    text = _plan_text([TEST_ROW, ("1.2", "code", "src/a.py", "", "Change a")])
+    guarded = text.replace("| Completed |\n|---|---|---|---|---|---|---|", "| Completed | Guard |\n|---|---|---|---|---|---|---|---|")
+    guarded = guarded.replace("| Assert it | |", "| Assert it | | keeps the old output |").replace(
+        "| Change a | |", "| Change a | | |")
+    rows = fmt.parse_plan(guarded).rows
+    assert [r.guard for r in rows] == ["keeps the old output", ""]
+    assert [r.guard for r in fmt.parse_plan(text).rows] == ["", ""]
+    plain = fmt.parse_plan(text).rows[0]
+    assert fmt.row_text(rows[0]) == fmt.row_text(plain)
+    for name, body in (("with", guarded), ("without", text)):
+        root = tmp_path / name
+        base = _repo(root, [TEST_ROW])
+        _write(root, PLAN, body)
+        _git(root, "add", "-A")
+        _git(root, "commit", "-q", "-m", "docs(temperspec): plan again")
+        failing = _failing(root, "plan", base)
+        assert not [f for f in failing if "guard" in f.message.lower()], [f.message for f in failing]
+
+
 def test_prw_ac7_plan_and_expand_say_a_file_under_claude_gets_no_row() -> None:
     # PRW-AC7, AC 1
     for parts in (("prompts", "plan.md"), ("prompts", "expand.md")):
