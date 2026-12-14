@@ -556,6 +556,57 @@ def test_kil_ac7_a_preview_leaves_an_overlaid_command_to_the_gate_while_the_turn
     free.cleanup()
 
 
+ENV_REASON = "not a base run: environment reaches the workspace or main checkout"
+
+
+def test_cro_ac8_an_environment_that_reaches_the_workspace_refuses_before_a_stored_overlay_result_or_a_held_run(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRO-AC8, CRO-B5, KIL-B10: the refusal comes before the key, the store and the run held alone
+    counter = tmp_path / "counter"
+    (repo / "count.py").write_text(count_script(counter))
+    (repo / "new.txt").write_text("new\n")
+    base = commit_all(repo, "base")
+    (repo / "count.py").write_text(count_script(counter) + "# in the workspace\n")
+    store = tmp_path / "runs.jsonl"
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+
+    def fresh(tag: str) -> CheckContext:
+        ctx = laid_ctx(repo, tmp_path, base, base_dir=tmp_path / f"bases-{tag}", tag=tag)
+        ctx.allow, ctx.reuse_store = ("python", "cat"), store
+        return ctx
+
+    first = fresh("a").run("python count.py", at_base=True, reuse=True, overlay=["count.py"])
+    assert first.finished and starts(counter) == 1
+    killed = CommandRun(argv=("cat", "new.txt"), timed_out=True, outcome="killed", prefix="cat", at_base=True,
+                        overlay=["new.txt"]).to_json()
+    alone_ctx = fresh("alone")
+    held = run_alone(alone_ctx, killed, tmp_path / "alone" / "1.out", 20)
+    assert held is not None and held.finished
+
+    # the same two calls, with the variable led into the workspace: refused, never answered
+    monkeypatch.setenv("PYTHONPATH", str(repo))
+    before = {p: p.read_bytes() for p in repo.iterdir() if p.is_file()}
+    stored_ctx = fresh("b")
+    r = stored_ctx.run("python count.py", at_base=True, reuse=True, overlay=["count.py"])
+    assert r.not_started and not r.reused and r.extra["refused"] == ENV_REASON and starts(counter) == 1
+    held_ctx = fresh("c")
+    held_ctx.alone = [held]
+    r2 = held_ctx.run("cat new.txt", at_base=True, overlay=["new.txt"])
+    assert r2.not_started and not r2.reused and r2.extra["refused"] == ENV_REASON
+    assert run_alone(fresh("d"), killed, tmp_path / "alone" / "2.out", 20) is None
+    for tag in "bcd":
+        assert not (tmp_path / f"bases-{tag}").exists() or not list((tmp_path / f"bases-{tag}").iterdir())
+    assert before == {p: p.read_bytes() for p in repo.iterdir() if p.is_file()}
+
+    # with the variable removed the stored result and the held run answer as before
+    monkeypatch.delenv("PYTHONPATH")
+    assert fresh("e").run("python count.py", at_base=True, reuse=True, overlay=["count.py"]).reused
+    assert starts(counter) == 1
+    held_ctx2 = fresh("f")
+    held_ctx2.alone = [held]
+    assert held_ctx2.run("cat new.txt", at_base=True, overlay=["new.txt"]).reused
+
+
 def test_crr_ac4_a_call_with_no_overlay_is_as_it_was(repo: Path, tmp_path: Path) -> None:
     # CRR-AC4, AC 4: keys, run, record entry, digest and checkout of a call with no overlay
     (repo / "data.txt").write_text("at base\n")
