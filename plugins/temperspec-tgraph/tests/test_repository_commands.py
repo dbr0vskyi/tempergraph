@@ -282,3 +282,44 @@ def test_rcm_ac14_python_path_is_a_list_or_not_declared(tmp_path: Path) -> None:
     assert trace.python_path(_declared(tmp_path / "c", python_path="lib")) is None
     assert trace.python_path(_declared(tmp_path / "d")) is None
     assert trace.python_path(tmp_path / "none") is None
+
+
+def _python_path_run(tmp_path: Path, declared: dict[str, Any]) -> tuple[dict[str, Any] | None, Any]:
+    """The code gate on a repository whose folder `lib` reads `base` at the base commit and `head` in the workspace:
+    what the base run of the proving test file saw (None when it wrote nothing), and the gate's result."""
+    import sys
+
+    here = str(ROOT / "tests")
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    files = importlib.import_module("test_proving_base_files")
+    out = tmp_path / "seen.json"
+    test = ("import json\nimport os\nimport pathlib\n\n\ndef test_p():  # AC 1\n    try:\n        import mod\n"
+            "        value = mod.VALUE\n    except ImportError:\n        value = None\n"
+            f"    pathlib.Path({str(out)!r}).write_text(json.dumps({{'v': value, 'pp': os.environ.get('PYTHONPATH', '')}}))\n")
+    f = "tests/test_p.py"
+    root, base = files.build(tmp_path, base={"lib/mod.py": "VALUE = 'base'\n"},
+                             head={f: test, "lib/mod.py": "VALUE = 'head'\n"},
+                             rows=[("1.1", "test", f, "AC 1", ""), ("1.2", "code", "lib/mod.py", "", "")],
+                             proof=[("AC 1", f, f"pytest {f}")], declared=declared)
+    res, _ = files.gate(root, base)
+    return (json.loads(out.read_text()) if out.exists() else None), res
+
+
+def test_rcm_ac14_a_base_run_puts_the_declared_folders_of_the_base_first(tmp_path: Path) -> None:
+    # RCM-AC14, AC 3
+    seen, _ = _python_path_run(tmp_path / "a", {"python_path": ["lib"]})
+    assert seen is not None and seen["v"] == "base" and "lib" in seen["pp"]
+    seen, _ = _python_path_run(tmp_path / "b", {"python_path": []})
+    assert seen is not None and seen["v"] is None and "lib" not in seen["pp"]
+    seen, res = _python_path_run(tmp_path / "c", {"python_path": "lib"})  # no list: none declared
+    assert seen is not None and seen["v"] is None
+    assert "may have used the changed source" in res.evidence
+
+
+def test_rcm_ac14_a_folder_the_base_commit_lacks_starts_no_process(tmp_path: Path) -> None:
+    # RCM-AC14, AC 3
+    seen, res = _python_path_run(tmp_path, {"python_path": ["missing"]})
+    assert seen is None
+    line = next(ln for ln in res.evidence.splitlines() if "tests/test_p.py" in ln and "at the base" in ln)
+    assert "not run" in line and "not verified" in line
