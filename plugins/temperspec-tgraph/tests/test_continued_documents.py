@@ -1,0 +1,167 @@
+"""What a continued thread's hand-off and pull request text list as not done or changed (spec `continued-thread`
+CTD-B8; spec `pull-request-description` PRD-B12, PRD-B13; task h2pb, AC 2). Each case is a fixture run of the loaded
+package started with the adjustment a `run --continues` gives and stand-in sessions; the hand-off is the file the
+discovery visit left after its `after` scripts, the text is built from the same run's workspace."""
+
+from __future__ import annotations
+
+import importlib
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from tempergraph.constants import ExitCode
+from tempergraph.run.checks import GitFacts
+from tempergraph.run.commands import CommandRun
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "tests") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tests"))
+ct = importlib.import_module("test_continued_thread")
+ir = ct.ir
+TASK = ct.TASK
+summary = importlib.import_module("tgwf_temperspec.summary")
+
+HANDOFF = f"# Hand-off: {TASK}\n\n## Problem\n\nA problem.\n\n## Reading list\n\n- `src/app.py`: where it is\n"
+LEFT_LABELS = ("3", "c3", "AC3")
+NO_LABELS = ("c4", "docs")
+
+
+class Stand(ct.Stand):
+    """The continued-thread stand-in with a hand-off that holds a reading list, for both discovery visits; the
+    workspace the run used is kept."""
+
+    work: Path | None = None
+
+    def run_step(self, req: Any, sink: Any) -> Any:
+        out = super().run_step(req, sink)
+        type(self).work = Path(req.workdir)
+        if req.session_key.split(".")[0] in ("discovery", "discovery_short"):
+            (Path(req.workdir) / f"docs/tasks/{TASK}.handoff.md").write_text(HANDOFF, encoding="utf-8")
+        return out
+
+
+def _adjustment(left: tuple[str, ...], changed: bool) -> dict[str, Any]:
+    return {"thread": "temperspec/BASE", "changed": [{"label": "c1", "reason": ct.CHANGED}] if changed else [],
+            "left_out": [{"label": label, "reason": f"later {i}"} for i, label in enumerate(left)]}
+
+
+def _run(tmp_path: Path, short: bool, adjustment: dict[str, Any] | None) -> tuple[Path, Any]:
+    stand = Stand(short=short)
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    out = ct._go(tmp_path / "repo", stand, adjustment)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    work = Stand.work
+    assert work is not None
+    return work, out
+
+
+def _handoff(work: Path) -> str:
+    return (work / f"docs/tasks/{TASK}.handoff.md").read_text(encoding="utf-8")
+
+
+def _text(work: Path, adjustment: dict[str, Any] | None) -> str:
+    (work / "report.md").write_text("# Code report\n\n## Verification\n\n- `pytest`: passed\n", encoding="utf-8")
+    ctx = SimpleNamespace(
+        workdir=work, out_dir=work / ".out", task_id=TASK, base="main", git=GitFacts(branch="tg/x"),
+        artifacts={"triage": {"triage_note": f"docs/tasks/{TASK}.triage.md"},
+                   "discovery": {"handoff": f"docs/tasks/{TASK}.handoff.md"}, "code": {"code_report": "report.md"}},
+        values={"triage": {"route": "discovery"}}, adjustment=adjustment,
+        run=lambda cmd: CommandRun(argv=tuple(cmd.split()), not_started=True))
+    return str(summary.build(ctx))
+
+
+def _under(text: str, heading: str) -> list[str]:
+    lines = text.splitlines()
+    at = next(i for i, ln in enumerate(lines) if ln.lstrip("# ").strip() == heading)
+    out = []
+    for ln in lines[at + 1:]:
+        if ln.startswith("#"):
+            break
+        if ln.strip():
+            out.append(ln)
+    return out
+
+
+def _headings(text: str) -> list[str]:
+    return [ln.lstrip("# ").strip() for ln in text.splitlines() if ln.startswith("#")]
+
+
+@pytest.mark.parametrize("short", [False, True])
+def test_ctd_ac7_the_handoff_of_each_discovery_visit_lists_what_is_not_done_and_what_changed(
+        tmp_path: Path, short: bool) -> None:  # CTD-AC7, CTD-AC1, CTD-AC4, AC 2
+    work, _ = _run(tmp_path, short, _adjustment(("c3", "docs"), True))
+    text = _handoff(work)
+    heads = _headings(text)
+    assert heads.index("Criteria not done") < heads.index("Criteria changed") < heads.index("Reading list")
+    not_done = _under(text, "Criteria not done")
+    assert not_done[0].strip("-* ").startswith("2 criteria left out")
+    assert any("`c3`" in ln and "criterion 3" in ln and "later 0" in ln for ln in not_done)
+    docs = next(ln for ln in not_done if "`docs`" in ln)
+    assert "later 1" in docs and "criterion" not in docs.replace("names no criterion", "")
+    changed = _under(text, "Criteria changed")
+    assert any("`c1`" in ln and "criterion 1" in ln and ct.CHANGED in ln for ln in changed)
+
+
+def test_ctd_ac7_a_heading_is_written_only_for_a_kind_of_entry_the_adjustment_holds(tmp_path: Path) -> None:
+    # CTD-AC7, AC 2
+    work, _ = _run(tmp_path / "a", False, _adjustment((), True))
+    assert _headings(_handoff(work)) == ["Hand-off: I-1", "Problem", "Criteria changed", "Reading list"]
+    work, _ = _run(tmp_path / "b", False, _adjustment(("c3",), False))
+    assert "Criteria changed" not in _headings(_handoff(work)) and "Criteria not done" in _headings(_handoff(work))
+    work, _ = _run(tmp_path / "c", False, None)
+    assert _handoff(work) == HANDOFF
+
+
+@pytest.mark.parametrize("label", LEFT_LABELS)
+def test_prd_ac12_the_text_lists_the_criterion_left_out_as_not_done_directly_after_the_criteria(
+        tmp_path: Path, label: str) -> None:  # PRD-AC12, PRD-AC13, CTD-AC1, AC 2
+    adjustment = _adjustment((label,), True)
+    work, out = _run(tmp_path, False, adjustment)
+    body = _text(work, adjustment)
+    heads = _headings(body)
+    at = heads.index("Acceptance criteria of the task")
+    assert heads[at + 1:at + 3] == ["Criteria not done", "Criteria changed"]
+    not_done = _under(body, "Criteria not done")
+    assert not_done[0].strip("-* ").startswith("1 criterion left out")
+    assert any("criterion 3" in ln and "later 0" in ln for ln in not_done[1:])
+    kept = " ".join(_under(body, "Acceptance criteria of the task"))
+    assert "First thing" in kept and "Second thing" in kept and "Third thing" not in kept
+    changed = _under(body, "Criteria changed")
+    assert any("criterion 1" in ln and ct.CHANGED in ln for ln in changed)
+    assert "First thing" in kept  # the changed criterion stays in the list as the note states it
+
+
+@pytest.mark.parametrize("label", NO_LABELS)
+def test_prd_ac12_an_entry_that_names_no_criterion_is_listed_and_takes_none_out_of_the_list(
+        tmp_path: Path, label: str) -> None:  # PRD-AC12, CTD-AC1, AC 2
+    adjustment = _adjustment((label,), False)
+    work, _ = _run(tmp_path, False, adjustment)
+    body = _text(work, adjustment)
+    line = next(ln for ln in _under(body, "Criteria not done") if f"`{label}`" in ln)
+    assert "later 0" in line and "names no criterion" in line
+    assert "Third thing" in " ".join(_under(body, "Acceptance criteria of the task"))
+    assert "Criteria changed" not in _headings(body)
+
+
+def test_prd_ac12_the_run_ends_with_the_verdict_met_with_open_and_the_criterion_left_out(tmp_path: Path) -> None:
+    # PRD-AC12, CTD-AC7, AC 2
+    work, _ = _run(tmp_path, False, _adjustment(("c3",), True))
+    records = ir._records(tmp_path / "repo", "outcome")
+    assert records, "the run writes its outcome record"
+    record = records[-1]
+    assert record["verdict"] == "met_with_open"
+    assert [e["label"] for e in record["left_out"]] == ["c3"]
+
+
+def test_prd_ac12_a_run_with_no_entry_has_neither_heading_in_the_text(tmp_path: Path) -> None:
+    # PRD-AC12, PRD-AC13, CTD-AC7, AC 2
+    work, _ = _run(tmp_path, False, None)
+    body = _text(work, None)
+    assert "Criteria not done" not in _headings(body) and "Criteria changed" not in _headings(body)
+    only = _adjustment((), True)
+    assert "Criteria not done" not in _headings(_text(work, only))
+    assert "Criteria changed" in _headings(_text(work, only))
+    assert "Criteria changed" not in _headings(_text(work, _adjustment(("c3",), False)))

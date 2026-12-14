@@ -72,6 +72,68 @@ def _names(label: str, known: list[int] | None) -> str:
     return f"criterion {number}" if number is not None else "names no criterion"
 
 
+def _lines(ctx: Any, known: list[int] | None) -> tuple[list[str], list[str]]:
+    """The lines of `Criteria not done` (the count first) and of `Criteria changed`, each empty when the adjustment
+    holds no entry of the kind. An entry that names no criterion is listed with its label and reason."""
+    found = entries(ctx)
+    out: dict[str, list[str]] = {"left_out": [], "changed": []}
+    for e in found:
+        out[e.kind].append(f"- `{e.label[:40]}` ({_names(e.label, known)}): {e.reason}")
+    left = out["left_out"]
+    if left:
+        left.insert(0, f"{len(left)} {'criterion' if len(left) == 1 else 'criteria'} left out")
+    return left, out["changed"]
+
+
+def handoff_sections(ctx: Any) -> dict[str, str]:
+    """CTD-B8: the `after` script of each discovery step. Insert `Criteria not done` and `Criteria changed` before
+    `## Reading list` of the hand-off the step wrote (at its end when it has none), each only when the adjustment holds
+    an entry of its kind and the hand-off has not got it already. A thread that continues none changes nothing."""
+    left, changed = _lines(ctx, _known(ctx))
+    if not left and not changed:
+        return {}
+    arts = (getattr(ctx, "artifacts", None) or {}).get(getattr(ctx, "unit", ""), {}) or {}
+    triage = str((((getattr(ctx, "artifacts", None) or {}).get("triage") or {}).get("triage_note")) or "")
+    task = re.sub(r"[^A-Za-z0-9._-]+", "-", str((getattr(ctx, "request", None) or {}).get("task_id") or "task"))[:60]
+    rel = str(arts.get("handoff") or (str(Path(triage).parent / f"{task}.handoff.md") if triage else ""))
+    path = Path(ctx.workdir) / rel if rel else None
+    if path is None or not path.is_file():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    blocks = ""
+    for title, lines in (("Criteria not done", left), ("Criteria changed", changed)):
+        if lines and not re.search(rf"^##\s+{title}\s*$", text, re.M):
+            blocks += f"## {title}\n\n" + "\n".join(f"- {ln}" if not ln.startswith("- ") else ln for ln in lines) + "\n\n"
+    if not blocks:
+        return {}
+    at = re.search(r"^## Reading list\s*$", text, re.M)
+    if at:
+        text = text[: at.start()] + blocks + text[at.start():]
+    else:
+        text = text.rstrip("\n") + "\n\n" + blocks.rstrip("\n") + "\n"
+    path.write_text(text, encoding="utf-8")
+    return {}
+
+
+def listing(ctx: Any, criteria: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """PRD-B12, PRD-B13: the lines of `Criteria not done` (the count first), the lines of `Criteria changed`, and the
+    acceptance criteria without those the adjustment left out. A thread that continues none gives no section and the
+    list as it was."""
+    numbers = [int(m.group(1)) for ln in criteria if (m := re.match(r"\s*(\d+)[.)]\s", ln))]
+    left, changed = _lines(ctx, numbers or None)
+    gone = {n for e in entries(ctx) if e.kind == "left_out"
+            for n in [criterion_number(e.label, numbers or None)] if n is not None}
+    kept: list[str] = []
+    dropping = False
+    for ln in criteria:
+        m = re.match(r"\s*(\d+)[.)]\s", ln)
+        if m:
+            dropping = int(m.group(1)) in gone
+        if not dropping:
+            kept.append(ln)
+    return left, changed, kept
+
+
 def adjustment_note(ctx: Any) -> str:
     """The text the four early steps' prompts append to the request: each entry with its kind, label, reason and the
     criterion its label names, and the sentence that says the entries are data. The empty text without entries."""
