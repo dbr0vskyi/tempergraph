@@ -79,6 +79,6 @@
     "intro": "`run --check` now warns when a `tempergraph.commands.json` holds a typo, an unreadable file or an entry that is dropped, so a long-command declaration no longer fails silently."
   },
   "0.12.0": {
-    "date": "2026-12-15"
+    "date": "2026-12-14"
   }
 }
