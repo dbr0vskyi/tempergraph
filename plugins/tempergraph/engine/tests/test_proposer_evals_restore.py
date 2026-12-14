@@ -155,7 +155,7 @@ def linked(repo: Path, pkg: Path) -> Path:
 
 
 def test_pci_ac15_a_link_evals_comes_back_as_that_link(repo: Path, pkg: Path, linked: Path) -> None:
-    # PCI-AC15 (PCI-B13): a link alone does not refuse the proposal
+    # AC 3, PCI-AC15 (PCI-B13): a link alone does not refuse the proposal
     root, spec = state_root_path(repo), load(pkg)
     seen: dict[str, Any] = {}
 
@@ -224,7 +224,7 @@ def plant_leftovers(repo: Path) -> tuple[Path, Path, Path, Path]:
 
 
 def test_pci_ac20_a_copy_an_earlier_session_left_is_named_and_not_touched(repo: Path, pkg: Path) -> None:
-    # PCI-AC20 (PCI-B18)
+    # AC 3, PCI-AC20 (PCI-B18)
     root, spec = state_root_path(repo), load(pkg)
     clean = prp.propose(root, spec, CLUSTER, drafting())
     assert not clean.get("leftover_evals")

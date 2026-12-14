@@ -30,4 +30,5 @@ No behaviour of these specs is made false by the change, so the plan is not at f
 
 - Row 1.1: the "reword both" case uses a custom outcome edit that rewords both criteria, because the existing `outcome_edit(reword, rename)` renames one criterion, which lists `invalid`.
 - Row 2.2: the PCI-AC19 fixture uses three `shown_better` trials (listing 2, 1 and none) and a `not_shown` one listing 4, so `shown_better` is 3 and `shown_better_unscorable` is 3, instead of the plan's 2 and 3.
+- Test comments of `test_proposer_evals_restore.py`: the previous attempt was refused because the test named for AC 3 carried `PCI-AC15` but not the literal `AC 3` that the tests of AC 1, 2 and 4 carry. The comments of `test_pci_ac15_a_link_evals_comes_back_as_that_link` and `test_pci_ac20_a_copy_an_earlier_session_left_is_named_and_not_touched` now start `AC 3, PCI-AC..`; no assertion changed, and the file's 10 tests pass.
 - No row is left unmarked; every row carries its mark of 2026-12-14.
