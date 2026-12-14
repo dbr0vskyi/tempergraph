@@ -10,6 +10,7 @@ The second half of the self-improvement loop. [SIL](self-improvement.spec.md) tu
 - `improvement-data.spec.md`: improvement data requirements
 - `lifecycle-and-evals.spec.md`: live judge scoring (LIF-B15)
 - `promotion-check.spec.md`: window (PRO-B8)
+- `proposal-case-isolation.spec.md`: the author a patch is recorded under (PCI-B7)
 - `proposal-literal-check.spec.md`: the literals a patch may not add and where a refusal says it hit
 - `run-outcome.spec.md`: run-level good outcome
 - `run-settings-and-overrides.spec.md`: run keys (RST-B20)
@@ -80,7 +81,7 @@ WHEN a patch touches a path outside the package, does not apply to `base_digest`
 
 ### PRP-B4 Proposer is gated like any workflow
 
-WHEN `improve propose <cluster> [--patch <file>]` runs THE engine SHALL record a person's patch, or run the proposer (a fixed engine program: a step session in its own worktree on branch `improve/<proposal_id>` that reads the cluster's cause codes, per-criterion statuses and fixes, its member runs' local evidence and kept session-review observations, datamarked as untrusted ([SRV](session-review.spec.md)), then the engine's class check applying the patch and validating the workflow, then an independent judge grading whether the change addresses the cause and states a general rule, refusing `judge_not_met` otherwise), never writing outside the package and never pushing the default branch.
+WHEN `improve propose <cluster> [--patch <file>]` runs THE engine SHALL record the patch under the author that [PCI-B7](proposal-case-isolation.spec.md) sets, or run the proposer (a fixed engine program: a step session in its own worktree on branch `improve/<proposal_id>` that reads the cluster's cause codes, per-criterion statuses and fixes, its member runs' local evidence and kept session-review observations, datamarked as untrusted ([SRV](session-review.spec.md)), then the engine's class check applying the patch and validating the workflow, then an independent judge grading whether the change addresses the cause and states a general rule, refusing `judge_not_met` otherwise), never writing outside the package and never pushing the default branch.
 
 - GIVEN a proposer patch the judge finds off the cluster's cause WHEN proposed THEN it is refused `judge_not_met`
 
