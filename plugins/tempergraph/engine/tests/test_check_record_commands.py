@@ -142,6 +142,112 @@ def test_crr_ac4_a_command_with_a_folder_keeps_its_digest_and_entry_fields_when_
     assert at_base["command_digest"] != ran["command_digest"]  # the at_base flag is part of the list
 
 
+REASONS = {"command refused", "no time left", "no base commit", "folder not in base commit", "checkout failed",
+           "no turn", "left to the gate", "runner missing", "limit", "overlay path names no file",
+           "python path outside the workspace",
+           "not a base run: environment reaches the workspace or main checkout"}
+
+
+def test_crr_ac6_crr_ac8_every_refused_call_is_an_entry_with_a_reason_and_no_argument_text(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC6, CRR-AC8, CRR-B8, CRR-B10, AC 2: a refused text, overlay, python path and environment at the base
+    # the suite's own entry (the engine's source) stays, so that a worker process finds the engine
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in (os.environ.get("PYTHONPATH"), str(repo)) if p))
+    plan = [call(f"curl {CANARY}"), call(STATUS, at_base=True, overlay=["nope.py"]),
+            call(STATUS, python_path=["../x"]), call(STATUS, at_base=True), call(STATUS)]
+    rec = checks_of(repo, plan, "S-10", monkeypatch)
+    cmds = rec["commands"]
+    assert [c["state"] for c in cmds] == ["not_started"] * 4 + ["run"]
+    assert rec["command_count"] == 5
+    assert [c["reason"] for c in cmds[:4]] == [
+        "command refused", "overlay path names no file", "python path outside the workspace",
+        "not a base run: environment reaches the workspace or main checkout"]
+    assert cmds[1]["at_base"] is True and cmds[1]["overlay"] == ["nope.py"]
+    assert "reason" not in cmds[4]
+    assert CANARY not in json.dumps({k: rec[k] for k in KEYS})
+
+
+def test_crr_ac8_a_killed_and_an_unstarted_entry_hold_a_reason_of_the_closed_set(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC8, CRR-B10: reasons `limit` and `no time left`; run and reused entries hold none
+    rec = checks_of(repo, four(), "S-11", monkeypatch)
+    cmds = rec["commands"]
+    assert [c["state"] for c in cmds] == ["run", "reused", "killed", "not_started"]
+    assert [c.get("reason") for c in cmds] == [None, None, "limit", "no time left"]
+    assert all(c["reason"] in REASONS for c in cmds if c["state"] in ("killed", "not_started"))
+
+
+def test_crr_ac6_the_previews_counts_keep_their_four_words_with_a_refused_call() -> None:
+    # CRR-AC6, LTG-B7: a refused call is no run, reuse, kill or left command
+    from tempergraph.run.checks import command_counts
+    from tempergraph.run.commands import CommandRun
+
+    refused = CommandRun(argv=("curl",), not_started=True, reason="command refused").to_json()
+    assert command_counts([refused]) == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+
+
+MISSING = "tg-no-such-program-4417"
+
+
+def test_crr_ac7_a_command_whose_program_is_missing_did_not_start(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC7, CRR-B9, AC 2: through the context and through the record
+    import time
+
+    from tempergraph.run.checks import CheckContext, GitFacts
+
+    ctx = CheckContext(unit="draft", workdir=repo, request={}, visit=1, attempt=1, allow=(MISSING,),
+                       git=GitFacts(base="", head=""), out_dir=repo.parent / "out-missing",
+                       deadline_at=time.monotonic() + 60)
+    r = ctx.run(f"{MISSING} --go")
+    assert r.not_started is True and r.finished is False and r.exit_code is None
+    spec = dataclasses.replace(flow(), allow_commands=(MISSING,))
+    rec = checks_of(repo, [call(f"{MISSING} --go")], "S-12", monkeypatch, spec=spec)
+    (entry,) = rec["commands"]
+    assert entry["state"] == "not_started" and entry["reason"] == "runner missing"
+
+
+def _pause(repo: Path, plan: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch, task: str) -> Any:
+    monkeypatch.setenv(PLAN_ENV, json.dumps(plan))
+    ex = standin("claude", steps=[answer("Built.", session_id="s")] * 3, judges=[judge()] * 3)
+    spec = dataclasses.replace(flow(), units={"build": dataclasses.replace(
+        flow().units["build"], gate=Gate(check=undecided, check_timeout_s=60, judge=Judge(stance="V."),
+                                         criteria=[crit("c1")]))})
+    return go(repo, ex, spec, task=task)
+
+
+def undecided(ctx: Any) -> CheckResult:
+    """FAIL when the last command ran and failed, MAYBE for any other state."""
+    for c in json.loads(os.environ[PLAN_ENV]):
+        ctx.run(c["cmd"], **c["kw"])
+    failed = ctx.runs[-1].ran_and_failed
+    return CheckResult(result="FAIL" if failed else "MAYBE", evidence="e",
+                       findings=[CheckFinding(status="fail" if failed else "maybe", criterion="c1", place="notes.md",
+                                              message="m")])
+
+
+@pytest.mark.parametrize(("plan", "why"), [
+    ([call(f"curl {CANARY}")], "environmental"), ([call(STATUS, min_start_s=10**9)], "environmental"),
+    ([call(SLOW, timeout_s=1)], "command_killed")], ids=["refused", "not-started", "killed"])
+def test_crr_ac9_a_not_run_command_is_no_failure_and_the_gate_pauses_instead_of_failing(
+        repo: Path, monkeypatch: pytest.MonkeyPatch, plan: list[dict[str, Any]], why: str) -> None:
+    # CRR-AC9, CRR-B11, NDC-B2, NDC-B3: the check read `ran_and_failed` as no and answered MAYBE, never FAIL
+    out = _pause(repo, plan, monkeypatch, "S-13")
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == why, out.message
+    rec = [r for r in records(repo, "S-13") if r["kind"] == "check"][-1]
+    assert rec["command_count"] == 1 and rec["commands"][0]["state"] != "run"
+    if why == "environmental":  # a killed command's check is read as the kill's own pause (KIL-B4), not as MAYBE
+        assert rec["result"] == "MAYBE"
+
+
+def test_crr_ac9_a_finished_command_with_a_failing_exit_code_is_a_failure(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC9, CRR-B11
+    _pause(repo, [call("git show HEAD:absent.txt")], monkeypatch, "S-14")
+    rec = [r for r in records(repo, "S-14") if r["kind"] == "check"][-1]
+    assert rec["result"] == "FAIL" and rec["commands"][0]["state"] == "run"
+
+
 def test_crr_ac4_a_check_that_asked_for_no_command_holds_none_of_the_keys(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # CRR-AC4, CRR-B7

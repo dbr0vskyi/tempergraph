@@ -245,3 +245,23 @@ def test_a_reused_run_holds_the_paths_of_the_call_that_reused_it(repo: Path, tmp
     hit = make(repo, store, "b").run(COMMAND, reuse=True, leave_out=["a.md", "b.md"])
     assert hit.reused and hit.left_out == ["a.md", "b.md"]
     assert isinstance(hit, CommandRun)
+
+
+def test_crr_ac9_ran_and_failed_is_yes_only_for_a_finished_run_with_a_failing_exit_code(
+        repo: Path, tmp_path: Path) -> None:
+    # CRR-AC9, CRR-B11, AC 2
+    store = tmp_path / "runs.jsonl"
+    failed = make(repo, store).run(ABSENT, reuse=True)
+    assert failed.finished and failed.exit_code not in (None, 0) and failed.ran_and_failed
+    hit = make(repo, store, "b").run(ABSENT, reuse=True)
+    assert hit.reused and hit.ran_and_failed
+    assert command_run_from(failed.to_json()).ran_and_failed
+    ok = make(repo, store, "c").run(COMMAND)
+    assert ok.exit_code == 0 and not ok.ran_and_failed
+    refused = make(repo, store, "d").run("tg-undeclared --x")
+    assert refused.not_started and refused.exit_code is None and not refused.ran_and_failed
+    unstarted = make(repo, store, "e").run(COMMAND, min_start_s=10**9)
+    assert unstarted.not_started and unstarted.exit_code is None and not unstarted.ran_and_failed
+    killed = make(repo, store, "f").run(KILL, timeout_s=1)
+    assert killed.timed_out and not killed.ran_and_failed
+    assert not CommandRun(argv=("x",)).ran_and_failed  # built by keyword as before

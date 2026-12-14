@@ -66,7 +66,7 @@ def _refused(ctx: CheckContext, tmp_path: Path, bases: Path, *overlay: str, at_b
     r = ctx.run("pwd", at_base=at_base, overlay=list(overlay))
     assert r.not_started and r.exit_code is None
     assert r.at_base is at_base
-    assert ctx.runs == []  # CRE-B4: the refused run is returned, not added
+    assert ctx.runs and ctx.runs[-1] is r and r.not_started  # CRR-AC6: the refused run is a command of the check
     assert not (tmp_path / "out").exists()  # no process was started
     assert not bases.exists() or not list(bases.iterdir())  # no checkout was made
     return str(r.extra["refused"])
