@@ -433,6 +433,29 @@
         "PTB-AC9"
       ],
       "note": "The check runs the repository's command for each proving test file at the run's base commit with the change's test-side files laid over it, and fails a file that passes there, naming the file and its criteria. A run that did not finish, or a pass with no declared `python_path`, is `not verified`: it is reported with its reason and fails nothing. A plan row whose optional `Guard` column holds text is exempt and listed in the evidence."
+    },
+    {
+      "id": "E0.9.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a check's commands no longer grow with the repository's documents, a retry reuses the reads of an earlier attempt, and a test row's stand-in is not a scope cut",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A check's commands no longer grow with the repository's documents; a retry reuses earlier reads; a test row's stand-in is no scope cut.",
+      "group": "Plans",
+      "proof": [
+        "CMR-AC1",
+        "CMR-AC2",
+        "CMR-AC3",
+        "CMR-AC4",
+        "PRW-AC9"
+      ],
+      "note": "The plan check and the discovery check read the base commit's decision records, and its specs when a replacing record was written, by one command each, so the commands of a check no longer follow the number of records or specs. In a second attempt of the plan or expand gate that changed only the plan, each read of a file at a fixed commit is answered from the earlier attempt and listed as `reused`. The scope rule skips a row of kind `test`, so a model call replaced inside a test by a fixed result is not a scope cut."
     }
   ],
   "release": {

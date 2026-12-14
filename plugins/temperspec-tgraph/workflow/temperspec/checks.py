@@ -1159,9 +1159,11 @@ def _base_documents(ctx: Any, base: str, suffix: str) -> dict[str, str] | None:
     docs: dict[str, str] | None = None
     got = ctx.resolve("git diff HEAD")
     if hasattr(got, "argv"):
-        run = ctx.run(replace(got, argv=(
+        cmd = replace(got, argv=(
             "git", "-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-            "--text", "--src-prefix=a/", "--dst-prefix=b/", EMPTY_TREE, base, "--", f"*{suffix}")))
+            "--text", "--src-prefix=a/", "--dst-prefix=b/", EMPTY_TREE, base, "--", f"*{suffix}"))
+        left = _reads_fixed(ctx, base)
+        run = ctx.run(cmd, reuse=True, leave_out=left) if left is not None else ctx.run(cmd)
         if not run.not_started and run.exit_code == 0:
             try:
                 docs = _split_diff(Path(run.output_path).read_bytes().decode("utf-8", errors="replace"))
@@ -1908,7 +1910,7 @@ def _base_object(ctx: Any, base: str, path: str) -> list[str] | None:
     got = ctx.resolve("git show HEAD")
     if not hasattr(got, "argv"):
         return None
-    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")))
+    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")), leave_out=_reads_fixed(ctx, base))
 
 
 def _removed(ctx: Any, row: fmt.Row) -> bool:
@@ -1925,9 +1927,35 @@ def _removed(ctx: Any, row: fmt.Row) -> bool:
     return lines is not None and not (lines and lines[0].startswith("tree "))
 
 
-def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False) -> list[str] | None:
-    """The lines a read-only git command printed; None when it did not start or did not exit 0."""
-    run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
+FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
+
+
+def _plan_left_out(ctx: Any) -> list[str]:
+    """The plan's own path, kept on the context by the plan check and the expand check (CMR-B3); empty for every
+    other check, which asks for no reuse of a read of a commit."""
+    held = getattr(ctx, "_ts_plan_path", None)
+    return [held] if isinstance(held, str) and held else []
+
+
+def _keep_plan_path(ctx: Any, path: str) -> None:
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute asks for no reuse
+        ctx._ts_plan_path = path
+
+
+def _reads_fixed(ctx: Any, ref: str) -> list[str] | None:
+    """The `leave_out` list of a read at `ref` when it may be asked with reuse: a full commit hash, which no retry can
+    move, in a check that told the readers the plan's path. None otherwise."""
+    left = _plan_left_out(ctx)
+    return left if left and FULL_COMMIT.match(ref or "") else None
+
+
+def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False, leave_out: list[str] | None = None) -> list[str] | None:
+    """The lines a read-only git command printed; None when it did not start or did not exit 0. `leave_out` names the
+    workspace paths left out of the reuse key; it asks for reuse as well."""
+    if leave_out is not None:
+        run = ctx.run(cmd, reuse=True, leave_out=leave_out)
+    else:
+        run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
     if run.not_started or run.exit_code != 0:
         return None
     try:
@@ -1959,7 +1987,7 @@ def _kept_marks(ctx: Any, plan: fmt.Plan, path: str) -> dict[str, str]:
     for commit in commits:
         if not pending:
             break
-        lines = _git_lines(ctx, f"git show {commit}:{path}")
+        lines = _git_lines(ctx, f"git show {commit}:{path}", leave_out=_reads_fixed(ctx, commit))
         if lines is None:
             continue
         then = {r.id: r for r in fmt.parse_plan("\n".join(lines)).rows}
@@ -2313,6 +2341,7 @@ def plan_check(ctx: Any) -> Any:
     if text is None:
         return checks.result([_find("fail", "ts-plan-form", path, "the plan cannot be read",
                                     "write the plan and name its path")])
+    _keep_plan_path(ctx, path)
     plan = fmt.parse_plan(text)
     found = [_find("fail", "ts-plan-form", path, f"section `## {h}` is missing or out of order", f"add `## {h}`")
              for h in plan.missing]
@@ -2397,6 +2426,7 @@ def expand_check(ctx: Any) -> Any:
     if text is None:
         return checks.result([_find("fail", "ts-exp-rows", path, "the expanded plan cannot be read",
                                     "write the task rows into the plan and name its path")])
+    _keep_plan_path(ctx, path)
     plan = fmt.parse_plan(text)
     empty, bad = fmt.row_problems(plan)
     found: list[CheckFinding] = []
@@ -3325,7 +3355,9 @@ def _at_ref(ctx: Any, ref: str, path: str) -> str | None:
     """The file as it is at a commit; None when the commit has no such file or it cannot be read."""
     if not ref:
         return None
-    run = ctx.run(f"git show {ref}:{path}")
+    left = _reads_fixed(ctx, ref)
+    run = ctx.run(f"git show {ref}:{path}", reuse=True, leave_out=left) if left is not None else ctx.run(
+        f"git show {ref}:{path}")
     if run.not_started or run.exit_code != 0:
         return None
     try:
