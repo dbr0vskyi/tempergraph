@@ -952,7 +952,8 @@ def mark_problems(plan: Plan, done: bool, kept: dict[str, str] | None = None) ->
 def scope_cuts(plan: Plan) -> list[str]:
     """Requirements and rows whose words say they do less than asked (`stub`, `for now`, …)."""
     out = [f"requirement {q}: \"{m.group(0)}\"" for q, text in plan.requirements.items() if (m := SCOPE_CUT.search(text))]
-    out += [f"row `{r.id}`: \"{m.group(0)}\"" for r in plan.rows if (m := SCOPE_CUT.search(r.change))]
+    out += [f"row `{r.id}`: \"{m.group(0)}\"" for r in plan.rows
+            if r.kind != "test" and (m := SCOPE_CUT.search(r.change))]
     return out
 
 
