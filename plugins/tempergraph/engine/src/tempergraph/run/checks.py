@@ -1059,7 +1059,9 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
         entry: dict[str, Any] = {"state": state, "prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None,
                                  "at_base": bool(r.get("at_base"))}
         if state in ("killed", "not_started"):  # CRR-B10: a word of the closed set, never argument text
-            entry["reason"] = str(r.get("reason") or ("limit" if state == "killed" else "not started"))
+            word = str(r.get("reason") or ("limit" if state == "killed" else ""))
+            if word:
+                entry["reason"] = word
         if r.get("left_out"):
             entry["left_out"] = [str(p) for p in r["left_out"]]
         if r.get("overlay"):

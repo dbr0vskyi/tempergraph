@@ -142,10 +142,46 @@ def test_crr_ac4_a_command_with_a_folder_keeps_its_digest_and_entry_fields_when_
     assert at_base["command_digest"] != ran["command_digest"]  # the at_base flag is part of the list
 
 
-REASONS = {"command refused", "no time left", "no base commit", "folder not in base commit", "checkout failed",
-           "no turn", "left to the gate", "runner missing", "limit", "overlay path names no file",
-           "python path outside the workspace",
-           "not a base run: environment reaches the workspace or main checkout"}
+REASONS = {"command refused", "overlay needs at_base", "overlay path names no file",
+           "overlay path outside the workspace", "overlay path in the state root", "overlay path in the git folder",
+           "overlay path holds a NUL byte", "overlay path name too long", "overlay names too many files",
+           "overlay files too large", "python path outside the workspace",
+           "not a base run: environment reaches the workspace or main checkout", "no time left", "no base commit",
+           "folder not in base commit", "checkout failed", "no turn", "left to the gate", "runner missing", "limit"}
+
+
+def test_crr_ac8_each_overlay_refusal_is_an_entry_with_its_own_word(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC8, CRR-B10: one fixture call for each overlay cause, read from the check record
+    (repo / "big.bin").write_bytes(b"\0" * 33_554_433)
+    plan = [call(STATUS, overlay=["a.py"]), call(STATUS, at_base=True, overlay=["nope.py"]),
+            call(STATUS, at_base=True, overlay=["../x"]), call(STATUS, at_base=True, overlay=[".tempergraph/x"]),
+            call(STATUS, at_base=True, overlay=[".git/config"]), call(STATUS, at_base=True, overlay=["a\x00b"]),
+            call(STATUS, at_base=True, overlay=["a" * 256]),
+            call(STATUS, at_base=True, overlay=[f"f{i}.py" for i in range(501)]),
+            call(STATUS, at_base=True, overlay=["big.bin"])]
+    rec = checks_of(repo, plan, "S-12", monkeypatch)
+    assert [c["reason"] for c in rec["commands"]] == [
+        "overlay needs at_base", "overlay path names no file", "overlay path outside the workspace",
+        "overlay path in the state root", "overlay path in the git folder", "overlay path holds a NUL byte",
+        "overlay path name too long", "overlay names too many files", "overlay files too large"]
+    assert {c["state"] for c in rec["commands"]} == {"not_started"}
+    assert all(c["reason"] in REASONS for c in rec["commands"])
+    assert "a\x00b" not in json.dumps(rec["commands"]) and "big.bin" not in json.dumps(
+        [{k: v for k, v in c.items() if k != "overlay"} for c in rec["commands"]])
+
+
+def test_crr_ac8_an_entry_holds_only_its_runs_own_word_and_none_is_made_up() -> None:
+    # CRR-AC8, CRR-B10: a killed run with no reason reads `limit`; a not-started run with none has no `reason`
+    from tempergraph.run.checks import command_entries
+    from tempergraph.run.commands import CommandRun
+
+    runs = [CommandRun(argv=("x",), timed_out=True).to_json(), CommandRun(argv=("x",), not_started=True).to_json(),
+            CommandRun(argv=("x",), not_started=True, reason="no turn").to_json(),
+            CommandRun(argv=("x",), finished=True, exit_code=0).to_json()]
+    entries, _, _ = command_entries(runs)
+    assert [e.get("reason") for e in entries] == ["limit", None, "no turn", None]
+    assert "reason" not in entries[1]
 
 
 def test_crr_ac6_crr_ac8_every_refused_call_is_an_entry_with_a_reason_and_no_argument_text(
