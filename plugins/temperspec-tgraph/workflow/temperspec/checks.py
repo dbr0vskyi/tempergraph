@@ -1114,7 +1114,8 @@ FIX_BODY = ("restore the base copy of the record, add at most one pointer line d
 def _empty_tree(commit: str) -> str | None:
     """The id of the empty tree in the object format of the repository that holds `commit`: git names an object by the
     digest of its header and body, an empty tree is the header `tree 0` and no body, and a full commit id is 40 hex
-    digits in a SHA-1 repository and 64 in a SHA-256 one. None for an id of another length."""
+    digits in a repository of the short object format and 64 in one of the long format. None for an id of another
+    length."""
     algorithm = {40: "sha1", 64: "sha256"}.get(len(commit))
     return hashlib.new(algorithm, b"tree 0\x00").hexdigest() if algorithm else None
 
