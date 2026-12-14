@@ -2,12 +2,12 @@
 
 ## Purpose
 
-What the improvement loop can read and change of the cases a proposal is graded on: the workflow package's `evals/` folder, which holds its calibration cases and their labels. This spec states which patches of the proposer, of the loop and of a caller that is no person are refused for touching that folder, what the proposer's session and the cause analysis's session are given of it, whether a session makes a case `tune`, and which cases a grader trial scores both arms against. The cases a grader proposal is scored on stay outside the reach of the change that is scored and of every session that feeds it. A patch handed in by a caller that is no person is recorded under the proposer's author, not refused outright and not taken for a person's, so it meets the proposer's refusals and is kept when it breaks none.
+What the improvement loop can read and change of the cases a proposal is graded on: the workflow package's `evals/` folder, which holds its calibration cases and their labels. This spec states which patches of the proposer, of the loop and of a caller that is no person are refused for touching that folder, what the proposer's session and the cause analysis's session are given of it, what the proposer's session leaves of it, whether a session makes a case `tune`, which cases a grader trial scores both arms against, and what a grader trial records of the cases it scored and of those its patch left it unable to score. The cases a grader proposal is scored on stay outside the reach of the change that is scored and of every session that feeds it. A patch handed in by a caller that is no person is recorded under the proposer's author, not refused outright and not taken for a person's, so it meets the proposer's refusals and is kept when it breaks none.
 
 ## Depends on
 
-- `improvement-proposals.spec.md`: the author of a proposal (PRP-B13), weakening (PRP-B2), the trial of a grader proposal (PRP-B5)
-- `judge-calibration.spec.md`: the calibration cases of a gate (JCL-B9), `tune` and `holdout` (JCL-B11)
+- `improvement-proposals.spec.md`: the author of a proposal (PRP-B13), weakening (PRP-B2), the trial of a grader proposal (PRP-B5), the decision rule (PRP-B19)
+- `judge-calibration.spec.md`: the calibration cases of a gate and an invalid case (JCL-B9), `tune` and `holdout` (JCL-B11), stale labels (JCL-B12), the score and its case-set digest (JCL-B14)
 - `cause-analysis.spec.md`: the analysis and its session (CAN-B1), a changed package refused (CAN-B6)
 - `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5), the read of the caller (PRV-B12), its classification (PRV-B13), the refusal of `--relayed` on a call that decides nothing (PRV-B14), the options (PRV-B18), the phrases of a relay (PRV-B24)
 - `proposer-brief.spec.md`: the cause file the proposer is offered (PBR-B3)
@@ -17,7 +17,9 @@ What the improvement loop can read and change of the cases a proposal is graded 
 - What the proposal judge opens in the proposer's worktree: `proposal-judge.spec.md`
 - The files the proposer is offered to read and what its prompt says: `proposer-brief.spec.md`
 - The case set a producer trial reads and the refusal of a trial that has none: `improvement-proposals.spec.md`
+- How a trial counts pairs and decides: `improvement-proposals.spec.md`
 - When a case becomes `tune` and the bar computed on `holdout` cases: `judge-calibration.spec.md`
+- When a case is invalid or a label is stale, and what a case-set digest covers: `judge-calibration.spec.md`
 - The analysis session's tools, its refusals and the record it writes: `cause-analysis.spec.md`
 - How a call is classified, which signals and options count, and what a relayed decision needs: `caller-provenance.spec.md`
 
@@ -47,6 +49,14 @@ WHEN the proposer's session ends, with a drafted proposal, with a refused one or
 - GIVEN a gate whose reviewed cases are `holdout` WHEN a session ends with a drafted proposal THEN every case is `holdout`
 - GIVEN the same gate WHEN a session ends with a refused proposal or fails THEN every case is `holdout`
 
+### PCI-B13 The proposer's session leaves `evals/` as it found it
+
+WHEN the proposer's session ends, finished or failed, THE engine SHALL leave the workflow package's `evals/` in the proposer's worktree as it was before the session, with each file's bytes and mode, each link as a link and each empty folder in place, except that a path the session wrote there keeps what the session wrote.
+
+- GIVEN a package whose `evals/` holds a link to a file, a link to a folder and a file with its executable bit set WHEN a session edits a brief and nothing else THEN the proposal is `drafted`, its patch holds no path under `evals/` and the package folder in the worktree holds those entries when the proposal judge starts
+- GIVEN a session that fails WHEN it ends THEN the worktree's `evals/` holds every entry it held before the session
+- GIVEN a session that wrote a file under `evals/` WHEN it ends THEN that file keeps the bytes the session wrote and the proposal is `refused` with `evals_touched` (PCI-B1)
+
 ### PCI-B4 Both arms of a grader trial are scored against the cases of the package before the patch
 
 WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spec.md)) THE engine SHALL score both arms against the gate's calibration cases ([JCL-B9](judge-calibration.spec.md)) as the package held them before the patch: the same cases, each with the labels and the fixture it held then.
@@ -54,6 +64,37 @@ WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spe
 - GIVEN a person's patch that edits a brief and relabels a case WHEN the proposal is trialled THEN arm B is judged against the label the case held before the patch
 - GIVEN a patch that adds a reviewed case WHEN the proposal is trialled THEN the case is in no pair
 - GIVEN a patch that removes a case WHEN the proposal is trialled THEN the case is in the pairs
+
+### PCI-B9 A grader trial lists the cases its patch left unscorable
+
+WHEN a trial of a proposal of side `grader` is recorded and arm A scores a case that arm B cannot score THE engine SHALL write `unscorable` in the trial: `count`, their number, and `cases`, each with its `case` id and its reason `why`, `invalid` ([JCL-B9](judge-calibration.spec.md)) or `labels_stale` ([JCL-B12](judge-calibration.spec.md)).
+
+- GIVEN two reviewed cases, one whose labels all name a criterion and one that holds no label of it, and a patch that rewords that criterion WHEN the trial is recorded THEN the first case is listed with `why` `labels_stale` and is in no pair, and the second is in a pair
+- GIVEN a reviewed case with a label that names a criterion and a patch that renames that criterion's id WHEN the trial is recorded THEN the case is listed with `why` `invalid` and is in no pair
+- GIVEN a patch that changes no criterion text and no criterion id WHEN the trial is recorded THEN no case is listed and every case that arm A scores is in a pair
+
+### PCI-B10 `improve trial` shows the cases its patch left unscorable
+
+WHEN `improve trial` ends a trial whose record holds `unscorable` (PCI-B9) THE engine SHALL show it: the output gives the number of those cases and, for each, its `case` id and its `why`, and `--json` prints the record with `unscorable` in it.
+
+- GIVEN a trial that lists two cases WHEN `improve trial` ends THEN its output gives the number 2 and each listed case id with its reason
+- GIVEN the same trial WHEN `improve trial --json` ends THEN the printed record holds `unscorable` with `count` 2 and both cases
+- GIVEN a trial that lists no case WHEN `improve trial` ends THEN its output names no unscorable case
+
+### PCI-B11 A listed case is not counted
+
+WHEN a trial of a proposal of side `grader` decides THE engine SHALL count, as [PRP-B19](improvement-proposals.spec.md) counts, the pairs that exist and nothing else, so that a case listed under `unscorable` (PCI-B9) is no win, no loss and no tie and the decision is the one the pairs alone give.
+
+- GIVEN pairs that PRP-B19 decides `shown_better` and two further cases listed WHEN the trial decides THEN it is `shown_better` and its counts hold neither listed case
+- GIVEN 7 pairs, all wins, and 3 cases listed WHEN the trial decides THEN it is `not_shown` with `too_few_pairs`
+
+### PCI-B12 A grader trial records the digest of the cases it scored
+
+WHEN a trial of a proposal of side `grader` is recorded THE engine SHALL write `case_set_digest` in it: the digest that a score of the gate ([JCL-B14](judge-calibration.spec.md)) records for the cases arm A scores, as the package held them before the patch.
+
+- GIVEN two patches handed in by a person to one package state, one of which edits a case under `evals/` WHEN both are trialled THEN both records hold the same `case_set_digest`
+- GIVEN a case relabelled between two trials WHEN the second is recorded THEN its `case_set_digest` differs from the first's
+- GIVEN a trial WHEN its `case_set_digest` is compared with the one a score of the same gate records over the same cases THEN they are equal
 
 ### PCI-B5 The cause analysis's session is given nothing of `evals/`
 
@@ -92,7 +133,12 @@ WHEN `improve propose <workflow> <cluster> --patch <file>` is called THE engine 
 - PCI-AC1 (PCI-B1): Against a fixture package with a reviewed case, a stand-in proposer session that edits a brief and that case's label in one patch, run by `improve propose` and by the loop, leaves a proposal `refused` with `evals_touched`, no case file differs and `improve trial` of it exits 2 with nothing spent; the same session editing only the brief leaves a `drafted` proposal, and a person's patch with both edits is `drafted`
 - PCI-AC2 (PCI-B2): A stand-in session that lists and opens every file of the working folder it is given, against a fixture package with reviewed cases, finds every file of the package except those under `evals/`; a session that edits only a template leaves a `drafted` proposal whose patch holds no path under `evals/` and whose branch differs from the commit the session started from under no path of `evals/`
 - PCI-AC3 (PCI-B3): Against a fixture package whose reviewed cases are `holdout`, every case is `holdout` after a session that ends with a drafted proposal, after one that ends with a refused proposal and after one that fails ([JCL-B11](judge-calibration.spec.md))
+- PCI-AC14 (PCI-B13): Against a fixture package whose `evals/` holds a link to a file, a link to a folder, an empty folder and a file with its executable bit set, `improve propose` with a stand-in session that edits only a brief leaves a `drafted` proposal whose patch holds no path under `evals/`, with the package folder in the worktree holding those entries when the proposal judge starts; a session that fails leaves every entry as it was, and a session that writes a file under `evals/` leaves that file with its bytes in a proposal `refused` with `evals_touched`
 - PCI-AC4 (PCI-B4): Against a fixture grader proposal of a person's patch that edits a brief and relabels one case, the trial scores arm B against the label the case held before the patch; a patch that adds a reviewed case leaves it in no pair and a patch that removes a case leaves it in the pairs
+- PCI-AC10 (PCI-B9): Against a fixture package with reviewed calibration cases, `improve trial` of a person's grader patch that rewords a criterion that every label of one case names, of one that renames a criterion id that a label of another case names, and of one that does both, records `unscorable` with its `count` and each such case's `case` and `why` (`labels_stale` for the reworded criterion, `invalid` for the renamed one) and puts every case that holds no label of those criteria in a pair; `improve trial` of a patch that changes no criterion text and no criterion id lists no case and puts every case that arm A scores in a pair
+- PCI-AC11 (PCI-B10): `improve trial` of each proposal of PCI-AC10 that lists a case gives in its output the number of listed cases and each listed case's id with its reason, `improve trial --json` of it prints the record with `unscorable`, and `improve trial` of the proposal that changes neither prints no case as unscorable
+- PCI-AC12 (PCI-B11): Against a fixture package, `improve trial` of a grader patch that leaves two cases unscorable and whose pairs PRP-B19 decides `shown_better` ends the trial `shown_better` with counts that hold neither listed case, and one that leaves 3 cases unscorable beside 7 won pairs ends it `not_shown` with `too_few_pairs` ([PRP-B19](improvement-proposals.spec.md))
+- PCI-AC13 (PCI-B12): Against a fixture package with reviewed calibration cases, `improve trial` of two grader patches handed in by a person, one of which edits a case under `evals/`, writes the same `case_set_digest` in both records, `improve trial` after one case is relabelled writes another, and each equals the `case_set_digest` of a score of the gate over the same cases ([JCL-B14](judge-calibration.spec.md))
 - PCI-AC5 (PCI-B5): A stand-in session that lists and opens every file of the working folder it is given, run by `improve analyse` against a fixture package whose reviewed `holdout` cases hold a marker string, finds every file of the package except those under `evals/` and the marker in none of them and not in its prompt; neither the analysis record nor the cause file that the proposer is then offered holds the marker, and every case is still `holdout`
 - PCI-AC6 (PCI-B6): Against the fixture of PCI-AC5, a second reader that opens every file under `evals/` while the session runs finds each file with the bytes it had before the analysis, and after an analysis that is recorded, after one whose session fails and after one whose session rewrites a package file and is `refused` with `changed_package`, every file under `evals/` has the path and the bytes it had before
 - PCI-AC7 (PCI-B7): Against a fixture package with a reviewed case, `improve propose --patch` of a patch that edits a brief and that case's label leaves a proposal `drafted` under the author `person` when called from a terminal with no host marker, and leaves one `refused` with `evals_touched` under the author `proposer`, with every case file as it was, when called with a host marker, with `--as-agent`, from a CI job with no terminal, with no terminal and no host marker, or with a host marker and `--relayed`
