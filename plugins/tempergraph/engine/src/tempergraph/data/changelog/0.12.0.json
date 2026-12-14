@@ -1108,6 +1108,29 @@
       "line": "A step's prompt, a judge, a check and the finalizer can read the criteria a continued thread left out or changed, read-only.",
       "group": "Runs",
       "note": "A step template may name `{adjustment}`, which renders one line `<kind> <label>: <reason>` for each `changed` and `left_out` entry of a thread started with `run --continues` (the empty text for any other thread), and a judge's `references` may name `adjustment`. A check's `CheckContext` and the finalizer's `FinalizerContext` carry the field `adjustment` (`callable`): `thread`, `changed` and `left_out` as lists of `label` and `reason`, or `None` for a thread that continues none, the same after `resume` and `rerun`. The value is a copy of the recorded `continues`: nothing a reader writes changes the record, a criterion, a grade or the verdict. `adjustment` is now an engine key and is refused as an input, an artifact or a unit name (CTN-B14, CTN-B15, VAL-B8, VAL-B15 to VAL-B18, CRS-B6, CRS-B7)."
+    },
+    {
+      "id": "E0.12.0-50",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial lists the cases the patch left unscorable, records the digest of its case set, and the proposer's session leaves `evals/` as it found it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting or declaration changes; trials recorded before have no new key"
+      },
+      "proof": [
+        "PCI-AC10",
+        "PCI-AC11",
+        "PCI-AC12",
+        "PCI-AC13",
+        "PCI-AC14"
+      ],
+      "line": "A grader trial lists cases it could not score and records its case-set digest; the proposer's `evals/` is restored whole.",
+      "group": "Improvement loop",
+      "note": "A grader trial's record holds `unscorable` (the count and each case with `invalid` or `labels_stale`) for cases arm A scores and the patch leaves arm B unable to score, and `improve trial` and `--json` show it; the decision counts the pairs that exist only. The record holds `case_set_digest` of the cases before the patch. After the proposer's session, also when it fails, the worktree's `evals/` is put back with its files, modes, links and empty folders (PCI-B9 to PCI-B13)."
     }
   ],
   "release": {

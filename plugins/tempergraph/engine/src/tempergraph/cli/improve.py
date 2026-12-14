@@ -758,9 +758,12 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             told = _notice(env, root, made)  # SIL-B57: a result comment on another repository's issue is a report
             if told:
                 out = {**out, "notice": told}
+            lost = out.get("unscorable")
             _out(env, a, out, f"trial {out['trial_id']}: {out['decision']}"
                  + (f" ({out['reason']})" if out.get("reason") else "")
-                 + f", {out['counts']['wins']} wins {out['counts']['losses']} losses {out['counts']['ties']} ties")
+                 + f", {out['counts']['wins']} wins {out['counts']['losses']} losses {out['counts']['ties']} ties"
+                 + (f", {lost['count']} unscorable: "
+                    + ", ".join(f"{c['case']} ({c['why']})" for c in lost["cases"]) if lost else ""))
             return 0
         if a.action == "aa":
             spec = _spec(env, a.workflow)
