@@ -2,6 +2,8 @@
 
 Widens [`a-check-runs-a-command-at-the-runs-base-in-a-checkout-the-engine-makes`](a-check-runs-a-command-at-the-runs-base-in-a-checkout-the-engine-makes.adr.md): with no file named, that record's checkout, refusals, reuse and clean-up hold unchanged; with files named by a check, the checkout also holds a copy of each.
 
+Stands beside [`a-run-at-the-base-is-refused-when-its-environment-reaches-the-workspace`](a-run-at-the-base-is-refused-when-its-environment-reaches-the-workspace.adr.md): what a run at the base is refused for when its environment leads into the workspace, and what the engine does not look at.
+
 ## Context
 
 [The accepted record](a-check-runs-a-command-at-the-runs-base-in-a-checkout-the-engine-makes.adr.md) lets a check run a command at the run's base commit in a clean checkout. It gives a check no way to run a command against the base's source with some of the workspace's files in place, so a test written for a change cannot be shown to fail at the base for the reason being measured. Issue #592 is the first need; the task is named under C1. This record widens the accepted record and does not replace it: the clone, CHK-B19, CHK-B21 and the reuse of CHK-B20 for a call that names no file stand. The rules are in [`command-run-overlay.spec.md`](../specs/command-run-overlay.spec.md).
