@@ -1,0 +1,107 @@
+# Hand-off: n3d
+
+## Problem
+
+A grader trial pairs a case when arm B can still score some of its labels, so a patch that rewords one of two criteria leaves arm B scored on one label against arm A on two, and nothing says so. Its list of lost cases holds only two of the four reasons a case can be skipped for, its count of lost cases reaches `improve trial` and the record but not the result comment, the draft pull request body or the loop report, a proposer's session over a package whose `evals` is a link ends refused, and a copy of `evals` that a killed session left beside the worktrees is never named. The spec now states that a pair exists only when arm B can score every label arm A scored (a case that cannot is listed whole), a closed set of five reason words, the counts in `improve show`, in the two published texts and in the loop report's funnel, the end state of `evals` as a link or as nothing, and the naming of a leftover copy at the next `improve propose`.
+
+## Gaps closed
+
+- G1: `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B14, PCI-B9, PCI-AC16, PCI-AC10): a pair is made on the labels arm A scored, and a case arm B cannot score on all of them is listed whole and is in no pair; PCI-B4 holds as it is (the same cases, each with the labels it held then)
+- G2: `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B15, PCI-B9, PCI-AC17): the closed set `invalid`, `candidate`, `fixture_changed`, `labels_stale` and `other`, the first that applies in that order; `invalid` and `labels_stale` keep their meaning
+- G3: `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B10, PCI-B16, PCI-B17, PCI-AC11, PCI-AC18, PCI-AC19): `improve show` prints the count with the record, the result comment and the draft pull request body state the numbers only, and the funnel of `report --loop` states the cases of the `shown_better` trials beside their number. `improvement-proposals.spec.md` gets no pointer line: it has about 54 bytes under its limit and PRP-B8 and PRP-B25 stay true
+- G4: `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B13, PCI-B18, PCI-AC15, PCI-AC20): `evals` as a link to a folder or as nothing ends the session as it began (PCI-B13, extracted from the code for the absent case, changed for the link), and a leftover copy is named at the next call (PCI-B18)
+
+## Uncertainties closed
+
+- U1: Assumed: a case that arm A scores and arm B cannot score on every one of arm A's labels is listed as lost whole (PCI-B9, PCI-B14) and is in no pair, and no pair is made on fewer labels with a mark. This changes the least of what exists: it widens the listing PCI-B9 already has, leaves PRP-B19 and PCI-B11 as they are (A3), adds no field to a pair and no label count to criterion 2. No file chooses (the findings of the reading session found none); the task hands the choice to the spec (criterion 1). If wrong: PCI-B9, PCI-B14, PCI-B15 and PCI-AC10, PCI-AC16, PCI-AC17 are rewritten for a per-case list of lost labels with their count and ids and a mark on the pair, and the plan must then say how a marked pair enters PRP-B19, which A3 forbids changing, so the run stops and Q67 is reopened
+- U2: Answered: the set is `invalid`, `candidate`, `fixture_changed`, `labels_stale` and `other` (PCI-B15). The four skip reasons of `usable` are read in `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` at lines 227, 230, 233 and 244, checked in that order, one reason for each case; `other` is the word the task's proposed design asks for (`batch-queue/tasks/n3d-both-arms-of-a-grader-trial-are-scored-on-the-same-labels.md`, line 41). `unscorable.why` keeps `invalid` and `labels_stale` unchanged: PCI-AC10 and PCI-AC11 pin them, as do the tests at `plugins/tempergraph/engine/tests/test_grader_trial_case_set.py` lines 91-105 and 231-236 and the change note at `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` line 1133; the new words add to them
+- U3: Answered: nothing in `plugins/tempergraph/docs/specs/loop-report-fields.spec.md` admits a calibration case id. LRF-B3 (line 54) lists the ids a report may show (the workflow, a unit, an arm, an output, a criterion, a check, a setting, a model alias, the thread, the machine, a session) and a case is none of them; LRF-B2 (lines 44-50) is the list of types and LRF-B9 (lines 98-104) the detail of a cause code. Its `Does not own` row (line 29) gives the result comment to `improvement-proposals.spec.md`. So the published texts hold numbers and reason words and no case id (PCI-B16), while `improve trial`, `--json` and `improve show` keep the case ids (PCI-B10). The spec does not link LRF: `trial_id` and `proposal_id` stand in the comment today (`plugins/tempergraph/engine/src/tempergraph/improve/trials.py` lines 478-479) and are in no LRF-B3 list, and `plugins/tempergraph/engine/tests/test_loop_issues.py` line 647 plants a case id in a pair and asserts the comment holds none
+- U4: Assumed: a leftover copy is named, with what a person can do, and the call goes on (PCI-B18); it is not put back and the call is not refused. No file says: no spec, record or test covers a leftover, and `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` lines 827-838 leave one after a kill and nothing reads it later. A put-back would have to guess the worktree, the workflow and the package's path from a name that holds only a random id (`improve--<id>.evals`, line 827), and a refusal would stop the unattended loop's proposer step each time, with only the class of the error recorded (`plugins/tempergraph/engine/src/tempergraph/improve/child.py` lines 809-811). If wrong: PCI-B18 and PCI-AC20 are rewritten as a put-back into the old worktree, never over a path that is there as `_put_back` does, with the report as its fallback, and the plan adds a record of the workflow and package path beside the withheld copy
+- U5: Answered: `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` line 94 counts `shown_better` as the number of the workflow's trial documents of the window whose `decision` is `shown_better` and reads no other key, and the text line (lines 148-150) prints it after `trials`; no figure there is a lost count and the file does not name `unscorable`. The lost count stands beside it as one more funnel figure, `shown_better_unscorable` (PCI-B17), read from `unscorable.count` of those documents (0 for a document that holds none, as the document of `plugins/tempergraph/engine/tests/test_autonomy.py` lines 336-337 does). Assumed in the same line: the figure counts the cases of the `shown_better` trials only, the verdict it stands beside; if wrong, it counts the cases of every trial of the window and PCI-B17 and PCI-AC19 change with it. "The loop report" is read as `report --loop` (`plugins/tempergraph/engine/src/tempergraph/cli/observe_cli.py` lines 214-240): a search of `plugins/tempergraph/engine/src/tempergraph/` for `shown_better` and `unscorable` finds only `loop_report.py`, `proposals.py`, `trials.py`, `autonomy.py`, `cli/improve.py` and the change note, so no issue report of the loop (the LRF fields) holds a trial's verdict and there is nothing to put a count beside there. A2 holds: the funnel is IMD-B22's, not an LRF report, so no LRF type is added
+
+## Changed documents
+
+- `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md`: edited. New behaviours PCI-B14 to PCI-B18 and criteria PCI-AC15 to PCI-AC20; PCI-B9, PCI-B10 and PCI-B13 edited in place, with PCI-AC10 and PCI-AC11 (the word `every` of PCI-AC10 became `a`, PCI-AC11 gains `improve show`). Reported as collateral to those behaviours: the Purpose gains clauses that name them, `Depends on` gains the row `improvement-data.spec.md` and three ids on the `improvement-proposals.spec.md` row, `Does not own` gains two rows. PCI-B4 and the other behaviours are not edited
+- `docs/tasks/n3d.handoff.md`: this note
+
+## Decisions
+
+- The triage note lists no owner decision, so none is taken or defaulted
+- A case that arm B cannot score on every label arm A scored is listed whole, not paired on fewer labels (U1, Assumed)
+- The reason words are the four skip reasons of `usable` and `other`, in the order of the checks of `usable` (U2)
+- The published texts and the loop report state numbers and reason words, no case id (U3, U5)
+- A leftover copy is named and the call goes on (U4, Assumed)
+- No decision record is written: no gap row is `decision needed`, and the choices above are stated in the spec with their cost if wrong in this note
+- `plugins/tempergraph/docs/specs/improvement-proposals.spec.md`, `judge-calibration.spec.md`, `improvement-data.spec.md`, `loop-report-fields.spec.md` and `README.md` of the specs folder are not edited: PRP-B8, PRP-B19, PRP-B22 and PRP-B25 stay true, JCL-B9, JCL-B12 and JCL-B14 are linked and not changed, IMD-B22 names the funnel and gains its figure through PCI-B17 as CRV-B16 and LCR-B7 did for theirs, and the index line is generated
+- A1, A2 and A3 of the triage note are taken as written; the existing tests that pin figures are one-label cases (`plugins/tempergraph/engine/tests/test_grader_trial_case_set.py` lines 64-77) and stay true
+
+## Architectural behaviours
+
+- EWB-B2: met. The new and changed lines name no package, workflow, setting, unit or outcome word; the reason words, `unscorable`, `shown_better_unscorable` and the other names are fields and words of the engine's own records. The plan runs the suite that compares the engine's literals with what packages declare, since `other` is a short word that a package could declare
+- EWB-B6: met. The need is stated as mechanisms of the improvement loop for any package that has an `evals/` folder, with no declaration of one workflow
+
+## Inferred behaviours
+
+- PCI-B14, "and no others" (a label that arm B holds and arm A does not is not in the pair's figure): read in `plugins/tempergraph/engine/src/tempergraph/improve/trials.py` (lines 424-429, 440-449: each arm is scored on its own surviving labels) and `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 235-246); criterion 1 asks that both arms are scored on the labels arm A scored
+- PCI-B15, "the first of ... that applies": read in `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 225-245: the checks run in this order and a case gets one reason); criterion 4 asks for a closed set and not for the order
+- PCI-B15, `labels_stale` for a case that keeps some labels: derived from JCL-B12 (a stale label is not scored) and from `Usable.stale_labels` (`calibration.py` lines 215 and 246)
+- PCI-B18, "without touching it", "when it records a proposal, in the record" and the call going on: criterion 3 says a copy is "never overwritten or left unnamed"; the record is how the loop's unattended call names it (`plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` lines 156-159 save the record `propose` returns); the choice not to refuse is U4
+- PCI-B17, the figure counts the `shown_better` trials only and is `shown_better_unscorable` in `--json`: criterion 2 asks that the count stand beside the verdict in the loop report and names no key (U5)
+- PCI-B16, the number for each reason: criterion 2 says "counts and reason words only"
+
+## Open questions
+
+- U1 design: which way a case that arm B cannot fully score is shown. Options: a) the whole case is listed and is in no pair (written, PCI-B9, PCI-B14); b) the lost labels are listed for each case with their count and ids and the pair says it was made on fewer labels, which needs a rule for how a marked pair enters PRP-B19 and so a change that A3 forbids. Until answered: a
+- U4 life cycle: what the next `improve propose` does with a leftover copy. Options: a) names it with what a person can do and goes on (written, PCI-B18); b) puts it back into the worktree it was taken from when that worktree is still there and names it otherwise; c) refuses the call until a person acts. Until answered: a
+
+## Left to the plan
+
+- U6 (Detail): the wording of the report of a leftover copy and of what happens to an `evals` link whose target cannot be put back. A link held beside the worktree is not removed by the last line of the `finally` (by the standard library's documented behaviour `shutil.rmtree` refuses a link and `ignore_errors=True` hides the refusal; read at `proposals.py` lines 833-836, not run), so a held link that is not moved back stays as a leftover
+- The text of the new lines of `result_text` and `report_body` (position and wording), and that a trial whose record holds no `unscorable` keeps the text it has; `plugins/tempergraph/engine/tests/test_loop_issues.py` lines 643-661 pins lines of the comment
+- The funnel line's form (for example `shown better 3 (5 cases unscorable)`), and that the key is in the JSON of every workflow, 0 when no trial lists a case
+- A trial refused for want of any scorable case: when arm B has no usable case, `cal.score` raises (`calibration.py` lines 575-576) and `trial_grader` turns it into a refusal with no record and no listing (`trials.py` lines 430-431). The fixtures of criterion 1 for a rename of the only labelled criterion or a reword of both need a further scorable case, as `plugins/tempergraph/engine/tests/test_grader_trial_case_set.py` lines 40-47 and 72-77 give it, or the plan decides what that refusal says
+- A patch that rewords a criterion that every reviewed case labels loses every case: both arms judge each case before the pairs form, so the trial spends in full and ends `not_shown` with `too_few_pairs`. Whether to skip judging a lost case for arm B, or to refuse before spend when no pair can form, is the plan's
+- How the MUST-FAIL of criterion 4 makes a case `candidate`, `fixture_changed` or reasonless for arm B: arm B's `evals/` is a copy of the live one (`trials.py` lines 417-421) and no patch changes either state, so the test needs a stand-in for `usable` or a fixture whose live case changes after the copy is made. A lead, not checked: `shutil.copytree` copies the target of a link, so a fixture that holds a link to a folder may digest differently in the copy than in the live folder
+- Whether an entry of `unscorable` carries the label criterion ids that a skipped entry of `usable` holds under `criteria` (`calibration.py` lines 227 and 244): PCI-B9 names `case` and `why` only, and no published text may hold an id
+- Whether `improve propose --patch` also names a leftover copy: PCI-B18 is stated for the call that runs the proposer's session, the only call that withholds a folder, and criterion 3 says "the next `improve propose`"
+- A leftover copy holds no mark of its workflow (the folder is shared by the repository's proposer sessions, `proposals.py` line 805), so PCI-B18 names every copy beside the worktrees; whether to write a marker at the moment of withholding is the plan's, and copies left earlier have none. The worktree a copy was taken from may be gone, and then the report can name the path it had
+- An `evals` that is a file, a link to a file or a dangling link is not withheld (`is_dir()` is false, `proposals.py` line 828) and the session sees it, and a link to a folder whose target lies inside the package under another name leaves the target's files in the session's working folder; criterion 3 names a folder, a link to a folder and nothing
+- The other folders a killed session leaves beside the worktree (`.reading`, `.judgements`, `.judge`, `proposals.py` lines 815, 817, 868) are not named; no criterion asks
+- The loop's own note `loop_trialled` (`autonomy.py` line 184) holds the decision with no count; no criterion names it
+- The change note in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` (group `Improvement loop`, a human `line` of at most 25 words) and the guide `plugins/tempergraph/docs/guides/improving-workflows.guide.md` (lines 129-142), which describes `improve trial`, the result comment and the restore of `evals/`, kept true to the CLI
+- Each new test names the criterion it proves, and the report says by reading the base code why each new test would fail there (the start note of the task)
+
+## Reach
+
+- `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` (lines 156-194): the loop calls `propose`, `trial`, `comment_result` and `open_pr` and saves the record `propose` returns, so a named leftover and the counts reach the loop with no change there
+- `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 618, 889-919): the score record keeps `skipped` from `usable` and `state` reads it, so the reason words and the order of the checks of `usable` are shared with `evals score`; a helper for the labels arm B loses must leave that list as it is
+- `plugins/tempergraph/engine/src/tempergraph/improve/analysis.py` (lines 392-448): `_copy_without_evals` copies a package for the analysis's session without `evals` in any letter case and without a link into it, so a linked `evals` needs nothing there and PCI-B5 and PCI-B6 are not touched
+- `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` (lines 540-545, 595-602): `package_digest` skips `evals`, and a patch whose first path part is `evals` in any letter case is refused `evals_touched`, which is why a link that is not put back ends refused
+- `plugins/tempergraph/engine/src/tempergraph/package/held.py` (lines 205-218): arm B is no held copy, so its `registered_root` is its own temporary folder and `usable` reads the `evals/` copied into it
+- `plugins/tempergraph/engine/src/tempergraph/improve/child.py` (lines 804-811): the loop child records an exception of the proposer step as `loop_skipped` with the class of the error only
+- `plugins/tempergraph/engine/src/tempergraph/cli/observe_cli.py` (lines 214-240): `report --loop` calls `loop_report.report` and prints its JSON or its text, so the new figure reaches both with no change there
+
+## Reading list
+
+- `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B9 to PCI-B18, PCI-AC10 to PCI-AC20): the behaviours the plan implements and tests
+- `plugins/tempergraph/docs/specs/improvement-proposals.spec.md` (PRP-B8, PRP-B19, PRP-B22, PRP-B25, lines 106-110, 145-149, 160-174): the decision rule that stays, the pull request, `improve show` and the result comment; not edited
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, JCL-B12, JCL-B14, lines 26-30, 50-54, 74-78): invalid cases, stale labels and fixtures, the score; not edited
+- `plugins/tempergraph/docs/specs/improvement-data.spec.md` (IMD-B22, lines 138-143): the funnel that PCI-B17 adds a figure to; not edited
+- `plugins/tempergraph/docs/specs/loop-report-fields.spec.md` (LRF-B2, LRF-B3, lines 29, 44-58): why the published texts hold no case id; not edited
+- `plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md` (EWB-B2, lines 31-37): the check that compares the engine's literals with the identifiers packages declare, for the new words
+- `plugins/tempergraph/engine/src/tempergraph/improve/trials.py` (lines 399-461, 464-521): `trial_grader`, `result_text` and `comment_result`
+- `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 211-252, 563-622, 889-919): `Usable`, `usable`, `case_set_digest`, `score` and `state`
+- `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` (lines 760-838, 988-1023): `_put_back`, the withhold and the restore in `propose`, and `report_body`
+- `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` (lines 720-767, 781-790, 925-931): `improve propose`, the line of `improve trial`, `improve show` and `_out`
+- `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` (lines 63-112, 144-165): the funnel and its text line
+- `plugins/tempergraph/engine/src/tempergraph/cli/observe_cli.py` (lines 214-240): the verb `report --loop` that prints the funnel
+- `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` (lines 120-194): the loop's propose, trial, comment and open sequence
+- `plugins/tempergraph/engine/src/tempergraph/package/held.py` (lines 205-218): the root the cases are read from
+- `plugins/tempergraph/engine/tests/test_grader_trial_case_set.py` (lines 32-105, 108-138, 212-240): the fixtures and the tests nearest to PCI-B9 to PCI-B11, with one-label cases
+- `plugins/tempergraph/engine/tests/test_proposer_evals_restore.py` (lines 22-143): the fixture with links, modes and an empty folder and the restore tests that PCI-B13 and PCI-B18 extend
+- `plugins/tempergraph/engine/tests/test_proposal_case_isolation.py` (lines 125-134, 227-234, 261-296): the stand-in session, the test of a package with no `evals` and the helpers of a grader trial
+- `plugins/tempergraph/engine/tests/test_loop_issues.py` (lines 623-661): a trial on fake arms and the test of the result comment against a fake code host
+- `plugins/tempergraph/engine/tests/test_autonomy.py` (lines 327-345): the test of the funnel
+- `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` (lines 1110-1135): the shape of the note for PCI-B9 to PCI-B13 that the new note follows
+- `plugins/tempergraph/docs/guides/improving-workflows.guide.md` (lines 129-142): the guide to keep true to the CLI
+- `docs/tasks/n3c.handoff.md` (Left to the plan, lines 51-67): the earlier note on a case with some stale labels, on a trial with no scorable case and on a session that makes `evals` a link
