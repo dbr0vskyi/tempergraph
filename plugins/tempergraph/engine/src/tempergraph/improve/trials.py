@@ -431,18 +431,30 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
                 raise TrialRefused(str(exc)) from exc
         _load(spec.package_root)
     out["case_set_digest"] = cal.case_set_digest(held["A"][0])  # PCI-B12: the cases arm A scores before the patch
-    why_lost = {s["case"]: s["why"] for s in held["B"][1] if s.get("why") in ("invalid", "labels_stale")}
-    lost = [{"case": u.case.case_id, "why": why_lost[u.case.case_id]}
-            for u in sorted(held["A"][0], key=lambda u: u.case.case_id) if u.case.case_id in why_lost]
+    a_labels = scored["A"][1]
+    b_labels = scored["B"][1]
+    b_why = {s["case"]: s.get("why") for s in held["B"][1]}
+    paired: set[str] = set()
+    lost: list[dict[str, str]] = []
+    for u in sorted(held["A"][0], key=lambda u: u.case.case_id):  # PCI-B14: arm B must hold every label of arm A
+        cid = u.case.case_id
+        if cid in b_labels and set(a_labels[cid]) <= set(b_labels[cid]):
+            paired.add(cid)
+            continue
+        why = b_why.get(cid)
+        if why in ("invalid", "candidate", "fixture_changed", "labels_stale"):
+            lost.append({"case": cid, "why": str(why)})
+        else:
+            lost.append({"case": cid, "why": "labels_stale" if cid in b_labels else "other"})
     if lost:  # PCI-B9: listed, never counted (PCI-B11)
         out["unscorable"] = {"count": len(lost), "cases": lost}
 
     def agreement(arm: str) -> dict[str, float]:
-        res, labels = scored[arm]
+        res, _ = scored[arm]
         out_: dict[str, float] = {}
         for r in res["results"]:
-            lab = labels.get(r["case"]) or {}
-            if not lab:
+            lab = a_labels.get(r["case"]) or {}  # both arms over arm A's labels
+            if not lab or r["case"] not in paired:
                 continue
             same = [cal._klass(str(r["statuses"].get(c, cal.DISCARDED))) == cal._klass(e) for c, e in lab.items()]
             out_[r["case"]] = sum(same) / len(same)

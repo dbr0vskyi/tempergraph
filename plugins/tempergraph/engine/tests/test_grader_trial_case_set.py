@@ -105,6 +105,74 @@ def test_pci_ac10_cases_a_patch_left_unscorable_are_listed_and_the_rest_are_pair
         assert pair_ids(out) == pairs  # the cases both arms score; the candidate case is in no pair and not listed
 
 
+def put_two_label_case(pkg: Path, case_id: str) -> None:
+    """A reviewed case labelled on two criteria of the draft gate: rn-faithful MET, rn-sections UNMET."""
+    put_case(pkg, case_id, "rn-faithful")
+    path = pkg / case_path(case_id)
+    doc = json.loads(path.read_text())
+    doc["labels"].append({"criterion_id": "rn-sections", "expected": "UNMET",
+                          "criterion_digest": digest_of(pkg, "rn-sections")})
+    path.write_text(json.dumps(doc, indent=2) + "\n")
+
+
+def test_pci_ac16_both_arms_are_scored_on_arm_a_labels_and_a_case_on_fewer_labels_is_listed(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 1, PCI-AC16 (PCI-B14, PCI-B9)
+    seed(pkg)
+    put_two_label_case(pkg, "c-two")
+    judge_says_met(monkeypatch)
+    base = run_grader(repo, pkg, {BRIEF: STANCE})
+    two = [p for p in base["pairs"] if p["case"] == "c-two"][0]
+    assert two["a"] == two["b"] == 0.5 and "unscorable" not in base  # the same two labels in both figures
+    both = json.loads(outcome_edit(pkg, reword=True))
+    for c in draft_criteria(both):
+        if c["id"] == "rn-sections":
+            c["text"] = c["text"] + " (reworded)"
+    for edit, why in [(outcome_edit(pkg, reword=True), "labels_stale"), (outcome_edit(pkg, rename=True), "invalid"),
+                      (json.dumps(both, indent=2), "labels_stale")]:
+        out = run_grader(repo, pkg, {"outcome.json": edit, BRIEF: STANCE})
+        listed = {c["case"]: c["why"] for c in out["unscorable"]["cases"]}
+        assert listed["c-two"] == why and out["unscorable"]["count"] == len(listed)
+        assert "c-two" not in pair_ids(out)
+        assert [list(c) for c in out["unscorable"]["cases"]] == [["case", "why"]] * len(listed)
+        assert "c-extra" in pair_ids(out)
+
+
+def test_pci_ac17_every_case_arm_b_does_not_score_is_listed_once_with_a_reason_of_the_set(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 4, PCI-AC17 (PCI-B15)
+    seed(pkg)
+    put_two_label_case(pkg, "c-two")
+    put_case(pkg, "c-zok", "rn-extra")
+    judge_says_met(monkeypatch)
+    real = cal.usable
+    live = pkg.resolve()
+
+    def usable(spec: Any, gate: str) -> Any:
+        ok, skipped = real(spec, gate)
+        if spec.package_root.resolve() == live:
+            return ok, skipped
+        reasons = {"c-extra": {"case": "c-extra", "why": "no-such-reason"},
+                   "c-faith": {"case": "c-faith", "why": "candidate"},
+                   "c-sect": {"case": "c-sect", "why": "fixture_changed"}}
+        kept = []
+        for u in ok:
+            if u.case.case_id in reasons:
+                skipped.append(reasons[u.case.case_id])
+            else:
+                if u.case.case_id == "c-two":
+                    u.labels = {"rn-sections": u.labels["rn-sections"]}
+                kept.append(u)
+        return kept, skipped
+
+    monkeypatch.setattr(cal, "usable", usable)
+    out = run_grader(repo, pkg, {BRIEF: STANCE})
+    assert out["unscorable"] == {"count": 4, "cases": [
+        {"case": "c-extra", "why": "other"}, {"case": "c-faith", "why": "candidate"},
+        {"case": "c-sect", "why": "fixture_changed"}, {"case": "c-two", "why": "labels_stale"}]}
+    assert pair_ids(out) == ["c-zok"]
+
+
 def test_pci_ac12_a_listed_case_is_counted_nowhere(
         repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # PCI-AC12 (PCI-B11)
