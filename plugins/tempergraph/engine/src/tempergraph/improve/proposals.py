@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -756,6 +757,25 @@ def _judgement(text: str, gate: Any) -> Any:
         return None
 
 
+def _put_back(held: Path, dest: Path) -> None:
+    """Put the withheld folder back as it was (links, empty folders, modes kept), never over a path the
+    session wrote and never through a link (PCI-B13)."""
+    if not os.path.lexists(held) or held.is_symlink():
+        return  # a failed move left nothing to put back
+    if not os.path.lexists(dest):
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(held), str(dest))
+        return
+    if dest.is_symlink() or not dest.is_dir() or not held.is_dir():
+        return  # the session's own path stays as it is
+    for entry in sorted(os.listdir(held)):
+        src, dst = held / entry, dest / entry
+        if not os.path.lexists(dst):
+            shutil.move(str(src), str(dst))
+        elif src.is_dir() and not src.is_symlink():
+            _put_back(src, dst)
+
+
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
             alias: str = "medium", effort: str = "max") -> dict[str, Any]:
@@ -812,12 +832,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         res = executor.run_step(req, EventSink())
     finally:
         if withheld:  # PCI-B3: back before the diff, the judge and the commit, in failure too (a failed move too)
-            for src in sorted(held_evals.rglob("*")):  # never over a file the session wrote
-                if src.is_file():
-                    dst = work_pkg / "evals" / src.relative_to(held_evals)
-                    if not dst.exists():
-                        dst.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copy2(src, dst)
+            _put_back(held_evals, work_pkg / "evals")  # PCI-B13
             shutil.rmtree(held_evals, ignore_errors=True)
         shutil.rmtree(cause_folder, ignore_errors=True)
         shutil.rmtree(files_folder, ignore_errors=True)
