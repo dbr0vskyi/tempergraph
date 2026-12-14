@@ -173,9 +173,9 @@ def test_a_changed_path_is_read_from_the_folder_the_command_ran_in(tmp_path: Pat
 
 
 def test_a_command_that_was_not_compared_fails_the_check(tmp_path: Path) -> None:
-    # ts-code-nobase, ts-code-evidence, AC 3, AC 4
+    # ts-code-nobase, ts-code-evidence, AC 3, AC 4, PTB-AC15
     root, base = _repo(tmp_path / "repo", PYTEST)
-    fails = _run(PYTEST, 1, at_base=False, tail="boom")
+    fails =_run(PYTEST, 1, at_base=False, tail="boom")
     cases = {
         "no base commit": (None, {(PYTEST, False): fails}, "the run has no base commit"),
         "could not start": (base, {(PYTEST, False): fails, (PYTEST, True): _run(PYTEST, None, at_base=True, not_started=True)},
