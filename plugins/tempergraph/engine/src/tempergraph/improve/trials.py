@@ -420,14 +420,22 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
         if live_evals.is_dir():
             shutil.copytree(live_evals, b_evals)
         scored = {}
+        held: dict[str, tuple[list[Any], list[dict[str, Any]]]] = {}
         for arm, path in (("A", spec.package_root), ("B", b_root)):
             arm_spec = _load(path)
             try:
+                held[arm] = cal.usable(arm_spec, gate)
                 scored[arm] = (cal.score(arm_spec, gate, executor, repeats=1, variants=(), write=False),
-                               {u.case.case_id: u.labels for u in cal.usable(arm_spec, gate)[0]})
+                               {u.case.case_id: u.labels for u in held[arm][0]})
             except cal.CalibrationError as exc:
                 raise TrialRefused(str(exc)) from exc
         _load(spec.package_root)
+    out["case_set_digest"] = cal.case_set_digest(held["A"][0])  # PCI-B12: the cases arm A scores before the patch
+    why_lost = {s["case"]: s["why"] for s in held["B"][1] if s.get("why") in ("invalid", "labels_stale")}
+    lost = [{"case": u.case.case_id, "why": why_lost[u.case.case_id]}
+            for u in sorted(held["A"][0], key=lambda u: u.case.case_id) if u.case.case_id in why_lost]
+    if lost:  # PCI-B9: listed, never counted (PCI-B11)
+        out["unscorable"] = {"count": len(lost), "cases": lost}
 
     def agreement(arm: str) -> dict[str, float]:
         res, labels = scored[arm]
