@@ -190,6 +190,25 @@ def python_path_outside(python_path: object, workdir: Path, exists: bool = True)
     return False
 
 
+def environment_reaches(value: str | None, workdir: Path, main: Path | None = None) -> bool:
+    """CRO-B8: True when an entry of a `PYTHONPATH` value names the workspace, the main checkout or a place inside
+    either, links followed. An empty, relative or `~` entry is skipped; a folder that does not exist is resolved as far
+    as it goes. With no main checkout only the workspace is compared."""
+    if not value:
+        return False
+    roots = [workdir.resolve()] + ([main.resolve()] if main is not None else [])
+    for entry in value.split(os.pathsep):
+        if not entry or entry.startswith("~") or not os.path.isabs(entry):
+            continue
+        try:
+            target = Path(entry).resolve(strict=False)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if any(target == r or target.is_relative_to(r) for r in roots):
+            return True
+    return False
+
+
 def python_path_value(python_path: Sequence[str], workdir: Path, existing: str | None) -> str:
     """CRE-B3: the absolute folders in order, then the engine environment's own `PYTHONPATH` entries."""
     parts = [str(workdir.resolve() / p) for p in python_path]

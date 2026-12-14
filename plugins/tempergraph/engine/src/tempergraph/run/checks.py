@@ -27,6 +27,7 @@ from tempergraph.run.commands import (
     CommandRun,
     ResolvedCommand,
     declared_long,
+    environment_reaches,
     long_commands,
     python_path_outside,
     resolve_command,
@@ -38,6 +39,7 @@ ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
 FINDING_TO_RESULT = {"pass": "PASS", "n_a": "PASS", "maybe": "MAYBE", "fail": "FAIL"}
 FACT_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 MAX_FACTS = 20
+ENVIRONMENT_REFUSAL = "not a base run: environment reaches the workspace or main checkout"  # CRO-B8
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -224,6 +226,9 @@ class CheckContext:
             return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
                               prefix=cmd.prefix, cwd=cmd.cwd or None, extra={"refused": "python path outside the workspace"})
         pp = list(python_path)
+        if at_base and self.environment_reaches_here():  # CRO-B8: before any key, stored result, checkout or process
+            return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp, prefix=cmd.prefix,
+                              cwd=cmd.cwd or None, overlay=ov, extra={"refused": ENVIRONMENT_REFUSAL})
         held = self._alone_hit(cmd, at_base, pp, ov)  # KIL-B10: before the key and the store, whatever the exit code
         if held is not None:
             return self._added(held)
@@ -234,6 +239,10 @@ class CheckContext:
         base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
         return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
                                               leave_out), moved)
+
+    def environment_reaches_here(self) -> bool:
+        """CRO-B8: the engine's own `PYTHONPATH` leads into the workspace or the main checkout."""
+        return environment_reaches(os.environ.get("PYTHONPATH"), self.workdir, self.main_checkout)
 
     def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
         """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
@@ -890,6 +899,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     pp = [str(p) for p in killed.get("python_path") or []]
     at_base = bool(killed.get("at_base"))
     if isinstance(cmd, CommandRefusal) or python_path_outside(pp, ctx.workdir, exists=not at_base):
+        return None
+    if at_base and ctx.environment_reaches_here():  # CRO-B8
         return None
     where = ctx.workdir
     base = ""
