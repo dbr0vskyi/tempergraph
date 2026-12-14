@@ -156,6 +156,73 @@ def test_prd_ac12_the_run_ends_with_the_verdict_met_with_open_and_the_criterion_
     assert [e["label"] for e in record["left_out"]] == ["c3"]
 
 
+EARLIER = "H2P"
+OWN = "H2PB"
+MARK = "earlier-thread-marker"
+
+
+def _earlier_documents(work: Path) -> None:
+    """The documents of the earlier thread on the branch: its triage note, hand-off, plan, code report and findings."""
+    tasks = work / "docs" / "tasks"
+    tasks.mkdir(parents=True, exist_ok=True)
+    (work / "docs" / "plans").mkdir(parents=True, exist_ok=True)
+    note = ct.NOTE3.replace("{route}", "discovery").replace("{change}", "")
+    (tasks / f"{EARLIER}.triage.md").write_text(note.replace("First thing", MARK), encoding="utf-8")
+    (tasks / f"{EARLIER}.handoff.md").write_text(HANDOFF.replace("A problem.", MARK), encoding="utf-8")
+    (tasks / f"{EARLIER}.report.md").write_text(f"# Code report\n\n{MARK}\n", encoding="utf-8")
+    (work / "docs" / "plans" / f"{EARLIER}.plan.md").write_text(f"# Plan: {MARK}\n", encoding="utf-8")
+    for task in (EARLIER, OWN):
+        (tasks / f"{task}.review.md").write_text(
+            f"## Findings\n\n1. `src/app.py:2` not blocking: {task}-finding\n", encoding="utf-8")
+
+
+def _own_check(work: Path, unit: str, name: str, preview: bool) -> Any:
+    ctx = checks_context(unit, work, {})
+    ctx.request = {"task_id": OWN}
+    ctx.preview = preview
+    return getattr(checks, name)(ctx)
+
+
+checks_context = importlib.import_module("test_temperspec")._context
+checks = importlib.import_module("tgwf_temperspec.checks")
+
+
+@pytest.mark.parametrize("unit, name, preview", [
+    ("triage", "triage_check", False), ("triage", "triage_check", True),
+    ("discovery", "discovery_check", False), ("discovery", "discovery_check", True),
+    ("discovery_short", "discovery_short_check", False), ("discovery_short", "discovery_short_check", True),
+    ("plan", "plan_check", False), ("code", "code_check", False), ("outcome", "outcome_check", False),
+    ("independent_review", "review_check", False)])
+def test_ctd_ac8_a_check_reports_its_own_missing_document_and_reads_none_of_the_earlier_thread(
+        tmp_path: Path, unit: str, name: str, preview: bool) -> None:  # CTD-AC8, AC 3
+    _earlier_documents(tmp_path)
+    res = _own_check(tmp_path, unit, name, preview)
+    shown = " ".join([str(res.evidence), *(f"{f.place} {f.message}" for f in res.findings)])
+    assert res.result == "FAIL", shown
+    assert MARK not in shown and f"{EARLIER}." not in shown and f"{EARLIER}-finding" not in shown
+
+
+def test_ctd_ac8_the_text_lists_nothing_from_an_earlier_document_and_the_findings_of_its_own_id_only(
+        tmp_path: Path) -> None:  # CTD-AC8, AC 3
+    _earlier_documents(tmp_path)
+    work = tmp_path
+    own_note = work / "docs" / "tasks" / f"{OWN}.triage.md"
+    assert not own_note.exists()
+    body = _text_of(work, OWN, f"docs/tasks/{OWN}.triage.md")
+    assert MARK not in body and f"{EARLIER}-finding" not in body
+    own_note.write_text(ct.NOTE3.replace("{route}", "discovery").replace("{change}", ""), encoding="utf-8")
+    body = _text_of(work, OWN, f"docs/tasks/{OWN}.triage.md")
+    assert f"{OWN}-finding" in body and f"{EARLIER}-finding" not in body and MARK not in body
+
+
+def _text_of(work: Path, task: str, note: str) -> str:
+    ctx = SimpleNamespace(
+        workdir=work, out_dir=work / ".out", task_id=task, base="main", git=GitFacts(branch="tg/x"),
+        artifacts={"triage": {"triage_note": note}}, values={"triage": {"route": "discovery"}}, adjustment=None,
+        run=lambda cmd: CommandRun(argv=tuple(cmd.split()), not_started=True))
+    return str(summary.build(ctx))
+
+
 def test_prd_ac12_a_run_with_no_entry_has_neither_heading_in_the_text(tmp_path: Path) -> None:
     # PRD-AC12, PRD-AC13, CTD-AC7, AC 2
     work, _ = _run(tmp_path, False, None)

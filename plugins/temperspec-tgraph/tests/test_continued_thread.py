@@ -327,3 +327,17 @@ def test_ctd_ac5_the_review_judge_is_told_to_set_aside_a_finding_whose_only_grou
     out = _go(tmp_path / "d", plain, adjustment=None)
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert len(plain.readers) == 2
+
+
+@pytest.mark.parametrize("adjustment", [None, {"thread": "temperspec/BASE", "changed": [
+    {"label": "c1", "reason": CHANGED}], "left_out": []}], ids=["no-adjustment", "changed-only"])
+def test_irv_ac29_a_reader_statement_pauses_the_review_with_the_fact_in_a_thread_with_or_without_an_adjustment(
+        tmp_path: Path, adjustment: dict[str, Any] | None) -> None:  # IRV-AC29, AC 4
+    stand = Stand(reviews=[[ir.ALONE]])
+    out = _go(tmp_path / "repo", stand, adjustment)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "cannot_be_met", json.dumps(out.payload, default=str)[:2000]
+    assert ir.FACT in json.dumps(out.payload)
+    assert len(stand.readers) == 1 and "code" not in stand.units()[stand.units().index("independent_review"):]
+    judged = [s["prompt"] for s in stand.sessions if s["kind"] == "judge" and s["unit"] == "independent_review"]
+    assert judged, "the review check hands the reader's statement to the judge"
