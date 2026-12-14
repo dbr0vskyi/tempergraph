@@ -92,6 +92,86 @@ def test_cro_ac2_a_path_that_cannot_be_laid_refuses_the_run(
     assert _refused(ctx, tmp_path, bases, *overlay) == reason
 
 
+@pytest.mark.parametrize(("overlay", "reason"), [
+    ((".git/config",), "overlay path in the git folder"),
+    ((".git",), "overlay path in the git folder"),
+    (("a.py", ".git/config"), "overlay path in the git folder"),
+    (("a\x00b.py",), "overlay path holds a NUL byte"),
+    (("x" * 256,), "overlay path name too long"),
+    (("sub/" + "y" * 256,), "overlay path name too long"),
+    (("é" * 128,), "overlay path name too long"),  # 256 bytes
+    (("nope.py", "a" * 256), "overlay path name too long"),  # sorted order: the long name comes first
+])
+def test_cro_ac6_a_git_nul_or_long_path_is_a_refusal_not_an_exception(
+        overlay_repo: tuple[Path, str], tmp_path: Path, overlay: tuple[str, ...], reason: str) -> None:
+    # CRO-AC6, AC 3
+    repo, base = overlay_repo
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    r = ctx.run("pwd", at_base=True, overlay=list(overlay))
+    assert r.not_started and r.exit_code is None and r.at_base
+    assert r.extra["refused"] == reason
+    assert not (tmp_path / "out").exists()  # no process was started
+    assert not bases.exists() or not list(bases.iterdir())  # no checkout was made
+
+
+def test_cro_ac6_another_letter_case_and_a_255_byte_name_are_not_refused_by_those_reasons(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC6: only the exact first component `.git` is the git folder
+    repo, base = overlay_repo
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
+    assert ctx.run("pwd", at_base=True, overlay=[".GIT/config"]).extra["refused"] == "overlay path names no file"
+    (repo / ("n" * 255)).write_text("n\n")
+    r = ctx.run("pwd", at_base=True, overlay=["n" * 255])
+    assert not r.extra.get("refused") and r.finished and r.exit_code == 0
+
+
+def test_cro_ac7_more_than_500_distinct_paths_are_refused_before_any_path_is_looked_up(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC7, AC 3
+    repo, base = overlay_repo
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    r = ctx.run("pwd", at_base=True, overlay=[f"missing{i:04d}.py" for i in range(501)])
+    assert r.not_started and r.extra["refused"] == "overlay names too many files"
+    assert not (tmp_path / "out").exists()
+    assert not bases.exists() or not list(bases.iterdir())
+
+
+def test_cro_ac7_500_paths_start_and_a_path_named_twice_counts_once(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC7
+    repo, base = overlay_repo
+    names = [f"f{i:04d}.txt" for i in range(500)]
+    for n in names:
+        (repo / n).write_text("x\n")
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
+    for asked in (names, names + names[:1] * 3):
+        r = ctx.run("pwd", at_base=True, overlay=asked)
+        assert not r.extra.get("refused") and r.finished and r.exit_code == 0
+
+
+def test_cro_ac7_files_over_32_mib_in_all_are_refused_and_exactly_32_mib_start(
+        overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRO-AC7, AC 3
+    repo, base = overlay_repo
+    limit = 33_554_432
+    with open(repo / "big1.bin", "wb") as fh:
+        fh.truncate(limit - 1)
+    (repo / "one.bin").write_bytes(b"x")
+    bases = tmp_path / "bases"
+    ctx = make(repo, tmp_path, base, base_dir=bases)
+    ok = ctx.run("pwd", at_base=True, overlay=["big1.bin", "one.bin"])
+    assert not ok.extra.get("refused") and ok.finished
+    (repo / "two.bin").write_bytes(b"xy")
+    shutil.rmtree(bases, ignore_errors=True)
+    shutil.rmtree(tmp_path / "out", ignore_errors=True)
+    r = ctx.run("pwd", at_base=True, overlay=["big1.bin", "two.bin"])
+    assert r.not_started and r.extra["refused"] == "overlay files too large"
+    assert not (tmp_path / "out").exists()
+    assert not bases.exists() or not list(bases.iterdir())
+
+
 def test_cro_ac2_the_default_output_folder_is_not_the_state_root(
         overlay_repo: tuple[Path, str], tmp_path: Path) -> None:
     # CRO-AC2: `.tempergraph-check` is an ordinary folder name

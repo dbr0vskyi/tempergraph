@@ -1,7 +1,7 @@
 ---
 task: n5b
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/command-run-overlay.spec.md, plugins/tempergraph/docs/specs/command-run-reuse.spec.md]
 ---
 
@@ -54,9 +54,9 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 1.1 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_command_run_overlay.py` | CRO-AC6 | New tests through `CheckContext.run(..., at_base=True, overlay=[...])`: a path whose first component is `.git` (`.git/config`, `.git`), a path with a NUL byte and a path with one component of 256 bytes each return `not_started` with a reason in `extra["refused"]`, raise nothing, make no checkout and start no process; a first component `.GIT` is not refused by the `.git` reason; the existing CRO-B2 reasons and their order are unchanged |
-| 1.2 | test | R8, R9 | `plugins/tempergraph/engine/tests/test_command_run_overlay.py` | CRO-AC7 | New tests: 501 distinct paths, and files whose bytes total 33,554,433, are refused (`not_started`, reason, no checkout); exactly 500 paths and exactly 33,554,432 bytes are not refused for that reason; a path named twice counts once (501 names of 500 distinct paths pass the count); the bound is checked before any path is looked up |
-| 1.3 | code | R7, R8, R9 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | In `CheckContext._overlay_refusal` (called from `run`), check in the order of the plan's hand-off: the count of distinct paths over 500, then each sorted path for a NUL byte, a component over 255 bytes and a first component `.git` before the existing CRO-B2 checks, treating `OSError` or `ValueError` of a lookup as `overlay path names no file`, then the total size of the named files over 33,554,432 bytes; each returns its own reason string and never raises. `run_alone` reaches the same function, so it gets the refusals too. The key, the clean-up and the CRO-B2 and CRO-B3 reasons are unchanged |
+| 1.1 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_command_run_overlay.py` | CRO-AC6 | New tests through `CheckContext.run(..., at_base=True, overlay=[...])`: a path whose first component is `.git` (`.git/config`, `.git`), a path with a NUL byte and a path with one component of 256 bytes each return `not_started` with a reason in `extra["refused"]`, raise nothing, make no checkout and start no process; a first component `.GIT` is not refused by the `.git` reason; the existing CRO-B2 reasons and their order are unchanged | ✓ 2026-12-14 |
+| 1.2 | test | R8, R9 | `plugins/tempergraph/engine/tests/test_command_run_overlay.py` | CRO-AC7 | New tests: 501 distinct paths, and files whose bytes total 33,554,433, are refused (`not_started`, reason, no checkout); exactly 500 paths and exactly 33,554,432 bytes are not refused for that reason; a path named twice counts once (501 names of 500 distinct paths pass the count); the bound is checked before any path is looked up | ✓ 2026-12-14 |
+| 1.3 | code | R7, R8, R9 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | In `CheckContext._overlay_refusal` (called from `run`), check in the order of the plan's hand-off: the count of distinct paths over 500, then each sorted path for a NUL byte, a component over 255 bytes and a first component `.git` before the existing CRO-B2 checks, treating `OSError` or `ValueError` of a lookup as `overlay path names no file`, then the total size of the named files over 33,554,432 bytes; each returns its own reason string and never raises. `run_alone` reaches the same function, so it gets the refusals too. The key, the clean-up and the CRO-B2 and CRO-B3 reasons are unchanged | ✓ 2026-12-14 |
 
 ### Phase 2: A run at the base is refused when its environment reaches the workspace
 

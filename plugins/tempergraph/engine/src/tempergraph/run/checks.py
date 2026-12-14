@@ -238,17 +238,33 @@ class CheckContext:
     def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
         """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
         root = self.workdir.resolve()
+        paths = sorted(set(paths))
+        if len(paths) > 500:  # CRO-B7: before any path is looked up
+            return "overlay names too many files"
+        total = 0
         for p in paths:
+            if "\x00" in p:
+                return "overlay path holds a NUL byte"
             parts = Path(p).parts
+            if any(len(c.encode("utf-8", errors="surrogateescape")) > 255 for c in parts):
+                return "overlay path name too long"
+            if parts and parts[0] == ".git":
+                return "overlay path in the git folder"
             if not p or Path(p).is_absolute() or ".." in parts:
                 return "overlay path outside the workspace"
-            target = (self.workdir / p).resolve()
-            if not target.is_relative_to(root):
-                return "overlay path outside the workspace"
-            if (parts and parts[0] == ".tempergraph") or target.is_relative_to(root / ".tempergraph"):
-                return "overlay path in the state root"
-            if not target.is_file():
+            try:
+                target = (self.workdir / p).resolve()
+                if not target.is_relative_to(root):
+                    return "overlay path outside the workspace"
+                if (parts and parts[0] == ".tempergraph") or target.is_relative_to(root / ".tempergraph"):
+                    return "overlay path in the state root"
+                if not target.is_file():
+                    return "overlay path names no file"
+                total += target.stat().st_size
+            except (OSError, ValueError):
                 return "overlay path names no file"
+        if total > 33_554_432:
+            return "overlay files too large"
         return None
 
     def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
