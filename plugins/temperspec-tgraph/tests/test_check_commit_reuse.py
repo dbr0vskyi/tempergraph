@@ -63,6 +63,22 @@ def test_cmr_ac4_a_retry_that_changed_only_the_plan_reuses_the_reads_of_a_file_a
     assert _states(third).count("reused") == _states(second).count("reused")
 
 
+def test_cmr_ac4_a_read_of_a_commit_is_answered_whatever_else_the_workspace_holds(tmp_path: Path) -> None:
+    # CMR-AC4, AC 2: a file of a commit is the same bytes in every attempt, so the answer does not rest on the files
+    # of the workspace (the engine would read each of them to know otherwise)
+    root = tmp_path / "r"
+    base = reads._plan_repo(root, 1)
+    store = tmp_path / "runs.jsonl"
+    _attempt(root, base, store, "a")
+    _commit_plan(root, reads._plan_text(OWNERS), "docs(temperspec): plan for t")
+    plan_only = _attempt(root, base, store, "b")
+    acc._write(root, "notes/unrelated.md", "A file no read of a commit depends on.\n")
+    acc._write(root, "src/tool/m0.py", "VALUE = 42\n")
+    other_files = _attempt(root, base, store, "c")
+    assert _states(plan_only).count("reused") >= 1
+    assert _states(other_files) == _states(plan_only)
+
+
 def test_cmr_ac4_the_expand_check_reuses_the_read_of_the_plan_at_an_earlier_commit(tmp_path: Path) -> None:
     # CMR-AC4, AC 2
     root = tmp_path / "r"

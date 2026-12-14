@@ -253,3 +253,16 @@ def test_prw_ac9_a_test_row_stand_in_is_no_scope_cut_and_other_kinds_still_are(t
         assert not any("`1.1`" in m for m in found), found
         found = _scope_findings(tmp_path / f"req-{unit}", clean, "Only a stub for now", unit)
         assert any("requirement R1" in m for m in found), found
+
+
+def test_prw_ac9_a_test_row_that_says_the_test_itself_is_cut_is_still_a_lead(tmp_path: Path) -> None:
+    # PRW-AC9, AC 4: only a stand-in used inside the test is let through; a test that is skipped, a placeholder or
+    # left for later is a test that does less than asked
+    cut = [("1.1", "test", "tests/test_a.py", "AC 1", "A placeholder test that asserts nothing yet"),
+           ("1.2", "test", "tests/test_b.py", "AC 1", "The test is skipped for now"),
+           ("1.3", "test", "tests/test_c.py", "AC 1", "Left for later: the model call is replaced by a stub"),
+           ("1.4", "code", "src/a.py", "", "Change a")]
+    for unit in ("plan", "expand"):
+        found = _scope_findings(tmp_path / f"cut-{unit}", cut, "Do it", unit)
+        for row in ("1.1", "1.2", "1.3"):
+            assert any(f"`{row}`" in m for m in found), (row, found)

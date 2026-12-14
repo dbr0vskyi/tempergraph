@@ -1111,7 +1111,12 @@ FIX_BODY = ("restore the base copy of the record, add at most one pointer line d
             "the spec or the record by path, and write a new record that replaces it for a changed decision")
 
 
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+def _empty_tree(commit: str) -> str | None:
+    """The id of the empty tree in the object format of the repository that holds `commit`: git names an object by the
+    digest of its header and body, an empty tree is the header `tree 0` and no body, and a full commit id is 40 hex
+    digits in a SHA-1 repository and 64 in a SHA-256 one. None for an id of another length."""
+    algorithm = {40: "sha1", 64: "sha256"}.get(len(commit))
+    return hashlib.new(algorithm, b"tree 0\x00").hexdigest() if algorithm else None
 
 
 def _split_diff(out: str) -> dict[str, str]:
@@ -1159,12 +1164,12 @@ def _base_documents(ctx: Any, base: str, suffix: str) -> dict[str, str] | None:
         return held[key]  # type: ignore[no-any-return]
     docs: dict[str, str] | None = None
     got = ctx.resolve("git diff HEAD")
-    if hasattr(got, "argv"):
+    empty = _empty_tree(base)
+    if hasattr(got, "argv") and empty:
         cmd = replace(got, argv=(
             "git", "-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-            "--text", "--src-prefix=a/", "--dst-prefix=b/", EMPTY_TREE, base, "--", f"*{suffix}"))
-        left = _reads_fixed(ctx, base)
-        run = ctx.run(cmd, reuse=True, leave_out=left) if left is not None else ctx.run(cmd)
+            "--text", "--src-prefix=a/", "--dst-prefix=b/", empty, base, "--", f"*{suffix}"))
+        run = _run_read(ctx, cmd, base)
         if not run.not_started and run.exit_code == 0:
             try:
                 docs = _split_diff(Path(run.output_path).read_bytes().decode("utf-8", errors="replace"))
@@ -1911,7 +1916,7 @@ def _base_object(ctx: Any, base: str, path: str) -> list[str] | None:
     got = ctx.resolve("git show HEAD")
     if not hasattr(got, "argv"):
         return None
-    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")), leave_out=_reads_fixed(ctx, base))
+    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")), ref=base)
 
 
 def _removed(ctx: Any, row: fmt.Row) -> bool:
@@ -1931,30 +1936,33 @@ def _removed(ctx: Any, row: fmt.Row) -> bool:
 FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
 
 
-def _plan_left_out(ctx: Any) -> list[str]:
-    """The plan's own path, kept on the context by the plan check and the expand check (CMR-B3); empty for every
-    other check, which asks for no reuse of a read of a commit."""
-    held = getattr(ctx, "_ts_plan_path", None)
-    return [held] if isinstance(held, str) and held else []
-
-
 def _keep_plan_path(ctx: Any, path: str) -> None:
+    """The plan check and the expand check mark their context as one that asks for reuse of a read of a commit
+    (CMR-B3); every other check asks for none."""
     with contextlib.suppress(AttributeError):  # a context that takes no attribute asks for no reuse
         ctx._ts_plan_path = path
 
 
-def _reads_fixed(ctx: Any, ref: str) -> list[str] | None:
-    """The `leave_out` list of a read at `ref` when it may be asked with reuse: a full commit hash, which no retry can
-    move, in a check that told the readers the plan's path. None otherwise."""
-    left = _plan_left_out(ctx)
-    return left if left and FULL_COMMIT.match(ref or "") else None
+def _reads_fixed(ctx: Any, ref: str) -> bool:
+    """Whether a read at `ref` is asked with reuse: `ref` is a full commit hash, which no retry can move, the check
+    marked its context (`_keep_plan_path`) and the run has a base commit to read at. Such a read is asked as a run at
+    the base: the engine keys it on the command and the base commit and never reads the workspace's files, so what it
+    costs does not follow the size of the repository."""
+    held = getattr(ctx, "_ts_plan_path", None)
+    base = ctx.git.base if getattr(ctx, "git", None) is not None else ""
+    return bool(isinstance(held, str) and held and FULL_COMMIT.match(ref or "") and FULL_COMMIT.match(base or ""))
 
 
-def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False, leave_out: list[str] | None = None) -> list[str] | None:
-    """The lines a read-only git command printed; None when it did not start or did not exit 0. `leave_out` names the
-    workspace paths left out of the reuse key; it asks for reuse as well."""
-    if leave_out is not None:
-        run = ctx.run(cmd, reuse=True, leave_out=leave_out)
+def _run_read(ctx: Any, cmd: Any, ref: str) -> Any:
+    """The run of a read of a file at `ref`: with reuse, at the base, when `_reads_fixed` says so."""
+    return ctx.run(cmd, reuse=True, at_base=True) if _reads_fixed(ctx, ref) else ctx.run(cmd)
+
+
+def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False, ref: str = "") -> list[str] | None:
+    """The lines a read-only git command printed; None when it did not start or did not exit 0. A read at `ref` is
+    asked as `_run_read` says."""
+    if ref:
+        run = _run_read(ctx, cmd, ref)
     else:
         run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
     if run.not_started or run.exit_code != 0:
@@ -1988,7 +1996,7 @@ def _kept_marks(ctx: Any, plan: fmt.Plan, path: str) -> dict[str, str]:
     for commit in commits:
         if not pending:
             break
-        lines = _git_lines(ctx, f"git show {commit}:{path}", leave_out=_reads_fixed(ctx, commit))
+        lines = _git_lines(ctx, f"git show {commit}:{path}", ref=commit)
         if lines is None:
             continue
         then = {r.id: r for r in fmt.parse_plan("\n".join(lines)).rows}
@@ -3356,9 +3364,7 @@ def _at_ref(ctx: Any, ref: str, path: str) -> str | None:
     """The file as it is at a commit; None when the commit has no such file or it cannot be read."""
     if not ref:
         return None
-    left = _reads_fixed(ctx, ref)
-    run = ctx.run(f"git show {ref}:{path}", reuse=True, leave_out=left) if left is not None else ctx.run(
-        f"git show {ref}:{path}")
+    run = _run_read(ctx, f"git show {ref}:{path}", ref)
     if run.not_started or run.exit_code != 0:
         return None
     try:

@@ -219,6 +219,42 @@ def test_cmr_ac1_a_record_whose_path_git_quotes_does_not_change_the_text_of_the_
     assert _found(res) == POINTER_SEEN
 
 
+def _empty_tree_asked(res: Any) -> list[str]:
+    """The tree each command that printed the base's documents named as the empty side of its diff: the id before the
+    base commit, which is the last one before the pathspec."""
+    out = []
+    for r in res.runs:
+        argv = list(r["argv"])
+        if "diff" in argv and "--" in argv and argv[argv.index("--") + 1].startswith("*"):
+            out.append(argv[argv.index("--") - 2])
+    return out
+
+
+def test_cmr_ac2_the_empty_tree_the_check_diffs_from_is_the_one_git_gives_the_repository(tmp_path: Path) -> None:
+    # CMR-AC2, AC 5: no object id is written into the check; the id it names is the one git hashes an empty tree to
+    work = tmp_path / "w"
+    base = _discovery_repo(work, 5)
+    acc._write(work, OLD, acc._under_title(_record("Record 3"), acc.POINTER))
+    res = _discovery(work, base, OLD)
+    assert _found(res) == POINTER_SEEN
+    assert set(_empty_tree_asked(res)) == {acc._git(work, "hash-object", "-t", "tree", "/dev/null")}
+
+
+def test_the_check_reads_the_base_of_a_repository_with_the_other_object_format(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # the same run on a repository of 64-hex ids: the base's records are listed and read as on a 40-hex one
+    monkeypatch.setenv("GIT_DEFAULT_HASH", "sha256")
+    work = tmp_path / "w"
+    base = _discovery_repo(work, 5)
+    if len(base) != 64:
+        pytest.skip("this git cannot make a repository with 64-hex object ids")
+    acc._write(work, OLD, acc._under_title(_record("Record 3"), acc.POINTER))
+    res = _discovery(work, base, OLD)
+    assert _found(res) == POINTER_SEEN
+    assert set(_empty_tree_asked(res)) == {acc._git(work, "hash-object", "-t", "tree", "/dev/null")}
+    assert _empty_tree_asked(res) and len(_empty_tree_asked(res)[0]) == 64
+
+
 @pytest.mark.parametrize("others", [50, 100, 150])
 def test_cmr_ac2_a_run_that_writes_a_replacing_record_reads_the_base_documents_once(tmp_path: Path, others: int) -> None:
     # CMR-AC2, AC 3: also with a replacing record the run wrote, the count does not follow the repository

@@ -79,13 +79,13 @@ WHEN the plan step and the expand step are briefed THE workflow SHALL tell each 
 - GIVEN the same three texts WHEN each is read THEN each says that a test row with no `Guard` text is asked to fail at the run's base commit
 - GIVEN a plan whose task table has a `Guard` column and a plan whose task table has none WHEN the plan check runs on each THEN it makes no finding about the column for either
 
-### PRW-B9 Words that say the work is cut down are a lead, except in a test row
+### PRW-B9 Words that say the work is cut down are a lead, except a stand-in inside a test row
 
-WHEN the plan check or the expand check reads a requirement of the plan, or a task row whose kind is not `test`, that holds words saying it does less than asked (a stub, a placeholder, `for now`, a later task) THE check SHALL report a `maybe` finding that names the requirement or the row.
+WHEN the plan check or the expand check reads a requirement of the plan or a task row that holds words saying it does less than asked (a stub, a placeholder, `for now`, a later task, a skip) THE check SHALL report a `maybe` finding that names the requirement or the row, except that it reads no word of a `test` row that names a stand-in used inside the test (a stub, a mock, a hard-coded result).
 
-- GIVEN a `code` row whose Change cell says a handler is a placeholder for now WHEN the plan check runs THEN it reports a `maybe` finding that names the row
-- GIVEN a requirement whose statement says a part is left to a later task WHEN the expand check runs THEN it reports a `maybe` finding that names the requirement
+- GIVEN a `code` row whose Change cell says a handler is a placeholder for now, or a requirement whose statement says a part is left to a later task WHEN the plan check or the expand check runs THEN it reports a `maybe` finding that names the row or the requirement
 - GIVEN a `test` row whose Change cell says a model call is replaced by a stub that returns a fixed result WHEN the plan check runs THEN it reports no finding for the row's words
+- GIVEN a `test` row whose Change cell says the test is skipped for now, is a placeholder or is left for later WHEN the expand check runs THEN it reports a `maybe` finding that names the row
 
 ## Acceptance criteria
 
@@ -97,4 +97,4 @@ WHEN the plan check or the expand check reads a requirement of the plan, or a ta
 - PRW-AC6 (PRW-B6): The prompt of the plan step, the prompt of the expand step and the plan rule each list the kind `remove` for a file that goes away and say that a moved file has a `remove` row for its old path and a row of another kind for its new path
 - PRW-AC7 (PRW-B7): The prompt of the plan step and the prompt of the expand step each say that a file whose path starts with `.claude/` gets no task row and that the plan's hand-off section names the change a person makes there
 - PRW-AC8 (PRW-B8): The prompt of the plan step, the prompt of the expand step and the plan rule each name the `Guard` column, say that its text names the behaviour a test row guards and say that a test row with no such text is asked to fail at the run's base commit, and the plan check makes no finding about the column for a fixture plan that has it and for one that lacks it
-- PRW-AC9 (PRW-B9): The plan check and the expand check each report a `maybe` finding that names a fixture `code` row, a fixture `docs` row and a fixture requirement whose words say the work is a stub or is left to a later task, and report none for a fixture `test` row whose Change cell says a model call is replaced by a stub that returns a fixed result
+- PRW-AC9 (PRW-B9): The plan check and the expand check each report a `maybe` finding that names a fixture `code` row, a fixture `docs` row and a fixture requirement whose words say the work is a stub or is left to a later task, and report none for a fixture `test` row whose Change cell says a model call is replaced by a stub that returns a fixed result, but each report a `maybe` finding that names a fixture `test` row whose Change cell says the test is skipped for now, is a placeholder or is left for later
