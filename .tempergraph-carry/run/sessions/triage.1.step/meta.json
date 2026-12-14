@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.step",
+  "kind": "step",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/h2p/sessions/triage.1.step/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-14T21:00:45.071Z",
+  "ended_at": "2026-12-14T21:01:39.260Z",
+  "session_id": "147a082a-c95a-407e-8f5a-58846006a883",
+  "model": "claude-sonnet-5-5",
+  "pgid": 2214302,
+  "cli_version": "2.1.332"
+}
