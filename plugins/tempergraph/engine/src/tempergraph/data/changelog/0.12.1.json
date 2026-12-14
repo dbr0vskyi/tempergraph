@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.1",
+  "entries": [
+    {
+      "id": "E0.12.1-1",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the wording of the notes of 0.12.0 changes; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
+      "group": "Release notes",
+      "note": "The wording of the change notes of 0.12.0 is rewritten for readers: each entry's group names its topic, and the release of 0.12.0 carries a title, an intro, a summary, highlights and the step to take for the changed exit code of a wait. No entry of 0.12.0 changes in what it records."
+    }
+  ],
+  "release": {
+    "title": "Readable release notes for 0.12.0",
+    "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour.",
+    "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. No behaviour of the engine changes.",
+    "highlights": [
+      "The notes of 0.12.0 carry a summary, highlights and an upgrade step."
+    ]
+  }
+}
