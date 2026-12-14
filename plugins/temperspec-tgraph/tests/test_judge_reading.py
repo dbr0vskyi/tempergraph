@@ -275,6 +275,14 @@ def test_the_review_brief_states_what_the_reader_marked_and_lists_each_blocking_
             "whenever the reader marked one blocking, whether or not a finding is marked `cannot be met`") in text
 
 
+@pytest.mark.parametrize("name", ["code", "independent_review"])
+def test_the_two_briefs_say_what_a_base_proof_line_states(name: str) -> None:  # JRD-AC19, AC 2
+    text = _texts()[name]
+    assert "`base proof:` line" in text and "a fact of the check and not a `maybe` finding" in text
+    assert "counts `not verified` has no base run showing that it fails without the change" in text
+    assert "a pass of `ts-code-without` does not show it" in text
+
+
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
     # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases

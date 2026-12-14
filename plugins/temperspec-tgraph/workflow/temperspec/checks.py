@@ -3831,6 +3831,9 @@ def review_check(ctx: Any) -> Any:
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
+    proof_line = verification.read_base_proof(Path(ctx.workdir))  # JRD-B16: the line the code check made
+    if proof_line:
+        evidence.insert(0, proof_line)
     return checks.result(found, evidence="\n".join(evidence))
 
 
