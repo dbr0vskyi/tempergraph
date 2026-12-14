@@ -39,6 +39,7 @@ def _states(entries: list[dict[str, Any]]) -> list[str]:
 
 
 def test_cmr_ac4_a_retry_that_changed_only_the_plan_reuses_the_reads_of_a_file_at_the_base(tmp_path: Path) -> None:
+    # CMR-AC4, AC 2
     root = tmp_path / "r"
     base = reads._plan_repo(root, 1)
     store = tmp_path / "runs.jsonl"
@@ -63,6 +64,7 @@ def test_cmr_ac4_a_retry_that_changed_only_the_plan_reuses_the_reads_of_a_file_a
 
 
 def test_cmr_ac4_the_expand_check_reuses_the_read_of_the_plan_at_an_earlier_commit(tmp_path: Path) -> None:
+    # CMR-AC4, AC 2
     root = tmp_path / "r"
     base = reads._plan_repo(root, 1)
     marked = reads._plan_text(OWNERS).replace("| Change it | |", "| Change it | ✓ 2026-12-14 |", 1)
