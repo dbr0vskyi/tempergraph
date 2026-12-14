@@ -3138,16 +3138,16 @@ def _plan_command(work: Path, cmd: str, file: str) -> str | _Refusal | None:
         return None
     folder = IN_FOLDER_PATH.match(cmd)
     rest = cmd[folder.end():] if folder else cmd
-    prefix = folder.group(1).strip("/") + "/" if folder else ""
+    where = posixpath.normpath(folder.group(1)) if folder else "."
+    prefix = "" if where == "." else where + "/"
     runners = traceability._texts(traceability._commands_doc(work), "commands")
     fits = [c for c in runners if rest == c or rest.startswith(c + " ")]
-    if not fits:
+    if not fits or (prefix and not file.startswith(prefix)):  # a folder that does not hold the file runs another file
         return _Refusal(ARGUMENT_REFUSAL)
     after = rest[len(max(fits, key=len)):].split()
     if after[:1] == ["--"]:
         after = after[1:]
-    own = {file} | ({file[len(prefix):]} if prefix and file.startswith(prefix) else set())
-    return cmd if len(after) == 1 and after[0] in own else _Refusal(ARGUMENT_REFUSAL)
+    return cmd if len(after) == 1 and after[0] == file[len(prefix):] else _Refusal(ARGUMENT_REFUSAL)
 
 
 def _file_command(ctx: Any, plan: fmt.Plan, file: str) -> str | _Refusal | None:

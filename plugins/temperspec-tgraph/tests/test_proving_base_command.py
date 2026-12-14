@@ -56,3 +56,20 @@ def test_ptb_ac12_a_declared_command_runs_whatever_the_proof_table_holds(tmp_pat
     res, calls = _run(tmp_path, TEST_A, f"pytest -k session {TEST_A}", {"test_file_commands": ["pytest -q"]})
     assert calls == [f"pytest -q {TEST_A}"], res.evidence
     assert "not verified" not in _line(res, TEST_A)
+
+
+def test_ptb_ac12_a_command_that_runs_in_a_folder_that_does_not_hold_the_file_starts_no_base_run(tmp_path: Path) -> None:
+    # PTB-AC12, AC 2: `other/tests/test_a.py` fails at the base, so a run there would pass for the file's own proof
+    failing, vacuous = "def test_it():\n    assert False\n", "def test_it():  # AC 1\n    assert True\n"
+    for n, (command, started) in enumerate(((f"cd other && pytest {TEST_A}", False), (f"cd . && pytest {TEST_A}", True))):
+        root, base = build(tmp_path / str(n), base={"src/util.py": "U = 0\n", f"other/{TEST_A}": failing},
+                           head={TEST_A: vacuous, "src/util.py": "U = 1\n"},
+                           rows=[("1.1", "test", TEST_A, "AC 1", ""), ("1.2", "code", "src/util.py", "", "")],
+                           proof=[("AC 1", TEST_A, command)], declared={"python_path": ["src"]})
+        res, ctx = gate(root, base)
+        assert bool([c for c, _ in ctx.base_calls if c != VERIFY]) is started, res.evidence
+        line = _line(res, TEST_A)
+        if started:
+            assert "passes without the change" in line, line
+        else:
+            assert "not verified" in line and REASON in line and "fails without the change" not in line, line
