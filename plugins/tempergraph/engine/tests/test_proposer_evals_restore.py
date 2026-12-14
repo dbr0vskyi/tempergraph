@@ -202,6 +202,32 @@ def test_pci_ac15_a_failed_session_leaves_the_link_and_an_absent_evals_stays_abs
     assert not list(seen["work"].parents[len(pkg.relative_to(pkg.parent.parent).parts)].glob("*.evals"))
 
 
+def test_pci_ac21_the_folder_a_link_evals_names_inside_the_package_is_withheld_and_protected_too(
+        repo: Path, pkg: Path, linked: Path) -> None:
+    # PCI-AC21 (PCI-B19): a session sees no case under the name the link points to, and a path it writes there is `evals_touched`
+    root, spec = state_root_path(repo), load(pkg)
+    before = snapshot(pkg / "evals-real")
+    seen: dict[str, Any] = {}
+
+    def look(req: Any) -> Any:
+        seen["names"] = sorted(os.listdir(req.workdir))
+        (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+        return answer(f"Changed it.\nRULE: {RULE}")
+
+    rec = prp.propose(root, spec, CLUSTER, standin("claude", steps=[look], judges=[
+        lambda req: answer(judge_block(), tools=("Read",))]))
+    assert "evals-real" not in seen["names"] and "evals" not in seen["names"], seen
+    assert rec["state"] == "drafted", rec
+    work = Path(rec["worktree"]) / pkg.relative_to(pkg.parent.parent)
+    assert os.readlink(work / "evals") == "evals-real" and snapshot(work / "evals-real") == before
+    assert not list(Path(rec["worktree"]).parent.glob("*.evals*"))
+
+    rec = prp.propose(root, spec, CLUSTER, standin("claude", steps=[step_writing({"evals-real/new.json": "{}\n"})]))
+    assert rec["state"] == "refused" and rec["refusal"] == "evals_touched", rec
+    assert (Path(rec["worktree"]) / pkg.relative_to(pkg.parent.parent) / "evals-real" / "new.json").is_file()
+    assert not list(Path(rec["worktree"]).parent.glob("*.evals*"))
+
+
 def drafting() -> Any:
     """A stand-in that edits only the brief and whose judge is met."""
     return standin("claude", steps=[step_writing({"prompts/draft.md": PROMPT})],

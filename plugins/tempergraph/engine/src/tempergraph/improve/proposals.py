@@ -597,7 +597,10 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("empty_patch")
     if not _inside(patch_paths(patch)):
         return refuse("outside_package")
-    if author in ("proposer", "loop") and any(Path(p).parts[:1] and Path(p).parts[0].lower() == "evals"
+    linked = _evals_link_target(pkg)  # PCI-B19: the folder a link `evals` names counts as `evals`
+    held_parts = linked.relative_to(Path(os.path.realpath(pkg))).parts if linked is not None else ()
+    if author in ("proposer", "loop") and any((Path(p).parts[:1] and Path(p).parts[0].lower() == "evals")
+                                             or (held_parts and Path(p).parts[:len(held_parts)] == held_parts)
                                              for p in patch_paths(patch)):  # any letter case: a folder may be case-folded
         return refuse("evals_touched")  # PCI-B1: the cases a proposal is graded on are no part of what it changes
     if lessonsmod.literals(rec["rule"]) or re.search(r"\b\w+-\d+\b|#\d+", rec["rule"]):
@@ -778,6 +781,16 @@ def _put_back(held: Path, dest: Path) -> None:
             _put_back(src, dst)
 
 
+def _evals_link_target(pkg: Path) -> Path | None:
+    """The folder a package's `evals` link names when it lies inside the package under another name: its cases
+    are as much `evals` as the link (PCI-B19)."""
+    link = pkg / "evals"
+    if not link.is_symlink():
+        return None
+    base, target = Path(os.path.realpath(pkg)), Path(os.path.realpath(link))
+    return target if base in target.parents and target.is_dir() else None
+
+
 def _leftover_evals(folder: Path) -> list[dict[str, str]]:
     """Each withheld `evals` copy an earlier session left beside the worktrees: its path and its worktree (the
     marker's, else the sibling `improve--<id>`)."""
@@ -843,21 +856,27 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
                          timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
-    held_evals = wt.parent / f"improve--{pid}.evals"  # PCI-B2: the cases are withheld, beside the worktree
-    marker = wt.parent / f"improve--{pid}.evals.from"
-    withheld = (work_pkg / "evals").is_dir()  # a folder or a link to a folder; an absent `evals` stays absent
+    # PCI-B2: the cases are withheld, beside the worktree; with `evals` a link, so is the folder inside the
+    # package that it names (PCI-B19)
+    held: list[tuple[Path, Path, Path]] = []
+    if (work_pkg / "evals").is_dir():  # a folder or a link to a folder; an absent `evals` stays absent
+        held.append((wt.parent / f"improve--{pid}.evals", work_pkg / "evals", wt.parent / f"improve--{pid}.evals.from"))
+        target = _evals_link_target(work_pkg)
+        if target is not None:
+            held.append((wt.parent / f"improve--{pid}-target.evals", target,
+                         wt.parent / f"improve--{pid}-target.evals.from"))
     try:
-        if withheld:
+        for held_evals, source, marker in held:
             marker.write_text(json.dumps({"worktree": str(wt), "package": str(work_pkg)}), encoding="utf-8")
-            shutil.move(str(work_pkg / "evals"), str(held_evals))
+            shutil.move(str(source), str(held_evals))
         res = executor.run_step(req, EventSink())
     finally:
-        if withheld:  # PCI-B3: back before the diff, the judge and the commit, in failure too (a failed move too)
-            _put_back(held_evals, work_pkg / "evals")  # PCI-B13
+        for held_evals, source, marker in held:  # PCI-B3: back before the diff, the judge and the commit, in failure too
+            _put_back(held_evals, source)  # PCI-B13
             if held_evals.is_symlink():
-                if os.path.lexists(work_pkg / "evals"):  # the session wrote the path: the held link goes
+                if os.path.lexists(source):  # the session wrote the path: the held link goes
                     held_evals.unlink()
-            elif held_evals.exists() and os.path.lexists(work_pkg / "evals"):
+            elif held_evals.exists() and os.path.lexists(source):
                 shutil.rmtree(held_evals, ignore_errors=True)
             if not os.path.lexists(held_evals):
                 marker.unlink(missing_ok=True)

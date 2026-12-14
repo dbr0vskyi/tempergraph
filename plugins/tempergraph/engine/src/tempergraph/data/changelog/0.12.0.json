@@ -1176,11 +1176,12 @@
         "PCI-AC17",
         "PCI-AC18",
         "PCI-AC19",
-        "PCI-AC20"
+        "PCI-AC20",
+        "PCI-AC21"
       ],
       "line": "Trial pairs share arm A's labels, listed cases carry five reasons with counts in the texts, and a leftover `evals` copy is named.",
       "group": "Improvement loop",
-      "note": "A grader trial pairs a case only when arm B scores every label arm A scored, with both figures over those labels; every other case is listed whole with `invalid`, `candidate`, `fixture_changed`, `labels_stale` or `other`. The result comment, the draft pull request body and `report --loop` (`shown_better_unscorable`) hold counts and reason words, no case id. The proposer's `evals` as a link comes back as that link and an absent one stays absent, and `improve propose` names each withheld copy a killed session left, with its worktree, in its output and `leftover_evals` (PCI-B14 to PCI-B18)."
+      "note": "A grader trial pairs a case only when arm B scores every label arm A scored, with both figures over those labels; every other case is listed whole with `invalid`, `candidate`, `fixture_changed`, `labels_stale` or `other`. The result comment, the draft pull request body and `report --loop` (`shown_better_unscorable`) hold counts and reason words, no case id. The proposer's `evals` as a link comes back as that link and an absent one stays absent, and `improve propose` names each withheld copy a killed session left, with its worktree, in its output and `leftover_evals` A folder inside the package that a link `evals` names is withheld and protected as `evals` is (PCI-B14 to PCI-B19)."
     }
   ],
   "release": {
