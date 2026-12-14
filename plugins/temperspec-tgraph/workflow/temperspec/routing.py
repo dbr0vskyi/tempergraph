@@ -15,7 +15,7 @@ from typing import Any
 
 from tempergraph.api import FinalizerResult
 
-from . import review, specfmt, summary
+from . import continued, review, specfmt, summary
 
 PACKAGE = Path(__file__).resolve().parents[2]
 RULES = "rules"
@@ -628,7 +628,7 @@ def prepare(ctx: Any) -> dict[str, str]:
     write_commands(workdir)
     write_inventory(workdir)
     commit_step(ctx)
-    return setup_due(workdir, request_text(ctx))
+    return {**setup_due(workdir, request_text(ctx)), "adjustment_note": continued.adjustment_note(ctx)}
 
 
 def setup_due(workdir: Path, request: str) -> dict[str, str]:

@@ -208,7 +208,8 @@ def workflow() -> Any:
                 call=prepare, summary="Install rules and the project note; see if setup is due",
                 side_effects="workspace", gate=Gate(),
                 produces={"setup_needed": Value(choices=["yes"], optional=True),
-                          "setup_ready": Value(choices=["yes"], optional=True)}),
+                          "setup_ready": Value(choices=["yes"], optional=True),
+                          "adjustment_note": Value(max_chars=4000, overflow="keep", optional=True)}),
             "setup_route": Route(select=route_setup, targets=["list_components", "triage"]),
             "list_components": Script(
                 call=list_components, summary="List the component folders to read", side_effects="workspace",
@@ -322,7 +323,7 @@ def workflow() -> Any:
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
-                                                "plan": "optional"}, timeout_s=1800),
+                                                "plan": "optional", "adjustment": "optional"}, timeout_s=1800),
                           back_targets=["plan", "discovery", "triage"])),
             # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session judges
             # the pass of the regenerations the repository declares in `tempergraph.regenerations.json` for the files
@@ -353,7 +354,7 @@ def workflow() -> Any:
                 after=[Script(call=review_after, name="review_after", side_effects="workspace",
                               summary="Build the committed findings document", produces={"findings": "file"}),
                        _commit()],
-                gate=Gate(check=review_check, judge=_judge("independent_review", ["findings"]),
+                gate=Gate(check=review_check, judge=_judge("independent_review", ["findings", "adjustment"]),
                           back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,

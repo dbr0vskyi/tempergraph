@@ -7,7 +7,7 @@ Triage note: `{triage_note}`
 
 The task:
 
-{request}
+{request}{adjustment_note}
 
 ## Rules to follow
 

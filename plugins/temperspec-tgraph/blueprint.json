@@ -8,7 +8,8 @@
       "summary": "Install rules and the project note; see if setup is due",
       "produces": [
         "setup_needed",
-        "setup_ready"
+        "setup_ready",
+        "adjustment_note"
       ]
     },
     {

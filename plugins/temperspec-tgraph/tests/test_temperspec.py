@@ -622,7 +622,7 @@ def test_prepare_installs_rules_and_the_project_note_once_and_reports_setup(
     monkeypatch.setattr(Path, "home", lambda: repo / "no-home")
     (repo / "CLAUDE.md").write_text("# Project\n\nRun the tests with `pytest`.\n")
     ctx = SimpleNamespace(workdir=repo, unit="prepare", request={"task_id": "TASK-7"})
-    assert routing.prepare(ctx) == {"setup_needed": "yes"}
+    assert routing.prepare(ctx) == {"setup_needed": "yes", "adjustment_note": ""}  # CTD-AC3, AC 1
     text = (repo / "CLAUDE.md").read_text()
     assert text.startswith("# Project\n\nRun the tests with `pytest`.\n")  # the repository's own text is kept
     assert text.count(fmt.CONTEXT_START) == 1 and "temperspec" in text
@@ -634,7 +634,7 @@ def test_prepare_installs_rules_and_the_project_note_once_and_reports_setup(
     _git(repo, "add", "-A")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "overview")
     after = _git(repo, "rev-parse", "HEAD")
-    assert routing.prepare(ctx) == {"setup_ready": "yes"}
+    assert routing.prepare(ctx) == {"setup_ready": "yes", "adjustment_note": ""}  # CTD-AC3, AC 1
     assert (repo / "CLAUDE.md").read_text() == text and _git(repo, "rev-parse", "HEAD") == after != head
 
 
