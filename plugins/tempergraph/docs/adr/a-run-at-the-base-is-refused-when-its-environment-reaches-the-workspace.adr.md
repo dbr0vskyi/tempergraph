@@ -8,12 +8,12 @@ A check runs a command at the base commit to learn what the base does, not what 
 
 ## Current state
 
-- A command starts with the engine's own environment less credential names, `PYTHONPATH` included (`plugins/tempergraph/engine/src/tempergraph/run/commands.py`, lines 230-234; CRE-B1 in `plugins/tempergraph/docs/specs/command-run-environment.spec.md`).
-- A run at the base puts the base checkout's `python_path` folders first and keeps the inherited entries after them (`plugins/tempergraph/engine/src/tempergraph/run/commands.py`, lines 254-255; CRE-B3 and CRE-B7 in the same spec).
-- Nothing compares an inherited entry with the workspace or the main checkout before a run at the base starts (`plugins/tempergraph/engine/src/tempergraph/run/checks.py`, lines 334-398).
+- A command starts with the engine's own environment less credential names, `PYTHONPATH` included (`command_env` in `plugins/tempergraph/engine/src/tempergraph/run/commands.py`; CRE-B1 in `plugins/tempergraph/docs/specs/command-run-environment.spec.md`).
+- A run at the base puts the base checkout's `python_path` folders first and keeps the inherited entries after them (`python_path_value` in `plugins/tempergraph/engine/src/tempergraph/run/commands.py`; CRE-B3 and CRE-B7 in the same spec).
+- On the base commit nothing compared an inherited entry with the workspace or the main checkout before a run at the base started (`CheckContext.run` and `_run_at_base_here` in `plugins/tempergraph/engine/src/tempergraph/run/checks.py`).
 - The open question of CHK-B18 asks whether a run at the base should put the checkout ahead of an installed copy, and ends `Until answered: no` (`plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md`, line 236).
-- A refused call returns `not_started` with `refused` in `extra`, makes no checkout and is not added to the check's runs, so the check record lists no entry for it (`plugins/tempergraph/engine/src/tempergraph/run/checks.py`, lines 210-225 and 1009-1030; CRO-B2 in `plugins/tempergraph/docs/specs/command-run-overlay.spec.md`).
-- The overlay spec states no limit of isolation of a run at the base (`plugins/tempergraph/docs/specs/command-run-overlay.spec.md`, CRO-B1 to CRO-B5).
+- On the base commit a refused call returned `not_started` with `refused` in `extra`, made no checkout and was not added to the check's runs, so the check record listed no entry for it (`CheckContext.run` and `command_entries` in `plugins/tempergraph/engine/src/tempergraph/run/checks.py`; CRO-B2 in `plugins/tempergraph/docs/specs/command-run-overlay.spec.md`).
+- On the base commit the overlay spec stated no limit of isolation of a run at the base (`plugins/tempergraph/docs/specs/command-run-overlay.spec.md`, CRO-B1 to CRO-B5).
 
 ## Forces
 
@@ -61,6 +61,7 @@ We will refuse a run at the base when an entry of the engine's `PYTHONPATH` name
 
 - A run at the base started where `PYTHONPATH` names the workspace is refused each time, so the reason is in the record until the environment is repaired.
 - A workflow that compares a base run with its own run reads `not_started` and a reason for that environment, never a result.
+- A result stored for a call in a clean environment does not answer the same call in an exposed one, since the refusal comes before any key is looked up (CHK-B20 and CRO-B5 name the order).
 - An installed copy that leads to the workspace, another variable and a path in a file the command reads stay open, and the spec says so.
 
 ## Risks

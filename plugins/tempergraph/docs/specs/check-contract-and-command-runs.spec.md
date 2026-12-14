@@ -8,7 +8,7 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 
 - `budgets-and-failures.spec.md`: cause picks the counter (BUD-B1); trip back clears (BUD-B4)
 - `command-run-reuse.spec.md`: the key of a stored run (CRR-B1)
-- `command-run-overlay.spec.md`: files laid over the base checkout (CRO-B1)
+- `command-run-overlay.spec.md`: files laid over the base checkout (CRO-B1), the refusal of a call (CRO-B8)
 - `contracts.spec.md`: unit fields (CON-B5); input and routing declarations (CON-B9)
 - `finalizer-contract.spec.md`: finalizer contract
 - `judge-and-verdict.spec.md`: judge and verdict
@@ -86,14 +86,14 @@ WHEN `run` is called with `at_base=True` and the run has a base commit (`git.bas
 
 ### CHK-B19 A run at the base that cannot start
 
-WHEN `run` is called with `at_base=True` and the run has no base commit, or the base commit cannot be checked out, or the command's folder is not in the base commit THE engine SHALL not start the command, return `not_started: true` with `at_base: true` and change nothing in the repository.
+WHEN `run` is called with `at_base=True` and the run has no base commit, or the base commit cannot be checked out, or the command's folder is not in the base commit, or CRO-B8 refuses the call THE engine SHALL not start the command, return `not_started: true` with `at_base: true` and change nothing in the repository.
 
 - GIVEN a run with no base commit (outside git, or in place) WHEN `run` is called with `at_base=True` THEN the run is `not_started` and nothing is checked out
 - GIVEN `cd newpkg && pytest` and a base commit that holds no `newpkg` folder WHEN run at the base THEN the run is `not_started`
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True`, `reuse=True` and no `overlay` THE engine SHALL return an earlier run at the base in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path` and the base commit and never of the workspace's head, status or files, the unit or the visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
+WHEN `run` is called with `at_base=True`, `reuse=True`, no `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path` and the base commit and never of the workspace's head, status or files, the unit or the visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
 
 - GIVEN a run at the base by one unit WHEN another unit of the thread asks for the same command at the same base commit after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN a run at the base WHEN the same command is asked for at another base commit THEN it starts
