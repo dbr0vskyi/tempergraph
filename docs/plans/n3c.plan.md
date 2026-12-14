@@ -1,6 +1,6 @@
 ---
 task: n3c
-complexity: simple
+complexity: complex
 status: planned
 specs: [plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md, plugins/tempergraph/docs/specs/improvement-proposals.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md]
 ---
@@ -42,7 +42,7 @@ specs: [plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md, plugins/
 ### Phase 1: A grader trial lists what it lost and records its case set
 
 Goal: `trial_grader` writes `unscorable` and `case_set_digest`, and `improve trial` shows the listing.
-Weight: medium
+Weight: heavy (large-context)
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
