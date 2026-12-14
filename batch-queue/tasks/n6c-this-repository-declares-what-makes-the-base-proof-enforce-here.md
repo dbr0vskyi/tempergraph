@@ -4,7 +4,7 @@ Ready (2026-12-14), standard, after `n6b` has landed (if the package does not ye
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint, and say whether its stated reason applies.
 
-Start note (2026-12-14, operator): where this request says a new test must be shown to fail on the base commit, that proof is made at the landing review, outside the run. Inside the run it is enough that the report says, by reading the base code, why each new test would fail there. The missing base run is not a blocker for any gate. The plan gate's check of this package can take 15 to 30 minutes on this repository until request `n7` lands; that is known and is not a fault of this run.
+Start note (2026-12-14, operator): where this request says a new test must be shown to fail on the base commit, that proof is made at the landing review, outside the run. Inside the run it is enough that the report says, by reading the base code, why each new test would fail there. The missing base run is not a blocker for any gate. Version note (2026-12-14, operator): engine 0.12.0 and temperspec 0.9.0 were released on 2026-12-14; their change-note files are released and are not edited. Trunk is at engine 0.12.1 and temperspec 0.9.1, both unreleased: where this request names `0.12.0.json` or `changes/0.9.0.json` for the change note, read `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` and `plugins/temperspec-tgraph/changes/0.9.1.json`. The plan gate's check of this package can take 15 to 30 minutes on this repository until request `n7` lands; that is known and is not a fault of this run.
 
 Known to bear on it, read before the plan:
 
