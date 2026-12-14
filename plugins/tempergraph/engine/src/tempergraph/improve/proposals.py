@@ -1008,12 +1008,15 @@ def report_body(rec: Mapping[str, Any], trial: Mapping[str, Any] | None, *, repo
         rows.append("**Weakens a gate**: " + "; ".join(d["what"] for d in rec.get("details") or []
                                                        if d.get("class") == "weakening"))
     if trial:
+        from tempergraph.improve.trials import unscorable_line
+
         c = trial.get("counts") or {}
         rows += ["", f"**Trial** `{trial.get('trial_id')}`: {trial.get('decision')}"
                  + (f" ({trial.get('reason')})" if trial.get("reason") else "")
                  + f" on `{trial.get('target_metric')}`.",
                  f"Pairs: {c.get('wins', 0)} wins, {c.get('losses', 0)} losses, {c.get('ties', 0)} ties "
                  f"out of sample; {c.get('in_sample', 0)} in-sample pairs reported apart.",
+                 *([line] if (line := unscorable_line(trial)) else []),
                  "Guards: " + ", ".join(f"{g.get('name')} {g.get('state')}" for g in trial.get("guards") or []) + ".",
                  f"Noise floor: {trial.get('noise_floor')}. Spend: A ${float((trial.get('spend') or {}).get('A', 0)):.2f},"
                  f" B ${float((trial.get('spend') or {}).get('B', 0)):.2f}."]
