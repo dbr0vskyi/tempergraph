@@ -41,6 +41,10 @@ REQ_ID = re.compile(r"\bR\d+\b")
 # Words that say a requirement or a row does less than asked; the plan judge then looks at the scope.
 SCOPE_CUT = re.compile(r"\b(stub(?:s|bed)?|for now|placeholder|temporar(?:y|ily)|hard-?coded|v1 only|not yet|"
                        r"later (?:release|version|task)|follow-?up task|skip(?:ped)? for|mock(?:ed)? out|TODO)\b", re.I)
+# The same for a `test` row (PRW-B9): a stub, a mock or a hard-coded result is a stand-in used inside the test and says
+# nothing of the test's own scope; a test that is skipped, a placeholder or left for later does say it.
+TEST_SCOPE_CUT = re.compile(r"\b(for now|placeholder|v1 only|not yet|for later|later (?:release|version|task)|"
+                            r"follow-?up task|skip(?:ped)?|TODO)\b", re.I)
 # The signs that make a phase heavy, and so the plan `complex` (the plan rule lists the same four).
 HEAVY_SIGNS = ("refactor", "many-tests", "large-context", "long-running")
 ROUTES = ("discovery", "plan", "discovery-only", "quick")
@@ -950,9 +954,11 @@ def mark_problems(plan: Plan, done: bool, kept: dict[str, str] | None = None) ->
 
 
 def scope_cuts(plan: Plan) -> list[str]:
-    """Requirements and rows whose words say they do less than asked (`stub`, `for now`, …)."""
+    """Requirements and rows whose words say they do less than asked (`stub`, `for now`, …); a `test` row is read
+    for the words that cut the test itself down, not for a stand-in used inside it (PRW-B9)."""
     out = [f"requirement {q}: \"{m.group(0)}\"" for q, text in plan.requirements.items() if (m := SCOPE_CUT.search(text))]
-    out += [f"row `{r.id}`: \"{m.group(0)}\"" for r in plan.rows if (m := SCOPE_CUT.search(r.change))]
+    out += [f"row `{r.id}`: \"{m.group(0)}\"" for r in plan.rows
+            if (m := (TEST_SCOPE_CUT if r.kind == "test" else SCOPE_CUT).search(r.change))]
     return out
 
 

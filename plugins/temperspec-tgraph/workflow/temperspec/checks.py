@@ -1111,6 +1111,75 @@ FIX_BODY = ("restore the base copy of the record, add at most one pointer line d
             "the spec or the record by path, and write a new record that replaces it for a changed decision")
 
 
+def _empty_tree(commit: str) -> str | None:
+    """The id of the empty tree in the object format of the repository that holds `commit`: git names an object by the
+    digest of its header and body, an empty tree is the header `tree 0` and no body, and a full commit id is 40 hex
+    digits in a repository of the short object format and 64 in one of the long format. None for an id of another
+    length."""
+    algorithm = {40: "sha1", 64: "sha256"}.get(len(commit))
+    return hashlib.new(algorithm, b"tree 0\x00").hexdigest() if algorithm else None
+
+
+def _split_diff(out: str) -> dict[str, str]:
+    """path -> text of each file a `git diff` from the empty tree printed: every line of a file is an added line
+    under the file's own header (CMR-B1)."""
+    docs: dict[str, str] = {}
+    path: str | None = None
+    lines: list[str] = []
+    no_newline = False
+    in_hunk = False
+
+    def close() -> None:
+        if path is not None:
+            text = "\n".join(lines) + ("" if no_newline or not lines else "\n")
+            docs[path] = text.replace("\r\n", "\n").replace("\r", "\n")  # what `read_text` gives
+
+    for ln in out.split("\n"):
+        if ln.startswith("diff --git "):
+            close()
+            path, lines, no_newline, in_hunk = None, [], False, False
+            if ln.startswith("diff --git a/"):  # git quotes a header whose path holds a quote, a backslash or a control character: skipped
+                rest = ln[len("diff --git a/"):]
+                n = (len(rest) - 3) // 2
+                path = rest[:n] if rest[n:n + 3] == " b/" and rest[n + 3:] == rest[:n] else None
+        elif in_hunk and ln.startswith("+"):
+            lines.append(ln[1:])
+        elif in_hunk and ln.startswith("\\"):
+            no_newline = True
+        elif ln.startswith("@@"):
+            in_hunk = True
+    close()
+    return docs
+
+
+def _base_documents(ctx: Any, base: str, suffix: str) -> dict[str, str] | None:
+    """path -> text of every file ending in `suffix` that the commit `base` holds, read by one `git diff` from the
+    empty tree and kept on the context for the rest of the check (CMR-B1). None when the command did not run."""
+    held = getattr(ctx, "_ts_base_docs", None)
+    if not isinstance(held, dict):
+        held = {}
+        with contextlib.suppress(AttributeError):  # a context that takes no attribute asks again
+            ctx._ts_base_docs = held
+    key = (base, suffix)
+    if key in held:
+        return held[key]  # type: ignore[no-any-return]
+    docs: dict[str, str] | None = None
+    got = ctx.resolve("git diff HEAD")
+    empty = _empty_tree(base)
+    if hasattr(got, "argv") and empty:
+        cmd = replace(got, argv=(
+            "git", "-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+            "--text", "--src-prefix=a/", "--dst-prefix=b/", empty, base, "--", f"*{suffix}"))
+        run = _run_read(ctx, cmd, base)
+        if not run.not_started and run.exit_code == 0:
+            try:
+                docs = _split_diff(Path(run.output_path).read_bytes().decode("utf-8", errors="replace"))
+            except OSError:
+                docs = None
+    held[key] = docs
+    return docs
+
+
 def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
     """path -> base copy, for each of `records` that the run's base commit holds and that no other record of that
     commit replaces (decision rule: what makes a record accepted). A record replaces only the record a link target
@@ -1120,16 +1189,12 @@ def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
     base = routing.own_base(ctx.git)
     if not base:
         return {}
-    held = {p: t for p in records if (t := _at_ref(ctx, base, p)) is not None}
+    others = _base_documents(ctx, base, ".adr.md")
+    if not others:
+        return {}
+    held = {p: others[p] for p in records if p in others}
     if not held:
         return {}
-    got = ctx.resolve("git show HEAD")
-    names = _git_lines(ctx, replace(got, argv=("git", "ls-tree", "-r", "--name-only", base))) \
-        if hasattr(got, "argv") else None
-    if names is None:
-        return {}
-    listed = [n for n in names if n.endswith(".adr.md")]
-    others = {p: t for p in listed if (t := _at_ref(ctx, base, p)) is not None}
     known = set(others) | set(held)
     pointed = {p: _pointer_targets(p, t, known) for p, t in {**others, **held}.items()}
     replaced_by: dict[str, set[str]] = {}
@@ -1339,14 +1404,15 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
     changed = set(_changed_docs(ctx))
     wrote = {p for p in changed if p.endswith(".adr.md")}
 
+    base_records = (_base_documents(ctx, base, ".adr.md") or {}) if base and wrote else {}
+
     def _already(new: str, old: str) -> bool:
         """Whether the base copy of `new` already replaced `old`: the run then wrote no replacement of it."""
-        held = _at_ref(ctx, base, new) if base else None
+        held = base_records.get(new) if base else None
         return held is not None and old in _replaced_targets(new, held, known)
 
     replacements = sorted((new, old) for old, news in replaced_by.items() for new in news
-                          if new in wrote and (not base or _at_ref(ctx, base, old) is not None)
-                          and not _already(new, old))
+                          if new in wrote and (not base or old in base_records) and not _already(new, old))
     if not replacements:
         out.append(_find("n_a", specs_id, message="the run wrote no decision record that replaces another record"))
     else:
@@ -1354,9 +1420,10 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
         now = {s: _named_records(s, t, known) for s, t in spec_texts.items()}
         before: dict[str, set[str]] = {}
         if base:
+            base_specs = _base_documents(ctx, base, ".spec.md") or {}
             for s in specs:
-                if (t := _at_ref(ctx, base, s)) is not None:
-                    before[s] = _named_records(s, t, known)
+                if s in base_specs:
+                    before[s] = _named_records(s, base_specs[s], known)
         for new, old in replacements:
             for s in specs:
                 if old in now[s]:
@@ -1850,7 +1917,7 @@ def _base_object(ctx: Any, base: str, path: str) -> list[str] | None:
     got = ctx.resolve("git show HEAD")
     if not hasattr(got, "argv"):
         return None
-    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")))
+    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")), ref=base)
 
 
 def _removed(ctx: Any, row: fmt.Row) -> bool:
@@ -1867,9 +1934,38 @@ def _removed(ctx: Any, row: fmt.Row) -> bool:
     return lines is not None and not (lines and lines[0].startswith("tree "))
 
 
-def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False) -> list[str] | None:
-    """The lines a read-only git command printed; None when it did not start or did not exit 0."""
-    run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
+FULL_COMMIT = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
+
+
+def _keep_plan_path(ctx: Any, path: str) -> None:
+    """The plan check and the expand check mark their context as one that asks for reuse of a read of a commit
+    (CMR-B3); every other check asks for none."""
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute asks for no reuse
+        ctx._ts_plan_path = path
+
+
+def _reads_fixed(ctx: Any, ref: str) -> bool:
+    """Whether a read at `ref` is asked with reuse: `ref` is a full commit hash, which no retry can move, the check
+    marked its context (`_keep_plan_path`) and the run has a base commit to read at. Such a read is asked as a run at
+    the base: the engine keys it on the command and the base commit and never reads the workspace's files, so what it
+    costs does not follow the size of the repository."""
+    held = getattr(ctx, "_ts_plan_path", None)
+    base = ctx.git.base if getattr(ctx, "git", None) is not None else ""
+    return bool(isinstance(held, str) and held and FULL_COMMIT.match(ref or "") and FULL_COMMIT.match(base or ""))
+
+
+def _run_read(ctx: Any, cmd: Any, ref: str) -> Any:
+    """The run of a read of a file at `ref`: with reuse, at the base, when `_reads_fixed` says so."""
+    return ctx.run(cmd, reuse=True, at_base=True) if _reads_fixed(ctx, ref) else ctx.run(cmd)
+
+
+def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False, ref: str = "") -> list[str] | None:
+    """The lines a read-only git command printed; None when it did not start or did not exit 0. A read at `ref` is
+    asked as `_run_read` says."""
+    if ref:
+        run = _run_read(ctx, cmd, ref)
+    else:
+        run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
     if run.not_started or run.exit_code != 0:
         return None
     try:
@@ -1901,7 +1997,7 @@ def _kept_marks(ctx: Any, plan: fmt.Plan, path: str) -> dict[str, str]:
     for commit in commits:
         if not pending:
             break
-        lines = _git_lines(ctx, f"git show {commit}:{path}")
+        lines = _git_lines(ctx, f"git show {commit}:{path}", ref=commit)
         if lines is None:
             continue
         then = {r.id: r for r in fmt.parse_plan("\n".join(lines)).rows}
@@ -2255,6 +2351,7 @@ def plan_check(ctx: Any) -> Any:
     if text is None:
         return checks.result([_find("fail", "ts-plan-form", path, "the plan cannot be read",
                                     "write the plan and name its path")])
+    _keep_plan_path(ctx, path)
     plan = fmt.parse_plan(text)
     found = [_find("fail", "ts-plan-form", path, f"section `## {h}` is missing or out of order", f"add `## {h}`")
              for h in plan.missing]
@@ -2339,6 +2436,7 @@ def expand_check(ctx: Any) -> Any:
     if text is None:
         return checks.result([_find("fail", "ts-exp-rows", path, "the expanded plan cannot be read",
                                     "write the task rows into the plan and name its path")])
+    _keep_plan_path(ctx, path)
     plan = fmt.parse_plan(text)
     empty, bad = fmt.row_problems(plan)
     found: list[CheckFinding] = []
@@ -3267,7 +3365,7 @@ def _at_ref(ctx: Any, ref: str, path: str) -> str | None:
     """The file as it is at a commit; None when the commit has no such file or it cannot be read."""
     if not ref:
         return None
-    run = ctx.run(f"git show {ref}:{path}")
+    run = _run_read(ctx, f"git show {ref}:{path}", ref)
     if run.not_started or run.exit_code != 0:
         return None
     try:
