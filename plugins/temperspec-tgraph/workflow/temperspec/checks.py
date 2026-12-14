@@ -1129,12 +1129,13 @@ def _split_diff(out: str) -> dict[str, str]:
             docs[path] = text.replace("\r\n", "\n").replace("\r", "\n")  # what `read_text` gives
 
     for ln in out.split("\n"):
-        if ln.startswith("diff --git a/"):
+        if ln.startswith("diff --git "):
             close()
-            rest = ln[len("diff --git a/"):]
-            n = (len(rest) - 3) // 2
-            path = rest[:n] if rest[n:n + 3] == " b/" and rest[n + 3:] == rest[:n] else None
-            lines, no_newline, in_hunk = [], False, False
+            path, lines, no_newline, in_hunk = None, [], False, False
+            if ln.startswith("diff --git a/"):  # git quotes a header whose path holds a quote, a backslash or a control character: skipped
+                rest = ln[len("diff --git a/"):]
+                n = (len(rest) - 3) // 2
+                path = rest[:n] if rest[n:n + 3] == " b/" and rest[n + 3:] == rest[:n] else None
         elif in_hunk and ln.startswith("+"):
             lines.append(ln[1:])
         elif in_hunk and ln.startswith("\\"):

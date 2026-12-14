@@ -207,6 +207,18 @@ def test_cmr_ac1_a_run_that_changes_one_record_asks_for_ten_commands_and_one_for
     assert _count(res) <= 10 + 2
 
 
+def test_cmr_ac1_a_record_whose_path_git_quotes_does_not_change_the_text_of_the_record_before_it(tmp_path: Path) -> None:
+    # CMR-AC1: git prints the header of a path with a double quote in quotes; the file is skipped, as a read of
+    # each record by its own command skipped it, and its text is not added to the record listed before it
+    work = tmp_path / "w"
+    records = {OLD: _record("Record 3"), SPEC_FILE: _owner_spec(3),
+               'docs/adr/rec3x"quoted.adr.md': _record("Quoted", "Text of a record that is not rec3.")}
+    base = acc._repo(work, records)
+    acc._write(work, OLD, acc._under_title(_record("Record 3"), acc.POINTER))
+    res = _discovery(work, base, OLD)
+    assert _found(res) == POINTER_SEEN
+
+
 @pytest.mark.parametrize("others", [50, 100, 150])
 def test_cmr_ac2_a_run_that_writes_a_replacing_record_reads_the_base_documents_once(tmp_path: Path, others: int) -> None:
     # CMR-AC2, AC 3: also with a replacing record the run wrote, the count does not follow the repository
