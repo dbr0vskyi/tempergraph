@@ -171,6 +171,55 @@ def test_crr_ac8_each_overlay_refusal_is_an_entry_with_its_own_word(
         [{k: v for k, v in c.items() if k != "overlay"} for c in rec["commands"]])
 
 
+def test_crr_ac8_each_base_turn_gate_and_runner_cause_is_an_entry_with_its_own_word(
+        repo: Path, tmp_path: Path) -> None:
+    # CRR-AC8, CRR-B10: one context call for each cause the record test cannot reach; the entries are the record's own
+    import json as _json
+
+    from tempergraph.run.checks import command_entries
+
+    from .test_check_at_base import make
+
+    head = _git(repo, "rev-parse", "HEAD")
+    causes: dict[str, Any] = {}
+
+    def entry(tag: str, base: str | None, cmd: str, *, prepare: Any = None, **kw: Any) -> str | None:
+        ctx = make(repo, tmp_path, base, base_dir=tmp_path / f"bases-{tag}", tag=tag)
+        ctx.allow = (*ctx.allow, "sleep", MISSING)
+        if prepare is not None:
+            prepare(ctx)
+        r = ctx.run(cmd, **kw)
+        assert r.not_started and not r.finished and r.exit_code is None, tag
+        (e,), _, _ = command_entries([_json.loads(_json.dumps(r.to_json()))])
+        assert e["state"] == "not_started"
+        ctx.cleanup()
+        return e.get("reason")
+
+    def turn_spent(ctx: Any) -> None:
+        ctx.turn_home, ctx.turn_lock, ctx.turn_thread, ctx.turn_off = tmp_path / "home", tmp_path / "me.lock", "wf/me", True
+
+    def previewing(ctx: Any) -> None:
+        ctx.preview = True
+
+    (repo / "tempergraph.commands.json").write_text(
+        _json.dumps({"schema_version": 1, "long_commands": ["sleep"]}), encoding="utf-8")
+    causes["no time left"] = entry("a", head, STATUS, min_start_s=10**9)
+    causes["no base commit"] = entry("b", "", STATUS, at_base=True)
+    causes["folder not in base commit"] = entry("c", head, "cd newpkg && git status", at_base=True)
+    causes["checkout failed"] = entry("d", "0" * 40, STATUS, at_base=True)
+    causes["no turn"] = entry("e", head, "sleep 0.2", prepare=turn_spent, timeout_s=100)
+    causes["left to the gate"] = entry("f", head, STATUS, prepare=previewing, min_start_s=10**9)
+    causes["runner missing"] = entry("g", head, f"{MISSING} --go")
+    assert {k: v for k, v in causes.items() if k != v} == {}
+    assert set(causes) <= REASONS
+
+
+def _git(repo: Path, *args: str) -> str:
+    import subprocess
+
+    return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+
+
 def test_crr_ac8_an_entry_holds_only_its_runs_own_word_and_none_is_made_up() -> None:
     # CRR-AC8, CRR-B10: a killed run with no reason reads `limit`; a not-started run with none has no `reason`
     from tempergraph.run.checks import command_entries
