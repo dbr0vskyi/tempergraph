@@ -206,7 +206,7 @@
         "OBS-AC7"
       ],
       "line": "`stop --now` now ends the open session and the gate's check worker, is recorded when taken, and keeps the ended session's cost.",
-      "group": "Run queue",
+      "group": "Run state",
       "note": "A `now` stop request now reaches every session the run launches (step, retry, judge, re-ask, re-read) and the worker of a gate's check, and ends its process group within 15 seconds; the attempt it cut off leaves no outcome, no retry is charged, and a resume runs it under its number. `stop_requested` is written when the engine takes a `now` request, not at the next boundary; a `drain` request is still recorded where the run stops. The usage a session reported before it was ended is counted in the thread's cost, in the `run_exit` cost and in the ledger row, or the cost reads incomplete when it reported none, and a resume adds the replacing session to it once."
     },
     {
@@ -226,7 +226,7 @@
         "PRM-AC13"
       ],
       "line": "A step that ends with `BLOCKED: none` is no longer paused for a blocker; the run records `blocked_line_dropped`.",
-      "group": "Run queue",
+      "group": "Run state",
       "note": "A `BLOCKED:` line in the last lines of a step's output whose only text is `none` (any letter case, one closing full stop, backticks around the line or the word) is read as if it were not there: the step is not paused for it, and every other last line, above or below it, is still read. `BLOCKED:` with any other text, or with no text, stays a blocker. For each attempt that had such a line the run writes one `blocked_line_dropped` record holding the unit and the attempt and no text of the output, whatever the session's outcome; the `events` verb lists it by its kind."
     },
     {
@@ -731,7 +731,7 @@
         "DUR-AC22"
       ],
       "line": "A waiting run takes the machine's turn once the holder's last live command has ended, even if the hold was never given up.",
-      "group": "Checks",
+      "group": "Run queue",
       "note": "A waiting run takes the turn once the holder's last live command ended, whether or not that command gave its hold up. `turn_wait` gains `holder_no_live_command`, shown while the run that holds the turn has no live command. Proof: TRH-AC1 to TRH-AC3, DUR-AC22."
     },
     {
@@ -1185,24 +1185,96 @@
     }
   ],
   "release": {
-    "title": "Release notes a person can read, fairer run turns, bulk label confirmation",
-    "intro": "This version makes the release of every plugin readable: the notes carry a summary, highlights and steps, a check refuses a version without them, and a skill writes them. Runs waiting for the machine are served longest waiter first, and labels an agent prepares are confirmed in bulk by you.",
-    "summary": "Every plugin's release now gets a readable body made from its change notes. The version check refuses a raised version without the parts, a skill writes them, and one command rewrites a published release but refuses a body it did not make. A command that ran alone for long gets more time, waiting runs go to the longest waiter, and you confirm agent-prepared labels in bulk.",
+    "title": "Repeated blocks pause, changed tasks continue, benchmark suites and readable releases",
+    "intro": "A gate that would send a run back a second time for the same criterion now pauses for a person, and a changed task continues as a new thread with run --continues. Evals gain benchmark suites and every plugin's release gets a readable body. Read the upgrade steps first: exit codes, refusals and pause reasons changed.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; a **thread** is one run and its history; the **loop** is the self-improvement loop that files issues about runs.",
+    "summary": "A repeated block on one criterion now pauses the run instead of sending it back again, and a changed task continues a thread with `run --continues` instead of being passed to `resume`. Evals gain benchmark suites, waiting runs take the machine's turn longest waiter first, and every plugin's release has a readable body. Several exit codes, refusals and pause reasons changed, so read the upgrade section first.",
     "highlights": [
-      "The version check reads the `line`, the `group` and `release` of a raised version.",
-      "The `release-content` skill writes them and runs the check.",
-      "`.github/rewrite-release.py` rewrites one published release and refuses a body it did not make unless `--replace-hand-written` is given.",
-      "A command that ran alone for nearly as long as its gate's limit gets more time, up to `run.check_timeout_ceiling` times the limit.",
-      "The machine's turn goes to the run that has waited longest, and `status` shows each run's place.",
-      "`evals sheet` lists the labels an agent prepared and `evals confirm` confirms them in bulk; a relayed confirmation must name `evals confirm`.",
-      "The improvement loop's issues and comments name only ids the workflow declares or the engine assigns, words of closed lists, numbers and hashes, and refuse a credential shape; what it records is unchanged."
+      "A gate that would send the run back a second time for a criterion an earlier visit also ended blocked on pauses once with the reason `block_repeat`, naming the criterion, its visits and their cost.",
+      "`run --continues <thread>` starts a new thread from an adjusted request; a criterion left out is listed and caps the verdict at `met_with_open`.",
+      "`resume`, a rewind and `rerun` refuse a changed task, and a thread keeps the package content it started on when its package is registered again.",
+      "Waiting runs take the machine's turn longest waiter first, and a command that ran alone for nearly the gate's limit gets more time, up to `run.check_timeout_ceiling` times the limit.",
+      "`evals suite check`, `evals bench run` and `evals bench report` compare setups on a suite of cases; `evals sheet` and `evals confirm` confirm the labels an agent prepared, in bulk.",
+      "`run`, `resume`, `rerun`, `wait` and `why` say why a thread stopped, and `wait` exits 124 when its time limit passes.",
+      "The improvement loop reports more facts in each issue, files review repeats and cost findings, and refuses a patch that touches a package's `evals/`.",
+      "A version's change notes now carry a `line`, a `group` and a `release` that the version check reads, and the `release-content` skill writes them."
     ],
     "upgrade": [
+      {
+        "ids": [
+          "E0.12.0-43"
+        ],
+        "text": "**A gate that would send a run back for a criterion an earlier visit of the same unit also ended blocked on now pauses** with kind `escalation` and reason `block_repeat`, and counts no loop. Where a gate set to stop on a spent budget used to end such a run with exit 5, the run now exits 3 at that pause. Scripts and agents that wait for pauses: accept `block_repeat` and the new reason `cannot_be_met`, and answer as for any pause. No answer changes a criterion."
+      },
+      {
+        "ids": [
+          "E0.12.0-45"
+        ],
+        "text": "**`resume`, a rewind and `rerun` now exit 2 and write nothing when given a request, `--input`, `--continues`, `--changed` or `--left-out`, or when a request file was edited since the thread started.** `resume` no longer takes `--input`. To change a task, start a new thread with `run --continues <thread>` and give each changed or left-out criterion with its reason."
+      },
+      {
+        "ids": [
+          "E0.12.0-49"
+        ],
+        "text": "**`adjustment` is now a reserved name.** Workflow authors: a package that uses it as an input, an artifact key or a unit name is refused at validation; rename it."
+      },
+      {
+        "ids": [
+          "E0.12.0-46",
+          "E0.12.0-47"
+        ],
+        "text": "**`improve propose --patch` from a caller the engine does not classify as a person is now recorded as the proposer's and meets its refusals.** A patch of the proposer or the loop that touches a package's `evals/` is refused with `evals_touched`. Run it yourself, from your own terminal; `--caller person` with a host marker, or `--caller scheduler`, exits 2."
+      },
       {
         "ids": [
           "E0.12.0-21"
         ],
         "text": "If a script or a session of yours tests the exit code of `wait` for 5 to find that the wait timed out, test for 124 instead. 5 of a wait now means only a run's spent budget or infrastructure failure."
+      },
+      {
+        "ids": [
+          "E0.12.0-10",
+          "E0.12.0-33"
+        ],
+        "text": "**When the engine ends a gate's check worker, at its limit or on `stop --now`, it now also ends the process group of a long command that holds the machine's turn.** Before, that command could keep running. A command that needs more time than the gate's limit has to be given it with `<unit>.check_timeout_s` or `run.check_timeout_ceiling`."
+      },
+      {
+        "ids": [
+          "E0.12.0-16"
+        ],
+        "text": "**Registering a package again no longer changes a thread that has started.** It keeps the content it started on; to move it to the registered content run `resume <workflow> <thread> --use-registered`."
+      },
+      {
+        "ids": [
+          "E0.12.0-4",
+          "E0.12.0-15"
+        ],
+        "text": "**`evals label` run by an agent now records a proposal, not a label.** Read the proposals with `evals sheet` and confirm them with `evals confirm`; a relayed `evals label` or `evals confirm` counts only when your own message of the last 10 minutes names it."
+      },
+      {
+        "ids": [
+          "E0.12.0-14",
+          "E0.12.0-11",
+          "E0.12.0-23"
+        ],
+        "text": "**Smaller refusals.** `aggregate` refuses a rows file whose `schema_version` is `1.0` (write 1) and an `--out` it cannot write; a step that ends with `BLOCKED: none` is no longer paused for a blocker; a pause of a unit that published no list a map reads no longer offers `proceed`."
+      },
+      {
+        "ids": [
+          "E0.12.0-51",
+          "E0.12.0-18"
+        ],
+        "text": "**Check authors:** a command run with `at_base=True` whose `PYTHONPATH` names the workspace now reads `not_started`, and a check result `MAYBE` is never a pass or a retry; it goes to the environmental route, the judge or a person."
+      },
+      {
+        "ids": [
+          "E0.12.0-45",
+          "E0.12.0-22",
+          "E0.12.0-14",
+          "E0.12.0-18",
+          "E0.12.0-20"
+        ],
+        "text": "**Readers of records and pauses must accept new words and fields:** the outcome verdict `met_with_open` with a `left_out` list; the `commands` entries, `command_count` and `command_digest` of a `check` record; `gate_limit_s` and `limit_read_from` in a `command_killed` pause; the pause reasons `not_decided`, `no_place` and `unread_place`."
       }
     ]
   }
