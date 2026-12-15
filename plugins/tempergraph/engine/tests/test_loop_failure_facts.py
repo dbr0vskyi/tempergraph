@@ -426,7 +426,7 @@ def test_lff_ac11_the_records_of_any_derived_cause_are_kept_when_60_others_follo
     assert len(lines) == 40 and left > 0
     assert sum("alias=mark-a" in ln for ln in lines) == len(made) and not any("decoy-a" in ln for ln in lines)
     if cause.split(":")[0] in filing.COUNT_CAUSES:
-        return  # `retry_passed_unchanged` files only on a pattern of runs (FFD-B7); the excerpt above is the one both writers show
+        return  # HLF-AC5: `retry_passed_unchanged` files only on a pattern of runs (FFD-B7); the excerpt above is the one both writers show
     for text in _reports(rec, cause=cause, tmp_path=tmp_path):
         assert "alias=mark-a" in text and "decoy-a" not in text and "records left out" in text
 

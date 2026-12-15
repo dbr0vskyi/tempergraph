@@ -171,7 +171,8 @@ def test_config_show_names_no_workflow_layer_for_the_dry_run(repo: Path, home: P
 
 
 def test_a_final_exit_files_by_default_and_shows_the_source(repo: Path, home: Path) -> None:
-    # LFS-B2, LFS-B7: no argument and no declaration: `filing` is `file` from the source `default`
+    # LFS-B2, LFS-B7, HLF-AC1: no argument and no declaration: `filing` is `file` from the source `default`;
+    # a second thread recorded the fingerprints, so one issue opens
     doc, out, host = _exit(repo, "H-1")
     assert doc["dry_run"] is False and doc["autonomy"] == "file"
     assert (doc["filing"], doc["filing_source"]) == ("file", "default")

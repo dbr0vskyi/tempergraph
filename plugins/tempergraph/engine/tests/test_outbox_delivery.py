@@ -169,7 +169,7 @@ def test_a_refused_delivery_keeps_the_first_queue_time(tmp_path: Path) -> None: 
     assert [e["queued_at"] for e in kept][0] == queued and kept[1]["queued_at"]
 
 
-def test_the_loop_child_writes_a_dropped_entry_as_a_loop_result(tmp_path: Path) -> None:  # ISS-AC17, AC 1
+def test_the_loop_child_writes_a_dropped_entry_as_a_loop_result(tmp_path: Path) -> None:  # ISS-AC17, AC 1, HLF-AC7
     root = tmp_path / ".tempergraph"
     old = (datetime.now(UTC) - timedelta(days=31)).isoformat()
     Outbox.at(root).add({"op": "reopen", "repo": REPO, "number": 4, "queued_at": old})
