@@ -16,11 +16,15 @@ def test_every_package_states_a_lowest_engine_the_engine_meets_ac3() -> None:
     """AC 3: each manifest read through the manifest reader states `min_engine`, at most the engine's version."""
     packages = workflow_packages()
     assert packages
+    stated = set()
     for root in packages:
         manifest = read_manifest(root)
         assert not isinstance(manifest, list), (root.name, manifest)
         assert manifest.min_engine is not None, f"{root.name} states no min_engine"
         assert semver(manifest.min_engine) <= semver(ENGINE_VERSION), root.name
+        stated.add(manifest.min_engine)
+    # The values the plan fixes (0.12.0 and 0.12.1), checked without naming a package (EWB, issue #311).
+    assert stated == {"0.12.0", "0.12.1"}, stated
 
 
 def test_the_new_spec_and_the_pointer_stay_within_budget_ac4() -> None:
