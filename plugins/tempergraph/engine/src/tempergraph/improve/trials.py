@@ -31,7 +31,7 @@ from tempergraph.store.layout import now_iso, run_dir
 TARGET = re.compile(r"^(first_pass_yield|gate_pass|criterion_met|run_cost|outcome_met|label_agreement)"
                     r"(?:\(([A-Za-z0-9_.-]+)(?:,\s*([A-Za-z0-9_.-]+))?\))?$")
 JUDGE_GRADED = frozenset({"gate_pass", "criterion_met", "outcome_met"})
-DECISIONS = ("shown_better", "not_shown", "regressed", "aborted")
+DECISIONS = ("shown_better", "not_shown", "regressed", "aborted", "not_comparable")
 
 
 class TrialRefused(ValueError):
@@ -327,7 +327,7 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
     from tempergraph.improve import proposals as prp
 
     rec = prp.load_proposal(root, proposal_id)
-    if rec.get("state") not in ("drafted", "not_shown", "aborted"):
+    if rec.get("state") not in ("drafted", "not_shown", "aborted", "not_comparable"):
         raise TrialRefused(f"proposal {proposal_id} is {rec.get('state')}; only a drafted proposal is trialled")
     if rec.get("review_only"):
         raise TrialRefused("a widening tools proposal is opened for review, never trialled alone (ADR `a-person-may-grant-a-step-tools-for-a-run`)")
@@ -404,7 +404,7 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
     from tempergraph.improve import proposals as prp
 
     rec = prp.load_proposal(root, proposal_id)
-    if rec.get("state") not in ("drafted", "not_shown", "aborted"):
+    if rec.get("state") not in ("drafted", "not_shown", "aborted", "not_comparable"):
         raise TrialRefused(f"proposal {proposal_id} is {rec.get('state')}")
     gate = gate or str((rec.get("cluster") or {}).get("unit"))
     assert spec.package_root is not None
@@ -467,6 +467,8 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
     spend = {"A": scored["A"][0]["usage"]["cost_usd"], "B": scored["B"][0]["usage"]["cost_usd"]}
     out.update(pairs=pairs, guards=[], spend={**spend, "total": round(spend["A"] + spend["B"], 6)})
     out.update(decide(pairs, []))
+    if int((out.get("unscorable") or {}).get("count") or 0) > 0:  # TCO-B1: a lost case leaves the arms not comparable
+        out.update(decision="not_comparable", reason="unscorable_cases")
     save(root, out)
     rec["state"], rec["trial_id"] = out["decision"], tid
     prp.save(root, rec)

@@ -94,6 +94,9 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
               "trials": len(trials), "shown_better": sum(1 for t in trials if t.get("decision") == "shown_better"),
               "shown_better_unscorable": sum(int((t.get("unscorable") or {}).get("count") or 0) for t in trials
                                              if t.get("decision") == "shown_better"),
+              "not_comparable": sum(1 for t in trials if t.get("decision") == "not_comparable"),
+              "not_comparable_unscorable": sum(int((t.get("unscorable") or {}).get("count") or 0) for t in trials
+                                               if t.get("decision") == "not_comparable"),
               "opened": sum(1 for p in props if p.get("state") in ("opened", "merged", "closed")), "merged": None,
               "held_after_release": None}
     latest: dict[str, dict[str, Any]] = {}  # LCR-B8: each cross-run rule's finding, its latest sighting
@@ -150,7 +153,8 @@ def text(doc: Mapping[str, Any]) -> str:
         lines.append(f"{w['workflow']}: findings {f['findings']} → clusters {f['clusters']} → issues {f['issues_filed']} "
                      f"(+{f['issues_commented']} comments) → proposals {f['proposals']} ({f['by_loop']} by the loop) → "
                      f"trials {f['trials']} → shown better {f['shown_better']} "
-                     f"({f['shown_better_unscorable']} cases unscorable) → opened {f['opened']} → merged n/a")
+                     f"({f['shown_better_unscorable']} cases unscorable) → "
+                     f"not comparable {f['not_comparable']} ({f['not_comparable_unscorable']} cases unscorable) → opened {f['opened']} → merged n/a")
         s = w["loop_spend"]
         lines.append("  spend: " + ", ".join(f"{k} ${v['reported']:.2f} reported, ${v['estimated']:.2f} estimated"
                                              for k, v in s.items()))
