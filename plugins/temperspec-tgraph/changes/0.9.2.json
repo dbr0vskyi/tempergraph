@@ -11,8 +11,16 @@
       "subject": "the package states the lowest engine it works with",
       "detect": [],
       "migrate": {"action": "none", "reason": "an engine from 0.12.0 on runs the package as before; an older engine refuses it"},
+      "line": "The package states the lowest engine it works with: 0.12.0.",
+      "group": "Setup",
       "proof": [],
       "note": "The engine manifest states min_engine 0.12.0, the first release that holds the overlay and the adjustment."
     }
-  ]
+  ],
+  "release": {
+    "summary": "The package now states the lowest engine it works with, 0.12.0. An older engine refuses it.",
+    "highlights": [
+      "The manifest states `min_engine` 0.12.0."
+    ]
+  }
 }
