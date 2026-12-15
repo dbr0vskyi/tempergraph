@@ -1,0 +1,1 @@
+{"ts": "2026-12-15T17:20:55.761Z", "kind": "loop_started", "ticket": "fd493f8cd1c04781", "lenses": {"friction": true, "outcome": false, "cost": false}, "findings": 3, "trigger": null, "fingerprints": ["00425aa930e1f30f", "8c4f1f9417986246", "d870145cacc0dcf9"], "held": false}
