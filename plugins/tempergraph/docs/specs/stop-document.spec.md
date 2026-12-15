@@ -16,6 +16,7 @@ The stop document says why a thread is not running and what continues it: its st
 - `improvement-data.spec.md`: the lost-runner window (IMD-B23)
 - `judge-and-verdict.spec.md`: the statement a judgement that set the gap flag keeps (JDG-B27)
 - `local-observability-store.spec.md`: the output a check's commands leave in the run folder (LOS-B8); the logs verb (LOS-B14)
+- `lost-runner-hand-over.spec.md`: the hand-over verb (LRH-B2)
 - `map-unit.spec.md`: what the stop of a map names (MAP-B19)
 - `run-control.spec.md`: a drain stop (RCT-B1)
 - `run-detail-document.spec.md`: the records placed on an attempt (RDD-B10); text and clipping (RDD-B15); a contest's winner (RDD-B20); the pause block (RDD-B23)
@@ -29,6 +30,7 @@ The stop document says why a thread is not running and what continues it: its st
 - The facts a pause carries, their shapes and their bounds: `gate-and-human.spec.md`
 - The detail document of one thread: `run-detail-document.spec.md`
 - The hand-off of a lost runner to the loop: `runs-without-a-final-exit.spec.md`
+- The verb that hands a lost runner over: `lost-runner-hand-over.spec.md`
 - The verb words, and what the other read verbs write: `engine-cli.spec.md`
 - The status document: `durability-and-resume.spec.md`
 - The size bound of the text form, the counts of what is left out and the order of leaving it out: `stop-document-bound.spec.md`
@@ -68,10 +70,10 @@ WHEN `why` names a thread whose lock is not held and whose newest segment has a 
 
 ### STD-B5 The verb that hands a lost runner over is named
 
-WHEN the stop document says that the runner was lost and the thread's newest record is at most `lost_runner.window_days` ([IMD-B23](improvement-data.spec.md)) old THE stop document SHALL name `tempergraph status <thread>` as the verb that hands the runner to the loop ([SIL-B29](runs-without-a-final-exit.spec.md)), and name no verb otherwise.
+WHEN the stop document says that the runner was lost, the thread's newest record is at most `lost_runner.window_days` ([IMD-B23](improvement-data.spec.md)) old and no hand-over has recorded its segment ([SIL-B30](runs-without-a-final-exit.spec.md)) THE stop document SHALL name `tempergraph handover <thread>` as the verb that hands the runner to the loop ([LRH-B2](lost-runner-hand-over.spec.md)), and name no verb otherwise.
 
-- GIVEN the window at its default of 7 days and a lost runner whose newest record is 6 days old WHEN `why` runs THEN the text names `tempergraph status <thread>` and `hand_over` holds that command
-- GIVEN the same window and a lost runner whose newest record is 8 days old WHEN `why` runs THEN the document names no verb and `hand_over` is null
+- GIVEN the window at its default of 7 days and a lost runner whose newest record is 6 days old and that no hand-over recorded WHEN `why` runs THEN the text names `tempergraph handover <thread>` and `hand_over` holds that command
+- GIVEN the same window and a lost runner whose newest record is 8 days old, or one that `handover` recorded WHEN `why` runs THEN the document names no verb and `hand_over` is null
 
 ### STD-B6 State, exit code and exit reason
 
@@ -245,7 +247,7 @@ WHEN the stop document names the exit reason `map` (STD-B6) THE engine SHALL giv
 
 - STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version` and which holds each key STD-B1 names; for a fixture running thread it prints one line that says so and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
 - STD-AC2 (STD-B3): With the hash and size of every file of a fixture state root and home folder taken before and after, `why` on a fixture running, paused, stopped, finished and lost-runner thread leaves them unchanged, adds no line to any log and starts no process
-- STD-AC3 (STD-B4, STD-B5): A fixture thread killed before its `run_exit` is reported as a lost runner; the document names `tempergraph status <thread>` when its newest record is 6 days old and no verb when it is 8 days old, and a later `status` still hands it over once
+- STD-AC3 (STD-B4, STD-B5): A fixture thread killed before its `run_exit` is reported as a lost runner; the document names `tempergraph handover <thread>` when its newest record is 6 days old and no hand-over recorded it, and no verb when it is 8 days old or after `handover` recorded it
 - STD-AC4 (STD-B6, STD-B7): Fixture threads paused at a gate and at one item of a map, stopped by a person, left unfinished by a stop request (RCT-B1), lost after a resume and finished show the state, exit code, exit reason, unit and item that STD-B6 and STD-B7 give, the lost one showing no exit code and no exit reason; a thread a real run stopped at a spent retry budget while a parallel unit wrote a later record shows the unit its checkpoint recorded for the stop
 - STD-AC5 (STD-B8, STD-B9): Fixture threads paused at each pause kind, with two gates pending, stopped by a person, left unfinished by a stop request and finished show the `pause` and `resume` that STD-B8 and STD-B9 give, and a fixture thread whose pause was answered and which then stopped has `pause` null
 - STD-AC6 (STD-B10, STD-B11, STD-B12): A fixture pause with two findings gives two numbered lines, one on a refused read gives its name, class and path class, one on a discarded judgement gives its guard, one at an ask gives its unanswered questions only, and one at an approval gives none of them
