@@ -4,6 +4,8 @@ Widened by [`a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread`](a-
 
 Widened by [`a-check-may-lay-named-workspace-files-over-the-base-checkout`](a-check-may-lay-named-workspace-files-over-the-base-checkout.adr.md): with no file named, this record's checkout, refusals, reuse and clean-up hold unchanged; with files named by a check, the checkout also holds a copy of each.
 
+Stands beside [`a-run-at-the-base-gets-the-base-checkouts-source-first`](a-run-at-the-base-gets-the-base-checkouts-source-first.adr.md), which decides the environment a command at the base starts with and answers for a run at the base the risk of an installed copy that this record's Consequences name, leaving the rest of this record standing.
+
 ## Context
 
 A gate that retries a failure which was there before the change spends money that no code change can win back. One run retried its code gate four times, about 2 USD, on an environment fault, and another met 590 errors from its container's signing fault ([research `does-the-improvement-loop-find-what-a-reviewer-finds`](../research/does-the-improvement-loop-find-what-a-reviewer-finds.rsrch.md) F1 and H1; issue 54). A workflow's check could not tell a failure the change made from one already there: it ran each verification command once, on the workspace, and failed on any non-zero exit.

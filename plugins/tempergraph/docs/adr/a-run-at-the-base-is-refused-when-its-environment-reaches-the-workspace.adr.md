@@ -1,5 +1,7 @@
 # A run at the base is refused when its environment reaches the workspace
 
+Replaced by [`a-run-at-the-base-gets-the-base-checkouts-source-first`](a-run-at-the-base-gets-the-base-checkouts-source-first.adr.md), which restates this record's decision on the routes the engine does not read, the visible refusal and the ordinary commands, and changes the refusal of every run whose environment reaches the workspace into a cleaning of its entries. This record stays as it was accepted and holds the options and the reasons.
+
 Stands beside [`a-check-may-lay-named-workspace-files-over-the-base-checkout`](a-check-may-lay-named-workspace-files-over-the-base-checkout.adr.md): that record's Risks name an installed copy of the code; this record decides what the engine refuses and what it states.
 
 ## Context

@@ -111,6 +111,23 @@
       "line": "A gate can declare readers that read each item before the judge, and their results appear under the heading Reader results.",
       "group": "Runs",
       "note": "The gate declaration readers starts one session for each item of a set, keeps each ended result so a rerun of the attempt starts only readers that have not ended, counts their cost against the run's cap, and gives the judge the results under the heading Reader results."
+    },
+    {
+      "id": "E0.12.1-6",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A command run at the base gets the base checkout's source first: entries of the engine's PYTHONPATH into the workspace are repointed or left out, and a looping link is the one refusal.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call whose PYTHONPATH names the workspace or the main checkout now starts with the entry repointed to the base checkout or left out; a command not run at the base keeps its environment"
+      },
+      "proof": [],
+      "line": "A command at the base gets the base checkout's source first. Path entries into the workspace are repointed or dropped; a looping link is refused.",
+      "group": "Checks",
+      "note": "A command a check runs at the base no longer is refused when the engine's PYTHONPATH names the workspace or the main checkout. Each such entry is mapped to the same place of the base checkout where it holds one and left out where it does not; other entries stay in order after the folders of python_path. A PYTHONPATH entry that is a looping link is the one refusal, with the reason 'not a base run: environment cannot be cleaned'. The reuse key holds no environment and is as before, and commands not run at the base keep the engine's environment."
     }
   ],
   "release": {
