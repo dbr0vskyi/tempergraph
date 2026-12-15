@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.1.2",
+  "entries": [
+    {
+      "id": "E0.1.2-1",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the package states the lowest engine it works with",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "an engine from 0.12.1 on runs the package as before; an older engine refuses it"},
+      "proof": [],
+      "note": "The engine manifest states min_engine 0.12.1, the release the package's stamp names."
+    }
+  ]
+}

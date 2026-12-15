@@ -128,6 +128,33 @@
       "line": "A command at the base gets the base checkout's source first. Path entries into the workspace are repointed or dropped; a looping link is refused.",
       "group": "Checks",
       "note": "A command a check runs at the base no longer is refused when the engine's PYTHONPATH names the workspace or the main checkout. Each such entry is mapped to the same place of the base checkout where it holds one and left out where it does not; other entries stay in order after the folders of python_path. A PYTHONPATH entry that is a looping link is the one refusal, with the reason 'not a base run: environment cannot be cleaned'. The reuse key holds no environment and is as before, and commands not run at the base keep the engine's environment."
+    },
+    {
+      "id": "E0.12.1-7",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "A package may state the lowest engine it works with in `min_engine`, and an older engine refuses it as `engine_too_old`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the field min_engine is new and optional; a package that does not state it loads as before"
+      },
+      "proof": [
+        "PEM-AC1",
+        "PEM-AC2",
+        "PEM-AC3",
+        "PEM-AC4",
+        "PEM-AC5",
+        "PEM-AC6",
+        "PEM-AC7",
+        "PEM-AC8",
+        "PEM-AC9"
+      ],
+      "line": "A package may state min_engine; an older engine refuses it as engine_too_old, and workflows list and update --check show it.",
+      "group": "Authoring",
+      "note": "A package whose engine manifest states min_engine above the running engine is refused by workflows register, recorded not_loaded with the reason engine_too_old by reconcile and reinstall, and refused by run and run --check before any session. The message names both versions and `tempergraph update`. workflows list gives every row min_engine and engine_too_old, and update --check prints a workflow line with engine_update (gives or does_not_give) for such a package. A pin is kept."
     }
   ],
   "release": {
