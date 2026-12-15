@@ -24,6 +24,8 @@ from .conftest import ENGINE_ROOT, hash_tree
 from .fixtures.packages import change_notes, minimal_package, write
 from .test_install import LinkBuilder, run_install
 
+# PEM-AC7: every `workflow` line carries `min_engine` and `engine_update` (null for a package that states nothing);
+# test_every_line_kind_has_a_fixed_key_set compares the lines with these sets.
 KEYS = {
     "engine": {"kind", "says", "decision", "state", "current", "target", "digest"},
     "extras": {"kind", "says", "name", "range", "state"},
@@ -141,7 +143,7 @@ def test_downgrade_and_no_engine_are_refused(installed: Path, tmp_path: Path) ->
 
 
 def test_every_line_kind_has_a_fixed_key_set(installed: Path, tmp_path: Path) -> None:
-    """UPD-AC4."""
+    """UPD-AC4, PEM-AC7."""
     pkg = minimal_package(tmp_path / "src")
     reg.register(pkg, caps())
     root = tmp_path / "repo" / ".tempergraph"
