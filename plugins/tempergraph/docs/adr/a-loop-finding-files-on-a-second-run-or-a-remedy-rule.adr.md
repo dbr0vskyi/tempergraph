@@ -15,7 +15,7 @@ This record does not replace [`loop-reports-go-upstream-by-default-in-a-publishe
 - The pattern rule counts the threads that recorded a fingerprint as class `fault` inside `pattern_rule.window_days`, a thread once however many segments it has, on this state root only (`filing.py` lines 109 to 132, `plugins/tempergraph/engine/src/tempergraph/improve/child.py` lines 413 to 418, [SIL-B46](../specs/self-improvement.spec.md)).
 - A finding the loop does not file is recorded with a reason and nothing is sent; the summary counts them by reason and no verb lists them one by one ([FFD-B19](../specs/friction-filing-decisions.spec.md), [SIL-B54](../specs/loop-summary-and-review-retries.spec.md), `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` lines 214 to 232).
 - The remedy table holds three rules and the cost causes and `route_rare_arm` have none (`plugins/tempergraph/engine/src/tempergraph/improve/remedy_rules.py` lines 56 to 63, [LRR-B1](../specs/loop-remedy-rules.spec.md)).
-- Four answer causes file by the pattern rule alone ([FFD-B7](../specs/friction-filing-decisions.spec.md)), and `retries_spent` and `loop_budget_spent` are class `fault` (`plugins/tempergraph/engine/src/tempergraph/improve/causes.py` lines 50 to 54).
+- Four answer causes file by the pattern rule alone (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py` lines 41 and 278 to 295), and `retries_spent` and `loop_budget_spent` are class `fault` (`plugins/tempergraph/engine/src/tempergraph/improve/causes.py` lines 50 to 54).
 
 ## Forces
 
