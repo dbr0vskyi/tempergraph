@@ -112,6 +112,20 @@ def test_edits_are_not_counted_toward_the_days_bound(tmp_path: Path) -> None:  #
     assert not fresh.issue_comments(REPO, 1)
 
 
+def test_a_comment_to_an_issue_the_loop_did_not_open_stays_one_per_sighting(tmp_path: Path) -> None:  # AC 4
+    host = MemoryCodeHost()
+    host.create(REPO, "bug: retry_burst", "it retries\ntempergraph:bind=demo/retry_burst", ["bug"])
+    host.issues[-1]["author_kind"] = "bot"
+    ops = [r["op"] for i in (1, 2) for r in file_one(host, tmp_path, i)]
+    assert [o for o in ops if o.startswith("comment")] == ["commented", "commented"]
+    assert len(host.issues) == 1
+    texts = [c["text"] for c in host.issue_comments(REPO, 1)]
+    assert len(texts) == 2
+    for t in texts:
+        first = t.splitlines()[1]  # the visible line first, then the opening sentence
+        assert "`demo`" in first and "`retry_burst`" in first
+
+
 def test_a_dry_run_says_would_edit_and_keeps_a_draft(tmp_path: Path) -> None:  # SAC-AC3; AC 4
     host = opened(MemoryCodeHost(), tmp_path)
     file_one(host, tmp_path, 1)
