@@ -114,6 +114,48 @@ def test_file_failures(workdir: Path, file: str) -> TestFileFailures | None:
     return TestFileFailures(codes, pattern)
 
 
+def names_pattern(workdir: Path, command: str) -> re.Pattern[str] | None:
+    """RCM-B16, RCM-B17: the compiled `names` pattern of the `test_file_failures` entry whose key is a
+    `test_file_commands` command that is a prefix of `command`; `None` when there is none or the `names` is not
+    text with exactly one capture group that compiles."""
+    doc = _commands_doc(workdir)
+    failures = doc.get("test_file_failures")
+    if not isinstance(failures, dict):
+        return None
+    text = " ".join(command.split())
+    listed = _texts(doc, "test_file_commands")
+    for key, entry in failures.items():
+        norm = " ".join(str(key).split())
+        if norm not in listed or not (text == norm or text.startswith(norm + " ")) or not isinstance(entry, dict):
+            continue
+        names = entry.get("names")
+        if not isinstance(names, str) or not names:
+            return None
+        try:
+            compiled = re.compile(names)
+        except re.error:
+            return None
+        return compiled if compiled.groups == 1 else None
+    return None
+
+
+def failing_names(run: Any, pattern: re.Pattern[str]) -> list[str]:
+    """RCM-B16: the failing names of a run read from its whole output file, each once in first-seen order, spaces
+    stripped, empty captures dropped; no readable file names no test (the kept tail is never read)."""
+    if not getattr(run, "output_path", None):
+        return []
+    try:
+        text = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    found: dict[str, None] = {}
+    for m in pattern.finditer(text):
+        name = (m.group(1) or "").strip()
+        if name:
+            found.setdefault(name)
+    return list(found)
+
+
 def test_helpers(workdir: Path) -> list[str]:
     """RCM-B13: the `test_helpers` entries that are paths inside the repository; an absolute path, a path with a
     `..` part and an entry that is no text are dropped."""
