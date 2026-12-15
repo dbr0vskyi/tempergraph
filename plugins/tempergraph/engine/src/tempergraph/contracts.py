@@ -186,6 +186,18 @@ class NormaliseKind:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ReadersSpec:
+    """RDR-B1: read-only sessions, one per item of a published list, between a gate's check and its judge."""
+
+    items_from: tuple[str, str]  # (unit, key) of the artifact that holds the list
+    instruction: str
+    extract: CallableRef | None = None
+    max_items: int = 20
+    timeout_s: int = 600
+    session_options: SessionOptions | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class GateSpec:
     check: CallableRef | None = None
     check_timeout_s: int = 1800
@@ -200,6 +212,7 @@ class GateSpec:
     retry_budget: int = 2
     judge_may_skip: tuple[str, ...] = ()
     normalise: tuple[NormaliseKind, ...] = ()
+    readers: ReadersSpec | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -632,7 +645,8 @@ class InfraCause(StrEnum):
 
 ErrorKind = Literal["model", "refused", "cap_reached", "turn_cap", "denied", "auth", "unknown",
                     "member_changed_the_workspace", "no_decision"]  # the last two are the council's (`council_run`)
-SessionKind = Literal["step", "retry", "judge", "judge_reask", "judge_reread", "grouping", "member", "member_reask", "chair"]
+SessionKind = Literal["step", "retry", "judge", "judge_reask", "judge_reread", "grouping", "member", "member_reask", "chair",
+                     "reader"]
 
 
 @dataclass(kw_only=True)

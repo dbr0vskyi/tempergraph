@@ -59,6 +59,36 @@
       "line": "`status`, `attention` and `stop` no longer hand a lost runner to the loop; the new verb `handover` does.",
       "group": "Run state",
       "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs. Nothing calls `handover` by itself: a person runs it, or an agent under the operate skill, or a job the person sets in the operating system's scheduler; a thread resumed before it is handed over keeps its lost segment unrecorded."
+    },
+    {
+      "id": "E0.12.1-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "A gate can declare readers that read each item of a set and report under the heading Reader results.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the declaration readers is new and optional; a workflow that does not declare it runs as before"
+      },
+      "proof": [
+        "RDR-AC1",
+        "RDR-AC2",
+        "RDR-AC3",
+        "RDR-AC4",
+        "RDR-AC5",
+        "RDR-AC6",
+        "RDR-AC7",
+        "RDR-AC8",
+        "RDR-AC9",
+        "RDR-AC10",
+        "RDR-AC11",
+        "RDR-AC12"
+      ],
+      "line": "A gate can declare readers that read each item before the judge, and their results appear under the heading Reader results.",
+      "group": "Runs",
+      "note": "The gate declaration readers starts one session for each item of a set, keeps each ended result so a rerun of the attempt starts only readers that have not ended, counts their cost against the run's cap, and gives the judge the results under the heading Reader results."
     }
   ],
   "release": {
@@ -68,7 +98,8 @@
     "highlights": [
       "The notes of 0.12.0 carry a summary, highlights and an upgrade step.",
       "The published wheel and source archive hold the change notes of every release.",
-      "`handover` hands a lost runner to the improvement loop; `status`, `attention` and `stop` write nothing and name it."
+      "`handover` hands a lost runner to the improvement loop; `status`, `attention` and `stop` write nothing and name it.",
+      "A gate's readers declaration puts one session on each item; the judge sees the results under Reader results."
     ],
     "upgrade": [
       {

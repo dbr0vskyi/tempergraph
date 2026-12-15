@@ -17,7 +17,7 @@ from typing import Any
 from tempergraph.run.events import records as read_records
 
 STEP_KINDS = ("step", "retry")
-JUDGE_KINDS = ("judge", "judge_reask", "judge_reread", "grouping")
+JUDGE_KINDS = ("judge", "judge_reask", "judge_reread", "grouping", "reader")
 LOOP_REPEAT = 5
 
 
