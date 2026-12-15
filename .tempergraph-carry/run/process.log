@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/v1",
+  "message": "temperspec/v1 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--v1",
+    "resume": "tempergraph resume temperspec v1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g2",
+        "text": "G2: The review gate has no judge once `ts-rev-blockers` is check-verified, and a gate with no judge takes one back target (HUM-B18, the record `a-gate-with-no-judge-may-send-the-run-back-with-its-findings.adr.md`), while criterion 2 sends a blocking finding to the plan step or the code step. The record's stated reason (one target is enough; a target chosen by the findings is its revisit case) applies here. How should the run proceed? a) \u2026 b) keep the record and HUM-B18 and stop for a changed re\u2026",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u3",
+        "text": "U3: How does the gate send the run to the step the check names, with one back target allowed? a) the same decision as G2, a b) the same decision as G2, b (stop for a changed request)",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "g6",
+        "text": "G6: Once no judge runs at the review gate, nothing can state that a finding marked `cannot be met` stops the run (research note conclusions 1 and 2), yet IRV-B28 keeps that pause. How should the run proceed? a) follow the task and keep the pause: add to the engine a way\u2026 b) keep the behaviours as they are and stop for a changed request c) drop the pause for the review: IRV-B28 and JRD-B15 are rewritten so that a finding marked `cannot be met` is shown in the evidence and has no pause of its own",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: The same question as G6, from the side of the task's criteria: how does the gate keep the pause for a finding marked `cannot be met`? a) the same decision as G6, a b) the same decision as G6, b (stop for a changed request) c) the same decision as G6, c",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-16T17:15:58+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/v1 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/v1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.1+df95448070d3",
+    "registered_version": "0.9.1+df95448070d3",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g2",
+          "text": "G2: The review gate has no judge once `ts-rev-blockers` is check-verified, and a gate with no judge takes one back target (HUM-B18, the record `a-gate-with-no-judge-may-send-the-run-back-with-its-fin\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u3",
+          "text": "U3: How does the gate send the run to the step the check names, with one back target allowed? a) the same decision as G2, a b) the same decision as G2, b (stop for a changed request)",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "g6",
+          "text": "G6: Once no judge runs at the review gate, nothing can state that a finding marked `cannot be met` stops the run (research note conclusions 1 and 2), yet IRV-B28 keeps that pause. How should the run \u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u1",
+          "text": "U1: The same question as G6, from the side of the task's criteria: how does the gate keep the pause for a finding marked `cannot be met`? a) the same decision as G6, a b) the same decision as G6, b (\u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "b",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 3.369224,
+      "estimated": 2.461732,
+      "incomplete": false,
+      "sessions": 21
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "output_contract"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 2.451988,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.917236,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.1",
+      "segment": 0,
+      "last_seq": 130
+    },
+    "events": [
+      "127 2026-12-15T17:15:58.660Z paused at ask_owner (input): tempergraph resume temperspec v1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_\u2026",
+      "126 2026-12-15T17:15:58.659Z gate ask_owner: ESCALATE -> human",
+      "125 2026-12-15T17:15:58.657Z entered ask_owner (visit 1, from proceed)",
+      "124 2026-12-15T17:15:58.624Z route ask_route -> ask_owner",
+      "123 2026-12-15T17:15:58.623Z gate ask_route: PROCEED -> ask_owner",
+      "122 2026-12-15T17:15:58.622Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/v1 --since 121",
+    "resume": [
+      "tempergraph resume temperspec v1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "left_out": {}
+  }
+}
+temperspec/v1: temperspec/v1 is waiting for a person
+  tempergraph resume temperspec v1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/v1 (temperspec)
+state: paused
+version: 0.9.1+df95448070d3 registered: 0.9.1+df95448070d3
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g2: G2: The review gate has no judge once `ts-rev-blockers` is check-verified, and a gate with no judge takes one back target (HUM-B18, the record `a-gate-with-no-judge-may-send-the-run-back-with-its-fin…; choices: a, b; default: b; required
+  u3: U3: How does the gate send the run to the step the check names, with one back target allowed? a) the same decision as G2, a b) the same decision as G2, b (stop for a changed request); choices: a, b; default: b; required
+  g6: G6: Once no judge runs at the review gate, nothing can state that a finding marked `cannot be met` stops the run (research note conclusions 1 and 2), yet IRV-B28 keeps that pause. How should the run …; choices: a, b, c; default: b; required
+  u1: U1: The same question as G6, from the side of the task's criteria: how does the gate keep the pause for a finding marked `cannot be met`? a) the same decision as G6, a b) the same decision as G6, b (…; choices: a, b, c; default: b; required
+attempt: none recorded
+budgets:
+  triage.retries: used 1 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause output_contract
+units by cost:
+  read_gap: 2.451988 (complete)
+  triage: 0.917236 (complete)
+cost: reported 3.369224, estimated 2.461732, incomplete False, sessions 21
+run: engine 0.12.1, segment 0, last seq 130
+last records:
+  127 2026-12-15T17:15:58.660Z paused at ask_owner (input): tempergraph resume temperspec v1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_…
+  126 2026-12-15T17:15:58.659Z gate ask_owner: ESCALATE -> human
+  125 2026-12-15T17:15:58.657Z entered ask_owner (visit 1, from proceed)
+  124 2026-12-15T17:15:58.624Z route ask_route -> ask_owner
+  123 2026-12-15T17:15:58.623Z gate ask_route: PROCEED -> ask_owner
+  122 2026-12-15T17:15:58.622Z check ask_route: PASS
+read on with: tempergraph events temperspec/v1 --since 121
+resume:
+  tempergraph resume temperspec v1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/v1 --detail --unit ask_owner
+        tempergraph attention
