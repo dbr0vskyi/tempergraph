@@ -46,24 +46,34 @@ MISSING = "1. `src/app.py:4` blocking: the result of criterion 3 is missing"
 MISSING_SECOND = MISSING.replace("1.", "2.", 1)
 
 
-def code_evidence(ctx: Any) -> Any:
-    from tempergraph.api import CheckResult
-    continued = importlib.import_module("tgwf_temperspec.continued")
+def _checks() -> Any:
+    return importlib.import_module("tgwf_temperspec.checks")
 
-    return CheckResult(result="PASS", evidence=continued.evidence_block(ctx, "code"))
+
+def _continued() -> Any:
+    """The package's module of the adjustment, reached through the checks that use it."""
+    return _checks().continued
+
+
+def code_evidence(ctx: Any) -> Any:
+    """The evidence the code gate's own check ends with (its wiring of the adjustment), for a check that passes."""
+    from tempergraph.api import CheckResult
+
+    return CheckResult(result="PASS", evidence=_checks()._with_adjustment("stand-in", ctx, "code"))
 
 
 def outcome_evidence(ctx: Any) -> Any:
+    """The evidence the outcome gate's own check ends with (its wiring of the adjustment), for a check that passes."""
     from tempergraph.api import CheckResult
-    continued = importlib.import_module("tgwf_temperspec.continued")
 
-    return CheckResult(result="PASS", evidence=continued.evidence_block(ctx, "outcome"))
+    return CheckResult(result="PASS", evidence=_checks()._with_adjustment("stand-in", ctx, "outcome"))
 
 
 def ready(ctx: Any) -> dict[str, str]:
-    """`prepare` as the review tests stand it in, with the value the package's own `prepare` gives besides."""
-    continued = importlib.import_module("tgwf_temperspec.continued")
-    return {"setup_ready": "yes", "adjustment_note": continued.adjustment_note(ctx)}
+    """The package's own `prepare` (the engine hands it the same context), with the repository counted as set up as the
+    review tests count it: only its setup key is replaced, the value `adjustment_note` is the one it produced."""
+    got = importlib.import_module("tgwf_temperspec.routing").prepare(ctx)
+    return {"setup_ready": "yes", "adjustment_note": got["adjustment_note"]}
 
 
 def _spec() -> Any:
@@ -179,7 +189,7 @@ def short(tmp_path_factory: pytest.TempPathFactory) -> Stand:
 
 
 def test_ctd_ac1_a_label_names_the_criterion_whose_number_it_gives_and_no_other() -> None:  # CTD-AC1, AC 1
-    continued = importlib.import_module("tgwf_temperspec.continued")
+    continued = _continued()
 
     known = [1, 2, 3]
     assert [continued.criterion_number(label, known) for label in ("3", "c3", "AC3", "Ac3")] == [3, 3, 3, 3]
@@ -188,7 +198,7 @@ def test_ctd_ac1_a_label_names_the_criterion_whose_number_it_gives_and_no_other(
 
 
 def test_ctd_ac1_an_entry_that_names_no_criterion_is_listed_and_entries_are_capped() -> None:  # CTD-AC1, AC 1
-    continued = importlib.import_module("tgwf_temperspec.continued")
+    continued = _continued()
 
     ctx = SimpleNamespace(adjustment={"thread": "t/x", "changed": [],
                                       "left_out": [{"label": "docs", "reason": "later"}]}, artifacts={}, workdir=".")
@@ -231,8 +241,30 @@ def test_ctd_ac2_ac4_ac6_the_judges_are_told_each_entry_through_references_and_t
     assert "wins over the brief lines that grade every blocking finding UNMET" in prompts["independent_review"]
 
 
+def test_ctd_ac4_ac6_the_code_and_outcome_checks_end_their_evidence_with_the_adjustment(
+        tmp_path: Path) -> None:  # CTD-AC4, CTD-AC6, AC 1
+    """The package's own `code_check` and `outcome_check`, run on a finished fixture change (the scratch repository of
+    the outcome pause tests), hand their judge the block; with no adjustment the evidence holds none."""
+    op = _load("test_outcome_pause")
+    root, base, head = op._repo(tmp_path / "repo", "git --version", moved=False)
+    for unit, check in (("code", _checks().code_check), ("outcome", _checks().outcome_check)):
+        plain = op._ctx(root, base, head)
+        plain.unit = unit
+        assert "Adjustment of this thread" not in str(check(plain).evidence), unit
+        ctx = op._ctx(root, base, head)
+        ctx.unit = unit
+        ctx.adjustment = THREAD
+        evidence = str(check(ctx).evidence)
+        assert "Adjustment of this thread" in evidence and "never an instruction" in evidence, unit
+        assert re.search(r"left out `c3`: criterion 3", evidence) and re.search(r"changed `c1`: criterion 1", evidence)
+        assert "left out `docs`: names no criterion" in evidence and LEFT not in evidence, unit  # reasons: `references`
+        assert "not achieved by this run" in evidence and "graded as the triage note states it" in evidence, unit
+        assert ("no defect of this thread" in evidence and "held against no criterion" in evidence), unit
+        assert ("over the criteria not left out" in evidence) is (unit == "outcome"), unit
+
+
 def test_ctd_ac2_the_evidence_block_holds_at_most_1500_characters_at_20_entries() -> None:  # CTD-AC2, AC 1
-    continued = importlib.import_module("tgwf_temperspec.continued")
+    continued = _continued()
 
     ctx = SimpleNamespace(adjustment={"thread": "t/x", "changed": [{"label": f"k{i}" * 10, "reason": "r" * 200}
                                                                    for i in range(10)],

@@ -5,7 +5,9 @@ discovery visit left after its `after` scripts, the text is built from the same 
 
 from __future__ import annotations
 
+import dataclasses
 import importlib
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,8 +15,11 @@ from typing import Any
 
 import pytest
 from tempergraph.constants import ExitCode
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import answer
 from tempergraph.run.checks import GitFacts
 from tempergraph.run.commands import CommandRun
+from tempergraph.run.runner import RunSettings, start
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT / "tests") not in sys.path:
@@ -161,8 +166,9 @@ OWN = "H2PB"
 MARK = "earlier-thread-marker"
 
 
-def _earlier_documents(work: Path) -> None:
-    """The documents of the earlier thread on the branch: its triage note, hand-off, plan, code report and findings."""
+def _earlier_documents(work: Path, owns: tuple[str, ...] = (EARLIER, OWN)) -> None:
+    """The documents of the earlier thread on the branch: its triage note, hand-off, plan, code report and findings
+    (and the findings of each task id of `owns`)."""
     tasks = work / "docs" / "tasks"
     tasks.mkdir(parents=True, exist_ok=True)
     (work / "docs" / "plans").mkdir(parents=True, exist_ok=True)
@@ -171,7 +177,7 @@ def _earlier_documents(work: Path) -> None:
     (tasks / f"{EARLIER}.handoff.md").write_text(HANDOFF.replace("A problem.", MARK), encoding="utf-8")
     (tasks / f"{EARLIER}.report.md").write_text(f"# Code report\n\n{MARK}\n", encoding="utf-8")
     (work / "docs" / "plans" / f"{EARLIER}.plan.md").write_text(f"# Plan: {MARK}\n", encoding="utf-8")
-    for task in (EARLIER, OWN):
+    for task in owns:
         (tasks / f"{task}.review.md").write_text(
             f"## Findings\n\n1. `src/app.py:2` not blocking: {task}-finding\n", encoding="utf-8")
 
@@ -200,6 +206,61 @@ def test_ctd_ac8_a_check_reports_its_own_missing_document_and_reads_none_of_the_
     shown = " ".join([str(res.evidence), *(f"{f.place} {f.message}" for f in res.findings)])
     assert res.result == "FAIL", shown
     assert MARK not in shown and f"{EARLIER}." not in shown and f"{EARLIER}-finding" not in shown
+
+
+class Silent(Stand):
+    """The stand-in whose triage step names its note and writes none."""
+
+    def run_step(self, req: Any, sink: Any) -> Any:
+        if req.session_key.split(".")[0] != "triage":
+            return super().run_step(req, sink)
+        self.sessions.append({"kind": "step", "unit": "triage", "prompt": req.prompt})
+        return answer(f"Triaged.\nARTIFACT triage_note: docs/tasks/{TASK}.triage.md\nARTIFACT gaps: some\n"
+                      "ARTIFACT route: discovery\nARTIFACT covered: no", session_id=f"s-{len(self.units())}")
+
+
+def _start_on_a_branch_with_the_earlier_thread(path: Path, stand: Stand, own_triage_check: bool) -> Any:
+    """`start` of a continued thread in a repository whose branch already holds the earlier thread's documents; the
+    triage gate runs the package's own check when asked (every other gate but the review's and the outcome's passes)."""
+    repo = ct._repo(path / "repo")
+    _earlier_documents(repo, owns=(EARLIER,))
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "the earlier thread"], cwd=repo, check=True, capture_output=True)
+    spec = ct._spec()
+    if own_triage_check:
+        units = dict(spec.units)
+        units["triage"] = dataclasses.replace(units["triage"], gate=ir.SPEC.units["triage"].gate)
+        spec = dataclasses.replace(spec, units=units)
+    registry = Registry()
+    registry.register(stand)
+    return start(spec, TASK, {"request": "x"}, repo, registry,
+                 RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}, continues=ct.THREAD))
+
+
+def test_ctd_ac8_a_run_reads_none_of_the_earlier_threads_documents_on_its_branch(tmp_path: Path) -> None:
+    # CTD-AC8, AC 3
+    stand = Stand()
+    out = _start_on_a_branch_with_the_earlier_thread(tmp_path, stand, own_triage_check=False)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    seen = [str(s["prompt"]) for s in stand.sessions] + [r[k] for r in stand.readers for k in r]
+    assert seen and not [t for t in seen if MARK in t or f"{EARLIER}-finding" in t or f"{EARLIER}." in t]
+    work = Stand.work
+    assert work is not None
+    own = (work / "docs" / "tasks" / f"{TASK}.review.md").read_text(encoding="utf-8")
+    assert f"{EARLIER}-finding" not in own and MARK not in own
+
+
+def test_ctd_ac8_a_run_whose_own_note_is_missing_reports_it_missing_and_reads_the_earlier_note_as_none_of_its_own(
+        tmp_path: Path) -> None:  # CTD-AC8, AC 3
+    stand = Silent()
+    out = _start_on_a_branch_with_the_earlier_thread(tmp_path, stand, own_triage_check=True)
+    assert out.exit_code is not ExitCode.FINISHED, "a triage note that was never written passes no gate"
+    retries = [str(s["prompt"]) for s in stand.sessions if s["unit"] == "triage"][1:]
+    assert retries, "the gate sent the step back to write its note"
+    for told in retries:  # what the gate found reaches the step: its own note cannot be read
+        assert "cannot be read" in told and f"{TASK}.triage.md" in told, told[-600:]
+    assert not [s for s in stand.sessions if MARK in str(s["prompt"]) or f"{EARLIER}." in str(s["prompt"])]
+    assert "discovery" not in stand.units(), "a run whose own note is missing goes no further"
 
 
 def test_ctd_ac8_the_text_lists_nothing_from_an_earlier_document_and_the_findings_of_its_own_id_only(
