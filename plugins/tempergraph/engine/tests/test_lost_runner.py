@@ -352,7 +352,8 @@ def test_attention_lists_a_pause_once_beside_a_lost_runner(repo: Path, monkeypat
     before = hash_tree(paused_dir)
     code, doc, err = verb(repo, "attention", "--json")
     assert code == 0, err
-    assert [i["thread_id"] for i in doc["items"]] == ["demo/T-1"]  # the pause once; a lost runner is no pause
+    assert [i["thread_id"] for i in doc["items"] if i["kind"] != "lost_runner"] == ["demo/T-1"]  # the pause once
+    assert [i["thread_id"] for i in doc["items"] if i["kind"] == "lost_runner"] == ["demo/T-2"]  # LRH-B5: named only
     assert hash_tree(paused_dir) == before  # the paused thread's run folder is unchanged
     assert lost_rows(repo, "T-2") == []  # `attention` hands nothing over
     assert lost_rows(repo, "T-1") == []
@@ -378,6 +379,6 @@ def test_the_verbs_keep_their_results_when_the_hand_off_fails(repo: Path, monkey
 
     monkeypatch.setattr(lost, "settle", boom)
     code, text, err = verb(repo, "attention", ex=ex)
-    assert code == 0 and "Nothing is waiting on a person" in text, err
+    assert code == 0 and "tempergraph handover demo/T-1" in text, err  # LRH-B5: still lost and unrecorded, so named
     assert verb(repo, "status", "demo/T-1", ex=ex)[0] == 0 and verb(repo, "stop", "demo/T-1", ex=ex)[0] == ExitCode.USAGE
     assert ex.calls == [] and exits(repo) == []
