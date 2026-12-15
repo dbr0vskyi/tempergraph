@@ -48,6 +48,20 @@ def _not_selected(record: Mapping[str, Any] | None) -> set[str]:
     return {str(k) for k in left} if isinstance(left, Mapping) else set()
 
 
+def rulings_of(values: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Each ruling given, revoked or not, in the order of the state: its id, unit, scope, time and the caller's kind;
+    never its text (RCW-AC9, RCW-AC10)."""
+    out: list[dict[str, Any]] = []
+    for r in (values.get("rulings") or {}).values():
+        if not isinstance(r, Mapping) or not r.get("id"):
+            continue
+        by = r.get("by")
+        kind = by.get("kind") if isinstance(by, Mapping) else None
+        out.append({"id": r["id"], "given_at": r.get("given_at"), "applies_to": list(r.get("applies_to") or []),
+                    "at": r.get("at"), "caller_kind": kind})
+    return out
+
+
 def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: str | None = None
           ) -> dict[str, Any] | None:
     """The `OutcomeRecord` of a thread so far; None for a workflow with no final criteria. `child` names the
@@ -103,6 +117,9 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
                               "criteria": criteria, "intermediate": intermediate, "later": []}
     if left:
         record["left_out"] = left
+    given = rulings_of(values) if child is None else []
+    if given:
+        record["rulings"] = given
     if child is not None:  # SWF-B9: a child's record from inside a parent says so (`spec` carries the parent's name there)
         record["origin"] = f"{CHILD_ORIGIN}{spec.name}"
     kids = {name: c["outcome"] for name, c in ((values.get("run") or {}).get("children") or {}).items()
