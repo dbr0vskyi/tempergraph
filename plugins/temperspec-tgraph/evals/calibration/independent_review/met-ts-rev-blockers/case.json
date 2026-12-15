@@ -2,9 +2,310 @@
   "schema_version": 1,
   "case_id": "met-ts-rev-blockers",
   "gate": "independent_review",
-  "labels": [],
+  "labels": [
+    {
+      "criterion_id": "ts-rev-blockers",
+      "expected": "MET",
+      "reason": "All 1 findings under Findings in TASK-7.review.md are marked not blocking.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "2378e2cd24c03c25",
+      "at": "2026-12-10T11:53:56.190Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    },
+    {
+      "criterion_id": "ts-rev-commit",
+      "expected": "MET",
+      "reason": "check.json result is PASS with no finding listed for ts-rev-commit; the fixture holds no per-criterion line to quote.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "1651b2fe680938e7",
+      "at": "2026-12-10T11:53:56.192Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    },
+    {
+      "criterion_id": "ts-rev-form",
+      "expected": "MET",
+      "reason": "check.json result is PASS with no finding listed for ts-rev-form; the fixture holds no per-criterion line to quote.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "212abed2c677013b",
+      "at": "2026-12-10T11:53:56.200Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    },
+    {
+      "criterion_id": "ts-rev-session",
+      "expected": "MET",
+      "reason": "check.json result is PASS with no finding listed for ts-rev-session; the fixture holds no per-criterion line to quote.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "8792a4877776c613",
+      "at": "2026-12-10T11:53:56.202Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    }
+  ],
   "provenance": "synthetic",
-  "state": "candidate",
+  "state": "reviewed",
   "split": "holdout",
   "reach": {
     "ts-rev-blockers": "findings"
@@ -13,5 +314,170 @@
     "criterion_id": "ts-rev-blockers",
     "expected": "MET",
     "reason": "The only finding is marked not blocking."
-  }
+  },
+  "proposals": [
+    {
+      "criterion_id": "ts-rev-form",
+      "expected": "MET",
+      "reason": "check.json result is PASS with no finding listed for ts-rev-form; the fixture holds no per-criterion line to quote.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "212abed2c677013b",
+      "fixture_digest": "67c3d76cb8100ffb",
+      "at": "2026-12-10T05:33:55.331Z"
+    },
+    {
+      "criterion_id": "ts-rev-session",
+      "expected": "MET",
+      "reason": "check.json result is PASS with no finding listed for ts-rev-session; the fixture holds no per-criterion line to quote.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "8792a4877776c613",
+      "fixture_digest": "67c3d76cb8100ffb",
+      "at": "2026-12-10T05:34:05.389Z"
+    },
+    {
+      "criterion_id": "ts-rev-commit",
+      "expected": "MET",
+      "reason": "check.json result is PASS with no finding listed for ts-rev-commit; the fixture holds no per-criterion line to quote.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "1651b2fe680938e7",
+      "fixture_digest": "67c3d76cb8100ffb",
+      "at": "2026-12-10T05:34:06.783Z"
+    },
+    {
+      "criterion_id": "ts-rev-blockers",
+      "expected": "MET",
+      "reason": "All 1 findings under Findings in TASK-7.review.md are marked not blocking.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "2378e2cd24c03c25",
+      "fixture_digest": "67c3d76cb8100ffb",
+      "at": "2026-12-10T05:34:08.372Z"
+    }
+  ],
+  "producer_family": "unknown",
+  "criteria_digest": "c86c4c2fb68f357e",
+  "fixture_digest": "67c3d76cb8100ffb"
 }
