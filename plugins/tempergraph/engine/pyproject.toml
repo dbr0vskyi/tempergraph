@@ -51,6 +51,7 @@ Changelog = "https://github.com/dbr0vskyi/tempergraph/releases"
 [project.optional-dependencies]
 dev = [
     "build>=1.0",
+    "setuptools>=69",
     "pytest>=8",
     "pytest-xdist>=3.5",
     "python-dateutil>=2.9",
