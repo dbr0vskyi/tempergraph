@@ -19,7 +19,8 @@ from tempergraph.improve.record import unjudged_pause_findings
 from .test_loop_child import judge_says, loop_rows
 from .test_run import registry
 
-COUNTED = ("answer_overrode:check", "upstream_confirmed:draft", "retry_passed_unchanged:budget", "retry_same_failure")
+COUNTED = ("retry_passed_unchanged:blocked",)  # FFD-B7: the one cause that files by its count; a second run is needed
+NEVER = ("answer_overrode:check", "upstream_confirmed:draft", "retry_same_failure")  # HLF-B5: judged, never filed
 
 
 def seed(root: Path, n: int, cause: str, *, count: int = 1, rows: int = 1, side: str = "workflow",
@@ -57,6 +58,19 @@ def test_ffd_ac7_three_runs_file_one_issue_and_two_file_none(tmp_path: Path, cau
     assert [r["op"] for r in out["results"]] == ["filed"] and len(host.issues) == 1
 
 
+@pytest.mark.parametrize("cause", NEVER)
+def test_hlf_ac5_an_answer_cause_with_no_judge_answer_is_not_judged_and_with_one_is_never_filed(
+        tmp_path: Path, cause: str) -> None:  # HLF-AC5, FFD-AC7
+    root = tmp_path / ".tempergraph"
+    host = MemoryCodeHost()
+    out = child.process(seed(root, 1, cause), registry(standin("claude", judges=[silent_judge()])), host)
+    assert [r["reason"] for r in out["results"]] == ["not_judged"]
+    reg = registry(standin("claude", judges=[judge_says(0.9)] * 3))
+    for n in (2, 3, 4):
+        out = child.process(seed(root, n, cause), reg, host)
+    assert [r["reason"] for r in out["results"]] == ["never_filed"] and not host.issues
+
+
 def test_ffd_ac7_a_judge_that_denies_the_finding_does_not_stop_it_filing(tmp_path: Path) -> None:  # FFD-AC7
     root = tmp_path / ".tempergraph"
     host = MemoryCodeHost()
@@ -69,8 +83,8 @@ def test_ffd_ac7_a_judge_that_denies_the_finding_does_not_stop_it_filing(tmp_pat
 
     reg = registry(standin("claude", judges=[spy] * 3))
     for n in (1, 2, 3):
-        out = child.process(seed(root, n, "answer_overrode:check"), reg, host)
-    fp = record.fingerprint("workflow", "demo", "answer_overrode:check", "draft")
+        out = child.process(seed(root, n, "retry_passed_unchanged:blocked"), reg, host)
+    fp = record.fingerprint("workflow", "demo", "retry_passed_unchanged:blocked", "draft")
     assert all(fp in p for p in prompts)  # the prompt lists the finding
     assert [r["op"] for r in out["results"]] == ["filed"] and len(host.issues) == 1
 
@@ -84,7 +98,10 @@ def test_ffd_ac8_resume_no_progress_files_on_a_thread_count_of_two(tmp_path: Pat
     assert below["reason"] == "below_count" and not host.issues
     rows = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result"]
     assert rows[0]["count"] == 1 and all(k not in rows[0] for k in ("runs", "requests", "machines"))
-    out = child.process(seed(root, 2, "resume_no_progress", side="engine", rows=2), reg, host)  # two segments
+    alone = tmp_path / "alone" / ".tempergraph"  # HLF-AC5: a count of 2 in one thread alone needs a second run
+    out = child.process(seed(alone, 1, "resume_no_progress", side="engine", rows=2), reg, host)
+    assert [r["reason"] for r in out["results"]] == ["one_run"] and not host.issues
+    out = child.process(seed(root, 2, "resume_no_progress", side="engine", rows=2), reg, host)  # F-1 saw it too
     assert [r["op"] for r in out["results"]] == ["filed"] and len(host.issues) == 1
     filed = [r for r in loop_rows(root, "F-2") if r["kind"] == "issue_filed"]
     assert filed and filed[0]["reason"] == "fault"
@@ -103,7 +120,7 @@ def test_ffd_ac8_decide_counts_one_finding_of_count_two(tmp_path: Path) -> None:
 def test_sil_ac46_a_pause_finding_of_these_causes_needs_no_judge_answer(tmp_path: Path) -> None:  # SIL-AC46
     root = tmp_path / ".tempergraph"
     thread = "demo/F-1"
-    seed(root, 1, "answer_overrode:check", segment_exit=3)
+    seed(root, 1, "retry_passed_unchanged:blocked", segment_exit=3)
     other = record.read_findings(root, "demo", "F-1")
     fp_other = record.fingerprint("workflow", "demo", "slow_step", "draft")
     extra = {**other[0], "cause": "slow_step", "fingerprint": fp_other}
@@ -122,7 +139,7 @@ def test_ffd_ac9_loop_results_hold_the_reason_and_the_counted_numbers(tmp_path: 
     root = tmp_path / ".tempergraph"
     host = MemoryCodeHost()
     reg = registry(standin("claude", judges=[silent_judge()] * 3))
-    cause = "retry_same_failure"
+    cause = "retry_passed_unchanged:blocked"
     for n in (1, 2):
         child.process(seed(root, n, cause), reg, host)
     first = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result"][0]

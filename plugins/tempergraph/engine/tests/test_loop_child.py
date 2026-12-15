@@ -14,7 +14,7 @@ from tempergraph import detach
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionResult, Usage
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import child, filing
+from tempergraph.improve import child, filing, record
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.record import read_findings
 from tempergraph.store.layout import home_path
@@ -48,8 +48,16 @@ def tickets() -> list[Path]:
     return sorted(child.tickets_dir(home_path()).glob("*.json"))
 
 
+def second_thread(repo: Path, task: str, other: str = "L-0") -> None:
+    """HLF-B7: a second thread of the workflow recorded the fingerprints of `task`'s findings, so no finding is held."""
+    root = repo / ".tempergraph"
+    lines = [{**f, "thread": f"demo/{other}"} for f in read_findings(root, "demo", task)]
+    record.write_findings(root, "demo", other, f"demo/{other}", lines)
+
+
 def test_ticket_then_judged_filing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-B1, B2
     blocked_run(repo, "L-1", monkeypatch)
+    second_thread(repo, "L-1")  # HLF-AC1: one issue still opens once a second thread recorded it
     (t,) = tickets()
     doc = json.loads(t.read_text())
     assert doc["thread"] == "demo/L-1" and doc["fingerprints"] and doc["lenses"]["friction"]
@@ -73,6 +81,7 @@ def test_ticket_then_judged_filing(repo: Path, monkeypatch: pytest.MonkeyPatch) 
     assert summary[0]["filed"] == len([r for r in out["results"] if r["op"] in ("filed", "commented")]) == 1
     assert summary[0]["top"] == [] and summary[0]["thread"] == "demo/L-1"
     blocked_run(repo, "L-2", monkeypatch)  # the same cause again: a comment, never a second issue
+    second_thread(repo, "L-2", "L-0b")
     d2 = json.loads(tickets()[0].read_text())
     d2["issue_repository"] = spec_repo
     tickets()[0].write_text(json.dumps(d2))
@@ -80,10 +89,24 @@ def test_ticket_then_judged_filing(repo: Path, monkeypatch: pytest.MonkeyPatch) 
     assert len(host.issues) == 1 and [r["op"] for r in out2["results"] if r["op"] != "recorded"] == ["commented"]
 
 
+def test_a_ticket_of_one_thread_alone_is_held_one_run_and_opens_no_issue(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # HLF-AC1
+    blocked_run(repo, "L-1", monkeypatch)
+    (t,) = tickets()
+    doc = json.loads(t.read_text())
+    doc["issue_repository"] = "team/notes"
+    t.write_text(json.dumps(doc))
+    host = MemoryCodeHost()
+    (out,) = child.drain(registry=registry(standin("claude", judges=[judge_says(0.9)])), host=lambda: host)
+    assert "one_run" in {r.get("reason") for r in out["results"]} and not host.issues
+    assert not {r["op"] for r in out["results"]} - {"recorded"}
+
+
 def test_sil_ac5_the_review_runs_first_and_the_child_still_records_and_never_fails_the_parent(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # SIL-AC5 (SIL-B17): the session review comes before deciding and filing; records and ledger row survive the order
     blocked_run(repo, "L-9", monkeypatch)
+    second_thread(repo, "L-9")  # HLF-B1: a second thread recorded it, so the finding files
     (t,) = tickets()
     doc = json.loads(t.read_text())
     root = repo / ".tempergraph"
@@ -138,6 +161,7 @@ def test_low_confidence_or_unparsed_is_recorded(repo: Path, monkeypatch: pytest.
 
 def test_dry_run_files_nothing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-B6
     blocked_run(repo, "L-5", monkeypatch, dry_run=True)
+    second_thread(repo, "L-5")  # HLF-B1: a second thread recorded it, so the dry run would file
     d = json.loads(tickets()[0].read_text())
     assert d["dry_run"] is True
     d["issue_repository"] = "team/notes"

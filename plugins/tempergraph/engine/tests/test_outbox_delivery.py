@@ -174,7 +174,7 @@ def test_the_loop_child_writes_a_dropped_entry_as_a_loop_result(tmp_path: Path) 
     old = (datetime.now(UTC) - timedelta(days=31)).isoformat()
     Outbox.at(root).add({"op": "reopen", "repo": REPO, "number": 4, "queued_at": old})
     reg = registry(standin("claude", judges=[judge_says(0.5)]))
-    out = child.process(friction_ticket(root, 1), reg, MemoryCodeHost())
+    out = child.process(friction_ticket(root, 1), reg, MemoryCodeHost())  # one thread alone: held `one_run`, no create
     assert any(r.get("op") == "outbox_dropped" for r in out["results"])
     rows = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result" and r["op"] == "outbox_dropped"]
     assert len(rows) == 1 and rows[0]["reason"] == "expired" and rows[0]["number"] == 4

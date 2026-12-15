@@ -27,7 +27,7 @@ from tempergraph.improve import child
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.loop_text import first_line
-from tempergraph.improve.record import findings_path
+from tempergraph.improve.record import findings_path, read_findings, write_findings
 from tempergraph.package.loader import load_package
 from tempergraph.run.runner import RunSettings
 
@@ -88,6 +88,15 @@ def _name_a_failing_thing(repo: Path, task: str) -> None:
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 
+def _second_thread(repo: Path, task: str) -> None:
+    """HLF-B1: the loop holds a finding that one run saw; a second thread of the workflow recorded the same
+    fingerprints, so the exit's findings pass the hold."""
+    root = repo / ".tempergraph"
+    other = f"{task}-other"
+    lines = [{**f, "thread": f"{SPEC.name}/{other}"} for f in read_findings(root, SPEC.name, task)]
+    write_findings(root, SPEC.name, other, f"{SPEC.name}/{other}", lines)
+
+
 def _exit(repo: Path, task: str, *argv: str, spec: Any = None) -> tuple[dict[str, Any], dict[str, Any],
                                                                       MemoryCodeHost]:
     """One thread run to its final exit, with a phase whose first attempt fails its gate (a finding for the loop):
@@ -100,6 +109,7 @@ def _exit(repo: Path, task: str, *argv: str, spec: Any = None) -> tuple[dict[str
     doc = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps({**doc, "review": "off"}), encoding="utf-8")
     _name_a_failing_thing(repo, task)
+    _second_thread(repo, task)
     host = MemoryCodeHost()
     registry = Registry()
     registry.register(standin("claude", judges=[_judge]))

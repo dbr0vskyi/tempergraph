@@ -38,7 +38,9 @@ from tempergraph.improve.loop_text import first_line, place_line
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 MACHINE_LABEL = "machine-filed"  # ISS-B1: every new issue carries it beside `tempergraph-loop`
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
-COUNT_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure"})
+COUNT_CAUSES = frozenset({"retry_passed_unchanged"})  # FFD-B7: files by the pattern rule alone, with no judge answer
+ANSWER_SECTION_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged",
+                                   "retry_same_failure", "resume_no_progress"})  # ISS-B19: `## What was answered`
 NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing"})  # FFD-B17: the detail names the failing thing
 THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
 
@@ -231,7 +233,8 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     `not_judged` (SIL-B35), `not_attributed`, `few_answers` or `below_count`. A finding of a class other than
     `fault` is recorded under its class word (`designed` among them, FFD-B18). A friction finding that would file,
     by its judge's answers or by its count alone (FFD-B7, FFD-B8), but names no unit or no failing thing (a failed
-    id, a criterion, or a naming cause's detail) is recorded `no_failing_thing` (FFD-B17)."""
+    id, a criterion, or a naming cause's detail) is recorded `no_failing_thing` (FFD-B17). A decision to file is
+    then held or passed by `hold.apply` (HLF-B1): the hold sits above this function."""
     f = c.finding
     repo = repository(f, issue_repository)
     if f.get("class") == "infra":  # ENC-B2, ENC-B3: a cause of the environment is local or recurring
@@ -280,7 +283,7 @@ def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, 
     """The decision of a friction finding that files by its count alone, whatever its judge answered (FFD-B7, FFD-B8),
     or None for a finding its judge's answers decide."""
     f = c.finding
-    if base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone
+    if base in COUNT_CAUSES:  # FFD-B7: `retry_passed_unchanged` files by the pattern rule alone
         counts, met = _pattern(c, history, now)
         if met:
             return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
@@ -1209,7 +1212,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     log = _log_rows(ctx, collector)
     figures = _figures(ds, collector, ctx)
     answered = (["## What was answered", *_answered(ds, collector), ""]
-                if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else [])
+                if str(f.get("cause") or "").split(":", 1)[0] in ANSWER_SECTION_CAUSES else [])
     for fp in fps:
         _emit(collector, "fingerprint", "fingerprint", fp)
     _emit(collector, "fingerprint", "cause_key", key)

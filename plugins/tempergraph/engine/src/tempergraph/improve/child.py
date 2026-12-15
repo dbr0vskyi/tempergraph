@@ -745,6 +745,13 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                       **{**context, "records": _records(root, wf, etask)}))
     history = _history(root, wf, thread)
     decisions = [filing.decide(c, history, str(t.get("issue_repository") or "")) for c in cands]
+    try:  # HLF-B1, HLF-B5: the hold above `decide`; a failed hold leaves the decisions as they were (SIL-B1)
+        from tempergraph.improve import hold
+
+        reruns = hold.rerun_map(root, wf)
+        decisions = [hold.apply(d, history, reruns) for d in decisions]
+    except Exception:  # noqa: BLE001 - best effort
+        pass
     try:  # LFS-B16: the outbox as it stood before the filing, for the ledger of reports
         outbox_before = [dict(e) for e in filing.Outbox.at(root).entries()]
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
