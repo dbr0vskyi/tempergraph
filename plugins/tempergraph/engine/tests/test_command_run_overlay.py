@@ -557,12 +557,15 @@ def test_kil_ac7_a_preview_leaves_an_overlaid_command_to_the_gate_while_the_turn
     free.cleanup()
 
 
-ENV_REASON = "not a base run: environment reaches the workspace or main checkout"
+ENV_REASON = "not a base run: environment cannot be cleaned"
 
 
-def test_cro_ac8_an_environment_that_reaches_the_workspace_refuses_before_a_stored_overlay_result_or_a_held_run(
+def test_cro_ac8_a_looping_link_in_the_environment_refuses_before_a_stored_overlay_result_or_a_held_run(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # CRO-AC8, CRO-B5, KIL-B10: the refusal comes before the key, the store and the run held alone
+    # CRO-AC8, CRO-AC5, CRO-B5, KIL-B10: the refusal comes before the key, the store and the run held alone; the key
+    # holds no environment, so a stored result answers a call whatever entries lead into the two trees
+    loop = tmp_path / "loop"
+    loop.symlink_to("loop")
     counter = tmp_path / "counter"
     (repo / "count.py").write_text(count_script(counter))
     (repo / "new.txt").write_text("new\n")
@@ -584,8 +587,16 @@ def test_cro_ac8_an_environment_that_reaches_the_workspace_refuses_before_a_stor
     held = run_alone(alone_ctx, killed, tmp_path / "alone" / "1.out", 20)
     assert held is not None and held.finished
 
-    # the same two calls, with the variable led into the workspace: refused, never answered
+    # the variable led into the workspace: cleaned, and the stored result and the held run answer as before
     monkeypatch.setenv("PYTHONPATH", str(repo))
+    answered = fresh("g").run("python count.py", at_base=True, reuse=True, overlay=["count.py"])
+    assert answered.reused and not answered.not_started and starts(counter) == 1
+    held_in = fresh("h")
+    held_in.alone = [held]
+    assert held_in.run("cat new.txt", at_base=True, overlay=["new.txt"]).reused
+
+    # the same two calls, with the variable a looping link: refused, never answered
+    monkeypatch.setenv("PYTHONPATH", f"{repo}:{loop}")
     before = {p: p.read_bytes() for p in repo.iterdir() if p.is_file()}
     stored_ctx = fresh("b")
     r = stored_ctx.run("python count.py", at_base=True, reuse=True, overlay=["count.py"])

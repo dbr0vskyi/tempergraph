@@ -23,11 +23,12 @@ from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
 from tempergraph.run import command_turn, recorded
 from tempergraph.run.commands import (
+    BaseView,
     CommandRefusal,
     CommandRun,
     ResolvedCommand,
     declared_long,
-    environment_reaches,
+    environment_loops,
     long_commands,
     python_path_outside,
     resolve_command,
@@ -39,7 +40,7 @@ ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
 FINDING_TO_RESULT = {"pass": "PASS", "n_a": "PASS", "maybe": "MAYBE", "fail": "FAIL"}
 FACT_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 MAX_FACTS = 20
-ENVIRONMENT_REFUSAL = "not a base run: environment reaches the workspace or main checkout"  # CRO-B8
+ENVIRONMENT_REFUSAL = "not a base run: environment cannot be cleaned"  # CRO-B8
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -229,7 +230,7 @@ class CheckContext:
                 cwd=cmd.cwd or None, reason="python path outside the workspace",
                 extra={"refused": "python path outside the workspace"}))
         pp = list(python_path)
-        if at_base and self.environment_reaches_here():  # CRO-B8: before any key, stored result, checkout or process
+        if at_base and self.environment_loops_here():  # CRO-B8: before any key, stored result, checkout or process
             return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
                                           prefix=cmd.prefix, cwd=cmd.cwd or None, overlay=ov,
                                           reason=ENVIRONMENT_REFUSAL, extra={"refused": ENVIRONMENT_REFUSAL}))
@@ -244,9 +245,17 @@ class CheckContext:
         return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
                                               leave_out), moved)
 
-    def environment_reaches_here(self) -> bool:
-        """CRO-B8: the engine's own `PYTHONPATH` leads into the workspace or the main checkout."""
-        return environment_reaches(os.environ.get("PYTHONPATH"), self.workdir, self.main_checkout)
+    def environment_loops_here(self) -> bool:
+        """CRO-B8: the engine's own `PYTHONPATH` holds a symbolic link that loops, the one entry it cannot clean."""
+        return environment_loops(os.environ.get("PYTHONPATH"))
+
+    def _base_view(self, where: Path) -> BaseView:
+        """CRO-B10: what a call at the base cleans its `PYTHONPATH` against; `where` is the checkout's folder of the
+        workspace, whose top is `where` less the workspace's own prefix."""
+        top = where
+        for _ in Path(gitmod.prefix(self.workdir)).parts:
+            top = top.parent
+        return BaseView(workspace=self.workdir, main=self.main_checkout, where=where, top=top)
 
     def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
         """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
@@ -415,7 +424,7 @@ class CheckContext:
         try:
             r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
                             python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix),
-                            on_start=self._on_start(token))
+                            on_start=self._on_start(token), clean_for=self._base_view(where))
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
@@ -915,7 +924,7 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     at_base = bool(killed.get("at_base"))
     if isinstance(cmd, CommandRefusal) or python_path_outside(pp, ctx.workdir, exists=not at_base):
         return None
-    if at_base and ctx.environment_reaches_here():  # CRO-B8
+    if at_base and ctx.environment_loops_here():  # CRO-B8
         return None
     where = ctx.workdir
     base = ""
@@ -945,7 +954,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     over = ctx._other_holds()
     try:
         r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
-                        summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token))
+                        summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token),
+                        clean_for=ctx._base_view(where) if at_base else None)
         r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
         ctx._free(token)

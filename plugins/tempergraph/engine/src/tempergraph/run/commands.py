@@ -8,6 +8,7 @@ its limit.
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import re
@@ -197,23 +198,59 @@ def python_path_outside(python_path: object, workdir: Path, exists: bool = True)
     return False
 
 
-def environment_reaches(value: str | None, workdir: Path, main: Path | None = None) -> bool:
-    """CRO-B8: True when an entry of a `PYTHONPATH` value names the workspace, the main checkout or a place inside
-    either, links followed. An empty, relative or `~` entry is skipped; a folder that does not exist is resolved as far
-    as it goes. With no main checkout only the workspace is compared."""
-    if not value:
-        return False
-    roots = [workdir.resolve()] + ([main.resolve()] if main is not None else [])
+@dataclass(frozen=True, kw_only=True)
+class BaseView:
+    """CRO-B10: the places a call at the base cleans its `PYTHONPATH` against: the live workspace, the main checkout
+    (None for none), the base checkout's folder of the workspace and the top of that checkout."""
+    workspace: Path
+    main: Path | None
+    where: Path
+    top: Path
+
+
+def environment_loops(value: str | None) -> bool:
+    """CRO-B8: True when an absolute entry of a `PYTHONPATH` value is a symbolic link that loops, which the operating
+    system tells by its too-many-links error on the entry, the same on every supported Python."""
+    for entry in (value or "").split(os.pathsep):
+        if not entry or entry.startswith("~") or not os.path.isabs(entry):
+            continue
+        try:
+            os.stat(entry)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def clean_python_path(value: str | None, view: BaseView) -> str | None:
+    """CRO-B10: the `PYTHONPATH` value of a call at the base. An absolute entry that names a place inside the workspace
+    or the main checkout, links followed, is replaced by the same place of the base checkout when the checkout holds it
+    inside itself and left out otherwise; every other entry stays, in its order. None when no entry is left."""
+    if value is None:
+        return None
+    base_top = view.top.resolve()
+    roots = [(view.workspace.resolve(), view.where), *(((view.main.resolve(), view.top),) if view.main else ())]
+    kept: list[str] = []
     for entry in value.split(os.pathsep):
         if not entry or entry.startswith("~") or not os.path.isabs(entry):
+            kept.append(entry)
             continue
         try:
             target = Path(entry).resolve(strict=False)
         except (OSError, RuntimeError, ValueError):
+            kept.append(entry)
             continue
-        if any(target == r or target.is_relative_to(r) for r in roots):
-            return True
-    return False
+        for root, mapped in roots:
+            if target == root or target.is_relative_to(root):
+                place = mapped / target.relative_to(root)
+                if place.exists() and place.resolve().is_relative_to(base_top):
+                    kept.append(str(place))
+                break
+        else:
+            kept.append(entry)
+    return os.pathsep.join(kept) if kept else None
 
 
 def python_path_value(python_path: Sequence[str], workdir: Path, existing: str | None) -> str:
@@ -270,13 +307,20 @@ def _placeholders(text: str, workdir: Path, main: Path | None) -> str:
 def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: float, *,
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
                 env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
-                summary_pattern: str | None = None, on_start: Callable[[int], None] | None = None) -> CommandRun:
+                summary_pattern: str | None = None, on_start: Callable[[int], None] | None = None,
+                clean_for: BaseView | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
     run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path),
                      python_path=list(python_path), limit_s=max(0.1, timeout_s), prefix=cmd.prefix, cwd=cmd.cwd)
     env = {**command_env(), **(env_extra or {})}
+    if clean_for is not None and "PYTHONPATH" in env:  # CRO-B10: a call at the base, after `env_extra` is merged
+        cleaned = clean_python_path(env["PYTHONPATH"], clean_for)
+        if cleaned is None:
+            del env["PYTHONPATH"]
+        else:
+            env["PYTHONPATH"] = cleaned
     if python_path:
         env["PYTHONPATH"] = python_path_value(python_path, workdir, env.get("PYTHONPATH"))
     with open(out_path, "wb") as fh:
