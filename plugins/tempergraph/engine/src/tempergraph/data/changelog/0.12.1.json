@@ -59,6 +59,28 @@
       "line": "`status`, `attention` and `stop` no longer hand a lost runner to the loop; the new verb `handover` does.",
       "group": "Run state",
       "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs. Nothing calls `handover` by itself: a person runs it, or an agent under the operate skill, or a job the person sets in the operating system's scheduler; a thread resumed before it is handed over keeps its lost segment unrecorded."
+    },
+    {
+      "id": "E0.12.1-4",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The improvement loop files a finding only on a second run or a remedy rule, `improve held` lists the held ones, and a repeated sighting edits one comment.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or stored document of a workflow changes; findings held back are recorded and file when a second run or a remedy rule meets them"
+      },
+      "proof": [
+        "HLF-AC1",
+        "HLF-AC5",
+        "HLF-AC8",
+        "SAC-AC1"
+      ],
+      "line": "A finding files on a second run or a remedy rule, `improve held` lists the held ones, and a repeated sighting edits one comment.",
+      "group": "Improvement loop",
+      "note": "A finding that would file is held with the reason `one_run` until a second run saw it or a rule of the remedy table names its remedy (an outcome-lens fault of the engine is not held), and the causes `answer_overrode`, `upstream_confirmed`, `retry_same_failure`, `agent_decided` and `pushback` are held `never_filed`. The remedy table gains a rule for each cost cause. `tempergraph improve held [--json]` lists the findings still held, count first, from files only. A sighting of a cause with an open loop issue adds one \"seen again\" comment and each later sighting edits that comment in place; an edit does not count toward the day's bound."
     }
   ],
   "release": {
