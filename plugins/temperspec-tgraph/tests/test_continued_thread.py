@@ -364,7 +364,10 @@ def test_ctd_ac5_the_review_judge_is_told_to_set_aside_a_finding_whose_only_grou
 @pytest.mark.parametrize("adjustment", [None, {"thread": "temperspec/BASE", "changed": [
     {"label": "c1", "reason": CHANGED}], "left_out": []}], ids=["no-adjustment", "changed-only"])
 def test_irv_ac29_a_reader_statement_pauses_the_review_with_the_fact_in_a_thread_with_or_without_an_adjustment(
-        tmp_path: Path, adjustment: dict[str, Any] | None) -> None:  # IRV-AC29, AC 4
+        tmp_path: Path, adjustment: dict[str, Any] | None) -> None:  # IRV-AC29
+    # A guard, not the proof of AC 4: the scripted judge repeats the reader's statement, so this passes at the base.
+    # AC 4 asks for the pause when the judge grades MET and states nothing; the engine derives `cannot_be_met` from
+    # the judge's row alone (tempergraph/run/judging.py), so no fixture of the package can show that case.
     stand = Stand(reviews=[[ir.ALONE]])
     out = _go(tmp_path / "repo", stand, adjustment)
     assert out.exit_code is ExitCode.PAUSED, out.message
