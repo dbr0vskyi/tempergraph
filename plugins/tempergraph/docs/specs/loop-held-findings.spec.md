@@ -27,7 +27,7 @@ The loop files an issue for what a developer can act on. A finding that the loop
 
 ### HLF-B1 A finding that one run saw, with no rule that names its remedy, is held
 
-WHEN a finding would file by any rule of the loop, only one run saw it (HLF-B3), no rule of the remedy table names its remedy for it ([LRR-B1](loop-remedy-rules.spec.md)) and it is not a fault of the engine found by the outcome lens (HLF-B2) THE loop SHALL hold it, with the reason `one_run`.
+WHEN a finding would file by any rule of the loop, only one run saw it (HLF-B3), no rule of the remedy table names its remedy for it ([LRR-B1](loop-remedy-rules.spec.md)), it is not a fault of the engine found by the outcome lens (HLF-B2) and its cause is not one that HLF-B5 never files THE loop SHALL hold it, with the reason `one_run`.
 
 - GIVEN a review finding, a cost finding whose figure is not recorded and a friction finding that its judge attributed at 0.9, each recorded by one run only and none meeting a rule of the remedy table WHEN their exit decides them THEN each is held `one_run` and no issue, comment or outbox entry is made
 - GIVEN one such finding that a second thread of the workflow also recorded inside the window WHEN the second thread's exit decides it THEN one issue opens
@@ -42,11 +42,11 @@ WHEN a finding of the outcome lens, class `fault` and side `engine`, would file 
 
 ### HLF-B3 The runs that saw a finding are counted by thread
 
-WHEN the loop counts the runs that saw a finding THE loop SHALL count each thread of the workflow on its own state root that recorded the finding's fingerprint inside `pattern_rule.window_days` as a finding the pattern rule counts ([SIL-B46](self-improvement.spec.md), [FFD-B15](friction-filing-decisions.spec.md)), the exit's own thread included, a thread once however many segments it has.
+WHEN the loop counts the runs that saw a finding THE loop SHALL count each thread of the workflow on its own state root that recorded the finding's fingerprint with the finding's class inside `pattern_rule.window_days`, the exit's own thread included and a thread once however many segments it has, and leave out each earlier finding of repeat class `polish` or `undecided` ([FFD-B15](friction-filing-decisions.spec.md)).
 
 - GIVEN a thread whose two segments each recorded the fingerprint WHEN the exit of the second segment counts THEN one run saw it
-- GIVEN another thread of the workflow that recorded the fingerprint 10 days earlier WHEN the exit counts THEN two runs saw it
-- GIVEN that thread recorded 31 days earlier, or on another machine whose records this state root does not hold WHEN the exit counts THEN one run saw it
+- GIVEN another thread that recorded the fingerprint 10 days earlier, one that recorded it 31 days earlier and one on another machine whose records this state root does not hold WHEN the exit counts THEN two runs saw it
+- GIVEN an earlier thread whose finding of the fingerprint was of class `designed` and one of repeat class `polish` WHEN the exit counts a finding of class `fault` THEN one run saw it ([SIL-B46](self-improvement.spec.md))
 
 ### HLF-B4 A rerun is counted with the thread it reran
 
@@ -60,7 +60,7 @@ WHEN a thread is a rerun of another thread, as the `rerun_of` of its records say
 
 WHEN a finding would file by any rule of the loop and is of cause `answer_overrode`, `upstream_confirmed`, `retry_same_failure`, `agent_decided` or `pushback` with any detail, or of cause `retry_passed_unchanged:retry_budget`, or of cause `retries_spent` or `loop_budget_spent` while no rule of the remedy table holds for it ([LRR-B5, LRR-B6](loop-remedy-rules.spec.md)), THE loop SHALL hold it with the reason `never_filed`, however many runs saw it.
 
-- GIVEN an `answer_overrode:check` finding that names a criterion, recorded by three runs under three distinct requests inside the window WHEN the third run's exit decides it THEN it is held `never_filed` and no issue opens
+- GIVEN a `pushback` finding of one run that its judge attributed at 0.9 and an `answer_overrode:check` finding that names a criterion, recorded by three runs under three distinct requests inside the window WHEN their exits decide them THEN each is held `never_filed`, not `one_run`, and no issue opens
 - GIVEN a `retries_spent` finding of one run whose unit's checks failed `a` and whose last judgement blocked `b` WHEN its exit decides it THEN one issue opens whose remedy line names `retry_accounting_ids_differ`
 - GIVEN a `retries_spent` finding whose facts meet no rule, recorded by four runs WHEN the fourth run's exit decides it THEN it is held `never_filed`
 
@@ -90,7 +90,7 @@ WHEN `improve held [--json]` is given THE engine CLI SHALL print the number of f
 
 ### HLF-B9 A finding that files leaves the list
 
-WHEN `improve held` runs THE engine CLI SHALL list only a finding that is still held: one held inside `pattern_rule.window_days` whose fingerprint the loop has filed no issue and no comment for since.
+WHEN `improve held` runs THE engine CLI SHALL list only a finding that is still held: one held inside `pattern_rule.window_days`, with no issue opened and no comment added or edited for its fingerprint since.
 
 - GIVEN a finding held `one_run` at the exit of thread `a` and the fingerprint filed at the exit of thread `b` WHEN `improve held` runs THEN the finding of `a` is not listed
 - GIVEN a finding held 31 days earlier and one held 29 days earlier WHEN `improve held` runs THEN only the second is listed
@@ -108,10 +108,10 @@ WHEN `improve held` runs THE engine CLI SHALL make no request to a code host, le
 - HLF-AC1 (HLF-B1, HLF-B3, HLF-B4): Against a fake code host and fixture runs of an engine fixture workflow with no rule of the remedy table meeting them, a finding that one thread recorded in two segments and a finding that a thread and its rerun recorded are each held `one_run` and open no issue, the same finding recorded by a second thread opens one issue, and a review finding, a cost finding whose figure is not recorded and a judged friction finding of one run are each held `one_run`
 - HLF-AC2 (HLF-B1): Against a fake code host, a fixture finding of one run whose facts meet a rule of the remedy table opens one issue whose remedy line names that rule
 - HLF-AC3 (HLF-B2): Against a fake code host, an outcome-lens finding of class `fault` and side `engine` that one run recorded opens one issue, and a friction finding of that class and side that one run recorded is held `one_run`
-- HLF-AC4 (HLF-B3, HLF-B4): Against fixture findings of one workflow, a thread of two segments counts one run, another thread 10 days earlier makes two, a thread 31 days earlier or on another machine's state root adds none, and a rerun counts with the thread it reran, also when it is a rerun of a rerun
-- HLF-AC5 (HLF-B5): Against a fake code host, each cause of the closed list of HLF-B5 recorded by three fixture runs under three requests is held `never_filed` and opens no issue, a `retries_spent` and a `loop_budget_spent` finding whose facts meet a rule open one issue from one run, one whose facts meet none is held `never_filed` from four runs, and a `retry_passed_unchanged` finding of another detail than `retry_budget` recorded by three runs opens one issue
+- HLF-AC4 (HLF-B3, HLF-B4): Against fixture findings of one workflow, a thread of two segments counts one run, another thread 10 days earlier makes two, a thread 31 days earlier or on another machine's state root adds none, an earlier thread's finding of class `designed` or of repeat class `polish` adds none to a finding of class `fault` while one of class `infra` counts for a finding of class `infra`, and a rerun counts with the thread it reran, also when it is a rerun of a rerun
+- HLF-AC5 (HLF-B1, HLF-B5): Against a fake code host, each cause of the closed list of HLF-B5 recorded by three fixture runs under three requests is held `never_filed` and opens no issue, a `pushback` finding of one run that its judge attributed at 0.9 is held `never_filed` and not `one_run`, a `retries_spent` and a `loop_budget_spent` finding whose facts meet a rule open one issue from one run, one whose facts meet none is held `never_filed` from four runs, and a `retry_passed_unchanged` finding of another detail than `retry_budget` recorded by three runs opens one issue
 - HLF-AC6 (HLF-B6): Against a fake code host, a held finding stays in the thread's findings, is counted by its reason in the `held_back` of the `loop_summary` and causes no issue, comment or outbox entry, in a filing and in a dry run, also when an open loop issue holds its cause
 - HLF-AC7 (HLF-B7): Against a fake code host, a finding held at one thread's exit opens one issue when a second thread records its fingerprint, a third thread's finding comments on that issue and opens none, the held finding is not filed on its own, and with the cap reached the create waits in the outbox
 - HLF-AC8 (HLF-B8): With fixture held findings, `improve held` prints their number first and then a line for each with workflow, thread, cause, unit, reason word and runs seen, `improve held --json` gives `count` before `held` with those values, and with none held it says 0 held and lists no row
-- HLF-AC9 (HLF-B9): With fixture held findings, `improve held` lists neither a finding held 31 days earlier nor one whose fingerprint a later exit filed, and lists one held 29 days earlier
+- HLF-AC9 (HLF-B9): With fixture held findings, `improve held` lists neither a finding held 31 days earlier nor one whose fingerprint a later exit opened an issue or edited a comment for, and lists one held 29 days earlier
 - HLF-AC10 (HLF-B10): With a fixture state root, a recording code host and a canary planted in a run's request, feedback and notes, `improve held` and `improve held --json` make no request to the host, leave the state root's hash unchanged and print no canary

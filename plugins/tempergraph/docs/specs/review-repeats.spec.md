@@ -9,7 +9,7 @@ Split from [session review](session-review.spec.md) by capability, keeping its i
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `improvement-proposals.spec.md`: the loop's own proposals (PRP-B23)
 - `self-improvement.spec.md`: records on every exit (SIL-B8)
-- `loop-issues.spec.md`: one issue per cause and the "seen again" comment (ISS-B7, ISS-B13), the mute of a closed issue (ISS-B3)
+- `loop-issues.spec.md`: one issue per cause and the "seen again" comment (ISS-B7)
 - `cause-prebinding.spec.md`: a person's open issue that names the cause takes the comment (PBD-B2, PBD-B3, PBD-B4)
 - `loop-filing-state.spec.md`: a dry run and a hold (LFS-B2)
 - `loop-held-findings.spec.md`: a finding that one run saw and no rule names is held (HLF-B1)
@@ -49,7 +49,7 @@ WHEN SRV-B26 or SRV-B32 records a finding THE engine SHALL count the kept observ
 
 ### SRV-B28 A review repeat is the proposer's input and an issue
 
-WHEN SRV-B26 or SRV-B32 records a finding of class `fault` THE loop SHALL give it to the proposer, its cluster open to the loop's own proposal when the autonomy allows proposals ([PRP-B23](improvement-proposals.spec.md)), and file it from the loop child that recorded it through the loop's filing path with no judge: one issue per cause naming the category, the unit and the runs or sessions and no note text, a "seen again" comment on the open issue of the cause or on a person's open issue bound to it ([ISS-B7, ISS-B13](loop-issues.spec.md), [PBD-B4](cause-prebinding.spec.md)), the daily cap, the dry run and the hold ([LFS-B2](loop-filing-state.spec.md)) and the mute of a closed issue ([ISS-B3](loop-issues.spec.md)).
+WHEN SRV-B26 or SRV-B32 records a finding of class `fault` THE loop SHALL give it to the proposer, its cluster open to the loop's own proposal when the autonomy allows proposals ([PRP-B23](improvement-proposals.spec.md)), and file it from the loop child that recorded it by the filing path with no judge, under the dry run and the hold ([LFS-B2](loop-filing-state.spec.md)), as one issue per cause or a "seen again" comment ([ISS-B7](loop-issues.spec.md), [PBD-B4](cause-prebinding.spec.md)).
 
 - GIVEN `tool_thrash` kept on `a` in three sessions of one run and a code host with no issue of the cause WHEN the loop child ends THEN the finding is held `one_run` ([HLF-B1](loop-held-findings.spec.md)) and no issue is opened
 - GIVEN that finding held and the same finding recorded by a later run WHEN its loop child ends THEN one issue names `review:tool_thrash`, the unit `a` and the sessions or runs and holds no note, and a third run's finding comments on it and opens no second issue
