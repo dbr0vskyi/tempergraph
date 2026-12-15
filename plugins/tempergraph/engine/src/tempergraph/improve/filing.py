@@ -1213,7 +1213,8 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     for fp in fps:
         _emit(collector, "fingerprint", "fingerprint", fp)
     _emit(collector, "fingerprint", "cause_key", key)
-    rule = remedy_rules.choose(f.get("cause"), ctx.get("rule_facts"), (ctx.get("run") or {}).get("killed"))
+    rule_facts = {**(ctx.get("rule_facts") or {}), "figures": f.get("figures")}  # LRR-B8: a cost rule reads the figures
+    rule = remedy_rules.choose(f.get("cause"), rule_facts, (ctx.get("run") or {}).get("killed"))
     remedy = remedy_rules.line(rule)  # LRR-B1: a rule's line or the not-determined words, never the cause's sentence
     _emit(collector, "remedy", "remedy", rule.words if rule else remedy_rules.NOT_DETERMINED)
     if rule is not None:

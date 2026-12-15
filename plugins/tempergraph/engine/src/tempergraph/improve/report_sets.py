@@ -104,9 +104,15 @@ REREAD_TRIGGERS = frozenset({"mark", "count", "both"})  # what started a judge's
 FIXED_WORDS = frozenset({"same", "different", "no_earlier_finding", "too_short", "withheld", "none", "not_recorded"})
 
 # the rules of the remedy line and the fields they read (LRR-B1, LRR-B4), and the words of an analysis comment (LAR-B4)
-RULE_IDS = frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ", "command_limit_environment"})
+RULE_IDS = frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ", "command_limit_environment",
+                      "cost_repeat_share_figure", "cost_retry_after_check_figure", "cost_judge_over_step_figure",
+                      "cost_expensive_unblocked_figure", "cost_recurring_blocker_figure",
+                      "cost_first_attempt_share_figure", "cost_quiet_judge_figure", "cost_first_try_check_fail_figure",
+                      "route_rare_arm_share"})
 RULE_FIELDS = frozenset({"loop_budget_used", "loop_budget_limit", "check_failed_id", "judge_blocked_id",
-                         "command_limit_s", "command_last_finished_s"})
+                         "command_limit_s", "command_last_finished_s",
+                         "share", "usd_per_run", "runs", "arm_runs", "verdicts", "pass_rate", "judge_usd",
+                         "judge_share", "monthly_usd", "visits", "monthly_saving_usd"})
 ANALYSIS_CLASSES = frozenset({  # the classes of `analysis.CLASSES` (a test holds the two together)
     "prompt", "standard", "lessons", "limits", "model", "tools", "flow", "brief", "criterion", "check", "judge_model",
     "outcome", "weakening", "engine", "environment", "request"})

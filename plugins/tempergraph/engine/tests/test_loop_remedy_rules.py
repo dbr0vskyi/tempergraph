@@ -158,6 +158,64 @@ def test_a_fact_that_reads_not_recorded_keeps_a_rule_from_holding(tmp_path: Path
     assert line_of(no_budget) == NOT_DETERMINED and "Loop budget: not recorded" in section(no_budget, "## Run")
 
 
+COST_FIGURES: dict[str, tuple[str, dict[str, float]]] = {  # cause -> (the rule id, the figures the lens records)
+    "cost_repeat_share": ("cost_repeat_share_figure", {"share": 0.4, "monthly_saving_usd": 12.5}),
+    "cost_retry_after_check": ("cost_retry_after_check_figure", {"monthly_saving_usd": 8.0}),
+    "cost_judge_over_step": ("cost_judge_over_step_figure", {"monthly_saving_usd": 9.0}),
+    "cost_expensive_unblocked": ("cost_expensive_unblocked_figure", {"monthly_saving_usd": 30.0}),
+    "cost_recurring_blocker:c1": ("cost_recurring_blocker_figure", {"runs": 4, "monthly_saving_usd": 6.0}),
+    "cost_first_attempt_share": ("cost_first_attempt_share_figure", {"share": 0.7, "usd_per_run": 1.25}),
+    "cost_quiet_judge": ("cost_quiet_judge_figure", {"verdicts": 12, "pass_rate": 0.95, "judge_usd": 3.0,
+                                                    "judge_share": 0.6, "monthly_usd": 20.0}),
+    "cost_first_try_check_fail": ("cost_first_try_check_fail_figure", {"visits": 9, "share": 0.8}),
+    "route_rare_arm:a": ("route_rare_arm_share", {"share": 0.05, "runs": 40, "arm_runs": 2}),
+}
+
+
+def cost_issue(tmp_path: Path, cause: str, figures: dict[str, Any]) -> str:
+    return issue(tmp_path, cause, figures=figures, lens="cost")
+
+
+@pytest.mark.parametrize("cause", list(COST_FIGURES))
+def test_a_cost_cause_names_its_own_rule_with_the_three_cautions(tmp_path: Path, cause: str) -> None:
+    # LRR-AC5; AC 2
+    rule_id, figures = COST_FIGURES[cause]
+    body = cost_issue(tmp_path, cause, figures)
+    got = line_of(body)
+    m = re.fullmatch(r"`(\w+)`: ([^`]+?) \(reads ((?:`\w+`(?:, )?)+)\)", got)
+    assert m, got
+    assert m.group(1) == rule_id and 0 < len(m.group(2).split()) <= 12
+    words = m.group(2).lower()
+    assert "may be right" in words and "measure" in words and "do not remove" in words
+    assert sorted(re.findall(r"`(\w+)`", m.group(3))) == sorted(figures)  # the figures it reads are shown as figures
+    evidence = section(body, "## Evidence")
+    for name, value in figures.items():
+        assert f"`{name}` {value}" in evidence
+
+
+@pytest.mark.parametrize("cause", list(COST_FIGURES))
+def test_a_cost_cause_with_a_figure_missing_or_not_a_number_is_not_determined(tmp_path: Path, cause: str) -> None:
+    # LRR-AC5; AC 2
+    _, figures = COST_FIGURES[cause]
+    name = sorted(figures)[0]
+    missing = {k: v for k, v in figures.items() if k != name}
+    assert line_of(cost_issue(tmp_path, cause, missing)) == NOT_DETERMINED
+    assert line_of(cost_issue(tmp_path, cause, {**figures, name: "many"})) == NOT_DETERMINED
+    assert line_of(cost_issue(tmp_path, cause, {})) == NOT_DETERMINED
+
+
+def test_a_designed_cost_cause_has_no_rule_and_every_cost_fault_has_one() -> None:  # LRR-AC5, LRR-B9; AC 2
+    from tempergraph.improve import causes, remedy_rules
+
+    for cause in ("cost_unpriced_gate", "cost_cap"):
+        assert causes.CAUSES[cause].klass == "designed"
+        assert remedy_rules.choose(cause, {"figures": {"sessions": 3, "share": 0.5}}, None) is None
+    for code, c in causes.CAUSES.items():
+        if c.klass == "fault" and (code.startswith("cost_") or code == "route_rare_arm"):
+            fixture = next(k for k in COST_FIGURES if k.split(":")[0] == code)  # a fixture exists for the cause
+            assert remedy_rules.choose(fixture, {"figures": COST_FIGURES[fixture][1]}, None) is not None, code
+
+
 @pytest.mark.parametrize("which", ["budget", "retry", "environment"])
 def test_every_field_the_line_lists_is_in_the_same_issue_with_the_value_read(tmp_path: Path, which: str) -> None:
     # LRR-AC2, LRR-AC3; AC 1
