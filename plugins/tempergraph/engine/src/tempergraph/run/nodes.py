@@ -65,6 +65,7 @@ from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
+from tempergraph.run import readers as readersmod
 from tempergraph.run import repairs as repairsmod
 from tempergraph.run.check_worker import WorkerStopped, run_in_worker
 from tempergraph.run.commands import CommandRun, ResolvedCommand
@@ -73,6 +74,7 @@ from tempergraph.run.guard import guard, view_set
 from tempergraph.run.judging import (
     CLAIM_CRITERION_ID,
     JudgeInputs,
+    ReaderOutcome,
     Unparsed,
     brief_digest,
     claim_criterion,
@@ -860,6 +862,7 @@ class EngineNodes:
             "duration_s": res.duration_s, "tool_wall_share": res.tool_wall_share,
             "slow_host": res.timed_out and res.tool_wall_share >= 0.6, "missing_fields": rendered.missing_fields,
             **({"entry_head": entry_head, "map_fault": None} if u.map is not None else {}),  # a fault belongs to one visit
+            **({"readers_fault": None} if u.gate.readers is not None else {}),  # so does a readers fault (RDR-B4)
         }
         if limited:
             record.update(usage_limit_resets_at=res.usage_limit_resets_at, usage_limit_stage="step", reuse=inputs)
@@ -1874,6 +1877,9 @@ class EngineNodes:
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
+        if write["judgements"][unit].get("reason") == "readers_fault":  # RDR-B4: the gate stops the run, no session ran
+            att["readers_fault"] = write["judgements"][unit].pop("readers_fault")
+            return write
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding
@@ -2313,6 +2319,30 @@ class EngineNodes:
             subject, more = council_inputs(vals)
             for k, v in more.items():
                 refs.setdefault(k, v)
+        hold = self._hold(unit, state)
+        reader_results: list[SessionResult] = []  # the sessions of the readers: part of this judgement's cost
+        reader_outcomes: list[ReaderOutcome] = []
+        if g.readers is not None and claim is None:  # RDR-B5: after the check passed, before the judge's session starts
+            def reader_session(r: SessionRequest) -> SessionResult:
+                try:
+                    res_r, made = self._session(ex, r, views, hold=hold)
+                except Drain as d:  # OBS-B20: the readers that ended before the stop are still spent
+                    raise Drain(d.reason, results=[*reader_results, *d.results]) from None
+                reader_results.extend(made)
+                return res_r
+
+            try:
+                ran = readersmod.run_readers(self, unit, state, att, workdir, readersmod.ReaderContext(
+                    caps=caps, views=views, alias=j.model or "inherit",
+                    plugin_dir=_judge_plugin_dir(spec.package_root, workdir, self.ctx.state_root), idle_s=j.idle_s,
+                    session=reader_session, workspace_mode=(state.get("workspace") or {}).get("mode", "in_place"),
+                    step_session_id=att.get("session_id")))
+            except readersmod.ReadersFault as fault:  # RDR-B4: no session starts; the gate stops the run
+                return {"verdict": str(Verdict.ESCALATE), "reason": "readers_fault", "readers_fault": fault.detail}
+            if ran.limited is not None:  # RDR-B15: the gate pauses; no further reader, no judge session
+                return self._judge_limited({"judge_executor": judge_name, "alias": j.model or "inherit",
+                                            "views": list(views.tools)}, ran.limited, state, reader_results)
+            reader_outcomes = ran.outcomes
         prompt = render_judge(JudgeInputs(
             gate=g, stance=stance, brief=brief, request=req_text, references=refs,
             subject=subject,
@@ -2322,7 +2352,8 @@ class EngineNodes:
             rulings=tuple(gatemod.active_rulings(spec, state, unit)),
             visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
             previous_blockers=() if claim else tuple(
-                ((state.get("judgements") or {}).get(unit) or {}).get("earlier_blockers") or ())))
+                ((state.get("judgements") or {}).get(unit) or {}).get("earlier_blockers") or ()),
+            readers=tuple(reader_outcomes)))
         alias = j.model or "inherit"  # resolved on the judge chain alone (RST-B22, RST-B23, CON-B3)
         attempt = int(att.get("attempt", 1))
         iid = att.get("item")
@@ -2344,8 +2375,7 @@ class EngineNodes:
         base = str(att.get("entry_head") or "") if u.map is not None else self._entry_commit(
             unit, int(((state.get("visits") or {}).get(unit) or {}).get("visit", 1)))
         counted = self._judge_count(unit, state, workdir, base, g)  # the digest's `changed_read` (SRV-B11, SRV-B34)
-        hold = self._hold(unit, state)
-        all_results: list[SessionResult] = []
+        all_results: list[SessionResult] = list(reader_results)
 
         value_keys = _value_keys(state)
         input_chars = {k: len(v) for k, v in {**refs, **subject}.items() if k in value_keys}  # VAL-B14

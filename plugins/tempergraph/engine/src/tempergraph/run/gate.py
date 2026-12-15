@@ -483,6 +483,9 @@ def _decide(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], task_id: st
     if att.get("map_fault"):  # the list could not be used: stop before any item (MAP-B8, MAP-B9, MAP-B10 row 1, MAP-B5)
         return _merge(route("STOP", s.stop[0]), {"run": {"stopped": {"reason": "map", "unit": unit,
                                                                      "detail": att.get("map_fault")}}})
+    if att.get("readers_fault"):  # the readers' list could not be used: stop before any reader (RDR-B4)
+        return _merge(route("STOP", s.stop[0]), {"run": {"stopped": {"reason": "readers", "unit": unit,
+                                                                     "detail": att.get("readers_fault")}}})
     if att.get("infra_spent"):
         return _merge(route("STOP", s.stop[0]), {"run": {"stopped": {"reason": "infra", "unit": unit,
                                                                      "detail": att.get("infra_cause")}}})
