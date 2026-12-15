@@ -228,7 +228,7 @@ def test_cro_ac8_other_environments_and_a_call_in_the_workspace_are_not_refused(
 
 def test_cro_ac9_a_route_the_engine_does_not_read_is_an_ordinary_base_run(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # CRO-AC9, AC 1: the limit the overlay spec states (CRO-B9): an installed pointer (a `.pth` file in a folder the
+    # CRO-AC9, AC 3, AC 1: the limit the overlay spec states (CRO-B9): an installed pointer (a `.pth` file in a folder the
     # command adds with `site.addsitedir`) and another variable that names the workspace are not read, so they start
     cases = [
         {"cmd": "python probe.py", "env": {"PROBE_SITE": "<site>"}},
@@ -242,7 +242,7 @@ def test_cro_ac9_a_route_the_engine_does_not_read_is_an_ordinary_base_run(
 
 def test_cro_ac11_a_path_file_that_leads_to_the_workspace_loads_the_base_commits_version(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # CRO-AC11, CRO-B11, AC 1: route (ii), a `.pth` file in a site folder that lists the workspace. The engine does not
+    # CRO-AC11, CRO-B11, AC 1, AC 3: route (ii), a `.pth` file in a site folder that lists the workspace. The engine does not
     # read it; a folder of `python_path` precedes the path file, so the base commit's version of a module both hold
     # loads (this passes at the base commit by that import order), and a module only the workspace holds still comes
     # from the workspace, which is the limit CRO-B11 states
