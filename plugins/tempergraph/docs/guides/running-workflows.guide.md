@@ -119,7 +119,10 @@ tempergraph events <thread> [--follow]         # the run log, record by record
 tempergraph logs <thread> --kind raw|check|stderr|engine   # raw session and check output
 tempergraph facts <thread>                     # read-only facts about a run
 tempergraph stop <thread> [--now]              # drain after the current step, or stop now
+tempergraph handover [<thread>]                # record a lost runner and hand it to the improvement loop
 ```
+
+`status` shows `hand_over` for a lost runner that awaits `handover` and writes nothing itself.
 
 A thread is named `<workflow>/<task id>` or by its alias; a bare task id is refused with the threads it could mean. `wait` also returns when a running thread records a new gate verdict; `wait --any` returns only when a thread pauses or ends.
 

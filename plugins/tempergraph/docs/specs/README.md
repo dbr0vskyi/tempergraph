@@ -112,6 +112,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate binds its cause to the issue it names; what a closed target decides.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
+- [lost-runner-hand-over.spec.md](lost-runner-hand-over.spec.md) LRH: the verb that hands a lost runner to the loop, and what the read verbs show of one that waits for it.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
 - [review-unit-declaration.spec.md](review-unit-declaration.spec.md) SRV (split from 44): what a session reviewer is told of a unit, with the intermediate outcome it serves.

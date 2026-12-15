@@ -58,6 +58,16 @@ def items(state_root: Path, specs: Mapping[str, WorkflowSpec], now: float | None
                             "state_root": str(state_root),
                             **({"schedule": row["schedule"]} if row.get("schedule") else {}),  # TCK-B4: a scheduled run's pause
                             **({"stop": stop} if stop is not None else {})})
+        elif row.get("hand_over"):  # LRH-B5: a lost runner that awaits `handover`; no text of the run
+            wf, _, task = str(row["thread_id"]).partition("/")
+            recs = records(run_dir(state_root, wf, task) / "run.jsonl")
+            at = recs[-1].get("ts") if recs else None
+            since = _since(at)
+            out.append({"thread_id": row["thread_id"], "workflow": row.get("workflow"), "alias": row.get("alias"),
+                        "unit": None, "item": None, "kind": "lost_runner",
+                        "waiting_since": at, "age_s": round(now - since, 1) if since else None,
+                        "reason": "the runner was lost; awaits hand-over", "decisions": None,
+                        "command": row["hand_over"], "state_root": str(state_root)})
         elif row.get("carry") == "delete_failed":  # CAR-B11: remote refused the state-branch deletion at finish
             wf, _, task = str(row["thread_id"]).partition("/")
             branch = carrymod.branch_name(wf, task)
@@ -221,4 +231,6 @@ def line(i: dict[str, Any]) -> str:
         return f"{when:>6}  {i['kind']}  {i['schedule_id']}: {i['reason']}\n        {i['command']}"
     where = f"{i['unit']}" + (f"[{i['item']}]" if i.get("item") else "")
     sched = f"  (schedule {i['schedule']['schedule_id']})" if i.get("schedule") else ""
+    if i.get("kind") == "lost_runner":  # LRH-B5: no unit to show
+        return f"{when:>6}  {i.get('alias') or i['thread_id']}  {i['kind']}: {i['reason']}\n        {i['command']}"
     return f"{when:>6}  {i.get('alias') or i['thread_id']}  {where}  {i['kind']}: {i['reason']}{sched}\n        {i['command']}"

@@ -19,7 +19,6 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `run-detail-document.spec.md`: the `run` block of the detail document holds every field of the status row (RDD-B7)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); effective settings record (RST-B27)
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
-- `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 - `schedule-ticks-and-unattended-fires.spec.md`: scheduled-run ledger (TCK-B23); what a scheduled run adds elsewhere (TCK-B24)
 - `state-and-run-migration.spec.md`: what a thread records (MIG-B8); a thread at its next resume (MIG-B12); one database per checkpoint format (MIG-B13); clearing a pin (MIG-B14)
 - `wait-verb.spec.md`: the threads a `wait --any` watches (WTV-B13)
@@ -78,9 +77,9 @@ WHEN a process asks for a thread's lock held by another process THE engine SHALL
 
 ### DUR-B4 Observer creates nothing
 
-WHEN `status` or `wait` runs THE engine SHALL open the checkpoint read-only, probe the lock without creating it and for an instant only, and write no file, except what `status` hands to the loop for a lost runner ([SIL-B29](runs-without-a-final-exit.spec.md)): with no write-ahead log beside the store the store opens `immutable`, and with one `mode=ro`.
+WHEN `status` or `wait` runs THE engine SHALL open the checkpoint read-only, probe the lock without creating it and for an instant only, and write no file: with no write-ahead log beside the store the store opens `immutable`, and with one `mode=ro`.
 
-- GIVEN a live run WHEN `status` runs THEN the state root's file hashes are unchanged
+- GIVEN a live run or a lost runner WHEN `status` runs THEN the state root's file hashes are unchanged
 
 ### DUR-B11 Status document
 
@@ -174,7 +173,7 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 
 - DUR-AC1 (DUR-B9): Every thread state's resume rule is tested, including refusals that write nothing
 - DUR-AC2 (DUR-B3): A multi-process test with 16 writers loses no write
-- DUR-AC3 (DUR-B4, DUR-B5): Status and wait leave the state root unchanged, by a test with file hashes
+- DUR-AC3 (DUR-B4, DUR-B5): Status and wait leave the state root unchanged, one that holds a lost runner included, by a test with file hashes
 - DUR-AC4 (DUR-B6): Fixture checkpoints from each earlier release resume in tests, and the oldest is never regenerated
 - DUR-AC5 (DUR-B1, DUR-B10): A fresh start on an existing thread and a second process on a held lock both exit 2 before any spend
 - DUR-AC6 (DUR-B2): A killed attempt reruns under the same number without charging the budget

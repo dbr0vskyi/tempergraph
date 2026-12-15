@@ -1,11 +1,12 @@
 """A lost runner is a final exit (SIL-B29 to SIL-B32).
 
 A thread whose lock is free and whose newest segment started and wrote no `run_exit` lost its runner (killed,
-crashed or cut off by its caller's timeout: the engine cannot tell them apart, RDD-B14). `status`, `stop` and
-`attention` call `settle` to write that segment as an exit with code 5 and reason `runner_lost`, with the records of
-SIL-B8, and to hand it to the loop once per thread. The readers themselves (`durability.status`, `observe.attention`,
-`observe.detail`) stay pure. The thread's run lock, taken without waiting, is the claim (DUR-B10): a verb that finds
-it held skips the thread. Nothing here prints, starts a session or writes a `run_exit`.
+crashed or cut off by its caller's timeout: the engine cannot tell them apart, RDD-B14). The verb `handover` calls
+`settle` to write that segment as an exit with code 5 and reason `runner_lost`, with the records of SIL-B8, and to
+hand it to the loop once per thread; no read verb calls it. The readers themselves (`durability.status`,
+`observe.attention`, `observe.detail`) stay pure and ask `awaits_hand_over`. The thread's run lock, taken without
+waiting, is the claim (DUR-B10): a verb that finds it held skips the thread. Nothing here prints, starts a session
+or writes a `run_exit`.
 """
 
 from __future__ import annotations
@@ -55,7 +56,26 @@ def _recorded(rows: list[dict[str, Any]], tid: str, started: Mapping[str, Any]) 
                and (at is None or (_when(r.get("ts")) or at) >= at) for r in rows)
 
 
-def _settle_thread(root: Path, spec: WorkflowSpec, tid: str, registry: Registry) -> None:
+def awaits_hand_over(root: Path, spec: WorkflowSpec, tid: str) -> bool:
+    """LRH-B5: the thread's newest segment is a lost runner inside the window that `handover` has not recorded; the
+    lock is free. Read-only: creates and writes nothing."""
+    from tempergraph.run import runner
+
+    task = split_thread(tid)[1]
+    log_path = run_dir(root, spec.name, task) / "run.jsonl"
+    try:
+        if is_held(lock_path(root, spec.name, task)) or not log_path.exists():
+            return False
+        started = _lost(runner._log_records(log_path), datetime.now(UTC))
+        return started is not None and not _recorded(runner.ledger_rows(root), tid, started)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _settle_thread(root: Path, spec: WorkflowSpec, tid: str, registry: Registry,
+                   caller: Mapping[str, Any] | None = None) -> str | None:
+    """The result of one thread: `handed_over`, `already_handed_over`, `failed`, or None for a thread this call
+    does not meet (a live runner, a held lock, no lost segment)."""
     from tempergraph.improve.record import record_exit
     from tempergraph.run import runner
 
@@ -63,19 +83,30 @@ def _settle_thread(root: Path, spec: WorkflowSpec, tid: str, registry: Registry)
     path = lock_path(root, spec.name, task)
     log_path = run_dir(root, spec.name, task) / "run.jsonl"
     now = datetime.now(UTC)
-    if is_held(path) or _lost(runner._log_records(log_path), now) is None:
-        return  # a probe creates nothing: a thread with a live runner or no lost segment is left as it is
+    if is_held(path) or not log_path.exists():
+        return None  # a probe creates nothing: a thread with a live runner or no lost segment is left as it is
+    probe = _lost(runner._log_records(log_path), now)
+    if probe is None:
+        return None
+    try:
+        if _recorded(runner.ledger_rows(root), tid, probe):
+            return "already_handed_over"  # read-only: no lock, nothing written
+    except Exception:  # noqa: BLE001
+        return "failed"
     lock = RunLock(path)
     try:
         lock.acquire()  # DUR-B10: without waiting; a verb that finds it held skips the thread
     except LockHeld:
-        return
+        return None
+    row_written = False
     try:
         records = runner._log_records(log_path)  # read again under the lock
         started = _lost(records, now)
         rows = runner.ledger_rows(root)
-        if started is None or _recorded(rows, tid, started):
-            return
+        if started is None:
+            return None
+        if _recorded(rows, tid, started):
+            return "already_handed_over"
         snap, _ = _read(root, spec, tid)  # the thread's last checkpoint: its request, outputs and spend
         values = snap.values or {}
         cost = CostTotals.from_json((values.get("run") or {}).get("cost"))
@@ -86,9 +117,12 @@ def _settle_thread(root: Path, spec: WorkflowSpec, tid: str, registry: Registry)
                "origin": started.get("origin") or settings.origin, "stage": runner._stage(spec, settings)[0],
                "settings_digest": started.get("settings_digest"), "overridden_keys": started.get("overridden_keys"),
                "grants": []}
+        if caller:
+            row["caller"] = dict(caller)  # CLI-B16, PRV-B16: who ran the verb, no text of the run
         ledger.append(row)
         if ledger.failures:
-            return  # nothing is recorded without its ledger row, so a later look tries again
+            return "failed"  # nothing is recorded without its ledger row, so a later look tries again
+        row_written = True
         written = next((r for r in reversed(runner.ledger_rows(root)) if r.get("kind") == "run_segment"
                         and r.get("thread_id") == tid), row)
         log = RunLog(log_path)
@@ -98,22 +132,32 @@ def _settle_thread(root: Path, spec: WorkflowSpec, tid: str, registry: Registry)
         summary["labels"] = after_exit(root, spec.name, task, written)
         log.write("finding_recorded", **summary)
         if child.started_for(root, spec.name, task, tid, REASON):  # SIL-B31: once per thread
-            return
+            return "handed_over"
         judges = (started.get("executors") or {}).get("judges") or {}
         snap_options = (values.get("run") or {}).get("options") or {}  # as `settle_resume` reads them (PRP-B31)
         options = RunOptions(settings={k: dict(v) for k, v in (snap_options.get("settings") or {}).items()},
                              profiles=tuple(snap_options.get("profiles") or ()))
         runner.hand_to_loop(root, spec, task, tid, summary, None, registry, judges,
                             run_cost_usd=cost.reported + cost.estimated_only, trigger=REASON, options=options)
+        return "handed_over"
+    except Exception:  # noqa: BLE001
+        return "handed_over" if row_written else "failed"  # a loop that did not start leaves the recorded exit
     finally:
         lock.release()
 
 
 def settle(root: Path, specs: Mapping[str, WorkflowSpec], selector: str | None = None,
-           registry: Registry | None = None) -> None:
-    """Hands every lost runner of the selected threads to the loop; every failure is caught, per thread (SIL-B32)."""
+           registry: Registry | None = None, caller: Mapping[str, Any] | None = None) -> list[dict[str, str]]:
+    """Hands every lost runner of the selected threads to the loop and returns one `{thread_id, result}` for each
+    lost runner it met; every failure is caught, per thread (SIL-B32)."""
+    out: list[dict[str, str]] = []
     with contextlib.suppress(Exception):
         found = select(root, specs, Selector(value=selector))
         for spec, tid in found:
-            with contextlib.suppress(Exception):
-                _settle_thread(root, spec, tid, registry or default_registry())
+            try:
+                got = _settle_thread(root, spec, tid, registry or default_registry(), caller)
+            except Exception:  # noqa: BLE001
+                got = "failed"
+            if got is not None:
+                out.append({"thread_id": tid, "result": got})
+    return out

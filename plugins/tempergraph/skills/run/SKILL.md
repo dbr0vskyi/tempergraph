@@ -56,9 +56,11 @@ catalog.
 
 `tempergraph status [<thread>]`, `tempergraph facts <thread>`, `tempergraph outcome show <workflow>`,
 `tempergraph config show <workflow>`, `tempergraph executors`, `tempergraph worktree list`. These start no
-session of their own. One case writes: when `tempergraph status` (like `stop` and `attention`) finds a thread whose
-runner was killed or timed out and left no exit, it records that thread as exit 5 with reason `runner_lost` and may
-start the improvement loop for it, once per thread; that loop spends. Its output and exit code are unchanged.
+session of their own, and none of them writes: for a thread whose runner was killed or timed out and left no exit,
+`status`, `stop` and `attention` write nothing and start nothing; `status` and `attention` name
+`tempergraph handover <thread>` for it. `tempergraph handover [<thread>]` is the one verb that records such a
+thread as exit 5 with reason `runner_lost` and may start the improvement loop for it, once per thread; that loop
+spends, so run it only when the person asks.
 
 `--dry-run` is not a preview: every step still runs and spends; only the issue filer stays quiet. Say so if
 the person asks for one.

@@ -33,6 +33,7 @@ The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../temp
 
 ## Depends on
 
+- `engine-cli.spec.md`: the verbs that are read-only (CLI-B8)
 - `engine-workflow-boundary.spec.md`: the engine names no workflow and takes a need only as a capability any workflow can use (EWB-B2, EWB-B6)
 
 ## Behaviours
@@ -123,9 +124,9 @@ WHEN a persisted document is written or read THE engine SHALL carry its schema v
 
 ### OVR-B15 Read-only verbs call no model
 
-WHEN input resolution or a read-only verb runs THE engine SHALL call no model and create nothing but the hand-off of a lost runner ([CLI](engine-cli.spec.md), [SIL-B29](runs-without-a-final-exit.spec.md)).
+WHEN input resolution or a read-only verb runs THE engine SHALL call no model and create nothing ([CLI](engine-cli.spec.md)).
 
-- GIVEN `status` on a state root with no lost runner WHEN it runs THEN no session starts and no file is created
+- GIVEN `status` on a state root that holds a lost runner WHEN it runs THEN no session starts and no file is created
 
 ### OVR-B16 Measurement never writes code
 

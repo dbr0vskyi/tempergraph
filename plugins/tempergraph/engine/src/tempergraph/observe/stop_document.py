@@ -67,13 +67,24 @@ def _lost(recs: list[dict[str, Any]], alive: bool) -> bool:
     return has_segment and ended is None and not alive
 
 
-def _hand_over(recs: list[dict[str, Any]], tid: str, now: datetime) -> str | None:
-    """STD-B5: the verb that hands the runner to the loop, when the newest record is inside the window (IMD-B23)."""
+def _hand_over(root: Path, recs: list[dict[str, Any]], tid: str, now: datetime) -> str | None:
+    """STD-B5, LRH-B5: `handover`, when the newest record is inside the window (IMD-B23) and the ledger holds no
+    `runner_lost` row for the newest segment."""
     newest = _when(recs[-1].get("ts")) if recs else None
     days = float(params.value("lost_runner.window_days"))
     if newest is None or now - newest > timedelta(days=days):
         return None
-    return f"tempergraph status {tid}"
+    start = max((i for i, r in enumerate(recs) if r.get("kind") == SEGMENT_STARTED), default=None)
+    if start is not None:
+        from tempergraph.improve import lost
+        from tempergraph.run import runner
+
+        try:
+            if lost._recorded(runner.ledger_rows(root), tid, recs[start]):
+                return None
+        except Exception:  # noqa: BLE001 - an unreadable ledger leaves the segment unrecorded for this read
+            pass
+    return f"tempergraph handover {tid}"
 
 
 # -- the pause ----------------------------------------------------------------------------------------------
@@ -477,7 +488,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
             "exit_code": code if isinstance(code, int) else None,
             "exit_reason": _text(ended.get("reason")),
             "unit": unit, "item": item, "runner_lost": lost,
-            "hand_over": _hand_over(recs, tid, now) if lost else None,
+            "hand_over": _hand_over(root, recs, tid, now) if lost else None,
             "pause": pause,
             "last_pause": _last_pause(recs) if row.get("state") != "paused" else None,
             "attempt": attempt,

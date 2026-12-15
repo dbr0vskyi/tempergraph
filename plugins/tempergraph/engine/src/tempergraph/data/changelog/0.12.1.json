@@ -18,14 +18,47 @@
       "line": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
       "group": "Release notes",
       "note": "The wording of the change notes of 0.12.0 is rewritten for readers: each entry's group names its topic, and the release of 0.12.0 carries a title, an intro, a summary, highlights and the step to take for the changed exit code of a wait. No entry of 0.12.0 changes in what it records."
+    },
+    {
+      "id": "E0.12.1-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A lost runner is handed to the improvement loop by `handover`, and `status`, `attention`, `stop` and `why` write nothing and name it.",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "`status`, `attention` and `stop` no longer hand a lost runner to the loop and nothing calls `handover` for you; a script or agent that relied on them must run `tempergraph handover`, or a job of the operating system's scheduler must"
+      },
+      "proof": [
+        "LRH-AC1",
+        "LRH-AC2",
+        "LRH-AC3",
+        "LRH-AC4",
+        "LRH-AC5",
+        "LRH-AC6"
+      ],
+      "line": "`status`, `attention` and `stop` no longer hand a lost runner to the loop; the new verb `handover` does.",
+      "group": "Run state",
+      "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs. Nothing calls `handover` by itself: a person runs it, or an agent under the operate skill, or a job the person sets in the operating system's scheduler; a thread resumed before it is handed over keeps its lost segment unrecorded."
     }
   ],
   "release": {
-    "title": "Readable release notes for 0.12.0",
-    "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour.",
-    "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. No behaviour of the engine changes.",
+    "title": "Readable 0.12.0 notes and a verb to hand over lost runners",
+    "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour. It also moves the hand-over of a lost runner to the loop from the read verbs to `handover`.",
+    "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. A lost runner is now handed to the loop by `handover`, not by `status`, `attention` or `stop`.",
     "highlights": [
-      "The notes of 0.12.0 carry a summary, highlights and an upgrade step."
+      "The notes of 0.12.0 carry a summary, highlights and an upgrade step.",
+      "`handover` hands a lost runner to the improvement loop; `status`, `attention` and `stop` write nothing and name it."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.12.1-2"
+        ],
+        "text": "**`status`, `attention` and `stop` no longer hand a lost runner to the improvement loop, and nothing calls the new verb `handover` for you.** `status` shows `hand_over` and `attention` lists an item of kind `lost_runner` with the command for each lost runner that awaits it. A script or agent that relied on a read verb for the hand-over runs `tempergraph handover` instead, and a person who wants it done without asking sets a job of the operating system's scheduler to run it."
+      }
     ]
   }
 }

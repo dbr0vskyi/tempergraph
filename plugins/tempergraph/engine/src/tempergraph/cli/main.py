@@ -33,7 +33,7 @@ from tempergraph.store.layout import ROOT_VAR
 
 # Every verb word of CLI-B7, CLI-B8, CLI-B14, reserved so it is never read as a workflow or a request (CLI-B2, AC-3).
 VERBS = ("aggregate", "attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
-         "graph", "hooks", "improve", "install", "label", "labels", "list", "literals", "logs", "orchestrate",
+         "graph", "handover", "hooks", "improve", "install", "label", "labels", "list", "literals", "logs", "orchestrate",
          "outcome", "promote-check", "report", "rerun", "resume", "run", "scaffold", "schedule", "self-check",
          "stats", "status", "stop", "store", "supervision", "update", "upgrade", "upgrade-check", "validate", "wait",
          "why", "workflows", "worktree", "help")
@@ -54,8 +54,8 @@ class _Parser(argparse.ArgumentParser):
 
 # CLI-B28: the top-level help lists the verbs in these groups, operating runs first; a verb in no group is listed last.
 HELP_GROUPS = (
-    ("Operate runs", ("run", "resume", "attention", "status", "wait", "events", "logs", "facts", "why", "stop", "rerun",
-                      "report", "config")),
+    ("Operate runs", ("run", "resume", "attention", "status", "wait", "events", "logs", "facts", "why", "stop", "handover",
+                      "rerun", "report", "config")),
     ("Inspect and improve workflows", ("list", "graph", "validate", "audit", "outcome", "executors", "self-check",
                                        "improve", "label", "labels", "evals", "promote-check", "supervision", "stats",
                                        "aggregate", "store")),
@@ -278,6 +278,10 @@ def _parser() -> _Parser:
     so.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     so.add_argument("--now", action="store_true", help="stop the open session now instead of draining")
     _caller_options(so)
+    ho = sub.add_parser("handover", help="record a lost runner as exit 5 and hand it to the improvement loop")
+    ho.add_argument("selector", nargs="?", help="a workflow name, a thread <workflow>/<task id> or its alias; "
+                                                "none selects every thread")
+    _caller_options(ho)
     wt = sub.add_parser("worktree", help="run worktrees")
     wsub = wt.add_subparsers(dest="action", parser_class=_Parser)
     wl = wsub.add_parser("list",
@@ -1060,16 +1064,18 @@ def _no_thread(env: Env, selector: str) -> str:
             f"workflow name{hint}")
 
 
-def _hand_over_lost(env: Env, roots: list[Path], selector: str | None = None) -> None:
-    """SIL-B29, SIL-B32: `status`, `stop` and `attention` hand a lost runner to the loop before they answer; whatever
-    fails there never changes their output or exit code."""
-    try:
-        from tempergraph.improve import lost
+def cmd_handover(env: Env, a: argparse.Namespace) -> int:
+    """LRH-B2 to LRH-B4: hands each lost runner of the selected threads to the loop and prints one entry for each."""
+    from tempergraph.durability.status import Selector, select
+    from tempergraph.improve import lost
 
-        for r in roots:
-            lost.settle(r, env.catalog.specs, selector, env.registry)
-    except Exception:  # noqa: BLE001
-        pass
+    root = _root(env)
+    if a.selector and a.selector not in env.catalog.specs and not select(root, env.catalog.specs, Selector(value=a.selector)):
+        raise UsageError(_no_thread(env, a.selector))  # CLI-B29: before any write
+    caller = env.caller(a)  # CLI-B16: classified once, before any write
+    threads = lost.settle(root, env.catalog.specs, a.selector, env.registry, caller)
+    _emit(env, {"schema_version": 1, "threads": threads})
+    return int(ExitCode.BUDGET_OR_INFRA) if any(t["result"] == "failed" for t in threads) else 0
 
 
 def cmd_status(env: Env, a: argparse.Namespace) -> int:
@@ -1090,7 +1096,6 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
         return 0
     if a.unit:
         raise UsageError("--unit needs --detail")
-    _hand_over_lost(env, [_root(env)], a.selector)  # SIL-B29: a lost runner is handed to the loop once
     if a.all_roots:
         from tempergraph.observe.rows import index_roots
 
@@ -1390,8 +1395,7 @@ def cmd_stop(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.durability.control import NotLive, request_stop
 
     spec, tid = _one(env, a.selector)
-    _hand_over_lost(env, [_root(env)], tid)  # SIL-B29: a lost runner is found here and answered as "not running"
-    try:
+    try:  # a lost runner is answered as "not running" and handed over by nothing here (LRH-B1)
         mode = request_stop(_root(env), spec.name, tid.split("/", 1)[1], "now" if a.now else "drain",
                             caller=_stop_caller(env, a))
     except NotLive as exc:
@@ -1574,7 +1578,7 @@ def cmd_outcome(env: Env, a: argparse.Namespace) -> int:
 COMMANDS: dict[str, Callable[[Env, argparse.Namespace], int]] = {
     "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "aggregate": aggregate_cli.cmd_aggregate, "list": cmd_list, "validate": cmd_validate,
     "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "why": cmd_why,"self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
-    "stop": cmd_stop, "carry": cmd_carry, "worktree": cmd_worktree, "config": cmd_config, "rerun": cmd_rerun, "outcome": cmd_outcome,
+    "stop": cmd_stop, "handover": cmd_handover, "carry": cmd_carry, "worktree": cmd_worktree, "config": cmd_config, "rerun": cmd_rerun, "outcome": cmd_outcome,
     "help": cmd_help,
     **observe_cli.COMMANDS,
     **schedule_cli.COMMANDS,

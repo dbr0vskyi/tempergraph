@@ -12,7 +12,6 @@ The one control an observer may ask for: stop a live run. A person asks for it w
 - `executor-interface.spec.md`: graceful stop (EXI-B15)
 - `local-observability-store.spec.md`: state root top level (LOS-B7); run folder (LOS-B8); session folder (LOS-B9)
 - `run-events.spec.md`: run started (EVT-B10); keys added to existing records (EVT-B16)
-- `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 
 ## Does not own
 
@@ -54,11 +53,11 @@ WHEN a `now` stop is requested THE engine SHALL run the stop contract ([EXI-B15]
 
 ### RCT-B3 Not live
 
-WHEN `stop` names a thread whose lock is not held THE engine CLI SHALL exit 2 and write nothing, except the hand-off of a lost runner ([SIL-B29](runs-without-a-final-exit.spec.md)).
+WHEN `stop` names a thread whose lock is not held THE engine CLI SHALL exit 2 and write nothing.
 
 - GIVEN a finished thread WHEN `stop` names it THEN the command exits 2 and no request file exists
 - GIVEN a thread paused for a person WHEN `stop` names it THEN the message names `resume` and the decision words instead
-- GIVEN a thread whose runner was killed WHEN `stop` names it THEN the command exits 2 and no request file exists
+- GIVEN a thread whose runner was killed WHEN `stop` names it THEN the command exits 2 and nothing is written
 
 ### RCT-B4 Batch
 

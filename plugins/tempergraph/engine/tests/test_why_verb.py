@@ -161,26 +161,29 @@ def newest_ts(repo: Path, task: str) -> datetime:
     return datetime.fromisoformat(str(last["ts"]).replace("Z", "+00:00"))
 
 
-def test_std_ac3_a_lost_runner_inside_the_window_names_status_and_outside_it_names_no_verb(
+def test_std_ac3_a_lost_runner_inside_the_window_names_handover_and_outside_it_names_no_verb(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # STD-AC3
+    from tempergraph.improve import lost
+
     killed(repo, "T-1")
     newest = newest_ts(repo, "T-1")
     if newest.tzinfo is None:
         newest = newest.replace(tzinfo=UTC)
     monkeypatch.setattr(stop_document, "datetime", Clock)
+    monkeypatch.setattr(lost, "datetime", Clock)
     Clock.at = newest + timedelta(days=6)
     code, doc, _ = cli(repo, None, "why", "demo/T-1", "--json")
-    assert code == 0 and doc["runner_lost"] is True and doc["hand_over"] == "tempergraph status demo/T-1"
+    assert code == 0 and doc["runner_lost"] is True and doc["hand_over"] == "tempergraph handover demo/T-1"
     code, text, _ = cli(repo, None, "why", "demo/T-1")
-    assert "tempergraph status demo/T-1" in text
+    assert "tempergraph handover demo/T-1" in text
     Clock.at = newest + timedelta(days=8)
     code, doc, _ = cli(repo, None, "why", "demo/T-1", "--json")
     assert doc["runner_lost"] is True and doc["hand_over"] is None
     code, text, _ = cli(repo, None, "why", "demo/T-1")
-    assert "tempergraph status" not in text
+    assert "tempergraph handover" not in text and "tempergraph status" not in text
 
 
-def test_std_ac3_a_later_status_still_hands_the_lost_runner_over_once(
+def test_std_ac3_why_and_status_leave_the_ledger_alone_and_handover_adds_one_row_after_which_why_names_no_verb(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # STD-AC3
     monkeypatch.setenv("TEMPERGRAPH_LOOP", "detached")
     monkeypatch.setattr(detach, "start", lambda *a, **k: True)
@@ -193,9 +196,14 @@ def test_std_ac3_a_later_status_still_hands_the_lost_runner_over_once(
 
     base = handed()
     assert cli(repo, None, "why", "demo/T-1")[0] == 0 and handed() == base
-    assert cli(repo, None, "status", "demo/T-1")[0] == 0
+    assert cli(repo, None, "status", "demo/T-1")[0] == 0 and handed() == base
+    assert cli(repo, None, "why", "demo/T-1", "--json")[1]["hand_over"] == "tempergraph handover demo/T-1"
+    assert cli(repo, None, "handover", "demo/T-1")[0] == 0
     assert handed() == base + 1
-    assert cli(repo, None, "status", "demo/T-1")[0] == 0 and handed() == base + 1
+    code, doc, _ = cli(repo, None, "why", "demo/T-1", "--json")
+    assert code == 0 and doc["runner_lost"] is True and doc["hand_over"] is None
+    assert "tempergraph handover" not in cli(repo, None, "why", "demo/T-1")[1]
+    assert cli(repo, None, "handover", "demo/T-1")[0] == 0 and handed() == base + 1
 
 
 def test_std_ac10_a_canary_is_in_neither_form_and_a_300_character_command_is_whole_in_both(
