@@ -18,6 +18,23 @@
       "line": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
       "group": "Release notes",
       "note": "The wording of the change notes of 0.12.0 is rewritten for readers: each entry's group names its topic, and the release of 0.12.0 carries a title, an intro, a summary, highlights and the step to take for the changed exit code of a wait. No entry of 0.12.0 changes in what it records."
+    },
+    {
+      "id": "E0.12.1-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial that loses a case is not comparable, and a judge-graded first-pass-yield trial waits for its judge.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a stored trial and proposal read as before; only trials started after the change take the new verdict and the new target rules"
+      },
+      "proof": ["TCO-AC1", "TCO-AC2", "TGT-AC1", "TGT-AC4"],
+      "line": "A grader trial that loses a case ends not_comparable, and a judge-graded first-pass-yield trial is refused until its judge is reliable and accepted.",
+      "group": "Improvement loop",
+      "note": "A grader trial that lists an unscorable case now ends not_comparable with the reason unscorable_cases and opens no pull request; report --loop counts it apart. A trial on first_pass_yield of a unit whose gate has a judge is refused before spend unless that judge is reliable and accepted, and a trial with no target takes run_cost for a judged unit, first_pass_yield for an unjudged one and label_agreement for a grader proposal."
     }
   ],
   "release": {
