@@ -507,6 +507,30 @@
       "line": "`run`, `resume` and `rerun` now print why they stopped, and `status --detail` reads back answered pauses, check seconds and preview failures.",
       "group": "Run state",
       "note": "At exit 3, 4 and 5 `run`, `resume` and `rerun` print the stop document after the resume command and before the `next` reads, and give it as `stop` with `--json`; `attention` prints each paused thread's stop document once, as `stop` on each item with `--json`. The `human` record holds `operator_reason`, the `check` record `duration_s` and the `self_check` record `failed`. `status <thread> --detail` gives each unit `answered_pauses` and each attempt `check.duration_s` and `self_checks`."
+    },
+    {
+      "id": "E0.12.0-25",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A lost runner is handed to the improvement loop by `handover`, and `status`, `attention`, `stop` and `why` write nothing and name it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new verb `handover`; `status`, `attention` and `stop` no longer record a lost runner, so run `tempergraph handover` for a thread they name; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "LRH-AC1",
+        "LRH-AC2",
+        "LRH-AC3",
+        "LRH-AC4",
+        "LRH-AC5",
+        "LRH-AC6"
+      ],
+      "line": "`tempergraph handover` now hands a lost runner to the loop; `status`, `attention`, `stop` and `why` write nothing and name it.",
+      "group": "Run state",
+      "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs."
     }
   ],
   "release": {
