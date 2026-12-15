@@ -29,6 +29,7 @@ from tempergraph.cli import workflows as workflows_cli
 from tempergraph.constants import SCHEMA, WAIT_DEFAULT_TIMEOUT_S, WAIT_EXIT_MEANING, ExitCode
 from tempergraph.contracts import WorkflowSpec, thread_id
 from tempergraph.executors.registry import Registry, default_registry
+from tempergraph.ruling_words import RULING_WORDS
 from tempergraph.store.layout import ROOT_VAR
 
 # Every verb word of CLI-B7, CLI-B8, CLI-B14, reserved so it is never read as a workflow or a request (CLI-B2, AC-3).
@@ -179,7 +180,7 @@ def _parser() -> _Parser:
     fb = res.add_mutually_exclusive_group()
     fb.add_argument("--feedback", help="feedback for the next attempt of the paused unit")
     fb.add_argument("--feedback-file", help="a file holding the feedback for the next attempt")
-    res.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling for this unit and every later one")
+    res.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling for this unit and every later one. " + RULING_WORDS)
     res.add_argument("--ruling-for", metavar="UNITS", help="comma-separated units the ruling applies to")
     res.add_argument("--revoke-ruling", action="append", default=[], metavar="ID",
                      help="revoke a ruling by its id; repeatable")
@@ -204,7 +205,7 @@ def _parser() -> _Parser:
     rr.add_argument("--same-branch", action="store_true",
                     help="reuse the branch and worktree of a finished source instead of a new branch")
     rr.add_argument("--drop-rulings", action="store_true", help="start without the source thread's rulings")
-    rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling")
+    rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling. " + RULING_WORDS)
     rr.add_argument("--accept-external", action="store_true",
                     help="allow a rerun past units that had external effects, such as a pushed branch")
     _changed_task_options(rr)
