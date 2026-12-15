@@ -8,7 +8,7 @@ Conversation value for this run: {settings.conversation}
 
 The task:
 
-{request}
+{request}{adjustment_note}
 
 Findings of the reading sessions, one line for each gap row and each open question that was read, led by its id, or `none` when no reading session ran:
 

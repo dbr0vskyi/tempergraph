@@ -18,7 +18,7 @@ from typing import Any
 
 from tempergraph.api import checks
 
-from . import review
+from . import continued, review
 from . import specfmt as fmt
 
 MAX_LINES = 14
@@ -186,7 +186,12 @@ def build(ctx: Any) -> str:
             "discovery": "discovery, plan and code", "discovery-only": "documents only"}.get(route, route or "?")
 
     out = [f"## temperspec run `{ctx.task_id}`", "", f"Lane: {lane}.", "", "### Acceptance criteria of the task", ""]
-    out += _section(note_text, "Acceptance criteria")[:MAX_LINES] or ["- (the triage note could not be read)"]
+    criteria = _section(note_text, "Acceptance criteria")
+    not_done, changed_criteria, criteria = continued.listing(ctx, criteria)
+    out += criteria[:MAX_LINES] or ["- (the triage note could not be read)"]
+    for title, lines in (("Criteria not done", not_done), ("Criteria changed", changed_criteria)):
+        if lines:
+            out += ["", f"### {title}", ""] + lines
     chosen, decided = _decided(note_text, _answers(ctx))
     if chosen:
         out += ["", "### Decided", ""] + chosen

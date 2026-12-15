@@ -19,7 +19,17 @@ from typing import Any, NamedTuple
 
 from tempergraph.api import CheckFinding, checks
 
-from . import fileindex, regeneration, removal, review, routing, summary, traceability, verification
+from . import (
+    continued,
+    fileindex,
+    regeneration,
+    removal,
+    review,
+    routing,
+    summary,
+    traceability,
+    verification,
+)
 from . import specfmt as fmt
 
 SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
@@ -3302,6 +3312,13 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
     return found or [_ok(WITHOUT)], lines
 
 
+def _with_adjustment(evidence: str, ctx: Any, gate: str) -> str:
+    """CTD-B2, CTD-B4 to CTD-B7: the evidence of a gate with the block that tells its judge of the thread's adjustment
+    after it; the evidence as it is for a thread that continues none."""
+    block = continued.evidence_block(ctx, gate)
+    return f"{evidence}\n{block}" if block and evidence else (block or evidence)
+
+
 def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-proof, ts-code-lane, ts-code-commit,
     ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads, ts-code-covered, ts-code-without.
@@ -3410,6 +3427,7 @@ def code_check(ctx: Any) -> Any:
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
     res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    res.evidence = _with_adjustment(res.evidence, ctx, "code")
     res.facts = _base_facts(ctx, res, found)
     if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed
         res.facts = {**res.facts, **verification.list_facts(plan.commands)}
@@ -3673,6 +3691,7 @@ def outcome_check(ctx: Any) -> Any:
         f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
     res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True, matrix=matrix_lines,
                   commands=command_lines)
+    res.evidence = _with_adjustment(res.evidence, ctx, "outcome")
     collateral = sum(1 for f in found if f.criterion == "ts-collateral" and f.status == "maybe")
     # the starts and the seconds first (VCG-B5), then the count of collateral edits (FSI-B10), then the gaps: the engine
     # keeps 20 facts of 200 characters
@@ -3834,7 +3853,7 @@ def review_check(ctx: Any) -> Any:
     proof_line = verification.read_base_proof(Path(ctx.workdir))  # JRD-B16: the line the code check made
     if proof_line:
         evidence.insert(0, proof_line)
-    return checks.result(found, evidence="\n".join(evidence))
+    return checks.result(found, evidence=_with_adjustment("\n".join(evidence), ctx, "review"))
 
 
 # ---------------------------------------------------------------------------------------------

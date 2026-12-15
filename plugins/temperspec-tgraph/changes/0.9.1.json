@@ -25,6 +25,32 @@
         "PTB-AC15"
       ],
       "note": "A base run of a proving test file counts as proof only when it ran a test and a test failed; a run that ran no test or ended at an import error is `not verified`. A plan's command with an argument that is not the file, or that runs in a folder that does not hold it, starts no base run. The code check gives one `Base proof:` line with the counts, the review check and both judges are told it, and a verification command that failed starts no base run."
+    },
+    {
+      "id": "E0.9.1-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the judges and the early steps of a continued thread are told its left-out and changed criteria, and the hand-off and pull request list them",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread that continues none gets the same prompts and documents as before; no setting or stored document changes"
+      },
+      "line": "A continued thread's judges and early steps are told its left-out and changed criteria; the hand-off and pull request list them as not done.",
+      "group": "Plans",
+      "proof": [
+        "CTD-AC1",
+        "CTD-AC2",
+        "CTD-AC3",
+        "CTD-AC4",
+        "CTD-AC5",
+        "CTD-AC6",
+        "CTD-AC7",
+        "CTD-AC8"
+      ],
+      "note": "A thread started with `--continues`, `--left-out` and `--changed` tells the triage, discovery and plan steps and the review, code and outcome judges each entry and the criterion its label names. A left-out criterion is listed as not done in the hand-off and the pull request text; a changed one is listed with its reason."
     }
   ],
   "release": {

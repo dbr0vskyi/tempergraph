@@ -8,7 +8,8 @@
       "summary": "Install rules and the project note; see if setup is due",
       "produces": [
         "setup_needed",
-        "setup_ready"
+        "setup_ready",
+        "adjustment_note"
       ]
     },
     {
@@ -85,6 +86,9 @@
         "route",
         "covered"
       ],
+      "reads": [
+        "adjustment_note"
+      ],
       "gate": {
         "check": true,
         "judge": true
@@ -110,6 +114,7 @@
         "settled"
       ],
       "reads": [
+        "adjustment_note",
         "triage_note"
       ],
       "gate": {
@@ -185,6 +190,7 @@
         "handoff"
       ],
       "reads": [
+        "adjustment_note",
         "answers",
         "gap_finding",
         "triage_note"
@@ -214,6 +220,7 @@
         "complexity"
       ],
       "reads": [
+        "adjustment_note",
         "triage_note"
       ],
       "gate": {

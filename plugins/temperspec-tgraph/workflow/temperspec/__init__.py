@@ -70,7 +70,7 @@ from tempergraph.api import (
     text,
 )
 
-from . import specfmt
+from . import continued, specfmt
 from .checks import (
     code_check,
     discovery_check,
@@ -160,6 +160,11 @@ def _removal() -> Any:
                   summary="Remove the files of marked removal rows")
 
 
+def _handoff_sections() -> Any:
+    return Script(call=continued.handoff_sections, name="handoff_sections", side_effects="workspace",
+                  summary="List the criteria left out and changed in the hand-off")
+
+
 def _commit() -> Any:
     return Script(call=commit_step, name="commit", side_effects="workspace", summary="Commit the step's files")
 
@@ -208,7 +213,8 @@ def workflow() -> Any:
                 call=prepare, summary="Install rules and the project note; see if setup is due",
                 side_effects="workspace", gate=Gate(),
                 produces={"setup_needed": Value(choices=["yes"], optional=True),
-                          "setup_ready": Value(choices=["yes"], optional=True)}),
+                          "setup_ready": Value(choices=["yes"], optional=True),
+                          "adjustment_note": Value(max_chars=4000, overflow="keep", optional=True)}),
             "setup_route": Route(select=route_setup, targets=["list_components", "triage"]),
             "list_components": Script(
                 call=list_components, summary="List the component folders to read", side_effects="workspace",
@@ -243,7 +249,7 @@ def workflow() -> Any:
                 summary="Confirm the cited behaviours; write the hand-off",
                 **_sized("discovery_short"), timeout_s=1200, tools=[*READ, "write"],
                 produces={"handoff": "file", "settled": Value(choices=["no", "yes"])},
-                after=[_commit()], route=route_short, route_targets=["read_gap", "plan"],
+                after=[_handoff_sections(), _commit()], route=route_short, route_targets=["read_gap", "plan"],
                 gate=Gate(check=discovery_short_check,
                           judge=_judge("discovery_short", ["handoff", "triage_note"]), on_budget_spent="stop")),
             "read_gap": Map(
@@ -267,7 +273,7 @@ def workflow() -> Any:
                 prompt=text("prompts/discovery.md"), summary="Close each gap with a spec, record or research note",
                 **_sized("discovery"), timeout_s=3600,
                 tools=[*READ, "edit", "write", "web_search", "web_fetch"], produces={"handoff": "file"},
-                self_check=True, after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
+                self_check=True, after=[_handoff_sections(), _commit()], route=route_discovery, route_targets=["plan", "finalizer"],
                 gate=Gate(check=discovery_check, judge=_judge("discovery", {"handoff": "required", "triage_note": "required",
                                                           "answers": "optional"}),
                           on_budget_spent="stop")),
@@ -322,7 +328,7 @@ def workflow() -> Any:
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
-                                                "plan": "optional"}, timeout_s=1800),
+                                                "plan": "optional", "adjustment": "optional"}, timeout_s=1800),
                           back_targets=["plan", "discovery", "triage"])),
             # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session judges
             # the pass of the regenerations the repository declares in `tempergraph.regenerations.json` for the files
@@ -353,7 +359,7 @@ def workflow() -> Any:
                 after=[Script(call=review_after, name="review_after", side_effects="workspace",
                               summary="Build the committed findings document", produces={"findings": "file"}),
                        _commit()],
-                gate=Gate(check=review_check, judge=_judge("independent_review", ["findings"]),
+                gate=Gate(check=review_check, judge=_judge("independent_review", ["findings", "adjustment"]),
                           back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,

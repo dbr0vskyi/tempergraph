@@ -7,7 +7,7 @@ Conversation value for this run: {settings.conversation}
 
 The task:
 
-{request}
+{request}{adjustment_note}
 
 ## What is yours
 
