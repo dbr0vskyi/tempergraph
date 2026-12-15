@@ -2324,6 +2324,13 @@ class EngineNodes:
         reader_outcomes: list[ReaderOutcome] = []
         if g.readers is not None and claim is None:  # RDR-B5: after the check passed, before the judge's session starts
             def reader_session(r: SessionRequest) -> SessionResult:
+                spent = CostTotals()
+                for done in reader_results:
+                    spent.add(done.usage)
+                try:
+                    self._council_boundary(state, spent.figure())  # RDR-B14: the cap holds before each reader
+                except Drain as d:
+                    raise Drain(d.reason, results=list(reader_results)) from None
                 try:
                     res_r, made = self._session(ex, r, views, hold=hold)
                 except Drain as d:  # OBS-B20: the readers that ended before the stop are still spent

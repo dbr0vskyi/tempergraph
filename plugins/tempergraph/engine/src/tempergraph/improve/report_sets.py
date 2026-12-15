@@ -75,7 +75,8 @@ RECORD_KINDS = frozenset({
     "judgement", "gate", "pause", "budget", "finalize", "engine_error", "workspace", "reservation", "self_check",
     "value_overflow", "contest", "map_items", "script", "turn_wait", "judge_risk", "audit_judge", "ladder_decision",
     "route", "human", "council_round", "council_tally", "stop_requested", "settings_resolved", "workflow_changed",
-    "ruling", "grant", "outcome", "supervision", "answers", "note", "finding_recorded", "intervention"})
+    "ruling", "grant", "outcome", "supervision", "answers", "note", "finding_recorded", "intervention",
+    "reader"})
 PAUSE_REASONS = frozenset({
     "budget", "loop_budget", "ask", "map", "infra", "no_decision", "failed", "route", "deadline", "person", "unparsed",
     "unresolved_gap", "gap", "blocked", "no_change", "check_repeat", "refused", "auth", "environmental", "upstream",
@@ -86,7 +87,8 @@ PAUSE_REASONS = frozenset({
     "verdict", "empty", "judge_mcp", "view_unlisted", "same_session", "workspace_changed", "no_action_report",
     "attempt_cap", "cost_cap", "-", "guard:judge_mcp", "guard:view_unlisted", "guard:same_session",
     "guard:workspace_changed", "guard:no_action_report", "guard:discarded", "member_changed_the_workspace",
-    "pause", "stop", "error", "local", "host", "dry_run", "trial", "not_given"})
+    "pause", "stop", "error", "local", "host", "dry_run", "trial", "not_given",
+    "readers"})
 # the reasons of a `run_exit` record that no pause carries: a `Drain` the engine raises (`run/runner.py` `drain`,
 # `run/nodes.py`) and the outcome of a run that has no finalizer or whose finalizer failed (`run/finalize.py`)
 EXIT_REASONS = PAUSE_REASONS | frozenset({"stopped_by_request", "workspace_refused", "none", "invalid"})
