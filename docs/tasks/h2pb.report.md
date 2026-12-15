@@ -11,10 +11,10 @@
 
 ## Verification
 
-- `cd plugins/temperspec-tgraph && python -m pytest`: not run by this step as a whole; the phases ran `tests/test_continued_thread.py` and `tests/test_continued_documents.py` (32 tests, exit 0), `tests/test_temperspec.py` with `tests/test_continued_thread.py` (130 passed), and `-k irv_ac29` (2 passed). The single run of the plan's commands is the preview's.
-- `cd plugins/temperspec-tgraph && ruff check workflow tests`: left to the preview.
-- `cd plugins/temperspec-tgraph && python -m pytest tests/test_continued_thread.py`: passed in the phase runs.
-- `cd plugins/temperspec-tgraph && python -m pytest tests/test_continued_documents.py`: passed in the phase runs.
+- `cd plugins/temperspec-tgraph && python -m pytest`: not run as a whole (it exceeds the preview's limit). Run alone, each with `-n 0`, in the repair visit that followed the gate's finding: `tests/test_regeneration_records.py` (5 passed), `tests/test_owner_pause.py` (15 passed), `tests/test_parallel_reading.py` (42 passed), `tests/test_independent_review.py` (86 passed). These are the five tests the gate named as failing.
+- `cd plugins/temperspec-tgraph && ruff check workflow tests`: all checks passed.
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_continued_thread.py`: passed (32 tests with the next file, in one run).
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_continued_documents.py`: passed.
 
 What the tests prove, by criterion:
 
@@ -32,5 +32,10 @@ Specs read beyond the plan's front matter (step 7): none states `Criteria not do
 ## Deviations
 
 - Rows 1.1 to 1.16, 2.1 to 2.4 and 3.1 to 3.4 were built and marked by the phase visits; this visit changed only the plan's status and wrote this report.
+- Repair of the gate's finding (the full package suite failed at the gate on five tests, not environmental: the base failed one of them):
+  - `plugins/temperspec-tgraph/blueprint.json`: the units `triage`, `discovery_short`, `discovery` and `plan` now list `adjustment_note` in `reads`, as the built workflow does since their prompts append `{adjustment_note}` (plan rows 1.13 to 1.16). This was the cause of `test_the_records_agree_with_the_three_units`, `test_the_records_agree_with_the_gap_reading_unit`, `test_the_records_agree_with_the_setup_survey` and `test_the_blueprint_and_the_built_workflow_agree_on_the_unit`, all of which call `compare(blueprint, built)`. The plan's row 1.10 named only `produces` of `prepare`; this file edit is beyond its Change cell.
+  - `plugins/temperspec-tgraph/tests/test_parallel_reading.py`: the pin of `discovery`'s `reads` holds the sorted list with `adjustment_note` first. Not a file a plan row names.
+  - `plugins/temperspec-tgraph/tests/test_independent_review.py`: the pin of the number of PRD behaviours was 11; the pull request spec defines 13 since the earlier thread (PRD-B12 and PRD-B13, each with a criterion, PRD-AC12 and PRD-AC13), so the pin is now 13. This failed at the base for that reason; the spec is right and no spec changed. Not a file a plan row names.
+  - Generated files not renewed by hand: `plugins/temperspec-tgraph/authoring.json` (its `blueprint_digest`) and the diagram records follow the blueprint and are written by the regeneration unit after this step; the `blueprint_digest` there already differed from the blueprint before this change (the earlier thread's edits to the blueprint did not renew it). `test_diagram_files_follow_the_spec` in `test_parallel_reading.py` passed.
 - AC 4 is `open`: see its row. The plan says so (section 0): the package carries R6 as far as it can, IRV-B28 is not reworded, and no change of this task closes the shortfall for a judge that states nothing.
 - No check was made that the test files were written before the source files, and none that the unmarked guards' files fail at the base commit; rows 1.4, 3.1 and 3.2 are guards by the plan.

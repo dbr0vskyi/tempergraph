@@ -86,6 +86,9 @@
         "route",
         "covered"
       ],
+      "reads": [
+        "adjustment_note"
+      ],
       "gate": {
         "check": true,
         "judge": true
@@ -111,6 +114,7 @@
         "settled"
       ],
       "reads": [
+        "adjustment_note",
         "triage_note"
       ],
       "gate": {
@@ -186,6 +190,7 @@
         "handoff"
       ],
       "reads": [
+        "adjustment_note",
         "answers",
         "gap_finding",
         "triage_note"
@@ -215,6 +220,7 @@
         "complexity"
       ],
       "reads": [
+        "adjustment_note",
         "triage_note"
       ],
       "gate": {

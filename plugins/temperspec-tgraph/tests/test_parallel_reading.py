@@ -721,7 +721,7 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     assert flow["read_gap"] == {"map": {"over": "triage.triage_note"}}
     assert "read_gap" in flow["triage"]["route"] and "owner_questions" not in flow["triage"]["route"]
     assert "discovery" in flow["ask_route"]["route"] and "read_gap" in flow["discovery_short"]["route"]
-    assert _sizing("discovery")["reads"] == ["answers", "gap_finding", "triage_note"]  # sorted, as compare.py reads it
+    assert _sizing("discovery")["reads"] == ["adjustment_note", "answers", "gap_finding", "triage_note"]  # sorted, as compare.py reads it
 
 
 def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
