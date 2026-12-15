@@ -59,12 +59,23 @@ def expected_data_files() -> list[Path]:
     )
 
 
+# What `python -m build --no-isolation` does when the `build` module is not installed: it calls the two hooks of the
+# build backend the engine's `pyproject.toml` names, the source archive first, in the project folder.
+BACKEND_PROGRAM = """
+import sys
+from setuptools import build_meta
+build_meta.build_sdist(sys.argv[1])
+build_meta.build_wheel(sys.argv[1])
+"""
+
+
 @pytest.fixture(scope="module")
 def built(tmp_path_factory: pytest.TempPathFactory) -> Built:
-    missing = [m for m in ("build", "setuptools") if importlib.util.find_spec(m) is None]
-    if missing:
-        pytest.fail(f"the module {' and '.join(missing)} is not installed; install the engine's `dev` extra "
-                    "(`python -m pip install -e '.[dev]'`), which lists `build`")
+    # `setuptools` is the build backend and is always needed; `build` is the tool the engine's `dev` extra lists
+    # and is used when it is installed.
+    if importlib.util.find_spec("setuptools") is None:
+        pytest.fail("the module setuptools (the build backend of the engine) is not installed; install the engine's "
+                    "`dev` extra (`python -m pip install -e '.[dev]'`), which lists `build`")
     scratch = tmp_path_factory.mktemp("distribution")
     engine = scratch / "engine"
     engine.mkdir()
@@ -72,11 +83,15 @@ def built(tmp_path_factory: pytest.TempPathFactory) -> Built:
     shutil.copy(ENGINE_ROOT / "README.md", engine / "README.md")
     shutil.copytree(ENGINE_ROOT / "src", engine / "src", ignore=IGNORED)
     dist = scratch / "dist"
-    done = subprocess.run([sys.executable, "-m", "build", "--no-isolation", "--outdir", str(dist), str(engine)],
-                          env=nested_env(), capture_output=True, text=True, stdin=subprocess.DEVNULL,
-                          timeout=600, check=False)
+    if importlib.util.find_spec("build") is not None:
+        command = [sys.executable, "-m", "build", "--no-isolation", "--outdir", str(dist), str(engine)]
+    else:
+        dist.mkdir()
+        command = [sys.executable, "-c", BACKEND_PROGRAM, str(dist)]
+    done = subprocess.run(command, cwd=engine, env=nested_env(), capture_output=True, text=True,
+                          stdin=subprocess.DEVNULL, timeout=600, check=False)
     if done.returncode != 0:
-        pytest.fail("python -m build failed:\n" + (done.stdout + done.stderr)[-3000:])
+        pytest.fail("the build failed:\n" + (done.stdout + done.stderr)[-3000:])
     (wheel,) = dist.glob("*.whl")
     (sdist,) = dist.glob("*.tar.gz")
     version = tomllib.loads((ENGINE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
