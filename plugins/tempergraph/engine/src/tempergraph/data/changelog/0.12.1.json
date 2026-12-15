@@ -63,7 +63,7 @@
     {
       "id": "E0.12.1-4",
       "audience": "operator",
-      "kind": "added",
+      "kind": "behaviour",
       "breaking": false,
       "surface": "declaration",
       "subject": "A gate can declare readers that read each item of a set and report under the heading Reader results.",
