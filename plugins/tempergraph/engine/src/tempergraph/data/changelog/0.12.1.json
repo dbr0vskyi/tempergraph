@@ -18,14 +18,32 @@
       "line": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
       "group": "Release notes",
       "note": "The wording of the change notes of 0.12.0 is rewritten for readers: each entry's group names its topic, and the release of 0.12.0 carries a title, an intro, a summary, highlights and the step to take for the changed exit code of a wait. No entry of 0.12.0 changes in what it records."
+    },
+    {
+      "id": "E0.12.1-2",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The engine's published wheel and source archive hold the change notes and every other data file the engine reads.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "an engine installed from the published files now holds the change notes it already read from a staged engine; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The engine's wheel and source archive now hold the change notes and every other data file the engine reads.",
+      "group": "Release notes",
+      "note": "The data files below the engine's data folder, among them the change notes of every release, were left out of the published files. An engine installed from them now answers about change notes, pending items and changes as the staged engine does."
     }
   ],
   "release": {
-    "title": "Readable release notes for 0.12.0",
-    "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour.",
-    "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. No behaviour of the engine changes.",
+    "title": "Readable release notes and complete published engine files",
+    "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour. It also puts the change notes into the engine's published files.",
+    "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. The engine's wheel and source archive now hold every data file the engine reads, so an engine installed from them reports change notes as the staged engine does.",
     "highlights": [
-      "The notes of 0.12.0 carry a summary, highlights and an upgrade step."
+      "The notes of 0.12.0 carry a summary, highlights and an upgrade step.",
+      "The published wheel and source archive hold the change notes of every release."
     ]
   }
 }
