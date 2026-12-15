@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from pathlib import Path
 
@@ -27,10 +28,8 @@ def _places(capsys: pytest.CaptureFixture[str]) -> dict[str, str]:
     for verb in ("resume", "rerun"):
         arg = next(a for a in verbs[verb]["arguments"] if a["name"] == "--ruling")
         places[f"help json {verb}"] = arg["help"]
-        try:
+        with contextlib.suppress(SystemExit):
             main([verb, "--help"])
-        except SystemExit:
-            pass
         places[f"help text {verb}"] = capsys.readouterr().out
     places["operate skill"] = (PLUGIN / "skills/operate/SKILL.md").read_text(encoding="utf-8")
     places["pauses page"] = (PLUGIN / "skills/run/references/pauses.md").read_text(encoding="utf-8")
