@@ -14,9 +14,13 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 - `loop-issue-cap.spec.md`: under a cap, a create is sent only below it (ICAP-B3) and one whose count cannot be read waits (ICAP-B7); under none, one whose issue list cannot be read waits (ICAP-B21)
 - `loop-issue-text.spec.md`: the first line of a body (LIT-B1)
 - `loop-report-fields.spec.md`: the types of the values a run-log line holds (LRF-B2)
-- `loop-seen-again-comment.spec.md`: the one comment a later sighting edits, to which the day's bound applies when it is added (SAC-B1, SAC-B6)
+- `loop-seen-again-comment.spec.md`: the comment of a cause (SAC-B1, SAC-B6)
 - `runs-without-a-final-exit.spec.md`: the friction judge is told what answered a pause (SIL-B37)
 - `self-improvement.spec.md`: de-duplication by cause (SIL-B2); pattern rule (SIL-B3); fault sides (SIL-B11); filing by attribution or by count (SIL-B18); code host unreachable (SIL-B19)
+
+## Does not own
+
+- The hold of a finding that would file: `loop-held-findings.spec.md`
 
 ## Behaviours
 
@@ -71,10 +75,10 @@ WHEN the read of the loop's closed issues (ISS-B9) fails twice and PBD-B4 does n
 
 ### ISS-B7 One issue per cause
 
-WHEN findings would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or one "seen again" comment for each cause key of the filing, listing every unit of the cause, on the oldest open loop issue whose body holds a finding's fingerprint line, else on the oldest that holds its cause line `<!-- tempergraph:cause=<key> -->`, the key being a digest of side, workflow and cause without the unit.
+WHEN findings that pass the hold would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or write the "seen again" comment for each cause key of the filing, on the oldest open loop issue whose body holds a finding's fingerprint line, else on the oldest that holds its cause line `<!-- tempergraph:cause=<key> -->`, the key being a digest of side, workflow and cause without the unit.
 
-- GIVEN one run whose one cause would file at three units WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three fingerprints' hidden lines, and the other two findings are recorded `grouped` with its URL
-- GIVEN that issue open WHEN a later run's same cause files at a fourth unit THEN the issue gets one "seen again" comment naming that unit and no issue opens
+- GIVEN one run whose one cause has findings at three units that pass the hold WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three fingerprints' hidden lines, and the other two findings are recorded `grouped` with its URL
+- GIVEN that issue open and a fourth unit of its cause that a second run recorded WHEN that finding passes the hold THEN the issue's one "seen again" comment names that unit and no issue opens
 - GIVEN an open issue that holds only a fingerprint's hidden line and no cause line WHEN that fingerprint files THEN it gets the comment, and WHEN another unit of its cause files THEN one new issue opens with a cause line
 
 ### ISS-B8 Environment
@@ -138,7 +142,7 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding of a s
 
 ### ISS-B16 A waiting create is delivered as a comment when its cause has an open issue
 
-WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, and an open loop issue of its repository holds one of its fingerprint lines or its cause line (ISS-B7), THE loop SHALL deliver it as one "seen again" comment on that issue and open no issue, within the bound of ISS-B13.
+WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, and an open loop issue of its repository holds one of its fingerprint lines or its cause line (ISS-B7), THE loop SHALL deliver it as the "seen again" comment of that issue and open no issue, within the bound of ISS-B13.
 
 - GIVEN an entry that would open an issue and an open loop issue that holds its fingerprint line WHEN the next filing delivers the entry THEN that issue gets one comment, no issue opens and the entry has left the outbox
 - GIVEN an open loop issue that holds only the cause line of the entry WHEN the next filing delivers it THEN that issue gets the comment
@@ -176,7 +180,7 @@ WHEN the loop opens an issue for a finding of cause `answer_overrode`, `upstream
 - ISS-AC4 (ISS-B4): Against a fake code host that holds an issue closed as completed, a finding of its fingerprint opens one new issue whose `## Summary` names the closed issue as a possible regression, on any close date, and the next occurrence comments on that new issue and opens no third
 - ISS-AC5 (ISS-B5): Against a fake code host that holds an issue closed with no reason, or with a reason the loop does not read, a finding of its fingerprint opens a new issue that names no regression and is not muted
 - ISS-AC6 (ISS-B6): Against a fake code host whose read of closed issues fails twice, a finding that would open an issue opens none and waits in the outbox, with the note `count_unreadable` under a cap and the result `list_unreadable` under none, and with one failure the read is retried and the close reason applies
-- ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units in one filing opens one issue naming the three units with their three hidden lines, a later unit of the cause comments on it, an issue with only a fingerprint line takes that fingerprint's comments, another cause opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
+- ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units that pass the hold in one filing opens one issue naming the three units with their three hidden lines, a later unit that two runs recorded is named in the issue's one comment, an issue with only a fingerprint line takes that fingerprint's comment, another cause opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
 - ISS-AC8 (ISS-B8, ISS-B11): Against a fake code host and a fixture run log, an issue shows the run's and the loop's engine versions, the workflow version, executor, CLI version, model, alias, mode, Python and OS, the thread, exit code, reason and cost, and the status, logs and rerun commands of its thread and unit, and a "seen again" comment holds the same sections; end to end, a loop child's issue shows the engine version, the thread and run-log lines
 - ISS-AC9 (ISS-B9): Against a fake code host, one filing of three causes reads the open and the closed list once each, and an issue opened by one filing is commented on by the next; the GitHub client reads the list of issues by the loop's label and state, makes no search, and leaves out pull requests
 - ISS-AC10 (ISS-B10): A canary placed in a fixture run log's request, notes, evidence, gap, transcript, changed paths and in free-text values of listed keys reaches no issue or comment, a value of a listed key that holds `@` is left out, the excerpt keeps 40 lines, the last 40 when no record made the cause (LFF-B11), and counts the rest as the earliest (LFF-B13), and another unit's records are not shown
