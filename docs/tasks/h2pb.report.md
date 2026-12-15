@@ -15,6 +15,7 @@
 - `cd plugins/temperspec-tgraph && ruff check workflow tests`: all checks passed.
 - `cd plugins/temperspec-tgraph && python -m pytest tests/test_continued_thread.py -n 0`: 12 passed.
 - `cd plugins/temperspec-tgraph && python -m pytest tests/test_continued_documents.py -n 0`: 23 passed.
+- Run alone with `-n 0` in this visit, on the tree as it stands: `tests/test_temperspec.py` 119 passed, `tests/test_parallel_reading.py` 42 passed, `tests/test_independent_review.py` 86 passed. This visit read no file outside the workspace.
 
 What the tests prove, by criterion:
 
