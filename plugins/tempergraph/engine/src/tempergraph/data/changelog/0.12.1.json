@@ -18,6 +18,23 @@
       "line": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
       "group": "Release notes",
       "note": "The wording of the change notes of 0.12.0 is rewritten for readers: each entry's group names its topic, and the release of 0.12.0 carries a title, an intro, a summary, highlights and the step to take for the changed exit code of a wait. No entry of 0.12.0 changes in what it records."
+    },
+    {
+      "id": "E0.12.1-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "A gate can declare readers that read each item of a set and report under the heading Reader results.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the declaration readers is new and optional; a workflow that does not declare it runs as before"
+      },
+      "proof": ["RDR-AC1", "RDR-AC2", "RDR-AC3", "RDR-AC4", "RDR-AC5", "RDR-AC6", "RDR-AC7", "RDR-AC8", "RDR-AC9", "RDR-AC10", "RDR-AC11", "RDR-AC12"],
+      "line": "A gate can declare readers that read each item before the judge, and their results appear under the heading Reader results.",
+      "group": "Runs",
+      "note": "The gate declaration readers starts one session for each item of a set, keeps each ended result so a rerun of the attempt starts only readers that have not ended, counts their cost against the run's cap, and gives the judge the results under the heading Reader results."
     }
   ],
   "release": {
@@ -25,7 +42,8 @@
     "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour.",
     "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. No behaviour of the engine changes.",
     "highlights": [
-      "The notes of 0.12.0 carry a summary, highlights and an upgrade step."
+      "The notes of 0.12.0 carry a summary, highlights and an upgrade step.",
+      "A gate's readers declaration puts one session on each item; the judge sees the results under Reader results."
     ]
   }
 }

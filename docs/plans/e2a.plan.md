@@ -114,7 +114,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 5.1 | chore | R2 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` | | Add one entry in group `Runs` (kind `added`, audience `operator`, `migrate.action` `none` with its reason, proof `RDR-AC1` to `RDR-AC12`) whose `line` is at most 25 words and names the gate declaration `readers` and the heading `Reader results`; add a highlight naming both to `release`. The existing entry stays | | |
+| 5.1 | chore | R2 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` | | Add one entry in group `Runs` (kind `added`, audience `operator`, `migrate.action` `none` with its reason, proof `RDR-AC1` to `RDR-AC12`) whose `line` is at most 25 words and names the gate declaration `readers` and the heading `Reader results`; add a highlight naming both to `release`. The existing entry stays | ✓ 2026-12-15 | |
 
 ## 3. Verification
 
