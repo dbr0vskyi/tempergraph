@@ -26,6 +26,7 @@ How the answers of the loop's friction judge decide whether a friction finding f
 - The records and drafts that a dry run writes: `loop-filing-state.spec.md`
 - What a `loop_summary` record holds: `loop-summary-and-review-retries.spec.md`
 - What a filed issue or comment holds: `loop-issues.spec.md`
+- Whether a finding that a behaviour would file is filed or held: `loop-held-findings.spec.md`
 
 ## Behaviours
 
@@ -78,8 +79,7 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 
 WHEN a finding of class `fault` and of cause `answer_overrode`, `upstream_confirmed`, `retry_passed_unchanged` or `retry_same_failure` ([FRC-B7 to FRC-B11](friction-causes.spec.md)) would file THE loop SHALL decide it by the pattern rule of [SIL-B3](self-improvement.spec.md) on its fingerprint alone, whatever its judge answered and whether it answered, and file it only if it names a failing thing (FFD-B17).
 
-- GIVEN `answer_overrode:check` findings that name a criterion, at one unit of three runs with three distinct requests in 30 days, and a judge that answered not attributed at 0.9 for them WHEN filing runs THEN one issue is filed
-- GIVEN such findings and a judge session that failed WHEN filing runs THEN one issue is filed
+- GIVEN `answer_overrode:check` findings that name a criterion, at one unit of three runs with three distinct requests in 30 days WHEN filing runs THEN each is held `never_filed` and no issue is filed
 - GIVEN a fixture loop child handed an `answer_overrode:check` finding WHEN the friction judge's session starts THEN its prompt lists the finding with its cause, unit and count
 
 ### FFD-B8 A finding of a resume that went nowhere files on its count in the thread
@@ -191,7 +191,7 @@ WHEN the loop makes a finding `check_fail:<unit>`, `retries_spent` or one of FRC
 - FFD-AC4 (FFD-B4): The `loop_result` records of a fixture loop child for a recorded finding, for a finding that would file in a dry run and for a muted finding each hold `runs`, `requests` and `machines` as numbers equal to what the pattern rule counted
 - FFD-AC5 (FFD-B5): Against a fake code host, the `issue_filed` record of a friction finding that files by the pattern rule holds `pattern_met`, that of a finding attributed at 0.9 in one run holds `fault`, that of an environment finding recorded on two machines holds `recurring`, and the `issue_commented` record of a later comment holds the reason of the decision that commented
 - FFD-AC6 (FFD-B6): The prompt that a fixture friction judge session receives holds the sentence that an answer `attributed: true` can file a finding by the count whatever its confidence
-- FFD-AC7 (FFD-B7): Against a fake code host, fixture `answer_overrode:check` findings that name a criterion, at one unit of three runs with three distinct requests, file one issue when the friction judge answered not attributed for them and when its session failed, the same findings of two runs file none, and the prompt of a fixture friction judge session lists the finding with its cause, unit and count
+- FFD-AC7 (FFD-B7): Against a fake code host, fixture `answer_overrode:check` findings that name a criterion, at one unit of three runs with three distinct requests, are held `never_filed` and file no issue whether the friction judge answered not attributed for them or its session failed, the same findings of two runs file none, and the prompt of a fixture friction judge session lists the finding with its cause, unit and count
 - FFD-AC8 (FFD-B8): Against a fake code host, a fixture thread whose two segments each made `resume_no_progress` with the id of a failed check finding files one issue to the engine's repository at its final exit, and a thread of one such segment and two threads of one each are recorded `below_count` and file none
 - FFD-AC9 (FFD-B9): The `loop_result` record of a fixture loop child for an `answer_overrode:check` finding of two runs holds the reason `below_count` and `runs`, `requests` and `machines` as numbers, and the `would_file` record of one that would file in a dry run holds the reason `pattern_met` and those numbers
 - FFD-AC10 (FFD-B10): Against a fake code host, a fixture finding of a `rate` cause that names a failing thing, whose fingerprint meets the pattern rule on a majority of its recorded answers, files one issue when 3 of the 8 threads that reached a final exit recorded it and none when 4 of the 8 did, a finding of a cause without the mark that names a failing thing and one of `answer_overrode:check` each file one issue when all 8 recorded theirs, and a replay of 18 fixture threads under distinct requests, in which two `rate` fingerprints are recorded in 15 threads and a third in 4, files nothing for the first two and one issue for the third

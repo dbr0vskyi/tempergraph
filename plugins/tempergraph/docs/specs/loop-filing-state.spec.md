@@ -34,6 +34,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - Which autonomy levels exist and how a machine lowers one: `improvement-proposals.spec.md`
 - How `status` shows the two words: `durability-and-resume.spec.md`
 - What the summary of an exit holds of the reports it sent, the notice that goes with them and the verb that lists reports: `loop-summary-and-review-retries.spec.md`
+- A finding held instead of filed, which is not an exit held at the level `record`, and the verb that lists held findings: `loop-held-findings.spec.md`
 
 ## Behaviours
 
