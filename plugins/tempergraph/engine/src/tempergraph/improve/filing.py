@@ -1236,13 +1236,21 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     return "\n".join(rows)
 
 
-def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
-    """SIL-B2, ISS-B7: a "seen again" comment with the same context as a new issue (ISS-B8 to ISS-B10)."""
+def seen_again_line(key: str) -> str:
+    """SAC-B1: the hidden line that marks the one "seen again" comment of a cause."""
+    return f"<!-- tempergraph:seen_again={key} -->"
+
+
+def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None,
+                 sightings: int = 1, prior_units: Sequence[str] = ()) -> str:
+    """SIL-B2, ISS-B7, SAC-B1 to SAC-B3: the "seen again" comment of a cause: its hidden line, the count of
+    sightings, the units seen at any sighting, and the context of this sighting (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
     names = _ds_names(ds)
     unit_names = _units(ds, names)
-    units = ", ".join(f"`{u}`" for u in unit_names)
+    shown_units = list(dict.fromkeys([*(u for u in (_noat(x) for x in prior_units) if u), *unit_names]))
+    units = ", ".join(f"`{u}`" for u in shown_units)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     _emit(collector, "comment", "first_line", first_line())
     for fp in fps:
@@ -1252,8 +1260,9 @@ def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequ
     for u in unit_names:
         _emit(collector, "comment", "unit", u)
     six = _six_lines(ctx, collector, "comment")
-    rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
+    rows = [first_line(), *(_marker_line(fp) for fp in fps), seen_again_line(cause_key(f)), "",
             f"**Seen again**: `{shown}`" + (f" at {units}" if units else "") + ".",
+            f"Sightings: {int(sightings)}",
             *six, "", "## Environment", *_env_rows(ctx, f, collector), "",
             "## Run", *(_run_rows(ctx, collector, others) or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *_steps(ds, collector), "", "## Run log", *_log_rows(ctx, collector), "",
@@ -1363,6 +1372,9 @@ class Outbox:
 def _deliver(host: CodeHost, p: Mapping[str, Any]) -> str:
     if p["op"] == "comment":
         return host.comment(p["repo"], int(p["number"]), p["body"])
+    if p["op"] == "edit_comment":  # SAC-B2: an edit, never turned into a comment (SAC-B5)
+        host.edit_comment(p["repo"], int(p["number"]), int(p["comment_id"]), p["body"])
+        return ""
     if p["op"] == "reopen":  # PRP-B29: a regression's reopen the host could not take
         host.reopen(p["repo"], int(p["number"]))
         return ""
@@ -1860,13 +1872,31 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         results.append({"op": "prebound", "cause_key": key, "repo": repo, "number": prebound[0], "rule": prebound[1]})
     if match is not None:  # ISS-B13: at most the bound of "seen again" comments to one issue in one UTC day
         ident = (repo, int(match["number"]))
-        if (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
-                params.value("seen_again.max_per_issue_per_day")):
+        carrying: dict[str, Any] | None = None
+        if source is None and prebound is None:  # SAC-B1, SAC-B2: the loop's own issue holds the one comment of its cause
+            reader_host: Any = host
+            try:
+                thread_comments = reader_host.issue_comments(repo, ident[1])
+            except CodeHostError:
+                results.append({"op": "recorded", "reason": "comments_unreadable", "fingerprint": fps[0]})
+                return _Verdict("stop")
+            line = seen_again_line(key)
+            carrying = next((c for c in thread_comments if line in str(c.get("text") or "").splitlines()
+                             and c.get("id")), None)
+        if carrying is None and (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
+                params.value("seen_again.max_per_issue_per_day")):  # SAC-B6: only a comment that is added is bounded
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
         names = _ds_names(ds)
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
-        text = comment_body(ds, collector=gate, others=other_causes)
+        sightings, prior = 1, ()
+        if carrying is not None:
+            old = str(carrying.get("text") or "")
+            m_count = re.search(r"^Sightings: (\d+)$", old, re.MULTILINE)
+            m_units = re.search(r"^\*\*Seen again\*\*: .*? at (.*)\.$", old, re.MULTILINE)
+            sightings = (int(m_count.group(1)) if m_count else 0) + 1
+            prior = tuple(re.findall(r"`([^`]+)`", m_units.group(1))) if m_units else ()
+        text = comment_body(ds, collector=gate, others=other_causes, sightings=sightings, prior_units=prior)
         problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
@@ -1883,6 +1913,9 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             line, rest = text.split("\n", 1)
             text = line + "\n" + sentence + "\n" + rest
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
+        if carrying is not None:  # SAC-B2: the comment is edited in place; no comment is added
+            p = {"op": "edit_comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0],
+                 "comment_id": int(carrying["id"]), "body": text}
     else:
         names = _ds_names(ds)
         gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # the title, the labels and the body, then the comment the create carries
@@ -1926,6 +1959,11 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
     if v.kind == "muted":
         return would_file({"muted": True}, v.note)  # LFS-B17: the reason is recorded, not read from a missing draft
     p = v.p
+    if p["op"] == "edit_comment":  # SAC-B2, SAC-B6: an edit is no comment and is not counted in the day's bound
+        where = named({"op": "edit_comment", "repo": repo, "number": int(p["number"]),
+                       "comment_id": int(p["comment_id"]), "body": p["body"]})
+        return [{"op": "would_edit", "repo": repo, "number": int(p["number"]),
+                 "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason, **where} for x in ds]
     if p["op"] == "comment":  # a comment, not a create: the cap does not bound it, the day's comment bound did
         ident = (repo, int(p["number"]))
         sent_now[ident] = sent_now.get(ident, 0) + 1
@@ -2136,7 +2174,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             continue
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write
             results += _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, sent_now, drafts)
-            if v.kind == "send" and v.p["op"] == "comment" and v.prebound is None:
+            if v.kind == "send" and v.p["op"] in ("comment", "edit_comment") and v.prebound is None:
                 opened.append((repo, int(v.p["number"]), ds))
             continue
         if v.kind == "muted":
@@ -2158,8 +2196,10 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             outbox.add(p)
             results += [{"op": "queued", "fingerprint": fp} for fp in fps]
             continue
-        op = "commented" if p["op"] == "comment" else "filed"
-        if op == "commented":
+        op = {"comment": "commented", "edit_comment": "comment_edited"}.get(str(p["op"]), "filed")
+        if op == "comment_edited":  # SAC-B6: an edit is not counted toward the day's bound
+            opened.append((repo, int(p["number"]), ds))
+        elif op == "commented":
             sent_now[(repo, int(p["number"]))] = sent_now.get((repo, int(p["number"])), 0) + 1
             if v.prebound is None:
                 opened.append((repo, int(p["number"]), ds))
@@ -2168,7 +2208,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             made = re.search(r"/issues/(\d+)/?$", str(url))
             if made is not None:
                 opened.append((repo, int(made.group(1)), ds))
-        where = {"repo": repo, **({"number": int(p["number"])} if op == "commented" else {})}  # FFD-B5
+        where = {"repo": repo, **({"number": int(p["number"])} if op != "filed" else {})}  # FFD-B5
         results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]

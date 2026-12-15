@@ -787,7 +787,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
-        kind = {"filed": "issue_filed", "commented": "issue_commented",
+        kind = {"filed": "issue_filed", "commented": "issue_commented", "comment_edited": "comment_edited",
                                                   "analysis_commented": "analysis_commented"}.get(str(r.get("op")), "loop_result")
         d = by_fp.get(str(r.get("fingerprint")))
         extra: dict[str, Any] = {}
