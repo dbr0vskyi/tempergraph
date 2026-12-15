@@ -1039,6 +1039,7 @@ class PackageManifest:
     audit: Mapping[str, Any] = field(default_factory=dict)  # `{ignore: [...]}`, AUD-B14
     step_files: tuple[str, ...] = ()  # package-relative globs of the files steps read at run time, PKG-B13
     text_budgets: Mapping[str, int] = field(default_factory=dict)  # glob -> most characters, PKG-B26
+    min_engine: str | None = None  # the lowest engine version the package works with, PEM-B1
 
 
 @dataclass(frozen=True, kw_only=True)
