@@ -6,7 +6,7 @@ A command that the engine starts for a check or a script runs in an environment 
 
 ## Depends on
 
-- `check-contract-and-command-runs.spec.md`: the context's `run` (CHK-B10), the refusal of a command text (CHK-B11), the record of a run (CHK-B14) and the reuse of a run (CHK-B13)
+- `check-contract-and-command-runs.spec.md`: the context's `run` (CHK-B10), the refusal of a command text (CHK-B11), the record of a run (CHK-B14), the reuse of a run (CHK-B13) and a command at the base (CHK-B18)
 - `security.spec.md`: the workflow command runner (SEC-B7)
 - Outside: Python, whose import path reads `PYTHONPATH`
 
@@ -71,6 +71,13 @@ WHEN `run` is called with `at_base=True` ([CHK-B18](check-contract-and-command-r
 - GIVEN a folder that the workspace holds and the base commit does not WHEN a command runs at the base with that folder as `python_path` THEN no process starts and the run reads `not_started` with the reason `python path outside the workspace`
 - GIVEN a folder that the base commit holds and the workspace no longer does WHEN a command runs at the base with that folder as `python_path` THEN the command starts
 
+### CRE-B8 A command not run at the base keeps the engine's environment
+
+WHEN the workflow command runner ([SEC-B7](security.spec.md)) starts a command other than at the base ([CHK-B18](check-contract-and-command-runs.spec.md)) THE engine SHALL start it with the environment that CRE-B1 to CRE-B3 give, `PYTHONPATH` included, whether or not a command of the same check ran at the base before it.
+
+- GIVEN an engine environment whose `PYTHONPATH` names a folder of the workspace and a check that runs a command that prints its `PYTHONPATH` in the workspace, then one at the base, then the same command in the workspace WHEN the check returns THEN both runs in the workspace print the `PYTHONPATH` the engine holds
+- GIVEN a check that makes no call at the base WHEN it runs the same command in the workspace THEN the command prints the same `PYTHONPATH`
+
 ## Acceptance criteria
 
 - CRE-AC1 (CRE-B1, CRE-B2): In an offline test whose engine environment holds variables named with `TOKEN`, `SECRET` and `PASSWORD` in two letter cases and one variable whose name holds none of the words of CRE-B1, a command that lists its environment lists that one variable and none of the others, and lists `GIT_TERMINAL_PROMPT` as `0` and `GH_PROMPT_DISABLED` as `1` whatever values the engine's environment held for them
@@ -79,3 +86,4 @@ WHEN `run` is called with `at_base=True` ([CHK-B18](check-contract-and-command-r
 - CRE-AC4 (CRE-B5): The run returned for a call with `python_path`, for one without and for one that reused an earlier run holds the list the call gave, an empty list when it gave none, and the `runs` of the check's record hold the same lists
 - CRE-AC5 (CRE-B6): In a scratch repository, with a finished run made with `python_path` `["a"]`, a call with `["a"]` and `reuse=True` is reused and a call with none, one with `["a", "b"]` and one with `["b", "a"]` each start the command, and a call with `["a"]` after a run made with none starts it
 - CRE-AC6 (CRE-B7): In a scratch git repository whose folder `lib` holds a module that reads `base` at the base commit and `head` in the workspace, a Python command run at the base with `python_path` `["lib"]` prints `base` and the same command run in the workspace prints `head`; a run at the base that names a folder only the workspace holds starts no process and reads `not_started` with the reason `python path outside the workspace`, and one that names a folder only the base commit holds starts
+- CRE-AC7 (CRE-B8): In a fixture check run by the engine whose environment holds a `PYTHONPATH` that names the workspace, a command that lists its environment and is run in the workspace before a call at the base, and the same command run in the workspace after it, list the same variables with the same values, those the engine holds less the credentials of CRE-B1 and with the prompt variables of CRE-B2, and so does the same command in a check that makes no call at the base (a scratch git repository, offline)
