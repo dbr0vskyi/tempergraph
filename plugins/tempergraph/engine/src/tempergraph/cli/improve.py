@@ -220,7 +220,9 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rs.add_argument("thread", help="the thread, as <workflow>/<task id> or by its alias")
     rs.add_argument("finding", help="the fingerprint the report shows under `## Fingerprint`")
     rs.add_argument("--json", action="store_true", help="print the local report as JSON")
-    ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
+    hd = isub.add_parser("held", help="the findings the loop holds back, count first; read-only")
+    hd.add_argument("--json", action="store_true", help="print the held findings as JSON")
+    ob = isub.add_parser("outbox", help="the filing outbox:`list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
     osub.add_parser("list", help="print the waiting entries, oldest first, without their text")
@@ -658,6 +660,15 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             _emit(env, {"schema_version": 1, "reports": rows, "counts": reports.counts(rows)})
         else:
             env.out.write(reports.listing_text(rows))
+        return 0
+    if a.action == "held":  # HLF-B8 to HLF-B10: read-only, no code host
+        from tempergraph.improve import held
+
+        rows = held.listing([_root(env)])
+        if a.json:
+            _emit(env, held.document(rows))
+        else:
+            env.out.write(held.text(rows))
         return 0
     root = _root(env)
     if a.action == "outbox":
