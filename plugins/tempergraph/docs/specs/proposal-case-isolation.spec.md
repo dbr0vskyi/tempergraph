@@ -19,6 +19,7 @@ What the improvement loop can read and change of the cases a proposal is graded 
 - The files the proposer is offered to read and what its prompt says: `proposer-brief.spec.md`
 - The case set a producer trial reads and the refusal of a trial that has none: `improvement-proposals.spec.md`
 - How a trial counts pairs and decides: `improvement-proposals.spec.md`
+- The verdict of a trial that lists an unscorable case, the pull request it does not open and a new trial of its proposal: `trial-comparability.spec.md`
 - What else a trial's result comment and a draft pull request's body hold: `improvement-proposals.spec.md`
 - The other figures of `report --loop`: `improvement-data.spec.md`
 - When a case becomes `tune` and the bar computed on `holdout` cases: `judge-calibration.spec.md`
@@ -115,10 +116,9 @@ WHEN `improve trial` ends a trial whose record holds `unscorable` (PCI-B9), or `
 
 ### PCI-B11 A listed case is not counted
 
-WHEN a trial of a proposal of side `grader` decides THE engine SHALL count, as [PRP-B19](improvement-proposals.spec.md) counts, the pairs that exist and nothing else, so that a case listed under `unscorable` (PCI-B9) is no win, no loss and no tie and the decision is the one the pairs alone give.
+WHEN a trial of a proposal of side `grader` is recorded THE engine SHALL count in it, as [PRP-B19](improvement-proposals.spec.md) counts, the pairs that exist and nothing else, so that a case listed under `unscorable` (PCI-B9) is no win, no loss and no tie.
 
-- GIVEN pairs that PRP-B19 decides `shown_better` and two further cases listed WHEN the trial decides THEN it is `shown_better` and its counts hold neither listed case
-- GIVEN 7 pairs, all wins, and 3 cases listed WHEN the trial decides THEN it is `not_shown` with `too_few_pairs`
+- GIVEN 7 pairs, all wins, and 3 cases listed WHEN the trial is recorded THEN its counts are 7 wins, no loss and no tie
 
 ### PCI-B12 A grader trial records the digest of the cases it scored
 
@@ -136,12 +136,12 @@ WHEN the engine writes the result comment of a trial ([PRP-B25](improvement-prop
 - GIVEN a trial that lists a case whose id, label, criterion text and fixture hold a marker string WHEN the two texts are written THEN neither holds the marker
 - GIVEN a trial whose record holds no `unscorable` WHEN the two texts are written THEN neither names an unscorable case
 
-### PCI-B17 The loop report states the cases left unscorable beside the `shown_better` figure
+### PCI-B17 The loop report states the cases left unscorable beside the `shown_better` and `not_comparable` figures
 
-WHEN `report --loop` prints the funnel of a workflow ([IMD-B22](improvement-data.spec.md)) THE engine SHALL give, beside the number of trials that ended `shown_better`, the number of cases those trials list `unscorable` (PCI-B9): as `shown_better_unscorable` in the funnel of `--json` and after the `shown better` figure in the funnel's text line.
+WHEN `report --loop` prints the funnel of a workflow ([IMD-B22](improvement-data.spec.md)) THE engine SHALL give, beside the number of trials that ended `shown_better` and beside the number that ended `not_comparable`, the number of cases those trials list `unscorable` (PCI-B9): in the funnel of `--json` as `shown_better`, `shown_better_unscorable`, `not_comparable` and `not_comparable_unscorable`, and in its text line after the `shown better` and `not comparable` figures.
 
-- GIVEN two `shown_better` trials of a workflow in the window that list 2 and 1 cases and a `not_shown` trial that lists 4 WHEN `report --loop --json` runs THEN the funnel holds `shown_better` 2 and `shown_better_unscorable` 3
-- GIVEN a window in which no trial lists a case WHEN `report --loop` runs THEN `shown_better_unscorable` is 0
+- GIVEN two `not_comparable` trials in the window that list 2 and 1 cases and a `shown_better` trial that lists none WHEN `report --loop --json` runs THEN the funnel holds `shown_better` 1, `shown_better_unscorable` 0, `not_comparable` 2 and `not_comparable_unscorable` 3
+- GIVEN a window in which no trial lists a case WHEN `report --loop` runs THEN `not_comparable` and `not_comparable_unscorable` are 0
 
 ### PCI-B5 The cause analysis's session is given nothing of `evals/`
 
@@ -189,11 +189,10 @@ WHEN `improve propose <workflow> <cluster> --patch <file>` is called THE engine 
 - PCI-AC17 (PCI-B15): Against a fixture package with reviewed cases, `improve trial` lists a case with a label that names a renamed criterion and another that names a reworded one once, with `why` `invalid`, and lists a case that arm A scores and arm B finds not reviewed with `candidate`, one whose fixture arm B finds changed since its labels were reviewed with `fixture_changed` and one that arm B neither scores nor lists a reason for with `other`, none of them in a pair
 - PCI-AC10 (PCI-B9): Against a fixture package with reviewed calibration cases, `improve trial` of a person's grader patch that rewords a criterion that a label of one case names, of one that renames a criterion id that a label of another case names, and of one that does both, records `unscorable` with its `count` and each such case's `case` and `why` (`labels_stale` for the reworded criterion, `invalid` for the renamed one) and puts every case that holds no label of those criteria in a pair; `improve trial` of a patch that changes no criterion text and no criterion id lists no case and puts every case that arm A scores in a pair
 - PCI-AC11 (PCI-B10): `improve trial` of each proposal of PCI-AC10 that lists a case gives in its output the number of listed cases and each listed case's id with its reason, `improve trial --json` and `improve show` of it print the record with `unscorable`, and `improve trial` of the proposal that changes neither prints no case as unscorable
-- PCI-AC12 (PCI-B11): Against a fixture package, `improve trial` of a grader patch that leaves two cases unscorable and whose pairs PRP-B19 decides `shown_better` ends the trial `shown_better` with counts that hold neither listed case, and one that leaves 3 cases unscorable beside 7 won pairs ends it `not_shown` with `too_few_pairs` ([PRP-B19](improvement-proposals.spec.md))
+- PCI-AC12 (PCI-B11): Against a fixture package, `improve trial` of a grader patch that leaves 3 cases unscorable beside 7 won pairs writes counts of 7 wins, no loss and no tie, so that no listed case is in them ([PRP-B19](improvement-proposals.spec.md))
 - PCI-AC13 (PCI-B12): Against a fixture package with reviewed calibration cases, `improve trial` of two grader patches handed in by a person, one of which edits a case under `evals/`, writes the same `case_set_digest` in both records, `improve trial` after one case is relabelled writes another, and each equals the `case_set_digest` of a score of the gate over the same cases ([JCL-B14](judge-calibration.spec.md))
 - PCI-AC18 (PCI-B16): Against a fake code host, a fixture grader trial that lists one case `labels_stale` and one `invalid` has a result comment and a draft pull request body that each state 2 cases, 1 for each reason, and hold no case id and no marker string planted in a label, a criterion text or a fixture, and the two texts of a trial that lists no case name no unscorable case
-- PCI-AC19 (PCI-B17): `report --loop --json` over a fixture state root with two `shown_better` trials that list 2 and 1 cases and a `not_shown` trial that lists 4 gives `shown_better` 2 and `shown_better_unscorable` 3, its text line prints 3 after the `shown better` figure, and over a window in which no trial lists a case it gives 0
-- PCI-AC5 (PCI-B5): A stand-in session that lists and opens every file of the working folder it is given, run by `improve analyse` against a fixture package whose reviewed `holdout` cases hold a marker string, finds every file of the package except those under `evals/` and the marker in none of them and not in its prompt; neither the analysis record nor the cause file that the proposer is then offered holds the marker, and every case is still `holdout`
+- PCI-AC19 (PCI-B17): `report --loop --json` over a fixture state root with two `not_comparable` trials that list 2 and 1 cases and a `shown_better` trial that lists none gives `shown_better` 1, `shown_better_unscorable` 0, `not_comparable` 2 and `not_comparable_unscorable` 3, its text line prints 3 after the `not comparable` figure, and over a window in which no trial lists a case it gives 0 for both `not_comparable` figures- PCI-AC5 (PCI-B5): A stand-in session that lists and opens every file of the working folder it is given, run by `improve analyse` against a fixture package whose reviewed `holdout` cases hold a marker string, finds every file of the package except those under `evals/` and the marker in none of them and not in its prompt; neither the analysis record nor the cause file that the proposer is then offered holds the marker, and every case is still `holdout`
 - PCI-AC6 (PCI-B6): Against the fixture of PCI-AC5, a second reader that opens every file under `evals/` while the session runs finds each file with the bytes it had before the analysis, and after an analysis that is recorded, after one whose session fails and after one whose session rewrites a package file and is `refused` with `changed_package`, every file under `evals/` has the path and the bytes it had before
 - PCI-AC7 (PCI-B7): Against a fixture package with a reviewed case, `improve propose --patch` of a patch that edits a brief and that case's label leaves a proposal `drafted` under the author `person` when called from a terminal with no host marker, and leaves one `refused` with `evals_touched` under the author `proposer`, with every case file as it was, when called with a host marker, with `--as-agent`, from a CI job with no terminal, with no terminal and no host marker, or with a host marker and `--relayed`
 - PCI-AC8 (PCI-B7): `improve propose --patch` of a patch that lowers a criterion from blocker to warning leaves a proposal `refused` with `weakening` under the author `proposer` when called with a host marker, and one `drafted` when called from a terminal with no host marker
