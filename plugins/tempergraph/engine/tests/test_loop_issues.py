@@ -144,7 +144,7 @@ def test_a_ticket_carries_the_workflows_labels_to_the_issue(repo: Path, monkeypa
     from tempergraph.improve import calibration, child
 
     from .fixtures.workflows import two_step
-    from .test_loop_child import blocked_run, judge_says, tickets
+    from .test_loop_child import blocked_run, judge_says, second_thread, tickets
     from .test_run import registry
 
     pkg = tmp_path / "pkg"
@@ -166,6 +166,7 @@ def test_a_ticket_carries_the_workflows_labels_to_the_issue(repo: Path, monkeypa
     assert ticket_of({"improvement": {"issue_labels": ["triage", "bot"]}})["issue_labels"] == ["triage", "bot"]
     assert ticket_of({"improvement": {}}).get("issue_labels") is None
     blocked_run(repo, "LB-1", monkeypatch)  # a ticket's labels reach the issue the loop's child files
+    second_thread(repo, "LB-1")  # HLF-B7: a second thread recorded the finding, so the drain files
     (t,) = tickets()
     doc = json.loads(t.read_text())
     doc.update(issue_repository=REPO, issue_labels=["triage", "bot"])
@@ -551,13 +552,14 @@ def test_a_muted_result_is_recorded_and_not_counted_as_filed(repo: Path, monkeyp
     from tempergraph.executors.standins import standin
     from tempergraph.improve import child, loop_summary
 
-    from .test_loop_child import blocked_run, judge_says, tickets
+    from .test_loop_child import blocked_run, judge_says, second_thread, tickets
     from .test_run import registry
 
     host = MemoryCodeHost()
 
     def one(task: str) -> dict[str, Any]:
         blocked_run(repo, task, monkeypatch)
+        second_thread(repo, task, other=f"{task}-b")  # HLF-B7: a second thread recorded the finding
         (t,) = tickets()
         doc = json.loads(t.read_text())
         t.write_text(json.dumps({**doc, "issue_repository": REPO}))

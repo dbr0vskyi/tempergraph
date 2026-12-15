@@ -8,7 +8,7 @@ numbers, never a text of a run.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -93,7 +93,7 @@ def listing(roots: Iterable[Path], now: datetime | None = None) -> list[dict[str
     return [r for _, r in out]
 
 
-def text(rows: list[Mapping[str, Any]]) -> str:
+def text(rows: Sequence[Mapping[str, Any]]) -> str:
     lines = [f"{len(rows)} held"]
     lines += [f"{r['workflow']} {r['thread']} {r['cause']} {r['unit']} {r['reason']} runs {r['runs']}" for r in rows]
     return "\n".join(lines) + "\n"

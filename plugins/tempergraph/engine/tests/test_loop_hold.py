@@ -35,7 +35,7 @@ def reasons(out: dict[str, Any]) -> list[str]:
 
 
 def test_hlf_ac1_one_thread_in_two_segments_is_held_and_a_second_thread_opens_one_issue(tmp_path: Path) -> None:
-    # HLF-AC1
+    # HLF-AC1; AC 1
     root, host = tmp_path / ".tempergraph", MemoryCodeHost()
     out = run(root, host, 1, rows=2)
     assert reasons(out) == ["one_run"] and not host.issues and not host.comments
@@ -44,7 +44,7 @@ def test_hlf_ac1_one_thread_in_two_segments_is_held_and_a_second_thread_opens_on
     assert [r["op"] for r in out["results"]] == ["filed"] and len(host.issues) == 1
 
 
-def test_hlf_ac1_a_thread_and_its_rerun_are_one_run(tmp_path: Path) -> None:  # HLF-AC1
+def test_hlf_ac1_a_thread_and_its_rerun_are_one_run(tmp_path: Path) -> None:  # HLF-AC1; AC 1
     root, host = tmp_path / ".tempergraph", MemoryCodeHost()
     run(root, host, 1)
     seed(root, 2, CAUSE)
@@ -70,7 +70,7 @@ def test_hlf_ac1_a_judged_friction_finding_of_one_run_is_held_and_a_rule_files_i
     assert any(r["kind"] == "issue_filed" for r in loop_rows(root, "F-2"))
 
 
-def test_hlf_ac1_review_and_cost_findings_of_one_run_are_held(tmp_path: Path) -> None:  # HLF-AC1
+def test_hlf_ac1_review_and_cost_findings_of_one_run_are_held(tmp_path: Path) -> None:  # HLF-AC1; AC 1
     review = finding(cause="review_repeat", lens="review", thread="demo/T-1", at=AT, fingerprint="fp-review")
     cost = finding(cause="cost_cap", lens="cost", thread="demo/T-1", at=AT, fingerprint="fp-cost", files=True,
                    figures={"share": None})
@@ -84,7 +84,7 @@ def test_hlf_ac1_review_and_cost_findings_of_one_run_are_held(tmp_path: Path) ->
         assert hold.apply(d2, [f], {}, NOW).action == "file"
 
 
-def test_hlf_ac1_a_review_repeat_recorded_at_the_third_run_files_at_the_fourth(tmp_path: Path) -> None:  # HLF-AC1
+def test_hlf_ac1_a_review_repeat_recorded_at_the_third_run_files_at_the_fourth(tmp_path: Path) -> None:  # HLF-AC1; AC 1
     f = [finding(cause="review_repeat", lens="review", thread=f"demo/T-{n}", at=AT, fingerprint="fp-r") for n in range(1, 5)]
     third = filing.decide(filing.Candidate(finding=f[2], lens="review"), f[:2], "team/notes", NOW)
     assert hold.apply(third, f[:2], {}, NOW).action == "file"  # two earlier runs saw it

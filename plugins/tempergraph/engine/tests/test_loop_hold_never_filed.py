@@ -35,18 +35,18 @@ def verdict(cause: str, runs: int, confidence: float = 0.9, records: Any = (), *
 
 
 @pytest.mark.parametrize("cause", NEVER)
-def test_hlf_ac5_each_never_filed_cause_of_three_runs_is_held_never_filed(cause: str) -> None:  # HLF-AC5
+def test_hlf_ac5_each_never_filed_cause_of_three_runs_is_held_never_filed(cause: str) -> None:  # HLF-AC5; AC 2
     d, held = verdict(cause, 3)
     assert d.action == "file"  # the loop's own rules would file it
     assert (held.action, held.reason) == ("record", "never_filed")
 
 
-def test_hlf_ac5_a_pushback_of_one_run_attributed_at_0_9_is_never_filed_not_one_run() -> None:  # HLF-AC5
+def test_hlf_ac5_a_pushback_of_one_run_attributed_at_0_9_is_never_filed_not_one_run() -> None:  # HLF-AC5; AC 2
     _, held = verdict("pushback", 1, 0.9)
     assert (held.action, held.reason) == ("record", "never_filed")
 
 
-def test_hlf_ac5_budget_and_retry_findings_file_from_one_run_when_a_rule_holds() -> None:  # HLF-AC5
+def test_hlf_ac5_budget_and_retry_findings_file_from_one_run_when_a_rule_holds() -> None:  # HLF-AC5; AC 2
     _, held = verdict("retries_spent", 1, records=[START, checked("a"), judged("b")])
     assert held.action == "file"
     _, held = verdict("loop_budget_spent", 1, records=[
@@ -55,19 +55,19 @@ def test_hlf_ac5_budget_and_retry_findings_file_from_one_run_when_a_rule_holds()
     assert held.action == "file"
 
 
-def test_hlf_ac5_budget_and_retry_findings_that_meet_no_rule_are_never_filed_from_four_runs() -> None:  # HLF-AC5
+def test_hlf_ac5_budget_and_retry_findings_that_meet_no_rule_are_never_filed_from_four_runs() -> None:  # HLF-AC5; AC 2
     for cause in ("retries_spent", "loop_budget_spent"):
         d, held = verdict(cause, 4, records=[START])
         assert d.action == "file"
         assert (held.action, held.reason) == ("record", "never_filed")
 
 
-def test_hlf_ac5_a_retry_passed_unchanged_finding_of_another_detail_files_from_three_runs() -> None:  # HLF-AC5
+def test_hlf_ac5_a_retry_passed_unchanged_finding_of_another_detail_files_from_three_runs() -> None:  # HLF-AC5; AC 2
     d, held = verdict("retry_passed_unchanged:blocked", 3)
     assert d.action == "file" and held.action == "file"
 
 
-def test_hlf_ac5_resume_no_progress_of_count_two_in_one_thread_is_held_one_run() -> None:  # HLF-AC5
+def test_hlf_ac5_resume_no_progress_of_count_two_in_one_thread_is_held_one_run() -> None:  # HLF-AC5; AC 2
     own = finding(cause="resume_no_progress", side="engine", count=2, at=AT, fingerprint="fp-r")
     d = filing.decide(filing.Candidate(finding=own), [], "team/notes", NOW)
     assert (d.action, d.counted["count"]) == ("file", 2)
