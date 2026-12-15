@@ -601,3 +601,31 @@ def test_monitor_fixtures_match_the_engine(tmp_path: Path, monkeypatch: pytest.M
     fresh_kinds = [json.loads(line)["kind"] for line in (tmp_path / "run-paused.jsonl").read_text().splitlines()[1:]]
     held_kinds = [json.loads(line)["kind"] for line in (script.parent / "run-paused.jsonl").read_text().splitlines()[1:]]
     assert fresh_kinds == held_kinds
+
+
+def test_rcw_ac8_the_detail_run_block_gives_the_stop_documents_continuation_command(repo: Path) -> None:  # RCW-AC8
+    from tempergraph.observe import stop_document
+    from tempergraph.ruling_words import continuation_command
+
+    root = state_root_path(repo)
+    for state_code in (ExitCode.PAUSED, 0):
+        steps = [DRAFT] if state_code is ExitCode.PAUSED else [DRAFT, REVIEW]
+        judges = [judge(verdict_block("UNVERIFIABLE"))] if state_code is ExitCode.PAUSED else [judge(), judge()]
+        task = "T-p" if state_code is ExitCode.PAUSED else "T-f"
+        assert go(repo, standin("claude", steps=steps, judges=judges), task=task).exit_code == state_code
+        doc = detail(root, two_step(), f"demo/{task}")
+        assert doc is not None
+        stop = stop_document.build(root, two_step(), f"demo/{task}")
+        assert doc["run"]["continue_with"] == stop["continue_with"] == continuation_command(f"demo/{task}")
+    run_thread(repo)  # a thread whose lock is held is running
+
+
+def run_thread(repo: Path) -> None:
+    root, _ = _running_thread(repo)
+    lock = RunLock(lock_path(root, "demo", "T-1"))
+    lock.acquire()
+    try:
+        doc = detail(root, two_step(), "demo/T-1")
+    finally:
+        lock.release()
+    assert doc is not None and doc["run"]["state"] == "running" and "continue_with" not in doc["run"]

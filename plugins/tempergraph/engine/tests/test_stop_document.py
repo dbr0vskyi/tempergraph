@@ -694,7 +694,7 @@ def test_std_ac13_blockers_and_tool_access_of_equal_size_are_left_out_in_turn_to
 def test_std_ac13_a_document_that_fits_has_no_left_out_entry_and_no_last_line() -> None:  # STD-AC13
     model = stop_document.fit(paused(payload(blockers=FINDINGS)))
     text = stop_document.to_text(model)
-    assert model["left_out"] == {} and "left out" not in text
+    assert model["left_out"] == {} and not any(line.startswith("left out") for line in text.splitlines())
     assert len(text) < 1500
 
 
@@ -1004,3 +1004,49 @@ def test_sdh_ac2_the_two_attempts_before_the_newest_give_one_entry_each_and_the_
     assert "attempt 2: check not recorded, failed not recorded, judged not recorded, gate not recorded" in text
     assert "earlier 1" in text.splitlines()[-1]
     check_same_facts(doc)
+
+
+# -- RCW: the sentence of a ruling and the continuation command ------------------------------------------------
+
+
+def _by_state() -> dict[str, dict[str, Any]]:
+    unfinished = {"next": ["review"], "resume": "tempergraph resume demo T-1"}
+    return {
+        "paused": made(status_row(gate()), recs=[started(), exited(3, "paused")]),
+        "stopped": made(status_row(state="stopped"), stopped_snap(), [started(), exited(4, "person")]),
+        "unfinished": made(status_row(state="unfinished", **unfinished), None, [started(), exited(4, "stopped_by_request")]),
+        "finished": made(status_row(state="finished"), None, [started(), exited(0, "paused")]),
+    }
+
+
+def test_rcw_ac1_ac3_ac5_ac6_ac7_the_sentence_is_the_paused_threads_and_the_command_is_every_continuable_threads() -> None:
+    # RCW-AC1, RCW-AC3, RCW-AC5, RCW-AC6, RCW-AC7
+    from tempergraph.ruling_words import RULING_WORDS, continuation_command
+
+    command = continuation_command("demo/T-1")
+    for state, model in _by_state().items():
+        doc = json.loads(stop_document.to_json(stop_document.fit(model)))
+        text = stop_document.to_text(stop_document.fit(model))
+        assert doc["continue_with"] == command, state
+        assert f"continue with: {command}" in text.splitlines(), state
+        assert command not in doc["resume"], state
+        if state == "paused":
+            assert doc["ruling_words"] == RULING_WORDS and f"ruling: {RULING_WORDS}" in text.splitlines()
+        else:
+            assert "ruling_words" not in doc and RULING_WORDS not in text, state
+    running = {"thread_id": "demo/T-1", "workflow": "demo", "state": "running"}
+    assert "continue_with" not in stop_document.fit(running)
+    assert "continue with" not in stop_document.to_text(stop_document.fit(running))
+    # a person's read and an agent's read are one document: the model takes no caller
+    paused_model = _by_state()["paused"]
+    assert stop_document.to_json(stop_document.fit(paused_model)) == stop_document.to_json(stop_document.fit(paused_model))
+
+
+def test_rcw_ac4_blockers_alone_over_4000_characters_leave_the_sentence_and_the_command_in_4000() -> None:  # RCW-AC4
+    from tempergraph.ruling_words import RULING_WORDS, continuation_command
+
+    model = paused(payload(blockers=long_findings(20, 1000), blockers_left_out=5))
+    text = text_of(model)
+    assert len(text) <= BOUND
+    assert f"ruling: {RULING_WORDS}" in text.splitlines()
+    assert f"continue with: {continuation_command('demo/T-1')}" in text.splitlines()
