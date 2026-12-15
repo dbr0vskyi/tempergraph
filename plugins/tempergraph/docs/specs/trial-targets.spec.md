@@ -42,7 +42,7 @@ WHEN a trial's target is `run_cost` or `label_agreement(gate)` THE engine SHALL 
 
 ### TGT-B4 A trial with no target takes the target of its proposal
 
-WHEN a trial is started with no target THE engine SHALL take `label_agreement(gate)` for a proposal of side `grader`, the gate being its cluster's unit, `first_pass_yield(unit)` for another proposal whose cluster names a unit whose gate has no judge, and `run_cost` for any other proposal, and record the one taken as the trial's `target_metric` ([PRP-B18](improvement-proposals.spec.md)).
+WHEN a trial is started with no target THE engine SHALL take as its `target_metric` ([PRP-B18](improvement-proposals.spec.md)) `label_agreement(gate)` for a proposal of side `grader`, the gate being its cluster's unit, `first_pass_yield(unit)` for another proposal whose cluster names a unit whose gate has no judge, and `run_cost` for any other proposal.
 
 - GIVEN a proposal of side `producer` whose cluster names a unit whose gate has a judge WHEN a trial is started with no target THEN its `target_metric` is `run_cost`
 - GIVEN a proposal of side `producer` whose cluster names a unit whose gate has no judge WHEN a trial is started with no target THEN its `target_metric` is `first_pass_yield(unit)`
