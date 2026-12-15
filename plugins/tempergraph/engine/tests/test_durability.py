@@ -70,13 +70,13 @@ def test_paused_resume_continues(root: Path) -> None:
     assert classify(root, two_step(), "p") is ThreadState.FINISHED
 
 
-def test_status_function_writes_nothing_for_a_lost_runner(repo: Path) -> None:  # DUR-AC3, SIL-AC22
+def test_status_function_writes_nothing_for_a_lost_runner(repo: Path) -> None:  # DUR-AC3
     from tempergraph.observe.attention import items
     from tempergraph.store.layout import state_root_path
 
     from .test_lost_runner import kill, spec_of
 
-    kill(repo)  # no `run_exit`, lock free: a lost runner that only the verbs hand to the loop
+    kill(repo)  # no `run_exit`, lock free: a lost runner that only `handover` hands to the loop
     state = state_root_path(repo)
     before = hash_tree(state)
     doc = status(state, {"demo": spec_of()})

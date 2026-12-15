@@ -228,7 +228,7 @@ def test_prp_ac16_a_lost_runners_exit_reads_the_setting_too(repo: Path, monkeypa
     loop_on(monkeypatch)
     kill(repo, "T-9")
     write_setting(repo, loop_autonomy="record")
-    code, _, err = verb(repo, "status")
+    code, _, err = verb(repo, "handover")
     assert code == 0, err
     (t,) = [x for x in lost_tickets() if x["thread"] == "demo/T-9"]
     assert t["trigger"] == "runner_lost" and t["autonomy"] == "record"
