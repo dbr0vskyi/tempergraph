@@ -2,6 +2,8 @@ temperspec's review gate decides "no blocking finding remains" by its check and 
 
 Ready (2026-12-12), light. PACKAGE (temperspec), `plugins/temperspec-tgraph`: it changes one workflow's own criteria, checks, briefs and eval cases and asks nothing of the engine. Where it needs something the engine does not do, it stops and states the need in workflow-neutral terms (EWB-B6, EWB-B7; record `the-engine-names-no-workflow`).
 
+Start note (2026-12-15, operator): the owner decided on 2026-12-15 that the reviewed labels are published; the 50 labelled case files and the gate's scores are on trunk since `238876cc1`. Trunk is at temperspec 0.9.1, unreleased (0.9.0 was released on 2026-12-14 and its change-note file is not edited): where this request names `changes/0.9.0.json`, read `plugins/temperspec-tgraph/changes/0.9.1.json`. The base named under Measured is older than today's trunk: measure again at discovery. Where a new test must be shown to fail on the base commit, that proof is made at the landing review, outside the run; inside the run the report says, by reading the base code, why each new test would fail there, and a missing base run is not a blocker for any gate. The label files hold a person's confirmed labels: a label's `expected`, `reason`, `reviewer`, `by_person` and `confirmed` fields are never changed by this run; if a case must change form, its labels move with it unchanged.
+
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint, and say whether its stated reason applies.
 
 Known to bear on it, read before the plan:
