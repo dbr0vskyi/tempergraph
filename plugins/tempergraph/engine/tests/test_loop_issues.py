@@ -622,14 +622,13 @@ def pkg(repo: Path) -> Path:
 
 def trialled(repo: Path, pkg: Path, issues: list[str]) -> tuple[Path, Any, dict[str, Any]]:
     """A person's proposal on a cluster holding `issues`, trialled on fake arms: 9 wins, 1 loss, 4 ties."""
+    from tempergraph.improve import calibration
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
     from tempergraph.package.loader import load
     from tempergraph.store.layout import state_root_path
 
     from .test_proposals import CLUSTER, PROMPT, RULE, cases, fake_runner, patch
-
-    from tempergraph.improve import calibration
 
     cases(pkg, 14)
     root, spec = state_root_path(repo), load(pkg)
