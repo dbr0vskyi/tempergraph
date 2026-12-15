@@ -340,12 +340,13 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
     metric, tunit, crit = parse_target(target)
     if "weakening" in (rec.get("classes") or []) and metric not in ("label_agreement",):
         raise TrialRefused("a weakening proposal is trialled on grader metrics only (PRP-B2)")
-    gate = ""
+    gates: list[str] = []
     if metric in JUDGE_GRADED:
-        gate = "outcome" if metric == "outcome_met" else str(tunit)
-    elif metric == "first_pass_yield" and tunit and tunit in cal.judged_gates(spec):
-        gate = str(tunit)
-    if gate:
+        gates = ["outcome" if metric == "outcome_met" else str(tunit)]
+    elif metric == "first_pass_yield":  # TGT-B1: with no unit named it counts the first gate of any unit
+        every = cal.judged_gates(spec)
+        gates = every if tunit is None else [tunit] if tunit in every else []
+    for gate in gates:
         ok, why = _judge_ready(root, spec, gate)
         if not ok:
             fix = "evals bar" if "not accepted" in why else "labels grades"

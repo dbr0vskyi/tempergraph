@@ -20,10 +20,11 @@ Which measure a trial takes as its target: which targets wait for a judge that h
 
 ### TGT-B1 A judge-graded target waits for a reliable and accepted judge
 
-WHEN a trial's target is `gate_pass(unit)`, `criterion_met(unit, id)`, `outcome_met`, or `first_pass_yield(unit)` of a unit whose gate has a judge, THE engine SHALL refuse the trial before spend with exit 2, writing no trial record and starting no case, unless the judge of the gate the target measures (the outcome gate for `outcome_met`) is graded `reliable` ([FBK-B12](feedback-and-judge-reliability.spec.md)) and is `accepted` ([JCL-B17](judge-calibration.spec.md)).
+WHEN a trial's target is `gate_pass(unit)`, `criterion_met(unit, id)`, `outcome_met`, `first_pass_yield(unit)` of a unit whose gate has a judge, or `first_pass_yield` naming no unit while any gate has a judge, THE engine SHALL refuse the trial before spend with exit 2, writing no trial record and starting no case, unless the judge of the gate the target measures (the outcome gate for `outcome_met`) is graded `reliable` ([FBK-B12](feedback-and-judge-reliability.spec.md)) and is `accepted` ([JCL-B17](judge-calibration.spec.md)).
 
 - GIVEN a unit whose gate has a judge graded `unmeasured` WHEN a trial on `first_pass_yield(unit)` is asked THEN it exits 2, writes no trial record and starts no case
 - GIVEN a gate whose judge is graded `reliable` and is not `accepted` WHEN a trial on `gate_pass(unit)` is asked THEN it exits 2, writes no trial record and starts no case
+- GIVEN a workflow with a judged gate whose judge is not `accepted` WHEN a trial on `first_pass_yield` with no unit is asked THEN it exits 2, writes no trial record and starts no case
 - GIVEN a unit whose gate has no judge WHEN a trial on `first_pass_yield(unit)` is asked THEN the trial starts
 
 ### TGT-B2 The refusal of a judge-graded target names the way on

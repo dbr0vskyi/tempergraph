@@ -538,6 +538,16 @@ def test_first_pass_yield_of_a_judged_gate_waits_for_its_judge(repo: Path, pkg: 
     assert out["target_metric"] == "first_pass_yield(draft)" and run.calls
 
 
+def test_first_pass_yield_with_no_unit_waits_for_every_judge_of_the_workflow(repo: Path, pkg: Path) -> None:
+    # TGT-AC1; AC 3: the target that names no unit counts the first gate of any unit, so it waits as well
+    cases(pkg, 10)
+    root, spec, rec = drafted(repo, pkg)
+    run = fake_runner({"A": [0] * 10, "B": [1] * 10})
+    with pytest.raises(trl.TrialRefused, match="judge-graded target refused before spend") as err:
+        trl.trial(root, spec, rec["proposal_id"], run, target="first_pass_yield")
+    assert "run_cost" in str(err.value) and run.calls == [] and not trl.all_trials(root)
+
+
 def test_targets_of_a_gate_with_no_judge_are_not_refused_for_a_judge(repo: Path, pkg: Path,
                                                                      monkeypatch: pytest.MonkeyPatch) -> None:
     # TGT-AC3; AC 3
