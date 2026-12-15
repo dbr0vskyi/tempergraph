@@ -16,6 +16,7 @@ import pytest
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
+from tempergraph.improve import calibration as cal
 from tempergraph.improve import proposals as prp
 from tempergraph.improve import trials as trl
 from tempergraph.improve.codehost import MemoryCodeHost
@@ -470,7 +471,9 @@ def drafted(repo: Path, pkg: Path) -> tuple[Path, Any, dict[str, Any]]:
     return root, spec, rec
 
 
-def test_a_trial_decides_on_paired_cases(repo: Path, pkg: Path) -> None:  # PRP-B6, PRP-B18, PRP-B19, PRP-B20
+def test_a_trial_decides_on_paired_cases(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-B6, PRP-B18, PRP-B19, PRP-B20; AC 5
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])  # a unit with no judge
     cases(pkg, 14)
     root, spec, rec = drafted(repo, pkg)
     a = [0] * 14
@@ -505,6 +508,86 @@ def test_judge_graded_target_with_an_unmeasured_judge_spends_nothing(repo: Path,
     assert run.calls == [] and not trl.all_trials(root)
 
 
+def test_first_pass_yield_of_a_judged_gate_waits_for_its_judge(repo: Path, pkg: Path,
+                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    # TGT-AC1, TGT-AC2; AC 3
+    from tempergraph.catalog import Catalog
+    from tempergraph.cli import improve as cli_improve
+    from tempergraph.improve import reliability as rel
+
+    from .test_cli import cli
+
+    cases(pkg, 10)
+    root, spec, rec = drafted(repo, pkg)
+    run = fake_runner({"A": [0] * 10, "B": [1] * 10})
+    with pytest.raises(trl.TrialRefused, match="judge-graded target refused before spend") as err:
+        trl.trial(root, spec, rec["proposal_id"], run, target="first_pass_yield(draft)")
+    text = str(err.value)
+    assert "draft" in text and "run_cost" in text and ("labels grades" in text or "evals bar" in text)
+    assert run.calls == [] and not trl.all_trials(root)
+    # through the verb: exit 2 and no arm started
+    recording = fake_runner({"A": [0] * 10, "B": [1] * 10})
+    monkeypatch.setattr(cli_improve, "_arm_runner", lambda env: recording)
+    code, _doc, _err = cli(repo, None, "improve", "trial", rec["proposal_id"], "--target", "first_pass_yield(draft)",
+                           "--json", catalog=Catalog(specs={spec.name: spec}))
+    assert code == 2 and recording.calls == [] and not trl.all_trials(root)
+    # a judge that is reliable and accepted is not refused
+    monkeypatch.setattr(cal, "has_score", lambda *a, **k: True)
+    monkeypatch.setattr(rel, "report", lambda *a, **k: [{"grade": "reliable"}])
+    out = trl.trial(root, spec, rec["proposal_id"], run, target="first_pass_yield(draft)")
+    assert out["target_metric"] == "first_pass_yield(draft)" and run.calls
+
+
+def test_targets_of_a_gate_with_no_judge_are_not_refused_for_a_judge(repo: Path, pkg: Path,
+                                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    # TGT-AC3; AC 3
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    cases(pkg, 10)
+    root, spec, rec = drafted(repo, pkg)
+    for target in ("first_pass_yield(draft)", "run_cost"):
+        prp.save(root, rec)  # back to drafted
+        out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": [0] * 10, "B": [1] * 10}), target=target)
+        assert out["target_metric"] == target and out["decision"]
+    prp.save(root, rec)
+    with pytest.raises(trl.TrialRefused) as err:  # its own calibration check, not a judge's grade or state
+        trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": [0], "B": [1]}), target="label_agreement(draft)")
+    assert "judge-graded" not in str(err.value)
+
+
+def test_a_trial_with_no_target_takes_the_default_of_its_proposal(repo: Path, pkg: Path,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    # TGT-AC4; AC 4
+    cases(pkg, 10)
+    root, spec, rec = drafted(repo, pkg)
+    ok = {"A": [0] * 10, "B": [1] * 10}
+    out = trl.trial(root, spec, rec["proposal_id"], fake_runner(ok))
+    assert out["target_metric"] == "run_cost"  # the unit's gate has a judge
+    prp.save(root, rec)
+    rec["cluster"] = {**rec["cluster"], "unit": None}
+    prp.save(root, rec)
+    out = trl.trial(root, spec, rec["proposal_id"], fake_runner(ok))
+    assert out["target_metric"] == "run_cost"  # no unit named
+    prp.save(root, rec)
+    rec["cluster"] = {**rec["cluster"], "unit": "draft"}
+    prp.save(root, rec)
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    out = trl.trial(root, spec, rec["proposal_id"], fake_runner(ok))
+    assert out["target_metric"] == "first_pass_yield(draft)"
+    monkeypatch.undo()
+    prp.save(root, rec)
+    seen: list[str] = []
+
+    def grader(root: Path, spec: Any, pid: str, ex: Any, *, gate: str, now: Any = None) -> dict[str, Any]:
+        seen.append(gate)
+        return {"target_metric": f"label_agreement({gate})"}
+
+    monkeypatch.setattr(trl, "trial_grader", grader)
+    rec["side"] = "grader"
+    prp.save(root, rec)
+    out = trl.trial(root, spec, rec["proposal_id"], fake_runner(ok), judge_executor=object())
+    assert out["target_metric"] == "label_agreement(draft)" and seen == ["draft"]
+
+
 def test_refusals_before_spend(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PRP-B16, PRP-B17, PRP-B20, PRP-B7, PRP-B8
     root, spec, rec = drafted(repo, pkg)
     run = fake_runner({"A": [0], "B": [1]})
@@ -518,7 +601,9 @@ def test_refusals_before_spend(repo: Path, pkg: Path, monkeypatch: pytest.Monkey
     assert run.calls == []
 
 
-def test_in_sample_case_is_reported_apart(repo: Path, pkg: Path) -> None:  # PRP-B17, PRP-AC5
+def test_in_sample_case_is_reported_apart(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-B17, PRP-AC5; AC 5
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])  # a unit with no judge
     cases(pkg, 10, harvested_from="release-notes/T-1")
     root, spec, rec = drafted(repo, pkg)
     out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": [0] * 10, "B": [1] * 10}))

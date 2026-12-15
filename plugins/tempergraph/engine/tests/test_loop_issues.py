@@ -622,6 +622,7 @@ def pkg(repo: Path) -> Path:
 
 def trialled(repo: Path, pkg: Path, issues: list[str]) -> tuple[Path, Any, dict[str, Any]]:
     """A person's proposal on a cluster holding `issues`, trialled on fake arms: 9 wins, 1 loss, 4 ties."""
+    from tempergraph.improve import calibration
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
     from tempergraph.package.loader import load
@@ -635,7 +636,9 @@ def trialled(repo: Path, pkg: Path, issues: list[str]) -> tuple[Path, Any, dict[
                      author="person", rule=RULE)
     a = [0] * 14
     a[9] = 1
-    out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": a, "B": [1] * 9 + [0] + [0] * 4}))
+    with pytest.MonkeyPatch.context() as mp:  # AC 5: a unit with no judge keeps first-pass yield as its default target
+        mp.setattr(calibration, "judged_gates", lambda spec: [])
+        out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": a, "B": [1] * 9 + [0] + [0] * 4}))
     assert out["decision"] == "shown_better"
     return root, spec, out
 
@@ -750,6 +753,9 @@ def test_improve_trial_leaves_the_comment(repo: Path, pkg: Path, monkeypatch: py
     monkeypatch.setattr(cli_improve, "_host", lambda: host)
     monkeypatch.setattr(cli_improve, "_arm_runner", lambda env: fake_runner({"A": a, "B": [1] * 9 + [0] + [0] * 4}))
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
+    from tempergraph.improve import calibration
+
+    monkeypatch.setattr(calibration, "judged_gates", lambda spec: [])  # AC 5: a unit with no judge
     code, doc, err = cli(repo, None, "improve", "trial", rec["proposal_id"], "--json",
                          catalog=Catalog(specs={spec.name: spec}))
     assert code == 0, err

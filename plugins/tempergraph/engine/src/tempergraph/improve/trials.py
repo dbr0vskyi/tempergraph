@@ -31,7 +31,7 @@ from tempergraph.store.layout import now_iso, run_dir
 TARGET = re.compile(r"^(first_pass_yield|gate_pass|criterion_met|run_cost|outcome_met|label_agreement)"
                     r"(?:\(([A-Za-z0-9_.-]+)(?:,\s*([A-Za-z0-9_.-]+))?\))?$")
 JUDGE_GRADED = frozenset({"gate_pass", "criterion_met", "outcome_met"})
-DECISIONS = ("shown_better", "not_shown", "regressed", "aborted")
+DECISIONS = ("shown_better", "not_shown", "regressed", "aborted", "not_comparable")
 
 
 class TrialRefused(ValueError):
@@ -324,24 +324,33 @@ def _judge_ready(root: Path, spec: WorkflowSpec, gate: str) -> tuple[bool, str]:
 def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, *, target: str | None = None,
           cap_usd: float | None = None, now: datetime | None = None, judge_executor: Any = None) -> dict[str, Any]:
     """`improve trial`: both arms on the case set, then the decision. Refusals spend nothing."""
+    from tempergraph.improve import calibration as cal
     from tempergraph.improve import proposals as prp
 
     rec = prp.load_proposal(root, proposal_id)
-    if rec.get("state") not in ("drafted", "not_shown", "aborted"):
+    if rec.get("state") not in ("drafted", "not_shown", "aborted", "not_comparable"):
         raise TrialRefused(f"proposal {proposal_id} is {rec.get('state')}; only a drafted proposal is trialled")
     if rec.get("review_only"):
         raise TrialRefused("a widening tools proposal is opened for review, never trialled alone (ADR `a-person-may-grant-a-step-tools-for-a-run`)")
     unit = (rec.get("cluster") or {}).get("unit")
+    judged = bool(unit) and unit in cal.judged_gates(spec)
     if rec.get("side") == "grader":
         target = target or f"label_agreement({unit})"
-    target = target or (f"first_pass_yield({unit})" if unit else "run_cost")
+    target = target or (f"first_pass_yield({unit})" if unit and not judged else "run_cost")
     metric, tunit, crit = parse_target(target)
     if "weakening" in (rec.get("classes") or []) and metric not in ("label_agreement",):
         raise TrialRefused("a weakening proposal is trialled on grader metrics only (PRP-B2)")
+    gate = ""
     if metric in JUDGE_GRADED:
-        ok, why = _judge_ready(root, spec, "outcome" if metric == "outcome_met" else str(tunit))
+        gate = "outcome" if metric == "outcome_met" else str(tunit)
+    elif metric == "first_pass_yield" and tunit and tunit in cal.judged_gates(spec):
+        gate = str(tunit)
+    if gate:
+        ok, why = _judge_ready(root, spec, gate)
         if not ok:
-            raise TrialRefused(f"judge-graded target refused before spend: {why}")
+            fix = "evals bar" if "not accepted" in why else "labels grades"
+            raise TrialRefused(f"judge-graded target refused before spend: gate {gate}: {why}; "
+                               f"see `{fix} {spec.name}`; run_cost stays open as a target")
     per_cap, monthly = caps(spec, cap_usd)
     if month_spend(root, spec.name, now) >= monthly:
         raise TrialRefused(f"monthly trial cap ${monthly:.0f} reached for {spec.name}")
@@ -404,7 +413,7 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
     from tempergraph.improve import proposals as prp
 
     rec = prp.load_proposal(root, proposal_id)
-    if rec.get("state") not in ("drafted", "not_shown", "aborted"):
+    if rec.get("state") not in ("drafted", "not_shown", "aborted", "not_comparable"):
         raise TrialRefused(f"proposal {proposal_id} is {rec.get('state')}")
     gate = gate or str((rec.get("cluster") or {}).get("unit"))
     assert spec.package_root is not None
@@ -467,6 +476,8 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
     spend = {"A": scored["A"][0]["usage"]["cost_usd"], "B": scored["B"][0]["usage"]["cost_usd"]}
     out.update(pairs=pairs, guards=[], spend={**spend, "total": round(spend["A"] + spend["B"], 6)})
     out.update(decide(pairs, []))
+    if int((out.get("unscorable") or {}).get("count") or 0) > 0:  # TCO-B1: a lost case leaves the arms not comparable
+        out.update(decision="not_comparable", reason="unscorable_cases")
     save(root, out)
     rec["state"], rec["trial_id"] = out["decision"], tid
     prp.save(root, rec)

@@ -59,6 +59,28 @@
       "line": "`status`, `attention` and `stop` no longer hand a lost runner to the loop; the new verb `handover` does.",
       "group": "Run state",
       "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs. Nothing calls `handover` by itself: a person runs it, or an agent under the operate skill, or a job the person sets in the operating system's scheduler; a thread resumed before it is handed over keeps its lost segment unrecorded."
+    },
+    {
+      "id": "E0.12.1-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial that loses a case is not comparable, and a judge-graded first-pass-yield trial waits for its judge.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a stored trial and proposal read as before; only trials started after the change take the new verdict and the new target rules"
+      },
+      "proof": [
+        "TCO-AC1",
+        "TCO-AC2",
+        "TGT-AC1",
+        "TGT-AC4"
+      ],
+      "line": "A grader trial that loses a case ends not_comparable, and a judge-graded first-pass-yield trial is refused until its judge is reliable and accepted.",
+      "group": "Improvement loop",
+      "note": "A grader trial that lists an unscorable case now ends not_comparable with the reason unscorable_cases and opens no pull request; report --loop counts it apart. A trial on first_pass_yield of a unit whose gate has a judge is refused before spend unless that judge is reliable and accepted, and a trial with no target takes run_cost for a judged unit, first_pass_yield for an unjudged one and label_agreement for a grader proposal."
     }
   ],
   "release": {
