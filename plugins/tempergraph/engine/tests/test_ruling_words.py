@@ -48,7 +48,7 @@ def test_the_sentence_says_what_a_ruling_may_do_and_how_to_leave_a_criterion_out
 
 def test_every_place_holds_the_sentence_word_for_word_and_a_changed_word_fails(
         capsys: pytest.CaptureFixture[str]) -> None:
-    # RCW-AC1 (RCW-B1, RCW-B2, RCW-B4)
+    # RCW-AC1, AC 1 (RCW-B1, RCW-B2, RCW-B4)
     places = _places(capsys)
     squashed = _squash(RULING_WORDS)
     for name, text in places.items():

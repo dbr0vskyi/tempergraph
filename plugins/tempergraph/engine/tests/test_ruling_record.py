@@ -87,7 +87,7 @@ def stats_row(task: str) -> dict[str, Any]:
     return [r for r in found if r.get("kind") == "run" and r.get("thread_id") == f"demo/{task}"][-1]
 
 
-def test_the_run_row_counts_the_rulings(repo: Path) -> None:  # RCW-AC12, RCW-AC13, RCW-AC14
+def test_the_run_row_counts_the_rulings(repo: Path) -> None:  # RCW-AC12, RCW-AC13, RCW-AC14, AC 3
     cat = Catalog(specs={"demo": with_outcome_spec()})
     ex = paused_twice(repo, cat, "R-5")
     rec = finish(repo, cat, "R-5", ex, "--ruling", "--feedback", "second " + RULE, "--as-agent", "--reason", "plan")

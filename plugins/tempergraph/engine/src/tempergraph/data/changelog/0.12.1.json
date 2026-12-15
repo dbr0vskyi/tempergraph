@@ -88,7 +88,7 @@
         "RCW-AC13",
         "RCW-AC14"
       ],
-      "line": "A ruling clarifies and never narrows: the help says so, a thread that can be continued shows the command, and the record and the `run` row count the rulings.",
+      "line": "A ruling clarifies and never narrows: the help says so, a continuable thread shows the command, and the record and `run` row count rulings.",
       "group": "Run state",
       "note": "The help of `resume --ruling` and `rerun --ruling`, the stop document of a paused thread, the operate skill and the pauses reference say in one sentence that a ruling says how to read a criterion or settles a dispute between judges and never leaves one out or changes it; that is done by a continued thread (`run --continues ... --left-out` or `--changed`). The stop document (`continue_with`) and `status --detail` (`run.continue_with`) give that command for a paused, stopped, unfinished or finished thread. The outcome record lists each ruling the thread holds (`rulings`: id, given_at, applies_to, at, caller_kind; no text), and the `run` row and the stats row hold `rulings_given` only when the thread holds one; a row with no count is read as unmeasured, never as 0."
     }

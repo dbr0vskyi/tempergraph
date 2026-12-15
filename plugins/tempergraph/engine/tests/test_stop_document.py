@@ -1020,7 +1020,7 @@ def _by_state() -> dict[str, dict[str, Any]]:
 
 
 def test_rcw_ac1_ac3_ac5_ac6_ac7_the_sentence_is_the_paused_threads_and_the_command_is_every_continuable_threads() -> None:
-    # RCW-AC1, RCW-AC3, RCW-AC5, RCW-AC6, RCW-AC7
+    # RCW-AC1, RCW-AC3, RCW-AC5, RCW-AC6, RCW-AC7, AC 2
     from tempergraph.ruling_words import RULING_WORDS, continuation_command
 
     command = continuation_command("demo/T-1")
