@@ -13,9 +13,11 @@ from typing import Any
 
 from tempergraph.catalog import Catalog
 from tempergraph.executors.standins import standin
+from tempergraph.observe import rows
+from tempergraph.store.layout import home_path
 
 from .test_cli import cli
-from .test_outcome_record import MET2
+from .test_outcome_record import MET2, ledger
 from .test_run import DRAFT, MET, REVIEW, judge, records, verdict_block, with_outcome_spec
 
 RULE = "Keep the public API unchanged CANARY-RULING"
@@ -78,6 +80,30 @@ def test_a_run_with_no_ruling_has_no_key_and_is_read(repo: Path) -> None:  # RCW
     assert rec["verdict"] == "met" and "rulings" not in rec
     code, _, err = cli(repo, None, "outcome", "show", "demo", catalog=cat)
     assert code == 0, err
+
+
+def stats_row(task: str) -> dict[str, Any]:
+    found, _ = rows.read_rows(sorted((home_path() / "stats").glob("*.jsonl")))
+    return [r for r in found if r.get("kind") == "run" and r.get("thread_id") == f"demo/{task}"][-1]
+
+
+def test_the_run_row_counts_the_rulings(repo: Path) -> None:  # RCW-AC12, RCW-AC14
+    cat = Catalog(specs={"demo": with_outcome_spec()})
+    ex = paused_twice(repo, cat, "R-5")
+    rec = finish(repo, cat, "R-5", ex, "--ruling", "--feedback", "second " + RULE, "--as-agent", "--reason", "plan")
+    row = stats_row("R-5")
+    segment = [r for r in ledger(repo) if r["kind"] == "run_segment" and r["thread_id"] == "demo/R-5"][-1]
+    assert row["rulings_given"] == len(rec["rulings"]) == 2 and type(row["rulings_given"]) is int
+    assert "rulings_given" not in segment or segment["rulings_given"] == 2
+    assert "CANARY-RULING" not in json.dumps(rec) + json.dumps(row) + json.dumps(segment)
+    # a run with none: no field, never 0
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(MET2), judge(MET), judge(MET, sid="o")])
+    code, _, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "R-6", catalog=cat)
+    assert code == 0, err
+    assert "rulings_given" not in stats_row("R-6")
+    code, doc, err = cli(repo, None, "stats", "--by", "ticket", catalog=cat)  # rows with and without a count are read
+    assert code == 0, err
+    assert "CANARY-RULING" not in json.dumps(doc)
 
 
 def test_a_rerun_keeps_or_drops_the_rulings(repo: Path) -> None:  # RCW-AC9, RCW-AC11

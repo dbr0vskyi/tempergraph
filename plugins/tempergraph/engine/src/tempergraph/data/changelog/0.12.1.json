@@ -59,6 +59,38 @@
       "line": "`status`, `attention` and `stop` no longer hand a lost runner to the loop; the new verb `handover` does.",
       "group": "Run state",
       "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs. Nothing calls `handover` by itself: a person runs it, or an agent under the operate skill, or a job the person sets in the operating system's scheduler; a thread resumed before it is handed over keeps its lost segment unrecorded."
+    },
+    {
+      "id": "E0.12.1-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A ruling's help says it never leaves out or changes a criterion; the stop and detail documents give the continuation command; the outcome record and the `run` row list and count the rulings.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the words and documents gain keys and a record gains a list only when a thread holds a ruling; no setting, declaration or stored document of a workflow changes, and a row with no count is read as unmeasured"
+      },
+      "proof": [
+        "RCW-AC1",
+        "RCW-AC2",
+        "RCW-AC3",
+        "RCW-AC4",
+        "RCW-AC5",
+        "RCW-AC6",
+        "RCW-AC7",
+        "RCW-AC8",
+        "RCW-AC9",
+        "RCW-AC10",
+        "RCW-AC11",
+        "RCW-AC12",
+        "RCW-AC13",
+        "RCW-AC14"
+      ],
+      "line": "A ruling clarifies and never narrows: the help says so, a thread that can be continued shows the command, and the record and the `run` row count the rulings.",
+      "group": "Run state",
+      "note": "The help of `resume --ruling` and `rerun --ruling`, the stop document of a paused thread, the operate skill and the pauses reference say in one sentence that a ruling says how to read a criterion or settles a dispute between judges and never leaves one out or changes it; that is done by a continued thread (`run --continues ... --left-out` or `--changed`). The stop document (`continue_with`) and `status --detail` (`run.continue_with`) give that command for a paused, stopped, unfinished or finished thread. The outcome record lists each ruling the thread holds (`rulings`: id, given_at, applies_to, at, caller_kind; no text), and the `run` row and the stats row hold `rulings_given` only when the thread holds one; a row with no count is read as unmeasured, never as 0."
     }
   ],
   "release": {
