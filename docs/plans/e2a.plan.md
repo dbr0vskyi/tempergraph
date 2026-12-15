@@ -1,7 +1,7 @@
 ---
 task: e2a
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/gate-readers.spec.md, plugins/tempergraph/docs/specs/observability-and-cost.spec.md, plugins/tempergraph/docs/specs/independence-guard.spec.md, plugins/tempergraph/docs/specs/map-unit.spec.md, plugins/tempergraph/docs/specs/judge-and-verdict.spec.md, plugins/tempergraph/docs/specs/budgets-and-failures.spec.md, plugins/tempergraph/docs/specs/durability-and-resume.spec.md, plugins/tempergraph/docs/specs/gate-and-human.spec.md, plugins/tempergraph/docs/specs/contracts.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md]
 ---
 
