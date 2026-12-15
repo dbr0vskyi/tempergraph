@@ -489,7 +489,8 @@ def _spec(env: Env, name: str) -> WorkflowSpec:
 
         name = workflow_name(name)  # the plugin name `<workflow>-tgraph` names the same workflow (ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`)
     if name in env.catalog.broken:
-        raise PackageNotLoaded(env.catalog.broken[name])
+        detail, remedy = env.catalog.broken_detail.get(name, ("", ""))
+        raise PackageNotLoaded(env.catalog.broken[name], detail, remedy=remedy)
     if name not in env.catalog.specs:
         raise UsageError(f"unknown workflow {name!r}; `tempergraph list` shows the catalog")
     return env.catalog.specs[name]
@@ -765,9 +766,14 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
         spec = _spec(env, a.workflow)
     except PackageNotLoaded as exc:
         if a.check:
-            _emit(env, {"schema_version": 1, "status": "broken", "workflow": a.workflow, "reason": exc.reason})
+            doc = {"schema_version": 1, "status": "broken", "workflow": a.workflow, "reason": exc.reason}
+            if exc.detail:
+                doc["message"] = exc.detail
+            _emit(env, doc)
         else:
             env.err.write(f"{a.workflow}: {exc}\n")
+            if exc.remedy:
+                env.err.write(f"{exc.remedy}\n")
         return int(CHECK_EXIT["broken"])
     if a.request and a.request[0] in VERBS:
         raise UsageError(f"{a.request[0]!r} is a reserved verb and cannot start a request (CLI-B2)")
