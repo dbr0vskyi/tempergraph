@@ -31,7 +31,7 @@ KEYS = {
     "threads": {"kind", "says", "state_root", "pinned", "reasons"},
     "store": {"kind", "says", "path", "from_layout", "backup"},
     "workflow": {"kind", "says", "name", "version", "source", "state", "dependencies", "engine_pin", "findings",
-                 "remedy"},
+                 "remedy", "min_engine", "engine_update"},
     "plugin": {"kind", "says", "plugin", "engine", "match"},
     "summary": {"kind", "says"},
     "changes": {"kind", "says", "name", "previous_version", "version", "entries", "revisions", "missing", "reason"},

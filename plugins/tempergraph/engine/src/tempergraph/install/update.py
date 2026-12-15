@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import IO, Any
 
+from tempergraph.constants import ENGINE_VERSION
 from tempergraph.docs import write_json
 from tempergraph.install import environment as envmod
 from tempergraph.install import shim
@@ -219,7 +220,38 @@ def _workflow_lines(rec: dict[str, Any]) -> list[dict[str, Any]]:
             if pin else f". {remedy}" if remedy else "")
         out.append({"kind": "workflow", "says": says, "name": w.get("name"), "version": w.get("version"),
                     "source": w.get("kind"), "state": w.get("state"), "dependencies": w.get("dependencies"),
-                    "engine_pin": pin or None, "findings": w.get("findings") or [], "remedy": remedy})
+                    "engine_pin": pin or None, "findings": w.get("findings") or [], "remedy": remedy,
+                    "min_engine": w.get("min_engine"), "engine_update": None})
+    return out
+
+
+def _engine_lines(home: Path, p: dict[str, Any]) -> list[dict[str, Any]]:
+    """PEM-B7: one `workflow` line for each registry entry whose package states a lowest engine above the running
+    one, saying whether this update installs an engine that has it; reads only the registry, manifests and the plan."""
+    from tempergraph.package.registry import RegistryRefusal, is_above_engine, read_entries, stated_engine
+
+    try:
+        entries = read_entries(home)
+    except RegistryRefusal:
+        return []
+    target = (p.get("target") or {}).get("engine_version")
+    installs = p["decision"] in ("install", "reinstall") and target is not None
+    out = []
+    for e in entries:
+        stated = stated_engine(e)
+        if not is_above_engine(stated):
+            continue
+        gives = installs and _version(target) >= _version(stated)
+        pin = e.get("engine_pin") if isinstance(e.get("engine_pin"), dict) else None
+        name = e.get("name")
+        says = (f"{name} needs engine {stated}, running {ENGINE_VERSION}; the update gives the engine this package "
+                f"needs ({target})" if gives else
+                f"{name} needs engine {stated}, running {ENGINE_VERSION}; the update does not give it: update the "
+                "workflow's plugin or wait for a tempergraph plugin update that carries a newer engine")
+        out.append({"kind": "workflow", "says": says, "name": name, "version": e.get("version"),
+                    "source": e.get("kind"), "state": e.get("state"), "dependencies": e.get("dependencies"),
+                    "engine_pin": pin, "findings": [], "remedy": "" if gives else "update the workflow's plugin",
+                    "min_engine": stated, "engine_update": "gives" if gives else "does_not_give"})
     return out
 
 
@@ -337,6 +369,7 @@ def update(argv: Sequence[str], *, home: Path | None = None, builder: envmod.Bui
     decision = p["decision"]
     if a.check or a.dry_run or decision in ("up_to_date", "refused_downgrade", "no_engine", "no_source"):
         if a.check:
+            lines += _engine_lines(home, p)
             lines += _change_lines(home)
         if a.dry_run and decision in ("install", "reinstall"):
             lines.append({"kind": "summary", "says": "would write: "
@@ -382,7 +415,8 @@ def update(argv: Sequence[str], *, home: Path | None = None, builder: envmod.Bui
     if rec.get("error"):
         lines.append({"kind": "workflow", "says": f"registry not reconciled: {rec['error']}", "name": None,
                       "version": None, "source": None, "state": "error", "dependencies": None, "engine_pin": None,
-                      "findings": [], "remedy": "tempergraph workflows reinstall --all"})
+                      "findings": [], "remedy": "tempergraph workflows reinstall --all", "min_engine": None,
+                      "engine_update": None})
     lines += _workflow_lines(rec)
     if plugin_version or os.environ.get("CLAUDE_PLUGIN_ROOT"):
         pv = plugin_version or str(_read(Path(os.environ["CLAUDE_PLUGIN_ROOT"]) / ".claude-plugin" / "plugin.json")
