@@ -14,7 +14,7 @@ One versioned JSON document that describes a single thread in full: the declared
 - `criterion-selection.spec.md`: the criteria a gate did not select (CSL-B7)
 - `durability-and-resume.spec.md`: cut-off attempt (DUR-B2)
 - `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the lines of a visit's reason (HUM-B16); the pause's blockers, guard facts and refused tools (HUM-B21 to HUM-B25)
-- `local-observability-store.spec.md`: local observability store
+- `local-observability-store.spec.md`: the local store
 - `loop-summary-and-review-retries.spec.md`: the loop's summary (SIL-B22)
 - `run-events.spec.md`: units, sessions, checks and judgements (EVT-B12); ladders, risk, budgets, pauses and scripts (EVT-B13); councils, contests, workspaces, grants, rulings, stops and exits (EVT-B15); live progress file (EVT-B19); reset instant on the `pause` record (EVT-B27)
 - `security.spec.md`: the publish boundary is a file boundary (SEC-B9)
@@ -28,6 +28,7 @@ One versioned JSON document that describes a single thread in full: the declared
 - The one-row-per-thread status document: `durability-and-resume.spec.md`
 - The facts a pause carries and their bounds: `gate-and-human.spec.md`
 - The entries and lines of a pause for a command killed at its limit: `killed-commands.spec.md`
+- The continuation command: `ruling-and-continuation-words.spec.md`
 
 ## Behaviours
 
