@@ -324,6 +324,7 @@ def _judge_ready(root: Path, spec: WorkflowSpec, gate: str) -> tuple[bool, str]:
 def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, *, target: str | None = None,
           cap_usd: float | None = None, now: datetime | None = None, judge_executor: Any = None) -> dict[str, Any]:
     """`improve trial`: both arms on the case set, then the decision. Refusals spend nothing."""
+    from tempergraph.improve import calibration as cal
     from tempergraph.improve import proposals as prp
 
     rec = prp.load_proposal(root, proposal_id)
@@ -332,16 +333,24 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
     if rec.get("review_only"):
         raise TrialRefused("a widening tools proposal is opened for review, never trialled alone (ADR `a-person-may-grant-a-step-tools-for-a-run`)")
     unit = (rec.get("cluster") or {}).get("unit")
+    judged = bool(unit) and unit in cal.judged_gates(spec)
     if rec.get("side") == "grader":
         target = target or f"label_agreement({unit})"
-    target = target or (f"first_pass_yield({unit})" if unit else "run_cost")
+    target = target or (f"first_pass_yield({unit})" if unit and not judged else "run_cost")
     metric, tunit, crit = parse_target(target)
     if "weakening" in (rec.get("classes") or []) and metric not in ("label_agreement",):
         raise TrialRefused("a weakening proposal is trialled on grader metrics only (PRP-B2)")
+    gate = ""
     if metric in JUDGE_GRADED:
-        ok, why = _judge_ready(root, spec, "outcome" if metric == "outcome_met" else str(tunit))
+        gate = "outcome" if metric == "outcome_met" else str(tunit)
+    elif metric == "first_pass_yield" and tunit and tunit in cal.judged_gates(spec):
+        gate = str(tunit)
+    if gate:
+        ok, why = _judge_ready(root, spec, gate)
         if not ok:
-            raise TrialRefused(f"judge-graded target refused before spend: {why}")
+            fix = "evals bar" if "not accepted" in why else "labels grades"
+            raise TrialRefused(f"judge-graded target refused before spend: gate {gate}: {why}; "
+                               f"see `{fix} {spec.name}`; run_cost stays open as a target")
     per_cap, monthly = caps(spec, cap_usd)
     if month_spend(root, spec.name, now) >= monthly:
         raise TrialRefused(f"monthly trial cap ${monthly:.0f} reached for {spec.name}")
