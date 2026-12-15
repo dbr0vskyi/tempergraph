@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-29T12:13:34.368Z",
+  "generated_at": "2026-12-15T21:45:59.621Z",
   "threads": [
     {
       "thread_id": "demo/T-1",
@@ -44,9 +44,9 @@
       },
       "exit_code": 3,
       "exit_reason": "escalation",
-      "engine": "0.4.0",
-      "engine_digest": "c9cb325a724e",
-      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
+      "engine": "0.12.1",
+      "engine_digest": "5bb87d8bd726",
+      "program": "/work/repo/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
       "workflow_version": "0.1.0",
       "registered_version": null
     }

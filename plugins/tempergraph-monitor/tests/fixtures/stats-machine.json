@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "home",
-  "month": "2026-11",
+  "month": "2026-12",
   "since": null,
   "totals": {
     "runs": 2,
@@ -10,6 +10,7 @@
     "estimated_usd": null,
     "completeness": "complete",
     "lower_bound": false,
+    "criteria_left_out": 0,
     "exits": {
       "0": 1,
       "3": 1
@@ -18,17 +19,17 @@
   "unknown_schema": 0,
   "synced": {
     "team": {
-      "synced_at": "2026-11-29T12:13:35.247Z",
+      "synced_at": "2026-12-15T21:46:00.442Z",
       "machines": {
-        "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba": {
-          "label": "laptop-a",
-          "synced_at": "2026-11-29T12:13:35.247Z",
+        "85a4cee8-e9fc-4f30-b964-7d2a5e5b5722": {
+          "label": "desk-b",
+          "synced_at": "2026-12-15T21:46:00.442Z",
           "rows": 1,
           "ago_s": 0.2
         },
-        "f63f5f62-d661-4c42-82a7-036f7a1df618": {
-          "label": "desk-b",
-          "synced_at": "2026-11-29T12:13:35.247Z",
+        "f97751e5-f96c-405d-aa5c-0bdbb1cc830f": {
+          "label": "laptop-a",
+          "synced_at": "2026-12-15T21:46:00.442Z",
           "rows": 1,
           "ago_s": 0.2
         }
@@ -39,24 +40,26 @@
   "by": {
     "key": "machine",
     "groups": {
-      "desk-b (f63f5f62)": {
+      "desk-b (85a4cee8)": {
         "runs": 1,
         "threads": 1,
         "reported_usd": 0.02,
         "estimated_usd": null,
         "completeness": "complete",
         "lower_bound": false,
+        "criteria_left_out": 0,
         "exits": {
           "3": 1
         }
       },
-      "laptop-a (f4ae11e3)": {
+      "laptop-a (f97751e5)": {
         "runs": 1,
         "threads": 1,
         "reported_usd": 0.04,
         "estimated_usd": null,
         "completeness": "complete",
         "lower_bound": false,
+        "criteria_left_out": 0,
         "exits": {
           "0": 1
         }
