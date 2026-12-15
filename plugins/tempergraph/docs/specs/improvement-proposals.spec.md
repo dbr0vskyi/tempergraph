@@ -16,6 +16,8 @@ The second half of the self-improvement loop. [SIL](self-improvement.spec.md) tu
 - `run-settings-and-overrides.spec.md`: run keys (RST-B20)
 - `self-improvement.spec.md`: measurement writes nothing (SIL-B5); final exits (SIL-B9); code host unreachable (SIL-B19)
 - `session-review.spec.md`: session digest and session review
+- `trial-comparability.spec.md`: a trial with unscorable cases (TCO-B1)
+- `trial-targets.spec.md`: judge-graded targets (TGT-B1)
 - `workflow-lessons.spec.md`: workflow lessons
 - `workflow-package.spec.md`: engine manifest (PKG-B13)
 - `worktree-mode.spec.md`: worktree mode
@@ -36,7 +38,7 @@ WHEN `improve backlog [workflow]` runs THE engine SHALL list clusters, read-only
 
 ### PRP-B13 Proposal record
 
-WHEN a proposal is recorded THE engine SHALL write `improve/proposals/<id>.json` under the state root with `proposal_id`, `workflow`, `base_version`, `base_digest`, one `cluster_id`, `author` (`person`, `proposer` or `loop`), `patch` (a unified diff over the workflow package), `classes[]` computed by the engine and never taken from the author, `side` (`producer` or `grader`) from the classes, `rule` (one sentence of the general rule, with no id, URL, number or quote), `state` (`drafted`, `refused`, `trialling`, `shown_better`, `not_shown`, `regressed`, `aborted`, `opened`, `merged`, `closed`) and `refusal` when refused.
+WHEN a proposal is recorded THE engine SHALL write `improve/proposals/<id>.json` under the state root with `proposal_id`, `workflow`, `base_version`, `base_digest`, one `cluster_id`, `author` (`person`, `proposer` or `loop`), `patch` (a unified diff over the workflow package), `classes[]` computed by the engine and never taken from the author, `side` (`producer` or `grader`) from the classes, `rule` (one sentence of the general rule, with no id, URL, number or quote), `state` (`drafted`, `refused`, `trialling`, the decision of its last trial, `opened`, `merged`, `closed`) and `refusal` when refused.
 
 - GIVEN a person's patch WHEN recorded THEN its classes are computed by the engine
 
@@ -105,7 +107,7 @@ WHEN `improve trial <proposal> [--cases <set>] [--cap <usd>]` runs THE engine SH
 
 ### PRP-B19 Decision rule
 
-WHEN a trial decides THE engine SHALL count out-of-sample non-tied pairs only, deciding `shown_better` when wins reach the one-sided sign-test p ≤ 0.05 count ([research `self-improvement-gap-analysis`](../research/self-improvement-gap-analysis.rsrch.md) F3) and every guard holds, `regressed` when losses reach that count or any guard fails, and `not_shown` otherwise, with reason `too_few_pairs` under 8 such pairs, adding the warning `noisy_case_set` for a noise floor above 0.5 and reporting in-sample pairs without counting them.
+WHEN a trial decides THE engine SHALL count out-of-sample non-tied pairs only, deciding `shown_better` when wins reach the one-sided sign-test p ≤ 0.05 count (research F3) and every guard holds, `regressed` when losses reach that count or a guard fails, and `not_shown` otherwise, with reason `too_few_pairs` under 8 such pairs, warning `noisy_case_set` above a noise floor of 0.5 and reporting in-sample pairs uncounted (a trial with unscorable cases: [TCO-B1](trial-comparability.spec.md)).
 
 - GIVEN a noise floor of 0.6 WHEN decided THEN the trial carries `noisy_case_set`
 
@@ -124,9 +126,9 @@ WHEN a proposal of side `grader` is trialled THE engine SHALL run the judge alon
 
 - GIVEN a sharper criterion text WHEN trialled THEN no step session runs
 
-### PRP-B20 Judge-graded targets need a reliable judge
+### PRP-B20 Judge-graded targets wait for their judge
 
-WHEN a trial's target is a judge grade (`gate_pass`, `criterion_met`, `outcome_met`) and that judge is not graded `reliable` by [FBK](feedback-and-judge-reliability.spec.md) THE engine SHALL refuse the trial before spend with exit 2.
+WHEN a trial's target is judge-graded THE engine SHALL refuse the trial before spend with exit 2 unless its judge is `reliable` and `accepted` ([TGT-B1](trial-targets.spec.md)).
 
 - GIVEN an unreliable judge on a `gate_pass` target WHEN a trial is asked THEN it exits 2 and spends nothing
 

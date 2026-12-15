@@ -65,6 +65,28 @@
       "audience": "operator",
       "kind": "behaviour",
       "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial that loses a case is not comparable, and a judge-graded first-pass-yield trial waits for its judge.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a stored trial and proposal read as before; only trials started after the change take the new verdict and the new target rules"
+      },
+      "proof": [
+        "TCO-AC1",
+        "TCO-AC2",
+        "TGT-AC1",
+        "TGT-AC4"
+      ],
+      "line": "A grader trial that loses a case ends not_comparable, and a judge-graded first-pass-yield trial is refused until its judge is reliable and accepted.",
+      "group": "Improvement loop",
+      "note": "A grader trial that lists an unscorable case now ends not_comparable with the reason unscorable_cases and opens no pull request; report --loop counts it apart. A trial on first_pass_yield of a unit whose gate has a judge is refused before spend unless that judge is reliable and accepted, and a trial with no target takes run_cost for a judged unit, first_pass_yield for an unjudged one and label_agreement for a grader proposal."
+    },
+    {
+      "id": "E0.12.1-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
       "surface": "declaration",
       "subject": "A gate can declare readers that read each item of a set and report under the heading Reader results.",
       "detect": [],

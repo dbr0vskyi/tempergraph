@@ -227,7 +227,7 @@ def test_pci_ac17_every_case_arm_b_does_not_score_is_listed_once_with_a_reason_o
 
 def test_pci_ac12_a_listed_case_is_counted_nowhere(
         repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PCI-AC12 (PCI-B11)
+    # AC 1, PCI-AC12 (PCI-B11)
     def judged_by_brief(spec: Any, gate: str, ex: Any, **_kw: Any) -> dict[str, Any]:
         marked = MARK in (spec.package_root / BRIEF).read_text()  # the marked arm judges as labelled, the other not
         flip = {"MET": "UNMET", "UNMET": "MET"}
@@ -243,7 +243,7 @@ def test_pci_ac12_a_listed_case_is_counted_nowhere(
         put_case(pkg, f"f{i}", "rn-faithful")
     marked = STANCE + MARK + "\n"
     out = run_grader(repo, pkg, {"outcome.json": outcome_edit(pkg, reword=True), BRIEF: marked})
-    assert out["decision"] == "shown_better"
+    assert out["decision"] == "not_comparable" and out["reason"] == "unscorable_cases"
     assert out["counts"] == {"wins": 8, "losses": 0, "ties": 0, "in_sample": 0}
     assert out["unscorable"]["count"] == 2
 
@@ -254,7 +254,8 @@ def test_pci_ac12_a_listed_case_is_counted_nowhere(
     for i in range(7, 10):
         (pkg / case_path(f"e{i}")).unlink()
     out = run_grader(repo, pkg, {"outcome.json": outcome_edit(pkg, reword=True), BRIEF: marked})
-    assert out["unscorable"]["count"] == 3 and out["decision"] == "not_shown" and out["reason"] == "too_few_pairs"
+    assert out["unscorable"]["count"] == 3
+    assert out["decision"] == "not_comparable" and out["reason"] == "unscorable_cases"
     assert out["counts"]["wins"] == 7
 
 
