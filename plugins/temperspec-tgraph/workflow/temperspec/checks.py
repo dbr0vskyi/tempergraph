@@ -2921,6 +2921,7 @@ class _Environmental(CheckFinding):
 
     record: str = ""
     detail: str = ""  # an extra evidence line (FTC-B3, FTC-B4, FTC-B5)
+    answered: str = ""  # the digests of the answered names, for a failure by names that fits the record (FTC-B6)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2979,15 +2980,39 @@ def _base_record(cmd: str, exit_code: Any, signature: str) -> str:
     return f"{_digest(cmd)} {exit_code} {signature} {cmd[:150]}"
 
 
-def _base_answered(ctx: Any, record: str) -> str | None:
+NAMES_FACT = "base-names-"
+NAMES_KEPT = 25  # answered names a record holds: 25 digests of 6 hex digits fit the engine's 200 characters
+RECORDS_KEPT = 10  # commands that get a record pair: the engine keeps 20 facts
+
+
+def _name_digest(name: str) -> str:
+    return hashlib.sha256(name.encode("utf-8")).hexdigest()[:6]
+
+
+def _answered_names(names: list[str]) -> str:
+    """FTC-B6: the digests of the answered names, space separated; empty when the set does not fit the record."""
+    return " ".join(_name_digest(n) for n in names) if len(names) <= NAMES_KEPT else ""
+
+
+def _base_answered(ctx: Any, record: str, names: list[str] | None = None) -> str | None:
     """The key of the code gate's fact that holds `record`, read at a later gate while `base_failures` is not
     `each_gate` (ts-code-answered, ts-code-eachgate). The code gate's own facts are from an earlier attempt of its
-    visit, which a person answered with `retry`, so it reads none."""
+    visit, which a person answered with `retry`, so it reads none. For a failure by names (`names`), the command and
+    exit code must match and every failing name must be in the companion fact of the answered names (FTC-B6)."""
     if ctx.unit == "code" or (getattr(ctx, "settings", None) or {}).get(BASE_FAILURES) == "each_gate":
         return None
     held = (getattr(ctx, "facts", None) or {}).get("code") or {}
-    key = record.split(" ", 3)[:3]
-    return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
+    if names is None:
+        key = record.split(" ", 3)[:3]
+        return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
+    key = record.split(" ", 2)[:2]
+    for k, v in held.items():
+        if not k.startswith(BASE_FACT) or str(v).split(" ", 2)[:2] != key:
+            continue
+        companion = str(held.get(NAMES_FACT + k[len(BASE_FACT):]) or "").split()
+        if companion and all(_name_digest(n) in companion for n in names):
+            return k
+    return None
 
 
 def _named_in(tail: str, path: str) -> bool:
@@ -3044,14 +3069,17 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     if by_names:
         message = message[:MESSAGE_LIMIT]
     if verdict == "environmental":
-        record = _base_record(cmd, run.exit_code, _signature(run.tail))
-        held = _base_answered(ctx, record)
+        gate_names = traceability.failing_names(run, pattern) if by_names and pattern is not None else None
+        signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
+        record = _base_record(cmd, run.exit_code, signature)
+        held = _base_answered(ctx, record, gate_names)
         if held is not None:
             return _Answered(status="pass", criterion=criterion, place=place, message=(
                 f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
                 f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
         return _Environmental(status="fail", criterion=criterion, place=place, message=message, fix=FIX_STANDS,
-                              record=record, detail=detail)
+                              record=record, detail=detail,
+                              answered=_answered_names(gate_names) if gate_names is not None else "")
     if by_names:
         return _Named(status="fail", criterion=criterion, place=place, message=message, fix=FIX_COMMAND, detail=detail)
     return _Named(status="fail", criterion=criterion, place=place, message=f"{message}: {tail}",
@@ -3495,8 +3523,13 @@ def _base_facts(ctx: Any, res: Any, found: list[CheckFinding]) -> dict[str, str]
     environmental, which a `proceed` answer to its pause stands for at the later gates of the run (ts-code-answered)."""
     if not res.environmental or ctx.preview:
         return {}
-    records = [f.record for f in found if isinstance(f, _Environmental) and f.record]
-    return {f"{BASE_FACT}{n}": r for n, r in enumerate(records[:20], start=1)}
+    kept = [f for f in found if isinstance(f, _Environmental) and f.record][:RECORDS_KEPT]
+    facts: dict[str, str] = {}
+    for n, f in enumerate(kept, start=1):
+        facts[f"{BASE_FACT}{n}"] = f.record
+        if f.answered:
+            facts[f"{NAMES_FACT}{n}"] = f.answered
+    return facts
 
 
 # ---------------------------------------------------------------------------------------------
