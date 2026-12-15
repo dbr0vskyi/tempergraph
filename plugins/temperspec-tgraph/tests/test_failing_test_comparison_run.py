@@ -158,7 +158,7 @@ def test_ftc_ac3_seven_new_tests_name_five_and_count_two(repo: Path, tmp_path: P
 
 def test_ftc_ac4_a_declared_reading_that_names_no_failing_test_at_the_gate_is_a_retry(
         repo: Path, tmp_path: Path) -> None:
-    # FTC-AC4: the command failed at the gate and its output holds no failing name
+    # FTC-AC4, AC 2 of the task: the command failed at the gate and its output holds no failing name
     got = gate_results(repo, tmp_path, files(["a"], 1), {"failing.txt": "boom\n", "code.txt": "1"})
     assert got[0]["environmental"] is False and got[0]["result"] == "FAIL"
     assert "no failing test was read" in got[0]["evidence"], got[0]["evidence"]

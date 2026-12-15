@@ -60,7 +60,7 @@ def test_ftc_ac6_a_later_gate_with_names_inside_the_answered_set_passes(repo: Pa
 
 
 def test_ftc_ac6_a_later_name_outside_the_answered_set_pauses_again(repo: Path, tmp_path: Path) -> None:
-    # FTC-AC6, must-fail: b also fails at the base but was not in the set; the last line of the output equals the one
+    # FTC-AC6, AC 3 of the task, must-fail: b also fails at the base but was not in the set; the last line of the output equals the one
     # of the gate's run, so a signature of the last lines would let it through
     out = answered_run(repo, tmp_path, ["a", "b"], ["a"], ["b", "a"])
     assert out.exit_code is ExitCode.PAUSED and (out.payload or {}).get("unit") == "outcome", out.message

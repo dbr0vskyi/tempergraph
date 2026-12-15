@@ -296,7 +296,7 @@ def test_rcm_ac15_a_repository_declares_how_a_runner_ends_when_a_test_failed(tmp
 
 
 def test_rcm_ac16_a_listed_command_declares_how_failing_names_are_read(tmp_path: Path) -> None:
-    # RCM-AC16
+    # RCM-AC16, AC 4 of the task
     def read(name: str, failures: Any, command: str = "python -m pytest tests/test_a.py") -> Any:
         root = _declared(tmp_path / name, commands=["python -m pytest"], test_file_commands=["python -m pytest"],
                          test_file_failures=failures)
