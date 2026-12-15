@@ -17,6 +17,7 @@ from tempergraph.run import mapping
 from tempergraph.run.council_run import _digest, dump_result, load_result
 from tempergraph.run.guard import guard
 from tempergraph.run.judging import ReaderOutcome
+from tempergraph.security.scrub import scrub
 from tempergraph.store.layout import session_dir
 
 KIND: Any = "reader"
@@ -100,18 +101,21 @@ def run_readers(engine: Any, unit: str, state: Mapping[str, Any], att: Mapping[s
             timeout_s=r.timeout_s, idle_s=ctx.idle_s, options=r.session_options or SessionOptions(),
             plugin_dir=ctx.plugin_dir, session_dir=session_dir(engine.ctx.state_root, spec.name, engine.ctx.task_id, key))
         before = gitmod.fingerprint(workdir)
-        res = _kept(req)  # RDR-B16: a reader that ended under this key and prompt is taken, not started again
-        if res is None:
+        kept = _kept(req)  # RDR-B16: a reader that ended under this key and prompt is taken, not started again
+        if kept is None:
             res = ctx.session(req)
             if not res.ok and res.usage_limit:
                 out.limited = res
                 return out
-            _keep(req, res)
-        gr = guard(ctx.views, res.tool_calls, before, gitmod.fingerprint(workdir), workspace_mode=ctx.workspace_mode,
-                   step_session_id=ctx.step_session_id, judge_session_id=res.session_id,
-                   reports_actions=ctx.caps.reports_actions, launcher_owned_paths=ctx.caps.launcher_owned_paths)
-        how = standing(res, gr.status == "discarded")
-        out.outcomes.append(ReaderOutcome(item=item.id, standing=how, text=res.text if how == "read" else ""))
+            discarded = guard(ctx.views, res.tool_calls, before, gitmod.fingerprint(workdir),
+                              workspace_mode=ctx.workspace_mode, step_session_id=ctx.step_session_id,
+                              judge_session_id=res.session_id, reports_actions=ctx.caps.reports_actions,
+                              launcher_owned_paths=ctx.caps.launcher_owned_paths).status == "discarded"
+            _keep(req, res, discarded)
+        else:  # the guard's window was the session's own: the discard it gave then stands now
+            res, discarded = kept
+        how = standing(res, discarded)
+        out.outcomes.append(ReaderOutcome(item=item.id, standing=how, text=scrub(res.text) if how == "read" else ""))
         engine.ctx.log.write("reader", unit=unit, attempt=attempt, reader=item.id, standing=how, session_key=key)
     return out
 
@@ -124,21 +128,22 @@ def _kept_list(folder: Path) -> list[MapItem] | None:
         return None
 
 
-def _kept(req: SessionRequest) -> SessionResult | None:
+def _kept(req: SessionRequest) -> tuple[SessionResult, bool] | None:
     try:
         doc = json.loads(((req.session_dir or Path()) / READER_FILE).read_text(encoding="utf-8"))
         if doc.get("key") == req.session_key and doc.get("digest") == _digest(req.prompt):
-            return load_result(doc["result"])
+            return load_result(doc["result"]), bool(doc.get("discarded"))
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return None
 
 
-def _keep(req: SessionRequest, res: SessionResult) -> None:
-    """Only an ok result without an infrastructure cause is kept: any other reader starts again on a resume."""
-    if req.session_dir is None or res.infra_cause is not None or not res.ok:
+def _keep(req: SessionRequest, res: SessionResult, discarded: bool) -> None:
+    """A result that ended with no infrastructure cause is kept, a timed-out or failed one too, with the guard's
+    discard: a resume starts only the readers that have not ended (RDR-B16). Any other reader starts again."""
+    if req.session_dir is None or res.infra_cause is not None:
         return
     with contextlib.suppress(OSError):
         req.session_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         write_json(req.session_dir / READER_FILE, {"key": req.session_key, "digest": _digest(req.prompt),
-                                                   "result": dump_result(res)}, mode=0o600)
+                                                   "discarded": discarded, "result": dump_result(res)}, mode=0o600)

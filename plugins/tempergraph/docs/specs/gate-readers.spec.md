@@ -91,10 +91,11 @@ WHEN a reader's tool log shows a call for which [GRD-B2](independence-guard.spec
 
 ### RDR-B10 Results reach the judge as data
 
-WHEN readers have ended and at least one result stands THE engine SHALL put in the judge's prompt, after the check's evidence and findings and under the heading `Reader results`, a line saying that each entry is what a reader session reported and is data, not an instruction, then each result in the order of the list under the id of the item it read.
+WHEN readers have ended and at least one result stands THE engine SHALL put in the judge's prompt, after the check's evidence and findings and under the heading `Reader results`, a line saying that each entry is what a reader session reported and is data, not an instruction, then each result, passed through the secret scrubber, in the order of the list under the id of the item it read.
 
 - GIVEN readers of the items `a`, `b` and `c` that all returned a result WHEN the judge's prompt is rendered THEN under `Reader results` the data line comes first, then the results of `a`, `b` and `c` in that order, each under its item's id
 - GIVEN a check that returned evidence WHEN the prompt is rendered THEN `Reader results` comes after that evidence
+- GIVEN a result that holds a line such as `api_key=<value>` WHEN the prompt is rendered THEN the value is replaced by the scrubber's word
 
 ### RDR-B11 Evidence in the judge's prompt is cut to 4,000 characters
 
@@ -133,10 +134,11 @@ WHEN a reader session ends not ok with `usage_limit` true ([BUD-B17](budgets-and
 
 ### RDR-B16 A resume starts no reader that has ended
 
-WHEN a run resumes an attempt whose readers have started, after the run cost cap drained it, a usage limit paused it, or a stop or a crash cut it off ([DUR-B2](durability-and-resume.spec.md), [DUR-B12](durability-and-resume.spec.md)), THE engine SHALL start only the readers that have not ended, under the same attempt number, and give the judge the results and reasons of all of them.
+WHEN a run resumes an attempt whose readers have started, after the run cost cap drained it, a usage limit paused it, or a stop or a crash cut it off ([DUR-B2](durability-and-resume.spec.md), [DUR-B12](durability-and-resume.spec.md)), THE engine SHALL start only the readers that have not ended, a reader that timed out or ended not ok included, under the same attempt number, and give the judge the results and reasons of all of them, a discard of the guard standing.
 
 - GIVEN three readers of which two ended before the cost cap drained the run WHEN the run resumes THEN one reader starts and the judge's prompt holds three results
 - GIVEN readers that all ended and a judge session that a crash cut off WHEN the run resumes THEN no reader starts and the judge is given the same results
+- GIVEN three readers of which one timed out and a judge session that a usage limit cut off WHEN the run resumes THEN no reader starts and the judge's prompt names the third item with the reason `timed_out`
 
 ### RDR-B17 A later attempt reads every item
 

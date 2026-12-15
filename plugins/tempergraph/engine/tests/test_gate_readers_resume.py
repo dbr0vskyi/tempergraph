@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from tempergraph.constants import ExitCode
-from tempergraph.contracts import SessionResult, Usage
+from tempergraph.contracts import SessionResult, ToolCall, Usage
 from tempergraph.executors.standins import answer
 from tempergraph.run.runner import resume
 from tempergraph.store.layout import run_dir, state_root_path
@@ -146,3 +146,41 @@ def test_a_retry_attempt_reads_every_item_and_shows_its_judge_only_its_own_resul
     assert all(f"SECOND-p{n}" in prompt for n in (1, 2, 3)) and "FIRST" not in prompt
     attempts = {r["attempt"] for r in log(repo) if r["kind"] == "reader"}
     assert attempts == {1, 2}
+
+
+def _paused_at_the_judge(repo: Path, readers: list[SessionResult]) -> tuple[Any, Any]:
+    """Three readers end, the gate's judge hits a usage limit and the run pauses."""
+    refused = SessionResult(ok=False, usage_limit=True, usage_limit_resets_at=time.time() + 3600, usage=Usage())
+    out, ex = run(repo, gated(), [planner(THREE), CHECK_STEP], [judge(), *readers, refused], task="T-1")
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    return out, ex
+
+
+def test_a_timed_out_reader_is_not_started_again_on_resume(repo: Path) -> None:  # RDR-AC9, RDR-B16
+    _, ex = _paused_at_the_judge(repo, [saw(1), TIMED_OUT, saw(3)])
+    seen = len(ex.calls)
+    ex.judges = [judge(MET, sid="j-check")]  # a reader started again would find no scripted reply
+    done = resume(gated(), "T-1", repo, registry(ex), settings=NO_SLEEP)
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    assert not reader_calls(ex, seen)
+    assert "### p2\nNot read: timed_out" in str(judge_calls(ex, seen)[-1].request.prompt)
+
+
+def test_a_discarded_reader_stays_discarded_on_resume(repo: Path) -> None:  # RDR-AC5, RDR-B9, RDR-B16
+    inside_a_subagent = answer("LEAK-p2", tools=("Read",), session_id="r-2", calls=[ToolCall(name="Read", subagent=True)])
+    _, ex = _paused_at_the_judge(repo, [saw(1), inside_a_subagent, saw(3)])
+    seen = len(ex.calls)
+    ex.judges = [judge(MET, sid="j-check")]
+    done = resume(gated(), "T-1", repo, registry(ex), settings=NO_SLEEP)
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    prompt = str(judge_calls(ex, seen)[-1].request.prompt)
+    assert "### p2\nNot read: outside_call" in prompt and "LEAK" not in prompt
+
+
+def test_a_reader_report_is_scrubbed_before_the_judge_reads_it(repo: Path) -> None:  # RDR-AC6, RDR-B10
+    leaking = answer("The config sets api_key=SECRETVALUE12345 and more", tools=("Read",), session_id="r-2")
+    out, ex = run(repo, gated(), [planner(THREE), CHECK_STEP], [judge(), saw(1), leaking, saw(3), judge(MET)],
+                  task="T-1")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    prompt = final_prompt(ex)
+    assert "SECRETVALUE12345" not in prompt and "api_key=[redacted]" in prompt
