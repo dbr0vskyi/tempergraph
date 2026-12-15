@@ -91,6 +91,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [supervision-metrics.spec.md](supervision-metrics.spec.md) SUP: touches, the supervision record and level, aggregates.
 - [supervision-cost.spec.md](supervision-cost.spec.md) SCO: the supervision journal, usage sources, attribution, the `supervision` verbs.
 - [workflow-package.spec.md](workflow-package.spec.md) PKG: the plugin layout, engine manifest, builders, loading, the minimal package.
+- [package-engine-minimum.spec.md](package-engine-minimum.spec.md) PEM: the lowest engine a package states in `min_engine`, the refusal by an older engine, what `workflows list` and `update --check` show of the mismatch, and the limit of an engine without the field.
 - [workflow-authoring.spec.md](workflow-authoring.spec.md) AUT: entry paths, intake, the backwards interview, verification search, revise mode.
 - [run-outcome.spec.md](run-outcome.spec.md) OUT: the outcome file, verifier classes, trust, the outcome gate and record.
 - [blueprint-and-scaffold.spec.md](blueprint-and-scaffold.spec.md) SCF: the blueprint, the literal check, the scaffold, `author verify`.
