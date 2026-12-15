@@ -115,7 +115,7 @@ def test_file_failures(workdir: Path, file: str) -> TestFileFailures | None:
 
 
 def names_pattern(workdir: Path, command: str) -> re.Pattern[str] | None:
-    """RCM-B16, RCM-B17: the compiled `names` pattern of the `test_file_failures` entry whose key is a
+    """RCM-B16, RCM-B17: the compiled (line-anchored: `^` and `$` match at each line) `names` pattern of the `test_file_failures` entry whose key is a
     `test_file_commands` command that is a prefix of `command`; `None` when there is none or the `names` is not
     text with exactly one capture group that compiles."""
     doc = _commands_doc(workdir)
@@ -132,7 +132,7 @@ def names_pattern(workdir: Path, command: str) -> re.Pattern[str] | None:
         if not isinstance(names, str) or not names:
             return None
         try:
-            compiled = re.compile(names)
+            compiled = re.compile(names, re.MULTILINE)
         except re.error:
             return None
         return compiled if compiled.groups == 1 else None

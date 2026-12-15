@@ -308,6 +308,10 @@ def test_rcm_ac16_a_listed_command_declares_how_failing_names_are_read(tmp_path:
     assert trace.names_pattern(root, "npm test") is None
     only_root, only = read("only", {"python -m pytest": {"names": r"^FAILED (\S+)"}})
     assert only is not None
+    # the example of RCM-B16: a line anchor matches at each line of the whole output, not only at its start
+    out = tmp_path / "anchored.txt"
+    out.write_text("== short summary ==\nFAILED a::b - boom\nFAILED c::d\n")
+    assert trace.failing_names(SimpleNamespace(output_path=str(out), tail=""), only) == ["a::b", "c::d"]
     assert trace.test_file_failures(only_root, "tests/test_a.py") is None  # RCM-B15: `names` alone declares no ending
     _, unlisted = read("unlisted", {"make one": {"names": r"(\S+)"}}, command="make one tests/test_a.py")
     assert unlisted is None
