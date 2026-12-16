@@ -1,5 +1,7 @@
 # A failure is environmental only when the same tests fail at the base
 
+Stands beside [`a-command-whose-runner-did-not-start-is-environmental`](a-command-whose-runner-did-not-start-is-environmental.adr.md), which decides the case in which the command's runner did not start; the retry of a command whose runner started and ran no test stands as this record decides it.
+
 ## Context
 
 A verification command that fails at a gate is compared with the run's base commit, so that a failure the change did not cause pauses the run for a person and one it caused is retried. The accepted record [`a-failing-command-the-change-did-not-cause-is-environmental`](a-failing-command-the-change-did-not-cause-is-environmental.adr.md) decided that the comparison reads exit codes. A run on this repository showed what that cannot see: the suite exited 1 at the gate and at the base with 1 failing test at the base and 5 at the gate, and the gate paused it as environmental. The owner decided to compare failures where a repository declares how to read failing test names, and to keep the exit-code rule where it declares nothing (`batch-queue/tasks/p5-a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.md`, line 9).

@@ -2,15 +2,17 @@
 
 ## Purpose
 
-What the code gate does with a verification command that fails when the repository declares how the names of failing tests are read ([RCM-B16](repository-commands.spec.md), a declared reading): it reads the names of the tests that fail at the gate and at the run's base commit from the whole output of each run, and judges the failure a fact no step can change only when every test failing at the gate also fails at the base. The outcome gate judges a failing command as the code gate does ([OGT-B16](outcome-gate.spec.md)), so each rule here holds at both gates. A command whose failing tests the repository declares no way to read, a base run that exits 0 or does not finish, and a command that ran no test are judged as [code.spec.md](code.spec.md) says. The person who answers a pause for an environmental result and the code step that retries on a failure depend on it. Part of the [overview](overview.spec.md).
+What the code gate does with a verification command that fails when the repository declares how the names of failing tests are read ([RCM-B16](repository-commands.spec.md), a declared reading): it reads the names of the tests that fail at the gate and at the run's base commit from the whole output of each run, and judges the failure a fact no step can change only when every test failing at the gate also fails at the base. The outcome gate judges a failing command as the code gate does ([OGT-B16](outcome-gate.spec.md)), so each rule here holds at both gates. A command whose failing tests the repository declares no way to read, a base run that exits 0 or does not finish, and a command that ran no test are judged as [code.spec.md](code.spec.md) says, and a command whose runner did not start as [runner-not-started.spec.md](runner-not-started.spec.md) says. The person who answers a pause for an environmental result and the code step that retries on a failure depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
 - `repository-commands.spec.md`: how a repository declares the reading of failing test names (RCM-B16, RCM-B17)
 - `code.spec.md`: the judgements beside the names, a base run that exits 0 or does not finish and a command that ran no test (the package facts `ts-code-passes`, `ts-code-nobase` and `ts-code-empty`), the judgement where no reading is declared (`ts-code-base`) and the record of an answer (`ts-code-signature`, `ts-code-answered`)
+- `runner-not-started.spec.md`: a command whose runner did not start is judged by it and not by the names (RNS-B2)
 
 ## Does not own
 
+- What a gate does with a command whose runner did not start: `runner-not-started.spec.md`
 - How a repository declares the reading of failing test names: `repository-commands.spec.md`
 - What a gate judges for a command whose failing tests the repository declares no way to read, and the evidence that says that only exit codes were compared: `code.spec.md`
 - What the outcome gate does with a result that no step can change: `outcome-gate.spec.md`
@@ -42,7 +44,7 @@ WHEN the code check fails a verification command because tests fail at the gate 
 
 ### FTC-B4 A reading that names no failing test at the gate decides nothing
 
-WHEN a verification command with a declared reading fails at the gate with an output that names no failing test, and it did not verify nothing ([ts-code-empty](code.spec.md)), THE code check SHALL fail the check, so that the code step retries, with evidence that says that no failing test was read.
+WHEN a verification command with a declared reading fails at the gate with an output that names no failing test, and it neither verified nothing ([ts-code-empty](code.spec.md)) nor is one whose runner did not start ([RNS-B2](runner-not-started.spec.md)), THE code check SHALL fail the check, so that the code step retries, with evidence that says that no failing test was read.
 
 - GIVEN a declared reading and a command that exits 1 at the gate and at the base with an output that has no line the reading matches WHEN the code check compares THEN the check fails and the evidence says that no failing test was read
 - GIVEN a declared reading and a command that ends at a collection error at the gate with the exit code it has at the base WHEN the code check compares THEN the evidence says that it verified nothing and not that no failing test was read
