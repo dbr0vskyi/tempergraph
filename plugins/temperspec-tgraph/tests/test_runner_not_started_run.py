@@ -145,5 +145,8 @@ def test_rns_ac5_the_answer_to_another_command_does_not_pass_the_missing_module(
     if base_failures == "answer_once":
         assert "no_such_module_for_n4" in evidence and "runner did not start" in evidence, evidence
         assert "fails the same at the base" not in evidence, evidence
-    else:
+    # no line of the pause says an answer stands for the module
+    assert not [ln for ln in evidence.splitlines()
+                if "no_such_module_for_n4" in ln and "answer stands" in ln], evidence
+    if base_failures != "answer_once":
         assert "fails the same at the base" in evidence, evidence
