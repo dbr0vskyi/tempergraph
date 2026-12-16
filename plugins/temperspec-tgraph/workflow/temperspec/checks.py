@@ -608,7 +608,8 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
         pause or not any(f.status == "fail" and not isinstance(f, _Environmental) for f in found))
     specs, _ = _edited_specs(ctx)
     stood = [f"{f.criterion}: {f.message}" for f in found if isinstance(f, _Answered)]  # ts-code-answered
-    head = [bad or f"{len(found)} checked"] + stood + (facts or [])
+    compared = [f.detail for f in found if isinstance(f, (_Environmental, _Named)) and f.detail]  # FTC-B3 to FTC-B5
+    head = [bad or f"{len(found)} checked"] + stood + compared + (facts or [])
     # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview, except
     # at the outcome check (`pause`), whose first line and push line keep their place and the command lines follow
     lines = (head + [*(commands or [])] if lead or pause else [*(commands or []), *head]) + (reading or [])
@@ -2919,6 +2920,16 @@ class _Environmental(CheckFinding):
     gate keeps for it (ts-code-signature)."""
 
     record: str = ""
+    detail: str = ""  # an extra evidence line (FTC-B3, FTC-B4, FTC-B5)
+    answered: str = ""  # the digests of the answered names, for a failure by names that fits the record (FTC-B6)
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Named(CheckFinding):
+    """A command that failed with a declared names reading, judged by the sets of names and not environmental
+    (FTC-B3, FTC-B4); `detail` is its extra evidence line."""
+
+    detail: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2969,15 +2980,39 @@ def _base_record(cmd: str, exit_code: Any, signature: str) -> str:
     return f"{_digest(cmd)} {exit_code} {signature} {cmd[:150]}"
 
 
-def _base_answered(ctx: Any, record: str) -> str | None:
+NAMES_FACT = "base-names-"
+NAMES_KEPT = 25  # answered names a record holds: 25 digests of 6 hex digits fit the engine's 200 characters
+RECORDS_KEPT = 10  # commands that get a record pair: the engine keeps 20 facts
+
+
+def _name_digest(name: str) -> str:
+    return hashlib.sha256(name.encode("utf-8")).hexdigest()[:6]
+
+
+def _answered_names(names: list[str]) -> str:
+    """FTC-B6: the digests of the answered names, space separated; empty when the set does not fit the record."""
+    return " ".join(_name_digest(n) for n in names) if len(names) <= NAMES_KEPT else ""
+
+
+def _base_answered(ctx: Any, record: str, names: list[str] | None = None) -> str | None:
     """The key of the code gate's fact that holds `record`, read at a later gate while `base_failures` is not
     `each_gate` (ts-code-answered, ts-code-eachgate). The code gate's own facts are from an earlier attempt of its
-    visit, which a person answered with `retry`, so it reads none."""
+    visit, which a person answered with `retry`, so it reads none. For a failure by names (`names`), the command and
+    exit code must match and every failing name must be in the companion fact of the answered names (FTC-B6)."""
     if ctx.unit == "code" or (getattr(ctx, "settings", None) or {}).get(BASE_FAILURES) == "each_gate":
         return None
     held = (getattr(ctx, "facts", None) or {}).get("code") or {}
-    key = record.split(" ", 3)[:3]
-    return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
+    if names is None:
+        key = record.split(" ", 3)[:3]
+        return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
+    key = record.split(" ", 2)[:2]
+    for k, v in held.items():
+        if not k.startswith(BASE_FACT) or str(v).split(" ", 2)[:2] != key:
+            continue
+        companion = str(held.get(NAMES_FACT + k[len(BASE_FACT):]) or "").split()
+        if companion and all(_name_digest(n) in companion for n in names):
+            return k
+    return None
 
 
 def _named_in(tail: str, path: str) -> bool:
@@ -3002,10 +3037,14 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     there = "none"
     why = "not compared: the run has no base commit"
     verdict = "fail"
+    detail = ""
+    by_names = False
     if ctx.git.base:
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
         _tally(ctx, cmd, base)
         there = "none" if base.exit_code is None else str(base.exit_code)
+        pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
+        only_codes = f"`{cmd[:60]}`: only exit codes were compared (no failing names are declared for this command)"
         if base.not_started:
             why = "not compared: the command could not start at the base commit"
         elif base.timed_out or not base.finished:
@@ -3015,25 +3054,70 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
         elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
             at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""
             why = f"verified nothing: its last lines show that it ran no test{at_base}"
+        elif pattern is not None:
+            why, verdict, detail = _by_names(cmd, pattern, run, base)
+            by_names = True
         elif base.exit_code == run.exit_code:
-            why, verdict = "environmental: it fails the same at the base commit", "environmental"
+            why, verdict, detail = "environmental: it fails the same at the base commit", "environmental", only_codes
         elif (named := _touches(ctx, cmd, str(run.tail or ""))) is not None:
-            why = f"caused by the change: its output names the changed file {named}"
+            why, detail = f"caused by the change: its output names the changed file {named}", only_codes
         else:
-            why, verdict = "environmental: its output names no file the run changed", "environmental"
+            why, verdict, detail = ("environmental: its output names no file the run changed", "environmental",
+                                    only_codes)
     tail = " ".join(str(run.tail or "").split())[-120:]
     message = f"`{cmd[:60]}` exit {run.exit_code} at the gate, {there} at the base: {why}"
+    if by_names:
+        message = message[:MESSAGE_LIMIT]
     if verdict == "environmental":
-        record = _base_record(cmd, run.exit_code, _signature(run.tail))
-        held = _base_answered(ctx, record)
+        gate_names = traceability.failing_names(run, pattern) if by_names and pattern is not None else None
+        signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
+        record = _base_record(cmd, run.exit_code, signature)
+        held = _base_answered(ctx, record, gate_names)
         if held is not None:
             return _Answered(status="pass", criterion=criterion, place=place, message=(
                 f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
                 f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
         return _Environmental(status="fail", criterion=criterion, place=place, message=message, fix=FIX_STANDS,
-                              record=record)
-    return _find("fail", criterion, place, f"{message}: {tail}",
-                 FIX_EMPTY if why.startswith("verified nothing") else FIX_COMMAND)
+                              record=record, detail=detail,
+                              answered=_answered_names(gate_names) if gate_names is not None else "")
+    if by_names:
+        return _Named(status="fail", criterion=criterion, place=place, message=message, fix=FIX_COMMAND, detail=detail)
+    return _Named(status="fail", criterion=criterion, place=place, message=f"{message}: {tail}",
+                  fix=FIX_EMPTY if why.startswith("verified nothing") else FIX_COMMAND, detail=detail)
+
+
+MESSAGE_LIMIT = 200  # the engine clips a finding's message to 200 characters
+NAME_LIMIT = 120  # a failing name in the evidence (FTC-B3)
+NAMES_SHOWN = 5
+
+
+def _new_names(names: list[str]) -> str:
+    """FTC-B3: at most 5 names in the order the output first gave them, each clipped, then the count of the others."""
+    shown = ", ".join(n[:NAME_LIMIT] for n in names[:NAMES_SHOWN])
+    return shown + (f" and {len(names) - NAMES_SHOWN} others" if len(names) > NAMES_SHOWN else "")
+
+
+def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, str]:
+    """FTC-B1 to FTC-B5: `(why, verdict, detail)` of a failing command with a declared reading, decided by the sets of
+    names whatever the two exit codes are. `detail` is the command's extra evidence line."""
+    gate = traceability.failing_names(run, pattern)
+    there = traceability.failing_names(base, pattern)
+    label = f"`{cmd[:60]}`"
+    if not gate:
+        return ("no failing test was read: its output at the gate holds no name the declared reading finds", "fail",
+                f"{label}: no failing test was read at the gate")
+    if not there:
+        return ("no failing test was read: its output at the base commit holds no name the declared reading finds",
+                "fail", f"{label}: no failing test was read at the base commit")
+    old = set(there)
+    fresh = [n for n in gate if n not in old]
+    if fresh:
+        text = f"{len(fresh)} failing at the gate and not at the base: {_new_names(fresh)}"
+        return f"caused by the change: {text}", "fail", f"{label}: {text}"
+    only = len(old - set(gate))
+    return ("environmental: every failing test at the gate also fails at the base commit", "environmental",
+            f"{label}: {len(gate)} failing at the gate, {len(there)} at the base; every one at the gate also fails at "
+            f"the base; {only} fail at the base only")
 
 
 def _left_out(ctx: Any) -> list[str]:
@@ -3439,8 +3523,13 @@ def _base_facts(ctx: Any, res: Any, found: list[CheckFinding]) -> dict[str, str]
     environmental, which a `proceed` answer to its pause stands for at the later gates of the run (ts-code-answered)."""
     if not res.environmental or ctx.preview:
         return {}
-    records = [f.record for f in found if isinstance(f, _Environmental) and f.record]
-    return {f"{BASE_FACT}{n}": r for n, r in enumerate(records[:20], start=1)}
+    kept = [f for f in found if isinstance(f, _Environmental) and f.record][:RECORDS_KEPT]
+    facts: dict[str, str] = {}
+    for n, f in enumerate(kept, start=1):
+        facts[f"{BASE_FACT}{n}"] = f.record
+        if f.answered:
+            facts[f"{NAMES_FACT}{n}"] = f.answered
+    return facts
 
 
 # ---------------------------------------------------------------------------------------------

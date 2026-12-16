@@ -5,9 +5,11 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -291,6 +293,48 @@ def test_rcm_ac15_a_repository_declares_how_a_runner_ends_when_a_test_failed(tmp
     (tmp_path / "broken").mkdir()
     (tmp_path / "broken" / "tempergraph.commands.json").write_text("{")
     assert trace.test_file_failures(tmp_path / "broken", "tests/test_a.py") is None
+
+
+def test_rcm_ac16_a_listed_command_declares_how_failing_names_are_read(tmp_path: Path) -> None:
+    # RCM-AC16, AC 4 of the task
+    def read(name: str, failures: Any, command: str = "python -m pytest tests/test_a.py") -> Any:
+        root = _declared(tmp_path / name, commands=["python -m pytest"], test_file_commands=["python -m pytest"],
+                         test_file_failures=failures)
+        return root, trace.names_pattern(root, command)
+
+    root, got = read("ok", {"python -m pytest": {"names": r"FAILED (\S+)", "exit_codes": [1]}})
+    assert got is not None and got.findall("FAILED a::b\nFAILED c::d") == ["a::b", "c::d"]
+    assert trace.names_pattern(root, "python   -m pytest   tests/test_a.py") is not None
+    assert trace.names_pattern(root, "npm test") is None
+    only_root, only = read("only", {"python -m pytest": {"names": r"^FAILED (\S+)"}})
+    assert only is not None
+    # the example of RCM-B16: a line anchor matches at each line of the whole output, not only at its start
+    out = tmp_path / "anchored.txt"
+    out.write_text("== short summary ==\nFAILED a::b - boom\nFAILED c::d\n")
+    assert trace.failing_names(SimpleNamespace(output_path=str(out), tail=""), only) == ["a::b", "c::d"]
+    assert trace.test_file_failures(only_root, "tests/test_a.py") is None  # RCM-B15: `names` alone declares no ending
+    _, unlisted = read("unlisted", {"make one": {"names": r"(\S+)"}}, command="make one tests/test_a.py")
+    assert unlisted is None
+    assert trace.names_pattern(tmp_path / "none", "python -m pytest") is None
+
+
+def test_rcm_ac17_an_invalid_names_declaration_declares_nothing(tmp_path: Path) -> None:
+    # RCM-AC17
+    for i, bad in enumerate([7, "", "(", r"FAILED \S+", r"(a)(b)", None, ["(x)"]]):
+        root = _declared(tmp_path / f"bad{i}", commands=["python -m pytest"], test_file_commands=["python -m pytest"],
+                         test_file_failures={"python -m pytest": {"names": bad, "exit_codes": [1], "pattern": "FAILED"}})
+        assert trace.names_pattern(root, "python -m pytest tests/t.py") is None
+        got = trace.test_file_failures(root, "tests/t.py")
+        assert got is not None and tuple(got.exit_codes) == (1,) and got.pattern == "FAILED"
+
+    out = tmp_path / "out.txt"
+    out.write_text("FAILED a::x \nFAILED \nFAILED b::y\nFAILED a::x\nok\n")
+    pattern = re.compile(r"^FAILED (.*)$", re.M)
+    run = SimpleNamespace(output_path=str(out), tail="FAILED tail::only")
+    assert trace.failing_names(run, pattern) == ["a::x", "b::y"]
+    for gone in (SimpleNamespace(output_path=None, tail="FAILED t::1"),
+                 SimpleNamespace(output_path=str(tmp_path / "missing"), tail="FAILED t::1")):
+        assert trace.failing_names(gone, pattern) == []
 
 
 def test_rcm_ac13_test_helpers_choose_a_file_and_ignore_entries_that_are_no_path(tmp_path: Path) -> None:

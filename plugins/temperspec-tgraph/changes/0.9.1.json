@@ -51,6 +51,32 @@
         "CTD-AC8"
       ],
       "note": "A thread started with `--continues`, `--left-out` and `--changed` tells the triage, discovery and plan steps and the review, code and outcome judges each entry and the criterion its label names. A left-out criterion is listed as not done in the hand-off and the pull request text; a changed one is listed with its reason."
+    },
+    {
+      "id": "E0.9.1-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a failing command is environmental only when the same tests fail at the base, for a command whose repository declares how failing names are read",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a command with no names declaration is judged by exit codes as before; no setting or stored document changes"
+      },
+      "line": "A failure is environmental only when every failing test also fails at the base; a repository declares names; an answer stands for its names.",
+      "group": "Plans",
+      "proof": [
+        "FTC-AC1",
+        "FTC-AC2",
+        "FTC-AC3",
+        "FTC-AC4",
+        "FTC-AC5",
+        "FTC-AC6",
+        "RCM-AC16",
+        "RCM-AC17"
+      ],
+      "note": "A `names` pattern on a `test_file_failures` entry makes the code and outcome gates compare failing test names with the base run's: a new name fails the check, and a `proceed` answer stands only for the names it was given for. A command with no such declaration is judged by exit codes."
     }
   ],
   "release": {

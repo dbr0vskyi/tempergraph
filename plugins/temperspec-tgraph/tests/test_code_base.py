@@ -128,6 +128,16 @@ def test_a_command_that_fails_the_same_at_the_base_is_environmental(tmp_path: Pa
     assert not (tmp_path / "repo" / "absent.txt").exists() and _git(root, "status", "--porcelain") == ""
 
 
+def test_an_undeclared_command_is_judged_by_exit_codes_and_the_evidence_says_so(tmp_path: Path) -> None:
+    # FTC-AC4, ts-code-base: no `names` declared, so the exit-code rule stands, its message keeps its first words
+    root, base = _repo(tmp_path / "repo", ABSENT)
+    res, _ = run_check(GATE, _ctx(root, base))
+    assert res.result == "FAIL" and res.environmental, res.evidence
+    first = res.evidence.splitlines()[0]
+    assert first.startswith(f"ts-code-verify: `{ABSENT}` exit 128 at the gate, 128 at the base: environmental"), first
+    assert "only exit codes were compared" in res.evidence, res.evidence
+
+
 def test_a_command_that_passes_at_the_base_and_fails_at_the_gate_is_a_retry(tmp_path: Path) -> None:
     # ts-code-passes, AC 3, ts-code-evidence, AC 4
     root, base = _repo(tmp_path / "repo", GONE)

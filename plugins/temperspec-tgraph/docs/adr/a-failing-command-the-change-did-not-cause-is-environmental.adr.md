@@ -1,5 +1,7 @@
 # A failing command is environmental when the base fails it too, unless the change touches it
 
+Replaced by [`a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`](a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md), which restates this record's decision, keeps its base run, its retry cases and its evidence, and decides by the failing test names where the repository declares how to read them. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 The code check fails on any verification command that does not exit 0 and the gate retries the code step, which cannot help when the failure was there before the change. Run `r3-t1-1b` retried four times, about 2 USD, on an environment fault, and run `r3-t4-1b` met 590 errors from its container's signing fault ([research `does-the-improvement-loop-find-what-a-reviewer-finds`](../../../tempergraph/docs/research/does-the-improvement-loop-find-what-a-reviewer-finds.rsrch.md) F1 and H1; issue 54).
