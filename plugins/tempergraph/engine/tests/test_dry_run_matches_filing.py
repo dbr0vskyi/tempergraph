@@ -106,16 +106,17 @@ def _both(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> tuple[
     state, ticket, _, _ = CASES[name]
     roots = [tmp_path / "dry" / ".tempergraph", tmp_path / "real" / ".tempergraph"]
     hosts = [Sent(), Sent()]
-    friction_ticket(roots[0], 1, (CAUSE,))
-    source = record.findings_path(roots[0], "demo", "F-1")
-    target = record.findings_path(roots[1], "demo", "F-1")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, target)  # the same findings, to the byte
+    friction_ticket(roots[0], 1, (CAUSE,), second_run=True)  # HLF-B1: a second thread recorded it, so it is not held
+    for thread in ("F-1", "F-prior"):
+        source = record.findings_path(roots[0], "demo", thread)
+        target = record.findings_path(roots[1], "demo", thread)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)  # the same findings, to the byte
     out: list[list[dict[str, Any]]] = []
     for root, host, dry in zip(roots, hosts, (True, False), strict=True):
         state(host, root)
         host.sent.clear()
-        monkeypatch.setattr(bnd, "friction_ticket", lambda r, n, causes, d=dry: {**_ticket(r), "dry_run": d})
+        monkeypatch.setattr(bnd, "friction_ticket", lambda r, n, causes, d=dry, **kw: {**_ticket(r), "dry_run": d})
         results, _ = run_one(tmp_path, monkeypatch, host, 1, root=root, causes=(CAUSE,), ticket=ticket)
         out.append(results)
     return out[0], out[1], hosts[0], hosts[1], roots[0], roots[1]
@@ -202,7 +203,7 @@ def test_ffd_ac19_a_held_back_finding_is_decided_alike_in_a_dry_run_and_a_filing
         host.sent.clear()
         friction_ticket(root, 1, (CAUSE,))
         _without_failed(root)
-        monkeypatch.setattr(bnd, "friction_ticket", lambda r, n, causes, d=dry: {**_ticket(r), "dry_run": d})
+        monkeypatch.setattr(bnd, "friction_ticket", lambda r, n, causes, d=dry, **kw: {**_ticket(r), "dry_run": d})
         results, _ = run_one(tmp_path, monkeypatch, host, 1, root=root, causes=(CAUSE,))
         out.append((results, host))
     for (results, host), root in zip(out, roots, strict=True):

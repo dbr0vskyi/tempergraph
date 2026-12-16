@@ -4,6 +4,7 @@ the category named; an observation alone files nothing (SRV-B7, SIL-B16, SIL-B17
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -33,11 +34,13 @@ def run_with_finding(root: Path, task: str, unit: str = "code", with_finding: bo
     (rd / "sessions" / key / "digest.json").write_text(json.dumps(d))
     fp = fingerprint("workflow", "demo", "tool_repeat", unit)
     if with_finding:
-        append_findings(root, "demo", task, f"demo/{task}", [{
-            "kind": "finding", "thread": f"demo/{task}", "workflow": "demo", "workflow_version": "0.0.0",
-            "segment_exit": 0, "unit": unit, "cause": "tool_repeat", "class": "fault", "side": "workflow", "count": 4,
-            "remedy": "The step repeated one failing call: say what to do instead", "fingerprint": fp,
-            "failed": ["c-fixture"], "at": "2026-11-24T00:00:00+00:00"}])
+        row = {"kind": "finding", "thread": f"demo/{task}", "workflow": "demo", "workflow_version": "0.0.0",
+               "segment_exit": 0, "unit": unit, "cause": "tool_repeat", "class": "fault", "side": "workflow", "count": 4,
+               "remedy": "The step repeated one failing call: say what to do instead", "fingerprint": fp,
+               "failed": ["c-fixture"], "at": datetime.now(UTC).isoformat(timespec="seconds")}
+        append_findings(root, "demo", task, f"demo/{task}", [row])
+        # HLF-B1: a finding files from a second run, so another thread of the workflow recorded it too
+        append_findings(root, "demo", f"{task}-prior", f"demo/{task}-prior", [{**row, "thread": f"demo/{task}-prior"}])
     return fp
 
 

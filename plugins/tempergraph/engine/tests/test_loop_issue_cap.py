@@ -53,7 +53,8 @@ def test_icap_ac21_no_cap_keeps_a_create_while_a_list_cannot_be_read_and_sends_i
         assert [r["op"] for r in res] == ["redelivered", "redelivered", "commented", "commented"]
         assert len(host.issues) == 2 and not box.entries() and first == sorted(first)
         res = run(causes(2), host, box, None)
-        assert [r["op"] for r in res] == ["commented"] * 2 and len(host.issues) == 2  # and never a second one
+        # and never a second one: the next sighting edits the one comment of each cause (SAC-B2)
+        assert [r["op"] for r in res] == ["comment_edited"] * 2 and len(host.issues) == 2
 
 
 def test_icap_ac21_a_waiting_create_stays_while_a_list_cannot_be_read(tmp_path: Path) -> None:  # ICAP-AC21; AC 1

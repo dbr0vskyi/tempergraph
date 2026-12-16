@@ -228,8 +228,10 @@ def test_outcome_lens_files_only_when_calibrated_and_patterned(tmp_path: Path) -
     assert [r["op"] for r in out["results"]] == ["commented"] and len(host.issues) == 1
 
 
-def friction_ticket(root: Path, n: int, causes: tuple[str, ...] = ("slow_step",)) -> dict[str, Any]:
-    """The ticket of run `demo/F-<n>`: one friction fault for each cause, the same fingerprint in every run."""
+def friction_ticket(root: Path, n: int, causes: tuple[str, ...] = ("slow_step",), *,
+                    second_run: bool = False) -> dict[str, Any]:
+    """The ticket of run `demo/F-<n>`: one friction fault for each cause, the same fingerprint in every run.
+    `second_run` also records the same findings under thread `demo/F-prior` (HLF-B1: a finding files from a second run)."""
     from tempergraph.improve import record
 
     rows = []
@@ -241,6 +243,9 @@ def friction_ticket(root: Path, n: int, causes: tuple[str, ...] = ("slow_step",)
     path = record.findings_path(root, "demo", f"F-{n}")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"schema_version": 1, "thread": f"demo/F-{n}", "findings": rows}))
+    if second_run:
+        record.write_findings(root, "demo", "F-prior", "demo/F-prior",
+                              [{**r, "thread": "demo/F-prior", "request_digest": "r-prior"} for r in rows])
     return {"ticket_id": f"f{n}", "thread": f"demo/F-{n}", "workflow": "demo", "task_id": f"F-{n}",
             "state_root": str(root), "issue_repository": "team/notes", "dry_run": False, "executor": "claude",
             "fingerprints": [r["fingerprint"] for r in rows], "lenses": {"friction": True, "outcome": False}}
@@ -333,12 +338,14 @@ def test_seen_again_comments_are_bounded_by_the_records_of_the_day(tmp_path: Pat
         child.process(friction_ticket(root, n), reg, host)
     assert len(host.issues) == 1
     outs = [child.process(friction_ticket(root, n), reg, host) for n in (4, 5, 6)]  # three more exits on the day
-    assert [[r["op"] for r in o["results"]] for o in outs] == [["commented"], ["comment_capped"], ["comment_capped"]]
+    # SAC-B1, SAC-B2: the first sighting adds the one comment, each later one edits it; an edit is no comment of the day
+    assert [[r["op"] for r in o["results"]] for o in outs] == [["commented"], ["comment_edited"], ["comment_edited"]]
     assert len(host.issues) == 1 and len(host.comments) == 1
     rows = [r for n in range(1, 7) for r in loop_rows(root, f"F-{n}")]
     assert len([r for r in rows if r["kind"] == "issue_commented"]) == 1
-    capped = [r for r in rows if r["kind"] == "loop_result" and r["op"] == "comment_capped"]
-    assert len(capped) == 2 and all(r["number"] == 1 and "body" not in r and "text" not in r for r in capped)
+    assert not [r for r in rows if r["kind"] == "loop_result" and r["op"] == "comment_capped"]
+    edited = [r for r in rows if r["kind"] == "comment_edited"]
+    assert len(edited) == 2 and all(r["number"] == 1 and "body" not in r and "text" not in r for r in edited)
     today = datetime.now(UTC)
     assert filing.comments_by_day(root, "demo", today) == {("team/notes", 1): 1}  # read by the record's UTC day
     assert filing.comments_by_day(root, "demo", today + timedelta(days=1)) == {}  # the next day starts at none

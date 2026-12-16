@@ -111,7 +111,9 @@ def test_ras_ac4_a_rare_arm_of_twenty_runs_is_a_finding_that_files(repo: Path, t
     (issue,) = [i for i in host.issues if "route_rare_arm" in i["title"]]
     assert "`share.finalizer` 0.05" in issue["body"]
     assert "The share may be right" in f["remedy"] and "do not remove the arm" in f["remedy"]  # the finding's own record
-    assert "not determined from the recorded facts" in issue["body"] and "do not remove" not in issue["body"]  # LRR-B1
+    # LRR-B1, LRR-B8: the rare-arm rule names the remedy with its figures, and the finding's own words are not shown
+    assert "`route_rare_arm_share`" in issue["body"] and "do not remove the arm" not in issue["body"]
+    assert "(reads `share`, `runs`, `arm_runs`)" in issue["body"]
 
 
 def test_ras_ac4_nineteen_runs_or_an_arm_at_the_share_make_no_finding(repo: Path) -> None:  # RAS-AC4 (RAS-B4)

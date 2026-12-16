@@ -63,7 +63,8 @@ def test_ffd_ac21_a_blocker_no_declaration_names_is_kept_by_a_spent_retry_budget
     ]
     found, got, host = run_records_through_the_loop(tmp_path, recs)
     assert found["retries_spent"]["failed"] == sorted(["c-file", blocker])
-    assert got["retries_spent"]["op"] == "filed"
+    # HLF-B5: the spent budget meets no rule of the remedy table, so it is held; the failed check's issue is filed
+    assert (got["retries_spent"]["op"], got["retries_spent"]["reason"]) == ("recorded", "never_filed")
     assert host.issues
     texts = json.dumps([[i["title"], i.get("labels"), i["body"]] for i in host.issues] + [host.comments])
     assert blocker not in texts

@@ -320,17 +320,20 @@ def test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing(
                           request_digest="r-now", earlier_answers=cand.earlier_answers)
         assert d(named, hist).reason == reason
     assert d(attributed(0.5, failed=[])).reason == "below_count"
-    count_cause = {"cause": "answer_overrode:check", "failed": [], "criteria": {"c-1": 1}}  # files by the count alone
+    count_cause = {"cause": "retry_passed_unchanged:blocked", "failed": [], "criteria": {"c-1": 1}}  # files by the count alone
     cnt = d(attributed(0.5, **count_cause), seen("T-2", "T-3", **count_cause))
     assert cnt.action == "file" and cnt.reason == "pattern_met"
-    bare = {"cause": "answer_overrode:check", "failed": [], "criteria": {}}  # the count is met, no id is held
+    bare = {"cause": "retry_passed_unchanged:blocked", "failed": [], "criteria": {}}  # the count is met, no id is held
     held = d(attributed(0.5, **bare), seen("T-2", "T-3", **bare))
     assert held.action == "record" and held.reason == "no_failing_thing" and held.repo is None
     assert d(attributed(0.5, **bare), seen("T-2", **bare)).reason == "below_count"  # a count not met keeps its reason
-    for cause in ("retry_same_failure", "upstream_confirmed:draft", "retry_passed_unchanged:budget"):
-        assert d(attributed(0.5, cause=cause, failed=[]), seen("T-2", "T-3", cause=cause, failed=[])).reason == \
-            "no_failing_thing", cause
-        assert d(attributed(0.5, cause=cause), seen("T-2", "T-3", cause=cause)).reason == "pattern_met", cause
+    cause = "retry_passed_unchanged:budget"  # FFD-B7: the one cause that files by its count with no judge answer
+    assert d(attributed(0.5, cause=cause, failed=[]), seen("T-2", "T-3", cause=cause, failed=[])).reason == \
+        "no_failing_thing", cause
+    assert d(attributed(0.5, cause=cause), seen("T-2", "T-3", cause=cause)).reason == "pattern_met", cause
+    for cause in ("retry_same_failure", "upstream_confirmed:draft", "answer_overrode:check"):  # decided by the judge
+        assert d(attributed(0.5, cause=cause), seen("T-2", "T-3", cause=cause)).reason == "few_answers", cause
+        assert d(attributed(None, cause=cause), seen("T-2", "T-3", cause=cause)).reason == "not_judged", cause
     one = d(attributed(0.9, failed=[], cause="resume_no_progress", count=2))
     assert one.action == "record" and one.reason == "no_failing_thing"  # a count of two names no failing thing
     assert d(attributed(0.9, cause="resume_no_progress", count=2)).action == "file"  # one that holds an id files
@@ -354,8 +357,8 @@ def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_
             res = filing.file([dec], host, box)
             assert [r["op"] for r in res] == ["recorded"] and res[0]["reason"] == "designed"
             assert not host.issues and not host.comments and not box.entries()
-    faults = seen("T-2", "T-3", cause="answer_overrode:check")
-    f = decide(attributed(0.9, cause="answer_overrode:check"), faults, "team/notes", now=NOW)
+    faults = seen("T-2", "T-3", cause="retry_passed_unchanged:blocked")
+    f = decide(attributed(0.9, cause="retry_passed_unchanged:blocked"), faults, "team/notes", now=NOW)
     assert f.action == "file" and f.reason == "pattern_met"
 
 
@@ -384,8 +387,8 @@ def test_ffd_ac11_ffd_ac19_a_polish_or_undecided_finding_is_recorded_whatever_it
             res = filing.file([dec], host, box, dry_run=dry)
             assert [r["op"] for r in res] == ["recorded"] and res[0]["reason"] == klass
             assert not host.issues and not host.comments and not box.entries()
-        count = decide(attributed(0.9, cause="answer_overrode:check", repeat_class=klass), seen(
-            "T-2", "T-3", cause="answer_overrode:check"), "team/notes", now=NOW)
+        count = decide(attributed(0.9, cause="retry_passed_unchanged:blocked", repeat_class=klass), seen(
+            "T-2", "T-3", cause="retry_passed_unchanged:blocked"), "team/notes", now=NOW)
         assert count.reason == klass  # a cause that files by its count is recorded too
     kw = {**REPEAT, "repeat_class": "avoidable"}
     ok = decide(attributed(0.9, **kw), [], "team/notes", now=NOW)
@@ -410,7 +413,7 @@ def _ticket_with(root: Path, n: int, **over: Any) -> dict[str, Any]:
 
     from .test_loop_child import friction_ticket
 
-    t = friction_ticket(root, n, causes=("check_fail:draft", "judge_blocked:c-a"))
+    t = friction_ticket(root, n, causes=("check_fail:draft", "judge_blocked:c-a"), second_run=True)  # HLF-B1
     path = record.findings_path(root, "demo", f"F-{n}")
     doc = json.loads(path.read_text())
     for f in doc["findings"]:
