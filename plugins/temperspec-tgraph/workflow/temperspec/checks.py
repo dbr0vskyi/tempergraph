@@ -2393,18 +2393,22 @@ def plan_check(ctx: Any) -> Any:
     else:
         found.append(_find("n_a", "ts-plan-links", path, "a complex plan gets its task rows from the expand step"))
 
+    left_lines: list[str] = []
     note_text, note_path = _read(ctx, "triage_note")
     if note_text is None:
         found.append(_find("fail", "ts-plan-trace", note_path, "the triage note cannot be read"))
     else:
         criteria = fmt.parse_triage(note_text).criteria
+        skipped = continued.left_out(ctx, criteria)  # CTD-B10
+        proved = {n for c, _, _ in plan.proof for n in fmt.task_criteria(c)}
+        left_lines = continued.left_out_lines(skipped, set(plan.requirement_criteria) | proved)
         lost = [_find("fail", "ts-plan-trace", path, f"acceptance criterion {n} is named by no requirement",
                       f"add a requirement row whose Criteria cell holds `AC {n}`")
-                for n in criteria if n not in plan.requirement_criteria]
+                for n in criteria if n not in plan.requirement_criteria and n not in skipped]
         if plan.complexity == "simple":  # a complex plan gets its proof table from expand
             lost += [_find("fail", "ts-plan-trace", "3. Verification", b,
                            "add a row `| AC <n> | <test file> | <command> |` for each criterion")
-                     for b in fmt.proof_problems(plan, criteria)[:8]]
+                     for b in fmt.proof_problems(plan, criteria, skipped)[:8]]
         found += lost or [_ok("ts-plan-trace", path)]
 
     value = _value(ctx, "complexity")
@@ -2444,7 +2448,7 @@ def plan_check(ctx: Any) -> Any:
     index = _index(ctx, files, plan) if files else {}
     arch, arch_lines = _architecture(ctx, plan, index)
     found += arch
-    res = _result(ctx, found, plan, facts=[*arch_lines, *_slice_lines(index, files), *pins])
+    res = _result(ctx, found, plan, facts=[*left_lines, *arch_lines, *_slice_lines(index, files), *pins])
     res.facts = {k: str(v) for k, v in fmt.plan_facts(plan, reading).items()}  # CDM-B2
     return res
 
@@ -2466,14 +2470,19 @@ def expand_check(ctx: Any) -> Any:
             for p in empty] + _marks(plan, "ts-exp-rows", path, done=False, ctx=ctx)
     found += rows or [_ok("ts-exp-rows", path)]
     note_text, note_path = _read(ctx, "triage_note")
+    left_lines: list[str] = []
     tests = [_find("fail", "ts-exp-tests", path, b, "put the test row first and name its criterion") for b in bad[:8]]
     tests += _removal_refusals(ctx, plan, "ts-exp-tests")
     if note_text is None:
         tests.append(_find("fail", "ts-exp-tests", note_path, "the triage note cannot be read"))
     else:
+        criteria = fmt.parse_triage(note_text).criteria
+        skipped = continued.left_out(ctx, criteria)  # CTD-B10
+        proved = {n for c, _, _ in plan.proof for n in fmt.task_criteria(c)}
+        left_lines = continued.left_out_lines(skipped, proved)
         tests += [_find("fail", "ts-exp-tests", "3. Verification", b,
                         "add a row `| AC <n> | <test file> | <command> |` for each criterion")
-                  for b in fmt.proof_problems(plan, fmt.parse_triage(note_text).criteria)[:8]]
+                  for b in fmt.proof_problems(plan, criteria, skipped)[:8]]
     found += tests or [_ok("ts-exp-tests", path)]
     found += _links_of(plan, "ts-exp-links", path)
     found += _commands(ctx, plan, "ts-exp-commands") or [_ok("ts-exp-commands", path)]
@@ -2483,7 +2492,7 @@ def expand_check(ctx: Any) -> Any:
     found.append(_committed(ctx, "ts-exp-commit"))
     pinned, pins = _pins(ctx, plan, text, "ts-exp-pins", path)
     found += pinned
-    res = checks.result(found, evidence="\n".join(pins))
+    res = checks.result(found, evidence="\n".join([*left_lines, *pins]))
     unopened = _unopened(ctx, plan, path)
     if unopened:  # the message of a finding is clipped; the evidence lists every row and path
         res.evidence = "\n".join([res.evidence, "Unopened files named by task rows:", *(f"{r}: {f}" for r, f in unopened)])
@@ -2939,8 +2948,10 @@ class _Answered(CheckFinding):
 
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
-FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error, the "
-             "usage line or the module its interpreter could not find, and fix what it stopped at)")
+FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
+             "usage line, and fix what it stopped at)")
+FIX_MISSING = ("the code step cannot repair a runner that did not start: install the program or module, or correct "
+               "the command's program, then answer the pause")
 FIX_STANDS = ("the change cannot fix this: `proceed` stands for this command and failure at the run's later gates; "
               "`--set settings.base_failures=each_gate` asks at each gate")
 
@@ -2949,6 +2960,8 @@ RAN_NOTHING = re.compile(r"no tests? (?:ran|found|collected)|collected 0 items|e
                          r"unrecognized arguments|file or directory not found|no test files|"
                          r"^\S*python[\d.]*: No module named [^\s'\"]", re.I | re.M)
 RAN_SOME = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+# RNS-B2: the interpreter's own line for a module it cannot find
+MODULE_MISSING = re.compile(r"^\S*python[\d.]*: No module named ([^\s'\"]+)", re.I | re.M)
 # ts-code-signature: failing test ids (pytest's summary lines, go's), else the first error line, its numbers left out
 FAILED_ID = re.compile(r"^(?:FAILED|ERROR) +(\S+)|^--- FAIL: (\S+)", re.M)
 BASE_FAILURES = "base_failures"  # the setting: `answer_once` (the default) or `each_gate` (ts-code-eachgate)
@@ -2958,6 +2971,13 @@ BASE_FACT = "base-failure-"
 def _ran_nothing(tail: Any) -> bool:
     text = str(tail or "")
     return RAN_NOTHING.search(text) is not None and RAN_SOME.search(text) is None
+
+
+def _missing_module(tail: Any) -> str | None:
+    """The module an interpreter names as not found in the last lines, when they show no count of tests."""
+    text = str(tail or "")
+    found = MODULE_MISSING.search(text)
+    return found.group(1) if found is not None and RAN_SOME.search(text) is None else None
 
 
 def _digest(text: str) -> str:
@@ -3030,10 +3050,43 @@ def _touches(ctx: Any, cmd: str, tail: str) -> str | None:
     return None
 
 
+RUNNER_MISSING = "runner missing"  # the engine's reason for a command whose program is not on the machine
+
+
+def _program_of(cmd: str) -> str:
+    """The first word of a command, after a leading `cd <folder> &&`."""
+    rest = re.sub(r"^\s*cd\s+\S+\s*&&\s*", "", cmd)
+    words = rest.split()
+    return words[0] if words else ""
+
+
+def _runner_missing(cmd: str, what: str, criterion: str) -> CheckFinding:
+    """RNS-B3: the environmental finding of a command whose runner did not start; `what` names the program or the
+    module. It holds no record, so no fact stands for it (RNS-B4)."""
+    message = f"`{cmd[:60]}`: the runner did not start: {what}"[:MESSAGE_LIMIT]
+    detail = (f"`{cmd}`: the runner did not start: {what}; install it or correct the command's program, then answer "
+              f"the pause")
+    return _Environmental(status="fail", criterion=criterion, place=cmd[:80], message=message, fix=FIX_MISSING,
+                          detail=detail)
+
+
 def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     """A command that finished with a non-zero exit at the gate, compared with the run's base commit. The base run
     is asked for with reuse, so it is made once per visit (ts-code-spend, CHK-B20)."""
     place = cmd[:80]
+    if run.not_started:  # RNS-B1: only a program the machine does not hold is compared
+        if getattr(run, "reason", "") != RUNNER_MISSING:
+            return _find("fail", criterion, place, "the command did not start (refused, or out of time)")
+        if not ctx.git.base:
+            return _find("fail", criterion, place, f"`{cmd[:60]}`: not compared: the run has no base commit", FIX_COMMAND)
+        base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
+        _tally(ctx, cmd, base)
+        if base.not_started and getattr(base, "reason", "") == RUNNER_MISSING:
+            return _runner_missing(cmd, f"program `{_program_of(cmd)}` is not on the machine", criterion)
+        why = ("it did not start at the base commit for another reason" if base.not_started
+               else "it started at the base commit")
+        return _find("fail", criterion, place, f"`{cmd[:60]}`: not compared: its program is missing at the gate and "
+                     f"{why}", FIX_COMMAND)
     there = "none"
     why = "not compared: the run has no base commit"
     verdict = "fail"
@@ -3051,6 +3104,9 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
             why = "not compared: the command did not finish at the base commit"
         elif base.exit_code == 0:
             why = "caused by the change: the command exits 0 at the base commit"
+        elif (base.exit_code == run.exit_code and (module := _missing_module(run.tail)) is not None
+              and _missing_module(base.tail) == module):  # the base lacks it too: else the change removed it
+            return _runner_missing(cmd, f"module `{module}` cannot be found by its interpreter", criterion)
         elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
             at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""
             why = f"verified nothing: its last lines show that it ran no test{at_base}"
@@ -3161,7 +3217,10 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
             continue
         if run.not_started:
             lines.append(f"`{cmd}`: not run")
-            found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
+            if compare and getattr(run, "reason", "") == RUNNER_MISSING:  # RNS-B1
+                found.append(_compared(ctx, cmd, run, criterion))
+            else:
+                found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
             continue
         lines.append(f"`{cmd}`: {'reused' if run.reused else 'run'}")
         if compare and run.finished and run.exit_code not in (0, None):
