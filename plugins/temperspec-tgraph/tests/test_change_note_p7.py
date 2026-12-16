@@ -9,7 +9,7 @@ IDS = {"PTB-AC4", "JRD-AC20", "JRD-AC21", "RCM-AC18", "VFL-AC8", "VFL-AC9"}
 
 def test_ptb_ac4_change_note_names_the_new_criteria() -> None:
     entries = json.loads(NOTE.read_text(encoding="utf-8"))["entries"]
-    found = [e for e in entries if IDS <= set(e.get("proof", []))]
+    found = [e for e in entries if set(e.get("proof", [])) >= IDS]
     assert len(found) == 1
     entry = found[0]
     assert entry["kind"] == "behaviour"
