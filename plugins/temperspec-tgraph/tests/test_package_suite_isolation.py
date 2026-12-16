@@ -160,7 +160,7 @@ def sample_runs() -> dict[str, Any]:
     return {"workers": on_workers, "single": one_process, "before": before, "after": after}
 
 
-def test_pts_ac5_the_sample_passes_and_skips_the_same_tests_on_workers(sample_runs: dict[str, Any]) -> None:  # PTS-AC5
+def test_pts_ac5_the_sample_passes_and_skips_the_same_tests_on_workers(sample_runs: dict[str, Any]) -> None:  # PTS-AC5, task AC 3
     workers, single = sample_runs["workers"], sample_runs["single"]
     assert workers.returncode == 0, workers.stdout + workers.stderr
     assert single.returncode == 0, single.stdout + single.stderr
@@ -169,7 +169,7 @@ def test_pts_ac5_the_sample_passes_and_skips_the_same_tests_on_workers(sample_ru
     assert counts == _counts(single.stdout)
 
 
-def test_pts_ac10_a_run_on_workers_leaves_the_real_folders_as_they_were(sample_runs: dict[str, Any]) -> None:  # PTS-AC10
+def test_pts_ac10_a_run_on_workers_leaves_the_real_folders_as_they_were(sample_runs: dict[str, Any]) -> None:  # PTS-AC10, task AC 4
     assert compare(sample_runs["before"], sample_runs["after"]) == []
 
 

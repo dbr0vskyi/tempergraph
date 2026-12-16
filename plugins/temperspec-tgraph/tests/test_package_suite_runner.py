@@ -110,7 +110,7 @@ def test_pts_ac3_a_missing_runner_runs_one_process_and_names_it(sleepers: Path) 
     assert "pytest-xdist" not in present.stdout + present.stderr
 
 
-def test_pts_ac4_default_options_replaced_run_one_package_file_in_one_process() -> None:  # PTS-AC4
+def test_pts_ac4_default_options_replaced_run_one_package_file_in_one_process() -> None:  # PTS-AC4, task AC 2
     run = _package_start("-o", "addopts=", "-v", "tests/test_package_neutrality.py")
     out = run.stdout + run.stderr
     assert run.returncode == 0, out
@@ -153,7 +153,7 @@ def _durations_calls(output: str) -> list[str]:
     return re.findall(r"^\s*\d+\.\d+s call\s+\S+", output, flags=re.M)
 
 
-def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(tmp_path: Path) -> None:  # PTS-AC7
+def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(tmp_path: Path) -> None:  # PTS-AC7, task AC 5
     folder = tmp_path / "durations"
     for n in range(5):
         body = "import time\n\n" + "".join(
