@@ -1194,9 +1194,11 @@ def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
             return "check_statement_invalid", "a statement that is not text"
     if gate.judge is None and gate.on_fail == "back":
         # CBT-B2: only a failed result with findings that is not environmental is read for its target; the result
-        # is the one `normalise` will keep (CHK-B14), so a failing finding under a `PASS` or `MAYBE` counts
+        # is the one `normalise` will keep (CHK-B14), so a failing finding under a `PASS` or `MAYBE` counts. Only a
+        # result marked environmental is exempt: a command run that did not finish does not exempt it, because the
+        # node that applies the target does not treat it as environmental either (CBT-B1, CBT-B2).
         goes_back = (worst_result(res) == "FAIL" and any(f.status == "fail" for f in res.findings)
-                     and not environmental_route(res))
+                     and not res.environmental)
         if goes_back and res.back_to is not None and res.back_to not in gate.back_targets:
             return "check_back_target_invalid", "a back target the gate does not list"
         if goes_back and res.back_to is None and len(gate.back_targets) > 1:

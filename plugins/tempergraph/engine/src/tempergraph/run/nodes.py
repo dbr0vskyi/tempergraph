@@ -1859,10 +1859,13 @@ class EngineNodes:
             else:
                 blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message, "fix": f.fix}
                             for f in cres.findings if f.status == "fail"]
-                # HUM-B15, CBT-B1: the target the result names, or the gate's one target; a result that names none
-                # usable among several was refused in `run_check` and has no findings, so it takes the retry branch
-                back_to = cres.back_to if cres.back_to in g.back_targets else (
-                    g.back_targets[0] if len(g.back_targets) == 1 else None)
+                # HUM-B15, CBT-B1, CBT-B2: the target the result names when the gate lists it, or the gate's one
+                # target when the result names none; a name the gate does not list is never replaced by a guess, and
+                # a result that names none among several was refused in `run_check`: both take the retry branch
+                if cres.back_to is not None:
+                    back_to = cres.back_to if cres.back_to in g.back_targets else None
+                else:
+                    back_to = g.back_targets[0] if len(g.back_targets) == 1 else None
                 if g.judge is None and g.on_fail == "back" and blockers and back_to is not None:
                     write["judgements"] = {unit: {"verdict": str(Verdict.BACK), "back_to": back_to,
                                                   "reason": "check_fail", "blockers": blockers}}

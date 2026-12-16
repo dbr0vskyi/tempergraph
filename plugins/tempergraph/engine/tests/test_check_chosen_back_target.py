@@ -54,6 +54,9 @@ def planned_check(ctx: Any) -> CheckResult:
     state["checked"] += 1
     _state().write_text(json.dumps(state))
     got = state["plan"][min(state["checked"], len(state["plan"])) - 1]
+    if got.get("unfinished"):  # a command that did not start: the result is not marked environmental
+        from tempergraph.run.commands import CommandRun
+        ctx.runs.append(CommandRun(argv=("tool",), not_started=True, reason="runner missing"))
     return CheckResult(result=got["result"], evidence="evidence", environmental=got.get("environmental", False),
                        back_to=got.get("back_to"), findings=[CheckFinding(**f) for f in got["findings"]])
 
@@ -137,6 +140,21 @@ def test_a_result_naming_no_usable_target_spends_a_retry_and_goes_nowhere(repo: 
     assert any(n.startswith("check_back_target_invalid") for n in checks[0]["notes"])
     spent = [r for r in records(repo) if r["kind"] == "budget" and r.get("unit") == "s"]
     assert [(r["counter"], r["used"]) for r in spent] == [("retries", 1)]  # exactly one retry, no loop counted
+
+
+@pytest.mark.parametrize("targets", [("a", "b"), ("a",)])
+def test_a_failed_result_with_an_unfinished_command_naming_an_unlisted_target_is_refused(
+        repo: Path, targets: tuple[str, ...]) -> None:
+    # task AC 1; CBT-AC2: a command run that did not start does not exempt a result that is not marked environmental
+    plan({**fail("nowhere", finding("c-x", "problem")), "unfinished": True}, PASS)
+    out, _ = run(repo, fixture(targets=targets))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert [v for v, _ in entered(repo, "a")] == [1] and [v for v, _ in entered(repo, "b")] == [1]  # nothing entered
+    checks = [r for r in records(repo) if r["kind"] == "check" and r.get("unit") == "s"]
+    assert [c["result"] for c in checks] == ["FAIL", "PASS"] and checks[0]["environmental"] is False
+    assert any(n.startswith("check_back_target_invalid") for n in checks[0]["notes"])
+    spent = [r for r in records(repo) if r["kind"] == "budget" and r.get("unit") == "s"]
+    assert [(r["counter"], r["used"]) for r in spent] == [("retries", 1)]
 
 
 @pytest.mark.parametrize("named_target", [None, "a"])
