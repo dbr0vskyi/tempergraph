@@ -222,7 +222,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rs.add_argument("--json", action="store_true", help="print the local report as JSON")
     hd = isub.add_parser("held", help="the findings the loop holds back, count first; read-only")
     hd.add_argument("--json", action="store_true", help="print the held findings as JSON")
-    ob = isub.add_parser("outbox", help="the filing outbox:`list` its waiting entries, `clear` them, `send` them "
+    ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
     osub.add_parser("list", help="print the waiting entries, oldest first, without their text")
