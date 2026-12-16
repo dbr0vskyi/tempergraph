@@ -1061,6 +1061,28 @@ def test_rcw_ac7_a_person_and_an_agent_read_one_continuation_command(repo: Path)
     assert person_text == agent_text and f"continue with: {command}" in person_text.splitlines()
 
 
+def test_rcw_ac6_a_thread_that_is_still_running_has_no_continue_with_in_why_and_in_build(repo: Path) -> None:
+    # RCW-AC6, AC 2
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.store.layout import lock_path
+
+    from .test_cli import PERSON, cli
+
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex).exit_code is ExitCode.PAUSED
+    lock = RunLock(lock_path(state_root_path(repo), "demo", "T-1"))
+    lock.acquire()  # the runner of the thread holds its lock: the thread is running
+    try:
+        built = doc_of(repo)
+        _, why_doc, err = cli(repo, None, "why", "demo/T-1", "--json", signals=PERSON)
+        _, why_text, _ = cli(repo, None, "why", "demo/T-1", signals=PERSON)
+    finally:
+        lock.release()
+    assert built["state"] == "running" and "continue_with" not in built
+    assert why_doc["state"] == "running" and "continue_with" not in why_doc, err
+    assert "continue with" not in why_text
+
+
 def test_rcw_ac4_blockers_alone_over_4000_characters_leave_the_sentence_and_the_command_in_4000() -> None:  # RCW-AC4
     from tempergraph.ruling_words import RULING_WORDS, continuation_command
 
