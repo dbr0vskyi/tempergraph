@@ -16,6 +16,8 @@
 <meta property="og:image" content="https://tempergraph.dev/assets/social-preview.png">
 <meta property="og:image:alt" content="The tempergraph logo, a hammer and anvil on a tile striped in steel's temper colours">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@dbr0vskyi">
+<meta name="twitter:creator" content="@dbr0vskyi">
 <title>tempergraph 0.10.0: Loop issues that name a failing thing · tempergraph blog</title>
 <meta name="description" content="The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread&#x27;s pause or end.">
 <link rel="canonical" href="https://tempergraph.dev/blog/release-0-10-0/">
@@ -146,14 +148,17 @@
           <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a></li>
           <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/SECURITY.md">Security</a></li>
           <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/README.md">Design docs</a></li>
+          <li><a href="https://x.com/dbr0vskyi" rel="me">Follow on X</a>: engineering notes</li>
+          <li><a href="https://www.threads.com/@dbr0vskyi.lives" rel="me">Threads</a>: life and philosophy</li>
         </ul>
       </div>
     </div>
     <div class="fine">
       <span>Apache License 2.0 · Pre-release: expect breaking changes between releases.</span>
-      <span>No cookies, no trackers, no third-party requests.</span>
+      <span>No cookies and no personal tracking. Visits are counted by Cloudflare Web Analytics, the one third-party script.</span>
     </div>
   </div>
 </footer>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "c00aba079a334853a01cc22f8ce60e50"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>
