@@ -123,7 +123,7 @@ def result_from(doc: dict[str, Any]) -> CheckResult:
         facts=dict(doc.get("facts") or {}), runs=list(doc.get("runs") or []),
         reason=str(doc.get("reason") or ""),
         back_to=doc["back_to"] if isinstance(doc.get("back_to"), str) else None,
-        cannot_be_met=doc.get("cannot_be_met") if "cannot_be_met" in doc else {})  # checked by the engine
+        cannot_be_met=doc.get("cannot_be_met", {}))  # checked by the engine
 
 
 def main() -> int:

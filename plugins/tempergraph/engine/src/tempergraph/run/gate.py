@@ -15,9 +15,8 @@ from tempergraph.contracts import Decision, RouteView, UnitSpec, Verdict, Workfl
 from tempergraph.model import flow
 from tempergraph.run import blocks as blocksmod
 from tempergraph.run import contest as contestmod
-from tempergraph.run import judging
+from tempergraph.run import judging, mapping
 from tempergraph.run import ladder as laddermod
-from tempergraph.run import mapping
 from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
