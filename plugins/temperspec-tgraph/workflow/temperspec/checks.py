@@ -2213,11 +2213,24 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
     found: list[CheckFinding] = []
     lines: list[str] = []
     asked: set[str] = set()
+    never = traceability.tests_never_run(Path(ctx.workdir))
+    listed: dict[tuple[str, str], str] = {}  # VFL-B8: (test, spec or file) -> its line
+
+    def never_run(test: str, target: str, how: str) -> bool:
+        if not traceability.is_never_run(never, test) or test in removed or _runs(ctx, plan.commands, test):
+            return False
+        listed.setdefault((test, target), f"Pinned by a test this run does not run: `{test}` {how} `{target}`"
+                          if how.startswith("names") else
+                          f"Pinned by a test this run does not run: `{test}` {how} of `{target}`")
+        return True
+
     for spec in specs:
         e = index[spec]
         lines.append(f"Tests that pin `{spec}`: carry its ids: " + (", ".join(e.carriers[:20]) or "none")
                      + "; test its form: " + (", ".join(e.form_tests[:10]) or "none"))
         for test in dict.fromkeys([*e.carriers, *e.form_tests]):
+            if never_run(test, spec, "carries an id" if test in e.carriers else "tests the form"):
+                continue
             if test in removed or test in asked or _runs(ctx, plan.commands, test):
                 continue
             asked.add(test)
@@ -2226,6 +2239,8 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
                                f"add a command that runs `{test}` under `## 3. Verification`"))
     for path in edited:
         for test in index[path].by_path:
+            if never_run(test, path, "names"):
+                continue
             if test in removed or test in asked or test in text or _runs(ctx, plan.commands, test):
                 continue
             asked.add(test)
@@ -2235,7 +2250,11 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
     if asked:  # a finding is clipped and the findings are capped: the evidence lists every test left out
         lines.insert(0, f"Tests the verification list leaves out ({criterion}): " + ", ".join(sorted(asked)))
     text_lines = "\n".join(lines)
-    return found[:12] or [_ok(criterion, place)], _clip(text_lines, PINS_CHARS).splitlines() if lines else []
+    out = _clip(text_lines, PINS_CHARS).splitlines() if lines else []
+    out += list(listed.values())[:10]
+    if len(listed) > 10:
+        out.append(f"... and {len(listed) - 10} more pinned by tests this run does not run")
+    return found[:12] or [_ok(criterion, place)], out
 
 
 def _budget(ctx: Any, plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:
@@ -3345,6 +3364,7 @@ BASE_IMPORT = re.compile(r"ImportError|ModuleNotFoundError|Cannot find module")
 FAILS, PASSES, UNVERIFIED = "fails without the change", "passes without the change", "not verified"
 NO_PYTHON_PATH = "the base run may have used the changed source: no `python_path` is declared"
 BASE_PROOF = "Base proof:"
+BASE_PROOF_LEFT = "The proof that each of them fails without the change is made at the landing review."
 SOURCE_SENTENCE = "A base run sees whatever source its command's environment gives it."
 
 
@@ -3420,8 +3440,6 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
                 "no command runs it" if (work / f).is_file() else "the file is missing")
             if refused is not None:
                 lines.append(f"`{f}` at the base: not run: {UNVERIFIED}: {why}")
-                if asked:
-                    found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
             else:
                 lines.append(f"`{f}` at the base: not run ({why})")
             if asked:
@@ -3438,8 +3456,6 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
             else:
                 found += [_find("fail", WITHOUT, f, f"`{f}` proves {', '.join(_row_ids(r))} and passes without the change",
                                 FIX_WITHOUT) for r in asked]
-        if verdict == UNVERIFIED and asked:
-            found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
         if asked:
             counted[f] = (verdict, why)
         code = "none" if run.exit_code is None else str(run.exit_code)
@@ -3451,7 +3467,7 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
     proof = (f"{BASE_PROOF} {tally.count(FAILS)} fail without the change, {tally.count(PASSES)} pass, "
              f"{tally.count(UNVERIFIED)} not verified")
     named = "; ".join(f"`{f}` ({why})" for f, (v, why) in counted.items() if v == UNVERIFIED)
-    lines.insert(0, f"{proof}: {named}" if named else proof)
+    lines.insert(0, f"{proof}: {named} {BASE_PROOF_LEFT}" if named else proof)
     return found or [_ok(WITHOUT)], lines
 
 
@@ -3470,8 +3486,9 @@ def code_check(ctx: Any) -> Any:
     the proof table's that names it) is run once at the run's base commit with the change's test-side files laid
     over it, the declared `python_path` and reuse; a file that passes there fails the criterion unless its row has
     `Guard` text (listed as an exemption). A run that did not run to its end, and a pass with no `python_path`
-    declared, is `not verified` (status `maybe`). The quick lane, a plan with no test row and a repository with no
-    command for any proving file grade the criterion not applicable. Each start is added to the tally.
+    declared, is `not verified`: it draws no finding and its proof is left to the landing review. The quick lane, a
+    plan with no test row and a repository with no command for any proving file grade the criterion not applicable.
+    Each start is added to the tally.
 
     ts-code-covered (FSI-B9): a `maybe` finding, which fails nothing, for each changed file that a test of a spec the
     run did not touch reads, naming the spec, the file and the test.
