@@ -42,7 +42,7 @@ def _run(tmp_path: Path, name: str, extra: dict[str, str], unit: str, commands: 
     return idx._check(root, unit, base)
 
 
-def test_vfl_ac8_a_declared_test_is_not_asked_and_is_listed(tmp_path: Path) -> None:  # VFL-AC8
+def test_vfl_ac8_a_declared_test_is_not_asked_and_is_listed(tmp_path: Path) -> None:  # VFL-AC8, AC 4
     extra = {**_commands(["tests/live"]), **_moved("tests/live")}
     for unit, criterion in (("plan", "ts-plan-pins"), ("expand", "ts-exp-pins")):
         res = _run(tmp_path, unit, extra, unit)
@@ -67,7 +67,7 @@ def test_vfl_ac8_a_declared_test_the_plan_names_is_listed_and_a_run_one_is_not(t
     assert LISTED not in res.evidence  # a verification command runs the folder, so nothing is left out
 
 
-def test_vfl_ac9_the_same_test_at_an_undeclared_path_is_still_asked(tmp_path: Path) -> None:  # VFL-AC9
+def test_vfl_ac9_the_same_test_at_an_undeclared_path_is_still_asked(tmp_path: Path) -> None:  # VFL-AC9, AC 4
     extra = {**_commands(["tests/other"]), **_moved("tests/live")}
     for unit, criterion in (("plan", "ts-plan-pins"), ("expand", "ts-exp-pins")):
         res = _run(tmp_path, unit, extra, unit)
