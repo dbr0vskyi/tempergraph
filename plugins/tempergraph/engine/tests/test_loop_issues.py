@@ -492,6 +492,26 @@ def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; LFS-AC8
     assert new["op"] == "filed"  # a new issue is never capped
 
 
+def test_the_bound_of_added_comments_follows_its_parameter(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ISS-AC12, SAC-B6; AC 3
+    """The bound reads `seen_again.max_per_issue_per_day`: at 2, a comment still goes with one sent today and is
+    capped with two (an edit of the loop's own comment is under no bound)."""
+    monkeypatch.setitem(params.PARAMS, "seen_again.max_per_issue_per_day",
+                        params.Param(name="seen_again.max_per_issue_per_day", value=2, source="ISS-B13"))
+    host = MemoryCodeHost()
+    filed(host, tmp_path, now=NOW)
+    (under,) = filed(host, tmp_path / "again", now=NOW, comments_today={(REPO, 1): 1}, dry_run=True)
+    assert under["op"] == "would_comment"
+    (at,) = filed(host, tmp_path / "again", now=NOW, comments_today={(REPO, 1): 2}, dry_run=True)
+    assert at["op"] == "comment_capped" and at["number"] == 1
+    (sent,) = filed(host, tmp_path, now=NOW, comments_today={(REPO, 1): 1})
+    assert sent["op"] == "commented" and len(host.comments) == 1
+    other = MemoryCodeHost()
+    filed(other, tmp_path / "other", now=NOW)
+    (capped,) = filed(other, tmp_path / "other", now=NOW, comments_today={(REPO, 1): 2})
+    assert capped["op"] == "comment_capped" and not other.comments
+
+
 @pytest.mark.parametrize("reason", ["reopened", ""])
 def test_a_reason_the_loop_does_not_read_changes_nothing(tmp_path: Path, reason: str) -> None:  # ISS-AC5; AC 1, AC 3
     host = closed_issue(tmp_path, reason, 3)
