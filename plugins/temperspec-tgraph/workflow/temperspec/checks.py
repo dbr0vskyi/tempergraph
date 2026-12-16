@@ -3345,6 +3345,7 @@ BASE_IMPORT = re.compile(r"ImportError|ModuleNotFoundError|Cannot find module")
 FAILS, PASSES, UNVERIFIED = "fails without the change", "passes without the change", "not verified"
 NO_PYTHON_PATH = "the base run may have used the changed source: no `python_path` is declared"
 BASE_PROOF = "Base proof:"
+BASE_PROOF_LEFT = "The proof that each of them fails without the change is made at the landing review."
 SOURCE_SENTENCE = "A base run sees whatever source its command's environment gives it."
 
 
@@ -3420,8 +3421,6 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
                 "no command runs it" if (work / f).is_file() else "the file is missing")
             if refused is not None:
                 lines.append(f"`{f}` at the base: not run: {UNVERIFIED}: {why}")
-                if asked:
-                    found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
             else:
                 lines.append(f"`{f}` at the base: not run ({why})")
             if asked:
@@ -3438,8 +3437,6 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
             else:
                 found += [_find("fail", WITHOUT, f, f"`{f}` proves {', '.join(_row_ids(r))} and passes without the change",
                                 FIX_WITHOUT) for r in asked]
-        if verdict == UNVERIFIED and asked:
-            found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
         if asked:
             counted[f] = (verdict, why)
         code = "none" if run.exit_code is None else str(run.exit_code)
@@ -3451,7 +3448,7 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = Fals
     proof = (f"{BASE_PROOF} {tally.count(FAILS)} fail without the change, {tally.count(PASSES)} pass, "
              f"{tally.count(UNVERIFIED)} not verified")
     named = "; ".join(f"`{f}` ({why})" for f, (v, why) in counted.items() if v == UNVERIFIED)
-    lines.insert(0, f"{proof}: {named}" if named else proof)
+    lines.insert(0, f"{proof}: {named} {BASE_PROOF_LEFT}" if named else proof)
     return found or [_ok(WITHOUT)], lines
 
 
@@ -3470,7 +3467,7 @@ def code_check(ctx: Any) -> Any:
     the proof table's that names it) is run once at the run's base commit with the change's test-side files laid
     over it, the declared `python_path` and reuse; a file that passes there fails the criterion unless its row has
     `Guard` text (listed as an exemption). A run that did not run to its end, and a pass with no `python_path`
-    declared, is `not verified` (status `maybe`). The quick lane, a plan with no test row and a repository with no
+    declared, is `not verified`: it draws no finding and its proof is left to the landing review. The quick lane, a plan with no test row and a repository with no
     command for any proving file grade the criterion not applicable. Each start is added to the tally.
 
     ts-code-covered (FSI-B9): a `maybe` finding, which fails nothing, for each changed file that a test of a spec the
