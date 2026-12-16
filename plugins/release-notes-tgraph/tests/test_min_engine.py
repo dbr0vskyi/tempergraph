@@ -1,21 +1,17 @@
-"""The package states the lowest engine it works with."""
-
-from __future__ import annotations
+"""The package states the lowest engine it works with (PEM-B1)."""
 
 import sys
 from pathlib import Path
 
-PACKAGE = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT.parent / "tempergraph" / "engine" / "src"))  # an older installed copy has no field
 
-# Read the manifest with the engine source of this repository, not an older copy installed in the environment.
-_ENGINE_SRC = PACKAGE.parent / "tempergraph" / "engine" / "src"
-if (_ENGINE_SRC / "tempergraph").is_dir() and sys.path[:1] != [str(_ENGINE_SRC)]:
-    sys.path.insert(0, str(_ENGINE_SRC))
+from tempergraph.contracts import PackageManifest  # noqa: E402
+from tempergraph.package.manifest import read_manifest  # noqa: E402
 
 
-def test_the_package_states_its_lowest_engine_ac3() -> None:  # AC 3, PEM-B1
-    from tempergraph.package.manifest import read_manifest
-
-    manifest = read_manifest(PACKAGE)
-    assert not isinstance(manifest, list), manifest
+def test_ac3_the_package_states_its_lowest_engine() -> None:
+    """AC 3, PEM-B1: the release its stamp names; no engine call shows an older one."""
+    manifest = read_manifest(ROOT)
+    assert isinstance(manifest, PackageManifest), manifest
     assert manifest.min_engine == "0.12.1"

@@ -1,36 +1,38 @@
-"""The packages of this repository state their lowest engine, and the specs of that rule stay within budget.
-The packages are found by their manifest and never named (ADR `the-engine-names-no-workflow`)."""
+"""The packages of this repository state their lowest engine; the specs of the rule keep their budgets."""
 
 from __future__ import annotations
 
 from tempergraph.constants import ENGINE_VERSION
-from tempergraph.package.changelog import semver
+from tempergraph.contracts import PackageManifest
 from tempergraph.package.manifest import read_manifest
 
-from .conftest import REPO_ROOT, workflow_packages
+from .conftest import DOCS, workflow_packages
 
-SPECS = REPO_ROOT / "plugins" / "tempergraph" / "docs" / "specs"
+SPECS = DOCS / "specs"
 
 
-def test_every_package_states_a_lowest_engine_the_engine_meets_ac3() -> None:
-    """AC 3: each manifest read through the manifest reader states `min_engine`, at most the engine's version."""
+def _triple(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def test_ac3_every_package_states_a_lowest_engine_the_engine_meets() -> None:
+    """AC 3: each manifest found reads through the manifest reader and states a version at most the engine's."""
     packages = workflow_packages()
     assert packages
-    stated = set()
+    stated: set[str] = set()
     for root in packages:
         manifest = read_manifest(root)
-        assert not isinstance(manifest, list), (root.name, manifest)
-        assert manifest.min_engine is not None, f"{root.name} states no min_engine"
-        assert semver(manifest.min_engine) <= semver(ENGINE_VERSION), root.name
+        assert isinstance(manifest, PackageManifest), (root.name, manifest)
+        assert manifest.min_engine is not None, root.name
+        assert _triple(manifest.min_engine) <= _triple(ENGINE_VERSION), root.name
         stated.add(manifest.min_engine)
-    # The values the plan fixes (0.12.0 and 0.12.1), checked without naming a package (EWB, issue #311).
-    assert stated == {"0.12.0", "0.12.1"}, stated
+    assert stated == {"0.12.0", "0.12.1"}
 
 
-def test_the_new_spec_and_the_pointer_stay_within_budget_ac4() -> None:
-    """AC 4: the new spec and the spec with the pointer are within 400 lines and 30,720 bytes; the pointer stays."""
+def test_ac4_the_rule_spec_and_the_pointer_stay_within_budget() -> None:
+    """AC 4: the rule lives in a spec of its own and workflow-package.spec.md holds only a pointer, within budget."""
     for name in ("package-engine-minimum.spec.md", "workflow-package.spec.md"):
-        data = (SPECS / name).read_bytes()
-        assert len(data) <= 30_720, name
-        assert len(data.decode().splitlines()) <= 400, name
-    assert "package-engine-minimum.spec.md" in (SPECS / "workflow-package.spec.md").read_text()
+        path = SPECS / name
+        assert len(path.read_text(encoding="utf-8").splitlines()) <= 400, name
+        assert path.stat().st_size <= 30720, name
+    assert "package-engine-minimum.spec.md" in (SPECS / "workflow-package.spec.md").read_text(encoding="utf-8")
