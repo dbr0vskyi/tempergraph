@@ -147,3 +147,13 @@ def test_an_environmental_result_pauses_before_a_target_is_read(repo: Path) -> N
     out, _ = run(repo, fixture())
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "escalation"
     assert [v for v, _ in entered(repo, "a")] == [1]
+
+
+def test_an_environmental_result_naming_an_unlisted_target_is_not_refused(repo: Path) -> None:
+    # CBT-AC2: pauses as an environmental escalation at once; no retry is spent on a refusal
+    plan(fail("nowhere", finding("c-x", "no git"), environmental=True))
+    out, _ = run(repo, fixture())
+    assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "escalation"
+    assert [v for v, _ in entered(repo, "a")] == [1] and [v for v, _ in entered(repo, "b")] == [1]
+    checks = [r for r in records(repo) if r.get("kind") == "check" and r.get("unit") == "s"]
+    assert len(checks) == 1 and "check_back_target_invalid" not in json.dumps(checks[0])

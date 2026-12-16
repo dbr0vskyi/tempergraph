@@ -1175,8 +1175,8 @@ def not_decided_blockers(res: CheckResult, not_selected: Any = ()) -> list[dict[
 
 def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
     """CNM-B11, CBT-B2: the note word and the reason when the result's statement or back target cannot be read.
-    Nothing reads `back_to` on a judged gate, on a gate whose policy is not `back`, or on a result that does not
-    fail, and nothing refuses it there."""
+    Nothing reads `back_to` on a judged gate, on a gate whose policy is not `back`, on a result that does not fail
+    with findings or on an environmental one, and nothing refuses it there."""
     stated = res.cannot_be_met
     if not isinstance(stated, dict):
         return "check_statement_invalid", "a statement that is not an object"
@@ -1187,10 +1187,12 @@ def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
         if not isinstance(value, str):
             return "check_statement_invalid", "a statement that is not text"
     if gate.judge is None and gate.on_fail == "back":
-        if res.back_to is not None and res.back_to not in gate.back_targets:
+        # CBT-B2: only a failed result with findings that is not environmental is read for its target
+        goes_back = (res.result == "FAIL" and any(f.status == "fail" for f in res.findings)
+                     and not environmental_route(res))
+        if goes_back and res.back_to is not None and res.back_to not in gate.back_targets:
             return "check_back_target_invalid", "a back target the gate does not list"
-        if (any(f.status == "fail" for f in res.findings) and not res.environmental
-                and not environmental_route(res) and res.back_to is None and len(gate.back_targets) > 1):
+        if goes_back and res.back_to is None and len(gate.back_targets) > 1:
             return "check_back_target_invalid", "no back target among several"
     return None
 
