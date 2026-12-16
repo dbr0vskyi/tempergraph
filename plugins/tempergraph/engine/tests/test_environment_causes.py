@@ -10,7 +10,7 @@ from typing import Any
 
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import standin
-from tempergraph.improve import filing, params
+from tempergraph.improve import filing, hold, params
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 from tempergraph.improve.record import read_findings
@@ -80,7 +80,7 @@ def test_enc_ac2_an_earlier_finding_31_days_old_leaves_its_machine_out(tmp_path:
 def test_enc_ac3_a_cause_on_two_machines_files_to_the_repository_of_its_side(tmp_path: Path) -> None:  # ENC-AC3
     cases = [(cand(cause="infra:spawn_failed"), filing.ENGINE_REPOSITORY),
              (cand(cause="environmental", side="workflow", failed=["a"]), REPO),
-             (cand(attributed=False, cause="answer_overrode:environment", side="workflow", criteria={"a": 1}), REPO)]
+             (cand(attributed=False, cause="environmental", side="workflow", failed=["b"]), REPO)]  # HLF-B5: no answer cause
     for c, repo in cases:
         hist = [{**h, "cause": c.finding["cause"]} for h in earlier("m1", "m2")]
         d = decide(c, hist, REPO, now=NOW)
@@ -89,6 +89,20 @@ def test_enc_ac3_a_cause_on_two_machines_files_to_the_repository_of_its_side(tmp
         host = MemoryCodeHost()
         assert [r["op"] for r in filing.file([d], host, Outbox.at(tmp_path / c.finding["cause"]))] == ["filed"]
         assert [i["repo"] for i in host.issues] == [repo]
+
+
+def test_enc_ac3_two_threads_on_two_machines_file_recurring_and_one_thread_on_two_machines_is_held() -> None:
+    # ENC-AC3, HLF-AC4
+    c = cand(cause="infra:spawn_failed")
+    two = earlier("m2")
+    d = decide(c, two, REPO, now=NOW)
+    assert (d.action, d.reason) == ("file", "recurring")
+    assert hold.apply(d, two, {}, NOW).action == "file"  # two threads saw it
+    same_thread = [made(thread="demo/T-1", machine="m2", cause="infra:spawn_failed")]
+    d = decide(c, same_thread, REPO, now=NOW)
+    assert (d.action, d.reason, d.counted["machines"]) == ("file", "recurring", 2)
+    held = hold.apply(d, same_thread, {}, NOW)
+    assert (held.action, held.reason) == ("record", "one_run")
 
 
 def test_enc_ac3_an_earlier_finding_of_class_designed_counts_its_machine() -> None:  # ENC-AC3, ENC-B4

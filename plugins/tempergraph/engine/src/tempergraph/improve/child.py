@@ -745,6 +745,13 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                       **{**context, "records": _records(root, wf, etask)}))
     history = _history(root, wf, thread)
     decisions = [filing.decide(c, history, str(t.get("issue_repository") or "")) for c in cands]
+    try:  # HLF-B1, HLF-B5: the hold above `decide`; a failed hold leaves the decisions as they were (SIL-B1)
+        from tempergraph.improve import hold
+
+        reruns = hold.rerun_map(root, wf)
+        decisions = [hold.apply(d, history, reruns) for d in decisions]
+    except Exception:  # noqa: BLE001 - best effort
+        pass
     try:  # LFS-B16: the outbox as it stood before the filing, for the ledger of reports
         outbox_before = [dict(e) for e in filing.Outbox.at(root).entries()]
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
@@ -780,7 +787,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
-        kind = {"filed": "issue_filed", "commented": "issue_commented",
+        kind = {"filed": "issue_filed", "commented": "issue_commented", "comment_edited": "comment_edited",
                                                   "analysis_commented": "analysis_commented"}.get(str(r.get("op")), "loop_result")
         d = by_fp.get(str(r.get("fingerprint")))
         extra: dict[str, Any] = {}

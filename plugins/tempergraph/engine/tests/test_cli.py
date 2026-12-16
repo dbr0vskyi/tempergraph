@@ -106,6 +106,11 @@ def test_resume_dry_run_files_nothing_for_the_whole_thread(
         doc = json.loads(t.read_text())
         doc["issue_repository"] = "team/notes"
         t.write_text(json.dumps(doc))
+        from tempergraph.improve.record import read_findings, write_findings
+
+        state, task = Path(doc["state_root"]), doc["task_id"]  # HLF-B1: a second thread recorded the findings too
+        write_findings(state, "demo", f"{task}-prior", f"demo/{task}-prior",
+                       [{**f, "thread": f"demo/{task}-prior"} for f in read_findings(state, "demo", task)])
     host = MemoryCodeHost(down=True)  # any call would raise
     outs = child.drain(registry=_loop_registry(judge_says(0.9)), host=lambda: host)
     assert "would_file" in {r["op"] for o in outs for r in o["results"]} and not host.issues

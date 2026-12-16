@@ -7,6 +7,7 @@ import dataclasses
 import json
 import shutil
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ import pytest
 
 from tempergraph.contracts import SessionResult
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import child, review
+from tempergraph.improve import causes, child, record, review
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.record import findings_path, read_findings, write_findings
 from tempergraph.store.layout import run_dir
@@ -827,6 +828,10 @@ def test_aln_ac24_an_observation_corroborated_by_a_model_free_fault_files(tmp_pa
     w.ticket["issue_repository"] = "acme/notes"
     _wrote(w)  # the unit `draft` wrote the cited file
     write_findings(w.root, "demo", "K-1", "demo/K-1", [_finding()])  # a model-free fault of the run on `draft`
+    cause = "artifact_observation:output_below_standard"  # HLF-B1: an earlier run of the workflow recorded it too
+    write_findings(w.root, "demo", "K-0", "demo/K-0", [{
+        **_finding(), "cause": cause, "lens": "artifact", "thread": "demo/K-0", "at": datetime.now(UTC).isoformat(),
+        "fingerprint": record.fingerprint(causes.cause_of(cause).side, "demo", cause, "draft")}])
     host = MemoryCodeHost()
     out = w.run(standin("claude", judges=[reply(kept_obs())]), host)
     (rec,) = w.artifact_records()
@@ -846,7 +851,7 @@ def test_aln_ac24_the_same_category_kept_on_a_unit_in_three_runs_files_from_the_
 
     host = MemoryCodeHost()
     earlier: list[Path] = []
-    for n in range(3):
+    for n in range(4):
         w = World(tmp_path / str(n), f"M-{n}")
         for d in earlier:  # the workflow's earlier runs, as their loop children left them
             shutil.copytree(d, run_dir(w.root, "demo", d.name))
@@ -854,10 +859,11 @@ def test_aln_ac24_the_same_category_kept_on_a_unit_in_three_runs_files_from_the_
         _wrote(w)
         w.run(standin("claude", judges=[reply(kept_obs())]), host)
         mine = [x for x in read_findings(w.root, "demo", w.task) if x.get("lens") == "artifact"]
-        assert len(mine) == (1 if n == 2 else 0)
-        assert len(host.issues) == (1 if n == 2 else 0)
+        assert len(mine) == (1 if n >= 2 else 0)
+        # HLF-B1, ALN-B34: the third run records it and one run saw it, so it is held; the fourth run files it
+        assert len(host.issues) == (1 if n == 3 else 0)
         earlier.append(run_dir(w.root, "demo", w.task))
-    assert mine[0]["runs"] == ["M-0", "M-1", "M-2"] and mine[0]["corroborated_by"] == "repeat"
+    assert mine[0]["runs"] == ["M-0", "M-1", "M-2", "M-3"] and mine[0]["corroborated_by"] == "repeat"
 
 
 def test_aln_ac11_a_none_found_answer_leaves_every_finding_in_place(tmp_path: Path) -> None:

@@ -43,16 +43,17 @@ def test_the_filing_clock_makes_two_utc_days(tmp_path: Path, monkeypatch: pytest
         child.process(friction_ticket(root, n), reg, host)
     assert len(host.issues) == 1
     ops = [[r["op"] for r in child.process(friction_ticket(root, n), reg, host)["results"]] for n in (4, 5)]
-    assert ops == [["commented"], ["comment_capped"]]  # the bound of the day follows the set clock
+    assert ops == [["commented"], ["comment_edited"]]  # SAC-B2: the fifth edits the comment, no second one is added
     commented = [r for n in (4, 5) for r in loop_rows(root, f"F-{n}") if r["kind"] == "issue_commented"]
     assert [r["ts"][:10] for r in commented] == [day1.date().isoformat()]
-    assert filing.comments_by_day(root, "demo", day1) == {("team/notes", 1): 1}
+    assert filing.comments_by_day(root, "demo", day1) == {("team/notes", 1): 1}  # SAC-B6: an edit is not counted
     set_day(monkeypatch, day2)  # the next UTC day starts at none
     out = child.process(friction_ticket(root, 6), reg, host)
-    assert [r["op"] for r in out["results"]] == ["commented"]
-    rows = [r for r in loop_rows(root, "F-6") if r["kind"] == "issue_commented"]
-    assert rows[0]["ts"][:10] == day2.date().isoformat()
-    assert filing.comments_by_day(root, "demo", day2) == {("team/notes", 1): 1}
+    assert [r["op"] for r in out["results"]] == ["comment_edited"]
+    assert len(host.comments) == 1  # still the one comment of the issue
+    edited = [r for r in loop_rows(root, "F-6") if r["kind"] == "comment_edited"]
+    assert edited[0]["ts"][:10] == day2.date().isoformat()
+    assert filing.comments_by_day(root, "demo", day2) == {}
 
 
 def test_the_clock_of_the_retry_wait_keeps_its_meaning() -> None:
@@ -86,7 +87,7 @@ def run_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, host: Any, n: int =
     root = root or tmp_path / ".tempergraph"
     set_day(monkeypatch, day)
     reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
-    t = {**friction_ticket(root, n, causes), **(ticket or {})}
+    t = {**friction_ticket(root, n, causes, second_run=True), **(ticket or {})}  # HLF-B1: a second run saw it
     results = child.process(t, reg, host)["results"]
     return [r for r in results if r["op"] != "bound"], root  # the `bound` records are read from the loop log
 
@@ -271,6 +272,7 @@ def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_th
     path = record.findings_path(root, "other", "F-2")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"schema_version": 1, "thread": "other/F-2", "findings": [row]}))
+    record.write_findings(root, "other", "F-prior", "other/F-prior", [{**row, "thread": "other/F-prior"}])  # HLF-B1
     t = {**friction_ticket(root, 2), "thread": "other/F-2", "workflow": "other", "task_id": "F-2",
          "fingerprints": [fp]}
     reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))

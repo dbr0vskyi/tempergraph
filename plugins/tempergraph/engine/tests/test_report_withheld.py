@@ -114,7 +114,7 @@ def test_a_waiting_entry_past_the_age_bound_is_withheld_as_expired(tmp_path: Pat
 def test_a_create_kept_for_the_cap_is_waiting_and_a_below_count_finding_leaves_no_row(tmp_path: Path) -> None:
     # LFS-AC17
     d = decision()
-    low = decide(friction(cause="retry_same_failure", fingerprint="7777000011112222"), [], REPO)
+    low = decide(friction(cause="retry_passed_unchanged:blocked", fingerprint="7777000011112222"), [], REPO)  # FFD-B7: by count
     assert low.action == "record"
     host = MemoryCodeHost(clock=lambda: NOW)
     box = Outbox.at(tmp_path)

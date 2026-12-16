@@ -15,7 +15,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child
 from tempergraph.improve.codehost import MemoryCodeHost
-from tempergraph.improve.record import read_findings
+from tempergraph.improve.record import read_findings, write_findings
 
 from .fixtures.subworkflows import home_dir, register_workflow
 from .test_loop_child import tickets
@@ -50,6 +50,8 @@ def test_a_friction_finding_on_a_child_unit_files_to_the_child_and_names_the_par
     assert f["side"] == "workflow" and f["class"] == "fault" and f["issue_repository"] == "acme/repo-setup"
     assert not [x for x in read_findings(root, "deliver", "T-1") if x["unit"] == "work" and not x.get("child")]
     (t,) = tickets()
+    write_findings(root, "deliver", "T-prior", "deliver/T-prior",  # HLF-B1: a second run saw the finding too
+                   [{**x, "thread": "deliver/T-prior"} for x in read_findings(root, "deliver", "T-1")])
     host = MemoryCodeHost()
     (out,) = child.drain(registry=registry(standin("claude", judges=[child_attributed])), host=lambda: host)
     assert [r["op"] for r in out["results"] if r["op"] != "recorded"] == ["filed"]

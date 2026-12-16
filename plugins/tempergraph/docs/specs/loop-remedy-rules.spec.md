@@ -2,7 +2,7 @@
 
 ## Purpose
 
-An issue the loop opens ends with a suggested remedy. This spec states what that line is: the id of a rule of a closed table whose condition the facts of the report meet, the rule's fixed words and the names of the report's fields that the rule rests on, or, when no rule holds, the words `not determined from the recorded facts`. A cause's code gives a finding its class and its side ([SIL-B11](self-improvement.spec.md)) and never alone decides the line, so two findings of one cause whose facts differ get different lines. The table holds three rules, each pointing a maintainer at the part of the run that a fact of the report decides: the loop budget, the retry accounting and the environment of a command. Every part of the line is a field of a declared type, so that no text of a run, of a model or of a person is in it. A maintainer who triages the loop's issues depends on it to be pointed at what is at fault, or to be told that the facts do not decide it.
+An issue the loop opens ends with a suggested remedy. This spec states what that line is: the id of a rule of a closed table whose condition the facts of the report meet, the rule's fixed words and the names of the report's fields that the rule rests on, or, when no rule holds, the words `not determined from the recorded facts`. A cause's code gives a finding its class and its side ([SIL-B11](self-improvement.spec.md)) and never alone decides the line, so two findings of one cause whose facts differ get different lines. The table holds a rule for each of three parts of a run that a fact of the report decides, the loop budget, the retry accounting and the environment of a command, and a rule for each cost cause and for the rare arm of a route, which rests on a figure and asks for a measurement before any change. Every part of the line is a field of a declared type, so that no text of a run, of a model or of a person is in it. A maintainer who triages the loop's issues depends on it to be pointed at what is at fault, or to be told that the facts do not decide it.
 
 ## Depends on
 
@@ -20,12 +20,13 @@ An issue the loop opens ends with a suggested remedy. This spec states what that
 - Which records make which cause: `friction-causes.spec.md`
 - How the seconds of a command ended at its limit are written under `## Run`: `loop-report-conditions.spec.md`
 - What the pause for a killed command holds: `killed-commands.spec.md`
+- Whether a finding that a rule names a remedy for files at its first sighting: `loop-held-findings.spec.md`
 
 ## Behaviours
 
 ### LRR-B1 The remedy line names a rule or says it is not determined
 
-WHEN the loop opens an issue THE loop SHALL write under `## Suggested remedy` one line made of the id of the first rule of LRR-B5 to LRR-B7 whose condition holds (an `enum`), that rule's fixed words (`engine text`) and the names of the report's fields that its condition reads (each an `enum`), or, when no rule's condition holds, the words `not determined from the recorded facts` (`engine text`) and nothing else ([LRF-B2](loop-report-fields.spec.md)).
+WHEN the loop opens an issue THE loop SHALL write under `## Suggested remedy` one line made of the id of the first rule of LRR-B5 to LRR-B8 whose condition holds (an `enum`), that rule's fixed words (`engine text`, at most 12 words) and the names of the report's fields that its condition reads (each an `enum`), or, when no rule's condition holds, the words `not determined from the recorded facts` (`engine text`) and nothing else ([LRF-B2](loop-report-fields.spec.md)).
 
 - GIVEN a finding whose facts meet the condition of a rule WHEN its issue opens THEN the section holds one line with that rule's id, its fixed words and the names of the fields it reads
 - GIVEN a finding of cause `step_timeout` whose segment ended in an exit WHEN its issue opens THEN the section holds `not determined from the recorded facts`
@@ -72,9 +73,25 @@ WHEN the segment of a finding ended in a pause with reason `command_killed` ([KI
 - GIVEN that command with a last finished run of 130 s WHEN the issue opens THEN the line says `not determined from the recorded facts`
 - GIVEN a pause that names two commands, one whose last finished run took 40 s of 100 s and one of which no run finished WHEN the issue opens THEN the line says `not determined from the recorded facts`
 
+### LRR-B8 A cost finding with its figures recorded points at a rule of its own
+
+WHEN a finding of cause `cost_repeat_share`, `cost_retry_after_check`, `cost_judge_over_step`, `cost_expensive_unblocked`, `cost_recurring_blocker`, `cost_first_attempt_share`, `cost_quiet_judge`, `cost_first_try_check_fail` or `route_rare_arm` shows, as numbers, the figures that the rule of its cause reads THE loop SHALL name that rule, an id of its own, resting on those figures.
+
+- GIVEN a finding of cause `cost_quiet_judge` whose report shows its pass rate and its judge's share of the step's cost WHEN its issue opens THEN the line names the rule of that cause and lists those figures, each with the value the report shows
+- GIVEN a finding of cause `route_rare_arm:c` whose report shows the arm's share and the runs counted WHEN its issue opens THEN the line names the rule of `route_rare_arm`
+- GIVEN a finding of cause `cost_first_attempt_share` whose share is not recorded WHEN its issue opens THEN the line says `not determined from the recorded facts`
+
+### LRR-B9 The words of a cost rule keep the caution
+
+WHEN the loop names the rule of a cost cause or of `route_rare_arm` (LRR-B8) THE loop SHALL write fixed words that say the figure may be right, ask for a measurement before any change and say not to remove anything on this count alone.
+
+- GIVEN a finding of cause `cost_first_try_check_fail` whose share and visits are recorded WHEN its issue opens THEN the words of the line say that the figure may be right, ask for a measurement before any change and say not to remove anything on this count alone
+- GIVEN the issues of two cost causes WHEN they open THEN their rule ids differ and the words of each line keep the three cautions
+
 ## Acceptance criteria
 
-- LRR-AC1 (LRR-B1): Against a fake code host, the issue of a fixture finding whose facts meet a rule holds under `## Suggested remedy` one line with that rule's id, its fixed words and the names of the fields it reads, the issue of a fixture finding whose facts meet no rule holds `not determined from the recorded facts`, and a canary planted in the run's request, a judge's answer and a recorded cause analysis is in no word of either line
+- LRR-AC1 (LRR-B1): Against a fake code host, the issue of a fixture finding whose facts meet a rule holds under `## Suggested remedy` one line with that rule's id, its fixed words and the names of the fields it reads, the issue of a fixture finding whose facts meet no rule holds `not determined from the recorded facts`, the fixed words of a rule are at most 12, and a canary planted in the run's request, a judge's answer and a recorded cause analysis is in no word of either line
 - LRR-AC2 (LRR-B2, LRR-B3): Against a fake code host, two fixture findings of cause `retries_spent` whose facts differ leave different lines, and a finding whose rule would read a fact that reads `not recorded` leaves `not determined from the recorded facts`
 - LRR-AC3 (LRR-B4): Against a fake code host, every field that the line of a fixture finding lists is held by the same issue with the value the rule read
 - LRR-AC4 (LRR-B5, LRR-B6, LRR-B7): Against a fake code host, a fixture spent loop budget over judgements that blocked on two criteria, a fixture unit whose retries were spent by a check that failed one id while its judgement blocked another, and a fixture command killed at its limit after a last finished run that took fewer seconds than the command was given leave three issues whose lines name `loop_budget_blockers_differ`, `retry_accounting_ids_differ` and `command_limit_environment`, no two alike, and the same fixtures with one blocker repeated, an id in both sets and a last finished run that took longer than the command was given leave `not determined from the recorded facts`
+- LRR-AC5 (LRR-B8, LRR-B9): Against a fake code host, a fixture issue of each cause of LRR-B8 whose figures are recorded names a rule of its own, no two alike, lists the figures it rests on with the values the report shows and holds words of at most 12 that say the figure may be right, ask for a measurement before any change and say not to remove anything on this count alone, and the same fixture issue with its figures not recorded says `not determined from the recorded facts`

@@ -20,6 +20,7 @@ from tempergraph.executors.standins import standin
 from tempergraph.improve import child
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.record import read_findings, write_findings
 from tempergraph.run import runner
 from tempergraph.run.runner import RunSettings
 
@@ -74,6 +75,9 @@ def drained(path: Path) -> tuple[dict[str, Any], dict[str, Any], MemoryCodeHost]
     """The ticket as written, the child's result and the host after the child has judged and filed."""
     doc = json.loads(path.read_text())
     path.write_text(json.dumps({**doc, "issue_repository": "team/notes", "review": "off"}))
+    root, task = Path(doc["state_root"]), doc["task_id"]
+    lines = [{**f, "thread": f"demo/{task}-prior"} for f in read_findings(root, "demo", task)]
+    write_findings(root, "demo", f"{task}-prior", f"demo/{task}-prior", lines)  # HLF-B1: a second run saw them too
     host = MemoryCodeHost()
     (out,) = child.drain(registry=registry(standin("claude", judges=[judge_says(0.9)])), host=lambda: host)
     return doc, out, host

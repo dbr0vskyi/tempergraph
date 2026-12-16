@@ -187,6 +187,28 @@
       "line": "A package may state min_engine; an older engine refuses it as engine_too_old, and workflows list and update --check show it.",
       "group": "Authoring",
       "note": "A package whose engine manifest states min_engine above the running engine is refused by workflows register, recorded not_loaded with the reason engine_too_old by reconcile and reinstall, and refused by run and run --check before any session. The message names both versions and `tempergraph update`. workflows list gives every row min_engine and engine_too_old, and update --check prints a workflow line with engine_update (gives or does_not_give) for such a package. A pin is kept."
+    },
+    {
+      "id": "E0.12.1-9",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The improvement loop files a finding only on a second run or a remedy rule, `improve held` lists the held ones, and a repeated sighting edits one comment.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or stored document of a workflow changes; findings held back are recorded and file when a second run or a remedy rule meets them"
+      },
+      "proof": [
+        "HLF-AC1",
+        "HLF-AC5",
+        "HLF-AC8",
+        "SAC-AC1"
+      ],
+      "line": "A finding files on a second run or a remedy rule, `improve held` lists the held ones, and a repeated sighting edits one comment.",
+      "group": "Improvement loop",
+      "note": "A finding that would file is held with the reason `one_run` until a second run saw it or a rule of the remedy table names its remedy (an outcome-lens fault of the engine is not held), and the causes `answer_overrode`, `upstream_confirmed`, `retry_same_failure`, `agent_decided` and `pushback` are held `never_filed`. The remedy table gains a rule for each cost cause. `tempergraph improve held [--json]` lists the findings still held, count first, from files only. A sighting of a cause with an open loop issue adds one \"seen again\" comment and each later sighting edits that comment in place; an edit does not count toward the day's bound."
     }
   ],
   "release": {

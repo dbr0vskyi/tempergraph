@@ -19,7 +19,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import causes, child
 from tempergraph.improve.codehost import MemoryCodeHost
-from tempergraph.improve.record import findings_path, read_findings
+from tempergraph.improve.record import findings_path, read_findings, write_findings
 from tempergraph.run.runner import resume, start
 from tempergraph.store.layout import run_dir, state_root_path
 
@@ -62,13 +62,17 @@ def attribute_all(req: Any) -> Any:
     return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
 
-def through_the_loop(repo: Path, task: str, dry_run: bool = False, spec: Any = None) -> tuple[
+def through_the_loop(repo: Path, task: str, dry_run: bool = False, spec: Any = None, second_run: bool = True) -> tuple[
         dict[str, dict[str, Any]], dict[str, dict[str, Any]], MemoryCodeHost]:
     """The loop child over the findings file of thread `demo/<task>` as the run left it. Returns the findings by
     cause, the child's results by cause and the host. With a `spec`, the ticket carries the names that workflow
-    declares, as a ticket of a run does (LRF-B3)."""
+    declares, as a ticket of a run does (LRF-B3). A finding files from a second run (HLF-B1), so with `second_run`
+    another thread of the workflow records the same findings first."""
     root = state_root_path(repo)
     lines = read_findings(root, "demo", task)
+    if second_run:
+        write_findings(root, "demo", f"{task}-prior", f"demo/{task}-prior",
+                       [{**x, "thread": f"demo/{task}-prior"} for x in lines])
     ticket = {"ticket_id": f"w-{task}", "thread": f"demo/{task}", "workflow": "demo", "task_id": task,
               "state_root": str(root), "issue_repository": "team/notes", "dry_run": dry_run, "executor": "claude",
               "fingerprints": sorted({x["fingerprint"] for x in lines}),
@@ -195,9 +199,12 @@ def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, 
     for cause in ("loop_budget_spent", "trip_back:draft", "judge_blocked:c-review"):
         assert found[cause]["class"] == "fault", cause
         assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
+    for cause in ("trip_back:draft", "judge_blocked:c-review"):
         assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
+    # HLF-B5: a spent loop budget no rule of the remedy table holds for is never filed, however many runs saw it
+    assert (got["loop_budget_spent"]["op"], got["loop_budget_spent"]["reason"]) == ("recorded", "never_filed")
     assert found["judge_blocked:c-review"]["count"] == 1  # the count follows the criteria blocked: `c-review` once
-    assert len(host.issues) == (0 if dry_run else 4)  # the block on `c-review-b` is a cause of its own
+    assert len(host.issues) == (0 if dry_run else 3)  # the block on `c-review-b` is a cause of its own
 
 
 def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault() -> None:  # FRC-AC19, AC 2
@@ -244,13 +251,13 @@ def test_an_answer_past_an_environmental_failure_is_recorded_local_in_three_runs
     no_canary(repo, "T-3", host)
 
 
-def test_an_answer_past_a_failing_check_files_by_the_count_only_when_it_names_a_criterion(repo: Path) -> None:
-    # FFD-AC7, FFD-AC17, AC 1
+def test_an_answer_past_a_failing_check_that_names_a_criterion_is_never_filed(repo: Path) -> None:
+    # HLF-AC5, FFD-AC17, AC 2
     override_runs(repo, False, (finding("c-a", CANARY),))
     found, got, host = through_the_loop(repo, "T-3", spec=fixture())  # LRF-B3: `c-a` is a criterion the fixture declares
     assert found["answer_overrode:check"]["criteria"] == {"c-a": 1}
-    assert got["answer_overrode:check"]["op"] == "filed", got["answer_overrode:check"]
-    assert [i for i in host.issues if "answer_overrode:check" in i["body"]]
+    assert (got["answer_overrode:check"]["op"], got["answer_overrode:check"]["reason"]) == ("recorded", "never_filed")
+    assert not [i for i in host.issues if "answer_overrode:check" in i["body"]]
     no_canary(repo, "T-3", host)
 
 
@@ -277,7 +284,8 @@ def test_a_retry_that_meets_the_same_blocker_names_it_and_files_by_the_count(rep
     found, got, host = through_the_loop(repo, "T-3")
     for cause in ("retry_same_failure", "retries_spent"):
         assert found[cause]["unit"] == "draft" and found[cause]["failed"] == ["c-file"], cause
-        assert got[cause]["op"] == "filed", cause
+        # HLF-B5: no rule of the remedy table holds for either, so neither is filed whatever the runs
+        assert (got[cause]["op"], got[cause]["reason"]) == ("recorded", "never_filed"), cause
     (no_unit,) = [x for x in read_findings(state_root_path(repo), "demo", "T-3")
                   if x["cause"] == "retries_spent" and not x["unit"] and x["segment_exit"] == 3][-1:]
     rows = [json.loads(ln) for ln in child.loop_log(state_root_path(repo), "demo", "T-3").read_text().splitlines()]

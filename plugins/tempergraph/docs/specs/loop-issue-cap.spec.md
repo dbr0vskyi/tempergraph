@@ -26,6 +26,7 @@ A cap that a person or a package sets limits the new issues the loop opens in on
 - The `loop_summary` record and its fields `capped`, `issue_cap` and `list_unreadable`: `loop-summary-and-review-retries.spec.md`
 - How `status` shows those two fields: `durability-and-resume.spec.md`
 - The other fields of an outbox listing, and clearing the outbox: `engine-cli.spec.md`
+- A finding held instead of filed, which makes no create and counts toward no cap: `loop-held-findings.spec.md`
 
 ## Behaviours
 

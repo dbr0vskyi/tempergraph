@@ -262,6 +262,10 @@ def review_ticket(root: Path, task: str, n: str) -> dict[str, Any]:
 
 def test_a_review_repeat_files_once_and_comments_on_its_second_sight(tmp_path: Path) -> None:  # SRV-AC11
     host = MemoryCodeHost()
+    build_code_run(tmp_path, "F-0")  # HLF-B1: one run saw the repeat, so it is held; the next run files it
+    held = child.process(review_ticket(tmp_path, "F-0", "t-1"), registry(standin("claude", judges=[kept_block()] * 3)),
+                         host)
+    assert [(r["op"], r["reason"]) for r in held["results"]] == [("recorded", "one_run")] and not host.issues
     build_code_run(tmp_path, "F-1")
     out = child.process(review_ticket(tmp_path, "F-1", "t0"), registry(standin("claude", judges=[kept_block()] * 3)),
                         host)
@@ -292,19 +296,24 @@ def test_a_person_filed_issue_bound_to_the_repeat_takes_the_comment(tmp_path: Pa
     build_code_run(tmp_path, "H-1")
     out = child.process(review_ticket(tmp_path, "H-1", "h0"), registry(standin("claude", judges=[kept_block()] * 3)),
                         host)
+    assert not host.comments  # HLF-B1: the first run holds the repeat; nothing is written on the person's issue
+    build_code_run(tmp_path, "H-2")
+    out = child.process(review_ticket(tmp_path, "H-2", "h1"), registry(standin("claude", judges=[kept_block()] * 3)),
+                        host)
     assert [i["number"] for i in host.issues] == [7]  # no new issue
     assert [c["number"] for c in host.comments] == [7]
     assert {r["op"] for r in out["results"]} >= {"prebound"}
 
 
-@pytest.mark.parametrize("runs", [1, 2, 3])
-def test_a_review_repeat_across_runs_files_from_the_third_run(tmp_path: Path, runs: int) -> None:  # SRV-AC11
+@pytest.mark.parametrize("runs", [1, 2, 3, 4])
+def test_a_review_repeat_across_runs_is_recorded_at_the_third_run_and_files_from_the_fourth(
+        tmp_path: Path, runs: int) -> None:  # SRV-AC11, SRV-AC18, HLF-AC1
     host = MemoryCodeHost()
     for n in range(runs):
         task = f"G-{n}"
         build_code_run(tmp_path, task, keys=("code.1.step",))
         child.process(review_ticket(tmp_path, task, f"g{n}"), registry(standin("claude", judges=[kept_block()])), host)
-    assert causes(tmp_path, f"G-{runs - 1}") == (["review_repeat:prompt_misread"] if runs == 3 else [])
-    assert len(host.issues) == (1 if runs == 3 else 0) and not host.comments
-    if runs == 3:
-        assert "runs `G-0`, `G-1`, `G-2`" in host.issues[0]["body"]
+    assert causes(tmp_path, f"G-{runs - 1}") == (["review_repeat:prompt_misread"] if runs >= 3 else [])
+    assert len(host.issues) == (1 if runs == 4 else 0) and not host.comments  # one run saw it at the third: held
+    if runs == 4:
+        assert "runs `G-0`, `G-1`, `G-2`, `G-3`" in host.issues[0]["body"]
