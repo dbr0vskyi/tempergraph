@@ -23,7 +23,7 @@ def test_cbt_ac1_the_new_record_restates_what_still_holds() -> None:
         assert part in decision
 
 
-def test_cbt_ac1_the_replaced_record_holds_its_title_and_one_pointer_line() -> None:
+def test_cbt_ac1_the_replaced_record_holds_its_title_and_one_pointer_line() -> None:  # task AC 4
     lines = [ln for ln in read(ADR / f"{OLD}.adr.md").splitlines() if ln.strip()]
     assert lines[0].startswith("# ")
     assert f"{NEW}.adr.md" in lines[1]

@@ -208,7 +208,7 @@ def judged(**gate: Any) -> dict[str, Any]:
     return {"judge": Judge(stance="V."), **gate}
 
 
-def test_a_gate_with_no_judge_pauses_on_a_check_that_passes_and_states(repo: Path) -> None:  # CNM-AC9, CNM-AC10, CNM-AC5, CNM-AC12
+def test_a_gate_with_no_judge_pauses_on_a_check_that_passes_and_states(repo: Path) -> None:  # task AC 2; CNM-AC9, CNM-AC10, CNM-AC5, CNM-AC12
     out, ex = run_it(repo, {"result": "PASS", "cannot_be_met": {"c-s": f"the file is gone {CANARY}"}})
     assert out.exit_code.name == "PAUSED" and out.payload["kind"] == "escalation"
     assert out.payload["reason"] == "cannot_be_met"
@@ -272,7 +272,7 @@ def cli_doc(repo: Path, spec: WorkflowSpec, *args: str) -> Any:
     return doc
 
 
-def test_why_and_the_detail_give_each_statement_with_its_source(repo: Path) -> None:  # CNM-AC6, CNM-AC7, LRF-AC3
+def test_why_and_the_detail_give_each_statement_with_its_source(repo: Path) -> None:  # task AC 3; CNM-AC6, CNM-AC7, LRF-AC3
     spec = fixture(**judged())
     out, _ = run_it(repo, {"result": "PASS", "cannot_be_met": {"c-s": f"check fact {CANARY}"}},
                     judges=(graded(2, n1=f"judge fact {CANARY}"),), **judged())

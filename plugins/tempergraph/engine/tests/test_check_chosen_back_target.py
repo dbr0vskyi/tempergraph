@@ -91,7 +91,7 @@ def entered(repo: Path, unit: str) -> list[tuple[int, str]]:
 
 
 def test_the_check_names_each_target_and_each_has_its_own_budget(repo: Path) -> None:
-    # CBT-AC1, CBT-AC3, HUM-AC11, HUM-AC12: back to b, then to a (another target, own loop budget), no retry
+    # task AC 1; CBT-AC1, CBT-AC3, HUM-AC11, HUM-AC12: back to b, then to a (another target, own loop budget), no retry
     plan(fail("b", finding("c-b", "b problem"), finding("c-b", "second")), fail("a", finding("c-a", "a problem")), PASS)
     out, ex = run(repo, fixture())
     assert out.exit_code is ExitCode.FINISHED, out.message
