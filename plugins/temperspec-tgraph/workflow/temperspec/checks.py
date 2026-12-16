@@ -2213,11 +2213,24 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
     found: list[CheckFinding] = []
     lines: list[str] = []
     asked: set[str] = set()
+    never = traceability.tests_never_run(Path(ctx.workdir))
+    listed: dict[tuple[str, str], str] = {}  # VFL-B8: (test, spec or file) -> its line
+
+    def never_run(test: str, target: str, how: str) -> bool:
+        if not traceability.is_never_run(never, test) or test in removed or _runs(ctx, plan.commands, test):
+            return False
+        listed.setdefault((test, target), f"Pinned by a test this run does not run: `{test}` {how} `{target}`"
+                          if how.startswith("names") else
+                          f"Pinned by a test this run does not run: `{test}` {how} of `{target}`")
+        return True
+
     for spec in specs:
         e = index[spec]
         lines.append(f"Tests that pin `{spec}`: carry its ids: " + (", ".join(e.carriers[:20]) or "none")
                      + "; test its form: " + (", ".join(e.form_tests[:10]) or "none"))
         for test in dict.fromkeys([*e.carriers, *e.form_tests]):
+            if never_run(test, spec, "carries an id" if test in e.carriers else "tests the form"):
+                continue
             if test in removed or test in asked or _runs(ctx, plan.commands, test):
                 continue
             asked.add(test)
@@ -2226,6 +2239,8 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
                                f"add a command that runs `{test}` under `## 3. Verification`"))
     for path in edited:
         for test in index[path].by_path:
+            if never_run(test, path, "names"):
+                continue
             if test in removed or test in asked or test in text or _runs(ctx, plan.commands, test):
                 continue
             asked.add(test)
@@ -2235,7 +2250,11 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
     if asked:  # a finding is clipped and the findings are capped: the evidence lists every test left out
         lines.insert(0, f"Tests the verification list leaves out ({criterion}): " + ", ".join(sorted(asked)))
     text_lines = "\n".join(lines)
-    return found[:12] or [_ok(criterion, place)], _clip(text_lines, PINS_CHARS).splitlines() if lines else []
+    out = _clip(text_lines, PINS_CHARS).splitlines() if lines else []
+    out += list(listed.values())[:10]
+    if len(listed) > 10:
+        out.append(f"... and {len(listed) - 10} more pinned by tests this run does not run")
+    return found[:12] or [_ok(criterion, place)], out
 
 
 def _budget(ctx: Any, plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:

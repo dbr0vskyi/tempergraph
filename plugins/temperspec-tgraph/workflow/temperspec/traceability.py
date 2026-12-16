@@ -177,6 +177,28 @@ def is_helper(helpers: list[str], path: str) -> bool:
     return any(path == h or path.startswith(h + "/") for h in helpers)
 
 
+def tests_never_run(workdir: Path) -> list[str]:
+    """RCM-B18: the `tests_never_run` entries that are paths inside the repository, normalised and each once; an
+    absolute path, a path with a `..` part and an entry that is no text are dropped, and a value that is no list
+    declares nothing."""
+    got = _commands_doc(workdir).get("tests_never_run")
+    out: list[str] = []
+    for entry in got if isinstance(got, list) else []:
+        if not isinstance(entry, str) or not entry.strip():
+            continue
+        path = posixpath.normpath(entry.strip())
+        if path.startswith("/") or ".." in path.split("/") or path == ".":
+            continue
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def is_never_run(paths: list[str], test: str) -> bool:
+    """RCM-B18: `test` is a declared never-run path or lies inside a declared never-run folder."""
+    return any(test == p or test.startswith(p + "/") for p in paths)
+
+
 def python_path(workdir: Path) -> list[str] | None:
     """RCM-B14: the `python_path` list of folders (an empty list included), or `None` when the key is absent or
     holds no list."""

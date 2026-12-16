@@ -31,6 +31,9 @@
     "plugins/tempergraph/engine/conftest.py",
     "plugins/temperspec-tgraph/pytest.ini"
   ],
+  "tests_never_run": [
+    "plugins/tempergraph/engine/tests/live"
+  ],
   "test_file_failures": {
     "cd plugins/tempergraph/engine && python -m pytest": {
       "exit_codes": [1],
