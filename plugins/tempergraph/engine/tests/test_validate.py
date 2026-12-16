@@ -259,7 +259,7 @@ def test_hum_ac13_on_fail_back_refusals_each_have_their_code() -> None:  # HUM-A
     mapped = dataclasses.replace(spec, units=units, order=("draft", "phase"))
     assert "back-on-map" in codes(mapped)
     assert "back-target-missing" in codes(_back_unit(back_targets=[]))
-    assert "back-targets-many" in codes(_back_unit(back_targets=["draft", "review"]))
+    assert codes(_back_unit(back_targets=["draft", "review"])) == set()  # several targets validate on a gate with no judge
     assert codes(_back_unit()) == set()  # a judge-less gate with one earlier back target validates
 
 

@@ -420,10 +420,7 @@ class _Validator:
             self.err("back-with-judge", name, "`on_fail: back` is declared on a gate with a judge; the judge "
                                               "decides where a run goes back")
         if not g.back_targets:
-            self.err("back-target-missing", name, "`on_fail: back` needs one back target")
-        elif len(g.back_targets) > 1:
-            self.err("back-targets-many", name, "`on_fail: back` takes exactly one back target, "
-                                                f"not {len(g.back_targets)}")
+            self.err("back-target-missing", name, "`on_fail: back` needs a back target")
 
     def _may_skip(self, name: str, g: Any) -> None:  # WFM-B14
         if not g.judge_may_skip:
