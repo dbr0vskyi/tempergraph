@@ -305,13 +305,27 @@ class Outcome:
     statuses: list[dict[str, Any]] = field(default_factory=list)
     remarks: list[str] = field(default_factory=list)  # RMK-B2: kept apart from `notes`, decides nothing
     cannot_be_met: dict[str, str] = field(default_factory=dict)  # CNM-B2: criterion id or number -> one scrubbed line
+    statements: list[dict[str, str]] = field(default_factory=list)  # CNM-B5: criterion, fact, source; the check's first
 
     def to_json(self) -> dict[str, Any]:
         return {"verdict": str(self.verdict), "blockers": self.blockers, "notes": self.notes, "gap": self.gap,
                 "remarks": self.remarks,
                 "confidence": self.confidence, "confidence_source": self.confidence_source,
                 "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses,
-                **({"cannot_be_met": self.cannot_be_met} if self.cannot_be_met else {})}
+                **({"cannot_be_met": self.cannot_be_met} if self.cannot_be_met else {}),
+                **({"statements": self.statements} if self.statements else {})}
+
+
+def statement_entries(gate: GateSpec, check: Mapping[str, Any], judge: Mapping[str, Any]) -> list[dict[str, str]]:
+    """CNM-B5: one entry for each statement of the check and of the judge, in the order of the gate's criteria, the
+    check's before the judge's for one criterion. A key that names no criterion of the gate is left out."""
+    out: list[dict[str, str]] = []
+    for i, c in enumerate(gate.criteria, 1):
+        cid = c.id or str(i)
+        for source, held in (("check", check), ("judge", judge)):
+            if cid in held:
+                out.append({"criterion": cid, "fact": clip(str(held[cid]), STATEMENT_LIMIT), "source": source})
+    return out
 
 
 def _graded(judgement: Judgement, gate: GateSpec,
@@ -448,7 +462,9 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
                      **({"owner_unknown": True} if f.owner_unknown and not f.defect_in
                         and status in ("PARTIAL", "UNMET") else {})}
                     for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only; JBP-B3
-    if out.cannot_be_met:  # CNM-B3: a statement pauses the run whatever the grades, before `unresolved_gap`
+    stated = dict(check.cannot_be_met) if check is not None else {}  # CNM-B9: the check's statements, kept apart
+    if out.cannot_be_met or stated:  # CNM-B3: a statement pauses the run whatever the grades, before `unresolved_gap`
+        out.statements = statement_entries(gate, stated, out.cannot_be_met)
         out.verdict, out.reason = Verdict.ESCALATE, "cannot_be_met"
         return out
     if escalate:

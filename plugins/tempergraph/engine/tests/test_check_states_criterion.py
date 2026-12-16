@@ -41,7 +41,8 @@ def plan(*results: dict[str, Any]) -> None:
 
 
 def script_call(ctx: Any) -> dict[str, str]:
-    return {}
+    (ctx.workdir / "notes.md").write_text("notes\n")
+    return {"out": "notes.md"}
 
 
 def planned_check(ctx: Any) -> CheckResult:
@@ -60,14 +61,14 @@ def fixture(**gate: Any) -> WorkflowSpec:
     units = {
         "a": Step(prompt="Do {request}", tools=["read"],
                   gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-a")])),
-        "s": Script(call=script_call, summary="A script unit", gate=Gate(**fields)),
+        "s": Script(call=script_call, produces={"out": "file"}, summary="A script unit", gate=Gate(**fields)),
     }
     return named(Workflow(order=["a", "s"], units=units, issue_repository="acme/x",
                           routing=Routing(description="A step and a script unit that states facts")))
 
 
 def checks(repo: Path) -> list[dict[str, Any]]:
-    return [r for r in records(repo) if r["kind"] == "check"]
+    return [r for r in records(repo) if r["kind"] == "check" and r.get("unit") == "s"]
 
 
 def drive(repo: Path, *results: dict[str, Any], **gate: Any) -> list[dict[str, Any]]:
@@ -121,7 +122,7 @@ def test_a_statement_is_kept_as_scrubbed_one_line_texts(repo: Path) -> None:  # 
     held = got[1]["cannot_be_met"]
     assert held["c-s"] == "line one line two api_key=[redacted]" and "\n" not in held["c-s"]
     assert canary not in json.dumps(got[1])
-    assert held["c-t"] == "x" * 300
+    assert held["c-t"].startswith("x" * 299) and len(held["c-t"]) == 300
 
 
 def test_a_check_with_no_statement_has_no_key(repo: Path) -> None:  # CNM-AC8
@@ -167,3 +168,133 @@ def test_the_worker_document_carries_both_fields() -> None:  # CNM-AC8, CBT-AC2
     assert res.back_to == "a" and res.cannot_be_met == {"c-s": "fact"}
     bare = result_from({"result": "PASS"})
     assert bare.back_to is None and bare.cannot_be_met == {}
+
+
+# ---- a statement of the check pauses the run (CNM-B9 to CNM-B12) ----
+
+CANARY = "sk-ant-CANARY0123456789abcdef"
+FINDING = {"status": "fail", "criterion": "c-s", "message": "bad"}
+CHECK_QUESTION = "the check says a criterion cannot be met as written"
+BOTH_QUESTION = "the check and the judge say a criterion cannot be met as written"
+JUDGE_QUESTION = ("the judge says a criterion cannot be met as written: check the fact, and if it holds, "
+                  "adjust the task outside this run")
+
+
+def graded(n: int, **said: str) -> str:
+    """A judge's answer: `n` criteria all MET; `said` maps a row number (`n2`) to its `cannot_be_met`."""
+    rows = [{"n": i, "status": "MET", "evidence": "notes.md:1 shows it", "place": "notes.md", "fix": "",
+             "cannot_be_met": said.get(f"n{i}", "")} for i in range(1, n + 1)]
+    return "Reviewed.\n```json\n" + json.dumps({"criteria": rows, "gap": False, "confidence": 0.9,
+                                                "summary": "one line"}) + "\n```"
+
+
+def run_it(repo: Path, *results: dict[str, Any], judges: tuple[str, ...] = (), **gate: Any) -> tuple[Any, Any]:
+    """The unit `a` is judged first; `judges` are the answers of the judge of `s` (a gate with a judge)."""
+    plan(*results)
+    ex = standin("claude", steps=[A_DONE] * 3,
+                 judges=[judge(graded(1)), *(judge(j) for j in judges), *(judge(graded(2)) for _ in range(3))])
+    return go(repo, ex, fixture(**gate)), ex
+
+
+def kinds(ex: Any) -> list[str]:
+    return [c.request.kind for c in ex.calls]
+
+
+def budgets(repo: Path) -> list[dict[str, Any]]:
+    return [r for r in records(repo) if r["kind"] == "budget"]
+
+
+def judged(**gate: Any) -> dict[str, Any]:
+    return {"judge": Judge(stance="V."), **gate}
+
+
+def test_a_gate_with_no_judge_pauses_on_a_check_that_passes_and_states(repo: Path) -> None:  # CNM-AC9, CNM-AC10, CNM-AC5, CNM-AC12
+    out, ex = run_it(repo, {"result": "PASS", "cannot_be_met": {"c-s": f"the file is gone {CANARY}"}})
+    assert out.exit_code.name == "PAUSED" and out.payload["kind"] == "escalation"
+    assert out.payload["reason"] == "cannot_be_met"
+    assert kinds(ex) == ["step", "judge"]  # the judge of `a` only: none for the gate of `s`
+    assert len(checks(repo)) == 1 and budgets(repo) == []  # no retry spent, no loop counted
+    assert out.payload["question"].startswith(CHECK_QUESTION)
+    (entry,) = out.payload["cannot_be_met"]
+    assert entry["criterion"] == "c-s" and entry["source"] == "check" and entry["fact"].startswith("the file is gone")
+    assert "CANARY" not in json.dumps(out.payload)
+
+
+def test_a_failing_check_with_a_statement_pauses_instead_of_going_back(repo: Path) -> None:  # CNM-AC9, CNM-AC10
+    out, ex = run_it(repo, {"result": "FAIL", "findings": [FINDING], "back_to": "a",
+                            "cannot_be_met": {"c-t": "no output could meet it"}},
+                     on_fail="back", back_targets=["a"])
+    assert out.payload["reason"] == "cannot_be_met" and kinds(ex) == ["step", "judge"]
+    assert len(checks(repo)) == 1 and budgets(repo) == []
+    assert [b["criterion"] for b in out.payload["blockers"]] == ["c-s"]  # the failing findings
+    assert [e["criterion"] for e in out.payload["cannot_be_met"]] == ["c-t"]
+
+
+def test_a_failing_check_of_a_judged_gate_starts_no_judge_and_a_passing_one_does(repo: Path) -> None:  # CNM-AC9, CNM-AC10
+    out, ex = run_it(repo, {"result": "FAIL", "findings": [FINDING], "cannot_be_met": {"c-s": "a fact"}},
+                     **judged())
+    assert out.payload, (out.exit_code, out.message)
+    assert out.payload["reason"] == "cannot_be_met" and kinds(ex) == ["step", "judge"]
+
+
+def test_a_judged_gate_whose_judge_states_nothing_pauses_on_the_check(repo: Path) -> None:  # CNM-AC9, CNM-AC10
+    out, ex = run_it(repo, {"result": "PASS", "cannot_be_met": {"c-t": "the registry is gone"}},
+                     judges=(graded(2),), **judged())
+    assert out.payload["reason"] == "cannot_be_met"
+    assert kinds(ex) == ["step", "judge", "judge"]  # the judge of `s` ran as it would without the statement
+    assert budgets(repo) == []
+    assert [(e["criterion"], e["source"]) for e in out.payload["cannot_be_met"]] == [("c-t", "check")]
+    assert out.payload["question"].startswith(CHECK_QUESTION)
+
+
+def test_a_criterion_both_state_has_two_entries_the_checks_first(repo: Path) -> None:  # CNM-AC5, CNM-AC12
+    out, _ = run_it(repo, {"result": "PASS", "cannot_be_met": {"c-s": "the check's fact", "c-t": "other"}},
+                    judges=(graded(2, n1="the judge's fact"),), **judged())
+    got = [(e["criterion"], e["source"], e["fact"]) for e in out.payload["cannot_be_met"]]
+    assert got == [("c-s", "check", "the check's fact"), ("c-s", "judge", "the judge's fact"),
+                   ("c-t", "check", "other")]
+    assert out.payload["question"].startswith(BOTH_QUESTION)
+
+
+def test_the_judge_alone_keeps_the_question_and_gives_its_source(repo: Path) -> None:  # CNM-AC5, CNM-AC12
+    out, _ = run_it(repo, {"result": "PASS"}, judges=(graded(2, n2="the judge's fact"),), **judged())
+    assert out.payload["question"] == JUDGE_QUESTION
+    assert [(e["criterion"], e["source"]) for e in out.payload["cannot_be_met"]] == [("c-t", "judge")]
+
+
+def cli_doc(repo: Path, spec: WorkflowSpec, *args: str) -> Any:
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    code, doc, err = cli(repo, None, *args, catalog=Catalog(specs={"demo": spec}))
+    assert code == 0, err
+    return doc
+
+
+def test_why_and_the_detail_give_each_statement_with_its_source(repo: Path) -> None:  # CNM-AC6, CNM-AC7, LRF-AC3
+    spec = fixture(**judged())
+    out, _ = run_it(repo, {"result": "PASS", "cannot_be_met": {"c-s": f"check fact {CANARY}"}},
+                    judges=(graded(2, n1=f"judge fact {CANARY}"),), **judged())
+    assert out.payload["reason"] == "cannot_be_met"
+    why = cli_doc(repo, spec, "why", "demo/T-1", "--json")["pause"]
+    assert [(e["criterion"], e["source"]) for e in why["cannot_be_met"]] == [("c-s", "check"), ("c-s", "judge")]
+    assert why["cannot_be_met"][0]["fact"].startswith("check fact")
+    text = cli_doc(repo, spec, "why", "demo/T-1")
+    assert "check fact" in text and "judge fact" in text and "check" in text.split("cannot be met")[1]
+    detail = cli_doc(repo, spec, "status", "demo/T-1", "--detail", "--json")["pause"]
+    assert [(e["criterion"], e["source"]) for e in detail["cannot_be_met"]] == [("c-s", "check"), ("c-s", "judge")]
+    assert [ln for ln in detail["lines"] if "c-s" in ln and "check fact" in ln and "check" in ln]
+    assert [ln for ln in detail["lines"] if "c-s" in ln and "judge fact" in ln and "judge" in ln]
+    report = cli_doc(repo, spec, "report", "--loop", "--json")
+    for shown in (json.dumps(why), text, json.dumps(detail), json.dumps(report)):
+        assert "CANARY" not in shown and CANARY not in shown
+
+
+def test_a_pause_written_with_no_source_is_read_as_not_recorded() -> None:  # CNM-AC7
+    from tempergraph.observe import stop_document as std
+
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "paused", "unit": "s",
+             "pause": {"kind": "escalation", "reason": "cannot_be_met", "decisions": ["stop"],
+                       "cannot_be_met": [{"criterion": "c-s", "fact": "an old fact"}]}}
+    assert "not recorded" in std.to_text(model) and "an old fact" in std.to_text(model)

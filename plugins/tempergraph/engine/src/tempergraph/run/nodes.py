@@ -91,6 +91,7 @@ from tempergraph.run.judging import (
     reread_needed,
     reread_prompt,
     reread_trigger,
+    statement_entries,
     text_digest,
 )
 from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, session_sink
@@ -1832,6 +1833,15 @@ class EngineNodes:
             env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
                              "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
             write["judgements"] = {unit: self._busy_judgement(env_blockers, busy)}
+            return write
+        if cres.cannot_be_met and (g.judge is None or cres.result != "PASS"):
+            # CNM-B9, CNM-B10: the check's statement ends the gate: no retry, no loop, no judge session of its own.
+            # A judged gate whose check passed goes on to its judge, and `derive` adds the statement to its pause.
+            write["judgements"] = {unit: {
+                "verdict": str(Verdict.ESCALATE), "reason": "cannot_be_met",
+                "statements": statement_entries(g, cres.cannot_be_met, {}),
+                "blockers": [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                              "fix": f.fix} for f in cres.findings if f.status == "fail"]}}
             return write
         if cres.result == "FAIL":
             if cres.environmental:

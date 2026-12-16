@@ -824,8 +824,10 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
             figure = "cost unknown" if total is None or e.get("completeness") == "incomplete" else f"cost {total} USD"
             lines.append(f"block repeat, {e.get('criterion')}: visits {', '.join(str(v) for v in visits)} {figure}")
     if p.get("reason") == "cannot_be_met":  # CNM-B7: each statement with its criterion and fact, and a line each
-        block["cannot_be_met"] = [_clipped(e) for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
-        lines += [f"cannot be met, {e.get('criterion')}: {e.get('fact')}" for e in block["cannot_be_met"]]
+        block["cannot_be_met"] = [{**_clipped(e), "source": _clipped(e.get("source")) or None}
+                                  for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
+        lines += [f"cannot be met, {e.get('criterion')}: {e.get('fact')} (source {e.get('source') or 'not recorded'})"
+                  for e in block["cannot_be_met"]]
     block["lines"] = lines
     return block
 

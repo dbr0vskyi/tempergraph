@@ -144,6 +144,7 @@ def test_cnm_ac5_the_payload_gives_each_statement_in_the_order_of_the_criteria(r
     assert payload["reason"] == "cannot_be_met" and payload["question"] == QUESTION
     assert [e["criterion"] for e in payload["cannot_be_met"]] == ["c-file", "c-two"]
     assert payload["cannot_be_met"][0]["fact"] == "first fact"
+    assert [e["source"] for e in payload["cannot_be_met"]] == ["judge", "judge"]  # CNM-AC5
     assert "CANARY" not in payload["cannot_be_met"][1]["fact"]
     assert [b["criterion"] for b in payload["blockers"]] == ["c-file"]
     assert "retry" in payload["decisions"] and "stop" in payload["decisions"]
@@ -178,6 +179,7 @@ def test_cnm_ac6_why_gives_the_question_and_the_statements_in_both_forms(repo: P
     assert pause["question"] == QUESTION
     (entry,) = pause["cannot_be_met"]
     assert entry["criterion"] == "c-file" and entry["fact"].startswith("the file is not in the repository")
+    assert entry["source"] == "judge"
     text = cli_doc(repo, "why", "demo/T-1")
     assert QUESTION in text and "c-file" in text and "the file is not in the repository" in text
     assert "CANARY" not in text and "CANARY" not in json.dumps(pause)
@@ -215,7 +217,7 @@ def test_cnm_ac7_the_detail_holds_the_question_the_entries_and_a_line_for_each(r
     pause = cli_doc(repo, "status", "demo/T-1", "--detail", "--json")["pause"]
     assert pause["question"] == QUESTION
     (entry,) = pause["cannot_be_met"]
-    assert entry["criterion"] == "c-file" and "CANARY" not in entry["fact"]
+    assert entry["criterion"] == "c-file" and "CANARY" not in entry["fact"] and entry["source"] == "judge"
     assert [ln for ln in pause["lines"] if "c-file" in ln and "the file is not in the repository" in ln]
     assert "CANARY" not in json.dumps(pause)
 
