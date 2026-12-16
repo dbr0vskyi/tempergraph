@@ -128,7 +128,7 @@ def test_pts_ac1_a_start_naming_package_files_runs_on_workers() -> None:  # PTS-
         assert 2 <= len(_prefixes(out)) <= _expected_workers(), out
 
 
-def test_pts_ac6_a_failed_test_ends_the_output_with_the_count_and_exit_code_1(tmp_path: Path) -> None:  # PTS-AC6
+def test_pts_ac6_a_failed_test_ends_the_output_with_the_count_and_exit_code_1(tmp_path: Path) -> None:  # PTS-AC6, task AC 6
     folder = tmp_path / "failing"
     _write(folder, "test_bad.py", "def test_bad():\n    assert False\n")
     for n in range(4):
@@ -166,7 +166,7 @@ def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(tmp_path
         assert len(_durations_calls(run.stdout)) == 20, run.stdout
 
 
-def test_pts_ac8_a_pytest_child_of_a_test_on_a_worker_is_no_worker(tmp_path: Path) -> None:  # PTS-AC8
+def test_pts_ac8_a_pytest_child_of_a_test_on_a_worker_is_no_worker(tmp_path: Path) -> None:  # PTS-AC8, task AC 6
     folder = tmp_path / "nesting"
     probe = "import os\n\ndef test_p():\n    print('XDIST=' + ','.join(sorted(k for k in os.environ if k.startswith('PYTEST_XDIST'))))\n"
     child_files = tmp_path / "child_files"
