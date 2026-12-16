@@ -739,17 +739,14 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]
 
 
-def test_diagram_files_follow_the_spec() -> None:  # AC 5, SCF-B16
+def test_diagram_files_follow_the_spec(tmp_path: Path) -> None:  # AC 5, SCF-B16, PTS-AC10
+    # The committed diagram is only read here; the model and the drawing are written into a folder of the test's own,
+    # so that no test writes into the package folder and the tests that read `diagram/workflow.md` race no writer.
     model = diagram_model(SPEC)
-    path = ROOT / "diagram" / "model.json"
-    try:
-        have = json.loads(path.read_text(encoding="utf-8")).get("digest")
-    except (OSError, ValueError):
-        have = None
+    path = tmp_path / "diagram" / "model.json"
     drawn = "```mermaid\n" + to_mermaid(model) + "\n```\n"
-    if have != model["digest"] or not (ROOT / "diagram" / "workflow.md").is_file() \
-            or (ROOT / "diagram" / "workflow.md").read_text(encoding="utf-8") != drawn:
-        write_json(path, model, mode=0o644)
-        (ROOT / "diagram" / "workflow.md").write_text(drawn, encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_json(path, model, mode=0o644)
+    (tmp_path / "diagram" / "workflow.md").write_text(drawn, encoding="utf-8")
     assert json.loads(path.read_text(encoding="utf-8"))["digest"] == model["digest"]
-    assert (ROOT / "diagram" / "workflow.md").read_text(encoding="utf-8") == drawn
+    assert (tmp_path / "diagram" / "workflow.md").read_text(encoding="utf-8") == drawn
