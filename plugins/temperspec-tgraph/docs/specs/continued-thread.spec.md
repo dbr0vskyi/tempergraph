@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A thread that continues another carries the adjustment its caller gave at the start: the criteria of the task the caller changed and the criteria it left out, each with a label and a reason. This spec says what the temperspec workflow does with it: how a label names a criterion, what its judges and early steps are told, how a judge reads a criterion left out and one changed, which findings of the review it sets aside, what the hand-off lists, and that a thread never reads a document of the thread it continues in place of one of its own. The engine derives each gate's decision and the verdict from the criteria the content states and caps the verdict for a criterion left out; the workflow changes no criterion, no declaration of a gate and no grade the engine derives. The caller who adjusts a task, the owner who reads the pull request and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
+A thread that continues another carries the adjustment its caller gave at the start: the criteria of the task the caller changed and the criteria it left out, each with a label and a reason. This spec says what the temperspec workflow does with it: how a label names a criterion, what its judges and early steps are told, how a judge reads a criterion left out and one changed, which findings of the review it sets aside, which criteria the checks of the plan and expand steps demand rows for, what the hand-off lists, and that a thread never reads a document of the thread it continues in place of one of its own. The engine derives each gate's decision and the verdict from the criteria the content states and caps the verdict for a criterion left out; the workflow changes no criterion, no declaration of a gate and no grade the engine derives. The caller who adjusts a task, the owner who reads the pull request and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -12,12 +12,15 @@ A thread that continues another carries the adjustment its caller gave at the st
 - `../../../tempergraph/docs/specs/run-outcome.spec.md`: the criterion left out that the outcome record lists, and the verdict it caps (OUT-B37, OUT-B38)
 - `independent-review.spec.md`: what makes a finding blocking and what a blocking finding does (IRV-B8, IRV-B9, IRV-B14)
 - `review-findings.spec.md`: the findings document, named by the task id (RVF-B1)
+- `plan.spec.md`: the check of the plan step, which demands a requirement row and a proof row for each criterion (`ts-plan-trace`)
+- `expand.spec.md`: the check of the expand step, which demands a proof row for each criterion (`ts-exp-tests`)
 
 ## Does not own
 
 - What the draft pull request's description lists of an adjustment: `pull-request-description.spec.md`
 - How the engine lists a criterion left out and caps the verdict: `../../../tempergraph/docs/specs/run-outcome.spec.md`
 - That a finding marked `cannot be met` pauses the run: `independent-review.spec.md`
+- What the checks of the plan step and of the expand step demand of every criterion the adjustment does not leave out: `plan.spec.md`, `expand.spec.md`
 
 ## Behaviours
 
@@ -89,6 +92,30 @@ WHEN a check, a script or the last stage looks for a document of the thread (its
 - GIVEN a branch that holds a findings document named by another task id and none named by this thread's ([RVF-B1](review-findings.spec.md)) WHEN the pull request text is written THEN it lists no finding of the earlier document
 - GIVEN a branch that holds the findings documents of both threads WHEN the pull request text is written THEN it lists the findings of the document named by this thread's task id and none of the other
 
+### CTD-B10 A criterion left out is demanded no row in the plan or in its proof table
+
+WHEN the check of the plan step ([ts-plan-trace](plan.spec.md)) or of the expand step ([ts-exp-tests](expand.spec.md)) reads the criteria of a thread whose adjustment lists a criterion as left out, by a label that names it (CTD-B1), THE workflow SHALL demand no requirement row and no proof row for that criterion, and SHALL demand for every other criterion what it demands for a thread that continues none.
+
+- GIVEN a triage note of three criteria, an adjustment that leaves out `c3` and a plan whose requirements and proof rows name criteria 1 and 2 only WHEN the check of the plan step runs THEN the check does not fail for criterion 3
+- GIVEN the same adjustment and a plan whose requirements and proof rows name criteria 1 and 3 only WHEN the check runs THEN it fails, naming criterion 2 as named by no requirement
+- GIVEN an adjustment whose only left-out label is `c4`, the same note and the first plan WHEN the check runs THEN it fails, naming criterion 3
+
+### CTD-B11 A row for a criterion left out is no failure
+
+WHEN the check of the plan step or of the expand step reads a plan that holds a requirement row or a proof row for a criterion that the thread's adjustment leaves out (CTD-B10) THE workflow SHALL report no failure for a row that names only criteria left out.
+
+- GIVEN an adjustment that leaves out `c3` and a plan that also holds a requirement row naming `AC 3` WHEN the check runs THEN no failing finding names criterion 3
+- GIVEN the same adjustment and a proof row for `AC 3` whose test file is the file of no test row WHEN the check runs THEN no failing finding names that row
+- GIVEN the same adjustment and a proof row naming `AC 2` and `AC 3` whose test file is the file of no test row WHEN the check runs THEN the check fails for that row, because it names a criterion that is not left out
+
+### CTD-B12 The evidence names each criterion that the check demands no row for
+
+WHEN the check of the plan step or of the expand step demands no row for a criterion because the thread's adjustment leaves it out (CTD-B10) THE workflow SHALL name that criterion in the check's evidence, with the words that the adjustment left it out.
+
+- GIVEN an adjustment that leaves out `c3` WHEN the check of the plan step passes a plan with rows for criteria 1 and 2 THEN its evidence names criterion 3 and says that the adjustment left it out
+- GIVEN an adjustment that leaves out `c2` and `c3` WHEN the check runs THEN its evidence names both criteria
+- GIVEN a thread that continues none, or an adjustment whose labels name no criterion, WHEN the check runs THEN its evidence names no criterion as left out
+
 ## Acceptance criteria
 
 - CTD-AC1 (CTD-B1): The pull request text of a fixture run started with `--continues` on a triage note of three criteria, with the left-out labels `3`, `c3`, `AC3`, `c4` and `docs`, lists the third criterion beside each of the first three labels and no criterion beside the last two
@@ -99,3 +126,6 @@ WHEN a check, a script or the last stage looks for a document of the thread (its
 - CTD-AC6 (CTD-B7): The prompts of the review, code and outcome judges in a fixture run started with `--continues` and a `--changed` entry tell each judge that the changed criterion is graded as the triage note states it and hold the entry's reason
 - CTD-AC7 (CTD-B8): The hand-off of a fixture run started with `--continues`, a `--left-out` entry and a `--changed` entry lists the left-out criterion and its reason under `Criteria not done` and the changed criterion and its reason under `Criteria changed`, and the outcome record of the same run holds the verdict `met_with_open`; a run with one kind of entry has the heading of that kind only and a run that continues none has neither
 - CTD-AC8 (CTD-B9): In a fixture run whose branch holds the documents of the thread it continues and none of its own, the check of each step that reads a document reports its own document missing, the pull request text lists nothing from an earlier document, and no check, script or last stage reads text of an earlier document; with the findings documents of both threads on the branch the pull request text lists those of the document named by its own task id
+- CTD-AC9 (CTD-B10, CTD-B12): In a fixture run started with `--continues` and a `--left-out` entry for criterion 3 of a triage note of three criteria, the check of the plan step passes a simple plan whose requirements and proof rows name criteria 1 and 2 only, with evidence that names criterion 3 as left out by the adjustment, and fails a plan with no row for criterion 2, naming it; the check of the expand step does the same for the proof table of a plan of phases
+- CTD-AC10 (CTD-B10, CTD-B12): In a fixture run started without `--continues`, and in one started with `--continues` whose only `--left-out` label is `c4` or whose only entry is a `--changed` entry, the check of the plan step fails a plan with no row for criterion 3, naming it, and its evidence names no criterion as left out
+- CTD-AC11 (CTD-B11): In a fixture run started with `--continues` and a `--left-out` entry for criterion 3, the check of the plan step passes a plan that holds a requirement row naming `AC 3` and a proof row for `AC 3` whose test file is the file of no test row, and fails a proof row naming `AC 2` and `AC 3` whose test file is the file of no test row

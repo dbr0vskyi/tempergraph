@@ -95,37 +95,58 @@ def _pauses(root: Path) -> list[str]:
             if r.get("token") == "ESCALATE"]
 
 
-# ts-code-empty, AC 1
-def test_ts_code_empty_ac1_a_module_the_interpreter_lacks_goes_back_at_the_code_gate_with_no_pause(repo: Path) -> None:
+def test_rns_ac2_a_module_the_interpreter_lacks_pauses_the_code_gate_on_the_first_attempt(repo: Path) -> None:
+    # RNS-AC2, AC 1
     _base(repo)
     stand = Stand(repo, {("code", 1): [MISSING], ("code", 2): [OK]})
+    out = start(_spec(), opr.TASK, {"request": "x"}, repo, opr._registry(stand), opr._settings())
+    assert out.exit_code is ExitCode.PAUSED and (out.payload or {}).get("unit") == "code", (out.message, out.payload)
+    assert out.reason == "escalation" and stand.seen["code"] == 1
+    first = _rows(repo, "check", "code")[0]
+    assert first["environmental"] is True, first
+    assert "no_such_module_for_n4" in str(first["evidence"]) and "runner did not start" in str(first["evidence"])
+    assert _pauses(repo) == ["code"]
+
+
+def test_rns_ac2_a_command_that_starts_and_collects_no_test_goes_back_with_verified_nothing(repo: Path) -> None:
+    # RNS-AC2, AC 1
+    _base(repo)
+    stand = Stand(repo, {("code", 1): ["pytest no_such_dir_for_n4"], ("code", 2): [OK]})
     out = start(_spec(), opr.TASK, {"request": "x"}, repo, opr._registry(stand), opr._settings())
     assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
     first = _rows(repo, "check", "code")[0]
     assert "verified nothing" in str(first["evidence"]) and first["environmental"] is False, first
     assert _rows(repo, "gate", "code")[0]["token"] == "RETRY"
-    assert _pauses(repo) == []
-    assert stand.seen["code"] == 2  # sent back to the code step, which changed the command
+    assert _pauses(repo) == [] and stand.seen["code"] == 2
 
 
-# ts-code-base, ts-code-answered, ts-code-empty, OGT-AC28, AC 3, AC 2
-def test_ts_code_answered_ac2_the_answer_to_another_command_does_not_pass_the_missing_module(repo: Path) -> None:
+@pytest.mark.parametrize("base_failures", ["answer_once", "each_gate"])
+def test_rns_ac5_the_answer_to_another_command_does_not_pass_the_missing_module(
+        repo: Path, base_failures: str) -> None:
+    # RNS-AC5, AC 1
     _base(repo)
-    lists = {("code", 1): [MISSING], ("code", 2): [KNOWN], ("review", 1): [KNOWN, MISSING], ("code", 3): [OK]}
+    lists = {("code", 1): [KNOWN, MISSING], ("review", 1): [KNOWN, MISSING]}
     stand = Stand(repo, lists)
     registry = opr._registry(stand)
-    first = start(_spec(), opr.TASK, {"request": "x"}, repo, registry, opr._settings())
-    # AC 3: the test that fails the same at the base is environmental: the run pauses at the code gate
+    flags = {"code_mode.arm": "single", "settings.base_failures": base_failures}
+    first = start(_spec(), opr.TASK, {"request": "x"}, repo, registry,
+                  RunSettings(sleep=lambda s: None, flags=flags))
     assert first.exit_code is ExitCode.PAUSED and (first.payload or {}).get("unit") == "code", first.message
-    assert stand.seen["code"] == 2 and _rows(repo, "check", "code")[-1]["environmental"] is True
-    settings = RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"})
-    out = resume(_spec(), opr.TASK, repo, registry, decision="proceed", settings=settings)
-    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
-    # AC 2: the outcome gate passed the answered command by the record, failed the other as a plain failure
-    # and sent the run back; no pause for it
+    assert stand.seen["code"] == 1 and _rows(repo, "check", "code")[-1]["environmental"] is True
+    out = resume(_spec(), opr.TASK, repo, registry, decision="proceed",
+                 settings=RunSettings(sleep=lambda s: None, flags=flags))
+    assert out.exit_code is ExitCode.PAUSED and (out.payload or {}).get("unit") == "outcome", (out.message,
+                                                                                               out.payload)
     checked = _rows(repo, "check", "outcome")
-    assert checked and "verified nothing" in str(checked[0]["evidence"]), checked
-    assert checked[0]["environmental"] is False
-    assert [g["token"] for g in _rows(repo, "gate", "outcome")][0] == "BACK"
-    assert _pauses(repo) == ["code"]
-    assert stand.seen["code"] == 3
+    assert checked and checked[0]["environmental"] is True, checked
+    evidence = str(checked[0]["evidence"])
+    # the test that fails the same at the base passes by its answer under `answer_once` and is asked again under
+    # `each_gate`; the module has no answer, so the pause is for it alone under `answer_once`
+    if base_failures == "answer_once":
+        assert "no_such_module_for_n4" in evidence and "runner did not start" in evidence, evidence
+        assert "fails the same at the base" not in evidence, evidence
+    # no line of the pause says an answer stands for the module
+    assert not [ln for ln in evidence.splitlines()
+                if "no_such_module_for_n4" in ln and "answer stands" in ln], evidence
+    if base_failures != "answer_once":
+        assert "fails the same at the base" in evidence, evidence

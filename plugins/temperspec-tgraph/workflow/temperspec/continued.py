@@ -39,6 +39,20 @@ def criterion_number(label: str, known: list[int] | None = None) -> int | None:
     return number
 
 
+def left_out(ctx: Any, criteria: list[int]) -> list[int]:
+    """CTD-B10: the sorted numbers of the criteria of `criteria` that the adjustment leaves out by a label that names
+    one; a label that names no criterion gives nothing, and a thread that continues none gives `[]`."""
+    gone = {n for e in entries(ctx) if e.kind == "left_out"
+            for n in [criterion_number(e.label, criteria)] if n is not None}
+    return sorted(gone)
+
+
+def left_out_lines(skipped: list[int], covered: set[int]) -> list[str]:
+    """CTD-B12: one evidence line for each left-out criterion that has no row."""
+    return [f"criterion {n} is left out by the thread's adjustment: no requirement row and no proof row is "
+            "demanded for it" for n in skipped if n not in covered]
+
+
 def entries(ctx: Any) -> list[Entry]:
     """The entries of the thread's adjustment, `changed` first, at most 20, each reason at most 200 characters; empty
     for a thread that continues none."""

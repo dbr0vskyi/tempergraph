@@ -5,6 +5,7 @@ before (ts-code-base, ts-code-touch). The file builds its own stand-ins, so it p
 from __future__ import annotations
 
 import importlib
+import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -35,14 +36,39 @@ def _stood(found: Any) -> bool:
 
 
 @pytest.mark.parametrize("program", ["python", "python3", "/usr/bin/python3.11", "<workdir>/.venv/bin/python"])
-# ts-code-empty, AC 1
-def test_ts_code_empty_ac1_an_interpreter_that_cannot_find_a_module_verified_nothing(program: str) -> None:
+def test_rns_ac2_an_interpreter_that_cannot_find_a_module_is_environmental(program: str) -> None:
+    # RNS-AC2, AC 1
     tail = f"{program}: No module named nothing_here_at_all"
     found = _compare(_run(1, tail), _run(1, tail))
     assert found.status == "fail" and not _stood(found)
-    assert "verified nothing" in found.message and "nor at the base commit" in found.message
-    assert found.fix == checks.FIX_EMPTY and "module" in found.fix
-    assert not hasattr(found, "record")  # no fact stands for a command that verified nothing
+    assert type(found).__name__ == "_Environmental"
+    assert "nothing_here_at_all" in found.message and "runner did not start" in found.message
+    assert "verified nothing" not in found.message and "only exit codes were compared" not in found.message
+    assert found.fix == checks.FIX_MISSING
+    assert not found.record  # no fact stands for a runner that did not start
+
+
+def test_rns_ac2_a_declared_names_reading_does_not_hide_the_missing_module(tmp_path: Path) -> None:
+    # RNS-AC2, AC 1
+    (tmp_path / "tempergraph.commands.json").write_text(json.dumps({
+        "schema_version": 1, "commands": ["python"], "test_file_commands": ["python -m"],
+        "test_file_failures": {"python -m": {"names": r"^FAILED (\S+)"}}}), encoding="utf-8")
+    tail = "python: No module named nothing_here_at_all"
+    ctx = SimpleNamespace(
+        unit="code", settings={}, facts={}, workdir=str(tmp_path), request={},
+        git=SimpleNamespace(base="abc", changed_paths=[]), run=lambda cmd, **kw: _run(1, tail))
+    found = checks._compared(ctx, CMD, _run(1, tail), "ts-code-verify")
+    assert type(found).__name__ == "_Environmental" and not found.record
+    assert "no failing test was read" not in found.message and "runner did not start" in found.message
+
+
+def test_rns_ac2_a_collection_error_with_no_module_line_still_verified_nothing() -> None:
+    # RNS-AC2, AC 1
+    tail = "ERROR collecting t.py\n1 error during collection"
+    found = _compare(_run(2, tail), _run(2, tail))
+    assert found.status == "fail" and "verified nothing" in found.message
+    assert found.fix == checks.FIX_EMPTY and "module" not in found.fix
+    assert type(found).__name__ != "_Environmental"
 
 
 # ts-code-empty, AC 1

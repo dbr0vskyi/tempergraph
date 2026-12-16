@@ -77,6 +77,32 @@
         "RCM-AC17"
       ],
       "note": "A `names` pattern on a `test_file_failures` entry makes the code and outcome gates compare failing test names with the base run's: a new name fails the check, and a `proceed` answer stands only for the names it was given for. A command with no such declaration is judged by exit codes."
+    },
+    {
+      "id": "E0.9.1-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a command whose runner did not start pauses the run at once, and the plan and expand checks skip a criterion the adjustment leaves out",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A missing program or module pauses the run at once; the plan and expand checks demand no row for a left-out criterion.",
+      "group": "Plans",
+      "proof": [
+        "RNS-AC1",
+        "RNS-AC2",
+        "RNS-AC3",
+        "RNS-AC4",
+        "RNS-AC5",
+        "CTD-AC9",
+        "CTD-AC10",
+        "CTD-AC11"
+      ],
+      "note": "A command whose program is not on the machine, or whose interpreter cannot find a module with the same exit code at the base, pauses the gate on the first attempt with evidence naming what is missing. The plan and expand checks demand no requirement or proof row for a criterion the thread's adjustment leaves out."
     }
   ],
   "release": {
