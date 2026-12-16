@@ -1031,16 +1031,19 @@ def task_criteria(cell: str) -> set[int]:
     return {int(n) for n in re.findall(r"(?<![A-Z0-9-])AC\s*(\d+)\b", cell)}
 
 
-def proof_problems(plan: Plan, criteria: list[int]) -> list[str]:
+def proof_problems(plan: Plan, criteria: list[int], left_out: Sequence[int] = ()) -> list[str]:
     """The proof table of `## 3. Verification`: every acceptance criterion of the task has a row that names
-    a test file of a test row and one of the plan's verification commands."""
+    a test file of a test row and one of the plan's verification commands. A criterion in `left_out` needs no row, and
+    a row that names only such criteria is not judged."""
     bad: list[str] = []
     test_files = {r.file for r in plan.rows if r.kind == "test" and r.file}
-    proved: set[int] = set()
+    proved: set[int] = set(left_out)
     for cell, test, command in plan.proof:
         named = task_criteria(cell)
         if not named:
             bad.append(f"proof row `{cell or '?'}` names no criterion as `AC <n>`")
+            continue
+        if named <= set(left_out):
             continue
         if test not in test_files:
             bad.append(f"the test `{test or '?'}` of {cell} is the file of no test row")

@@ -2393,18 +2393,22 @@ def plan_check(ctx: Any) -> Any:
     else:
         found.append(_find("n_a", "ts-plan-links", path, "a complex plan gets its task rows from the expand step"))
 
+    left_lines: list[str] = []
     note_text, note_path = _read(ctx, "triage_note")
     if note_text is None:
         found.append(_find("fail", "ts-plan-trace", note_path, "the triage note cannot be read"))
     else:
         criteria = fmt.parse_triage(note_text).criteria
+        skipped = continued.left_out(ctx, criteria)  # CTD-B10
+        proved = {n for c, _, _ in plan.proof for n in fmt.task_criteria(c)}
+        left_lines = continued.left_out_lines(skipped, set(plan.requirement_criteria) | proved)
         lost = [_find("fail", "ts-plan-trace", path, f"acceptance criterion {n} is named by no requirement",
                       f"add a requirement row whose Criteria cell holds `AC {n}`")
-                for n in criteria if n not in plan.requirement_criteria]
+                for n in criteria if n not in plan.requirement_criteria and n not in skipped]
         if plan.complexity == "simple":  # a complex plan gets its proof table from expand
             lost += [_find("fail", "ts-plan-trace", "3. Verification", b,
                            "add a row `| AC <n> | <test file> | <command> |` for each criterion")
-                     for b in fmt.proof_problems(plan, criteria)[:8]]
+                     for b in fmt.proof_problems(plan, criteria, skipped)[:8]]
         found += lost or [_ok("ts-plan-trace", path)]
 
     value = _value(ctx, "complexity")
@@ -2444,7 +2448,7 @@ def plan_check(ctx: Any) -> Any:
     index = _index(ctx, files, plan) if files else {}
     arch, arch_lines = _architecture(ctx, plan, index)
     found += arch
-    res = _result(ctx, found, plan, facts=[*arch_lines, *_slice_lines(index, files), *pins])
+    res = _result(ctx, found, plan, facts=[*left_lines, *arch_lines, *_slice_lines(index, files), *pins])
     res.facts = {k: str(v) for k, v in fmt.plan_facts(plan, reading).items()}  # CDM-B2
     return res
 
@@ -2466,14 +2470,19 @@ def expand_check(ctx: Any) -> Any:
             for p in empty] + _marks(plan, "ts-exp-rows", path, done=False, ctx=ctx)
     found += rows or [_ok("ts-exp-rows", path)]
     note_text, note_path = _read(ctx, "triage_note")
+    left_lines: list[str] = []
     tests = [_find("fail", "ts-exp-tests", path, b, "put the test row first and name its criterion") for b in bad[:8]]
     tests += _removal_refusals(ctx, plan, "ts-exp-tests")
     if note_text is None:
         tests.append(_find("fail", "ts-exp-tests", note_path, "the triage note cannot be read"))
     else:
+        criteria = fmt.parse_triage(note_text).criteria
+        skipped = continued.left_out(ctx, criteria)  # CTD-B10
+        proved = {n for c, _, _ in plan.proof for n in fmt.task_criteria(c)}
+        left_lines = continued.left_out_lines(skipped, proved)
         tests += [_find("fail", "ts-exp-tests", "3. Verification", b,
                         "add a row `| AC <n> | <test file> | <command> |` for each criterion")
-                  for b in fmt.proof_problems(plan, fmt.parse_triage(note_text).criteria)[:8]]
+                  for b in fmt.proof_problems(plan, criteria, skipped)[:8]]
     found += tests or [_ok("ts-exp-tests", path)]
     found += _links_of(plan, "ts-exp-links", path)
     found += _commands(ctx, plan, "ts-exp-commands") or [_ok("ts-exp-commands", path)]
@@ -2483,7 +2492,7 @@ def expand_check(ctx: Any) -> Any:
     found.append(_committed(ctx, "ts-exp-commit"))
     pinned, pins = _pins(ctx, plan, text, "ts-exp-pins", path)
     found += pinned
-    res = checks.result(found, evidence="\n".join(pins))
+    res = checks.result(found, evidence="\n".join([*left_lines, *pins]))
     unopened = _unopened(ctx, plan, path)
     if unopened:  # the message of a finding is clipped; the evidence lists every row and path
         res.evidence = "\n".join([res.evidence, "Unopened files named by task rows:", *(f"{r}: {f}" for r, f in unopened)])
