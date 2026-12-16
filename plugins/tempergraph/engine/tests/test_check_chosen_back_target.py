@@ -131,6 +131,12 @@ def test_a_result_naming_no_usable_target_spends_a_retry_and_goes_nowhere(repo: 
     out, _ = run(repo, fixture())
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert [v for v, _ in entered(repo, "a")] == [1] and [v for v, _ in entered(repo, "b")] == [1]
+    checks = [r for r in records(repo) if r["kind"] == "check" and r.get("unit") == "s"]
+    assert [c["result"] for c in checks] == ["FAIL", "PASS"]  # the refused result is a FAIL, the retry then passes
+    assert checks[0]["environmental"] is False
+    assert any(n.startswith("check_back_target_invalid") for n in checks[0]["notes"])
+    spent = [r for r in records(repo) if r["kind"] == "budget" and r.get("unit") == "s"]
+    assert [(r["counter"], r["used"]) for r in spent] == [("retries", 1)]  # exactly one retry, no loop counted
 
 
 @pytest.mark.parametrize("named_target", [None, "a"])
