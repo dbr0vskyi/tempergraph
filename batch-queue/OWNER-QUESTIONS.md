@@ -28,13 +28,15 @@ State on 2026-12-13 (holds over the line of 2026-12-11 where they differ): nine 
 
 State on 2026-12-14 (holds over the lines of 2026-12-13 where they differ): nineteen questions are open in section A: Q55 (holds `q6a` and `e2a`), Q56 (holds `v1`), Q57 (holds `o1c2`), Q58, Q59, Q60 (holds the narrow rewrite of `u1`), Q61, Q62 to Q71 (new, below), and the carried Q52 and g4b limit question. Q65 holds `n2` and Q66 holds the main part of #591; Q62 and Q63 concern what #586 merges to `main`; Q64, Q67 to Q71 hold no run (Q67 to Q69 and Q71 state what the operator chose for now). The owner's instructions of 2026-12-13 ("merge the open pull requests into trunk for a single one", "Read issue #617", "Do the re-score when appropriate", "Prioritize quality over cost", "You're on your own till tomorrow, do your best effort to find answers and make best decisions based on our goals") are D77 to D81 in `HANDOVER.md`, "Decided 2026-12-13 and 2026-12-14" (D77 to D94); the operator's decisions taken under the last one are marked as open to the owner's correction. Q56 stays the owner's: an attempt to land the label files was denied by the permission system and not retried (D92).
 
+State on 2026-12-16 (holds over the lines of 2026-12-14 where they differ): the owner answered in an interactive session on 2026-12-15 (D100 to D112): Q55, Q56, Q57, Q59, Q60, Q62, Q65, Q66, Q67, Q70 and Q72; each question carries its answer at its end. The owner delegated seven questions ("You decide, I review after"): Q58, Q63, Q64, Q68, Q69, Q71 and Q73, which the operator decided (D114 to D120); each is marked as the operator's decision, open to the owner's correction, and none is an owner decision. Open for the owner in section A: Q74 (is a new gate capability a minor version), Q61, and the carried Q52 and g4b limit question. Q74 holds the release of 0.12.1 and 0.9.1 only if the answer is a minor version (D110); the others hold no run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q72.
+- Ids are stable: a removed id is not reused. The next free id is Q75.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -61,6 +63,8 @@ Meanwhile: a (`l1b` is queued at the front of slot 2).
 
 Meanwhile: `q6a` stays paused; `q6b` and the other three slots go on. The request draft `e2a` is owed and ready to launch on a yes.
 
+**Answered 2026-12-15 (D105), by the owner in an interactive choice: "ENGINE CAPABILITY FIRST".** Request `e2a` (read-only sessions per item between a gate's check and its judge) is built first, then `q6a` resumes. `e2a` landed (`2975cc727`); `q6a` restarts as a fresh thread from trunk with a start note, because its branch predates the capability.
+
 ### Q56. Is the branch `land/review-labels` pushed with the reviewer's login in 200 labels as the engine wrote it, or held? (D63, ledger row of 2026-12-10)
 
 The branch holds one local commit, `fcf21b70b` (trunk `58edd494d`): the 50 reviewed calibration cases of `independent_review` (200 labels, each with `reviewer` set to your login by the engine) and the first judge score. It is not pushed because the login is your name in the repository.
@@ -69,6 +73,8 @@ The branch holds one local commit, `fcf21b70b` (trunk `58edd494d`): the 50 revie
 - b. Hold. Trade-off: the labels and the score stay on the Pi; the main checkout holds the same changes uncommitted, so any move of that checkout must keep them.
 
 The operator's notes give no recommendation. Meanwhile: b (nothing is pushed).
+
+**Answered 2026-12-15 (D100), by the owner in an interactive choice: "Push as they are".** The 51 label files landed on trunk (`238876cc1`, CI 49529173214 green; a privacy check found only the approved reviewer login and signal words). The evals bar now says `independent_review` is "stale: brief_digest changed"; the re-score is owed, best after `v1`.
 
 ### Q57. Does `o1c2` replace the accepted record on the lost-runner hand-over, or is the record kept and `o1c2` dropped? (#319, request `o1c`, run `o1c2`)
 
@@ -79,6 +85,8 @@ The operator's notes give no recommendation. Meanwhile: b (nothing is pushed).
 
 The operator's notes give no recommendation beyond the dates above: the request and your decision of 2026-12-02 are later than the record of 2026-11-23. Meanwhile: b (the run's default; `o1c2` stays paused and holds no slot).
 
+**Answered 2026-12-15 (D106), by the owner in an interactive choice: "READ VERBS NEVER WRITE".** A new record replaces the one of 2026-11-23 (a pointer in the old one) and the hand-over gets its own verb. `o1c2` resumed with that answer and landed `f221c0c9d` with the verb `tempergraph handover`.
+
 ### Q58. Is a command prefix that a workflow declares published in reports to other repositories, or withheld there? (#475, run `l3`)
 
 The landing review of `l3` found that a command prefix a workflow DECLARES (type `tool name`, words only, no `/`) is published in the conditions section of a report to any repository, with no `withheld` rule like the one for a finding's path (your choice "Own repo only" for `l2`). The request asked for the prefix and LRF-B22 allows it. A prefix that names something private (a customer, a host) would be published upstream. `declared_tools` also admits every declared prefix as a granted tool name for all `tool name` fields.
@@ -87,6 +95,8 @@ The landing review of `l3` found that a command prefix a workflow DECLARES (type
 - b. Keep it as built. Trade-off: a workflow author who names a private tool in a command prefix publishes it; nothing in the engine can tell.
 
 The review suggests (a) ("consider withholding it when the repository is not the run's own"); the operator's notes give no recommendation of their own. Meanwhile: b (as landed; nothing is changed until you answer).
+
+**Delegated 2026-12-15 (D113): the owner said "You decide, I review after". The OPERATOR'S decision (D120), open to the owner's correction:** a command prefix that a workflow declares is withheld in reports to other repositories, as thread ids are. Built in the same request as the ids (`f13`, after `f12`).
 
 ### Q59. Does one pause become one issue with a row per cause (`l4` criterion 3), or does the accepted one-issue-per-cause rule stand? (#476, run `l4`)
 
@@ -97,6 +107,8 @@ Criterion 3 of `l4` has three cases: a finding per failed id of a check (built),
 
 The operator's notes give no recommendation beyond "kept for now". Meanwhile: b.
 
+**Answered 2026-12-15 (D109), by the owner in an interactive choice: "FILE LESS, HOLD THE REST"** (together with the loop ids and noise). Only a cause seen in more than one run or with a remedy rule is filed; never operator answers or generic buckets; the rest stays local; the one-issue-per-cause record stays. The noise issues were closed with a pointer, this once (nine, ledger row). Built as `f12`.
+
 ### Q60. May a lasting ruling stand in for an adjustment of the task? (D42 point 3, #402, #536, request `h2e`)
 
 D42 point 3 says no decision at a pause is given to later gates: a criterion is changed only by an adjustment of the TASK, from outside the run, by a person or an orchestrating agent after verifying that the run's reason is true. The accepted record `feedback-can-be-a-lasting-ruling` (`resume --ruling`, `--ruling-for`, `--revoke-ruling`) does exactly that as direction: feedback given at a pause is shown to every later attempt and judge of the run, so none of them raises again what the ruling covered. Since 2026-12-13 the operator gives every decision that narrows scope or rules a finding out as a ruling; the first use, on `l5` (criteria 3 and 4 deferred by your answer to Q50), held through the final gate, where the one-time feedback of 2026-12-08 to 2026-12-12 had not (D68). The request `h2e` (a repeat block pauses once; a judge can say a criterion cannot be met; nothing inside a run changes a criterion) leaves rulings as built. The narrow rewrite of `u1` (a ruling or an answer that narrows scope reaches every later gate) waits on this answer.
@@ -105,6 +117,8 @@ D42 point 3 says no decision at a pause is given to later gates: a criterion is 
 - b. No: a narrowed scope is always an adjustment of the task (D42, D43); a ruling stays direction for how to build and what to read, and a deferred criterion is removed from the task before the run starts. Trade-off: every deferral is a new request file and a new thread; the runs that stopped under #536 would be avoided only by writing the narrower task first.
 
 The operator's notes give no recommendation; the operator's own rule (D68) follows (a) in the meantime and marks every such ruling as the operator's, open to your correction. Meanwhile: a, as the operator's practice only; `h2e` is built without touching rulings.
+
+**Answered 2026-12-15 (D107), by the owner in an interactive choice: "NO".** A ruling may clarify, never narrow; leaving out or changing a criterion always goes through a continued thread. A rule for the operator from now on; a small engine and skill request (`h3`, live) states or refuses it.
 
 ### Q61. Is the test-collection command declared for this repository, so that the traceability matrix of `q6b` stops being dormant?
 
@@ -124,6 +138,8 @@ The landing of #579 (batch C) widened one gate on purpose and the landing review
 
 The operator's notes give no recommendation ("withhold there?"). Meanwhile: a (as built on trunk).
 
+**Answered 2026-12-15 (D108), by the owner in an interactive choice: "WITHHOLD ON OTHER REPOSITORIES"** (the loop ids, including this question). Thread and task ids, and the machine id as a digest, are not written in reports to a repository other than the workflow's own. Built as `f13`; the thread id in #528 was blanked by hand (ledger row).
+
 ### Q63. Is a closed remedy rule added so that the cost and rare-arm caution is published in an issue body? (#579, batch C, LRR-B1)
 
 #579 added findings for a cost rule and for a rare route arm, each with a remedy sentence that carries a caution ("measure a cheaper model", "the share may be right", "do not remove the arm"). Trunk's rule LRR-B1 decides what an issue's remedy line may be: a rule's words from a closed table, or "not determined from the recorded facts", never the cause's own sentence. The landing fitted the PR's tests to that rule, so the caution stays on the finding's own `remedy` (local) and the issue says "not determined from the recorded facts" (specs LCR-B5 and RAS-B4 say so). The landing decided this as the orchestrator's; the owner has not.
@@ -132,6 +148,8 @@ The operator's notes give no recommendation ("withhold there?"). Meanwhile: a (a
 - b. Keep it as landed. Trade-off: the issue states no remedy for these two causes; a reader may take the share as a reason to remove an arm or a judge; the caution is only in the local finding.
 
 The operator's notes give no recommendation. Meanwhile: b (as landed).
+
+**Delegated 2026-12-15 (D113): "You decide, I review after". The OPERATOR'S decision (D119), open to the owner's correction:** add fixed remedy rules for the cost and rare-arm findings, so the caution is published in closed wording (option a).
 
 ### Q64. Does the ratchet on oversized steps stay at 6, or are blockers demoted or split so that it goes back to 3? (#583, #584, batch B)
 
@@ -142,6 +160,8 @@ The operator's notes give no recommendation. Meanwhile: b (as landed).
 
 The operator's notes give no recommendation. Meanwhile: a.
 
+**Delegated 2026-12-15 (D113): "You decide, I review after". The OPERATOR'S decision (D118), open to the owner's correction:** bring the limit back toward 3 by moving the judge blockers that a program can decide into checks (`v1` is the first), never by demoting a blocker's severity; the ratchet stays at 6 until then.
+
 ### Q65. Does PRP-B20 widen to first-pass yield for a judged unit, and does the default target of a trial move? (#589, request `n2`)
 
 PRP-B20 refuses a trial before spend when its target is a judge grade (`gate_pass`, `criterion_met`, `outcome_met`) and the judge is not graded `reliable`. #589 asks that `first_pass_yield(unit)` of a unit whose gate has a judge be refused as well, because its first verdict is the judge's whenever the check passes (the reason of the record `paired-trial-on-a-fixed-case-set`). On trunk the code does what PRP-B20 says: it names three targets and leaves that one out, so this is a change to a stated rule, not a fix. It has a visible effect: `first_pass_yield(<unit>)` is the default target of a step-side trial (`improve/trials.py` near line 336), so every default trial of a judged unit would be refused until its judge is reliable and accepted, and two existing tests (`test_a_trial_decides_on_paired_cases`, `test_in_sample_case_is_reported_apart` in `tests/test_proposals.py`) run exactly that trial and would need a target or an accepted judge.
@@ -151,6 +171,8 @@ PRP-B20 refuses a trial before spend when its target is a judge grade (`gate_pas
 
 The operator's notes give no recommendation. Meanwhile: b. `n2` is HELD; its draft holds only the undisputed part (a refusal that names `run_cost` as a target that stays open, and a trial on `first_pass_yield` of a unit whose gate has no judge keeps the target), too thin to run alone.
 
+**Answered 2026-12-15 (D104), by the owner in an interactive choice: first-pass yield on a judged gate WAITS for an accepted judge, and the default trial target moves to one that needs no judge** (option a). Built as `t1b` (landed `ab196a2f4`). The notes do not say what became of the held draft `n2`.
+
 ### Q66. Is the accepted record on environmental failures superseded, so that failing test ids are compared with the base? (#591, request `n4`)
 
 The accepted record `a-failing-command-the-change-did-not-cause-is-environmental` chose the same exit code at the base (its option A) and rejected comparing failing lines (option D: a parser per tool, and the run record keeps only 40 lines); it states as a consequence that a new failure behind an old one with the same exit code escalates, and `ts-code-base` repeats it. #591 asks for more: compare the failing test ids at the gate with those at the base, and make the same exit code not enough when the ids cannot be read. The part nobody disputes landed as `n4` (a command whose runner never started is "verified nothing"). The main part changes a decided rule and needs a superseding record (the old one gets a pointer line, never an edit). Its engine need, a command run at the base with named files laid over it, landed as `n5`.
@@ -159,6 +181,8 @@ The accepted record `a-failing-command-the-change-did-not-cause-is-environmental
 - b. Keep the record. Trade-off: the same exit code stays enough, so a new failure behind an old one with the same exit code is read as environmental.
 
 The operator's notes give no recommendation. Meanwhile: b; #591 stays open and assigned.
+
+**Answered 2026-12-15 (D101), by the owner in an interactive choice: "Supersede: compare failures".** A new record supersedes `a-failing-command-the-change-did-not-cause-is-environmental` (a pointer in the old one), failing tests are compared with the base, the exit-code rule is the fallback where the repository declares no reading. Built as `p5` (finished, landing review in progress).
 
 ### Q67. Does a case that a grader patch made unscorable count as a loss, bar "shown better", or only get listed? (#590, request `n3c`, PRP-B19)
 
@@ -170,6 +194,8 @@ A grader trial compares the cases that both arms score. A patch that rewords a c
 
 The operator answered the run's own question at its pause (U1 = a, G4 = a: listed, not counted) and leaves the rule to you. Meanwhile: a.
 
+**Answered 2026-12-15 (D102), by the owner in an interactive choice: a case a patch made unscorable BARS "shown better"** (option c): the trial says "not comparable" until a person relabels. Built as `t1b` (landed `ab196a2f4`).
+
 ### Q68. Does "verified nothing" pause at once instead of two retries? (#591, `n4`)
 
 Since `n4`, a code-gate command whose runner never started (an interpreter that names a module it cannot find, with no test count, and the same exit at the base) reads "verified nothing": a plain failure of the check, so the code step is sent back twice (retry budget 2) and then the gate pauses; it never passes by itself. A retry cannot install the module, so the two retries are spent for nothing, with a possible effort escalation; the spec is silent on what happens when the retries run out.
@@ -178,6 +204,8 @@ Since `n4`, a code-gate command whose runner never started (an interpreter that 
 - b. Keep as built: retry twice, then pause. Trade-off: two useless retries per such incident, and the cost of the step sessions they start.
 
 The operator's notes give no recommendation. Meanwhile: b.
+
+**Delegated 2026-12-15 (D113): "You decide, I review after". The OPERATOR'S decision (D115), open to the owner's correction:** "verified nothing" pauses at once when the runner did not start (a retry cannot install it); it still retries when the runner started and ran no test (a step can fix a selector). Built as `p6`.
 
 ### Q69. Is a collection error that fails the same at the base "verified nothing" or environmental? (#582, `n4` landing review)
 
@@ -188,6 +216,8 @@ Since #582 the package's reading of a run that ran no test includes a pattern fo
 
 The operator's notes give no recommendation. Meanwhile: a (as built).
 
+**Delegated 2026-12-15 (D113): "You decide, I review after". The OPERATOR'S decision (D116), open to the owner's correction:** a collection error that fails the same at the base stays "verified nothing" (nothing was verified, so nothing may pass); the record that supersedes the environmental rule (Q66) states it.
+
 ### Q70. May a command run at the base get an environment other than the engine's own, the base checkout first? (CHK-B18's open question, request `n5b`)
 
 A command a check runs at the base (with or without files laid over it, `n5`) gets the engine's own environment less credential names, on purpose (CRE-B1, CHK-B12). With `PYTHONPATH` at the workspace, or an editable install of the project, a command at the base imports the live workspace's source and writes `__pycache__` into it; measured at the `n5` landing, also with `python_path=["."]`. CHK-B18 holds the question open ("should a run at the base put the checkout ahead of an installed copy; until answered: no"). `n5b` is written so that it is met without changing the environment: it states the limit and detects the exposure, and a call that was exposed is reported as not valid as a base run.
@@ -197,6 +227,8 @@ A command a check runs at the base (with or without files laid over it, `n5`) ge
 
 The operator's notes give no recommendation. Meanwhile: b.
 
+**Answered 2026-12-15 (D111), by the owner in an interactive choice: "YES for base runs only".** A command at the base gets the base checkout's declared source folders first and the known path variables into the live workspace removed; a new behaviour and a new decision record; ordinary commands unchanged. Built as `c2` (landed `cfa3766d8`).
+
 ### Q71. Does a proving test that passes at the base fail the gate when the source folders are unknown, or read "not verified"? (#592, request `n6`)
 
 `n6` (landed) runs each proving test file at the base with only the change's test files laid over it; a proving test that passes there sends the run back, because it proves nothing about the change. Where the repository declares no `python_path`, the base run may have imported the changed source (Q70), so a pass cannot be trusted. `n6` reads such a pass as "not verified", with the evidence, and never fails the gate for it; only an exit 0 with a declared `python_path` fails it. On THIS repository nothing is declared (`python_path`, `test_file_commands`, `test_helpers`), so the check is active, costs a base run for each proving file whose plan row names a command, and cannot enforce. Declaring them is the request `n6b` (to be written); the traceability matrix has the same kind of declaration open (Q61).
@@ -205,6 +237,37 @@ The operator's notes give no recommendation. Meanwhile: b.
 - b. "Not verified" (as built). Trade-off: no false block; the check enforces only where a repository declares its source folders, and until `n6b` it does not enforce here.
 
 The operator's notes give no recommendation. Meanwhile: b.
+
+**Delegated 2026-12-15 (D113): "You decide, I review after". The OPERATOR'S decision (D117), open to the owner's correction:** a proving test that passes at the base while the source folders are unknown stays "not verified" (option b); with Q70 (D111) and `n6c` the declared folders make it decidable on this repository.
+
+### Q72. Does a proving test that fails at collection at the base because it imports a module the change adds count as proof, or read "not verified"? (#592, request `n6b`)
+
+A proving test file is run at the base with only the change's test files laid over it. A file that imports a module the change adds fails there at collection: it ran no test. PTB-B4's second scenario (unreleased, from `n6`) says such a run still counts as proof. A fixture error may also not count as "ran and failed" (the package's `RAN_SOME` counts only passed and failed tests, a doubt the operator noted).
+
+- a. Proof (as PTB-B4's second scenario says). Trade-off: a feature that adds a module is not sent back for a test that only imports it; a vacuous test that only imports the new module counts as proof, the case #592 is about.
+- b. "Not verified": an import or collection error at the base is never proof. Trade-off: nothing is lost at the gate (only an exit 0 at the base fails it); a test that imports a new module proves nothing and the code judge may read the base proof as a shortfall (D127).
+
+The request `n6b` first kept it as proof and asked the run to tell it from an undeclared helper or stop and ask. The operator decided b at the run's pause (D121, open to the owner's correction).
+
+**Answered 2026-12-15 (D103), by the owner in an interactive choice: "KEEP"**: an import or collection error at the base is "not verified". It confirms the operator's decision. Built in `n6b` (landed in `open-next`, `9171c9b42`).
+
+### Q73. Do the plan's trace and proof-table checks demand rows for a criterion that the thread's adjustment leaves out? (#402, `h2pb` landing review)
+
+`ts-plan-trace` fails "acceptance criterion n is named by no requirement" and `ts-exp-tests` fails a proof table with no row `AC n`, for every criterion, also one that the start record of a continued thread leaves out. A left-out criterion is not built, so a plan cannot name it.
+
+- a. Skip a criterion the adjustment leaves out (it is held against no criterion). Trade-off: the plan checks no longer force a row for it; the listing of left-out criteria in the hand-off and the pull request text carries it.
+- b. Keep demanding rows. Trade-off: a continued thread must invent a row for what it does not build, or the plan gate fails.
+
+**Delegated 2026-12-15 (D113): the owner said "You decide, I review after". The OPERATOR'S decision (D114), open to the owner's correction:** a. Built as `p6` (after the landing of `p5`, same package files).
+
+### Q74. Is a new gate capability a minor version (0.13.0), rather than a patch note of kind "behaviour"? (`e2a`, E0.12.1-5)
+
+`e2a` adds readers to a gate: a new declaration `Readers(...)` on a gate and a block "Reader results" in the judge's prompt. The landing review found the change note's kind "added" needs a minor version, so the note was set to kind "behaviour" at landing and the capability is in the open 0.12.1 (E0.12.1-5, ledger row of 2026-12-15). Limits that go with it: 20 readers per gate by default (50 at most), run one after another, re-read on every retry, reports cut at 4,000 characters with no total bound (82,700 characters at 20); nothing stops a "met" when every reader failed (the judge is told). Gates without readers are byte-identical.
+
+- a. Release it as a minor version (0.13.0 and a matching temperspec version). Trade-off: the version says that a gate gained a capability and the open 0.12.1 would be renamed before the release (D110).
+- b. Keep it in 0.12.1 as a patch note of kind "behaviour". Trade-off: no rename; the version line understates a new declaration for workflow authors.
+
+The operator's notes give no recommendation. Meanwhile: b (as landed). The release of 0.12.1 and 0.9.1 waits for `k2` (D110), so the answer is needed before it.
 
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
@@ -222,6 +285,8 @@ Meanwhile: the limit behaves as the landed code says.
 
 - A new decision record was added by the run of `m2` (#392) and is on `dbr0vskyi/trunk`, to read: `plugins/tempergraph/docs/adr/a-sequential-map-may-send-the-run-back-from-an-item.adr.md` (88 lines; it lifts the refusal of MAP-B11 for maps whose items run one after another, the operator's decision in the table "Taken in standalone mode" of `HANDOVER.md`).
 - The decision record of `g1` (`plugins/tempergraph/docs/adr/a-long-command-takes-a-turn-that-every-run-on-the-machine-shares.adr.md`) has no status line and no row in the records index (`plugins/tempergraph/docs/adr/README.md`). To be fixed at the next landing, as a status line and an index row only; its body is not edited.
+- The loop issues the review left open on purpose (D125): #383, #453, #456, #519 and #451, which the review says need the owner's eye or are to keep. A privacy item without a decision: an operating-system release string in loop report bodies shows the machine class (D124).
+- Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
 
 ## B. Actions only the owner can take
 
@@ -242,3 +307,6 @@ No answer is needed; each is done by the owner when the time comes.
   system refuses `gh pr ready` and `gh pr merge` from an agent. The
   orchestrator prepares it (the release date is the merge day, D26)
   and says when it is ready.
+- Delete the old revision of the body of #528 in the web interface if wanted: GitHub keeps the edit history of an issue body, and only the owner can delete a revision (D125). The body now says "(workflow withheld)" and "(thread withheld)".
+- Review the seven decisions the owner delegated on 2026-12-15 (D114 to D120; Q58, Q63, Q64, Q68, Q69, Q71, Q73): each is the operator's, open to correction.
+- The release of 0.12.1 and 0.9.1 (D110): the merge of #586 is the release, and the operator's own steps come first and are confirmed (D96). It waits for `k2` and for Q74.
