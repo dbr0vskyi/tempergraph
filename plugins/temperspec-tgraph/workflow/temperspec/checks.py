@@ -2939,8 +2939,8 @@ class _Answered(CheckFinding):
 
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
-FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error, the "
-             "usage line or the module its interpreter could not find, and fix what it stopped at)")
+FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
+             "usage line, and fix what it stopped at)")
 FIX_MISSING = ("the code step cannot repair a runner that did not start: install the program or module, or correct "
                "the command's program, then answer the pause")
 FIX_STANDS = ("the change cannot fix this: `proceed` stands for this command and failure at the run's later gates; "
@@ -2951,6 +2951,8 @@ RAN_NOTHING = re.compile(r"no tests? (?:ran|found|collected)|collected 0 items|e
                          r"unrecognized arguments|file or directory not found|no test files|"
                          r"^\S*python[\d.]*: No module named [^\s'\"]", re.I | re.M)
 RAN_SOME = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+# RNS-B2: the interpreter's own line for a module it cannot find
+MODULE_MISSING = re.compile(r"^\S*python[\d.]*: No module named ([^\s'\"]+)", re.I | re.M)
 # ts-code-signature: failing test ids (pytest's summary lines, go's), else the first error line, its numbers left out
 FAILED_ID = re.compile(r"^(?:FAILED|ERROR) +(\S+)|^--- FAIL: (\S+)", re.M)
 BASE_FAILURES = "base_failures"  # the setting: `answer_once` (the default) or `each_gate` (ts-code-eachgate)
@@ -2960,6 +2962,13 @@ BASE_FACT = "base-failure-"
 def _ran_nothing(tail: Any) -> bool:
     text = str(tail or "")
     return RAN_NOTHING.search(text) is not None and RAN_SOME.search(text) is None
+
+
+def _missing_module(tail: Any) -> str | None:
+    """The module an interpreter names as not found in the last lines, when they show no count of tests."""
+    text = str(tail or "")
+    found = MODULE_MISSING.search(text)
+    return found.group(1) if found is not None and RAN_SOME.search(text) is None else None
 
 
 def _digest(text: str) -> str:
@@ -3086,6 +3095,8 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
             why = "not compared: the command did not finish at the base commit"
         elif base.exit_code == 0:
             why = "caused by the change: the command exits 0 at the base commit"
+        elif base.exit_code == run.exit_code and (module := _missing_module(run.tail)) is not None:
+            return _runner_missing(cmd, f"module `{module}` cannot be found by its interpreter", criterion)
         elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
             at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""
             why = f"verified nothing: its last lines show that it ran no test{at_base}"
