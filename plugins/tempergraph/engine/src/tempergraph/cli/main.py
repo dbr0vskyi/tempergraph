@@ -766,10 +766,11 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
         spec = _spec(env, a.workflow)
     except PackageNotLoaded as exc:
         if a.check:
-            doc = {"schema_version": 1, "status": "broken", "workflow": a.workflow, "reason": exc.reason}
+            broken: dict[str, Any] = {"schema_version": 1, "status": "broken", "workflow": a.workflow,
+                                      "reason": exc.reason}
             if exc.detail:
-                doc["message"] = exc.detail
-            _emit(env, doc)
+                broken["message"] = exc.detail
+            _emit(env, broken)
         else:
             env.err.write(f"{a.workflow}: {exc}\n")
             if exc.remedy:

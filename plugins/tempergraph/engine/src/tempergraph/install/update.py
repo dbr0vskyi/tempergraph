@@ -236,7 +236,7 @@ def _engine_lines(home: Path, p: dict[str, Any]) -> list[dict[str, Any]]:
         return []
     target = (p.get("target") or {}).get("engine_version")
     installs = p["decision"] in ("install", "reinstall") and target is not None
-    out = []
+    out: list[dict[str, Any]] = []
     for e in entries:
         stated = stated_engine(e)
         if not is_above_engine(stated):
