@@ -52,7 +52,7 @@ def register_three(tmp_path: Path, above: str = ABOVE) -> None:
 
 
 def test_list_marks_only_the_package_above_the_engine_whatever_its_state(tmp_path: Path) -> None:
-    """PEM-AC6"""
+    """PEM-AC6, AC 2"""
     register_three(tmp_path)
     code, doc = cli(tmp_path, "workflows", "list", "--json")
     assert code == 0
@@ -78,7 +78,7 @@ def test_list_row_of_a_missing_path_states_nothing(tmp_path: Path) -> None:
 @pytest.mark.parametrize(("target", "says"), [("99.0.0", "gives"), ("99.1.0", "gives"), ("98.0.0", "does_not_give")])
 def test_check_says_whether_the_update_gives_the_engine_and_stays_read_only(
         installed: Path, tmp_path: Path, target: str, says: str) -> None:  # noqa: F811
-    """PEM-AC7"""
+    """PEM-AC7, AC 2"""
     register_three(tmp_path)
     before = hash_tree(installed)
     code, lines = run_update("--check", engine=staged(tmp_path, target), builder=UpdateBuilder(target))
@@ -126,7 +126,7 @@ def test_check_prints_no_workflow_line_when_no_package_is_above_the_engine(
 
 def test_a_pin_survives_a_reconcile_and_is_shown_by_list_and_check(
         installed: Path, tmp_path: Path) -> None:  # noqa: F811
-    """PEM-AC8"""
+    """PEM-AC8, AC 2"""
     plugin_dir = tmp_path / "claude-config" / "plugins" / "cache" / "acme" / "release-notes"
     plugin_dir.mkdir(parents=True)
     stating(tmp_path / "v", ABOVE, "release-notes").rename(plugin_dir / "0.1.0")
