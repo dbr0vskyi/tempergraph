@@ -42,6 +42,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
     return {
         "check": {"module": gate.check.module, "qualname": gate.check.qualname},
         "check_timeout_s": gate.check_timeout_s,
+        "gate": {"judged": gate.judge is not None, "on_fail": gate.on_fail, "back_targets": list(gate.back_targets)},
         "sys_path": [p for p in sys.path if p],
         "packages": importer.mapping(),  # private package names (PKG-B15, PKG-B16, PKG-B17 step 3)
         "context": {
@@ -120,7 +121,9 @@ def result_from(doc: dict[str, Any]) -> CheckResult:
                                kind=f.get("kind") if f.get("kind") in ("substance", "output_contract") else None)
                   for f in doc.get("findings") or []],
         facts=dict(doc.get("facts") or {}), runs=list(doc.get("runs") or []),
-        reason=str(doc.get("reason") or ""))
+        reason=str(doc.get("reason") or ""),
+        back_to=doc["back_to"] if isinstance(doc.get("back_to"), str) else None,
+        cannot_be_met=doc.get("cannot_be_met") if "cannot_be_met" in doc else {})  # checked by the engine
 
 
 def main() -> int:
@@ -133,10 +136,15 @@ def main() -> int:
             if p not in sys.path:
                 sys.path.insert(0, p)
         importer.install(doc.get("packages"))
-        from tempergraph.contracts import CallableRef, Criterion
+        from tempergraph.contracts import CallableRef, Criterion, JudgeSpec
 
         ref = CallableRef(module=doc["check"]["module"], qualname=doc["check"]["qualname"])
-        gate = GateSpec(criteria=(Criterion(text="-"),), check=ref, check_timeout_s=int(doc["check_timeout_s"]))
+        held = doc.get("gate") or {}  # what the engine reads a result against (CNM-B11, CBT-B2)
+        gate = GateSpec(
+            criteria=tuple(Criterion(text="-", id=c.get("id")) for c in doc["context"].get("criteria") or ()),
+            check=ref, check_timeout_s=int(doc["check_timeout_s"]),
+            judge=JudgeSpec() if held.get("judged") else None, on_fail=held.get("on_fail") or "retry",
+            back_targets=tuple(held.get("back_targets") or ()))
         ctx = _context_from(doc)
 
         def say(rec: dict[str, Any]) -> None:  # TRN-B15: one line of the wait, before the final document

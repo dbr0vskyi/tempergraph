@@ -1113,8 +1113,20 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
                 for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
                       untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
-                      reason=clip(scrub(res.reason), 200))
+                      reason=clip(scrub(res.reason), 200), back_to=res.back_to,
+                      cannot_be_met=_statements(res.cannot_be_met))
     return out, notes
+
+
+def _statements(stated: Any) -> dict[str, str]:
+    """CNM-B8: each statement as one scrubbed line cut to 300 characters; a text of blanks states nothing."""
+    out: dict[str, str] = {}
+    if isinstance(stated, dict):
+        for k, v in stated.items():
+            text = _one_line(v, 300) if isinstance(v, str) else ""
+            if text:
+                out[str(k)] = text
+    return out
 
 
 MAX_NOT_DECIDED = 20
@@ -1161,6 +1173,28 @@ def not_decided_blockers(res: CheckResult, not_selected: Any = ()) -> list[dict[
     return rows[:MAX_NOT_DECIDED] or [{"criterion": "check", "problem": _one_line(res.reason) or "no reason given"}]
 
 
+def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
+    """CNM-B11, CBT-B2: the note word and the reason when the result's statement or back target cannot be read.
+    Nothing reads `back_to` on a judged gate, on a gate whose policy is not `back`, or on a result that does not
+    fail, and nothing refuses it there."""
+    stated = res.cannot_be_met
+    if not isinstance(stated, dict):
+        return "check_statement_invalid", "a statement that is not an object"
+    declared = {str(c.id) if c.id else str(i + 1) for i, c in enumerate(gate.criteria)}
+    for key, value in stated.items():
+        if str(key) not in declared:
+            return "check_statement_invalid", "a statement for a criterion the gate does not declare"
+        if not isinstance(value, str):
+            return "check_statement_invalid", "a statement that is not text"
+    if gate.judge is None and gate.on_fail == "back":
+        if res.back_to is not None and res.back_to not in gate.back_targets:
+            return "check_back_target_invalid", "a back target the gate does not list"
+        if (any(f.status == "fail" for f in res.findings) and not res.environmental
+                and not environmental_route(res) and res.back_to is None and len(gate.back_targets) > 1):
+            return "check_back_target_invalid", "no back target among several"
+    return None
+
+
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
     """Call the gate's check; a raising check is an environmental FAIL, never a pass."""
     if gate.check is None:
@@ -1178,6 +1212,10 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
         if not isinstance(res, CheckResult):
             return CheckResult(result="FAIL", evidence="check returned no CheckResult"), ["check_result_invalid"]
         res.runs = [r.to_json() for r in ctx.runs]
+        refused = _refusal(gate, res)
+        if refused is not None:  # CNM-B11, CBT-B2: refused as a check that raises is (CHK-B15)
+            word, why = refused
+            return CheckResult(result="FAIL", evidence=f"check returned {why}"), [f"{word}: {why}"]
         return normalise(res)
     finally:
         ctx.cleanup()  # CHK-B21: the base checkout is removed whether the check returned or raised
@@ -1214,4 +1252,5 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs, "reason": res.reason}
+            "facts": res.facts, "runs": res.runs, "reason": res.reason, "back_to": res.back_to,
+            "cannot_be_met": res.cannot_be_met}

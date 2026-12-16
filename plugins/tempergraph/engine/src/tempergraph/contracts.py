@@ -901,6 +901,8 @@ class CheckResult:
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
     reason: str = ""
+    back_to: str | None = None
+    cannot_be_met: dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------------------------
