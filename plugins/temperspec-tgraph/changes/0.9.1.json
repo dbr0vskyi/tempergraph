@@ -103,6 +103,30 @@
         "CTD-AC11"
       ],
       "note": "A command whose program is not on the machine, or whose interpreter cannot find a module with the same exit code at the base, pauses the gate on the first attempt with evidence naming what is missing. The plan and expand checks demand no requirement or proof row for a criterion the thread's adjustment leaves out."
+    },
+    {
+      "id": "E0.9.1-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a base proof that cannot be verified gives the judge no lead, and the pins checks exempt tests a repository declares never run",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; a repository with no tests_never_run declaration is checked as before"
+      },
+      "line": "A file not verified at the base draws no finding; a repository declares tests_never_run, and the pins checks list them instead of asking a command.",
+      "group": "Plans",
+      "proof": [
+        "PTB-AC4",
+        "JRD-AC20",
+        "JRD-AC21",
+        "RCM-AC18",
+        "VFL-AC8",
+        "VFL-AC9"
+      ],
+      "note": "A proving test file counted `not verified` is left to the landing review: the code check makes no finding for it and the judge briefs advise no base run. A `tests_never_run` list in `tempergraph.commands.json` names test paths a run never runs; the plan and expand checks ask no command for them and list them as pinned by a test this run does not run."
     }
   ],
   "release": {
