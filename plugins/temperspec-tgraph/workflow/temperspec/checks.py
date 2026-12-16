@@ -3486,8 +3486,9 @@ def code_check(ctx: Any) -> Any:
     the proof table's that names it) is run once at the run's base commit with the change's test-side files laid
     over it, the declared `python_path` and reuse; a file that passes there fails the criterion unless its row has
     `Guard` text (listed as an exemption). A run that did not run to its end, and a pass with no `python_path`
-    declared, is `not verified`: it draws no finding and its proof is left to the landing review. The quick lane, a plan with no test row and a repository with no
-    command for any proving file grade the criterion not applicable. Each start is added to the tally.
+    declared, is `not verified`: it draws no finding and its proof is left to the landing review. The quick lane, a
+    plan with no test row and a repository with no command for any proving file grade the criterion not applicable.
+    Each start is added to the tally.
 
     ts-code-covered (FSI-B9): a `maybe` finding, which fails nothing, for each changed file that a test of a spec the
     run did not touch reads, naming the spec, the file and the test.

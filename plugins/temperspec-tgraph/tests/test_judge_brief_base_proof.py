@@ -20,6 +20,9 @@ base_files = importlib.import_module("test_proving_base_files")
 ROOT = base_files.ROOT
 SPEC = base_files.SPEC
 F = "tests/test_added.py"
+# At module level: a failing test prints its own source, and a source line that holds this text would read as the
+# base run's own import error.
+IMPORT_TAIL = "E   ModuleNotFoundError: No module named 'added'"
 
 
 def _brief(name: str) -> str:
@@ -61,7 +64,7 @@ def test_jrd_ac21_the_judge_input_of_a_not_verified_file_holds_the_brief_and_no_
         tmp_path, base={"src/util.py": "VALUE = 1\n"}, head={F: "def test_it():  # AC 1\n    assert True\n"},
         rows=[("1.1", "test", F, "AC 1", ""), ("1.2", "code", "src/util.py", "", "")],
         proof=[("AC 1", F, f"pytest {F}")], declared={"python_path": ["src"]})
-    script = {f"pytest {F}": base_files.scripted(2, tail="E   ModuleNotFoundError: No module named 'added'")}
+    script = {f"pytest {F}": base_files.scripted(2, tail=IMPORT_TAIL)}
     res, _ = base_files.gate(root, base, script=script)
     assert [f for f in base_files.without(res) if f.status in ("fail", "maybe")] == []
     prompt = render_judge(JudgeInputs(gate=SPEC.units["code"].gate, stance="", brief=_brief(name), request="the task",
