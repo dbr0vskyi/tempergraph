@@ -53,7 +53,7 @@ For: F1, F2 and F5. Against: F4, since a program that the change removed from th
 
 ## Decision
 
-We will take option C. A verification command whose runner did not start at the gate and at the run's base commit is judged environmental: its program is not on the machine at both, or its interpreter names a module it cannot find in the gate's last lines, with no count of passed or failed tests, and it exits with the same non-zero exit code at both. The gate pauses the run at once with no retry and no judge, and the evidence names the command, says that its runner did not start and names what is missing. The code check keeps no fact for it, so no answer to an earlier pause stands at a later gate. Every other judgement stays as the rows and the accepted record hold it. The behaviours are RNS-B1 to RNS-B4 in `plugins/temperspec-tgraph/docs/specs/runner-not-started.spec.md`.
+We will take option C. A verification command whose runner did not start at the gate and at the run's base commit is judged environmental: its program is not on the machine at both, or its interpreter names the same module it cannot find in the last lines at the gate and at the base, with no count of passed or failed tests, and it exits with the same non-zero exit code at both. The gate pauses the run at once with no retry and no judge, and the evidence names the command, says that its runner did not start and names what is missing. The code check keeps no fact for it, so no answer to an earlier pause stands at a later gate. Every other judgement stays as the rows and the accepted record hold it. The behaviours are RNS-B1 to RNS-B4 in `plugins/temperspec-tgraph/docs/specs/runner-not-started.spec.md`.
 
 ## Decision rationale
 

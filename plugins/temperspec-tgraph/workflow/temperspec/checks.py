@@ -3104,7 +3104,8 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
             why = "not compared: the command did not finish at the base commit"
         elif base.exit_code == 0:
             why = "caused by the change: the command exits 0 at the base commit"
-        elif base.exit_code == run.exit_code and (module := _missing_module(run.tail)) is not None:
+        elif (base.exit_code == run.exit_code and (module := _missing_module(run.tail)) is not None
+              and _missing_module(base.tail) == module):  # the base lacks it too: else the change removed it
             return _runner_missing(cmd, f"module `{module}` cannot be found by its interpreter", criterion)
         elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
             at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""

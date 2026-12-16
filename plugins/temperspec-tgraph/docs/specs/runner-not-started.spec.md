@@ -30,10 +30,11 @@ WHEN a verification command's program is not on the machine, so that no process 
 
 ### RNS-B2 An interpreter that cannot find a module at the gate and at the base is environmental
 
-WHEN a verification command fails at the gate with the same non-zero exit code as at the run's base commit, and its last lines at the gate show its interpreter naming a module it cannot find, with no count of passed or failed tests, THE code check SHALL return an environmental result for it, so that the gate pauses the run with no retry and no judge ([CHK-B14](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)).
+WHEN a verification command fails at the gate with the same non-zero exit code as at the run's base commit, and its last lines at the gate and at the base show its interpreter naming the same module it cannot find, with no count of passed or failed tests, THE code check SHALL return an environmental result for it, so that the gate pauses the run with no retry and no judge ([CHK-B14](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)).
 
 - GIVEN a verification command whose interpreter names a module it cannot find, with the same non-zero exit code at the gate and at the run's base commit WHEN the code check compares THEN the result is environmental and the gate pauses the run on its first attempt with no retry
 - GIVEN a repository that declares how failing test names are read and the same command WHEN the code check compares THEN the result is environmental and the evidence does not say that no failing test was read ([FTC-B4](failing-test-comparison.spec.md))
+- GIVEN a command whose interpreter names a module it cannot find at the gate, and at the run's base commit the command's runner starts and fails with the same exit code WHEN the code check compares THEN the result is not environmental, because the change removed the module, and the gate does not pause on it as a missing runner
 - GIVEN a verification command whose runner starts, ends at collection with the same non-zero exit code at the gate and at the base commit and shows no count of tests WHEN the code check compares THEN the check fails and the code step retries with evidence saying that the command verified nothing ([ts-code-empty](code.spec.md))
 
 ### RNS-B3 The evidence says that the runner did not start and what is missing

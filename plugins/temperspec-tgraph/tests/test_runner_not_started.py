@@ -100,3 +100,13 @@ def test_ts_code_base_ac3_a_command_that_exits_0_at_the_base_fails_the_check() -
     found = _compare(_run(1, tail), _run(0, ""))
     assert found.status == "fail" and "exits 0 at the base commit" in found.message
     assert found.fix == checks.FIX_COMMAND
+
+
+def test_rns_ac2_a_module_the_base_has_is_the_change_s_own_break_and_not_environmental() -> None:
+    # RNS-AC2, AC 1: the base runner started and its tests failed, so the gate's missing module is the change's
+    gate = _run(1, "python: No module named removed_by_the_change")
+    base = _run(1, "FAILED t.py::test_a - assert 0\n1 failed in 0.2s")
+    found = _compare(gate, base)
+    assert type(found).__name__ != "_Environmental" and "runner did not start" not in found.message
+    other = _compare(gate, _run(1, "python: No module named another_module"))
+    assert "runner did not start" not in other.message
