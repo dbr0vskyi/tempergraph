@@ -74,7 +74,7 @@ tempergraph resume <workflow> <thread> --decision retry --feedback 'Keep the tab
 
 Add `--reason <word>` to say why you decided: one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`. It is recorded on the decision's ledger row and counted in the findings of the improvement loop. A person may leave it out; an agent that decides at a pause (a gate, an ask or a wait) must give it, and the engine refuses its decision without one (exit 2, `reason_missing`, nothing changed). A breakpoint, a usage-limit resume and `--apply-deadline` need none.
 
-Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below). `retry` at a `command_killed` or `machine_busy` pause (below) starts no step session: it runs the killed or unstarted commands, then the check.
+Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change). Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below). `retry` at a `command_killed` or `machine_busy` pause (below) starts no step session: it runs the killed or unstarted commands, then the check.
 
 ### Questions, events and breakpoints
 

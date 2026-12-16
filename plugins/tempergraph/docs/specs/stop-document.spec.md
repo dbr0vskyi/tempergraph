@@ -36,6 +36,7 @@ The stop document says why a thread is not running and what continues it: its st
 - The size bound of the text form, the counts of what is left out and the order of leaving it out: `stop-document-bound.spec.md`
 - The budgets, the cost by unit, the engine, the place of the run log, the last records and the last answered pause: `stop-document-run-facts.spec.md`
 - The gate verdict, the repeat cause and the earlier attempts of the stopping unit: `stop-document-attempt-history.spec.md`
+- The ruling sentence of a paused thread and the continuation command of a thread another can continue: `ruling-and-continuation-words.spec.md`
 
 ## Behaviours
 

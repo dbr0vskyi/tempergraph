@@ -23,6 +23,7 @@ from tempergraph.durability.status import split_thread
 from tempergraph.improve import loop_summary
 from tempergraph.model import flow
 from tempergraph.model.diagram import diagram_model
+from tempergraph.ruling_words import continuation_command
 from tempergraph.run.events import records, route_unit, tail
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import now_iso, run_dir, session_dir
@@ -642,6 +643,8 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         "events_tail": tail(recs),
         "truncated": truncated,
     }
+    if row.get("state") in ("paused", "stopped", "unfinished", "finished"):  # RCW-B7: the stop document's command
+        doc["run"]["continue_with"] = continuation_command(tid)
     if fold.repairs:  # NRM-B13: absent for a thread with no `repair` record
         doc["repairs"] = fold.repairs
     if (fold.segment_exit or {}).get("reason") == "map":  # RDD-B26

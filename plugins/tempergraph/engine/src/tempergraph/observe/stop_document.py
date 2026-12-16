@@ -22,6 +22,7 @@ from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
 from tempergraph.observe.detail import _Fold, _sessions_of, _snapshot, _unit_cost, map_list
+from tempergraph.ruling_words import RULING_WORDS, continuation_command
 from tempergraph.run.events import NARRATED, narrate, records
 from tempergraph.security.scrub import clip
 from tempergraph.store.layout import run_dir
@@ -501,7 +502,10 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
                     "segment": (fold.segment_start or {}).get("segment") if readable else None,
                     "last_seq": recs[-1].get("seq") if recs else None},
             "events": events, "events_command": events_command,
-            "resume": _resume(row, tid, unit), "left_out": left_out}
+            "resume": _resume(row, tid, unit),
+            "continue_with": continuation_command(tid),  # RCW-B5, RCW-B6: every state that reaches here can be continued
+            **({"ruling_words": RULING_WORDS} if row.get("state") == "paused" else {}),  # RCW-B3
+            "left_out": left_out}
 
 
 # -- the two forms and the size bound (STD-B18, STD-B21, STD-B22) ------------------------------------------------------
@@ -611,6 +615,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         out += [f"  {_item('block_repeat', e)}" for e in _items(model, "block_repeat")]
         out += [f"  {_item('cannot_be_met', e)}" for e in _items(model, "cannot_be_met")]
         out += listed("questions:", "questions")
+    if model.get("ruling_words"):
+        out.append(f"ruling: {model['ruling_words']}")
     if model.get("unit"):
         attempt = model.get("attempt")
         if attempt is None:
@@ -694,6 +700,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
             out += ["last records:", *(f"  {line}" for line in model["events"])]
             out.append(f"read on with: {model['events_command']}")
     out += listed("resume:", "resume")
+    if model.get("continue_with"):
+        out.append(f"continue with: {model['continue_with']}")
     left = model.get("left_out") or {}
     counts = [f"{n} {left[n]}" for n in COUNTED if left.get(n)]
     if counts:

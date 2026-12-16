@@ -243,6 +243,8 @@ def run_row(log: Path, recs: Iterable[dict[str, Any]], segment: int | None = Non
         # CST-B25: the count of criteria the thread's start left out, only when there is one
         **({"criteria_left_out": n_left} if (n_left := len(((started or {}).get("continues") or {}).get("left_out")
                                                            or ())) else {}),
+        # RCW-B9: the rulings the thread holds as the segment ends, only when there is one
+        **({"rulings_given": n_given} if type(n_given := exit_.get("rulings_given")) is int and n_given > 0 else {}),
     }
 
 

@@ -62,6 +62,15 @@ def test_prr_ac2_extra_field_is_not_read(tmp_path: Path) -> None:
     assert marker not in repr(b.segments)
 
 
+def test_a_row_with_no_rulings_given_is_read_and_not_counted_as_zero(tmp_path: Path) -> None:  # RCW-AC13
+    old = load(write_rows(tmp_path / "old.jsonl", [make_row()]))
+    zero = load(write_rows(tmp_path / "zero.jsonl", [make_row(rulings_given=0)]))
+    two = load(write_rows(tmp_path / "two.jsonl", [make_row(rulings_given=2)]))
+    assert not old.problems and not two.problems and old.rows_read == 1
+    # the reader holds no count of rulings: a row with none reads as the row with any count does, never as 0
+    assert old.segments == two.segments == zero.segments
+
+
 # --- PRR-AC9: a time with no offset is UTC ----------------------------------------------
 
 
