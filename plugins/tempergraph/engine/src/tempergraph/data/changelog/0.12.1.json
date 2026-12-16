@@ -160,6 +160,33 @@
       "line": "A ruling clarifies and never narrows: the help says so, a continuable thread shows the command, and the record and `run` row count rulings.",
       "group": "Run state",
       "note": "The help of `resume --ruling` and `rerun --ruling`, the stop document of a paused thread, the operate skill and the pauses reference say in one sentence that a ruling says how to read a criterion or settles a dispute between judges and never leaves one out or changes it; that is done by a continued thread (`run --continues ... --left-out` or `--changed`). The stop document (`continue_with`) and `status --detail` (`run.continue_with`) give that command for a paused, stopped, unfinished or finished thread. The outcome record lists each ruling the thread holds (`rulings`: id, given_at, applies_to, at, caller_kind; no text), and the `run` row and the stats row hold `rulings_given` only when the thread holds one; a row with no count is read as unmeasured, never as 0."
+    },
+    {
+      "id": "E0.12.1-8",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "A package may state the lowest engine it works with in `min_engine`, and an older engine refuses it as `engine_too_old`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the field min_engine is new and optional; a package that does not state it loads as before"
+      },
+      "proof": [
+        "PEM-AC1",
+        "PEM-AC2",
+        "PEM-AC3",
+        "PEM-AC4",
+        "PEM-AC5",
+        "PEM-AC6",
+        "PEM-AC7",
+        "PEM-AC8",
+        "PEM-AC9"
+      ],
+      "line": "A package may state min_engine; an older engine refuses it as engine_too_old, and workflows list and update --check show it.",
+      "group": "Authoring",
+      "note": "A package whose engine manifest states min_engine above the running engine is refused by workflows register, recorded not_loaded with the reason engine_too_old by reconcile and reinstall, and refused by run and run --check before any session. The message names both versions and `tempergraph update`. workflows list gives every row min_engine and engine_too_old, and update --check prints a workflow line with engine_update (gives or does_not_give) for such a package. A pin is kept."
     }
   ],
   "release": {

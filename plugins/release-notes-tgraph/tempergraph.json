@@ -3,5 +3,6 @@
   "name": "release-notes",
   "entry": "release_notes:workflow",
   "workflow_api": 1,
+  "min_engine": "0.12.1",
   "docs": "provisional"
 }

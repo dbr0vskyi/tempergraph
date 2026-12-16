@@ -27,7 +27,7 @@ def pip_installer(name: str, lines: list[str]) -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     from tempergraph.executors.registry import default_registry
-    from tempergraph.package.registry import after_update, reconcile
+    from tempergraph.package.registry import after_update, reconcile, stated_engine
 
     p = argparse.ArgumentParser(prog="tempergraph.install.reconcile")
     p.add_argument("--previous")
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     sys.stdout.write(json.dumps({"schema_version": 1, "workflows": [
         {"name": c.entry.get("name"), "plugin": c.entry.get("plugin"), "kind": c.entry.get("kind"),
          "state": c.entry.get("state"), "version": c.entry.get("version"),
-         "engine_pin": c.entry.get("engine_pin"), "dependencies": c.entry.get("dependencies"),
+         "engine_pin": c.entry.get("engine_pin"), "min_engine": stated_engine(c.entry), "dependencies": c.entry.get("dependencies"),
          "findings": [f.code for f in c.findings]} for c in done]}) + "\n")
     return 0
 

@@ -3,6 +3,7 @@
   "name": "temperspec",
   "entry": "temperspec:workflow",
   "workflow_api": 1,
+  "min_engine": "0.12.0",
   "docs": "provisional",
   "step_files": [
     "rules/*.rule.md"
