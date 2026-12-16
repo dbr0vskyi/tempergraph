@@ -262,6 +262,39 @@ def test_the_judge_alone_keeps_the_question_and_gives_its_source(repo: Path) -> 
     assert [(e["criterion"], e["source"]) for e in out.payload["cannot_be_met"]] == [("c-t", "judge")]
 
 
+def test_a_statement_for_a_criterion_the_check_decided_is_still_in_the_pause(repo: Path) -> None:  # CNM-AC5, CNM-AC9
+    # the judge is shown `c-t` only: `c-s` is mechanical and the check decided it, yet the check states it
+    mech = Criterion(id="c-s", text="The file exists", check_method="Read the file", mechanical=True)
+    decided = {"status": "pass", "criterion": "c-s", "message": "the file exists"}
+    out, ex = run_it(repo, {"result": "PASS", "findings": [decided], "cannot_be_met": {"c-s": "the file is gone"}},
+                     judges=(graded(1),), **judged(criteria=[mech, crit("c-t")]))
+    assert out.payload["reason"] == "cannot_be_met"
+    assert kinds(ex) == ["step", "judge", "judge"]  # the judge of `s` ran, as it would without the statement
+    assert [(e["criterion"], e["source"], e["fact"]) for e in out.payload["cannot_be_met"]] == [
+        ("c-s", "check", "the file is gone")]
+
+
+@pytest.mark.parametrize("result", ["PASS", "MAYBE"])
+def test_a_result_the_findings_make_a_fail_is_refused_for_an_unlisted_target(repo: Path, result: str) -> None:  # CBT-AC2
+    # the worst finding raises the result to FAIL (CHK-B14), and then the target it names is read
+    got = drive(repo, {"result": result, "findings": [FINDING], "back_to": "elsewhere"}, {"result": "PASS"},
+                on_fail="back", back_targets=["a"])
+    first = got[0]
+    assert first["result"] == "FAIL" and first["environmental"] is False
+    assert any(n.startswith("check_back_target_invalid") for n in first["notes"])
+    assert len(got) > 1  # a retry was spent and the run went back to no unit
+
+
+@pytest.mark.parametrize("result", ["PASS", "MAYBE"])
+def test_a_result_the_findings_make_a_fail_names_a_target_among_several(tmp_path: Path, result: str) -> None:  # CBT-AC2
+    gate = {"on_fail": "back", "back_targets": ("a", "b")}
+    res, notes = read_in_process(tmp_path, {"result": result, "findings": [FINDING]}, **gate)
+    assert res.result == "FAIL" and not res.environmental
+    assert notes and notes[0].startswith("check_back_target_invalid")
+    res, notes = read_in_process(tmp_path, {"result": result, "findings": [FINDING], "back_to": "b"}, **gate)
+    assert res.result == "FAIL" and res.back_to == "b" and not [n for n in notes if "back_target" in n]
+
+
 def cli_doc(repo: Path, spec: WorkflowSpec, *args: str) -> Any:
     from tempergraph.catalog import Catalog
 

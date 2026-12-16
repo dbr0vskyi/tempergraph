@@ -2508,7 +2508,8 @@ class EngineNodes:
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
-                         workspace=workdir, decided=sel.decided if sel is not None else ())
+                         workspace=workdir, decided=sel.decided if sel is not None else (),
+                         declared=None if claim else u.gate)  # CNM-B5: the check states any criterion the gate declares
         left: dict[str, Any] = {}  # CSL-B7, CSL-B8: no key when empty
         if sel is not None:
             if sel.not_selected:

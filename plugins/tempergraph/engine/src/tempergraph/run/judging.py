@@ -431,10 +431,12 @@ def reread_prompt(first_prompt: str, judgement: Judgement, marked: Sequence[int]
 def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | None,
            back_units: Mapping[str, str] | None = None, *, opened: frozenset[str] | None = None,
            changed: Sequence[str] = (), workspace: Path | None = None,
-           decided: Sequence[Mapping[str, str]] = ()) -> Outcome:
+           decided: Sequence[Mapping[str, str]] = (), declared: GateSpec | None = None) -> Outcome:
     """JDG-B13, JDG-B26. ``back_units``: artifact key -> producing unit, for the allowed back targets on this path.
     The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing. ``decided``: the
-    criteria the check decided (CSL-B5), kept in `statuses` with no number and adding no blocker or note."""
+    criteria the check decided (CSL-B5), kept in `statuses` with no number and adding no blocker or note.
+    ``declared``: the gate as the workflow declares it; `gate` is the one the judge is shown, so a statement of the
+    check for a criterion the judge is not shown (CNM-B5, CNM-B9) is still kept in the entries."""
     if judgement is None:
         return Outcome(verdict=Verdict.ESCALATE, gap=True, confidence=0.0, confidence_source="engine_placeholder",
                        reason="unparsed")
@@ -464,7 +466,7 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
                     for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only; JBP-B3
     stated = dict(check.cannot_be_met) if check is not None else {}  # CNM-B9: the check's statements, kept apart
     if out.cannot_be_met or stated:  # CNM-B3: a statement pauses the run whatever the grades, before `unresolved_gap`
-        out.statements = statement_entries(gate, stated, out.cannot_be_met)
+        out.statements = statement_entries(declared or gate, stated, out.cannot_be_met)
         out.verdict, out.reason = Verdict.ESCALATE, "cannot_be_met"
         return out
     if escalate:

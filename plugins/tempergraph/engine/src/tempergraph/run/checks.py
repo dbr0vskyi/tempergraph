@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
@@ -1092,14 +1092,20 @@ def command_fields(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return {"commands": entries, "command_count": count, "command_digest": digest} if entries else {}
 
 
-def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
-    """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
-    notes: list[str] = []
+def worst_result(res: CheckResult) -> Literal["PASS", "MAYBE", "FAIL"]:
+    """CHK-B14: the worse of `result` and the worst finding."""
     worst = res.result
     for f in res.findings:
         r = FINDING_TO_RESULT.get(f.status, "MAYBE")
         if ORDER[r] > ORDER[worst]:
             worst = r  # type: ignore[assignment]
+    return worst
+
+
+def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
+    """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
+    notes: list[str] = []
+    worst = worst_result(res)
     if worst != res.result:
         notes.append(f"check_result_mismatch: {res.result} -> {worst}")
     facts = {}
@@ -1187,8 +1193,9 @@ def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
         if not isinstance(value, str):
             return "check_statement_invalid", "a statement that is not text"
     if gate.judge is None and gate.on_fail == "back":
-        # CBT-B2: only a failed result with findings that is not environmental is read for its target
-        goes_back = (res.result == "FAIL" and any(f.status == "fail" for f in res.findings)
+        # CBT-B2: only a failed result with findings that is not environmental is read for its target; the result
+        # is the one `normalise` will keep (CHK-B14), so a failing finding under a `PASS` or `MAYBE` counts
+        goes_back = (worst_result(res) == "FAIL" and any(f.status == "fail" for f in res.findings)
                      and not environmental_route(res))
         if goes_back and res.back_to is not None and res.back_to not in gate.back_targets:
             return "check_back_target_invalid", "a back target the gate does not list"
