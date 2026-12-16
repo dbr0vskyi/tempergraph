@@ -209,6 +209,32 @@
       "line": "A finding files on a second run or a remedy rule, `improve held` lists the held ones, and a repeated sighting edits one comment.",
       "group": "Improvement loop",
       "note": "A finding that would file is held with the reason `one_run` until a second run saw it or a rule of the remedy table names its remedy (an outcome-lens fault of the engine is not held), and the causes `answer_overrode`, `upstream_confirmed`, `retry_same_failure`, `agent_decided` and `pushback` are held `never_filed`. The remedy table gains a rule for each cost cause. `tempergraph improve held [--json]` lists the findings still held, count first, from files only. A sighting of a cause with an open loop issue adds one \"seen again\" comment and each later sighting edits that comment in place; an edit does not count toward the day's bound."
+    },
+    {
+      "id": "E0.12.1-10",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A check's result may name the back target of a gate with no judge among several, and may state that a criterion cannot be met.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the result fields back_to and cannot_be_met are new and optional; a gate that lists one back target and a check that states nothing behave as before"
+      },
+      "proof": [
+        "CBT-AC1",
+        "CBT-AC2",
+        "CBT-AC3",
+        "CNM-AC8",
+        "CNM-AC9",
+        "CNM-AC10",
+        "CNM-AC11",
+        "CNM-AC12"
+      ],
+      "line": "A check's result may name the back target of a gate with no judge and state a criterion that cannot be met.",
+      "group": "Checks",
+      "note": "A gate with no judge and on_fail back may list several back targets, and the result of its check names the one a failed result goes to in back_to; a gate that lists one target goes there when the result names none, and a result that names an unlisted target or none among several is refused as a check that raises is, a FAIL that spends a retry. A check's result may also hold cannot_be_met, an object from a criterion of its gate to a text: the check record keeps each text as one line cut to 300 characters, and the gate pauses with the reason cannot_be_met, whatever the result and the grades, spending no retry. The payload, why and status --detail give each statement with its criterion, fact and source (check or judge)."
     }
   ],
   "release": {
