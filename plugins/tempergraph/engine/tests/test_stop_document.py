@@ -1020,7 +1020,7 @@ def _by_state() -> dict[str, dict[str, Any]]:
 
 
 def test_rcw_ac1_ac3_ac5_ac6_ac7_the_sentence_is_the_paused_threads_and_the_command_is_every_continuable_threads() -> None:
-    # RCW-AC1, RCW-AC3, RCW-AC5, RCW-AC6, RCW-AC7, AC 2
+    # RCW-AC1, RCW-AC3, RCW-AC5, RCW-AC6, AC 2
     from tempergraph.ruling_words import RULING_WORDS, continuation_command
 
     command = continuation_command("demo/T-1")
@@ -1037,9 +1037,28 @@ def test_rcw_ac1_ac3_ac5_ac6_ac7_the_sentence_is_the_paused_threads_and_the_comm
     running = {"thread_id": "demo/T-1", "workflow": "demo", "state": "running"}
     assert "continue_with" not in stop_document.fit(running)
     assert "continue with" not in stop_document.to_text(stop_document.fit(running))
-    # a person's read and an agent's read are one document: the model takes no caller
-    paused_model = _by_state()["paused"]
-    assert stop_document.to_json(stop_document.fit(paused_model)) == stop_document.to_json(stop_document.fit(paused_model))
+
+
+def test_rcw_ac7_a_person_and_an_agent_read_one_continuation_command(repo: Path) -> None:  # RCW-AC7, AC 2
+    from tempergraph.ruling_words import continuation_command
+
+    from .test_cli import PERSON, cli
+
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    code, agent_run, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "T-1", "--as-agent", "--json")
+    assert code == ExitCode.PAUSED, err
+    agent_env = ({"CLAUDECODE": "1"}, False)  # an agent inside a Claude Code session
+    reads = {
+        "run as agent": agent_run["stop"],
+        "why as person": cli(repo, None, "why", "demo/T-1", "--json", signals=PERSON)[1],
+        "why as agent": cli(repo, None, "why", "demo/T-1", "--json", signals=agent_env)[1],
+    }
+    command = continuation_command("demo/T-1")
+    assert {name: doc["continue_with"] for name, doc in reads.items()} == dict.fromkeys(reads, command)
+    assert reads["why as person"] == reads["why as agent"] == reads["run as agent"]
+    person_text = cli(repo, None, "why", "demo/T-1", signals=PERSON)[1]
+    agent_text = cli(repo, None, "why", "demo/T-1", signals=agent_env)[1]
+    assert person_text == agent_text and f"continue with: {command}" in person_text.splitlines()
 
 
 def test_rcw_ac4_blockers_alone_over_4000_characters_leave_the_sentence_and_the_command_in_4000() -> None:  # RCW-AC4

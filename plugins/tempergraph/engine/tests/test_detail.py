@@ -604,23 +604,32 @@ def test_monitor_fixtures_match_the_engine(tmp_path: Path, monkeypatch: pytest.M
 
 
 def test_rcw_ac8_the_detail_run_block_gives_the_stop_documents_continuation_command(repo: Path) -> None:  # RCW-AC8
+    # the four states of a thread that can be continued: paused, stopped, unfinished and finished
     from tempergraph.observe import stop_document
     from tempergraph.ruling_words import continuation_command
 
+    from .test_stop_at_pause import paused_on_retries, stop
+    from .test_stop_resume import stopped_run
+
     root = state_root_path(repo)
-    for state_code in (ExitCode.PAUSED, 0):
-        steps = [DRAFT] if state_code is ExitCode.PAUSED else [DRAFT, REVIEW]
-        judges = [judge(verdict_block("UNVERIFIABLE"))] if state_code is ExitCode.PAUSED else [judge(), judge()]
-        task = "T-p" if state_code is ExitCode.PAUSED else "T-f"
-        assert go(repo, standin("claude", steps=steps, judges=judges), task=task).exit_code == state_code
+    paused_ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, paused_ex, task="T-p").exit_code is ExitCode.PAUSED
+    ex = paused_on_retries(repo, "T-s")
+    assert stop(repo, "T-s", ex).exit_code is ExitCode.STOPPED
+    out, _ = stopped_run(repo, "drain")  # a stop request that left the thread unfinished (task T-1)
+    assert out.exit_code is ExitCode.STOPPED
+    assert go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()]), task="T-f").exit_code == 0
+    seen: dict[str, str] = {}
+    for task, state in (("T-p", "paused"), ("T-s", "stopped"), ("T-1", "unfinished"), ("T-f", "finished")):
         doc = detail(root, two_step(), f"demo/{task}")
         assert doc is not None
-        stop = stop_document.build(root, two_step(), f"demo/{task}")
-        assert doc["run"]["continue_with"] == stop["continue_with"] == continuation_command(f"demo/{task}")
-    run_thread(repo)  # a thread whose lock is held is running
+        stop_doc = stop_document.build(root, two_step(), f"demo/{task}")
+        seen[task] = doc["run"]["state"]
+        assert doc["run"]["continue_with"] == stop_doc["continue_with"] == continuation_command(f"demo/{task}"), state
+    assert seen == {"T-p": "paused", "T-s": "stopped", "T-1": "unfinished", "T-f": "finished"}
 
 
-def run_thread(repo: Path) -> None:
+def test_rcw_ac8_a_running_thread_has_no_continuation_command(repo: Path) -> None:  # RCW-AC8
     root, _ = _running_thread(repo)
     lock = RunLock(lock_path(root, "demo", "T-1"))
     lock.acquire()
