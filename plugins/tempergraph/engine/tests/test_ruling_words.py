@@ -65,3 +65,13 @@ def test_the_continuation_command_names_the_thread_and_no_request_word() -> None
     assert continuation_command("w/a") == (
         f"tempergraph run w <request> --continues w/a --left-out <label>=<reason> --reason <{reasons}>")
     assert reasons == "engine_defect|judge_error|environment|plan|request|other"
+
+
+def test_the_help_verb_needs_no_langgraph() -> None:
+    """The site's tests run `help --json` from source with only the standard library: the words module and the CLI
+    must import without langgraph."""
+    import subprocess
+    import sys
+    code = "import sys; sys.modules['langgraph'] = None; import tempergraph.cli.main, tempergraph.ruling_words"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr[-400:]
