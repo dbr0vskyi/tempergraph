@@ -1,0 +1,7 @@
+# Review: TASK-21
+
+## Findings
+
+1. `src/faultfiler/kinds.py:21` blocking: the new rule looks for a `broken` list or a `checks` list on the fault. Faults come from `derive_faults` and nowhere else, and that function never writes `broken`: a failed reading gets a `healed` flag, and `checks` belongs to a single unrelated kind. Outside the test suite, then, a failed reading never carries the id of what failed. It is stamped `nothing_named` every time and no ticket is opened; used-up retries and escalations fare the same. Criterion 1 promises a ticket for a fault holding a reading id, a promise the code cannot keep because the id is never copied over. The tests pass only thanks to fixtures that write the `broken` list themselves.
+2. `src/faultfiler/tickets.py:10` blocking: by criterion 1 a ticket needs a fault that names what failed at one station. Yet the branches for `COUNTED_KINDS` answer "open a ticket" several lines above the naming test, and the outcome-view branch skips the test too. A stalled-job fault or a same-error fault thus becomes a ticket with no station and no id. The spec confines the criterion to faults decided by a reviewer, which the criterion does not say.
+3. `src/faultfiler/tickets.py:12` not blocking: criterion 1 counts an error class as something that failed. `NAMING_KINDS` has no entry for it, so a tool fault of a known class is stamped `nothing_named` despite naming one.
