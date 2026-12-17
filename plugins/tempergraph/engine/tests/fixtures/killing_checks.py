@@ -87,6 +87,22 @@ def killing_check(ctx: Any) -> CheckResult:
                        findings=[CheckFinding(**f) for f in got["findings"]])
 
 
+REFUSE_ENV = "REFUSE_PLAN"  # the planned result of `tests/test_refused_check_commands.py`, a JSON file
+
+
+def refusing_check(ctx: Any) -> CheckResult:
+    """Runs the commands of the plan file (`cmds`: `{"cmd", "limit"}` each), then returns the planned result: `result`,
+    `findings`, `back_to` and `statements` (the criteria the check says cannot be met)."""
+    got = json.loads(Path(os.environ[REFUSE_ENV]).read_text())
+    for c in got.get("cmds", []):
+        ctx.run(c["cmd"], timeout_s=c.get("limit", 20))
+    if got.get("raise"):
+        raise RuntimeError("planned")
+    return CheckResult(result=got["result"], evidence="evidence", back_to=got.get("back_to"),
+                       cannot_be_met=got.get("statements") or {},
+                       findings=[CheckFinding(**f) for f in got["findings"]])
+
+
 def hanging_check(ctx: Any) -> CheckResult:
     ctx.run("sleep 30", timeout_s=1)
     time.sleep(3600)
