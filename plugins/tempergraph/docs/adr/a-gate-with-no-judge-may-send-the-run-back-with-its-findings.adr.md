@@ -1,5 +1,7 @@
 # A gate with no judge may send the run back with its findings
 
+Replaced by [`a-gate-with-no-judge-sends-the-run-back-to-the-target-its-check-names`](a-gate-with-no-judge-sends-the-run-back-to-the-target-its-check-names.adr.md), which restates this record's decision on the line back, the findings as the reason, the loop budget, the environmental case and the map's gate unchanged, and lets the gate list several targets, the result of its check naming the one a failed result goes to. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 A workflow may hold a model-free unit whose failure carries findings that an earlier unit can fix: a script unit whose check reads what the script reported. The engine has no line back from such a unit, so its failure repeats under the retries and then waits for a person. A workflow that needs the line back cannot be built until the engine offers one as a general capability.

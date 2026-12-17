@@ -143,7 +143,8 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
             for e in p.get("block_repeat") or [] if isinstance(e, Mapping)]
     if reason == "cannot_be_met":  # CNM-B6: the question and each statement with its criterion and fact
         out["question"] = _text(p.get("question"))
-        out["cannot_be_met"] = [{"criterion": _text(e.get("criterion")), "fact": _text(e.get("fact"))}
+        out["cannot_be_met"] = [{"criterion": _text(e.get("criterion")), "fact": _text(e.get("fact")),
+                                 "source": _text(e.get("source"))}
                                 for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
     access = []
     for t in p.get("tool_access") or []:
@@ -549,7 +550,8 @@ def _item(name: str, item: Any) -> str:
         visits = ", ".join(_shown(v) for v in item.get("visits") or [])
         return f"block repeat, {_shown(item.get('criterion'))}: visits {visits}, cost {_shown(item.get('cost'))}"
     if name == "cannot_be_met":
-        return f"cannot be met, {_shown(item.get('criterion'))}: {_shown(item.get('fact'))}"
+        return (f"cannot be met, {_shown(item.get('criterion'))}: {_shown(item.get('fact'))} "
+                f"(source {_shown(item.get('source'))})")
     if name == "tool_access":
         return " ".join(f"{k}={v}" for k, v in item.items())
     if name == "questions":

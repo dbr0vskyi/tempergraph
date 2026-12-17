@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
@@ -1092,14 +1092,20 @@ def command_fields(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return {"commands": entries, "command_count": count, "command_digest": digest} if entries else {}
 
 
-def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
-    """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
-    notes: list[str] = []
+def worst_result(res: CheckResult) -> Literal["PASS", "MAYBE", "FAIL"]:
+    """CHK-B14: the worse of `result` and the worst finding."""
     worst = res.result
     for f in res.findings:
         r = FINDING_TO_RESULT.get(f.status, "MAYBE")
         if ORDER[r] > ORDER[worst]:
             worst = r  # type: ignore[assignment]
+    return worst
+
+
+def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
+    """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
+    notes: list[str] = []
+    worst = worst_result(res)
     if worst != res.result:
         notes.append(f"check_result_mismatch: {res.result} -> {worst}")
     facts = {}
@@ -1113,8 +1119,20 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
                 for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
                       untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
-                      reason=clip(scrub(res.reason), 200))
+                      reason=clip(scrub(res.reason), 200), back_to=res.back_to,
+                      cannot_be_met=_statements(res.cannot_be_met))
     return out, notes
+
+
+def _statements(stated: Any) -> dict[str, str]:
+    """CNM-B8: each statement as one scrubbed line cut to 300 characters; a text of blanks states nothing."""
+    out: dict[str, str] = {}
+    if isinstance(stated, dict):
+        for k, v in stated.items():
+            text = _one_line(v, 300) if isinstance(v, str) else ""
+            if text:
+                out[str(k)] = text
+    return out
 
 
 MAX_NOT_DECIDED = 20
@@ -1161,6 +1179,33 @@ def not_decided_blockers(res: CheckResult, not_selected: Any = ()) -> list[dict[
     return rows[:MAX_NOT_DECIDED] or [{"criterion": "check", "problem": _one_line(res.reason) or "no reason given"}]
 
 
+def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
+    """CNM-B11, CBT-B2: the note word and the reason when the result's statement or back target cannot be read.
+    Nothing reads `back_to` on a judged gate, on a gate whose policy is not `back`, on a result that does not fail
+    with findings or on an environmental one, and nothing refuses it there."""
+    stated = res.cannot_be_met
+    if not isinstance(stated, dict):
+        return "check_statement_invalid", "a statement that is not an object"
+    declared = {str(c.id) if c.id else str(i + 1) for i, c in enumerate(gate.criteria)}
+    for key, value in stated.items():
+        if str(key) not in declared:
+            return "check_statement_invalid", "a statement for a criterion the gate does not declare"
+        if not isinstance(value, str):
+            return "check_statement_invalid", "a statement that is not text"
+    if gate.judge is None and gate.on_fail == "back":
+        # CBT-B2: only a failed result with findings that is not environmental is read for its target; the result
+        # is the one `normalise` will keep (CHK-B14), so a failing finding under a `PASS` or `MAYBE` counts. Only a
+        # result marked environmental is exempt: a command run that did not finish does not exempt it, because the
+        # node that applies the target does not treat it as environmental either (CBT-B1, CBT-B2).
+        goes_back = (worst_result(res) == "FAIL" and any(f.status == "fail" for f in res.findings)
+                     and not res.environmental)
+        if goes_back and res.back_to is not None and res.back_to not in gate.back_targets:
+            return "check_back_target_invalid", "a back target the gate does not list"
+        if goes_back and res.back_to is None and len(gate.back_targets) > 1:
+            return "check_back_target_invalid", "no back target among several"
+    return None
+
+
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
     """Call the gate's check; a raising check is an environmental FAIL, never a pass."""
     if gate.check is None:
@@ -1178,6 +1223,10 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
         if not isinstance(res, CheckResult):
             return CheckResult(result="FAIL", evidence="check returned no CheckResult"), ["check_result_invalid"]
         res.runs = [r.to_json() for r in ctx.runs]
+        refused = _refusal(gate, res)
+        if refused is not None:  # CNM-B11, CBT-B2: refused as a check that raises is (CHK-B15)
+            word, why = refused
+            return CheckResult(result="FAIL", evidence=f"check returned {why}"), [f"{word}: {why}"]
         return normalise(res)
     finally:
         ctx.cleanup()  # CHK-B21: the base checkout is removed whether the check returned or raised
@@ -1214,4 +1263,5 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs, "reason": res.reason}
+            "facts": res.facts, "runs": res.runs, "reason": res.reason, "back_to": res.back_to,
+            "cannot_be_met": res.cannot_be_met}

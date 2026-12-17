@@ -15,8 +15,8 @@ from tempergraph.contracts import Decision, RouteView, UnitSpec, Verdict, Workfl
 from tempergraph.model import flow
 from tempergraph.run import blocks as blocksmod
 from tempergraph.run import contest as contestmod
+from tempergraph.run import judging, mapping
 from tempergraph.run import ladder as laddermod
-from tempergraph.run import mapping
 from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
@@ -30,6 +30,18 @@ UNOPENED_FILES = 20  # JUO-B6: files shown for each blocker of an `unread_place`
 UNOPENED_CHARS = 200
 CANNOT_BE_MET_QUESTION = ("the judge says a criterion cannot be met as written: check the fact, and if it holds, "
                           "adjust the task outside this run")  # CNM-B5
+
+
+def cannot_be_met_question(sources: set[str]) -> str:
+    """CNM-B5, CNM-B12: the question names who states: the judge, the check, or both."""
+    who = {"check": "the check says", "judge": "the judge says"}
+    if sources >= {"check", "judge"}:
+        return CANNOT_BE_MET_QUESTION.replace("the judge says", "the check and the judge say", 1)
+    if sources == {"check"}:
+        return CANNOT_BE_MET_QUESTION.replace("the judge says", who["check"], 1)
+    return CANNOT_BE_MET_QUESTION
+
+
 UNREAD_PLACE_QUESTION = "no retry was started: the judge did not open the places its grades rest on"
 BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
 REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
@@ -339,12 +351,18 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["not_opened"] = [
             {"criterion": str(e.get("criterion")), "files": [_file_name(str(f)) for f in list(e.get("files") or [])[:UNOPENED_FILES]]}
             for e in held if not shown_ids or str(e.get("criterion")) in shown_ids]
-    if reason == "cannot_be_met":  # CNM-B5: each statement of the judgement in the order of the gate's criteria
-        held = ((state.get("judgements") or {}).get(unit) or {}).get("cannot_be_met") or {}
-        out["question"] = CANNOT_BE_MET_QUESTION
-        out["cannot_be_met"] = [
-            {"criterion": cid, "fact": _bounded(str(held[cid]))}
-            for i, c in enumerate(u.gate.criteria, 1) if (cid := c.id or str(i)) in held]
+    if reason == "cannot_be_met":  # CNM-B5, CNM-B12: each statement with its source, in the order of the criteria
+        held_j = (state.get("judgements") or {}).get(unit) or {}
+        stated = held_j.get("statements")
+        if stated is None:  # a judgement written with only the judge's statements
+            stated = judging.statement_entries(u.gate, {}, held_j.get("cannot_be_met") or {})
+        order = {(c.id or str(i)): i for i, c in enumerate(u.gate.criteria, 1)}
+        entries = sorted((e for e in stated if isinstance(e, Mapping)),
+                         key=lambda e: (order.get(str(e.get("criterion")), len(order)),
+                                        0 if e.get("source") == "check" else 1))
+        out["question"] = cannot_be_met_question({str(e.get("source")) for e in entries})
+        out["cannot_be_met"] = [{"criterion": str(e.get("criterion")), "fact": _bounded(str(e.get("fact"))),
+                                 "source": str(e.get("source"))} for e in entries]
     if reason == "block_repeat":  # RBP-B5: each repeating criterion with its visits, their cost and the total
         out["block_repeat"] = list(block_repeat or [])
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
