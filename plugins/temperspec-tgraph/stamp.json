@@ -2,9 +2,9 @@
   "schema_version": 1,
   "engine_version": "0.12.1",
   "workflow_api": 1,
-  "workflow_version": "0.9.1+765f7341c50a",
-  "docs_digest": "d970522f93fe96ec2f204c3f5a4581595d033a29f35c5fd4d24088922ff96cd0",
-  "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
+  "workflow_version": "0.9.1+82ad099c23c7",
+  "docs_digest": "366197c967c0fb1ac5cbc2153a7fea7b3e1c9ab11b2e2795bb82f324d488c1aa",
+  "shape_digest": "1c742ea33e102f9f2dd796663b57186ae2b9b133edcf460b1ce8856444ac0fb3",
   "entries_applied": [
     {
       "id": "E0.2.0-1",
@@ -130,7 +130,7 @@
     "outcome-unverified-blocker|discovery|ts-dis-gaps|outcome.json",
     "outcome-unverified-blocker|discovery|ts-dis-general|outcome.json",
     "outcome-unverified-blocker|expand|ts-exp-design|outcome.json",
-    "outcome-unverified-blocker|independent_review|ts-rev-blockers|outcome.json",
+    "outcome-unverified-blocker|independent_review|ts-rev-examined|outcome.json",
     "outcome-unverified-blocker|outcome|ts-accepted|outcome.json",
     "outcome-unverified-blocker|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|phase|ts-phs-change|outcome.json",
@@ -165,10 +165,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 45,
+  "outcome_revision": 46,
   "baseline": {
     "error": 0,
     "warning": 41
   },
-  "stamped_at": "2026-12-17T01:35:46.485Z"
+  "stamped_at": "2026-12-17T20:49:31.301Z"
 }
