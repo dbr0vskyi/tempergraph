@@ -1,5 +1,6 @@
 """The hold above `decide` (HLF-B1 to HLF-B7): a finding that would file is held when one run saw it and no rule of the
-remedy table names its remedy for it, or when its cause is never filed.
+remedy table names its remedy for it, or when its cause is never filed. When the hold cannot be applied, `unavailable`
+holds each finding it could have held with the reason `hold_unavailable` (HLF-B11).
 
 Publishing code: it reads findings (metadata) and the context the loop child built from ids, enums and numbers, never
 the evidence file. This module imports no `child`.
@@ -73,6 +74,19 @@ def _rule_names_remedy(d: filing.Decision) -> bool:
         return remedy_rules.choose(f.get("cause"), facts, (ctx.get("run") or {}).get("killed")) is not None
     except Exception:  # noqa: BLE001 - a context that cannot be built names no rule
         return False
+
+
+def unavailable(d: filing.Decision) -> filing.Decision:
+    """HLF-B11: the decision of a finding the hold could not be applied to. A decision that does not file stays; so does
+    an outcome-lens engine fault (HLF-B2); any other filing decision is recorded `hold_unavailable`, with no `runs`."""
+    if d.action != "file":
+        return d
+    f = d.candidate.finding
+    if d.candidate.lens == "outcome" and f.get("class") == "fault" and f.get("side") == "engine":
+        return d
+    return filing.Decision(action="record", reason="hold_unavailable", candidate=d.candidate, repo=d.repo,
+                           counts=d.counts,
+                           counted={k: v for k, v in d.counted.items() if k != "runs"})
 
 
 def apply(d: filing.Decision, history: Iterable[Mapping[str, Any]], reruns: Mapping[str, str],
