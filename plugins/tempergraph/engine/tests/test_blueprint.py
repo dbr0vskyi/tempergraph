@@ -86,7 +86,7 @@ def test_reference_nobody_produces() -> None:
 
 
 @pytest.mark.parametrize(("mutate", "code"), [
-    # SCF-B9, AC 5: the two-unit blueprint plus 29 more is 31 units, one over the limit
+    # SCF-B9: the two-unit blueprint plus 29 more is 31 units, one over the limit
     (lambda d: d["units"].extend(copy.deepcopy(d["units"][0]) | {"name": f"u{i}"} for i in range(29)),
      "blueprint-invalid"),
     (lambda d: d.update(name="release-notes-tgraph"), "blueprint-invalid"),  # ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`: suffix is the plugin's
@@ -109,6 +109,7 @@ def test_reference_nobody_produces() -> None:
     (lambda d: d["units"][0]["gate"].update(review=True), "unknown_key"),
 ])
 def test_error_rows(mutate: Any, code: str) -> None:
+    """SCF-B9, AC 5: the other refusals read as before; the first case now pins 31 units as over the limit."""
     doc = two_units()
     mutate(doc)
     got = bpm.parse(doc)
