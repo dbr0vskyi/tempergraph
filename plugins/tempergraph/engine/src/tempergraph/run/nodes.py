@@ -1898,7 +1898,7 @@ class EngineNodes:
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding
-            g_names = [lv.name for lv in g.judge.risk.levels] if g.judge.risk is not None else []
+            g_names = [lv.name for lv in g.judge.risk.levels] if g.judge is not None and g.judge.risk is not None else []
             raised = level in g_names[1:]
             # the gate reads trust from the judgement (LAD-B10)
             state_of = self._judge_state()(f"{unit}@{level}" if raised else unit)
