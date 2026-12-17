@@ -87,7 +87,9 @@ def test_the_verdict_check_agrees_with_the_label_of_each_case(tmp_path: Path, ca
     if label == "MET":
         assert res.result == "PASS" and not failing
     else:
-        assert res.result == "FAIL" and failing
+        blocking = [f for f in checks.review.parse_document(document.read_text()).findings if f.blocking]
+        assert res.result == "FAIL" and blocking
+        assert len(failing) == len(blocking)
 
 
 def test_the_labels_of_the_cases_are_a_persons_and_unchanged_in_kind() -> None:
