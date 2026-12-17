@@ -28,7 +28,7 @@ WHEN the review unit's calibration folder holds a case THE package SHALL hold th
 
 ### RBV-B8 The check agrees with each confirmed label
 
-WHEN a check case of the verdict unit is built from the findings document of a case in the review unit's calibration folder ([EVS-B9](../../../tempergraph/docs/specs/eval-suites.spec.md)) THE verdict check SHALL give `ts-rev-blockers` the result that the case's confirmed label states for it: a pass for `MET` and a failure for `UNMET`.
+WHEN a check case of the verdict unit is built from the findings document of a case in the review unit's calibration folder ([EVS-B9](../../../tempergraph/docs/specs/eval-suites.spec.md)) THE verdict check ([RBV-B1 and RBV-B2](review-verdict.spec.md)) SHALL give `ts-rev-blockers` the result that the case's confirmed label states for it: a pass for `MET` and a failure for `UNMET`.
 
 - GIVEN a case labelled `MET` whose section `Findings` says `None` WHEN the verdict check runs THEN `ts-rev-blockers` passes
 - GIVEN a case labelled `MET` whose document quotes a finding marked blocking under `Earlier review` and lists none under `Findings` WHEN the verdict check runs THEN `ts-rev-blockers` passes

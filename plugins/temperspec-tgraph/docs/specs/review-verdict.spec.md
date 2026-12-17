@@ -8,6 +8,7 @@ Who decides, once the review's reader has written its findings, whether a blocki
 
 - `independent-review.spec.md`: where the run goes after the review (IRV-B9 to IRV-B14, IRV-B27, IRV-B28)
 - `review-findings.spec.md`: the findings document, its marks, its form check and its section `Findings` (RVF-B2 to RVF-B5, RVF-B8)
+- `continued-thread.spec.md`: a label that names a criterion that a thread's adjustment leaves out (CTD-B1)
 - `../../../tempergraph/docs/specs/check-chosen-back-target.spec.md`: a gate with no judge goes back to the step its check names (CBT-B1)
 - `../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md`: a check's statement pauses the run and starts no judge session of its own (CNM-B9, CNM-B10)
 - `../../../tempergraph/docs/specs/gate-and-human.spec.md`: a line back is declared on a gate with no judge (HUM-B18)
@@ -19,6 +20,7 @@ Who decides, once the review's reader has written its findings, whether a blocki
 - What the review unit's judge is told and how it grades `ts-rev-examined`: `judge-reading.spec.md`
 - That a statement pauses the run and what the pause shows: `../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md`
 - The calibration cases of the review unit, their labels and the agreement of the verdict check with each: `review-blockers.spec.md`
+- Which criteria a thread's adjustment leaves out of what the reader is handed, and what the judge of the review unit is told of them: `continued-thread.spec.md`
 
 ## Behaviours
 
@@ -91,6 +93,14 @@ WHEN the workflow is loaded THE review unit's gate SHALL declare nothing that de
 - GIVEN the loaded workflow WHEN the criteria of the review unit's gate are read THEN `ts-rev-form`, `ts-rev-session` and `ts-rev-commit` are verified by its check, `ts-rev-examined` is the one a judge verifies and none is `ts-rev-blockers`
 - GIVEN the loaded workflow WHEN the review unit's gate is read THEN it lists no back target
 
+### RBV-B11 The thread's adjustment changes no verdict
+
+WHEN the findings document lists a finding marked blocking in a thread whose adjustment lists a criterion as left out ([CTD-B1](continued-thread.spec.md)) THE verdict unit SHALL fail the criterion `ts-rev-blockers` for it as for any blocking finding, whichever criterion the finding's text names.
+
+- GIVEN a thread that left out criterion 3 and a document whose finding 1 is marked blocking and says that criterion 3 has no result WHEN the verdict check runs THEN `ts-rev-blockers` fails with one failing finding that holds number 1
+- GIVEN the same thread and a document whose section `Findings` says `None` WHEN the verdict check runs THEN `ts-rev-blockers` passes
+- GIVEN a thread that continues none and the same first document WHEN the verdict check runs THEN `ts-rev-blockers` fails with the same failing finding
+
 ## Acceptance criteria
 
 - RBV-AC1 (RBV-B1, RBV-B2): A fixture check of the verdict unit over a findings document whose findings 1 and 3 are marked blocking and whose finding 2 is not fails `ts-rev-blockers` with findings that hold numbers 1 and 3 with their files, lines and texts, in that order, and none for 2, and passes it for a document whose findings are all marked not blocking, for one whose section `Findings` says `None` and for one whose only finding is marked `cannot be met`
@@ -102,4 +112,5 @@ WHEN the workflow is loaded THE review unit's gate SHALL declare nothing that de
 - RBV-AC6 (RBV-B6): The loaded workflow's verdict unit runs directly after the review unit and holds a gate with no judge that lists the plan step and the code step as its back targets and whose one criterion `ts-rev-blockers` the verdict check verifies
 - RBV-AC9 (RBV-B9): A fixture run whose reader leaves no findings document, and one whose reader leaves a document with no section `Findings`, retries the reader, starts no judge session for the review unit and neither runs the verdict unit nor reaches the outcome gate, and a fixture run whose document passes the form check and whose judge grades `ts-rev-examined` MET runs the verdict unit next
 - RBV-AC10 (RBV-B10): The loaded workflow's review unit gate lists no back target, declares no criterion about blocking findings, and has `ts-rev-examined` as the one criterion that a judge verifies
+- RBV-AC11 (RBV-B11): A fixture check of the verdict unit over a document whose finding 1 is marked blocking and says that a criterion has no result fails `ts-rev-blockers` with a failing finding that holds number 1, both for a thread whose adjustment leaves that criterion out and for a thread that continues none, and passes a document whose section `Findings` says `None` in both
 - [ ] ts-rev-blockers No finding the reader marked blocking remains

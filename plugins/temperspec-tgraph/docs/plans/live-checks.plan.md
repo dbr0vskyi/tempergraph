@@ -50,7 +50,7 @@ The rung 8 run after those changes graded 29 of 32 as expected (2.82 USD) and sh
 
 | Seed | What the judge said | Defect in | Change |
 |---|---|---|---|
-| `discovery/met-ts-dis-gaps` (PARTIAL for MET, twice) | With F1 corrected, the next fault: CFG-B1 and CFG-B2 say "when the tool starts" with no exception for `--version`, which CLI-B1 says must answer with no config file. The two fixture specs contradict each other | the seed | CFG-B1 and CFG-B2 in every fixture now say "a run (any start other than `--version`)" |
+| `discovery/met-ts-dis-gaps` (PARTIAL for MET, twice) | With F1 corrected, the next fault: the first two behaviours of the fixture config spec say "when the tool starts" with no exception for `--version`, which CLI-B1 says must answer with no config file. The two fixture specs contradict each other | the seed | Those two behaviours in every fixture now say "a run (any start other than `--version`)" |
 | `discovery/unmet-ts-dis-gaps` (PARTIAL once, UNMET once) | G2's named document is a spec behaviour that restates the criterion and cites nothing; the judge was unsure whether that is "no document" or "an open question" | the judge brief | The discovery brief says a gap whose named document does not answer its question is unmet, and partial is only for an answered question that leaves a further one open |
 | `expand/met-ts-exp-design` (PARTIAL once, MET once) | Row 1.2 names R3 but its change says nothing about `--version`, and no test row proves R3. The seed's own reason said rows 2.1 and 2.2 implement R3 | the seed | The plan fixture now does what the reason says: a test row for R3 that proves CLI-AC1, and a code row in phase 2 that names R2 and R3 and states the `--version` branch |
 
