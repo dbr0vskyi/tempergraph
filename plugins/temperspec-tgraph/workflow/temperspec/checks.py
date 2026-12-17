@@ -3990,16 +3990,24 @@ def review_check(ctx: Any) -> Any:
     found += _review_inputs(ctx, all_changed)
     text, path = _read(ctx, "findings")
     evidence: list[str] = []
+    blockers: list[CheckFinding] = []
+    step = ""
+    statement: dict[str, str] = {}
     if text is None:
         found.append(_find("fail", "ts-rev-form", path, "the findings document cannot be read",
                            "write the findings document at its path"))
+        blockers.append(_find("fail", "ts-rev-blockers", path, "the findings document cannot be read",
+                              "write the findings document at its path"))
     else:
         problems = review.form_problems(text, Path(ctx.workdir))
         found += [_find("fail", "ts-rev-form", place, message, "write each finding as ``N. `file:line` mark: text`` "
                         "with a file of the branch, a line inside it and the mark `blocking`, `not blocking` or "
                         "`cannot be met`")
                   for place, message in problems] or [_ok("ts-rev-form", path)]
-        if not problems:
+        if problems:  # RBV-B3: a document that cannot be read is never "no blocker"
+            blockers.append(_find("fail", "ts-rev-blockers", path, "the findings document fails the form check, "
+                                  "so its blocking findings cannot be read", "fix the findings document"))
+        else:
             doc = review.parse_document(text)
             quick = _value(ctx, "route") == "quick"
             step = review.choose_step(doc.findings, all_changed, quick=quick)
@@ -4007,18 +4015,40 @@ def review_check(ctx: Any) -> Any:
                 step = _first_trip(ctx) or step
             stated = [f for f in doc.findings if f.mark == "cannot be met"]
             if stated:  # a statement pauses the run and sends it to no step (IRV-B28)
-                evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:",
-                            "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)]
+                fact = "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)
+                statement = {"ts-rev-blockers": fact}
+                evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:", fact]
                 if step:
                     evidence += ["Blocking findings, listed beside the statements:", review.reason_text(doc.findings)]
+                step = ""
+                blockers.append(_ok("ts-rev-blockers", path))
             elif step:
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
+                blockers += [_find("fail", "ts-rev-blockers", f"{f.file}:{f.line}", f"finding {f.number}: {f.text}",
+                                   "resolve the finding") for f in doc.findings if f.blocking]
+            else:
+                blockers.append(_ok("ts-rev-blockers", path))
+    found += blockers
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
     proof_line = verification.read_base_proof(Path(ctx.workdir))  # JRD-B16: the line the code check made
     if proof_line:
         evidence.insert(0, proof_line)
-    return checks.result(found, evidence=_with_adjustment("\n".join(evidence), ctx, "review"))
+    out = checks.result(found, evidence=_with_adjustment("\n".join(evidence), ctx, "review"))
+    out.cannot_be_met = statement
+    others = [f for f in found if f.status == "fail" and f.criterion != "ts-rev-blockers"]
+    unreadable = [f for f in blockers if f.status == "fail" and f.message.startswith("the findings document")]
+    if others or unreadable:
+        # a failure that is not a blocking finding names no step: the findings become `maybe` so that the engine
+        # retries the reader (HUM-B15) instead of refusing a failing finding with no target (CBT-B2)
+        problems = [f for f in found if f.status == "fail"]
+        out.findings = [replace(f, status="maybe") if f.status == "fail" else f for f in found]
+        out.result = "FAIL"
+        out.reason = "; ".join(f"{f.criterion}: {f.message}" for f in problems)[:200]
+        out.evidence = out.evidence or out.reason
+    elif step:
+        out.back_to = step
+    return out
 
 
 # ---------------------------------------------------------------------------------------------
