@@ -21,7 +21,8 @@ flowchart TD
   u17["regeneration"]
   u18["code_join"]
   u19["independent_review<br/>Read the change as an independent reader; write findings"]
-  u20["outcome<br/>outcome gate"]
+  u20["review_verdict"]
+  u21["outcome<br/>outcome gate"]
   fin([finalizer])
   stop((end))
   start --> u0
@@ -43,7 +44,7 @@ flowchart TD
   u9 --> u11
   u10 --> u11
   u11 --> u12
-  u11 --> u20
+  u11 --> u21
   u12 --> u13
   u12 -.->|back| u11
   u13 --> u16
@@ -61,23 +62,25 @@ flowchart TD
   u17 --> u18
   u17 -.->|back| u16
   u18 --> u19
-  u18 --> u20
+  u18 --> u21
   u19 --> u20
-  u19 -.->|back| u12
-  u19 -.->|back| u16
-  u20 --> fin
-  u20 -.->|back| u3
-  u20 -.->|back| u4
-  u20 -.->|back| u5
-  u20 -.->|back| u6
-  u20 -.->|back| u7
-  u20 -.->|back| u11
+  u20 --> u21
   u20 -.->|back| u12
-  u20 -.->|back| u14
-  u20 -.->|back| u15
   u20 -.->|back| u16
-  u20 -.->|back| u17
-  u20 -.->|back| u19
+  u21 --> fin
+  u21 -.->|back| u3
+  u21 -.->|back| u4
+  u21 -.->|back| u5
+  u21 -.->|back| u6
+  u21 -.->|back| u7
+  u21 -.->|back| u11
+  u21 -.->|back| u12
+  u21 -.->|back| u14
+  u21 -.->|back| u15
+  u21 -.->|back| u16
+  u21 -.->|back| u17
+  u21 -.->|back| u19
+  u21 -.->|back| u20
   fin --> stop
 
 ```
