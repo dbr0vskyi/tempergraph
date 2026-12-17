@@ -155,7 +155,8 @@ class RefusingAddHost(MemoryCodeHost):
 
 def recorded(tmp: Path) -> dict[str, Any]:
     """The loop's record of its comment for the one cause of these tests."""
-    data = json.loads((tmp / "seen-again-comments.json").read_text(encoding="utf-8"))
+    assert not (tmp / "seen-again-comments.json").exists()  # LOS-B19: not a top-level file of the state root
+    data = json.loads((tmp / "improve" / "seen-again-comments.json").read_text(encoding="utf-8"))
     key = filing.cause_key(sighting(1).finding)
     return data[REPO][key]
 
@@ -212,7 +213,7 @@ def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # 
     (res,) = file_one(host, tmp_path, 3, "c")
     assert res["op"] == "commented"
     assert count_of(host.issue_comments(REPO, 1)[2]["text"]) == 1 and len(host.issue_comments(REPO, 1)) == 3
-    assert canary not in (tmp_path / "seen-again-comments.json").read_text(encoding="utf-8")
+    assert canary not in (tmp_path / "improve" / "seen-again-comments.json").read_text(encoding="utf-8")
     assert not Outbox.at(tmp_path).entries()
     # a comment with the line that no record names: the day's bound applies, and a dry run is a would_comment
     fresh = MemoryCodeHost()

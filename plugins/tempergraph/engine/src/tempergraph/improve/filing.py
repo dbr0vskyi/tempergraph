@@ -1242,7 +1242,7 @@ def seen_again_line(key: str) -> str:
     return f"<!-- tempergraph:seen_again={key} -->"
 
 
-COMMENTS_FILE = "seen-again-comments.json"
+COMMENTS_FILE = "improve/seen-again-comments.json"  # LOS-B19: a file in the state root's `improve/` folder
 
 
 def _comment_records(root: Path) -> dict[str, Any]:
