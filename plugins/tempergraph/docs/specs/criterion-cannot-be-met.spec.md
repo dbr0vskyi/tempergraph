@@ -7,6 +7,7 @@ A judge that was shown a criterion, and the check of its gate, can say that the 
 ## Depends on
 
 - `budgets-and-failures.spec.md`: the retry budget and the loop counts (BUD-B8)
+- `check-chosen-back-target.spec.md`: a result whose back target cannot be used is refused (CBT-B2)
 - `check-contract-and-command-runs.spec.md`: a check that raises (CHK-B15)
 - `gate-and-human.spec.md`: the decisions of a pause (HUM-B12); the blockers of a pause and their bound (HUM-B22)
 - `judge-and-verdict.spec.md`: no judge session when the check fails (JDG-B1); the verdict from the re-read alone (JDG-B19); the gap flag and the statement it keeps (JDG-B26, JDG-B27)
@@ -91,10 +92,10 @@ WHEN the result of a gate's check holds `cannot_be_met`, an object from the id o
 
 ### CNM-B9 A check's statement pauses the run
 
-WHEN the result of a gate's check states a criterion that cannot be met (CNM-B8) THE engine SHALL derive ESCALATE with the reason `cannot_be_met`, whatever the check's result and the grades, and leave the retry budget and the loop counts unchanged ([BUD-B8](budgets-and-failures.spec.md)).
+WHEN the result of a gate's check states a criterion that cannot be met (CNM-B8) and is not refused for its back target ([CBT-B2](check-chosen-back-target.spec.md)) THE engine SHALL derive ESCALATE with the reason `cannot_be_met`, whatever the check's result and the grades, and leave the retry budget and the loop counts unchanged ([BUD-B8](budgets-and-failures.spec.md)).
 
 - GIVEN a gate with no judge whose check passes and states `c1` WHEN the gate decides THEN the run pauses with kind `escalation` and the reason `cannot_be_met`, and no retry is spent
-- GIVEN a gate with no judge and `on_fail: back` whose check fails with a finding, names a back target and states `c1` WHEN the gate decides THEN the run pauses with the reason `cannot_be_met`, goes back to no unit and spends no retry
+- GIVEN a gate with no judge and `on_fail: back` whose check fails with a finding, names a back target that the gate lists and states `c1` WHEN the gate decides THEN the run pauses with the reason `cannot_be_met`, goes back to no unit and spends no retry
 - GIVEN a gate with a judge that grades every criterion MET and states nothing, and a check that passes and states `c2`, WHEN the gate decides THEN the run pauses with the reason `cannot_be_met`
 
 ### CNM-B10 A check's statement starts no judge session of its own
@@ -131,7 +132,7 @@ WHEN a gate pauses with the reason `cannot_be_met` and the statements come from 
 - CNM-AC6 (CNM-B6): `why <thread>` of a thread a real run paused with the reason `cannot_be_met` gives in `pause.question` and `pause.cannot_be_met`, in the text form and with `--json`, the facts and sources of its payload with a canary token planted in the fact in no output, and `why` of a thread paused at an approval gives neither
 - CNM-AC7 (CNM-B7): `status --detail <thread> --json` of the thread of CNM-AC6 holds in `pause` the `question`, the `cannot_be_met` entries and a line in `lines` for each entry that names its criterion, fact and source, and the `pause` block of a thread paused at an approval holds no `cannot_be_met`
 - CNM-AC8 (CNM-B8): A fixture run through `run` whose check states a fact for one criterion, a two-line text that holds a token matching an API key pattern for another, and an empty text and a blank text for two more, leaves a `check` record whose `cannot_be_met` holds the first text, holds the second as one line of at most 300 characters with no part of the token, and holds no entry for the others, and a check that states nothing leaves no `cannot_be_met`
-- CNM-AC9 (CNM-B9): A fixture run through `run` with a gate with no judge whose check passes and states a fact, one whose check fails with a finding, names a back target and states a fact, and a judged gate whose scripted judge grades every criterion MET and states nothing and whose check passes and states a fact, each pauses with kind `escalation` and the reason `cannot_be_met`, spends no retry, goes back to no unit and leaves the loop counts as they were
+- CNM-AC9 (CNM-B9): A fixture run through `run` with a gate with no judge whose check passes and states a fact, one whose check fails with a finding, names a listed back target and states a fact, and a judged gate whose scripted judge grades every criterion MET and states nothing and whose check passes and states a fact, each pauses with kind `escalation` and the reason `cannot_be_met`, spends no retry, goes back to no unit and leaves the loop counts as they were
 - CNM-AC10 (CNM-B10): The fixtures of CNM-AC9, with their sessions counted, start no judge session for the gate with no judge, none for the judged gate whose check fails and one for the judged gate whose check passes, the same number as the same fixtures with no statement
 - CNM-AC11 (CNM-B11): Fixtures whose check states a criterion the gate does not declare, states a number for a criterion and holds a `cannot_be_met` that is a list are each recorded as a check FAIL that is not environmental, spend one retry and pause for no `cannot_be_met`, and a fixture whose check states a text of blanks only is not refused
 - CNM-AC12 (CNM-B12): The payload of a fixture pause whose statements come from the check alone has the `question` that begins "the check says", one whose statements come from the check and the judge has the `question` that begins "the check and the judge say", and one whose statements come from the judge alone has the sentence of CNM-B5

@@ -21,7 +21,7 @@ A gate with no judge that declares `on_fail: back` may list several back targets
 
 ### CBT-B1 The check names where a failure goes
 
-WHEN a gate with no judge and `on_fail: back` meets a check FAIL that carries findings and is not marked environmental THE gate SHALL send the run back to the back target that the result names in `back_to`, or to the gate's one back target when the result names none.
+WHEN a gate with no judge and `on_fail: back` sends the run back after a check FAIL ([HUM-B15](gate-and-human.spec.md)) THE gate SHALL send it to the back target that the result names in `back_to`, or to the gate's one back target when the result names none.
 
 - GIVEN a gate with the back targets `a` and `b` and a check that fails with a finding and names `b` WHEN the gate decides THEN the run goes back to `b`, the visit of `b` has the finding as its reason and no retry is spent
 - GIVEN the same gate and a check that fails on one pass naming `a` and on a later pass naming `b` WHEN each failure is decided THEN the first sends the run back to `a` and the second to `b`
@@ -29,9 +29,9 @@ WHEN a gate with no judge and `on_fail: back` meets a check FAIL that carries fi
 
 ### CBT-B2 A target that cannot be used is refused
 
-WHEN a gate with no judge and `on_fail: back` meets a check FAIL that carries findings and is not marked environmental, and the result names a value that is not a back target of the gate, or names none while the gate lists several, THE engine SHALL refuse the result as it refuses a check that raises ([CHK-B15](check-contract-and-command-runs.spec.md)): record a check FAIL that is not environmental, spend a retry and send the run to no back target.
+WHEN a gate with no judge and `on_fail: back` meets a check FAIL that carries findings and is not marked environmental, and the result names a value that is not a back target of the gate, or names none while the gate lists several, THE engine SHALL refuse the result as it refuses a check that raises ([CHK-B15](check-contract-and-command-runs.spec.md)): record a check FAIL that is not environmental, spend a retry, keep no statement from it and send the run to no back target.
 
-- GIVEN a gate with the back targets `a` and `b` and a check that fails with a finding and names `z` WHEN the gate decides THEN the run goes back to no unit, a retry is spent and the check is recorded as FAIL
+- GIVEN a gate with the back targets `a` and `b` and a check that fails with a finding and names `z`, with or without a statement that a criterion cannot be met, WHEN the gate decides THEN the run goes back to no unit, a retry is spent, the check is recorded as FAIL and the run does not pause with the reason `cannot_be_met`
 - GIVEN the same gate and a check that fails with a finding and names none WHEN the gate decides THEN the run goes back to no unit and a retry is spent
 - GIVEN a gate that lists the one back target `a` and a check that fails with a finding and names `z` WHEN the gate decides THEN the run goes back to no unit and a retry is spent
 
@@ -45,5 +45,5 @@ WHEN a gate with no judge sends the run back to a target that its check names TH
 ## Acceptance criteria
 
 - CBT-AC1 (CBT-B1): An engine fixture run through `run` with a script unit that lists two earlier back targets and whose check fails once with a finding that names the first, and a second run whose check names the second, sends each run back to the unit named with the finding as the reason of its visit and spends no retry; a fixture whose gate lists one back target sends the run there both when its result names that target and when it names none
-- CBT-AC2 (CBT-B2): Fixtures whose check fails with a finding and names a unit the gate does not list, names none on a gate that lists two targets, or names an unlisted unit on a gate that lists one send the run back to no unit, spend one retry and record the check as FAIL, and a fixture whose check is marked environmental and names an unlisted unit pauses as an environmental escalation with nothing refused
+- CBT-AC2 (CBT-B2): Fixtures whose check fails with a finding and names a unit the gate does not list, names none on a gate that lists two targets, or names an unlisted unit on a gate that lists one send the run back to no unit, spend one retry and record the check as FAIL, a fixture whose check names an unlisted unit and also states a criterion that cannot be met is refused the same way and pauses for no `cannot_be_met`, and a fixture whose check is marked environmental and names an unlisted unit pauses as an environmental escalation with nothing refused
 - CBT-AC3 (CBT-B3): A fixture with `loop_budget` 1 and two back targets whose check names the first on one failure and the second on the next sends the run back to each, and one that names the first on two failures pauses with kind `budget` under `ask` and exits 5 under `stop`, the second failure sending the run back to no unit
