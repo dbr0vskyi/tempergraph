@@ -179,7 +179,28 @@ MARK = "set unread true and give the path and lines to open as its fix"
 def test_the_judge_list_of_the_workflow_is_the_briefs_of_the_judges_folder() -> None:  # JRD-AC9, AC 7
     assert sorted(p.stem for p in (ROOT / "judges").glob("*.md")) == JUDGES
     assert {"phase", *UNITS} <= set(JUDGES)
-    assert "independent_review" not in JUDGES and not (ROOT / "judges" / "independent_review.md").exists()
+    assert "independent_review" in JUDGES and (ROOT / "judges" / "independent_review.md").is_file()
+    assert "review_verdict" not in JUDGES  # the verdict unit's gate holds no judge (RBV-B6)
+
+
+def _review_brief() -> str:
+    return _said((ROOT / "judges" / "independent_review.md").read_text(encoding="utf-8").split("# Brief", 1)[1])
+
+
+def test_the_review_brief_grades_what_the_reader_examined_against_the_numbered_criteria() -> None:
+    # JRD-AC22, JRD-AC23, AC 6
+    brief = _review_brief()
+    assert "ts-rev-examined" in brief and "examined" in brief
+    for phrase in ("each acceptance criterion", "file and a line", "met", "partial", "unmet"):
+        assert phrase in brief, phrase
+    assert "open the file each item names before you count that item" in brief
+
+
+def test_the_review_brief_is_asked_nothing_about_blocking_findings_or_a_step() -> None:
+    # JRD-AC24, AC 6: the verdict unit's check decides them
+    brief = _review_brief()
+    for held in ("ts-rev-blockers", "blocking findings", "defect_in", "base proof", "go back to"):
+        assert held not in brief, held
 
 
 def _texts() -> dict[str, str]:
@@ -253,7 +274,7 @@ CANNOT_BE_MET = ("state `cannot_be_met`, with the fact, only when a fact no outp
                  "criterion from being met as written, never for a defect a step could fix or for a place you did not open")
 STATEMENT_CHANGES_NO_GRADE = ("a statement changes no grade: a defect you found stays unmet with its place, "
                               "whether or not you state `cannot_be_met`")
-THREE_TEXTS = ["code", "outcome stance"]
+THREE_TEXTS = ["code", "independent_review", "outcome stance"]
 
 
 @pytest.mark.parametrize("name", THREE_TEXTS)

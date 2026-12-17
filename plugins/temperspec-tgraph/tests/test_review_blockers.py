@@ -188,7 +188,62 @@ def test_rbv_ac3_a_findings_document_that_cannot_be_read_retries_the_reader_and_
     assert len(stand.readers) > 1, "the reader is retried"
     assert steps.count("plan") == 1 and steps.count("code") == 1, "no step is gone back to"
     assert "independent_review" not in stand.units("judge"), "no judge session starts for the review"
+    assert not [r for r in ir._records(repo, "gate") if r.get("unit") == "review_verdict"], "the verdict unit is not entered"
     assert not [r for r in ir._records(repo, "gate") if r.get("unit") == "outcome"], "the outcome gate is not reached"
+
+
+def _repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.invalid"),
+                 ("config", "user.name", "Test")):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    (repo / "README.md").write_text("scratch\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True, capture_output=True)
+    return repo
+
+
+def _start(repo: Path, stand: Any) -> Any:
+    registry = Registry()
+    registry.register(stand)
+    return start(ir._spec(), ir.TASK, {"request": "x"}, repo, registry,
+                 RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
+
+
+def test_rbv_ac9_a_form_passing_document_graded_met_enters_the_verdict_unit_next(tmp_path: Path) -> None:
+    # RBV-AC9, AC 2: the review judge grades `ts-rev-examined`, then the verdict unit's gate runs before the outcome gate
+    repo = _repo(tmp_path)
+    stand = ir.Stand()
+    out = _start(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert "independent_review" in stand.units("judge")
+    gates = [r["unit"] for r in ir._records(repo, "gate")]
+    assert gates.index("independent_review") < gates.index("review_verdict") < gates.index("outcome")
+
+
+@pytest.mark.parametrize("all_met", [False, True], ids=["no-judge-change", "every-judge-met"])
+def test_rbv_ac3_a_blocking_finding_sends_the_run_back_whatever_a_judge_grades(tmp_path: Path, all_met: bool) -> None:
+    # RBV-AC3, AC 1: the verdict unit starts no judge session; the run goes back to the code step and not on
+    repo = _repo(tmp_path)
+    stand = ir.Stand(reviews=[[ir.BLOCKS], ["None"]], all_met=all_met)
+    out = _start(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert stand.units().count("code") == 2 and len(stand.readers) == 2
+    assert "review_verdict" not in stand.units("judge")
+    gates = [r["unit"] for r in ir._records(repo, "gate")]
+    assert gates.index("review_verdict") < gates.index("outcome")
+
+
+@pytest.mark.parametrize("all_met", [False, True], ids=["no-judge-change", "every-judge-met"])
+def test_jrd_ac17_a_cannot_be_met_finding_pauses_the_run_whatever_a_judge_grades(tmp_path: Path, all_met: bool) -> None:
+    # JRD-AC17, AC 4
+    repo = _repo(tmp_path)
+    stand = ir.Stand(reviews=[[ir.ALONE]], all_met=all_met)
+    out = _start(repo, stand)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "cannot_be_met", out.message
+    assert ir.FACT in str(out.payload) and "review_verdict" not in stand.units("judge")
+    assert not [r for r in ir._records(repo, "gate") if r.get("unit") == "outcome"]
 
 
 def test_jrd_ac17_a_finding_marked_cannot_be_met_is_stated_and_passes_the_criterion(tmp_path: Path) -> None:

@@ -479,14 +479,14 @@ def test_irv_ac9_the_check_names_the_step_a_blocking_finding_goes_back_to_and_no
     ctx = _ctx(tmp_path / "a", None)
     (Path(ctx.workdir) / "docs" / "tasks" / "i1.review.md").write_text(
         _doc("1. `src/a.py:3` blocking: criterion 2 is not met"))
-    res = checks.review_check(ctx)
+    res = checks.review_verdict_check(ctx)
     assert res.back_to in ("code", "plan")
     assert "criterion 2 is not met" in res.evidence
     assert not [f for f in res.findings if f.criterion == "ts-rev-step"]
     quiet = _ctx(tmp_path / "b", None)
     (Path(quiet.workdir) / "docs" / "tasks" / "i1.review.md").write_text(
         _doc("1. `src/a.py:3` not blocking: a name could be clearer"))
-    calm = checks.review_check(quiet)
+    calm = checks.review_verdict_check(quiet)
     assert calm.back_to is None and calm.result == "PASS"
     assert not [f for f in calm.findings if f.criterion == "ts-rev-step"]
 
@@ -498,17 +498,17 @@ def test_the_check_states_a_finding_marked_cannot_be_met_and_sends_the_run_to_no
     ctx = _ctx(tmp_path / "a", None)
     review_doc = Path(ctx.workdir) / "docs" / "tasks" / "i1.review.md"
     review_doc.write_text(_doc("1. `src/a.py:3` cannot be met: criterion 2 names a file no step can make exist"))
-    res = checks.review_check(ctx)
+    res = checks.review_verdict_check(ctx)
     assert not [f for f in res.findings if f.criterion == "ts-rev-form" and f.status == "fail"
                 and f.place.startswith("finding")]
     assert "criterion 2 names a file no step can make exist" in res.cannot_be_met["ts-rev-blockers"]
     assert res.back_to is None
     review_doc.write_text(_doc("1. `src/a.py:3` cannot be met: a fact", "2. `src/a.py:4` blocking: a defect"))
-    both = checks.review_check(ctx)
+    both = checks.review_verdict_check(ctx)
     assert "a fact" in both.cannot_be_met["ts-rev-blockers"] and "2. `src/a.py:4` a defect" in both.evidence
-    assert both.back_to is None
+    assert both.back_to in ("code", "plan")  # the criterion fails and the step is named (JRD-B15)
     review_doc.write_text(_doc("1. `src/a.py:4` blocking: a defect"))
-    assert checks.review_check(ctx).back_to in ("code", "plan")
+    assert checks.review_verdict_check(ctx).back_to in ("code", "plan")
 
 
 def test_the_prompt_names_the_three_marks_and_when_a_finding_cannot_be_met() -> None:
@@ -698,8 +698,8 @@ def test_a_session_that_changed_a_file_other_than_the_draft_fails_naming_it(tmp_
 # -- fixture runs on the loaded workflow (IRV-B1, IRV-B2, IRV-B5, IRV-B8 to IRV-B14, RVF-B1) -------------------------------
 #
 # The routing is the engine's own, run on the loaded package; the sessions are stand-ins, every gate check but the
-# review's own passes. The review gate holds no judge: a run starts no judge session of it, with a judge that grades
-# every criterion MET as without one.
+# review's own and the verdict unit's pass. The review gate keeps a judge that grades `ts-rev-examined` alone; the
+# verdict unit's gate holds none, so a blocking finding sends the run back whatever any judge session grades (RBV-B6).
 
 TASK = "I-1"
 NOTE = ("# Triage: I-1\n\n## Task\n\nA task.\n\n## Acceptance criteria\n\n1. A thing\n\n## Existing documents\n\n- None\n\n"
@@ -744,8 +744,8 @@ _ALL_MET = False
 
 @pytest.fixture(params=[False, True], ids=["no-judge", "all-met-judge"])
 def judge(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> bool:
-    """The two variants of a run of the review gate: judges of the other gates as scripted, and every judge grading
-    every criterion MET. The review gate starts no judge session in either."""
+    """The two variants of a run of the review: judges of the other gates as scripted, and every judge grading every
+    criterion MET. The review unit's judge grades `ts-rev-examined` MET in both; the verdict unit starts none."""
     monkeypatch.setattr(sys.modules[__name__], "_ALL_MET", request.param)
     return bool(request.param)
 
@@ -871,7 +871,7 @@ def _spec() -> Any:
     units = {}
     for name, u in SPEC.units.items():
         gate = u.gate
-        if gate.check is not None and name != "independent_review":
+        if gate.check is not None and name not in ("independent_review", "review_verdict"):
             gate = dataclasses.replace(gate, check=CallableRef(module=__name__, qualname="passes", func=passes))
         step = dataclasses.replace(u.step, self_check=False) if u.step is not None and name == "code" else u.step
         units[name] = dataclasses.replace(u, gate=gate, step=step)
@@ -904,8 +904,8 @@ def _go(repo: Path, stand: Stand) -> Any:
     registry.register(stand)
     out = start(_spec(), TASK, {"request": "x"}, repo, registry,
                 RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
-    # RBV-AC3: the review gate holds no judge, so no judge session of its unit starts
-    assert "independent_review" not in stand.units("judge")
+    # RBV-AC3: the verdict unit's gate holds no judge, so no judge session of its unit starts
+    assert "review_verdict" not in stand.units("judge")
     return out
 
 
@@ -945,7 +945,8 @@ def test_irv_ac1_a_run_that_passes_the_code_step_enters_the_review_on_both_arms(
         out = modes._run(repo, steps, task=task)
         assert out.exit_code is ExitCode.FINISHED, json.dumps(out.payload, default=str)[:1500]
         # RGN-AC1 (RGN-B1): the regeneration unit follows the code step and the join follows it
-        assert modes._entered(repo, task)[-4:] == ["code", "regeneration", "code_join", "independent_review"], task
+        assert modes._entered(repo, task)[-5:] == ["code", "regeneration", "code_join", "independent_review",
+                                                   "review_verdict"], task
 
 
 def test_irv_ac1_a_documents_only_run_enters_no_review(repo: Path) -> None:
@@ -1050,7 +1051,8 @@ def test_irv_ac9_a_planted_defect_in_a_changed_file_sends_the_run_back_to_the_co
     assert _after(stand, "independent_review")[:2] == ["code", "independent_review"]
     assert "plan" not in _after(stand, "independent_review")
     prompt = next(s["prompt"] for s in stand.sessions[::-1] if s["kind"] == "step" and s["unit"] == "code")
-    assert "`src/app.py:2`" in prompt and "the total is wrong when the list is empty" in prompt
+    # the engine lists the verdict check's failing findings: place, then `finding <number>: <text>` (U4)
+    assert "src/app.py:2: finding 1: the total is wrong when the list is empty" in prompt
     assert "a name could be clearer" not in prompt  # IRV-AC11: no finding that is not blocking
 
 
@@ -1062,7 +1064,7 @@ def test_irv_ac10_a_blocking_finding_on_an_untouched_file_sends_the_run_back_to_
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert _after(stand, "independent_review")[0] == "plan", lines
     prompt = next(s["prompt"] for s in stand.sessions[::-1] if s["kind"] == "step" and s["unit"] == "plan")
-    assert "`README.md:1`" in prompt
+    assert "README.md:1: finding" in prompt
 
 
 @pytest.mark.parametrize("lines", [[UNTOUCHED], ["1. `src/app.py:2` blocking: wrong", "2. `README.md:1` blocking: stale"]])
@@ -1082,7 +1084,7 @@ def test_irv_ac11_the_reason_holds_the_blocking_findings_in_order_with_number_fi
     stand = Stand(reviews=[lines, ["None"]])
     assert _go(repo, stand).exit_code is ExitCode.FINISHED
     prompt = next(s["prompt"] for s in stand.sessions[::-1] if s["kind"] == "step" and s["unit"] == "code")
-    first, third = prompt.index("1. `src/app.py:2` first wrong"), prompt.index("3. `src/app.py:7` third wrong")
+    first, third = prompt.index("src/app.py:2: finding 1: first wrong"), prompt.index("src/app.py:7: finding 3: third wrong")
     assert first < third and "quiet" not in prompt
 
 
@@ -1116,15 +1118,15 @@ def _repeat_shown(out: Any, stand: Stand) -> None:
     """A second blocking review is a repeated block: the findings left, the criterion and each visit's cost."""
     assert out.payload["kind"] == "escalation" and out.payload["reason"] == "block_repeat", out.payload
     shown = json.dumps(out.payload)
-    assert "`src/app.py:2` still wrong" in shown and "`README.md:1` also stale" in shown
+    # the pause lists the verdict check's failing findings, each with its place and its `finding <number>: <text>`
+    assert "finding 1: still wrong" in shown and "finding 2: also stale" in shown
     assert shown.index("src/app.py:2") < shown.index("README.md:1")
     assert "a name could be clearer" not in shown
     (entry,) = out.payload["block_repeat"]
     assert entry["criterion"] == "ts-rev-blockers"
     assert [v["visit"] for v in entry["visits"]] == [1, 2]
-    costs = [v["cost"] for v in entry["visits"]]
-    assert all(c is not None and c > 0 for c in costs), entry
-    assert entry["cost"] == pytest.approx(sum(costs))
+    # the verdict unit runs no session: each visit is listed with the cost entry the engine gives a unit with none
+    assert all("cost" in v for v in entry["visits"]), entry
     assert _after(stand, "independent_review", 2) == [], "no step starts after the second review"
 
 
@@ -1153,9 +1155,9 @@ def test_irv_ac13_the_review_under_stop_exits_3_at_a_second_blocking_review(repo
 
     spec = _spec()
     units = dict(spec.units)
-    review_unit = units["independent_review"]
-    units["independent_review"] = dataclasses.replace(
-        review_unit, gate=dataclasses.replace(review_unit.gate, on_budget_spent="stop"))
+    verdict_unit = units["review_verdict"]
+    units["review_verdict"] = dataclasses.replace(
+        verdict_unit, gate=dataclasses.replace(verdict_unit.gate, on_budget_spent="stop"))
     spec = dataclasses.replace(spec, units=units)
     stand = Stand(reviews=[[BLOCKS], SECOND])
     registry = Registry()
@@ -1163,7 +1165,7 @@ def test_irv_ac13_the_review_under_stop_exits_3_at_a_second_blocking_review(repo
     out = start(spec, TASK, {"request": "x"}, repo, registry,
                 RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
     assert out.exit_code is ExitCode.PAUSED and int(out.exit_code) == 3, out.message
-    assert "independent_review" not in stand.units("judge")
+    assert "review_verdict" not in stand.units("judge")
     _repeat_shown(out, stand)
 
 
@@ -1189,8 +1191,8 @@ def test_irv_ac29_a_finding_marked_cannot_be_met_pauses_the_review_and_sends_the
     out = _go(repo, stand)
     _statement_pause(out, stand, repo)
     assert len(stand.readers) == 1
-    graded = [r for r in _records(repo, "gate") if r.get("unit") == "independent_review"]
-    assert graded, "the gate's decision is recorded"
+    graded = [r for r in _records(repo, "gate") if r.get("unit") == "review_verdict"]
+    assert graded, "the verdict unit's gate decision is recorded"
 
 
 # IRV-AC29 (IRV-B28), AC 2: a blocking finding the reader marks beside the statement still counts
@@ -1206,7 +1208,7 @@ def test_irv_ac29_a_blocking_finding_beside_the_statement_is_listed_and_the_paus
     out = _go(repo, stand)
     _statement_pause(out, stand, repo)
     shown = json.dumps(out.payload)
-    assert "`src/app.py:2`" in shown and "the total is wrong when the list is empty" in shown
+    assert "src/app.py:2" in shown and "finding 1: the total is wrong when the list is empty" in shown
     assert len(stand.readers) == len(reviews)
 
 
@@ -1269,21 +1271,33 @@ def _ids(spec: str, prefix: str) -> tuple[set[str], set[str]]:
     return (set(re.findall(rf"^### ({prefix}-B\d+) ", text, re.MULTILINE)), set(re.findall(rf"^- ({prefix}-AC\d+) ", text, re.MULTILINE)))
 
 
-def test_rbv_ac6_the_review_gate_has_a_check_no_judge_and_both_back_targets() -> None:
-    # RBV-AC6, AC 6: no criterion of the gate is left for a judge, so the gate has none
+def test_rbv_ac6_the_review_gate_keeps_a_check_and_a_judge_and_lists_no_back_target() -> None:
+    # RBV-AC6, RBV-AC10, JRD-AC22, AC 6: the judge grades what the reader examined; the check decides nothing about blockers
     gate = SPEC.units["independent_review"].gate
-    assert gate.check is not None and gate.judge is None
-    assert set(gate.back_targets) == {"plan", "code"}
+    assert gate.check is not None and gate.judge is not None
+    assert not gate.back_targets
     outcome = json.loads((ROOT / "outcome.json").read_text())
     criteria = outcome["intermediate"]["independent_review"]["criteria"]
-    assert {c["id"] for c in criteria} >= {"ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-blockers"}
-    assert all(c["verified_by"] != "judge" for c in criteria), criteria
-    assert not (ROOT / "judges" / "independent_review.md").exists()
+    assert {c["id"] for c in criteria} == {"ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-examined"}
+    assert {c["id"] for c in criteria if c["verified_by"] == "judge"} == {"ts-rev-examined"}
+    assert (ROOT / "judges" / "independent_review.md").is_file()
+
+
+def test_rbv_ac6_the_verdict_unit_follows_the_review_with_a_check_only_gate_and_both_back_targets() -> None:
+    # RBV-AC6, AC 6
+    order = list(SPEC.order)
+    assert order.index("review_verdict") == order.index("independent_review") + 1
+    unit = SPEC.units["review_verdict"]
+    assert unit.script is not None and unit.step is None
+    assert unit.gate.check is not None and unit.gate.judge is None
+    assert set(unit.gate.back_targets) == {"plan", "code"}
+    criteria = json.loads((ROOT / "outcome.json").read_text())["intermediate"]["review_verdict"]["criteria"]
+    assert [(c["id"], c["verified_by"]) for c in criteria] == [("ts-rev-blockers", "check")]
 
 
 def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show_the_unit() -> None:
     # IRV-AC1, RVF-AC1 (AC 1, AC 10), AC 4: the pin of the IRV behaviours is the one existing test row 5.1 changes
-    for spec, prefix, count in (("independent-review.spec.md", "IRV", 28),("review-findings.spec.md", "RVF", 8),
+    for spec, prefix, count in (("independent-review.spec.md", "IRV", 28),("review-findings.spec.md", "RVF", 10),
                                 ("pull-request-description.spec.md", "PRD", 13)):
         behaviours, criteria = _ids(spec, prefix)
         assert behaviours == {f"{prefix}-B{n}" for n in range(1, count + 1)}, spec
@@ -1293,8 +1307,11 @@ def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show
     outcome = json.loads((ROOT / "outcome.json").read_text())
     assert outcome["revision"] > 23
     unit = outcome["intermediate"]["independent_review"]["criteria"]
-    assert {c["id"] for c in unit} >= {"ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-blockers"}
+    assert {c["id"] for c in unit} >= {"ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-examined"}
+    assert "ts-rev-blockers" not in {c["id"] for c in unit}
     assert "ts-rev-step" not in {c["id"] for c in unit}
+    verdict = outcome["intermediate"]["review_verdict"]["criteria"]
+    assert {c["id"] for c in verdict} == {"ts-rev-blockers"}
     for doc in ("docs/specs/overview.spec.md", "README.md", "diagram/workflow.md"):
         assert "independent_review" in (ROOT / doc).read_text(), doc
     blueprint = json.loads((ROOT / "blueprint.json").read_text())

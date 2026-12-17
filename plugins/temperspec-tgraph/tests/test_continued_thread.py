@@ -280,9 +280,11 @@ def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> N
     assert out.exit_code is ExitCode.PAUSED, out.message  # a second blocking review is a repeated block
     before = len(stand.sessions)
     stand.reviews.append(["None"])
-    out = resume(_spec(), TASK, repo, registry, decision="retry", settings=RunSettings(sleep=lambda s: None))
+    # the pause is the verdict unit's: its check reads the same findings again, so the answer sends the run to the code step
+    out = resume(_spec(), TASK, repo, registry, decision="back:code", settings=RunSettings(sleep=lambda s: None))
     assert out.exit_code is ExitCode.FINISHED, out.message
-    later = [s for s in stand.sessions[before:] if s["kind"] == "judge"]
+    # the review judge grades `ts-rev-examined` and is shown no adjustment; the judges of the other gates are
+    later = [s for s in stand.sessions[before:] if s["kind"] == "judge" and s["unit"] != "independent_review"]
     assert later, "the resumed run grades again"
     for session in later:
         assert LEFT in str(session["prompt"]) and CHANGED in str(session["prompt"]), session["unit"]
@@ -315,11 +317,11 @@ def test_ctd_ac2_a_rerun_thread_reads_the_same_adjustment(tmp_path: Path) -> Non
     {"label": "c1", "reason": CHANGED}], "left_out": []}], ids=["no-adjustment", "changed-only"])
 def test_irv_ac29_a_reader_statement_pauses_the_review_with_the_fact_in_a_thread_with_or_without_an_adjustment(
         tmp_path: Path, adjustment: dict[str, Any] | None) -> None:  # IRV-AC29
-    # CTD-AC4: the review check states the reader's fact itself; no judge of the review exists to state or to omit it
+    # CTD-AC4: the verdict check states the reader's fact itself; no judge of the verdict unit exists to state or omit it
     stand = Stand(reviews=[[ir.ALONE]])
     out = _go(tmp_path / "repo", stand, adjustment)
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["reason"] == "cannot_be_met", json.dumps(out.payload, default=str)[:2000]
     assert ir.FACT in json.dumps(out.payload)
     assert len(stand.readers) == 1 and "code" not in stand.units()[stand.units().index("independent_review"):]
-    assert "independent_review" not in stand.units("judge"), "the check states the fact, no judge session starts"
+    assert "review_verdict" not in stand.units("judge"), "the check states the fact, no judge session starts"

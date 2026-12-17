@@ -198,7 +198,7 @@ checks = importlib.import_module("tgwf_temperspec.checks")
     ("discovery", "discovery_check", False), ("discovery", "discovery_check", True),
     ("discovery_short", "discovery_short_check", False), ("discovery_short", "discovery_short_check", True),
     ("plan", "plan_check", False), ("code", "code_check", False), ("outcome", "outcome_check", False),
-    ("independent_review", "review_check", False)])
+    ("independent_review", "review_check", False), ("review_verdict", "review_verdict_check", False)])
 def test_ctd_ac8_a_check_reports_its_own_missing_document_and_reads_none_of_the_earlier_thread(
         tmp_path: Path, unit: str, name: str, preview: bool) -> None:  # CTD-AC8, AC 3
     _earlier_documents(tmp_path)

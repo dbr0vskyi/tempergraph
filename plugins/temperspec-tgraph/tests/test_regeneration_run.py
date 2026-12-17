@@ -77,7 +77,8 @@ def test_rgn_ac1_the_unit_is_entered_after_the_code_step_on_each_arm(repo: Path)
     for steps, task in ((modes.SINGLE, "S-1"), (modes.PHASES, "P-1")):
         out = modes._run(repo, steps, task=task)
         assert out.exit_code is ExitCode.FINISHED, json.dumps(out.payload, default=str)[:1500]
-        assert modes._entered(repo, task)[-4:] == ["code", "regeneration", "code_join", "independent_review"], task
+        assert modes._entered(repo, task)[-5:] == ["code", "regeneration", "code_join", "independent_review",
+                                                   "review_verdict"], task
 
 
 def test_rgn_ac1_the_quick_lane_enters_the_unit_and_then_the_review_before_the_outcome_gate(repo: Path) -> None:
@@ -86,7 +87,8 @@ def test_rgn_ac1_the_quick_lane_enters_the_unit_and_then_the_review_before_the_o
     out = irv._go(repo, stand)
     assert out.exit_code is ExitCode.FINISHED, out.message
     gates = _gate_units(repo)
-    assert gates.index("code") < gates.index("regeneration") < gates.index("independent_review") < gates.index("outcome")
+    assert (gates.index("code") < gates.index("regeneration") < gates.index("independent_review")
+            < gates.index("review_verdict") < gates.index("outcome"))
     assert stand.readers and "independent_review" in stand.units()
 
 
@@ -101,7 +103,7 @@ def test_rgn_ac2_a_due_regeneration_starts_no_session_and_its_files_are_committe
     assert (_work(repo) / "generated.txt").read_text() == "generated\n"
     assert f"docs(temperspec): regeneration for {TASK}" in _subjects(_work(repo))
     gates = _gate_units(repo)
-    assert gates.index("code") < gates.index("regeneration") < gates.index("independent_review")
+    assert gates.index("code") < gates.index("regeneration") < gates.index("independent_review") < gates.index("review_verdict")
 
 
 @pytest.mark.parametrize("entries", [[], [_entry(inputs=["other"])]])

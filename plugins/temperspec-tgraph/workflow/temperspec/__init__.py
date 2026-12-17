@@ -81,6 +81,7 @@ from .checks import (
     plan_check,
     read_component_check,
     review_check,
+    review_verdict_check,
     setup_check,
     triage_check,
 )
@@ -96,6 +97,7 @@ from .routing import (
     prepare,
     review_after,
     review_before,
+    review_verdict,
     route_ask,
     route_code_join,
     route_discovery,
@@ -145,8 +147,8 @@ SIZING = {
             ("high", "It reads the diff, the report and the proof of every criterion, and a miss ships a defect")),
     "independent_review": (("high", "It reads a whole change with no account of how it was built and must find what the "
                                     "build's own gates missed; a missed defect ships"),
-                           ("medium", "It reads one findings document against the check's finding and lists the blocking "
-                                      "findings; the reader's judgement is not redone")),
+                           ("medium", "It reads one findings document against the task's criteria to see that each was "
+                                      "examined; the reader's judgement is not redone")),
 }
 
 
@@ -179,7 +181,8 @@ def workflow() -> Any:
     return Workflow(
         order=["prepare", "setup_route", "list_components", "read_component", "setup", "triage", "discovery_short",
                "read_gap", "owner_questions", "ask_route", "ask_owner", "discovery", "plan", "code_mode",
-               "expand", "phase", "code", "regeneration", "code_join", "independent_review"],
+               "expand", "phase", "code", "regeneration", "code_join", "independent_review",
+               "review_verdict"],
         routing=Routing(
             description="Take a task from its acceptance criteria to specs, a plan, tested code and a draft "
                         "pull request",
@@ -347,8 +350,12 @@ def workflow() -> Any:
             # IRV-B3 to IRV-B14: a reader that sees the change, the task's criteria and the repository and nothing of the
             # run's other outputs; the `before` script writes its inputs (the change, the criteria and, in the quick
             # lane, the scope), the `after` script builds the committed
-            # findings document. One trip back for each target (`loop_budget` 1); the judge names the step the first trip
-            # used on a second review, so the second blocking review pauses (`on_budget_spent` ask).
+            # findings document. RBV-B6: the unit keeps its check (form, session, commit) and a judge that grades what the
+            # reader examined (`ts-rev-examined`); it lists no back target, so a failing check retries the reader. The
+            # unit `review_verdict` after it holds the check-only gate that decides the blocking findings, names the step
+            # and states a finding marked `cannot be met`: one trip back for each target (`loop_budget` 1); on a second
+            # review its check names the step the first trip used, so the second blocking review pauses (`on_budget_spent`
+            # ask).
             "independent_review": Step(
                 prompt=text("prompts/independent_review.md"),
                 summary="Read the change as an independent reader; write findings",
@@ -359,8 +366,12 @@ def workflow() -> Any:
                 after=[Script(call=review_after, name="review_after", side_effects="workspace",
                               summary="Build the committed findings document", produces={"findings": "file"}),
                        _commit()],
-                gate=Gate(check=review_check, judge=_judge("independent_review", ["findings", "adjustment"]),
-                          back_targets=["plan", "code"], loop_budget=1)),
+                gate=Gate(check=review_check,
+                          judge=_judge("independent_review", {"findings": "required", "triage_note": "required"}))),
+            "review_verdict": Script(
+                call=review_verdict, name="review_verdict", side_effects="none",
+                summary="Decide the blocking findings of the review, the step to go back to and the statement",
+                gate=Gate(check=review_verdict_check, on_fail="back", back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,
         finalizer_outcomes=["opened", "reused", "pushed", "skipped", "committed", "left"],

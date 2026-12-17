@@ -454,6 +454,12 @@ def review_after(ctx: Any) -> dict[str, str]:
     return {"findings": path.as_posix()}
 
 
+def review_verdict(ctx: Any) -> dict[str, str]:
+    """The call of the unit `review_verdict`: it writes nothing and returns no key. The unit exists for its gate, whose
+    check decides `ts-rev-blockers`, names the step and states a finding marked `cannot be met` (RBV-B6)."""
+    return {}
+
+
 # -- scripts the engine runs around a step --------------------------------------------------------
 
 
