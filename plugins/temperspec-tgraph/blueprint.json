@@ -379,6 +379,20 @@
         "effort": "medium",
         "why": "It reads one findings document against the task's criteria to see that each was examined; the reader's judgement is not redone"
       }
+    },
+    {
+      "name": "review_verdict",
+      "kind": "script",
+      "summary": "Decide blocking findings, the step back and the statement",
+      "gate": {
+        "check": true,
+        "judge": false
+      },
+      "on_fail": "back",
+      "back_targets": [
+        "plan",
+        "code"
+      ]
     }
   ],
   "flow": {
