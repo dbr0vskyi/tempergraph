@@ -75,6 +75,34 @@ def test_resume_refuses_a_too_new_package_and_changes_nothing(repo: Path, tmp_pa
     assert fresh.calls != []
 
 
+def test_resume_of_a_finished_thread_of_a_too_new_package_exits_1(repo: Path, tmp_path: Path) -> None:
+    """PEM-AC10: a finished thread is refused with exit 1, not 2, and nothing is written."""
+    root = minimal_package(tmp_path / "pkg", NAME)
+    reg.write_entries([{"name": NAME, "kind": "local", "path": str(root), "state": "ok", "engine_pin": None,
+                        "installed_into": [], "registered_at": "2026-11-01T00:00:00Z"}])
+    def writes_notes(req: Any) -> Any:
+        (Path(req.workdir) / "notes.md").write_text("Release notes\n", encoding="utf-8")
+        return DRAFT
+
+    ex = standin("claude", steps=[writes_notes] * 4, judges=[judge()] * 8)
+    code, _, err = cli(repo, ex, "run", NAME, "v1.2", "--task-id", "T-1")
+    assert code == ExitCode.FINISHED, err
+    state(root, min_engine=ABOVE)
+    before = hash_tree(state_root_path(repo))
+    code, out, err = cli(repo, None, "resume", NAME, "T-1")
+    assert code == 1 and out == "" and ABOVE in err and ENGINE_VERSION in err and "unchanged" in err
+    assert hash_tree(state_root_path(repo)) == before
+
+
+def test_resume_of_a_package_with_no_min_engine_starts_its_session(repo: Path, tmp_path: Path) -> None:
+    """PEM-AC10: a package that states no `min_engine` is not refused."""
+    root = paused(repo, tmp_path)
+    state(root)
+    fresh = standin("claude", steps=[DRAFT] * 4, judges=[judge()] * 8)
+    cli(repo, fresh, "resume", NAME, "T-1", "--decision", "proceed")
+    assert fresh.calls != []
+
+
 def test_resume_of_a_thread_with_no_such_id_of_a_too_new_package_exits_1(repo: Path, tmp_path: Path) -> None:
     """PEM-AC10: exit 1, not 2, whatever the thread id."""
     root = paused(repo, tmp_path)
