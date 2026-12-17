@@ -1149,7 +1149,7 @@ def test_irv_ac13_a_first_blocking_review_is_sent_back_to_the_code_step_and_the_
 
 
 def test_irv_ac13_the_review_under_stop_exits_3_at_a_second_blocking_review(repo: Path, judge: bool) -> None:
-    # IRV-AC13 (IRV-B13), AC 3: the operator setting `independent_review.on_budget_spent: stop`
+    # IRV-AC13 (IRV-B13), AC 3, RBV-AC5: the operator setting on the verdict unit's gate; no judge session for it
     from tempergraph.executors.registry import Registry
     from tempergraph.run.runner import RunSettings, start
 

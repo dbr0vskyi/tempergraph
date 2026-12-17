@@ -82,7 +82,7 @@ def test_rgn_ac1_the_unit_is_entered_after_the_code_step_on_each_arm(repo: Path)
 
 
 def test_rgn_ac1_the_quick_lane_enters_the_unit_and_then_the_review_before_the_outcome_gate(repo: Path) -> None:
-    # RGN-AC1, AC 1
+    # RGN-AC1, AC 1, RBV-AC6: the verdict unit follows the review and precedes the outcome gate
     stand = irv.Stand(route="quick")
     out = irv._go(repo, stand)
     assert out.exit_code is ExitCode.FINISHED, out.message
