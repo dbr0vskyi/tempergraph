@@ -1,12 +1,12 @@
-"""Task v1b: the review's check decides `ts-rev-blockers`, the step a blocking finding goes back to and the statement
-of a finding marked `cannot be met` (RBV-B1 to RBV-B5, JRD-B15).
+"""Task v1b: the verdict check decides `ts-rev-blockers`, the step a blocking finding goes back to and the statement
+of a finding marked `cannot be met` (RBV-B1 to RBV-B5, JRD-B15); the review check decides none of it.
 
-Each test runs `review_check` on a findings document, through the engine's own `run_check` on a gate with no judge,
-two back targets and `on_fail: back`, so that the engine's refusals of a result with no target are in the way."""
+The fixture tests run `review_verdict_check` on a findings document, through the engine's own `run_check` on a gate
+with no judge, two back targets and `on_fail: back`, so that the engine's refusals of a result with no target are in
+the way."""
 
 from __future__ import annotations
 
-import dataclasses
 import importlib
 import subprocess
 import sys
@@ -15,7 +15,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tempergraph.api import Gate
 from tempergraph.constants import ExitCode
+from tempergraph.contracts import Criterion
 from tempergraph.executors.registry import Registry
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
@@ -29,8 +31,8 @@ SPEC = load_package(ROOT).spec
 checks = importlib.import_module("tgwf_temperspec.checks")
 
 CRITERION = "ts-rev-blockers"
-GATE = dataclasses.replace(SPEC.units["independent_review"].gate, judge=None, on_fail="back",
-                           back_targets=("plan", "code"))
+GATE = Gate(check=checks.review_verdict_check, on_fail="back", back_targets=["plan", "code"], loop_budget=1,
+            criteria=[Criterion(id=CRITERION, text="the review found no blocking finding", verified_by="check")])
 CHANGED = ("src/a.py",)
 
 
@@ -43,19 +45,24 @@ def _valid_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(checks, "_first_trip", lambda ctx: "plan")
 
 
-def _run(tmp_path: Path, document: str | None, *, quick: bool = False, changed: tuple[str, ...] = CHANGED) -> Any:
+def _ctx(tmp_path: Path, document: str | None, *, unit: str, quick: bool = False,
+         changed: tuple[str, ...] = CHANGED) -> CheckContext:
     (tmp_path / "src").mkdir(parents=True, exist_ok=True)
     (tmp_path / "src" / "a.py").write_text("".join(f"line {i}\n" for i in range(1, 51)))
     (tmp_path / "src" / "b.py").write_text("".join(f"line {i}\n" for i in range(1, 51)))
     (tmp_path / "docs" / "tasks").mkdir(parents=True, exist_ok=True)
     if document is not None:
         (tmp_path / "docs" / "tasks" / "v1.review.md").write_text(document)
-    ctx = CheckContext(unit="independent_review", workdir=tmp_path, request={"task_id": "v1"},
-                       values={"triage": {"route": "quick"}} if quick else {}, git=GitFacts(changed_paths=changed),
-                       artifacts={"independent_review": {"findings": "docs/tasks/v1.review.md"}},
-                       allow=SPEC.allow_commands, out_dir=tmp_path.parent / f"{tmp_path.name}.out",
-                       deadline_at=time.monotonic() + 60)
-    return run_check(GATE, ctx)[0]
+    return CheckContext(unit=unit, workdir=tmp_path, request={"task_id": "v1"},
+                        values={"triage": {"route": "quick"}} if quick else {}, git=GitFacts(changed_paths=changed),
+                        artifacts={"independent_review": {"findings": "docs/tasks/v1.review.md"}},
+                        allow=SPEC.allow_commands, out_dir=tmp_path.parent / f"{tmp_path.name}.out",
+                        deadline_at=time.monotonic() + 60)
+
+
+def _run(tmp_path: Path, document: str | None, *, quick: bool = False, changed: tuple[str, ...] = CHANGED) -> Any:
+    """The verdict unit's check, as the engine runs it on the verdict unit's gate."""
+    return run_check(GATE, _ctx(tmp_path, document, unit="review_verdict", quick=quick, changed=changed))[0]
 
 
 def _doc(*items: str, earlier: tuple[str, ...] = ()) -> str:
@@ -188,13 +195,34 @@ def test_jrd_ac17_a_finding_marked_cannot_be_met_is_stated_and_passes_the_criter
     # JRD-AC17, IRV-B28, AC 4
     res = _run(tmp_path, _doc("1. `src/a.py:3` cannot be met: criterion 2 names a file no step can make"))
     assert res.cannot_be_met == {CRITERION: "1. `src/a.py:3` criterion 2 names a file no step can make"}
-    assert res.result == "PASS" and res.back_to is None
+    assert res.result == "PASS" and not res.back_to
     assert [f.status for f in _blockers(res)] == ["pass"]
 
 
-def test_jrd_ac17_a_blocking_finding_beside_the_statement_is_listed_and_names_no_step(tmp_path: Path) -> None:
-    # JRD-AC17, IRV-B28, AC 4
+def test_jrd_ac17_a_blocking_finding_beside_the_statement_fails_the_criterion_and_names_the_step(
+        tmp_path: Path) -> None:
+    # JRD-AC17, IRV-B28, AC 4 (JRD-B15, second scenario): the fact is stated, the blocking finding is listed
     res = _run(tmp_path, _doc("1. `src/a.py:3` cannot be met: the fact", "2. `src/a.py:4` blocking: a defect"))
     assert CRITERION in res.cannot_be_met and "the fact" in res.cannot_be_met[CRITERION]
-    assert res.back_to is None
+    assert res.result == "FAIL" and res.back_to == "code"
+    assert [(f.place, f.message) for f in _blockers(res) if f.status == "fail"] == [("src/a.py:4", "finding 2: a defect")]
     assert "2. `src/a.py:4` a defect" in res.evidence
+
+
+def test_jrd_ac17_a_document_with_no_such_finding_states_nothing(tmp_path: Path) -> None:
+    # JRD-AC17, AC 4
+    assert _run(tmp_path, MIXED).cannot_be_met == {}
+
+
+def test_rbv_ac10_the_review_check_keeps_fail_for_form_and_decides_nothing_about_blockers(tmp_path: Path) -> None:
+    # RBV-AC10, RVF-AC4, AC 2: the review check only reads the form, the session and the commit state
+    bad = _doc("1. `src/missing.py:3` blocking: a file that does not exist")
+    res = checks.review_check(_ctx(tmp_path / "a", bad, unit="independent_review"))
+    form = [f for f in res.findings if f.criterion == "ts-rev-form"]
+    assert form and all(f.status == "fail" for f in form if f.place != "docs/tasks/v1.review.md")
+    assert any(f.status == "fail" for f in form)
+    assert not [f for f in res.findings if f.criterion == CRITERION]
+    assert not res.back_to and not res.cannot_be_met
+    good = checks.review_check(_ctx(tmp_path / "b", MIXED, unit="independent_review"))
+    assert not [f for f in good.findings if f.criterion == CRITERION]
+    assert not good.back_to and not good.cannot_be_met

@@ -3974,76 +3974,75 @@ def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     return found
 
 
-def review_check(ctx: Any) -> Any:
-    """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
-    commit state. The evidence names the step a blocking finding goes back to, with the findings (IRV-B9, IRV-B10,
-    IRV-B12)."""
-    found: list[CheckFinding] = []
+def _review_changed(ctx: Any) -> list[str]:
+    """The files the run changed, less the hand-over documents, the reader's prepared inputs and the engine's own files."""
     base = routing.own_base(ctx.git) if ctx.git is not None else ""
     task = str((ctx.request or {}).get("task_id") or "task")
     try:
         prepared = set(review.prepared_files(Path(ctx.workdir), base, task)) if base else set()
     except review.GitFailed:
         prepared = set()
-    all_changed = [p for p in (ctx.git.changed_paths if ctx.git is not None else ())
-                   if not review.HAND_OVER.search(p) and p not in prepared and not p.startswith(".tempergraph/")]
-    found += _review_inputs(ctx, all_changed)
+    return [p for p in (ctx.git.changed_paths if ctx.git is not None else ())
+            if not review.HAND_OVER.search(p) and p not in prepared and not p.startswith(".tempergraph/")]
+
+
+_FORM_FIX = ("write each finding as ``N. `file:line` mark: text`` with a file of the branch, a line inside it and the "
+             "mark `blocking`, `not blocking` or `cannot be met`")
+
+
+def review_check(ctx: Any) -> Any:
+    """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
+    commit state. It decides nothing about blocking findings, the step or a statement: the verdict check does
+    (RBV-B6, RBV-B10)."""
+    found = _review_inputs(ctx, _review_changed(ctx))
     text, path = _read(ctx, "findings")
-    evidence: list[str] = []
-    blockers: list[CheckFinding] = []
-    step = ""
-    statement: dict[str, str] = {}
     if text is None:
         found.append(_find("fail", "ts-rev-form", path, "the findings document cannot be read",
                            "write the findings document at its path"))
-        blockers.append(_find("fail", "ts-rev-blockers", path, "the findings document cannot be read",
-                              "write the findings document at its path"))
     else:
-        problems = review.form_problems(text, Path(ctx.workdir))
-        found += [_find("fail", "ts-rev-form", place, message, "write each finding as ``N. `file:line` mark: text`` "
-                        "with a file of the branch, a line inside it and the mark `blocking`, `not blocking` or "
-                        "`cannot be met`")
-                  for place, message in problems] or [_ok("ts-rev-form", path)]
-        if problems:  # RBV-B3: a document that cannot be read is never "no blocker"
-            blockers.append(_find("fail", "ts-rev-blockers", path, "the findings document fails the form check, "
-                                  "so its blocking findings cannot be read", "fix the findings document"))
-        else:
-            doc = review.parse_document(text)
-            quick = _value(ctx, "route") == "quick"
-            step = review.choose_step(doc.findings, all_changed, quick=quick)
-            if step and doc.earlier:
-                step = _first_trip(ctx) or step
-            stated = [f for f in doc.findings if f.mark == "cannot be met"]
-            if stated:  # a statement pauses the run and sends it to no step (IRV-B28)
-                fact = "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)
-                statement = {"ts-rev-blockers": fact}
-                evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:", fact]
-                if step:
-                    evidence += ["Blocking findings, listed beside the statements:", review.reason_text(doc.findings)]
-                step = ""
-                blockers.append(_ok("ts-rev-blockers", path))
-            elif step:
-                evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
-                blockers += [_find("fail", "ts-rev-blockers", f"{f.file}:{f.line}", f"finding {f.number}: {f.text}",
-                                   "resolve the finding") for f in doc.findings if f.blocking]
-            else:
-                blockers.append(_ok("ts-rev-blockers", path))
-    found += blockers
+        found += [_find("fail", "ts-rev-form", place, message, _FORM_FIX)
+                  for place, message in review.form_problems(text, Path(ctx.workdir))] or [_ok("ts-rev-form", path)]
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
-    out = checks.result(found, evidence="\n".join(evidence))
-    out.cannot_be_met = statement
-    others = [f for f in found if f.status == "fail" and f.criterion != "ts-rev-blockers"]
-    unreadable = [f for f in blockers if f.status == "fail" and f.message.startswith("the findings document")]
-    if others or unreadable:
-        # a failure that is not a blocking finding names no step: the findings become `maybe` so that the engine
-        # retries the reader (HUM-B15) instead of refusing a failing finding with no target (CBT-B2)
-        problems = [f for f in found if f.status == "fail"]
-        out.findings = [replace(f, status="maybe") if f.status == "fail" else f for f in found]
+    return checks.result(found)
+
+
+def review_verdict_check(ctx: Any) -> Any:
+    """ts-rev-blockers: one failing finding for each blocking finding of the findings document, in order; the step
+    the run goes back to (IRV-B9 to IRV-B12, IRV-B27); the statement of each finding marked `cannot be met` (IRV-B28,
+    JRD-B15). A document that is missing, empty or unparseable is never "no blocker" (RBV-B3): it fails the criterion
+    and names no step, so the engine does not send the run back for it."""
+    text, path = _read(ctx, "findings")
+    problems = [("", "the findings document cannot be read")] if text is None else \
+        review.form_problems(text, Path(ctx.workdir))
+    if text is None or problems:
+        why = problems[0][1] if text is None else "the findings document fails the form check, so its blocking " \
+                                                  "findings cannot be read"
+        out = checks.result([_find("maybe", "ts-rev-blockers", path, why, "fix the findings document")])
         out.result = "FAIL"
-        out.reason = "; ".join(f"{f.criterion}: {f.message}" for f in problems)[:200]
-        out.evidence = out.evidence or out.reason
-    elif step:
+        out.reason = f"ts-rev-blockers: {why}"[:200]
+        out.evidence = out.reason
+        return out
+    doc = review.parse_document(text)
+    all_changed = _review_changed(ctx)
+    step = review.choose_step(doc.findings, all_changed, quick=_value(ctx, "route") == "quick")
+    if step and doc.earlier:
+        step = _first_trip(ctx) or step
+    blocking = [f for f in doc.findings if f.blocking]
+    found = [_find("fail", "ts-rev-blockers", f"{f.file}:{f.line}", f"finding {f.number}: {f.text}",
+                   "resolve the finding") for f in blocking] or [_ok("ts-rev-blockers", path)]
+    stated = [f for f in doc.findings if f.mark == "cannot be met"]
+    evidence: list[str] = []
+    if blocking:
+        evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
+    out = checks.result(found)
+    if stated:
+        fact = "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)
+        out.cannot_be_met = {"ts-rev-blockers": fact}
+        evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:", fact,
+                    *(evidence[:1] and ["Blocking findings, listed beside the statements:"] + evidence[1:])]
+    out.evidence = "\n".join(evidence)
+    if blocking and step:
         out.back_to = step
     return out
 
