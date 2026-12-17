@@ -745,13 +745,19 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                       **{**context, "records": _records(root, wf, etask)}))
     history = _history(root, wf, thread)
     decisions = [filing.decide(c, history, str(t.get("issue_repository") or "")) for c in cands]
-    try:  # HLF-B1, HLF-B5: the hold above `decide`; a failed hold leaves the decisions as they were (SIL-B1)
+    try:  # HLF-B1, HLF-B5: the hold above `decide`; a failed hold holds each finding it could have held (HLF-B11, SIL-B1)
         from tempergraph.improve import hold
 
         reruns = hold.rerun_map(root, wf)
         decisions = [hold.apply(d, history, reruns) for d in decisions]
     except Exception:  # noqa: BLE001 - best effort
-        pass
+        if t.get("autonomy") != "record":  # at `record` nothing files, and the ledger reads the decisions as they were
+            try:
+                from tempergraph.improve import hold
+
+                decisions = [hold.unavailable(d) for d in decisions]
+            except Exception:  # noqa: BLE001 - the conversion never raises into the exit
+                pass
     try:  # LFS-B16: the outbox as it stood before the filing, for the ledger of reports
         outbox_before = [dict(e) for e in filing.Outbox.at(root).entries()]
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
@@ -802,6 +808,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                 extra["signals"] = fnd.get("signals") or {}
             if d.reason in ("recurring", "local") and "machines" in d.counted:  # ENC-B2, ENC-B3
                 extra["machines"] = int(d.counted["machines"])
+        if kind == "loop_result" and r.get("op") == "recorded" and t.get("dry_run"):  # HLF-B13: a dry run's held row
+            extra["dry_run"] = True
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **extra, **r})
     acted: dict[str, Any] = {}
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room

@@ -111,6 +111,52 @@ def test_hlf_ac9_two_held_sightings_of_one_cause_are_both_listed_with_the_runs_c
     assert [(r["thread"], r["runs"]) for r in doc["held"]] == [("demo/T-2", 3), ("demo/T-1", 3)]
 
 
+def test_hlf_ac14_a_finding_held_at_several_exits_lists_once_with_its_latest_reason(repo: Path) -> None:  # HLF-AC14; AC 7
+    held(repo, "T-1", 1, "hold_unavailable", at=4)
+    log(repo, "T-1", {"kind": "loop_result", "op": "recorded", "reason": "one_run", "fingerprint": fp(1)}, at=2)
+    held(repo, "T-2", 2, "one_run", at=3)
+    log(repo, "T-2", {"kind": "loop_result", "op": "recorded", "reason": "one_run", "fingerprint": fp(2)}, at=1)
+    text, _ = listed(repo)
+    lines = text.strip().splitlines()
+    assert lines[0] == "2 held" and len(lines) == 3
+    doc, _ = listed(repo, "--json")
+    assert doc["count"] == 2 and len(doc["held"]) == 2
+    assert {r["thread"]: r["reason"] for r in doc["held"]} == {"demo/T-1": "one_run", "demo/T-2": "one_run"}
+
+
+def test_hlf_ac15_a_dry_runs_held_row_is_marked_in_text_and_json(repo: Path) -> None:  # HLF-AC15; AC 7, AC 9
+    held(repo, "T-1", 1, "hold_unavailable", at=3, request=CANARY, feedback=CANARY, notes=CANARY)
+    log(repo, "T-1", {"kind": "loop_result", "op": "recorded", "reason": "one_run", "fingerprint": fp(1),
+                      "dry_run": True}, at=2)
+    held(repo, "T-2", 2, "hold_unavailable", at=1)
+    held(repo, "T-3", 3, "one_run", at=5)
+    log(repo, "T-3", {"kind": "loop_result", "op": "recorded", "reason": "one_run", "fingerprint": fp(3),
+                      "dry_run": True}, at=4)
+    log(repo, "T-3", {"kind": "loop_result", "op": "recorded", "reason": "never_filed", "fingerprint": fp(3)}, at=3.5)
+    text, _ = listed(repo)
+    lines = text.strip().splitlines()
+    assert lines[0] == "3 held" and len(lines) == 4
+    assert [ln.endswith(" dry run") for ln in lines[1:]] == [False, True, False]
+    assert CANARY not in text
+    doc, _ = listed(repo, "--json")
+    assert doc["count"] == 3
+    marked = {r["thread"]: r.get("dry_run") for r in doc["held"]}
+    assert marked == {"demo/T-1": True, "demo/T-2": None, "demo/T-3": None}
+    assert doc["held"][0]["reason"] == "hold_unavailable" and "dry_run" not in doc["held"][0]
+    for r in doc["held"]:
+        assert set(r) - {"dry_run"} == {"workflow", "thread", "cause", "unit", "reason", "runs"}
+
+
+def test_hlf_ac8_a_row_of_an_earlier_engine_has_no_mark_and_threads_stay_apart(repo: Path) -> None:  # HLF-AC8
+    held(repo, "T-1", 1, "one_run", at=3)
+    held(repo, "T-2", 1, "one_run", at=2)
+    doc, _ = listed(repo, "--json")
+    assert doc["count"] == 2
+    assert all(set(r) == {"workflow", "thread", "cause", "unit", "reason", "runs"} and r["runs"] == 2
+               for r in doc["held"])
+    assert {r["thread"] for r in doc["held"]} == {"demo/T-1", "demo/T-2"}
+
+
 def test_hlf_ac10_no_host_request_no_write_and_no_text_of_a_run(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # HLF-AC10
     from tempergraph.cli import improve as cli_improve

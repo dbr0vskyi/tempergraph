@@ -232,6 +232,11 @@ class GhCodeHost:
                         "--input", "-"], {"body": body})
         return str((got or {}).get("html_url") or "")
 
+    def comment_id(self, url: str) -> int:
+        """SAC-B7: the id of the comment a link names (`#issuecomment-<id>`), 0 when the link names none."""
+        m = re.search(r"#issuecomment-(\d+)$", str(url))
+        return int(m.group(1)) if m else 0
+
     def edit_comment(self, repo: str, number: int, comment_id: int, body: str) -> None:
         """SAC-B2: one PATCH of the comment's text; the issue number only checks that the call names an issue."""
         _number(number)
@@ -503,6 +508,12 @@ class MemoryCodeHost:
         self.add_comment(repo, number, body, "other", "")
         self.comments.append({"repo": repo, "number": number, "body": body, "id": self.thread[-1]["id"]})
         return f"https://example.test/{repo}/issues/{number}#c{len(self.comments)}"
+
+    def comment_id(self, url: str) -> int:
+        """SAC-B7: the thread id of the comment the `#c<n>` link of `comment` names, 0 when it names none."""
+        m = re.search(r"#c(\d+)$", str(url))
+        n = int(m.group(1)) if m else 0
+        return int(self.comments[n - 1].get("id") or 0) if 0 < n <= len(self.comments) else 0
 
     def edit_comment(self, repo: str, number: int, comment_id: int, body: str) -> None:
         if self.down:
