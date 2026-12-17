@@ -12,7 +12,7 @@ The document in which the review's reader states what it found, the model-free c
 
 - When the review runs, what the reader is given and what a blocking finding does: `independent-review.spec.md`
 - What the pull request's description lists of the findings: `pull-request-description.spec.md`
-- Who decides whether a blocking finding remains, the step the check names and the fact it states: `review-blockers.spec.md`
+- Who decides whether a blocking finding remains, the step the check names and the fact it states: `review-verdict.spec.md`
 - What the judge of the review unit is told to grade of the record of what was examined: `judge-reading.spec.md`
 
 ## Behaviours

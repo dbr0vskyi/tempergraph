@@ -207,6 +207,7 @@ def test_the_workflow_validates_and_declares_the_switch() -> None:
     # RBV-AC6: the verdict unit follows the review
     assert SPEC.order[here:here + 9] == ("plan", "code_mode", "expand", "phase", "code", "regeneration", "code_join",
                                          "independent_review", "review_verdict")
+    _review_specs_hold_their_criteria(ROOT / "docs" / "specs")  # RBV-AC6, RBV-AC10
     assert SPEC.units["plan"].route is None and SPEC.units["plan"].route_targets == ()
     blueprint = json.loads((ROOT / "blueprint.json").read_text(encoding="utf-8"))
     assert "plan" not in blueprint["flow"]
@@ -594,6 +595,19 @@ LINK = re.compile(r"\]\((?P<target>[^)\s]+)\)")
 NEW_UNIT_SPECS = {"code_mode": "code-mode.spec.md", "code_join": "code-join.spec.md"}
 
 
+def _review_specs_hold_their_criteria(specs: Path) -> None:
+    # RBV-AC6, RBV-AC10, AC 6, AC 8: each of the two review units has the one spec named for it
+    verdict = (specs / "review-verdict.spec.md").read_text(encoding="utf-8")
+    reader = (specs / "independent-review.spec.md").read_text(encoding="utf-8")
+    assert "- [ ] ts-rev-blockers " in verdict
+    for cid in ("ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-examined"):
+        assert f"- [ ] {cid} " not in verdict and f"- [ ] {cid} " in reader, cid
+    assert "- [ ] ts-rev-blockers " not in reader
+    assert not (specs / "review-blockers.spec.md").exists()
+    for path in specs.glob("*.spec.md"):
+        assert "review-blockers.spec.md" not in path.read_text(encoding="utf-8"), path.name
+
+
 def test_every_unit_has_one_spec_named_for_it_the_overview_names_both_new_ones_and_every_link_resolves() -> None:
     # AC 3 (CDM-B1)
     from tempergraph.package.docs_check import docs_check
@@ -603,6 +617,7 @@ def test_every_unit_has_one_spec_named_for_it_the_overview_names_both_new_ones_a
     for unit in SPEC.order:
         assert (specs / f"{unit.replace('_', '-')}.spec.md").is_file(), unit
     assert not list(specs.glob("[0-9][0-9]-*.spec.md"))
+    _review_specs_hold_their_criteria(specs)
     for unit, name in NEW_UNIT_SPECS.items():
         assert (specs / name).is_file(), unit
     overview = (specs / "overview.spec.md").read_text(encoding="utf-8")

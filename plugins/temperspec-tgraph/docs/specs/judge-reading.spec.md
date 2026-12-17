@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What each judge of the temperspec workflow is told to read and to cite before it grades. The code gate hands its judge the list of changed source files and a reading budget sized to the change, so that the judge reads the code before it grades alignment ([code](code.spec.md)); every judge is asked for the line behind a MET, so that a grade rests on a file it read and not on search fragments. A grade that fails for want of a reading is marked and never graded UNMET, and an UNMET grade names where the defect is, so that a step is not sent back for what its judge did not open. The judge of the code gate, the outcome judge and the judge of the review gate are also told when to state that a criterion cannot be met as written, and that the statement changes no grade. The judge of the review gate grades one criterion, whether the findings document records for each acceptance criterion of the task the file and line where the review examined it ([review findings](review-findings.spec.md)), and is asked nothing of blocking findings or of the step the run goes back to ([review blockers](review-blockers.spec.md)); no case holds a label of a person for that criterion, so the judge is unscored until a person labels cases and scores it, outside a run. The judge of the code gate is also handed the base-proof line of the code check and told that it is a fact of the check, that a file it counts not verified is left to the landing review and lowers no grade, and that it advises no base run inside the run. The owner who reads an escalation and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
+What each judge of the temperspec workflow is told to read and to cite before it grades. The code gate hands its judge the list of changed source files and a reading budget sized to the change, so that the judge reads the code before it grades alignment ([code](code.spec.md)); every judge is asked for the line behind a MET, so that a grade rests on a file it read and not on search fragments. A grade that fails for want of a reading is marked and never graded UNMET, and an UNMET grade names where the defect is, so that a step is not sent back for what its judge did not open. The judge of the code gate, the outcome judge and the judge of the review gate are also told when to state that a criterion cannot be met as written, and that the statement changes no grade. The judge of the review gate grades one criterion, whether the findings document records for each acceptance criterion of the task the file and line where the review examined it ([review findings](review-findings.spec.md)), and is asked nothing of blocking findings or of the step the run goes back to ([review blockers](review-verdict.spec.md)); no case holds a label of a person for that criterion, so the judge is unscored until a person labels cases and scores it, outside a run. The judge of the code gate is also handed the base-proof line of the code check and told that it is a fact of the check, that a file it counts not verified is left to the landing review and lowers no grade, and that it advises no base run inside the run. The owner who reads an escalation and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -12,7 +12,7 @@ What each judge of the temperspec workflow is told to read and to cite before it
 - `proving-tests-at-the-base.spec.md`: the `Base proof:` line of the code check's evidence, a file counted `not verified` in it (PTB-B21) and the landing review that its proof is left to (PTB-B8)
 - `regeneration.spec.md`: which changed files were written by the regeneration unit alone (RGN-B13)
 - `review-findings.spec.md`: the section `Examined` of the findings document (RVF-B9)
-- `review-blockers.spec.md`: who decides whether a blocking finding remains (RBV-B4)
+- `review-verdict.spec.md`: who decides whether a blocking finding remains (RBV-B4)
 
 ## Behaviours
 
@@ -161,7 +161,7 @@ WHEN the judge of the review gate is briefed THE workflow SHALL tell it to open 
 
 ### JRD-B22 The judge of the review gate is asked nothing of blocking findings or of a step
 
-WHEN the judge of the review gate is briefed THE workflow SHALL ask it to grade no criterion about blocking findings, which the verdict unit decides ([RBV-B4](review-blockers.spec.md)), and to name no step the run goes back to.
+WHEN the judge of the review gate is briefed THE workflow SHALL ask it to grade no criterion about blocking findings, which the verdict unit decides ([RBV-B4](review-verdict.spec.md)), and to name no step the run goes back to.
 
 - GIVEN the brief of the judge of the review gate WHEN it is read THEN it holds no instruction to grade `ts-rev-blockers`, to list blocking findings or to name a step
 - GIVEN the same brief WHEN it is read THEN it tells the judge that `ts-rev-examined` is the criterion it grades from the findings document and that it takes each criterion the check verified from the check's finding, as JRD-B7 says
