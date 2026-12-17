@@ -1742,8 +1742,9 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                 _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
                 return
     if p.get("op") == "edit_comment":  # SAC-B5: a late edit never lowers the count the comment shows
+        reader: Any = host
         try:
-            comments = host.issue_comments(repo, int(p["number"]))
+            comments = reader.issue_comments(repo, int(p["number"]))
         except CodeHostError:
             outbox.add(_unmarked(p))  # back with its queue time
             return

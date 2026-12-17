@@ -165,7 +165,7 @@ def foreign_text(canary: str) -> str:
     return "\n".join([filing.seen_again_line(key), "Sightings: 9", "**Seen again**: `x` at `foreignunit`.", canary])
 
 
-def test_every_comment_the_loop_adds_edits_or_delivers_is_recorded(tmp_path: Path) -> None:  # SAC-AC5
+def test_every_comment_the_loop_adds_edits_or_delivers_is_recorded(tmp_path: Path) -> None:  # SAC-AC5; f14 AC 5
     host = RefusingAddHost()
     file_one(host, tmp_path, 0)
     (res,) = file_one(host, tmp_path, 1, "a")
@@ -192,7 +192,7 @@ def test_every_comment_the_loop_adds_edits_or_delivers_is_recorded(tmp_path: Pat
     assert len(other.issue_comments(REPO, 1)) == 1 and count_of(seen_again(other)[0]["text"]) == 2
 
 
-def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # SAC-AC6; AC 4
+def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # SAC-AC6; AC 4, AC 6, AC 9
     canary = "CANARYWORD"
     host = MemoryCodeHost()
     file_one(host, tmp_path, 0)
@@ -225,7 +225,7 @@ def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # 
     assert len(fresh.issue_comments(REPO, 1)) == 1
 
 
-def test_count_and_units_come_from_the_record_not_the_host_text(tmp_path: Path) -> None:  # SAC-AC7
+def test_count_and_units_come_from_the_record_not_the_host_text(tmp_path: Path) -> None:  # SAC-AC7; AC 5, AC 9
     host = MemoryCodeHost()
     file_one(host, tmp_path, 0)
     for i, unit in ((1, "a"), (2, "b")):
@@ -265,7 +265,7 @@ def show(host: MemoryCodeHost, comment_id: int, text: str) -> None:
             c["text"] = text
 
 
-def test_a_late_edit_never_lowers_the_shown_count(tmp_path: Path) -> None:  # SAC-AC8
+def test_a_late_edit_never_lowers_the_shown_count(tmp_path: Path) -> None:  # SAC-AC8; AC 8
     # a later sighting raised the shown count: the waiting edit sends nothing and leaves the outbox
     host, mine = queued_edit(tmp_path)
     later = mine["text"].replace("Sightings: 1", "Sightings: 3")

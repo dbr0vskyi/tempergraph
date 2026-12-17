@@ -111,7 +111,7 @@ def test_hlf_ac9_two_held_sightings_of_one_cause_are_both_listed_with_the_runs_c
     assert [(r["thread"], r["runs"]) for r in doc["held"]] == [("demo/T-2", 3), ("demo/T-1", 3)]
 
 
-def test_hlf_ac14_a_finding_held_at_several_exits_lists_once_with_its_latest_reason(repo: Path) -> None:  # HLF-AC14
+def test_hlf_ac14_a_finding_held_at_several_exits_lists_once_with_its_latest_reason(repo: Path) -> None:  # HLF-AC14; AC 7
     held(repo, "T-1", 1, "hold_unavailable", at=4)
     log(repo, "T-1", {"kind": "loop_result", "op": "recorded", "reason": "one_run", "fingerprint": fp(1)}, at=2)
     held(repo, "T-2", 2, "one_run", at=3)
@@ -124,7 +124,7 @@ def test_hlf_ac14_a_finding_held_at_several_exits_lists_once_with_its_latest_rea
     assert {r["thread"]: r["reason"] for r in doc["held"]} == {"demo/T-1": "one_run", "demo/T-2": "one_run"}
 
 
-def test_hlf_ac15_a_dry_runs_held_row_is_marked_in_text_and_json(repo: Path) -> None:  # HLF-AC15
+def test_hlf_ac15_a_dry_runs_held_row_is_marked_in_text_and_json(repo: Path) -> None:  # HLF-AC15; AC 7, AC 9
     held(repo, "T-1", 1, "hold_unavailable", at=3, request=CANARY, feedback=CANARY, notes=CANARY)
     log(repo, "T-1", {"kind": "loop_result", "op": "recorded", "reason": "one_run", "fingerprint": fp(1),
                       "dry_run": True}, at=2)
