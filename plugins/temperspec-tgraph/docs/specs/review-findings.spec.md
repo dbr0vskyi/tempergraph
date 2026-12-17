@@ -2,13 +2,18 @@
 
 ## Purpose
 
-The document in which the review's reader states what it found, the model-free check that refuses an incomplete finding, and the record that a trip back adds to the document. The document lists numbered findings, each naming a file and a line and marked blocking, not blocking or cannot be met, so that the step the run goes back to, the owner and the pull request's description each read a finding in one way. The record of a visit's result is one for the whole visit: the engine's blocker that every point of a visit's reason is addressed ([RRN-B14](../../../tempergraph/docs/specs/reruns-and-feedback.spec.md)) gives none for a single point, as [the decision on independence](../adr/review-independence-is-held-by-inputs-and-the-session-record.adr.md) records. The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+The document in which the review's reader states what it found, the model-free check that refuses an incomplete finding, and the record that a trip back adds to the document. The document lists numbered findings, each naming a file and a line and marked blocking, not blocking or cannot be met, so that the step the run goes back to, the owner and the pull request's description each read a finding in one way. The document also holds the reader's record of the file and line where it examined each acceptance criterion of the task, which the judge of the review unit reads against the criteria ([judge reading](judge-reading.spec.md)). The record of a visit's result is one for the whole visit: the engine's blocker that every point of a visit's reason is addressed ([RRN-B14](../../../tempergraph/docs/specs/reruns-and-feedback.spec.md)) gives none for a single point, as [the decision on independence](../adr/review-independence-is-held-by-inputs-and-the-session-record.adr.md) records. The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+
+## Depends on
+
+- `independent-review.spec.md`: the acceptance criteria the reader is handed, numbered as the triage note numbers them (IRV-B4)
 
 ## Does not own
 
 - When the review runs, what the reader is given and what a blocking finding does: `independent-review.spec.md`
 - What the pull request's description lists of the findings: `pull-request-description.spec.md`
 - Who decides whether a blocking finding remains, the step the check names and the fact it states: `review-blockers.spec.md`
+- What the judge of the review unit is told to grade of the record of what was examined: `judge-reading.spec.md`
 
 ## Behaviours
 
@@ -71,6 +76,22 @@ WHEN the findings document holds a section `Earlier review` THE review unit SHAL
 - GIVEN a document whose section `Findings` says `None` and whose section `Earlier review` holds a finding marked blocking WHEN the review ends THEN the review has no blocking finding
 - GIVEN a document whose section `Findings` holds a finding marked blocking and whose section `Earlier review` holds findings marked not blocking WHEN the review ends THEN the review has that one blocking finding
 
+### RVF-B9 The document keeps what the reader recorded as examined
+
+WHEN the reader's session ends THE review unit SHALL commit the section `Examined` of the reader's draft in the findings document, beside `Findings`, as the reader wrote it.
+
+- GIVEN a draft whose section `Examined` holds three items WHEN the review ends THEN the findings document holds that section with the three items as the reader wrote them, beside `Findings`
+- GIVEN a draft with no section `Examined` WHEN the review ends THEN the findings document holds no section `Examined`
+- GIVEN a review that follows a trip back WHEN the review ends THEN the section `Examined` holds the second review's items and none of the first review's
+
+### RVF-B10 The reader is told to record where it examined each criterion
+
+WHEN the reader is briefed THE review unit SHALL tell it to write, under a heading `Examined` of its draft beside `Findings`, one item for each acceptance criterion it is handed ([IRV-B4](independent-review.spec.md)), as ``N. `file:line` text``: the criterion's number, the file and line where it examined the criterion and what it read there.
+
+- GIVEN the reader's brief WHEN a person reads it THEN it tells the reader to write the section `Examined` with one item for each acceptance criterion, numbered with the criterion's number and written as ``N. `file:line` text``
+- GIVEN the reader's brief WHEN a person reads it THEN it says that an item names a file of the repository and a line inside it, and says what the reader read there
+- GIVEN the reader's brief WHEN a person reads it THEN it says that no item is made up for a criterion the reader did not examine
+
 ## Acceptance criteria
 
 - RVF-AC1 (RVF-B1): After a fixture review the findings document exists beside the triage note, named by the task id and ending `.review.md`, and no uncommitted change is left, for a triage note in `docs/tasks/` and for one in another folder
@@ -81,3 +102,5 @@ WHEN the findings document holds a section `Earlier review` THE review unit SHAL
 - RVF-AC6 (RVF-B6): After a second review the findings document holds the second review's findings under `Findings` and the first review's findings under `Earlier review`, each as the first review gave it
 - RVF-AC7 (RVF-B7): After a second review the document ends each blocking finding of the first review with `Visit: built` for a visit that passed its gate and with `Visit: refused` for one that did not, and a finding that is not blocking with no visit result
 - RVF-AC8 (RVF-B8): In fixture documents a finding marked blocking under `Earlier review` leaves the review with no blocking finding when `Findings` says `None` or lists none, and a finding marked blocking under `Findings` leaves it with that blocking finding, whatever `Earlier review` holds
+- RVF-AC9 (RVF-B9): After a fixture review whose reader's draft holds a section `Examined` of three items the committed findings document holds that section beside `Findings` with the three items as written, after one whose draft holds none the document holds no such section, and after a second review the section holds the second review's items and none of the first review's
+- RVF-AC10 (RVF-B10): The reader's brief tells it to write the section `Examined` with one item for each acceptance criterion, numbered with the criterion's number and written as ``N. `file:line` text``, naming a file of the repository, a line inside it and what the reader read there, and says that no item is made up for a criterion the reader did not examine
