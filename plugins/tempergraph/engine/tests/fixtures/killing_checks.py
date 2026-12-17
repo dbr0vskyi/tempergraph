@@ -90,7 +90,7 @@ def killing_check(ctx: Any) -> CheckResult:
 REFUSE_ENV = "REFUSE_PLAN"  # the planned result of `tests/test_refused_check_commands.py`, a JSON file
 
 
-def refusing_check(ctx: Any) -> CheckResult:
+def refusing_check(ctx: Any) -> CheckResult:  # CBT-AC4: a refused result keeps the records of the commands it ran
     """Runs the commands of the plan file (`cmds`: `{"cmd", "limit"}` each), then returns the planned result: `result`,
     `findings`, `back_to` and `statements` (the criteria the check says cannot be met)."""
     got = json.loads(Path(os.environ[REFUSE_ENV]).read_text())
