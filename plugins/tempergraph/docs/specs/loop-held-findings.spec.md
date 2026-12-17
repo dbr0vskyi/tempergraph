@@ -96,7 +96,7 @@ WHEN `improve held` runs THE engine CLI SHALL list only a finding that is still 
 
 - GIVEN a finding held `one_run` at the exit of thread `a` and the fingerprint filed at the exit of thread `b` WHEN `improve held` runs THEN the finding of `a` is not listed
 - GIVEN a finding held 31 days earlier and one held 29 days earlier WHEN `improve held` runs THEN only the second is listed
-- GIVEN a finding held `never_filed` and a later sighting of its cause that is held too WHEN `improve held` runs THEN both are listed, each with the runs seen counted now
+- GIVEN a finding held `never_filed` at the exit of thread `a` and the same fingerprint held `never_filed` at the exit of a later thread `b` WHEN `improve held` runs THEN both are listed, one row for each thread, each with 2 runs seen, counted when the list runs
 
 ### HLF-B10 The listing shows no text of a run and writes nothing
 
@@ -111,7 +111,7 @@ WHEN applying the hold to the findings of an exit that files or runs dry ([LFS-B
 
 - GIVEN an exit with a finding that would open an issue, a finding of a cause whose open loop issue holds its "seen again" comment and an engine fault of the outcome lens WHEN applying the hold fails THEN the first two are recorded `hold_unavailable`, the code host received no write for them and the outbox holds no entry, and the third opens one issue
 - GIVEN the same exit in a dry run WHEN the loop child ends THEN its `loop_summary` has `held_back` with `hold_unavailable` 2 as the filing's has, and no `would_file`, `would_comment`, `would_edit` or `would_bind` record and no draft names the two ([FFD-B19](friction-filing-decisions.spec.md))
-- GIVEN a failure whose message holds a canary word and a parent run that exited 0 WHEN the loop child ends THEN the parent's exit code is 0 ([SIL-B1](self-improvement.spec.md)), the thread's findings still hold both findings and the canary is in no record, outbox entry, comment or line of `improve held`
+- GIVEN the same exit with a failure whose message holds a canary word, and a parent run that exited 0 WHEN the loop child ends THEN the parent's exit code is 0 ([SIL-B1](self-improvement.spec.md)), the thread's findings still hold each finding of the exit and the canary is in no record, outbox entry, comment or line of `improve held`
 
 ### HLF-B12 A finding held at several exits is listed once
 
@@ -126,7 +126,7 @@ WHEN `improve held` lists a finding whose latest hold was at an exit that ran dr
 
 - GIVEN an exit that ran dry and an exit that filed, each holding one finding WHEN `improve held` runs THEN its first line says 2 held, two lines follow and only the line of the dry run's finding ends in `dry run`
 - GIVEN the same findings WHEN `improve held --json` runs THEN `count` is 2, `held` has two rows and only the dry run's row holds `dry_run`, with the value `true`
-- GIVEN a finding held at an exit that ran dry and at a later exit of its thread that filed WHEN `improve held` runs THEN it is listed once, with no mark
+- GIVEN a finding held at an exit that ran dry and held again at a later exit of its thread that did not run dry WHEN `improve held` runs THEN it is listed once, with no mark
 
 ## Acceptance criteria
 
@@ -138,7 +138,7 @@ WHEN `improve held` lists a finding whose latest hold was at an exit that ran dr
 - HLF-AC6 (HLF-B6): Against a fake code host, a held finding stays in the thread's findings, is counted by its reason in the `held_back` of the `loop_summary` and causes no issue, comment or outbox entry, in a filing and in a dry run, also when an open loop issue holds its cause
 - HLF-AC7 (HLF-B7): Against a fake code host, a finding held at one thread's exit opens one issue when a second thread records its fingerprint, a third thread's finding comments on that issue and opens none, the held finding is not filed on its own, and with the cap reached the create waits in the outbox
 - HLF-AC8 (HLF-B8): With fixture held findings, `improve held` prints their number first and then a line for each with workflow, thread, cause, unit, reason word and runs seen, `improve held --json` gives `count` before `held` with those values, and with none held it says 0 held and lists no row
-- HLF-AC9 (HLF-B9): With fixture held findings, `improve held` lists neither a finding held 31 days earlier nor one whose fingerprint a later exit opened an issue or edited a comment for, and lists one held 29 days earlier
+- HLF-AC9 (HLF-B9): With fixture held findings, `improve held` lists neither a finding held 31 days earlier nor one whose fingerprint a later exit opened an issue or edited a comment for, lists one held 29 days earlier, and lists a fingerprint held at the exits of two threads as one row for each thread
 - HLF-AC10 (HLF-B10): With a fixture state root, a recording code host and a canary planted in a run's request, feedback and notes, `improve held` and `improve held --json` make no request to the host, leave the state root's hash unchanged and print no canary
 - HLF-AC11 (HLF-B11): Against a fake code host and a fixture exit whose hold fails with an error, a finding that would open an issue and one whose cause an open loop issue holds with its "seen again" comment are each recorded `hold_unavailable`, the host received no write for them and the outbox holds no entry, `held_back` of the `loop_summary` counts the word, an engine fault of the outcome lens opens one issue, and the same exit in a dry run records the same words and leaves no `would_file`, `would_comment`, `would_edit` or `would_bind` record and no draft for them
 - HLF-AC12 (HLF-B11): With a fixture loop child whose hold fails with a message that holds a canary word, the parent's exit code is unchanged, the thread's findings still hold each finding the hold could not decide, and the canary is in no record of the loop, no outbox entry, no comment and no line of `improve held`
