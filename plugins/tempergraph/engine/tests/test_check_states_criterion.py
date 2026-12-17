@@ -52,6 +52,7 @@ def planned_check(ctx: Any) -> CheckResult:
     got = state["plan"][min(state["checked"], len(state["plan"])) - 1]
     return CheckResult(result=got.get("result", "PASS"), evidence="evidence",
                        findings=[CheckFinding(**f) for f in got.get("findings", [])],
+                       environmental=got.get("environmental", False), reason=got.get("reason", ""),
                        back_to=got.get("back_to"), cannot_be_met=got.get("cannot_be_met", {}))
 
 
@@ -188,11 +189,13 @@ def graded(n: int, **said: str) -> str:
                                                 "summary": "one line"}) + "\n```"
 
 
-def run_it(repo: Path, *results: dict[str, Any], judges: tuple[str, ...] = (), **gate: Any) -> tuple[Any, Any]:
-    """The unit `a` is judged first; `judges` are the answers of the judge of `s` (a gate with a judge)."""
+def run_it(repo: Path, *results: dict[str, Any], judges: tuple[Any, ...] = (), **gate: Any) -> tuple[Any, Any]:
+    """The unit `a` is judged first; `judges` are the answers of the judge of `s` (a gate with a judge): a text, or
+    a scripted session as it is."""
     plan(*results)
     ex = standin("claude", steps=[A_DONE] * 3,
-                 judges=[judge(graded(1)), *(judge(j) for j in judges), *(judge(graded(2)) for _ in range(3))])
+                 judges=[judge(graded(1)), *(judge(j) if isinstance(j, str) else j for j in judges),
+                         *(judge(graded(2)) for _ in range(3))])
     return go(repo, ex, fixture(**gate)), ex
 
 
@@ -331,3 +334,83 @@ def test_a_pause_written_with_no_source_is_read_as_not_recorded() -> None:  # CN
              "pause": {"kind": "escalation", "reason": "cannot_be_met", "decisions": ["stop"],
                        "cannot_be_met": [{"criterion": "c-s", "fact": "an old fact"}]}}
     assert "not recorded" in std.to_text(model) and "an old fact" in std.to_text(model)
+
+
+# ---- the findings of the independent review (CNM-B2, CNM-B9, CNM-B10) ----
+
+def judgements(repo: Path) -> list[dict[str, Any]]:
+    return [r for r in records(repo) if r["kind"] == "judgement" and r.get("unit") == "s"]
+
+
+def test_a_judges_statement_for_a_criterion_with_no_id_is_named_by_its_declared_number(repo: Path) -> None:  # CNM-AC5
+    signed = Criterion(id="c-p", text="A person signs it", verified_by="person")
+    open_ = Criterion(text="The output is good", check_method="Read the file and compare")
+    # the judge is shown the second criterion only, as its number 1; the gate declares it as number 2
+    out, _ = run_it(repo, {"result": "PASS", "cannot_be_met": {"2": "the check's fact"}},
+                    judges=(graded(1, n1="the judge's fact"),), **judged(criteria=[signed, open_]))
+    assert out.payload["reason"] == "cannot_be_met", (out.exit_code, out.message)
+    assert [(e["criterion"], e["source"], e["fact"]) for e in out.payload["cannot_be_met"]] == [
+        ("2", "check", "the check's fact"), ("2", "judge", "the judge's fact")]
+    assert judgements(repo)[-1]["cannot_be_met"] == {"2": "the judge's fact"}
+    spec = fixture(**judged(criteria=[signed, open_]))
+    why = cli_doc(repo, spec, "why", "demo/T-1", "--json")["pause"]
+    assert [(e["criterion"], e["source"]) for e in why["cannot_be_met"]] == [("2", "check"), ("2", "judge")]
+
+
+def outside_call() -> Any:
+    from tempergraph.executors.standins import ScriptedCall
+
+    return answer(graded(2), tools=("Read",), session_id="j",
+                  calls=[ScriptedCall(name="Write", ok=True, call_id="g0", capability="write", target="notes.md")])
+
+
+NO_GRADES = {"unreadable": lambda: (judge("no answer"), judge("still none")),
+             "discarded": lambda: (outside_call(),)}
+
+
+@pytest.mark.parametrize("how", ["unreadable", "discarded"])
+def test_a_judge_that_gave_no_grades_does_not_lose_the_checks_statement(repo: Path, how: str) -> None:  # CNM-AC9
+    said = {"result": "PASS", "cannot_be_met": {"c-t": "the registry is gone"}}
+    out, _ = run_it(repo, said, judges=NO_GRADES[how](), **judged())
+    assert out.payload["reason"] == "cannot_be_met", (out.exit_code, out.payload)
+    assert [(e["criterion"], e["source"]) for e in out.payload["cannot_be_met"]] == [("c-t", "check")]
+    assert budgets(repo) == [] and not judgements(repo)[-1]["statuses"]  # no retry spent, no grade read
+    if how == "discarded":
+        assert judgements(repo)[-1]["guard"] == "discarded"  # the record keeps what the guard decided
+
+
+@pytest.mark.parametrize("how, reason", [("unreadable", "unparsed"), ("discarded", "guard:outside_call:Write")])
+def test_a_judge_that_gave_no_grades_keeps_its_own_reason_when_the_check_states_nothing(
+        repo: Path, how: str, reason: str) -> None:  # CNM-AC9
+    out, _ = run_it(repo, {"result": "PASS"}, judges=NO_GRADES[how](), **judged())
+    assert out.payload["reason"] == reason
+
+
+MAYBE_C_T = {"status": "maybe", "criterion": "c-t", "message": "unsure"}
+SIGNED = Criterion(id="c-p", text="A person signs it", verified_by="person")
+
+
+def test_a_maybe_check_the_judge_grades_starts_one_session_and_the_pause_holds_both(repo: Path) -> None:  # CNM-AC10
+    out, ex = run_it(repo, {"result": "MAYBE", "findings": [MAYBE_C_T], "cannot_be_met": {"c-t": "the check's fact"}},
+                     judges=(graded(2, n2="the judge's fact"),), **judged())
+    assert kinds(ex) == ["step", "judge", "judge"]  # the judge of `s` ran: it grades the criterion
+    assert out.payload["reason"] == "cannot_be_met", (out.exit_code, out.payload)
+    assert [(e["criterion"], e["source"]) for e in out.payload["cannot_be_met"]] == [("c-t", "check"), ("c-t", "judge")]
+    assert not out.payload.get("blockers") and budgets(repo) == []
+
+
+@pytest.mark.parametrize("which", ["environmental", "not_shown"])
+def test_a_maybe_check_no_judge_would_grade_starts_none_and_pauses_on_the_statement(repo: Path, which: str) -> None:  # CNM-AC10
+    if which == "environmental":
+        result = {"result": "MAYBE", "findings": [MAYBE_C_T], "environmental": True,
+                  "cannot_be_met": {"c-t": "the check's fact"}}
+        gate, shown = judged(), "c-t"
+    else:
+        unshown = {"status": "maybe", "criterion": "c-p", "message": "unsure"}
+        result = {"result": "MAYBE", "findings": [unshown], "cannot_be_met": {"c-p": "the check's fact"}}
+        gate, shown = judged(criteria=[SIGNED, crit("c-t")]), "c-p"
+    out, ex = run_it(repo, result, **gate)
+    assert kinds(ex) == ["step", "judge"]  # the judge of `a` only
+    assert out.payload["reason"] == "cannot_be_met", (out.exit_code, out.payload)
+    assert [(e["criterion"], e["source"]) for e in out.payload["cannot_be_met"]] == [(shown, "check")]
+    assert not out.payload.get("blockers") and budgets(repo) == []

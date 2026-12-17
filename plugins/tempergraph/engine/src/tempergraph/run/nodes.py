@@ -1834,9 +1834,11 @@ class EngineNodes:
                              "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
             write["judgements"] = {unit: self._busy_judgement(env_blockers, busy)}
             return write
-        if cres.cannot_be_met and (g.judge is None or cres.result != "PASS"):
+        starts_judge = self._judge_would_start(g, state, unit, cres)
+        if cres.cannot_be_met and not starts_judge:
             # CNM-B9, CNM-B10: the check's statement ends the gate: no retry, no loop, no judge session of its own.
-            # A judged gate whose check passed goes on to its judge, and `derive` adds the statement to its pause.
+            # A judged gate where a judge session would start without the statement goes on to its judge, and
+            # `derive` adds the statement to its pause.
             write["judgements"] = {unit: {
                 "verdict": str(Verdict.ESCALATE), "reason": "cannot_be_met",
                 "statements": statement_entries(g, cres.cannot_be_met, {}),
@@ -1880,15 +1882,10 @@ class EngineNodes:
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
                                               "blockers": checkmod.not_decided_blockers(cres)}}
                 return write
-            if g.judge is not None:  # CSL-B11: a finding on a criterion not selected is for a person
-                left_out = selection.select(judged(g), state, unit, cres).not_selected
-                if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
-                    write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
-                                                  "blockers": checkmod.not_decided_blockers(cres, left_out)}}
-                    return write
-            if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
+            if not starts_judge:  # CSL-B11, NDC-B5: a finding on a criterion not selected, or one no judge grades
+                left_out = selection.select(judged(g), state, unit, cres).not_selected if g.judge is not None else ()
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
-                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                                              "blockers": checkmod.not_decided_blockers(cres, left_out)}}
                 return write
             # NDC-B4: the judge grades the criterion of each not-decided finding
         elif g.judge is None:  # a script unit gated by its check alone
@@ -1917,7 +1914,22 @@ class EngineNodes:
         return {**write, "run": {"cost": write["judgements"][unit].pop("_cost")}} if "_cost" in write["judgements"][
             unit] else write
 
-    def _busy_judgement(self, blockers: list[dict[str, Any]], entries: list[dict[str, Any]]) -> dict[str, Any]:
+    def _judge_would_start(self, g: Any, state: Any, unit: str, cres: CheckResult) -> bool:
+        """CNM-B10: whether a judge session starts for this gate and result, with or without a statement: the gate has
+        a judge and the result is not a `FAIL`; a `MAYBE` starts one only when it is not environmental, names no
+        criterion the judge is not shown or not selected (CSL-B11), and every finding is one the judge grades (NDC-B2)."""
+        if g.judge is None or cres.result == "FAIL":
+            return False
+        if cres.result != "MAYBE":
+            return True
+        if checkmod.environmental_route(cres):
+            return False
+        left_out = selection.select(judged(g), state, unit, cres).not_selected
+        if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
+            return False
+        return judge_grades_not_decided(g, cres)
+
+    def _busy_judgement(self,blockers: list[dict[str, Any]], entries: list[dict[str, Any]]) -> dict[str, Any]:
         """TRN-B11: the escalation of a spent wait; the entries of HUM-B21, then one for each command that did not
         start, with its declared prefix and the seconds of `command_turn_wait_s`, never its argument text."""
         listed = list(blockers) or [{"criterion": "check", "problem": "check FAIL"}]
@@ -2542,7 +2554,8 @@ class EngineNodes:
                     not_opened.append({"criterion": cid, "files": [x for x in named if x not in seen]})
         guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
-            outcome.reason = f"guard:{gr.reason}"
+            if outcome.reason != "cannot_be_met":  # CNM-B9: the check's statement stays the pause's reason
+                outcome.reason = f"guard:{gr.reason}"
             guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
         # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
         statement = clip(judgement.summary, 300) if judgement is not None and judgement.gap else ""

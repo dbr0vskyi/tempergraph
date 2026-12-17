@@ -328,6 +328,17 @@ def statement_entries(gate: GateSpec, check: Mapping[str, Any], judge: Mapping[s
     return out
 
 
+def _declared_number(shown: Criterion, number: int, declared: GateSpec | None) -> int:
+    """CNM-B2: the place of a criterion in the gate as the workflow declares it, found by matching the shown
+    criterion; the shown gate's own number when there is no declared gate or no match."""
+    if declared is None:
+        return number
+    for i, c in enumerate(declared.criteria, 1):
+        if c == shown:
+            return i
+    return number
+
+
 def _graded(judgement: Judgement, gate: GateSpec,
             check: CheckResult | None) -> list[tuple[int, Criterion, CriterionFinding | None, str]]:
     """JDG-B13: each criterion of the gate with its finding and the status the engine reads it as (MET with no
@@ -438,8 +449,11 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     ``declared``: the gate as the workflow declares it; `gate` is the one the judge is shown, so a statement of the
     check for a criterion the judge is not shown (CNM-B5, CNM-B9) is still kept in the entries."""
     if judgement is None:
+        stated = dict(check.cannot_be_met) if check is not None else {}
+        # CNM-B9: no grades, and still the check's statement is the pause: whatever the grades
         return Outcome(verdict=Verdict.ESCALATE, gap=True, confidence=0.0, confidence_source="engine_placeholder",
-                       reason="unparsed")
+                       reason="cannot_be_met" if stated else "unparsed",
+                       statements=statement_entries(declared or gate, stated, {}) if stated else [])
     failing: list[tuple[Criterion, CriterionFinding, str]] = []
     escalate = False
     out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence,
@@ -448,7 +462,8 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
         if f is not None and f.cannot_be_met.strip():  # CNM-B2: kept for criteria of the gate only; grades unchanged
-            out.cannot_be_met[c.id or str(i)] = clip(f.cannot_be_met, STATEMENT_LIMIT)
+            # the number is the place the criterion has in the gate as declared, not in the gate the judge is shown
+            out.cannot_be_met[c.id or str(_declared_number(c, i, declared))] = clip(f.cannot_be_met, STATEMENT_LIMIT)
         if status in ("MET", "N/A"):
             continue
         if c.severity != "blocker":
