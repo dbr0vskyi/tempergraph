@@ -596,7 +596,8 @@ NEW_UNIT_SPECS = {"code_mode": "code-mode.spec.md", "code_join": "code-join.spec
 
 
 def _review_specs_hold_their_criteria(specs: Path) -> None:
-    # RBV-AC6, RBV-AC10, AC 6, AC 8: each of the two review units has the one spec named for it
+    # RBV-AC6, RBV-AC7, RBV-AC8, RBV-AC10, AC 6, AC 8: each of the two review units has the one spec named for it
+    # (RBV-AC7 and RBV-AC8 sit in the cases spec, which holds RBV-B7 and RBV-B8 once)
     verdict = (specs / "review-verdict.spec.md").read_text(encoding="utf-8")
     reader = (specs / "independent-review.spec.md").read_text(encoding="utf-8")
     assert "- [ ] ts-rev-blockers " in verdict
