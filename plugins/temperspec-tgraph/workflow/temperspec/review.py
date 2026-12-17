@@ -1,4 +1,4 @@
-"""The model-free parts of the independent review unit (IRV-B3, IRV-B4, IRV-B9 to IRV-B11, IRV-B28; RVF-B1 to RVF-B7).
+"""The model-free parts of the independent review unit (IRV-B3, IRV-B4, IRV-B9 to IRV-B11, IRV-B28; RVF-B1 to RVF-B7, RVF-B9).
 
 The findings document: its parser, its writer, the form check of its `Findings` section and the builder of the committed
 document. The reader's inputs: the change since the run's base commit and the task's numbered criteria, written to the
@@ -156,6 +156,9 @@ def build_document(task: str, draft: str, earlier_doc: str | None, built: bool) 
     draft_lines = list(fmt.sections(draft).get("Findings", []))
     body = "\n".join(draft_lines).strip()
     out = [f"# Review: {task}", "", "## Findings", "", body, ""]
+    examined = list(fmt.sections(draft).get("Examined", []))
+    if any(ln.strip() for ln in examined):
+        out += ["## Examined", ""] + examined + [""]
     kept = parse_document(earlier_doc).findings if earlier_doc else []
     if kept:
         word = "built" if built else "refused"
