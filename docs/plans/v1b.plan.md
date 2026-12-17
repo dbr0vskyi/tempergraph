@@ -162,6 +162,7 @@ Weight: light
 - `cd plugins/temperspec-tgraph && python -m pytest tests/test_quick_lane_review.py tests/test_quick_lane_runs.py tests/test_code_mode.py tests/test_regeneration_run.py tests/test_outcome_pause_run.py tests/test_base_proof_line.py tests/test_judge_brief_base_proof.py tests/test_judge_reread_run.py tests/test_left_out_expand_check.py tests/test_left_out_plan_checks.py tests/test_change_note_p7.py`
 - `cd plugins/temperspec-tgraph && python -m pytest tests/test_spec_budget_and_moved_ids.py tests/test_setup_scope.py tests/test_side_by_side_runs.py tests/test_traceability_brief.py tests/test_project_note.py tests/test_outcome_gate.py tests/test_outcome_pause.py tests/test_parallel_reading.py tests/test_architectural_run.py tests/test_decision_accepted.py`
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_package_engine_minimum_manifests.py`
+- `cd plugins/temperspec-tgraph && python -m pytest`
 - `ruff check plugins/temperspec-tgraph`
 
 | Criterion | Test | Command |
