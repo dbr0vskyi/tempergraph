@@ -144,6 +144,34 @@
         "VFL-AC9"
       ],
       "note": "A proving test file counted `not verified` is left to the landing review: the code check makes no finding for it and the judge briefs advise no base run. A `tests_never_run` list in `tempergraph.commands.json` names test paths a run never runs; the plan and expand checks ask no command for them and list them as pinned by a test this run does not run."
+    },
+    {
+      "id": "E0.9.1-7",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a verdict unit's check decides blocking findings, the step to go back to and the statement of a finding that cannot be met",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the unit list gains a unit; an engine from 0.12.1 on runs the package, and a thread paused in the review follows the engine's rule for a changed workflow"
+      },
+      "line": "A verdict unit's check decides blocking findings, the step and the statement; the minimum engine is now 0.12.1.",
+      "group": "Setup",
+      "proof": [
+        "RBV-AC1",
+        "RBV-AC2",
+        "RBV-AC3",
+        "RBV-AC4",
+        "RBV-AC5",
+        "RBV-AC6",
+        "RBV-AC7",
+        "RBV-AC8",
+        "RBV-AC9",
+        "RBV-AC10"
+      ],
+      "note": "The unit review_verdict follows independent_review: its check decides ts-rev-blockers, names plan or code, and states a finding marked cannot be met, so a blocking finding sends the run back whatever a judge grades. The review's judge grades ts-rev-examined only, unscored until a person labels cases. The minimum engine is now 0.12.1."
     }
   ],
   "release": {
