@@ -8,15 +8,23 @@ from __future__ import annotations
 
 import dataclasses
 import importlib
+import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
 
 import pytest
+from tempergraph.constants import ExitCode
+from tempergraph.executors.registry import Registry
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
+from tempergraph.run.runner import RunSettings, start
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "tests") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tests"))  # the engine imports the module's check functions by name
+ir = importlib.import_module("test_independent_review")
 SPEC = load_package(ROOT).spec
 checks = importlib.import_module("tgwf_temperspec.checks")
 
@@ -127,6 +135,53 @@ def test_rbv_ac4_the_reason_numbers_each_blocking_finding_and_a_clean_review_nam
     assert "1. `src/a.py:3` first" in res.evidence and "3. `src/b.py:5` third" in res.evidence
     assert "second" not in res.evidence
     assert _run(tmp_path / "b", _doc("1. `src/a.py:3` not blocking: fine")).back_to is None
+
+
+class _Unreadable(ir.Stand):
+    """The review tests' stand-in whose reader writes no findings document, or one with no `Findings` section."""
+
+    def __init__(self, document: str | None) -> None:
+        super().__init__()
+        self.document = document
+
+    def run_step(self, req: Any, sink: Any) -> Any:
+        if req.session_key.split(".")[0] != "independent_review":
+            return super().run_step(req, sink)
+        from tempergraph.executors.standins import answer
+
+        self.sessions.append({"kind": "step", "unit": "independent_review", "prompt": req.prompt})
+        self.readers.append({"prompt": req.prompt})
+        if self.document is not None:
+            path = Path(req.workdir) / ".tempergraph" / "review" / "findings.md"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(self.document, encoding="utf-8")
+        return answer("Read.", session_id=f"s-{len(self.readers)}")
+
+
+@pytest.mark.parametrize("document", [None, "# Review\n\nno sections here\n"], ids=["no-document", "no-section"])
+def test_rbv_ac3_a_findings_document_that_cannot_be_read_retries_the_reader_and_asks_no_judge(
+        tmp_path: Path, document: str | None) -> None:
+    # RBV-AC3, AC 2: the run of the loaded workflow reaches neither the plan or code step again nor the outcome gate
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.invalid"),
+                 ("config", "user.name", "Test")):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    (repo / "README.md").write_text("scratch\n", encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True, capture_output=True)
+    stand = _Unreadable(document)
+    registry = Registry()
+    registry.register(stand)
+    run_spec = ir._spec()
+    out = start(run_spec, ir.TASK, {"request": "x"}, repo, registry,
+                RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
+    assert out.exit_code is not ExitCode.FINISHED
+    steps = stand.units()
+    assert len(stand.readers) > 1, "the reader is retried"
+    assert steps.count("plan") == 1 and steps.count("code") == 1, "no step is gone back to"
+    assert "independent_review" not in stand.units("judge"), "no judge session starts for the review"
+    assert not [r for r in ir._records(repo, "gate") if r.get("unit") == "outcome"], "the outcome gate is not reached"
 
 
 def test_jrd_ac17_a_finding_marked_cannot_be_met_is_stated_and_passes_the_criterion(tmp_path: Path) -> None:
