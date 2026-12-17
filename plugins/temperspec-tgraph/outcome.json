@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 45,
+  "revision": 46,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -2483,6 +2483,12 @@
       "origin": "authored",
       "at": "2026-12-16T12:00:00.000Z",
       "note": "task p6: the plan and expand checks demand no requirement row and no proof row for a criterion the thread's adjustment leaves out (ts-plan-trace, ts-exp-tests; specs continued-thread, runner-not-started)"
+    },
+    {
+      "revision": 46,
+      "origin": "authored",
+      "at": "2026-12-17T12:00:00.000Z",
+      "note": "task v1b: a check-only unit review_verdict decides ts-rev-blockers (check, text unchanged) and names the step; the review unit's judge grades the new criterion ts-rev-examined (judge, blocker) and no blocking finding or step (specs review-verdict, independent-review, judge-reading). The judge of ts-rev-examined has no case a person labelled, so it is unscored and the audit reports outcome-unverified-blocker for it until a person labels cases and scores it outside a run"
     }
   ]
 }
