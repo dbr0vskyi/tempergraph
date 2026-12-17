@@ -26,6 +26,7 @@ def test_ac3_every_package_states_a_lowest_engine_the_engine_meets() -> None:
         assert manifest.min_engine is not None, root.name
         assert _triple(manifest.min_engine) <= _triple(ENGINE_VERSION), root.name
         stated.add(manifest.min_engine)
+    # AC 7 (task v1b): the set of minimum engines the manifests state is exactly {"0.12.1"}.
     assert stated == {"0.12.1"}
 
 
