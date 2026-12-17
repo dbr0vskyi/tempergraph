@@ -217,15 +217,26 @@ def test_pts_ac10_only_a_held_threads_paths_and_shared_files_changing_pass(tmp_p
 
 
 _MEETING = """\
+import dataclasses
 import json
 import os
 import subprocess
 import time
 from pathlib import Path
 
-from tempergraph.store.layout import run_dir, state_root_path
+from tempergraph.api import CheckResult, Criterion, Gate, Judge, Routing, Step, Value, Workflow
+from tempergraph.constants import ExitCode
+from tempergraph.contracts import CheckFinding
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import answer, standin
+from tempergraph.run.runner import RunSettings, start
+from tempergraph.store.layout import state_root_path
 
 NAME = {name!r}
+
+
+def passes(ctx):
+    return CheckResult(result="PASS", evidence="ok", findings=[CheckFinding(status="pass", criterion="c-ok")])
 
 
 def test_meet_and_look(tmp_path):
@@ -237,12 +248,27 @@ def test_meet_and_look(tmp_path):
     assert len(list(shared.glob("here-*"))) == 2  # both ran at the same time
     repo = tmp_path / "repo"
     repo.mkdir()
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
-    root = state_root_path(repo)
-    record = run_dir(root, "wf", "t-" + NAME)
-    record.mkdir(parents=True)
-    (record / "record.json").write_text("{{}}")
-    mine = sorted(p.name for p in (root / "runs" / "wf").iterdir())
+    for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.invalid"),
+                 ("config", "user.name", "Test")):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    (repo / "README.md").write_text("scratch\\n")
+    subprocess.run(["git", "add", "README.md"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True, capture_output=True)
+    registry = Registry()
+    met = "Reviewed.\\n```json\\n" + json.dumps({{"criteria": [{{"n": 1, "status": "MET", "evidence": "the answer says ok",
+                                                          "defect_in": None, "no_change": False}}],
+                                               "gap": False, "confidence": 0.8}}) + "\\n```"
+    registry.register(standin("claude", steps=[answer("Done\\nARTIFACT verdict: ok", session_id="s-" + NAME)],
+                              judges=[answer(met, tools=("Read",), session_id="j-" + NAME)]))
+    criterion = Criterion(id="c-ok", text="The answer is ok", check_method="Read the answer", severity="blocker")
+    spec = dataclasses.replace(Workflow(order=["only"], routing=Routing(description="One step"),
+                                        issue_repository="acme/notes", units={{
+        "only": Step(prompt="Say {{request}}", tools=["read"], produces={{"verdict": Value(choices=["ok"])}},
+                     gate=Gate(check=passes, judge=Judge(stance="Verify.", brief="Read the answer"),
+                               criteria=[criterion]))}}), name="wf", version="0.1.0")
+    out = start(spec, "t-" + NAME, {{"request": "hello"}}, repo, registry, RunSettings(sleep=lambda s: None))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    mine = sorted(p.name for p in (state_root_path(repo) / "runs" / "wf").iterdir())
     (shared / f"result-{{NAME}}.json").write_text(json.dumps(
         {{"tmp": str(tmp_path), "home": os.environ["TEMPERGRAPH_HOME"], "records": mine}}))
 """
