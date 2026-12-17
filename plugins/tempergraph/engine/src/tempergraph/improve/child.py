@@ -752,12 +752,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         decisions = [hold.apply(d, history, reruns) for d in decisions]
     except Exception:  # noqa: BLE001 - best effort
         if t.get("autonomy") != "record":  # at `record` nothing files, and the ledger reads the decisions as they were
-            try:
-                from tempergraph.improve import hold
-
-                decisions = [hold.unavailable(d) for d in decisions]
-            except Exception:  # noqa: BLE001 - the conversion never raises into the exit
-                pass
+            try:  # `filing` is loaded already: a hold that cannot even be imported is held the same way
+                decisions = [filing.unavailable(d) for d in decisions]
+            except Exception:  # noqa: BLE001 - fail closed: nothing that would file goes on to the filing
+                decisions = [d for d in decisions if d.action != "file"]
     try:  # LFS-B16: the outbox as it stood before the filing, for the ledger of reports
         outbox_before = [dict(e) for e in filing.Outbox.at(root).entries()]
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)

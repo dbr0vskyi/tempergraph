@@ -3,12 +3,14 @@ HLF-AC13; task f14, AC 1 to AC 3 and AC 9)."""
 
 from __future__ import annotations
 
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+import tempergraph.improve as improve_pkg
 from tempergraph.executors.standins import standin
 from tempergraph.improve import child, filing, held, hold, record
 from tempergraph.improve.codehost import MemoryCodeHost
@@ -126,3 +128,24 @@ def test_hlf_ac13_a_finding_held_unavailable_is_decided_again_once(
     out = go(root, host, 3)
     assert [r["op"] for r in out["results"]] == ["commented"] and len(host.issues) == 1
     assert not [r for r in loop_rows(root, "F-1") if r["kind"] in ("issue_filed", "issue_commented")]
+
+
+def test_hlf_ac11_a_hold_that_cannot_be_imported_or_converted_still_files_nothing(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # HLF-AC11; AC 1 (landing review: fail closed twice)
+    root, host = tmp_path / "import" / ".tempergraph", MemoryCodeHost()
+    with monkeypatch.context() as m:
+        m.delattr(improve_pkg, "hold")
+        m.setitem(sys.modules, "tempergraph.improve.hold", None)  # `from tempergraph.improve import hold` fails
+        out = go(root, host, 1)
+    assert [(r["op"], r.get("reason")) for r in out["results"]] == [("recorded", "hold_unavailable")]
+    assert not host.issues and not host.comments and not filing.Outbox.at(root).entries()
+    root = tmp_path / "convert" / ".tempergraph"
+
+    def boom(*a: Any, **k: Any) -> Any:
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(hold, "apply", boom)
+    monkeypatch.setattr(filing, "unavailable", boom)  # even the conversion fails: what would file does not go on
+    out = go(root, host, 1)
+    assert not host.issues and not host.comments and not filing.Outbox.at(root).entries()
+    assert not [r for r in out["results"] if r["op"] in ("filed", "commented", "queued")]

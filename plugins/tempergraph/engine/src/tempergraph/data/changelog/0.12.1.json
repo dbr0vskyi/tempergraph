@@ -258,10 +258,10 @@
     },
     {
       "id": "E0.12.1-12",
-      "audience": "workflow",
+      "audience": "operator",
       "kind": "behaviour",
       "breaking": false,
-      "surface": "capability",
+      "surface": "cli",
       "subject": "A failing hold files nothing, and the loop edits only the comment it recorded itself.",
       "detect": [],
       "migrate": {

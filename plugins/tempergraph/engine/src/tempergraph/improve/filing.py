@@ -1237,6 +1237,18 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     return "\n".join(rows)
 
 
+def unavailable(d: Decision) -> Decision:
+    """HLF-B11: the decision of a finding the hold could not be applied to. A decision that does not file stays; so does
+    an outcome-lens engine fault (HLF-B2); any other filing decision is recorded `hold_unavailable`, with no `runs`."""
+    if d.action != "file":
+        return d
+    f = d.candidate.finding
+    if d.candidate.lens == "outcome" and f.get("class") == "fault" and f.get("side") == "engine":
+        return d
+    return Decision(action="record", reason="hold_unavailable", candidate=d.candidate, repo=d.repo,
+                    counts=d.counts, counted={k: v for k, v in d.counted.items() if k != "runs"})
+
+
 def seen_again_line(key: str) -> str:
     """SAC-B1: the hidden line that marks the one "seen again" comment of a cause."""
     return f"<!-- tempergraph:seen_again={key} -->"
