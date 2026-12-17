@@ -603,9 +603,22 @@ def _review_specs_hold_their_criteria(specs: Path) -> None:
     for cid in ("ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-examined"):
         assert f"- [ ] {cid} " not in verdict and f"- [ ] {cid} " in reader, cid
     assert "- [ ] ts-rev-blockers " not in reader
-    assert not (specs / "review-blockers.spec.md").exists()
-    for path in specs.glob("*.spec.md"):
-        assert "review-blockers.spec.md" not in path.read_text(encoding="utf-8"), path.name
+    cases = (specs / "review-blockers.spec.md").read_text(encoding="utf-8")
+    heads = lambda text: set(re.findall(r"^### ((?:RBV|JRD)-B\d+) ", text, re.MULTILINE))  # noqa: E731
+    assert heads(cases) == {"RBV-B7", "RBV-B8"}
+    assert heads(verdict) == {"RBV-B1", "RBV-B2", "RBV-B3", "RBV-B4", "RBV-B5", "RBV-B6", "RBV-B9", "RBV-B10", "JRD-B15"}
+    # each RBV id and the verdict unit's statement ids are defined in exactly one spec file
+    files = {p: p.read_text(encoding="utf-8") for p in specs.glob("*.spec.md")}
+    for cid in sorted(heads(cases) | heads(verdict)):
+        assert [p.name for p, t in files.items() if re.search(rf"^### {cid} ", t, re.MULTILINE)] in (
+            ["review-blockers.spec.md"], ["review-verdict.spec.md"]), cid
+    for cid in re.findall(r"^- ((?:RBV|JRD)-AC\d+) ", cases + verdict, re.MULTILINE):
+        assert sum(bool(re.search(rf"^- {cid} ", t, re.MULTILINE)) for t in files.values()) == 1, cid
+    # a spec that names one of the two files names a file that exists
+    for path, text in files.items():
+        for name in ("review-blockers.spec.md", "review-verdict.spec.md"):
+            if f"({name})" in text or f"`{name}`" in text:
+                assert (specs / name).is_file(), path.name
 
 
 def test_every_unit_has_one_spec_named_for_it_the_overview_names_both_new_ones_and_every_link_resolves() -> None:
