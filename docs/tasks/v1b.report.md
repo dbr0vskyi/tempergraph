@@ -47,7 +47,16 @@ Every row of the plan carries its mark; this visit was the join (plan status set
 
 Searched the package's `docs/` for `ts-rev-blockers`, `review_check`, `review-blockers`, `independent_review`, `review_verdict`: outside the plan's seven specs, only two decision records and older plans and task notes name the review unit (`a-quick-lane-run-takes-a-bounded-spec-edit-and-the-review-unit.adr.md`, `review-independence-is-held-by-inputs-and-the-session-record.adr.md`) and the research note `check-states-criterion-cannot-be-met.rsrch.md` (left as written). I read the lines the search found; none states a behaviour this change makes false. No other spec file names either unit. The engine's specs name no workflow and were not touched.
 
+## The four blocking findings of the independent review (this visit)
+
+- Finding 3 (README line 38): fixed. The line now says that the code and outcome judges read `adjustment`, that the review judge (`ts-rev-examined`) and the check of `review_verdict` read none, and that the verdict check sends back every finding the reader marked blocking, a finding about a left-out criterion's missing result included. This is the one file this visit changed besides this report. `tests/test_regeneration_records.py` and `tests/test_package_neutrality.py` pass (10 tests, `-n 0`).
+- Finding 2 (CTD-B6 and CTD-AC5 gone): not changed, because it follows from the operator's ruling that Q1 stands (every finding marked blocking in `Findings` counts, no exception for a left-out criterion). In a thread continued with `--left-out`, a reader finding that says the left-out criterion's result is missing now sends the run back to plan or code, or pauses it on a second review, where it went on to the outcome gate before. Restoring the old rule would need the verdict check to read the adjustment and CTD-B6 to be written again: a spec and plan change, not a code step's.
+- Finding 4 (`ts-rev-examined` in a continued thread): not changed. The judge is told nothing of the adjustment, by the specs (JRD-B20, JRD-AC22: MET only when each acceptance criterion has an item) and by the hand-off's decision. Telling it would change JRD-B20 and CTD-B2 and the brief, and the code step edits no spec the plan's rows do not name. No test covers `ts-rev-examined` in a continued thread; none was added, since the right grade there is not settled.
+- Finding 1 (the engine's unit limit, 20 to 30): not changed and not mine. It is the operator's one commit (`fdd21620a`), which the plan's section 0 records as the owner's decision of 2026-12-17 ("Raise the engine's limit"). No row names the six engine-side files and this visit edited none. The review reads criterion 7 ("no other engine change") against it. Only a person can settle that: reverting it would make the 21-unit `blueprint.json` unreadable.
+
 ## Deviations
+
+This visit: `plugins/temperspec-tgraph/README.md` (row 5.6's file, marked complete earlier) was edited again for finding 3 above; no other file, no plan mark and no status changed.
 
 None against the plan's rows. The unit limit of the blueprint was raised to 30 by the operator's own commit (six engine-side files, not this task's rows); row 3.43 lists `review_verdict` and `compare` reports no difference.
 
