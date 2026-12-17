@@ -102,6 +102,16 @@ def test_hlf_ac12_a_failing_hold_fails_no_run_and_records_no_error_text(
     assert "hold_unavailable" not in rows_text(root, "F-2")
 
 
+def test_hlf_ac15_a_dry_run_marks_its_recorded_row_and_a_filing_does_not(tmp_path: Path) -> None:  # HLF-AC15
+    root, host = tmp_path / ".tempergraph", MemoryCodeHost()
+    go(root, host, 1, dry_run=True)
+    go(root, host, 2, "judge_blocked:c9")
+    dry = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result" and r.get("op") == "recorded"]
+    plain = [r for r in loop_rows(root, "F-2") if r["kind"] == "loop_result" and r.get("op") == "recorded"]
+    assert dry and all(r.get("dry_run") is True and r["reason"] == "one_run" for r in dry)
+    assert plain and all("dry_run" not in r for r in plain)
+
+
 def test_hlf_ac13_a_finding_held_unavailable_is_decided_again_once(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # HLF-AC13; AC 3
     root, host = tmp_path / ".tempergraph", MemoryCodeHost()

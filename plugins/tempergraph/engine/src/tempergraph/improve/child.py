@@ -808,6 +808,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                 extra["signals"] = fnd.get("signals") or {}
             if d.reason in ("recurring", "local") and "machines" in d.counted:  # ENC-B2, ENC-B3
                 extra["machines"] = int(d.counted["machines"])
+        if kind == "loop_result" and r.get("op") == "recorded" and t.get("dry_run"):  # HLF-B13: a dry run's held row
+            extra["dry_run"] = True
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **extra, **r})
     acted: dict[str, Any] = {}
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room
