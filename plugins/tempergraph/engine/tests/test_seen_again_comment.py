@@ -247,3 +247,47 @@ def test_count_and_units_come_from_the_record_not_the_host_text(tmp_path: Path) 
     file_one(host, tmp_path, 4, "a")
     assert count_of(seen_again(host)[0]["text"]) == 4 and "CANARYWORD" not in seen_again(host)[0]["text"]
 
+
+def queued_edit(tmp: Path) -> tuple[MemoryCodeHost, dict[str, Any]]:
+    """A host whose comment shows count 1 and an outbox holding the refused edit for count 2."""
+    host = MemoryCodeHost()
+    file_one(host, tmp, 0)
+    file_one(host, tmp, 1, "a")
+    host.fail_edit = 1
+    assert file_one(host, tmp, 2, "b")[0]["op"] == "queued"
+    (mine,) = seen_again(host)
+    return host, mine
+
+
+def show(host: MemoryCodeHost, comment_id: int, text: str) -> None:
+    for c in host.thread:
+        if c["id"] == comment_id:
+            c["text"] = text
+
+
+def test_a_late_edit_never_lowers_the_shown_count(tmp_path: Path) -> None:  # SAC-AC8
+    # a later sighting raised the shown count: the waiting edit sends nothing and leaves the outbox
+    host, mine = queued_edit(tmp_path)
+    later = mine["text"].replace("Sightings: 1", "Sightings: 3")
+    show(host, mine["id"], later)
+    res = filing.file([], host, Outbox.at(tmp_path), now=NOW)
+    assert not Outbox.at(tmp_path).entries() and not any(r["op"] == "outbox_dropped" for r in res)
+    assert seen_again(host)[0]["text"] == later and count_of(later) == 3
+    assert len(host.issue_comments(REPO, 1)) == 1
+    # an edit of the same count as the comment shows is delivered
+    host, mine = queued_edit(tmp_path / "equal")
+    show(host, mine["id"], mine["text"].replace("Sightings: 1", "Sightings: 2"))
+    filing.file([], host, Outbox.at(tmp_path / "equal"), now=NOW)
+    assert not Outbox.at(tmp_path / "equal").entries()
+    assert "demo/T-2" in seen_again(host)[0]["text"] and count_of(seen_again(host)[0]["text"]) == 2
+    # a comment that shows no count: the entry is delivered as queued
+    host, mine = queued_edit(tmp_path / "nocount")
+    show(host, mine["id"], "no count here")
+    filing.file([], host, Outbox.at(tmp_path / "nocount"), now=NOW)
+    assert not Outbox.at(tmp_path / "nocount").entries() and count_of(seen_again(host)[0]["text"]) == 2
+    # the host is down when the comments are read: the entry stays
+    host, mine = queued_edit(tmp_path / "down")
+    host.down = True
+    filing.file([], host, Outbox.at(tmp_path / "down"), now=NOW)
+    assert [e["op"] for e in Outbox.at(tmp_path / "down").entries()] == ["edit_comment"]
+

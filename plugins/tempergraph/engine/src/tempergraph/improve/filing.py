@@ -1741,6 +1741,17 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             if today is None or today >= issue_cap:
                 _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
                 return
+    if p.get("op") == "edit_comment":  # SAC-B5: a late edit never lowers the count the comment shows
+        try:
+            comments = host.issue_comments(repo, int(p["number"]))
+        except CodeHostError:
+            outbox.add(_unmarked(p))  # back with its queue time
+            return
+        shown = next((c for c in comments if int(c.get("id") or 0) == int(p.get("comment_id") or 0)), None)
+        m = re.search(r"^Sightings: (\d+)\s*$", str((shown or {}).get("text") or ""), re.MULTILINE)
+        queued = p.get("seen_again")
+        if m and isinstance(queued, Mapping) and int(m.group(1)) > int(queued.get("count") or 0):
+            return  # taken out, not put back, no result row
     sent = p
     if p.get("op") in ("create", "comment"):  # LIT-B1, LIT-B2: a comment queued before the line gets it, with no `@`,
         sent = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}  # and a write sent by hand says so
