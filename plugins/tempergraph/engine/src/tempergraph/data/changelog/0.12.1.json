@@ -235,6 +235,26 @@
       "line": "A check's result may name the back target of a gate with no judge and state a criterion that cannot be met.",
       "group": "Checks",
       "note": "A gate with no judge and on_fail back may list several back targets, and the result of its check names the one a failed result goes to in back_to; a gate that lists one target goes there when the result names none, and a result that names an unlisted target or none among several is refused as a check that raises is, a FAIL that spends a retry. A check's result may also hold cannot_be_met, an object from a criterion of its gate to a text: the check record keeps each text as one line cut to 300 characters, and the gate pauses with the reason cannot_be_met, whatever the result and the grades, spending no retry. The payload, why and status --detail give each statement with its criterion, fact and source (check or judge)."
+    },
+    {
+      "id": "E0.12.1-11",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "A blueprint may hold up to 30 units, where it held at most 20.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a blueprint of 20 units or fewer reads as before"
+      },
+      "proof": [
+        "SCF-AC1",
+        "SCF-AC3"
+      ],
+      "line": "A blueprint may hold up to 30 units; a 31st is refused as blueprint-invalid at $.units.",
+      "group": "Authoring",
+      "note": "A workflow of the real world needs a 21st unit, and no earlier reason for the limit of 20 is written down, so the limit is 30. `blueprint check` reads a blueprint of 1 to 30 units, and a 31st unit is refused as `blueprint-invalid` at `$.units` with a message that names the limit. A blueprint of 21 to 30 units is scaffolded and compared with its workflow as any other. An older engine refuses a blueprint of 21 to 30 units as `blueprint-invalid`; a package that holds one may state `min_engine`."
     }
   ],
   "release": {
