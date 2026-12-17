@@ -179,11 +179,6 @@ def evidence_block(ctx: Any, gate: str) -> str:
         if gate == "outcome":
             tail.append("Grade the criterion that asks that each acceptance criterion of the task be achieved over "
                         "the criteria not left out.")
-        if gate == "review":
-            tail.append("For this thread, count as no blocking finding one whose only ground is that the result of a "
-                        "left-out criterion is missing, and count as blocking each finding that gives another ground "
-                        "of the blocking rule, whichever criterion its text names. This wins over the brief lines "
-                        "that grade every blocking finding UNMET.")
     if changed:
         tail.append("A changed criterion is graded as the triage note states it; the reason of its entry says why it "
                     "differs from the thread it continues.")

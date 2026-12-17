@@ -178,7 +178,8 @@ MARK = "set unread true and give the path and lines to open as its fix"
 
 def test_the_judge_list_of_the_workflow_is_the_briefs_of_the_judges_folder() -> None:  # JRD-AC9, AC 7
     assert sorted(p.stem for p in (ROOT / "judges").glob("*.md")) == JUDGES
-    assert {"phase", "independent_review", *UNITS} <= set(JUDGES)
+    assert {"phase", *UNITS} <= set(JUDGES)
+    assert "independent_review" not in JUDGES and not (ROOT / "judges" / "independent_review.md").exists()
 
 
 def _texts() -> dict[str, str]:
@@ -252,32 +253,22 @@ CANNOT_BE_MET = ("state `cannot_be_met`, with the fact, only when a fact no outp
                  "criterion from being met as written, never for a defect a step could fix or for a place you did not open")
 STATEMENT_CHANGES_NO_GRADE = ("a statement changes no grade: a defect you found stays unmet with its place, "
                               "whether or not you state `cannot_be_met`")
-THREE_TEXTS = ["independent_review", "code", "outcome stance"]
+THREE_TEXTS = ["code", "outcome stance"]
 
 
 @pytest.mark.parametrize("name", THREE_TEXTS)
-def test_the_review_code_and_outcome_texts_tell_when_a_criterion_cannot_be_met(name: str) -> None:  # JRD-AC15, AC 1
+def test_the_code_and_outcome_texts_tell_when_a_criterion_cannot_be_met(name: str) -> None:  # JRD-AC15, AC 8
     assert CANNOT_BE_MET in _texts()[name]
 
 
 @pytest.mark.parametrize("name", THREE_TEXTS)
-def test_the_review_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statement(name: str) -> None:
-    # JRD-AC16, AC 1
+def test_the_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statement(name: str) -> None:
+    # JRD-AC16, AC 8
     assert STATEMENT_CHANGES_NO_GRADE in _texts()[name]
 
 
-def test_the_review_brief_states_what_the_reader_marked_and_lists_each_blocking_finding() -> None:
-    # JRD-AC17, AC 2
-    text = _texts()["independent_review"]
-    assert "for each finding the reader marked `cannot be met`, state `cannot_be_met` for `ts-rev-blockers`" in text
-    assert "with the fact the reader wrote" in text and "do not judge whether the fact holds" in text
-    assert "list no finding marked `cannot be met` among the blocking findings" in text
-    assert ("grade `ts-rev-blockers` unmet and list each blocking finding by its number, file, line and text "
-            "whenever the reader marked one blocking, whether or not a finding is marked `cannot be met`") in text
-
-
-@pytest.mark.parametrize("name", ["code", "independent_review"])
-def test_the_two_briefs_say_what_a_base_proof_line_states(name: str) -> None:  # JRD-AC19, AC 2
+@pytest.mark.parametrize("name", ["code"])
+def test_the_code_brief_says_what_a_base_proof_line_states(name: str) -> None:  # JRD-AC19, AC 2
     text = _texts()[name]
     assert "`base proof:` line" in text and "a fact of the check and not a `maybe` finding" in text
     assert "counts `not verified` has no base run showing that it fails without the change" in text

@@ -4031,10 +4031,7 @@ def review_check(ctx: Any) -> Any:
     found += blockers
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
-    proof_line = verification.read_base_proof(Path(ctx.workdir))  # JRD-B16: the line the code check made
-    if proof_line:
-        evidence.insert(0, proof_line)
-    out = checks.result(found, evidence=_with_adjustment("\n".join(evidence), ctx, "review"))
+    out = checks.result(found, evidence="\n".join(evidence))
     out.cannot_be_met = statement
     others = [f for f in found if f.status == "fail" and f.criterion != "ts-rev-blockers"]
     unreadable = [f for f in blockers if f.status == "fail" and f.message.startswith("the findings document")]
