@@ -10,7 +10,7 @@ The review is two units. `independent_review` keeps its gate and its judge: the 
 | AC 2 | done | `plugins/temperspec-tgraph/tests/test_review_blockers.py::test_rbv_ac3_a_findings_document_that_cannot_be_read_retries_the_reader_and_asks_no_judge` |
 | AC 3 | done | `plugins/temperspec-tgraph/tests/test_independent_review.py::test_irv_ac13_a_first_blocking_review_is_sent_back_to_the_code_step_and_the_second_pauses` |
 | AC 4 | done | `plugins/temperspec-tgraph/tests/test_review_blockers.py::test_jrd_ac17_a_cannot_be_met_finding_pauses_the_run_whatever_a_judge_grades` |
-| AC 5 | done | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py::test_each_case_is_a_check_case_of_the_verdict_check_that_agrees_with_its_label` |
+| AC 5 | done | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py::test_the_verdict_check_agrees_with_the_label_of_each_case` |
 | AC 6 | done | `plugins/temperspec-tgraph/tests/test_independent_review.py::test_rbv_ac6_the_verdict_unit_follows_the_review_with_a_check_only_gate_and_both_back_targets` |
 | AC 7 | done | `plugins/temperspec-tgraph/tests/test_min_engine.py::test_ac3_the_package_states_its_lowest_engine` |
 | AC 8 | done | `plugins/temperspec-tgraph/tests/test_gate_criteria.py::test_ac_5_the_verdict_check_reports_a_blocking_finding_under_its_own_declared_criterion` |
