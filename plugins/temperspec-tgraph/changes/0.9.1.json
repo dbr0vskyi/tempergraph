@@ -144,6 +144,34 @@
         "VFL-AC9"
       ],
       "note": "A proving test file counted `not verified` is left to the landing review: the code check makes no finding for it and the judge briefs advise no base run. A `tests_never_run` list in `tempergraph.commands.json` names test paths a run never runs; the plan and expand checks ask no command for them and list them as pinned by a test this run does not run."
+    },
+    {
+      "id": "E0.9.1-7",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the package's own test suite runs on up to four workers by default and lists its 20 slowest tests",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a test run; no setting, declaration or stored document of a run changes"
+      },
+      "line": "The package's tests run on up to four workers by default and list the 20 slowest tests; -n 0 runs one process.",
+      "group": "Plans",
+      "proof": [
+        "PTS-AC1",
+        "PTS-AC2",
+        "PTS-AC3",
+        "PTS-AC4",
+        "PTS-AC5",
+        "PTS-AC6",
+        "PTS-AC7",
+        "PTS-AC8",
+        "PTS-AC9",
+        "PTS-AC10"
+      ],
+      "note": "`python -m pytest` in the package's folder spreads its tests over one worker per processor, at most four, and lists the 20 slowest tests. `-n 0`, a missing `pytest-xdist` and a start with `-o addopts=` run one process. A pytest child that a test starts is no worker, and a test of the package guards the repository, the real home folder and the real state root."
     }
   ],
   "release": {
