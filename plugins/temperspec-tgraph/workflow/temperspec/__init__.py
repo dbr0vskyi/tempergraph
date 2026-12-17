@@ -369,8 +369,8 @@ def workflow() -> Any:
                 gate=Gate(check=review_check,
                           judge=_judge("independent_review", {"findings": "required", "triage_note": "required"}))),
             "review_verdict": Script(
-                call=review_verdict, name="review_verdict", side_effects="none",
-                summary="Decide the blocking findings of the review, the step to go back to and the statement",
+                call=review_verdict, name="review_verdict", side_effects="workspace",
+                summary="Decide blocking findings, the step back and the statement",
                 gate=Gate(check=review_verdict_check, on_fail="back", back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,

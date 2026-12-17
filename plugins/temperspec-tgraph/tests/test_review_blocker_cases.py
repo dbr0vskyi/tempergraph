@@ -96,10 +96,12 @@ def test_each_case_is_a_check_case_of_the_verdict_check_that_agrees_with_its_lab
 
 
 def test_the_check_cases_are_exactly_the_calibration_cases() -> None:
-    # RBV-AC8, AC 5: none deleted, none extra
+    # RBV-AC8, AC 5: none deleted, none extra; the one folder `1-none` is the engine's stand-in run fixture (a document
+    # whose `Findings` is `None`, byte-equal to the review unit's own), which no calibration case names
     names = {p.name for p in _cases()}
     held = {p.name for folder in ("must-pass", "must-fail") for p in (CHECK_CASES / folder).iterdir() if p.is_dir()}
-    assert held == names
+    assert held - {"1-none"} == names
+    assert (CHECK_CASES / "must-pass" / "1-none" / "findings.md").read_text(encoding="utf-8").splitlines()[-1] == "None"
 
 
 def test_every_label_is_unchanged_in_form_and_the_examined_criterion_is_unlabelled() -> None:

@@ -369,10 +369,6 @@
         "check": true,
         "judge": true
       },
-      "back_targets": [
-        "plan",
-        "code"
-      ],
       "sizing": {
         "model": "medium",
         "effort": "high",
@@ -381,7 +377,7 @@
       "judge_sizing": {
         "model": "medium",
         "effort": "medium",
-        "why": "It reads one findings document against the check's finding and lists the blocking findings; the reader's judgement is not redone"
+        "why": "It reads one findings document against the task's criteria to see that each was examined; the reader's judgement is not redone"
       }
     }
   ],
