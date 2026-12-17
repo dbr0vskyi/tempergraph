@@ -462,7 +462,8 @@ def _git_fixture_spec(seen: list[dict[str, Any]]) -> Any:
                      "files": sorted(p.name for p in ctx.workdir.rglob("*") if p.is_file())})
         return CheckResult(result="PASS", evidence="")
 
-    gate = SimpleNamespace(check=SimpleNamespace(resolve=lambda: check), criteria=[], check_timeout_s=30)
+    gate = SimpleNamespace(check=SimpleNamespace(resolve=lambda: check), criteria=[], check_timeout_s=30,
+                         judge=None, on_fail="retry", back_targets=())  # what the engine reads a result against
     unit = SimpleNamespace(gate=gate, step=SimpleNamespace(produces={"notes": "file"}), script=None)
     return SimpleNamespace(order=("u",), units={"u": unit}, allow_commands=())
 
