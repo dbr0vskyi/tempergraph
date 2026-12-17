@@ -255,6 +255,34 @@
       "line": "A blueprint may hold up to 30 units; a 31st is refused as blueprint-invalid at $.units.",
       "group": "Authoring",
       "note": "A workflow of the real world needs a 21st unit, and no earlier reason for the limit of 20 is written down, so the limit is 30. `blueprint check` reads a blueprint of 1 to 30 units, and a 31st unit is refused as `blueprint-invalid` at `$.units` with a message that names the limit. A blueprint of 21 to 30 units is scaffolded and compared with its workflow as any other. An older engine refuses a blueprint of 21 to 30 units as `blueprint-invalid`; a package that holds one may state `min_engine`."
+    },
+    {
+      "id": "E0.12.1-12",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A failing hold files nothing, and the loop edits only the comment it recorded itself.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a hold that works, and a comment the loop added before this version, behave as before: a comment that no record names is left alone and the loop adds one of its own"
+      },
+      "proof": [
+        "HLF-AC11",
+        "HLF-AC12",
+        "HLF-AC13",
+        "HLF-AC14",
+        "HLF-AC15",
+        "SAC-AC4",
+        "SAC-AC5",
+        "SAC-AC6",
+        "SAC-AC7",
+        "SAC-AC8"
+      ],
+      "line": "A failing hold records each finding `hold_unavailable` and files nothing, and the loop edits only the comment it recorded.",
+      "group": "Improvement loop",
+      "note": "When the hold cannot be applied at an exit, each finding that would file (an outcome-lens fault of the engine excepted) is recorded `hold_unavailable`, nothing is filed, commented on or queued for it, and the exit code is unchanged; a later exit with a working hold decides it again. `improve held` lists a finding held at several exits once with its latest reason and marks a dry run's row. The loop records each \"seen again\" comment it adds, edits or delivers, edits and reads only that comment and takes the count and units from its record, not from the text on the host; a comment it did not record is foreign and the loop adds one of its own. A waiting edit whose count is below the count its comment shows is dropped when delivered."
     }
   ],
   "release": {
