@@ -149,61 +149,61 @@ Weight: heavy (many-tests)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 4.1 | test | R5 | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py` | RBV-AC8, AC 5 | New file. For each of the 50 calibration cases under `evals/calibration/independent_review/`: a check case of the same name exists under `evals/checks/review_verdict/must-pass/` (label `MET`) or `must-fail/` (label `UNMET`), its `findings.md` equals the case's review document byte for byte, and `review_verdict_check` over that document with the case's `fixture/workspace` copied beside it gives `ts-rev-blockers` a pass for `MET` and a failure with a finding for each blocking finding for `UNMET`; 50 cases are found, none deleted | | |
-| 4.2 | test | R5 | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py` | RBV-AC7, AC 5 | Every label of the 50 cases still holds `expected`, `reason`, `reviewer` and `by_person` true, the labels name only `ts-rev-blockers`, `ts-rev-form`, `ts-rev-session` and `ts-rev-commit`, no case holds a label for `ts-rev-examined`, and the cases `met-ts-rev-examined` and `unmet-ts-rev-examined` hold no label and a seed for it | | |
-| 4.3 | test | R5 | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py` | RVF-AC8, AC 5 | A fixture document with a blocking mark under `Earlier review` and `None` under `Findings` passes `ts-rev-blockers`; the same mark under `Findings` fails it; each of the 50 calibration cases' `fixture/check.json` holds a line for each of `ts-rev-form`, `ts-rev-session` and `ts-rev-commit`, the two oldest included | | |
-| 4.4 | chore | R5 | `plugins/temperspec-tgraph/evals/calibration/independent_review/met-ts-rev-blockers/fixture/check.json` | | `findings` gains pass lines for `ts-rev-form` (place `docs/tasks/TASK-7.review.md`), `ts-rev-session` and `ts-rev-commit`, as `rv-unmet-01` holds them; `result` and `evidence` stay | | |
-| 4.5 | chore | R5 | `plugins/temperspec-tgraph/evals/calibration/independent_review/unmet-ts-rev-blockers/fixture/check.json` | | The same three pass lines in `findings`; `result` and `evidence` stay | | |
-| 4.6 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/met-ts-rev-blockers/findings.md` | | Copy of the review document of the calibration case of this name, unchanged | | |
-| 4.7 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-01/findings.md` | | Copy of the review document of the calibration case of this name, unchanged | | |
-| 4.8 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-02/findings.md` | | As 4.7 | | |
-| 4.9 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-03/findings.md` | | As 4.7 | | |
-| 4.10 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-04/findings.md` | | As 4.7 | | |
-| 4.11 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-05/findings.md` | | As 4.7 | | |
-| 4.12 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-06/findings.md` | | As 4.7 | | |
-| 4.13 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-07/findings.md` | | As 4.7 | | |
-| 4.14 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-08/findings.md` | | As 4.7 | | |
-| 4.15 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-09/findings.md` | | As 4.7 | | |
-| 4.16 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-10/findings.md` | | As 4.7 | | |
-| 4.17 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-11/findings.md` | | As 4.7 | | |
-| 4.18 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-12/findings.md` | | As 4.7 | | |
-| 4.19 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-13/findings.md` | | As 4.7 | | |
-| 4.20 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-14/findings.md` | | As 4.7 | | |
-| 4.21 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-15/findings.md` | | As 4.7 | | |
-| 4.22 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-16/findings.md` | | As 4.7 | | |
-| 4.23 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-17/findings.md` | | As 4.7 | | |
-| 4.24 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-18/findings.md` | | As 4.7 | | |
-| 4.25 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-19/findings.md` | | As 4.7 | | |
-| 4.26 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-20/findings.md` | | As 4.7 | | |
-| 4.27 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-21/findings.md` | | As 4.7 | | |
-| 4.28 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-22/findings.md` | | As 4.7 | | |
-| 4.29 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-23/findings.md` | | As 4.7 | | |
-| 4.30 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-24/findings.md` | | As 4.7 | | |
-| 4.31 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/unmet-ts-rev-blockers/findings.md` | | As 4.7 | | |
-| 4.32 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-01/findings.md` | | As 4.7 | | |
-| 4.33 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-02/findings.md` | | As 4.7 | | |
-| 4.34 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-03/findings.md` | | As 4.7 | | |
-| 4.35 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-04/findings.md` | | As 4.7 | | |
-| 4.36 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-05/findings.md` | | As 4.7 | | |
-| 4.37 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-06/findings.md` | | As 4.7 | | |
-| 4.38 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-07/findings.md` | | As 4.7 | | |
-| 4.39 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-08/findings.md` | | As 4.7 | | |
-| 4.40 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-09/findings.md` | | As 4.7 | | |
-| 4.41 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-10/findings.md` | | As 4.7 | | |
-| 4.42 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-11/findings.md` | | As 4.7 | | |
-| 4.43 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-12/findings.md` | | As 4.7 | | |
-| 4.44 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-13/findings.md` | | As 4.7 | | |
-| 4.45 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-14/findings.md` | | As 4.7 | | |
-| 4.46 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-15/findings.md` | | As 4.7 | | |
-| 4.47 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-16/findings.md` | | As 4.7 | | |
-| 4.48 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-17/findings.md` | | As 4.7 | | |
-| 4.49 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-18/findings.md` | | As 4.7 | | |
-| 4.50 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-19/findings.md` | | As 4.7 | | |
-| 4.51 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-20/findings.md` | | As 4.7 | | |
-| 4.52 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-21/findings.md` | | As 4.7 | | |
-| 4.53 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-22/findings.md` | | As 4.7 | | |
-| 4.54 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-23/findings.md` | | As 4.7 | | |
-| 4.55 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-24/findings.md` | | As 4.7 | | |
+| 4.1 | test | R5 | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py` | RBV-AC8, AC 5 | New file. For each of the 50 calibration cases under `evals/calibration/independent_review/`: a check case of the same name exists under `evals/checks/review_verdict/must-pass/` (label `MET`) or `must-fail/` (label `UNMET`), its `findings.md` equals the case's review document byte for byte, and `review_verdict_check` over that document with the case's `fixture/workspace` copied beside it gives `ts-rev-blockers` a pass for `MET` and a failure with a finding for each blocking finding for `UNMET`; 50 cases are found, none deleted | ✓ 2026-12-18 | |
+| 4.2 | test | R5 | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py` | RBV-AC7, AC 5 | Every label of the 50 cases still holds `expected`, `reason`, `reviewer` and `by_person` true, the labels name only `ts-rev-blockers`, `ts-rev-form`, `ts-rev-session` and `ts-rev-commit`, no case holds a label for `ts-rev-examined`, and the cases `met-ts-rev-examined` and `unmet-ts-rev-examined` hold no label and a seed for it | ✓ 2026-12-18 | |
+| 4.3 | test | R5 | `plugins/temperspec-tgraph/tests/test_review_blocker_cases.py` | RVF-AC8, AC 5 | A fixture document with a blocking mark under `Earlier review` and `None` under `Findings` passes `ts-rev-blockers`; the same mark under `Findings` fails it; each of the 50 calibration cases' `fixture/check.json` holds a line for each of `ts-rev-form`, `ts-rev-session` and `ts-rev-commit`, the two oldest included | ✓ 2026-12-18 | |
+| 4.4 | chore | R5 | `plugins/temperspec-tgraph/evals/calibration/independent_review/met-ts-rev-blockers/fixture/check.json` | | `findings` gains pass lines for `ts-rev-form` (place `docs/tasks/TASK-7.review.md`), `ts-rev-session` and `ts-rev-commit`, as `rv-unmet-01` holds them; `result` and `evidence` stay | ✓ 2026-12-18 | |
+| 4.5 | chore | R5 | `plugins/temperspec-tgraph/evals/calibration/independent_review/unmet-ts-rev-blockers/fixture/check.json` | | The same three pass lines in `findings`; `result` and `evidence` stay | ✓ 2026-12-18 | |
+| 4.6 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/met-ts-rev-blockers/findings.md` | | Copy of the review document of the calibration case of this name, unchanged | ✓ 2026-12-18 | |
+| 4.7 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-01/findings.md` | | Copy of the review document of the calibration case of this name, unchanged | ✓ 2026-12-18 | |
+| 4.8 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-02/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.9 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-03/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.10 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-04/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.11 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-05/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.12 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-06/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.13 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-07/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.14 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-08/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.15 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-09/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.16 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-10/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.17 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-11/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.18 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-12/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.19 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-13/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.20 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-14/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.21 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-15/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.22 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-16/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.23 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-17/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.24 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-18/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.25 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-19/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.26 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-20/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.27 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-21/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.28 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-22/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.29 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-23/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.30 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-pass/rv-met-24/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.31 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/unmet-ts-rev-blockers/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.32 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-01/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.33 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-02/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.34 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-03/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.35 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-04/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.36 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-05/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.37 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-06/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.38 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-07/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.39 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-08/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.40 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-09/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.41 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-10/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.42 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-11/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.43 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-12/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.44 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-13/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.45 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-14/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.46 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-15/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.47 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-16/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.48 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-17/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.49 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-18/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.50 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-19/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.51 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-20/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.52 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-21/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.53 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-22/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.54 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-23/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
+| 4.55 | chore | R5 | `plugins/temperspec-tgraph/evals/checks/review_verdict/must-fail/rv-unmet-24/findings.md` | | As 4.7 | ✓ 2026-12-18 | |
 
 ### Phase 5: Minimum engine, change note and documents
 
