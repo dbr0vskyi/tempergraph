@@ -74,7 +74,7 @@ WHEN `run --check <workflow> <request…>` is given THE engine CLI SHALL resolve
 
 - GIVEN a valid request WHEN `run --check` runs THEN it prints `ok`, exits 0 and the state root is unchanged
 - GIVEN an empty request WHEN `run --check` runs THEN it prints `needs` with the question `request` and exits 2
-- GIVEN a workflow whose resolver does not load WHEN `run --check` runs THEN it prints `broken` and exits 1
+- GIVEN a workflow whose package or resolver does not load WHEN `run --check` runs THEN it prints `broken` and exits 1, and `run` exits 1 too
 - GIVEN a request the check refuses with `error` WHEN `run` is given the same request THEN `run` refuses it with the same reason and exits 2
 - GIVEN a workflow package with authoring findings and a valid request WHEN `run --check` returns `ok` THEN the JSON carries `authoring_warnings` with counts by code and the `validate` command to view them, and `warnings` holds only run-dependent findings
 - GIVEN a file input that exists at HEAD but not at the worktree base ref WHEN `run --check --worktree --worktree-base ref:<b>` is given THEN it refuses with status `error` and code `request_missing_at_base`, naming the path and the ref, and `run` refuses with the same message
