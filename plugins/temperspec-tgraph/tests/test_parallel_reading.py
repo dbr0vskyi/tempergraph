@@ -739,7 +739,7 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]
 
 
-def test_diagram_files_follow_the_spec(tmp_path: Path) -> None:  # AC 5, SCF-B16, PTS-AC10
+def test_diagram_files_follow_the_spec(tmp_path: Path) -> None:  # AC 5, SCF-B16
     # The model and the drawing are written into a folder of the test's own and checked against the spec's model; no
     # committed diagram file is read here (a stale committed diagram is repaired by the regeneration, not by this
     # test), so no test writes into the package folder and the tests that read `diagram/workflow.md` race no writer.
