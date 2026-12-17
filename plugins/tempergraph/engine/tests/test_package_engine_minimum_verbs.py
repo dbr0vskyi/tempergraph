@@ -109,6 +109,7 @@ def test_run_and_run_check_refuse_before_any_session_and_the_equal_package_passe
     code, out, err = cli(repo, "run", "release-notes", "v1.2")
     assert code == int(CHECK_EXIT["broken"]) and out == ""
     assert ABOVE in err and ENGINE_VERSION in err and "tempergraph update" in err
+    assert err.startswith("release-notes:") and err.index("release-notes") < err.index(ABOVE)
     assert (hash_tree(state) if state.exists() else {}) == before
 
     registered(stating(tmp_path / "equal", ENGINE_VERSION, "release-notes"))
