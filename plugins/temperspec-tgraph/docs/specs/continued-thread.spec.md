@@ -48,7 +48,7 @@ WHEN a unit named in CTD-B2 is prompted for a thread that continues none THE wor
 
 ### CTD-B4 A criterion left out is not graded as met
 
-WHEN the judge of the code gate or the outcome judge is prompted for a thread whose adjustment lists a criterion as left out THE workflow SHALL tell the judge that the run does not achieve that criterion, so that no grade and no evidence of the judge treats it as met.
+WHEN the judge of the code gate or the outcome judge is prompted for a thread whose adjustment lists a criterion as left out THE workflow SHALL tell the judge that the run does not achieve that criterion and that no grade and no evidence of the judge cites it as met.
 
 - GIVEN a thread that left out the third of three criteria WHEN the prompt of each of the two judges is read THEN it tells the judge that the third criterion is not achieved, and that no grade of the gate and no evidence cites it as met
 - GIVEN a thread that changed one criterion and left out none WHEN the two prompts are read THEN none says that a criterion is not achieved

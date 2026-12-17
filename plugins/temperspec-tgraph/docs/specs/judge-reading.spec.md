@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What each judge of the temperspec workflow is told to read and to cite before it grades. The code gate hands its judge the list of changed source files and a reading budget sized to the change, so that the judge reads the code before it grades alignment ([code](code.spec.md)); every judge is asked for the line behind a MET, so that a grade rests on a file it read and not on search fragments. A grade that fails for want of a reading is marked and never graded UNMET, and an UNMET grade names where the defect is, so that a step is not sent back for what its judge did not open. The judges of the code and final gates are also told when to state that a criterion cannot be met as written, and that the statement changes no grade. The judge of the code gate is also handed the base-proof line of the code check and told that it is a fact of the check, that a file it counts not verified is left to the landing review and lowers no grade, and that it advises no base run inside the run. The owner who reads an escalation and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
+What each judge of the temperspec workflow is told to read and to cite before it grades. The code gate hands its judge the list of changed source files and a reading budget sized to the change, so that the judge reads the code before it grades alignment ([code](code.spec.md)); every judge is asked for the line behind a MET, so that a grade rests on a file it read and not on search fragments. A grade that fails for want of a reading is marked and never graded UNMET, and an UNMET grade names where the defect is, so that a step is not sent back for what its judge did not open. The judge of the code gate and the outcome judge are also told when to state that a criterion cannot be met as written, and that the statement changes no grade. The judge of the code gate is also handed the base-proof line of the code check and told that it is a fact of the check, that a file it counts not verified is left to the landing review and lowers no grade, and that it advises no base run inside the run. The owner who reads an escalation and the maintainers of the judge briefs depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -110,7 +110,7 @@ WHEN the judge of the code gate or the outcome judge is briefed THE workflow SHA
 
 ### JRD-B14 A statement changes no grade
 
-WHEN the judge of the code gate or the outcome judge is briefed THE workflow SHALL tell the judge to grade each criterion as it would without a statement that a criterion cannot be met as written ([CNM-B4](../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md)), so that a criterion whose defect the judge found is graded UNMET with the place of the defect.
+WHEN the judge of the code gate or the outcome judge is briefed THE workflow SHALL tell the judge to grade each criterion as it would without a statement that a criterion cannot be met as written ([CNM-B4](../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md)).
 
 - GIVEN the brief of the judge of the code gate and the stance of the outcome judge WHEN each text is read THEN each tells the judge that a statement changes no grade and that a defect it found is graded UNMET with its place beside the statement
 

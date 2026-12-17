@@ -66,7 +66,7 @@ WHEN the findings document keeps a first review THE review unit SHALL end each b
 
 ### RVF-B8 Only the section `Findings` is the review's findings
 
-WHEN the findings document holds a section `Earlier review` THE review unit SHALL take the review's findings from the section `Findings` alone, so that a mark in `Earlier review` decides no verdict, no step and no pause.
+WHEN the findings document holds a section `Earlier review` THE review unit SHALL take the review's findings from the section `Findings` alone.
 
 - GIVEN a document whose section `Findings` says `None` and whose section `Earlier review` holds a finding marked blocking WHEN the review ends THEN the review has no blocking finding
 - GIVEN a document whose section `Findings` holds a finding marked blocking and whose section `Earlier review` holds findings marked not blocking WHEN the review ends THEN the review has that one blocking finding
