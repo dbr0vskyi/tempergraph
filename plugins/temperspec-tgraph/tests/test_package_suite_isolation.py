@@ -30,7 +30,11 @@ from tempergraph.store.layout import (
 
 PACKAGE = Path(__file__).resolve().parents[1]
 CACHE_DIRS = frozenset({"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"})
-SAMPLE = ("tests/test_parallel_reading.py", "tests/test_continued_thread.py", "tests/test_package_neutrality.py")
+# Three files of the package, light ones: the file whose test used to write into the package folder (that one test),
+# and two files that read the package's tree. The sample runs twice in every suite run (workers, one process), and a
+# gate or the engine's case of this file pays for it; heavy files here made this file's case 535 s of a CI share.
+SAMPLE = ("tests/test_parallel_reading.py::test_diagram_files_follow_the_spec", "tests/test_package_neutrality.py",
+          "tests/test_min_engine.py")
 AREAS = ("home", "state_root")
 
 
