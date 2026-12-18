@@ -29,7 +29,7 @@ from tempergraph.security.scrub import DROPPED, head_tail, scrub
 
 READ_BYTES = 4_194_304  # the last bytes of the source's output the engine reads
 WORDS = ("not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown", "tree differs",
-         "changed while asked", "answered")  # OCR-B16: the closed list
+         "other commit", "changed while asked", "answered")  # OCR-B16: the closed list
 
 
 @dataclass
@@ -97,9 +97,9 @@ def _parse(line: str | None) -> dict[str, Any] | None:
     return doc
 
 
-def _tie(doc: dict[str, Any], text: str, workdir: Path, leave_out: Sequence[str]) -> str:
-    """OCR-B10: the word for an answer that is not used, or `answered` when it is tied to the tree (the change while
-    the source worked is read by the caller)."""
+def _tie(doc: dict[str, Any], text: str, workdir: Path, leave_out: Sequence[str], asked: str) -> str:
+    """OCR-B10: the word for an answer that is not used, or `answered` when it is tied to the tree and names the
+    commit `asked` (the change while the source worked is read by the caller)."""
     from tempergraph.run.checks import _left_out_of  # checks calls this module; the import waits for the call
 
     if doc["command"] != text:
@@ -117,6 +117,8 @@ def _tie(doc: dict[str, Any], text: str, workdir: Path, leave_out: Sequence[str]
         if path.startswith(".tempergraph") or _left_out_of(path, list(leave_out)):
             continue
         return "tree differs"
+    if commit != asked:
+        return "other commit"
     return "answered"
 
 
@@ -166,7 +168,7 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
         doc = _parse(line)
         if doc is None:
             return Asked("unreadable", commit, seconds_used=used)
-        word = _tie(doc, text, workdir, named)
+        word = _tie(doc, text, workdir, named, commit)
         if word == "answered" and reuse_key(cmd, workdir, python_path, named) != before:
             word = "changed while asked"
         if word != "answered":

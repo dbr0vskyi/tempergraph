@@ -46,7 +46,7 @@ sys.exit(mode.get("exit", 0))
 
 SECRET = "sk-" + "a1B2c3D4" * 4
 WORDS = {"answered", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
-         "tree differs", "changed while asked"}
+         "tree differs", "other commit", "changed while asked"}
 
 
 @dataclass
@@ -229,19 +229,33 @@ def test_ocr_ac6_a_commit_with_another_tree_differs_unless_the_path_is_left_out(
     assert go(repo, leave_out=("notes.md",)).word == "tree differs"  # c0 differs in a.txt as well
     repo.mode(answer={"commit": c1})
     assert go(repo).word == "tree differs"
-    assert go(repo, leave_out=("notes.md",)).word == "answered"
+    # a commit that differs from the head only in a left-out path is another commit, not the commit asked
+    assert go(repo, leave_out=("notes.md",)).word == "other commit"
+    assert go(repo, leave_out=("notes.md",)).run is None
 
 
-def test_ocr_ac6_a_commit_with_another_message_and_the_same_tree_is_used(repo: Repo) -> None:
-    # OCR-AC6
+def test_ocr_ac6_an_answer_for_another_commit_with_the_head_commits_tree_is_other_commit(repo: Repo) -> None:
+    # OCR-AC6 (U8 = a)
     tree = _git(repo.root, "rev-parse", "HEAD^{tree}")
     other = _git(repo.root, "commit-tree", tree, "-p", repo.commits[0], "-m", "another message")
-    amended = _git(repo.root, "commit-tree", tree, "-m", "amended")
-    for commit in (other, amended):
+    replaced = repo.commits[-1]
+    _git(repo.root, "commit", "--quiet", "--amend", "-m", "amended head")
+    head = _git(repo.root, "rev-parse", "HEAD")
+    assert head != replaced
+    for commit in (other, replaced):
         repo.mode(answer={"commit": commit})
         got = go(repo)
-        assert got.word == "answered" and got.run is not None
-        assert got.commit_asked == repo.commits[-1]
+        assert got.word == "other commit" and got.run is None and got.commit_asked == head
+        assert "other commit" in outside.WORDS
+
+
+def test_ocr_ac6_an_answer_that_names_the_head_commit_is_used_also_when_amended(repo: Repo) -> None:
+    # OCR-AC6
+    _git(repo.root, "commit", "--quiet", "--amend", "-m", "another message")
+    head = _git(repo.root, "rev-parse", "HEAD")
+    repo.mode(answer={"commit": head})
+    got = go(repo)
+    assert got.word == "answered" and got.run is not None and got.commit_asked == head
 
 
 def test_ocr_ac6_a_file_edited_while_the_source_works_is_changed_while_asked(repo: Repo) -> None:
