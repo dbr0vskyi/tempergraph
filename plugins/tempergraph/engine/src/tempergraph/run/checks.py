@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn, recorded
+from tempergraph.run import command_turn, outside, recorded
 from tempergraph.run.commands import (
     BaseView,
     CommandRefusal,
@@ -319,6 +319,31 @@ class CheckContext:
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
+        source = outside_source(self.workdir, cmd.argv) if (
+            key is not None and not self.preview and self.outside_results) else None
+        marks: dict[str, Any] = {}
+        if source is not None:  # OCR-B4, OCR-B5: before any turn, so a source's call takes none (OCR-B14)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
+                              recorded_s=self.recorded_s(cmd),
+                              out_dir=out_dir, number=len(self.runs) + 1, resolve=self.resolve, python_path=pp)
+            if got.run is not None:
+                answer = got.run
+                self.runs.append(answer)
+                if answer.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()) and key is not None:
+                    _store(self.reuse_store, key, answer, unit=self._unit())
+                return answer
+            marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked}
+            if got.seconds_used:  # OCR-B13: the source's seconds count against the check's limit
+                left = self.deadline_s
+                if left < min_start_s or left <= 0:
+                    r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp, prefix=cmd.prefix,
+                                   cwd=cmd.cwd or None, reason="no time left", **marks)
+                    self.runs.append(r)
+                    return r
+                seconds = min(seconds, left) if read_from is None else seconds
+                base = min(base, left)
+            key = reuse_key(cmd, self.workdir, pp, named)  # the tree the command runs on (OCR-B10)
         limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
             recorded = self._recorded_heavy(cmd, base)
@@ -332,6 +357,9 @@ class CheckContext:
             if read_from is None or waited:
                 limit = taken
         if spent is not None:
+            if marks:
+                spent.source, spent.outside_result, spent.commit_asked = (
+                    str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
             return spent
         over = self._other_holds()
         try:
@@ -343,6 +371,9 @@ class CheckContext:
             self._free(token)
         self._stamp(r, read_from)
         r.left_out = named
+        if marks:  # OCR-B17: the machine's run says what came of the source
+            r.source, r.outside_result, r.commit_asked = (
+                str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
