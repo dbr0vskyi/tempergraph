@@ -37,15 +37,22 @@ def rows_of(root: Path, task: str) -> list[dict[str, Any]]:
     return [{k: r.get(k) for k in keep} for r in rows if r.get("kind") in ("issue_filed", "issue_commented", "loop_result")]
 
 
-def seen(host: MemoryCodeHost) -> list[Any]:
-    return [(i["repo"], i["title"], i["state"], sorted(i["labels"])) for i in host.issues] + \
-           [(c["number"], c["body"].count("seen")) for c in host.comments]
+# what a second sighting does to the issue the first one filed, by the issue's state; the expected rows are what the
+# filing does with no record, and the run with a record must give the same rows and the same host calls
+BASELINE = {
+    "open": {"close": None, "kinds": ["issue_commented"], "issues": [("open", None)], "comments": 1},
+    "completed": {"close": "completed", "kinds": ["issue_filed"], "issues": [("closed", "completed"), ("open", None)],
+                  "comments": 0},
+    "muted": {"close": "not_planned", "kinds": [], "issues": [("closed", "not_planned")], "comments": 0},
+}
 
 
 @pytest.mark.parametrize("with_fix", [False, True])
+@pytest.mark.parametrize("state", sorted(BASELINE))
 def test_ffr_ac7_a_finding_seen_after_a_fix_files_and_comments_as_with_none(  # FFR-AC7; AC 4
-        repo: Path, monkeypatch: pytest.MonkeyPatch, with_fix: bool) -> None:
+        repo: Path, monkeypatch: pytest.MonkeyPatch, state: str, with_fix: bool) -> None:
     root = repo / ".tempergraph"
+    want = BASELINE[state]
     host = MemoryCodeHost()
     blocked_run(repo, "F-1", monkeypatch)
     second_thread(repo, "F-1")
@@ -56,13 +63,13 @@ def test_ffr_ac7_a_finding_seen_after_a_fix_files_and_comments_as_with_none(  # 
     drain_once(host)
     first = rows_of(root, "F-1")
     assert [r["kind"] for r in first if r["kind"] != "loop_result"] == ["issue_filed"] and len(host.issues) == 1
-    blocked_run(repo, "F-2", monkeypatch)  # the same finding again, after the fix: the open issue gets the comment
+    if want["close"]:
+        host.close(REPO, host.issues[0]["number"], str(want["close"]), datetime.now(UTC).isoformat())
+    blocked_run(repo, "F-2", monkeypatch)  # the same finding again, after the fix
     second_thread(repo, "F-2")
     drain_once(host)
     second = rows_of(root, "F-2")
-    assert [r["kind"] for r in second if r["kind"] != "loop_result"] == ["issue_commented"]
-    assert len(host.issues) == 1
-    # the same expectation holds with and without the record: one filed row, one comment row, one open issue
-    assert [(r["kind"], r["fingerprint"]) for r in first if r["kind"] == "issue_filed"] == [("issue_filed", fp)]
-    assert [(r["kind"], r["fingerprint"]) for r in second if r["kind"] == "issue_commented"] == [("issue_commented", fp)]
-    assert [i["state"] for i in host.issues] == ["open"] and len(host.comments) == 1 and seen(host)
+    assert [r["kind"] for r in second if r["kind"] != "loop_result"] == want["kinds"]
+    assert [(i["state"], i.get("state_reason")) for i in host.issues] == want["issues"]
+    assert len(host.comments) == want["comments"]
+    assert all(r["fingerprint"] == fp for r in first + second if r["kind"] != "loop_result")
