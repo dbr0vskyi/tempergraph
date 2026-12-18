@@ -44,5 +44,8 @@ def test_ocr_ac2_ac9_a_failing_source_leaves_the_base_behaviour_and_names_no_pro
 
     changelog = Path(tempergraph.__file__).parent / "data" / "changelog" / "0.12.1.json"
     entries = [e for e in json.loads(changelog.read_text(encoding="utf-8"))["entries"] if e["id"] == "E0.12.1-15"]
-    text = (declaration + json.dumps(entries)).lower()
+    guide = Path(__file__).resolve().parents[2] / "docs" / "guides" / "running-workflows.guide.md"
+    paragraphs = [p for p in guide.read_text(encoding="utf-8").splitlines() if "`outside_sources`" in p]
+    assert paragraphs
+    text = (declaration + json.dumps(entries) + "\n".join(paragraphs)).lower()
     assert entries and not [w for w in WORDS if w in text]
