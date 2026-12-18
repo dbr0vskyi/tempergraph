@@ -55,7 +55,7 @@ WHEN a command that is not long (TRN-B25) is about to start in a gate's check, a
 
 ### TRN-B25 A command is long when its repository declares it long or its records show it long
 
-WHEN a command is about to start THE engine SHALL call it long when the repository declares it long (TRN-B27) or when the thread's `command_runs.jsonl` holds a run of the same command (KIL-B7), in the workspace or at the base, that was killed at its limit or that ran for more than `command_turn_short_share` times the seconds it can be given (CHK-B12, CLRD-B9), and call it not long in every other case, one with no recorded run and no declaration included.
+WHEN a command is about to start THE engine SHALL call it long when the repository declares it long (TRN-B27) or when the thread's `command_runs.jsonl` holds a run of the same command (KIL-B7) that the machine ran, in the workspace or at the base, that was killed at its limit or that ran for more than `command_turn_short_share` times the seconds it can be given (CHK-B12, CLRD-B9), and call it not long in every other case, one with no recorded run and no declaration included.
 
 - GIVEN a share of 0.25 and 100 s that the command can be given, its own limit or the seconds left of the check's limit, the smaller, WHEN its recorded runs took 20 s and 10 s THEN it is not long, and when they took 60 s and then 20 s it is long, the longest deciding
 - GIVEN the same share and a recorded run killed at its limit WHEN the command is about to start THEN it is long
