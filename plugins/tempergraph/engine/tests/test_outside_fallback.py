@@ -20,7 +20,7 @@ from .test_outside_calls import COMMAND, Repo
 repo = shared.repo  # the fixture, shared by name
 
 WORDS = {"answered", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
-         "tree differs", "changed while asked"}
+         "tree differs", "other commit", "changed while asked"}
 
 
 def _machine_key(r: Repo, c: checkmod.CheckContext) -> str:
@@ -93,14 +93,46 @@ def test_ocr_ac6_an_answer_not_tied_to_the_tree_is_never_used(repo: Repo, word: 
     _check_machine(repo, ctx, run, "not finished" if word == "no exit code" else word, True)
 
 
-def test_ocr_ac6_an_answer_for_another_commit_with_the_same_tree_is_used(repo: Repo) -> None:
-    # OCR-AC6, OCR-AC7, AC 5: failing lines are read from `output_path`
+def test_ocr_ac6_an_answer_for_another_commit_with_the_same_tree_is_not_used(repo: Repo) -> None:
+    # OCR-AC6 (OCR-B10, OCR-B16), AC 5: the commit asked is the head; the same tree is not enough
     first = gitmod.git(["rev-parse", "HEAD"], repo.root).strip()
     repo.commit({}, "same tree, another commit")
     repo.mode(answer={"commit": first})
+    ctx = repo.ctx()
+    _check_machine(repo, ctx, ctx.run(COMMAND, reuse=True), "other commit", True)
+
+
+def test_ocr_ac6_an_answer_for_a_commit_that_differs_only_in_a_left_out_path_is_other_commit(repo: Repo) -> None:
+    # OCR-AC6 (OCR-B10, OCR-B16), AC 5
+    first = gitmod.git(["rev-parse", "HEAD"], repo.root).strip()
+    repo.commit({"notes.txt": "left out\n"}, "a left-out path")
+    repo.mode(answer={"commit": first})
+    ctx = repo.ctx()
+    run = ctx.run(COMMAND, reuse=True, leave_out=["notes.txt"])
+    assert (run.exit_code, run.reused, run.source, run.outside_result) == (1, False, "elsewhere", "other commit")
+    assert repo.machine_runs() == 1 and run.commit_asked
+    _no_answer_stored(repo)
+
+
+def test_ocr_ac6_an_answer_naming_an_amended_head_is_used(repo: Repo) -> None:
+    # OCR-AC6, OCR-AC7, AC 5: failing lines are read from `output_path`
+    gitmod.git(["commit", "--quiet", "--amend", "-m", "another message"], repo.root)
     run = repo.ctx().run(COMMAND, reuse=True)
     assert run.reused and run.source == "elsewhere" and run.ran_and_failed and repo.machine_runs() == 0
     assert "FAILED tests/test_b.py::test_two" in Path(run.output_path).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("later_setting", [False, True])
+def test_ocr_ac13_a_machine_run_after_a_fallback_is_reused_as_the_machines(repo: Repo, later_setting: bool) -> None:
+    # OCR-AC13 (OCR-B19), AC 1, AC 6
+    repo.mode(exit=1, raw="")
+    first = repo.ctx(unit="one").run(COMMAND, reuse=True)
+    assert first.outside_result == "unavailable" and repo.machine_runs() == 1
+    again = repo.ctx(unit="two", setting=later_setting).run(COMMAND, reuse=True)
+    assert again.reused and again.source is None and repo.machine_runs() == 1
+    assert repo.starts() == 1
+    entry = checkmod.command_entries([again.to_json()])[0][0]
+    assert "source" not in entry and "outside_result" not in entry
 
 
 def test_ocr_ac3_a_call_the_source_is_not_asked_for_says_not_asked_with_no_commit(
