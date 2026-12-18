@@ -323,6 +323,34 @@
       "line": "`resume` of a workflow whose package needs a newer engine exits 1 before any session, names both versions and says the thread is unchanged.",
       "group": "Run state",
       "note": "resume now refuses a package whose min_engine is above the running engine as run does: it starts no session, writes nothing under the state root, names the workflow, both versions and tempergraph update, and says the thread is unchanged and can be resumed once the engine is updated."
+    },
+    {
+      "id": "E0.12.1-15",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`improve fix` records a fix for a filed finding, `improve filed` lists each filed finding's state, and `report --loop` gives precision, effect and time to fix.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new store file and new members of the loop report; nothing stored changes and every existing member stays"
+      },
+      "proof": [
+        "FFR-AC1",
+        "FFR-AC2",
+        "FFR-AC3",
+        "FFR-AC4",
+        "FFR-AC5",
+        "FFR-AC6",
+        "FFR-AC7",
+        "IMD-AC6",
+        "IMD-AC7",
+        "IMD-AC8"
+      ],
+      "line": "`improve fix` records a fix, `improve filed` says per filed finding whether a fix was recorded and seen again, and `report --loop` gives three figures.",
+      "group": "Improvement loop",
+      "note": "improve fix <fingerprint> --commit/--version appends one record without text to improve/fixes.jsonl; improve filed lists every filed fingerprint with its issue, sightings, threads and state (no_fix_recorded, fix_recorded, seen_again_after_fix), runs since and sightings since. Both read only the state root and use no code host; the loop files as before. report --loop now gives issue precision, the effect of fixes (effect.window_runs, 10 by default) and time to fix, and says not enough runs where a figure has nothing to state; held after release and estimated saving stay not derived."
     }
   ],
   "release": {
