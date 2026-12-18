@@ -4181,6 +4181,15 @@ def read_gap_check(ctx: Any) -> Any:
                 refuse(rel, f"the finding cites {ident} with lines {shown} but the file holds it only on lines "
                             f"{', '.join(map(str, at[:5]))}",
                        "cite an id the file holds, or cite its lines without an id")
+    for a, b in unread:  # a place listed after `Not read:` that exists in the workspace was readable
+        for m in _SPAN.finditer(text, a, b):
+            rel = m.group(1)
+            if "://" in rel:
+                continue
+            target = (root / rel).resolve()
+            if (root == target or root in target.parents) and target.exists():
+                refuse(rel, "the finding lists this file as not read but it exists in the workspace",
+                       "read it and answer from it, or say what stops you from reading it")
     if failed:
         return checks.result(failed[:GAP_PLACES])
     return checks.result([_ok("ts-rdg-cited", path)])

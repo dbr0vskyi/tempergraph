@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import shutil
 import time
 from pathlib import Path
 from typing import Any
@@ -204,6 +205,55 @@ def test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge(
     assert len(judged) == 1  # none for the failed attempt, one for the retry that cites what exists
     assert good in str(judged[0]["prompt"]) and bad not in str(judged[0]["prompt"])
     assert judged[0]["start"] >= reads[1]["end"]  # the judge came after the retry, not after the first reply
+
+
+# -- places listed as not read (R2) ----------------------------------------------------------------------------------
+
+FIX_UNREAD = "read it and answer from it, or say what stops you from reading it"
+
+
+def test_gfc_ac6_an_existing_file_listed_as_not_read_fails_with_the_fix(tmp_path: Path) -> None:  # GFC-AC6, AC 2
+    work = _repo(tmp_path)
+    found = _fails(_check(work, "Searched. Not read: `src/a.py:10-40`"))
+    assert found and "src/a.py" in _says(found) and FIX_UNREAD in _says(found)
+    assert "src/a.py" in _says(_check(work, "Not read: `src/a.py`, `src/gone.py` Reach: `docs/a.spec.md`"))
+    # a place that does not exist, a stated search, a file after Reach: and an uncertainty row with no place pass
+    for text in ("Not read: `src/gone.py:900`", "I searched src and found nothing.",
+                 "`src/a.py:1-3` holds it. Not read: `src/gone.py` Reach: `src/a.py` and `docs/a.spec.md`",
+                 "Not answered: the rows do not say; I searched `src/a.py:1-3` and found no rule."):
+        assert _fails(_check(work, text)) == [], text
+    # the places listed as not read share the 6 places of the other fixes
+    many = " ".join(f"`src/gone{n}.py:1`" for n in range(5)) + " Not read: `src/a.py`, `docs/a.spec.md`, `src/a.py:1`"
+    assert len(_fails(_check(work, many))) <= 6
+
+
+def test_gfc_ac6_a_listed_unread_file_is_retried_and_the_others_pass(tmp_path: Path) -> None:  # GFC-AC6, AC 2
+    # a reply ends with text after its last code span: the engine drops a backtick that ends the marker line
+    ex = Script({"G1": ["Searched src. Not read: `src/a.py:10-40` is too long.",
+                        "`src/a.py:1-3` holds it. Not read: `src/gone.py` is not in the workspace."],
+                 "G2": ["Not answered: the rows say nothing; searched `docs/a.spec.md`, found no rule."]}, gaps=3)
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+
+    def sessions(kind: str, item: str) -> list[Any]:
+        return [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == (kind, "read_gap", item)]
+
+    assert len(sessions("step", "G1")) == 2 and FIX_UNREAD in str(sessions("step", "G1")[1]["prompt"])
+    assert len(sessions("judge", "G1")) == 1
+    assert len(sessions("step", "G2")) == 1 and len(sessions("judge", "G2")) == 1  # reaches its judge
+
+
+def test_gfc_ac6_the_check_fixtures_pass_and_fail_as_their_folders_say(tmp_path: Path) -> None:  # GFC-AC6, AC 2
+    folders = sorted((ROOT / "evals" / "checks" / "read_gap").glob("must-*/*"))
+    assert {f.parent.name for f in folders} == {"must-pass", "must-fail"}
+    for n, folder in enumerate(folders):
+        work = tmp_path / f"case{n}" / "work"  # a copy: the check writes beside its folder
+        shutil.copytree(folder, work)
+        found = _check(work, artifacts={"read_gap": {"gap_finding": "gap_finding.md"}})
+        if folder.parent.name == "must-pass":
+            assert _fails(found) == [] and _cited(found), folder
+        else:
+            assert _fails(found), folder  # each must-fail finding names ts-rdg-cited
 
 
 # -- the records ---------------------------------------------------------------------------------------------------

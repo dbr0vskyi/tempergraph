@@ -1,0 +1,3 @@
+TIMEOUT = 30
+RETRIES = 3
+NAME = "tool"
