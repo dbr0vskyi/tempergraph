@@ -94,6 +94,15 @@ def test_gfc_ac1_the_value_of_the_step_is_read_else_its_artifact_and_none_fails(
     assert _fails(_check(work, "`src/a.py:1`")) == []
 
 
+def test_gfc_ac1_a_pattern_names_no_file_and_a_missing_file_is_told_how_to_be_written(tmp_path: Path) -> None:  # GFC-AC1
+    work = _repo(tmp_path)
+    for text in ("All specs in `docs/specs/*.spec.md` say so.", "See `src/{a,b}.py`.", "The form `docs/<name>.spec.md`.",
+                 "Not read: `src/*.py`"):
+        assert _fails(_check(work, text)) == [], text
+    said = _says(_check(work, "Searched `src/cache/store.py`: no such file."))
+    assert "src/cache/store.py" in said and "plain text, not in a code span" in said
+
+
 def test_gfc_ac1_a_file_that_cannot_be_read_as_text_passes(tmp_path: Path) -> None:  # GFC-AC1
     work = _repo(tmp_path)
     (work / "src" / "blob.bin").write_bytes(b"\xff\xfe\x00\x80" * 50)

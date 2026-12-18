@@ -25,11 +25,12 @@ What the gate of the reading of one gap decides with a program before its judge,
 
 ### GFC-B1 A citation is a file path in a code span with where its claim rests
 
-WHEN the check of a gap's reading reads a finding THE check SHALL read as a citation each code span that holds a file path (a word with a `/` and no `://` that ends in a dot and one to six letters or digits), with the lines it rests on after a colon inside the span or with the lines and ids it rests on in the round brackets that follow the span, and read no other wording as a citation, the unread list of GFC-B6 included.
+WHEN the check of a gap's reading reads a finding THE check SHALL read as a citation each code span that holds a file path (a word with a `/` and no `://` that ends in a dot and one to six letters or digits), with the lines it rests on after a colon inside the span or with the lines and ids it rests on in the round brackets that follow the span, and read no other wording as a citation, the unread list of GFC-B6 included, and no code span whose path holds a pattern character (`*`, `?`, `{`, `}`, `<`, `>`, `[`, `]`, `$`).
 
 - GIVEN a file `src/a.py` of 40 lines and a finding that writes `` `src/a.py:30-45` `` WHEN the check runs THEN it fails the finding, naming `src/a.py` and lines 30-45
 - GIVEN a file `docs/a.spec.md` that does not hold `GFC-B2` and a finding that writes `` `docs/a.spec.md` (lines 3-9, GFC-B2) `` WHEN the check runs THEN it fails the finding, naming `docs/a.spec.md` and `GFC-B2`
 - GIVEN no file `src/gone.py` and no file `gone.py` and a finding that writes src/gone.py (lines 1-5) with no code span around the path, `` `gone.py:3` `` with no folder and `` `https://example.com/gone.html` (lines 1-5) `` WHEN the check runs THEN the check does not fail the finding
+- GIVEN a finding that writes `` `docs/specs/*.spec.md` `` or `` `docs/<name>.spec.md` `` WHEN the check runs THEN the check does not fail the finding
 
 ### GFC-B2 A cited file must be in the workspace
 

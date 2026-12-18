@@ -36,7 +36,7 @@ You do not own:
 
 A program opens every place your finding cites and fails the finding, with the place named, for any of these four things:
 
-- a cited file the workspace does not hold (name only files that exist, as a path from the root of the workspace);
+- a cited file the workspace does not hold (name only files that exist, as a path from the root of the workspace; write a place you searched and did not find, or a pattern such as a glob, as plain text without a code span);
 - cited lines past the end of their file;
 - a cited id its file does not hold, or holds only far from the lines you cite;
 - an existing file listed as not read.

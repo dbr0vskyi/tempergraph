@@ -4085,6 +4085,7 @@ _SPAN = re.compile(r"`([^`\s:]+/[^`\s:]*\.[A-Za-z0-9]{1,6})(?::([^`]*))?`(?:\s*\
 _WORKFLOW_ID = re.compile(r"(?<![\w-])ts-[a-z]+-[a-z0-9]+(?![\w-])")
 _NUMBERS = r"\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*[-–]\s*\d+)?)*"
 _LINES_AFTER_WORD = re.compile(rf"\blines?\s+({_NUMBERS})", re.IGNORECASE)
+_PATTERN_CHARS = frozenset("*?{}<>[]$")  # a glob or a placeholder names no one file
 _NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
 GAP_PLACES = 6
 NEAR_ID = 10
@@ -4141,17 +4142,17 @@ def read_gap_check(ctx: Any) -> Any:
             failed.append(_find("fail", "ts-rdg-cited", place, message, fix))
 
     for m in _SPAN.finditer(text):
-        if "://" in m.group(1) or any(a <= m.start() < b for a, b in unread):
+        if "://" in m.group(1) or _PATTERN_CHARS & set(m.group(1)) or any(a <= m.start() < b for a, b in unread):
             continue
         rel = m.group(1)
         target = (root / rel).resolve()
         if root != target and root not in target.parents:
             refuse(rel, "the finding cites this file but its path leads outside the workspace",
-                   "name only files that exist in the workspace, as a path from its root")
+                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
             continue
         if not target.exists():
             refuse(rel, "the finding cites this file but it does not exist in the workspace",
-                   "name only files that exist in the workspace, as a path from its root")
+                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
             continue
         try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
             body: str | None = target.read_bytes().decode("utf-8")
@@ -4183,7 +4184,7 @@ def read_gap_check(ctx: Any) -> Any:
     for a, b in unread:  # a place listed after `Not read:` that exists in the workspace was readable
         for m in _SPAN.finditer(text, a, b):
             rel = m.group(1)
-            if "://" in rel:
+            if "://" in rel or _PATTERN_CHARS & set(rel):
                 continue
             target = (root / rel).resolve()
             if (root == target or root in target.parents) and target.exists():
