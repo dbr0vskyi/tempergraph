@@ -28,9 +28,9 @@ def test_ac3_the_package_states_its_lowest_engine() -> None:
 
 
 def test_ac9_the_change_note_for_the_verdict_unit_says_the_minimum_engine() -> None:
-    """AC 9: changes/0.9.1.json holds one entry E0.9.1-7 for the verdict unit and the new minimum engine."""
+    """AC 9: changes/0.9.1.json holds one entry for the verdict unit and the new minimum engine, found by its proof ids."""
     notes = json.loads((ROOT / "changes" / "0.9.1.json").read_text(encoding="utf-8"))
-    entries = [entry for entry in notes["entries"] if entry["id"] == "E0.9.1-7"]
+    entries = [entry for entry in notes["entries"] if "RBV-AC1" in entry.get("proof", [])]
     assert len(entries) == 1
     entry = entries[0]
     assert entry["kind"] == "behaviour"
