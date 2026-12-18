@@ -22,7 +22,13 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `schedule-ticks-and-unattended-fires.spec.md`: scheduled-run ledger (TCK-B23); what a scheduled run adds elsewhere (TCK-B24)
 - `state-and-run-migration.spec.md`: what a thread records (MIG-B8); a thread at its next resume (MIG-B12); one database per checkpoint format (MIG-B13); clearing a pin (MIG-B14)
 - `wait-verb.spec.md`: the threads a `wait --any` watches (WTV-B13)
+- `workflow-package.spec.md`: loading a package (PKG-B15)
 - `workspace-and-concurrency.spec.md`: the run lock a thread holds while it runs (WSP-B9)
+
+## Does not own
+
+- What `run` does for a workflow whose package does not load: `engine-cli.spec.md`
+- The words of the refusal for a package that needs a newer engine than the one that runs: `package-engine-minimum.spec.md`
 
 ## Behaviours
 
@@ -150,6 +156,14 @@ WHEN `status` or `wait` prints a row that holds `turn_wait` (DUR-B21) while the 
 - GIVEN a thread whose long command waits at place 1 and a holder whose last command ended while another process holds the lock on the turn's file ([TRH-B3](command-turn-holds.spec.md)) WHEN `status --json` runs THEN its `turn_wait` holds `holder_no_live_command` true, and `status --detail --json` holds the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md))
 - GIVEN a thread whose long command waits behind a holder whose command still runs WHEN `status --json` runs THEN its `turn_wait` holds no `holder_no_live_command`
 
+### DUR-B23 A workflow that does not load refuses the resume
+
+WHEN `resume` names a thread of a workflow whose registered package does not load on the engine that runs it ([PKG-B15](workflow-package.spec.md)) THE engine SHALL refuse it with exit 1, whatever the thread's state, before any session starts or anything is written under the state root, naming the reason.
+
+- GIVEN a thread paused at a gate of a workflow whose package does not load WHEN `resume` names it THEN it exits 1, the message names the reason, no session starts and the thread and the state root are as they were
+- GIVEN a finished thread of such a workflow WHEN `resume` names it THEN it exits 1 and names the reason, not exit 2 for the thread's state
+- GIVEN that paused thread WHEN the package loads again and `resume` names it THEN the thread resumes as DUR-B9 says
+
 ### DUR-B6 Old checkpoints resume
 
 WHEN the current engine resumes a checkpoint written by an earlier release THE engine SHALL answer it correctly for each of paused, stopped, unfinished, fork, map and wait.
@@ -191,3 +205,4 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 124 with state `running` and leaves the state root unchanged
 - DUR-AC21 (DUR-B21): The `status --json` row of a fixture running thread whose long command waits for the machine's turn holds `turn_wait` with `prefix`, `cwd`, a `since` equal to the `ts` of its `waiting` record and the `place`, `ahead`, `holder` and `holder_prefix` of its latest record, and none of those four when its records hold none, the `row` of a `wait --timeout 5` on it that exits 124 holds the same `turn_wait`, and the rows of a fixture thread that never waited, of one whose wait has ended and of one whose runner was lost during a wait hold none
 - DUR-AC22 (DUR-B22): The `status --json` row of a fixture running thread whose long command waits at place 1 holds `holder_no_live_command` true in its `turn_wait` while a fixture process holds the lock on the turn's file after the last command of the holding fixture run ended, `status --detail --json` shows the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md)), and the row of a fixture thread that waits behind a holder whose command still runs holds no `holder_no_live_command`
+- DUR-AC23 (DUR-B23): `resume` on a fixture thread paused at a gate, whose registered fixture package does not load because its manifest is malformed and, in a second fixture, because it states a lowest engine above the engine's own, exits 1 with a message that names the reason, starts no session and leaves the hash of the state root as it was, and so does `resume` on a finished fixture thread of such a package; once the package loads, the same `resume` of the paused thread continues it

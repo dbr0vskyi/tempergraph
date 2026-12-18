@@ -7,7 +7,7 @@ A judge that was shown a criterion, and the check of its gate, can say that the 
 ## Depends on
 
 - `budgets-and-failures.spec.md`: the retry budget and the loop counts (BUD-B8)
-- `check-chosen-back-target.spec.md`: a result whose back target cannot be used is refused (CBT-B2)
+- `check-chosen-back-target.spec.md`: a result whose back target cannot be used is refused (CBT-B2); a refusal that pauses the gate in place of the retry (CBT-B4)
 - `check-contract-and-command-runs.spec.md`: a check that raises (CHK-B15)
 - `gate-and-human.spec.md`: the decisions of a pause (HUM-B12); the blockers of a pause and their bound (HUM-B22)
 - `judge-and-verdict.spec.md`: no judge session when the check fails (JDG-B1); the verdict from the re-read alone (JDG-B19); the gap flag and the statement it keeps (JDG-B26, JDG-B27)
@@ -108,7 +108,7 @@ WHEN the result of a gate's check states a criterion that cannot be met THE engi
 
 ### CNM-B11 A statement that cannot be read is refused
 
-WHEN the result of a gate's check holds a `cannot_be_met` that is not an object, that names a criterion the gate does not declare, or whose value is not text THE engine SHALL refuse the result as it refuses a check that raises ([CHK-B15](check-contract-and-command-runs.spec.md)): record a check FAIL that is not environmental, spend a retry and keep no statement from it.
+WHEN the result of a gate's check holds a `cannot_be_met` that is not an object, that names a criterion the gate does not declare, or whose value is not text THE engine SHALL refuse the result as it refuses a check that raises ([CHK-B15](check-contract-and-command-runs.spec.md)): record a check FAIL that is not environmental, keep no statement from it and spend a retry unless [CBT-B4](check-chosen-back-target.spec.md) applies.
 
 - GIVEN a check that passes and states a criterion the gate does not declare WHEN the gate decides THEN the check is recorded as FAIL, a retry is spent and the run does not pause with the reason `cannot_be_met`
 - GIVEN a check whose statement for `c1` is a number WHEN the gate decides THEN the check is recorded as FAIL and a retry is spent

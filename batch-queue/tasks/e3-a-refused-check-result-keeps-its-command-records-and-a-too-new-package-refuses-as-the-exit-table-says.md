@@ -1,0 +1,64 @@
+A refused check result keeps its command records, and a too-new package refuses at `run` and `resume` as the exit table says and names what to do (issues: none filed; found by the landing reviews of g7 and k2)
+
+Ready (2026-12-18), small, target 12 to 15 USD. ENGINE (generic), `plugins/tempergraph`: each criterion is stated for any workflow and proven with an engine fixture that names no workflow; the engine names no workflow, unit or criterion of a package. It touches no file under `improve/` and no workflow package.
+
+If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint and say whether its stated reason applies. A changed record takes the form "a new record, pointer in the old one"; an accepted record body is never edited. Two conflicts are already known and are for the owner, not the run: CBT-B2 and its ADR say a refused result is spent as a retry (kept for a result with no killed or spent command, see criterion 2); and CLI-B1 says a package that does not load makes `run --check` print `broken` and exit 1 while the exit table says 2 (see criterion 5 and "Proposed design").
+
+## Need
+
+A. When the engine refuses a check's result (a failing result with findings that names a back target the gate does not list, or names none where the gate lists several), the replacement result carries none of the check's command records. The gate then cannot see that a command of that check was killed at its limit or waited out the machine-wide command turn, and the run spends a retry where it should pause with the existing pause for a killed command or for a spent turn. A refused result must keep the records, so those pauses win as they do for a result that was not refused.
+
+B. A workflow package that needs a newer engine than the one running is refused, but `run` and `resume` exit 1 while the CLI's exit table says 2 for "refused; nothing was spent" (`workflows register` and `workflows reinstall` already exit 2). The `resume` refusal also names no workflow and does not say that the paused thread is untouched and resumes after the engine is updated.
+
+## Measured
+
+On `origin/dbr0vskyi/trunk` (168881cac):
+
+- A, the refusal: `plugins/tempergraph/engine/src/tempergraph/run/checks.py`, `run_check` (line 1209). Line 1225 sets `res.runs = [r.to_json() for r in ctx.runs]`; line 1226 calls `_refusal(gate, res)` (defined line 1182); on a refusal line 1229 returns a fresh `CheckResult(result="FAIL", evidence=f"check returned {why}")` with the note `"{word}: {why}"`. The fresh result has no `runs`, so the records set at 1225 are dropped. The two refusals are `check_statement_invalid` and `check_back_target_invalid`.
+- A, what reads the records: `run/nodes.py` lines 1806-1807 (and 1304-1305 on the retry-alone path, 1969 for a map item) call `checkmod.killed_commands(cres.runs, ...)` and `checkmod.turn_spent_commands(cres.runs, ...)`, and line 1807's own comment says "a kill wins (KIL-B4)". With no `runs` neither sees a command; the log record (nodes.py after 1810) also has no command fields (`checkmod.command_fields(cres.runs)`).
+- A, the rules: KIL-B4 (`killed-commands.spec.md`; also CLIM-B5, CLRD-B8: a command ended at its limit pauses the gate "whatever the check returns", reason `command_killed`) and TRN-B9 (`command-turn-holds.spec.md`; reason `machine_busy`). CBT-B2 (`check-chosen-back-target.spec.md`) says a refused result is recorded as FAIL, spends a retry and keeps no statement; it says nothing about command records. The ADR `a-gate-with-no-judge-sends-the-run-back-to-the-target-its-check-names` assumption A2 says a retry is better than a pause for the refusal itself.
+- A, the same loss for other results: line 1221-1222, a check that raises returns a fresh `CheckResult` with the note `check_raised: <type>`, and line 1224, a result that is no `CheckResult`, returns one with the note `check_result_invalid`; neither reads `ctx.runs`. They are in the same function, before line 1225. CHK-B15 says the raise is a FAIL with the exception type only that spends a retry; it says nothing about command records either.
+- A, existing tests: `tests/test_command_killed.py`, `tests/test_command_turn_gate.py` and `tests/test_check_chosen_back_target.py` hold the fixtures for a killed command, a spent turn and a refused target; none combines a refusal with a command.
+- B, the exit table: `ExitCode` in `engine/src/tempergraph/constants.py` line 18-29: `INTERNAL = 1`, `USAGE = 2  # usage or preflight refusal, nothing spent or created`. The same table is in `skills/operate/SKILL.md` line 59 ("2 | Refused; nothing was spent") and `skills/troubleshoot/SKILL.md` line 50, and in the ADR `exit-codes-as-caller-contract` and CON-B13.
+- B, `run`: `cli/main.py` `cmd_run` lines 766-779: on `PackageNotLoaded` it writes `<workflow>: not_loaded: engine_too_old (the package needs engine X, this engine is Y; run `tempergraph update`)` plus the remedy line, or for `--check` the JSON with status `broken`, and returns `CHECK_EXIT["broken"]`, which is `ExitCode.INTERNAL` (line 43-44), so 1. The refusal is raised at `package/loader.py` line 163 (message and remedy) and recorded by `catalog.py` line 93-95 (`broken_detail`); `_spec` (`cli/main.py` 486-494) raises it.
+- B, `resume`: `cmd_resume` (`cli/main.py` line 907) calls `_spec` first; the top handler (line 1650-1652) prints `tempergraph: not_loaded: engine_too_old (...)` with no workflow name and no remedy line, and returns `ExitCode.INTERNAL` (1). Nothing is written before `_spec`, so the thread is untouched, but the message does not say so.
+- B, the rule: EVERY not-loaded package exits 1 today (`run`, `run --check`, `resume`, whatever the reason: `manifest`, `build`, `import`, `resolver`, `workflow_api_newer`, `engine_too_old`), and CLI-B1 (`engine-cli.spec.md` line 77) states "a workflow whose resolver does not load ... prints `broken` and exits 1". PEM-B5 and PEM-AC5 (`package-engine-minimum.spec.md`) name the refusal, both versions and `tempergraph update` but state no exit code. `workflows register` and `reinstall` exit 2 for a too-new package (PEM-B3, PEM-B4). So the table's 2 and CLI-B1's 1 disagree for a not-loaded package; whether only `engine_too_old` moves to 2 or every not-loaded reason does is the owner's decision (see criterion 5).
+
+## Acceptance criteria
+
+1. A fixture workflow whose gate has no judge and `on_fail: back` with two back targets, and whose check runs a command that is ended at its limit and then returns a failing result with a finding that names a unit the gate does not list, run through `run`, pauses with the reason `command_killed` and spends no retry; the same fixture with a check that names none among the two targets does the same.
+2. A fixture of the same shape whose check runs no killed command and no command that waited out the turn, and names an unlisted unit, still sends the run to no back target, spends one retry and records the check as FAIL with the note `check_back_target_invalid`; a refusal for a statement for a criterion the gate does not declare (`check_statement_invalid`) behaves the same. The refusal's note is recorded in every fixture of criteria 1 to 3.
+3. A fixture of the same shape whose check waited out the machine-wide command turn on a command and names an unlisted unit pauses with the reason `machine_busy`, and one whose check has both a killed command and a command that waited out the turn pauses with `command_killed`, as for a result that was not refused.
+4. The record of the check in the run log of a refused result carries the command fields the log carries for a result that was not refused (what each command did, its limit, whether it was killed), and the check's result is still recorded as FAIL.
+5. `run <workflow> <request>` and `resume <workflow> <thread>` on a registered fixture package that states a `min_engine` above the running engine's version start no session, write no file under the state root and leave a paused thread as it was. The exit code stays what CLI-B1 says today for a workflow that does not load (1): whether a not-loaded workflow should exit as the table's "refused before spend" is an open question for the owner and is out of scope here.
+6. The refusal at `run` and at `resume` names the workflow, the engine the package needs, the engine running and the update verb (`tempergraph update`); at `resume` it also says that the thread is unchanged and resumes after the engine is updated.
+7. A fixture package that states a `min_engine` at or below the running engine, one that states none, and a package not loaded for another reason, behave as before at `run` and `resume`; `run --check` still prints `broken` with the reason `engine_too_old` and creates nothing.
+8. If the run takes the check that raises (criterion 1 shape with a check that runs a killed command and then raises) into the same change, it pauses with `command_killed` as for a returned result, and a raising check that ran no killed command still records a FAIL with the exception type only that spends a retry; if the run finds this conflicts with CHK-B15 or KIL-B4 it states the conflict, keeps criteria 1 to 7 and leaves this one out. A result that is no `CheckResult` is not in this criterion.
+
+Each new test carries its behaviour id, goes through the public run entry (`run`, `resume`) or the CLI with fixtures, and the report says why it fails on the base.
+
+The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
+
+No criterion asks for a whole-suite measurement or any command outside `tempergraph.commands.json`.
+
+Version: one or two engine notes go in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json`, with the next free id (read the file and take the one after its last; another run will take `E0.12.1-12`, so do not assume it), kind `behaviour` or `changed`, never `added`; `0.12.0.json` is released and never edited. Spec edits keep each spec under 30,720 bytes.
+
+Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_command_killed.py tests/test_command_turn_gate.py tests/test_check_chosen_back_target.py tests/test_package_engine_minimum_verbs.py tests/test_package_engine_minimum_load.py tests/test_cli.py` (add each test file the run creates), `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`.
+
+## Proposed design (not binding)
+
+- A: set the records on the replacement result from the same `ctx.runs` list in the refusal branch (and, if criterion 8 stays, in the raise branch), leaving everything else of the replacement as it is; `nodes.py` should need no change because its order already puts the kill and the spent turn before the FAIL branch. Update CBT-B2 with one sentence that the refused result keeps its command records and that a kill or a spent turn takes the pause, and the matching one in KIL-B4 or TRN-B9 if the run finds them needed.
+- B: build the `resume` refusal from `PackageNotLoaded` as `run` does (workflow name, versions, `tempergraph update`, "the thread is unchanged"). For the exit: if the owner decides the table governs, give `engine_too_old` (or every not-loaded reason) the `USAGE` code at `run` and `resume`, and change CLI-B1's line 77 by a new record with a pointer in the old one, not by editing an accepted record. If the owner decides every not-loaded exits 1 by rule, only the messages change and criterion 5 is reported as a conflict with the table.
+
+## Out of scope
+
+- Any change to which retry or pause a refused result without a killed or spent command takes (CBT-B2 stays).
+- A check that is a result with no `CheckResult` (`check_result_invalid`).
+- The meaning or the number of any other exit code; exits of `workflows register` and `reinstall`, which are already 2.
+- The packages' own `min_engine` values; the `update` verb; `workflows list`.
+- `improve/` and any workflow package.
+- If this request proves too large, B moves to a request of its own and A stays.
+
+Likely files: `plugins/tempergraph/engine/src/tempergraph/run/checks.py`, `plugins/tempergraph/engine/src/tempergraph/cli/main.py`, `plugins/tempergraph/engine/src/tempergraph/package/loader.py` (message only), `plugins/tempergraph/engine/src/tempergraph/catalog.py` (only if the detail is read there), `plugins/tempergraph/docs/specs/check-chosen-back-target.spec.md`, `plugins/tempergraph/docs/specs/package-engine-minimum.spec.md`, `plugins/tempergraph/engine/tests/test_check_chosen_back_target.py` or a new test file beside it, `plugins/tempergraph/engine/tests/test_package_engine_minimum_verbs.py`, one or two notes in `0.12.1.json`.
+
+Must not run beside: a run that edits `run/checks.py`, `run/nodes.py`, `cli/main.py` or `package/loader.py`.

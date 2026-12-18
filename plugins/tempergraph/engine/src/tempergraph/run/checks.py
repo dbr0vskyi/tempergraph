@@ -1226,7 +1226,8 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
         refused = _refusal(gate, res)
         if refused is not None:  # CNM-B11, CBT-B2: refused as a check that raises is (CHK-B15)
             word, why = refused
-            return CheckResult(result="FAIL", evidence=f"check returned {why}"), [f"{word}: {why}"]
+            # the command records stay, so a killed command or a spent wait still pauses the gate (CBT-B4, CBT-B5)
+            return CheckResult(result="FAIL", evidence=f"check returned {why}", runs=res.runs), [f"{word}: {why}"]
         return normalise(res)
     finally:
         ctx.cleanup()  # CHK-B21: the base checkout is removed whether the check returned or raised

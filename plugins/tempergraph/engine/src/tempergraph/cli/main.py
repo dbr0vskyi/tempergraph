@@ -904,7 +904,16 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
 def cmd_resume(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.run.runner import resume
 
-    spec = _spec(env, a.workflow)
+    try:
+        spec = _spec(env, a.workflow)
+    except PackageNotLoaded as exc:
+        if exc.reason != "engine_too_old":
+            raise
+        env.err.write(f"{a.workflow}: {exc}\n")
+        if exc.remedy:
+            env.err.write(f"{exc.remedy}\n")
+        env.err.write("The thread is unchanged; resume it after the engine is updated.\n")
+        return int(CHECK_EXIT["broken"])
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
     _refuse_changed_task(env, a, spec, task)
     feedback = a.feedback

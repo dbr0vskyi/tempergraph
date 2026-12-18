@@ -98,7 +98,7 @@ def test_reinstall_through_the_cli_exits_2_and_keeps_the_entry(repo: Path, tmp_p
 
 
 def test_run_and_run_check_refuse_before_any_session_and_the_equal_package_passes(repo: Path, tmp_path: Path) -> None:
-    """PEM-AC5, AC 1: `broken` with the reason and a message; nothing is created; other refusals keep their keys."""
+    """PEM-AC5, AC 5, AC 6, AC 7:`broken` with the reason and a message; nothing is created; other refusals keep their keys."""
     registered(stating(tmp_path / "above", ABOVE))
     state = state_root_path(repo)
     before = hash_tree(state) if state.exists() else {}
@@ -109,6 +109,7 @@ def test_run_and_run_check_refuse_before_any_session_and_the_equal_package_passe
     code, out, err = cli(repo, "run", "release-notes", "v1.2")
     assert code == int(CHECK_EXIT["broken"]) and out == ""
     assert ABOVE in err and ENGINE_VERSION in err and "tempergraph update" in err
+    assert err.startswith("release-notes:") and err.index("release-notes") < err.index(ABOVE)
     assert (hash_tree(state) if state.exists() else {}) == before
 
     registered(stating(tmp_path / "equal", ENGINE_VERSION, "release-notes"))

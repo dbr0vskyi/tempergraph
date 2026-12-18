@@ -283,6 +283,46 @@
       "line": "A failing hold records each finding `hold_unavailable` and files nothing, and the loop edits only the comment it recorded.",
       "group": "Improvement loop",
       "note": "When the hold cannot be applied at an exit, each finding that would file (an outcome-lens fault of the engine excepted) is recorded `hold_unavailable`, nothing is filed, commented on or queued for it, and the exit code is unchanged; a later exit with a working hold decides it again. `improve held` lists a finding held at several exits once with its latest reason and marks a dry run's row. The loop records each \"seen again\" comment it adds, edits or delivers, edits and reads only that comment and takes the count and units from its record, not from the text on the host; a comment it did not record is foreign and the loop adds one of its own. A waiting edit whose count is below the count its comment shows is dropped when delivered."
+    },
+    {
+      "id": "E0.12.1-13",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A refused check result keeps its command records, so a killed command or a spent wait pauses the gate.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only a refused result whose check ran a killed command or waited out the machine's turn now pauses instead of spending a retry; no setting or declaration changes"
+      },
+      "proof": [
+        "CBT-AC4",
+        "CBT-AC5"
+      ],
+      "line": "A refused check result keeps its command records, so a killed command or a spent wait pauses the gate and the record lists the commands.",
+      "group": "Checks",
+      "note": "A result refused for an unlisted or missing back target or a statement for an undeclared criterion used to hide the commands its check ran. It now keeps them: a killed command pauses the gate with command_killed, a spent wait with machine_busy, no retry is spent, and the check record holds commands, command_count and command_digest. A refusal with no such command still spends one retry."
+    },
+    {
+      "id": "E0.12.1-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`resume` of a workflow whose package needs a newer engine exits 1 before any session and says the thread is unchanged.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the text of a refusal that already exited 1 changes; a package that states no min_engine or one at or below the engine behaves as before"
+      },
+      "proof": [
+        "PEM-AC10",
+        "DUR-AC23"
+      ],
+      "line": "`resume` of a workflow whose package needs a newer engine exits 1 before any session, names both versions and says the thread is unchanged.",
+      "group": "Run state",
+      "note": "resume now refuses a package whose min_engine is above the running engine as run does: it starts no session, writes nothing under the state root, names the workflow, both versions and tempergraph update, and says the thread is unchanged and can be resumed once the engine is updated."
     }
   ],
   "release": {

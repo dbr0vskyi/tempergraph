@@ -2,10 +2,11 @@
 
 ## Purpose
 
-A workflow package may state the lowest engine version it needs, so that an engine older than that refuses to register or run it before any spend, and the operator learns at once which engine is needed and how to get it. This spec owns the field `min_engine`, the refusal and its message, what `workflows list` and `update --check` show of a registered package whose need is above the engine's own version, and the limit that an engine which does not define the field cannot refuse on it.
+A workflow package may state the lowest engine version it needs, so that an engine older than that refuses to register, run or resume it before any spend, and the operator learns at once which engine is needed and how to get it. This spec owns the field `min_engine`, the refusal and its message, what `workflows list` and `update --check` show of a registered package whose need is above the engine's own version, and the limit that an engine which does not define the field cannot refuse on it.
 
 ## Depends on
 
+- `durability-and-resume.spec.md`: a workflow that does not load refuses the resume (DUR-B23)
 - `engine-cli.spec.md`: check before spend (CLI-B1)
 - `engine-update.spec.md`: check is read-only (UPD-B6); report (UPD-B15); reconcile (UPD-B21); pin on breakage (UPD-B23); workflows verbs (UPD-B24)
 - `engine-workflow-boundary.spec.md`: only declarations tell the engine about a package (EWB-B1)
@@ -18,6 +19,8 @@ A workflow package may state the lowest engine version it needs, so that an engi
 - The compatibility state of a workflow against the engine (its range and its stamp), which never refuses a run: `version-metadata.spec.md`
 - The interface level a package declares and the refusal of a level above the engine's: `workflow-package.spec.md`
 - How a registered workflow is pinned to an older engine and when its pin clears: `engine-update.spec.md`
+- The exit code of the refusal at `run`: `engine-cli.spec.md`
+- The exit code of the refusal at `resume` and what `resume` reads before it: `durability-and-resume.spec.md`
 
 ## Behaviours
 
@@ -54,9 +57,9 @@ WHEN a reconcile or a `workflows reinstall` checks a registered package that sta
 
 ### PEM-B5 Run and check refuse before spend
 
-WHEN `run` or `run --check` is given a registered workflow whose package states `min_engine` above the engine's own version THE engine SHALL refuse the start before any session or spend, naming the stated version, the engine's version and `tempergraph update`, `run --check` printing the status `broken` with the reason `engine_too_old` ([CLI-B1](engine-cli.spec.md)).
+WHEN `run` or `run --check` is given a registered workflow whose package states `min_engine` above the engine's own version THE engine SHALL refuse the start before any session starts or file under the state root is written, naming the workflow, the stated version, the engine's version and `tempergraph update`, `run --check` printing the status `broken` with the reason `engine_too_old` ([CLI-B1](engine-cli.spec.md)).
 
-- GIVEN a registered package stating a version above the engine's WHEN `run` is given a request for it THEN it refuses, names both versions and `tempergraph update`, and no session starts
+- GIVEN a registered package stating a version above the engine's WHEN `run` is given a request for it THEN it refuses, names the workflow, both versions and `tempergraph update`, no session starts and no file under the state root is written
 - GIVEN the same package WHEN `run --check` runs THEN it prints `broken` with the reason `engine_too_old` and a message that names both versions and `tempergraph update`, and creates nothing
 - GIVEN a registered package stating the engine's own version WHEN `run --check` runs THEN the engine's version refuses nothing
 
@@ -90,14 +93,23 @@ WHEN an engine that does not define `min_engine` loads a package that states it 
 
 - GIVEN an engine that does not define `min_engine` and a package stating a version above that engine's own WHEN the package loads there THEN it loads and the engine warns `manifest-field-unknown`
 
+### PEM-B10 Resume refuses it and says the thread is unchanged
+
+WHEN `resume` names a thread of a workflow whose registered package states `min_engine` above the engine's own version THE engine SHALL refuse it as DUR-B23 says, naming the workflow, the stated version, the engine's version and `tempergraph update`, and saying that the thread is unchanged and can be resumed once the engine is updated.
+
+- GIVEN a thread paused at a gate of a registered workflow whose package states a version above the engine's WHEN `resume` names it with a decision THEN it refuses, the message names the workflow, both versions and `tempergraph update` and says that the thread is unchanged, no session starts and the thread's files are as they were
+- GIVEN that thread WHEN the engine's version reaches the stated one and `resume` names it with the same decision THEN the thread resumes as it would have before the refusal
+- GIVEN a thread of a registered workflow whose package states the engine's own version, or none, WHEN `resume` names it THEN the engine's version refuses nothing
+
 ## Acceptance criteria
 
 - PEM-AC1 (PEM-B1): A fixture package stating `min_engine` as a three-part version loads, a package with no `min_engine` loads, and each of `1.5`, `v1.5.0`, `1.5.0-rc1`, `>=1.5.0` and a number is `not_loaded: manifest` with a finding that names `min_engine`
 - PEM-AC2 (PEM-B2): Fixture packages stating a version above the engine's, the engine's own and none are loaded: the first is `not_loaded: engine_too_old` with a message that names both versions and `tempergraph update` and with nothing imported, and the other two load
 - PEM-AC3 (PEM-B3): `workflows register` on the above-version fixture exits 2 as `not-valid` with the finding `engine_too_old` and leaves the registry as it was, and on the equal-version fixture writes the entry
 - PEM-AC4 (PEM-B4): A reconcile and a `workflows reinstall` over a registry that holds an entry for the above-version fixture record `not_loaded` with the reason `engine_too_old` and keep the entry, and a reconcile on an engine at the stated version records it `ok`
-- PEM-AC5 (PEM-B5): `run` and `run --check` on a registered above-version fixture refuse with a message that names both versions and `tempergraph update`, start no session, and `run --check` prints `broken` with the reason `engine_too_old` and creates nothing
+- PEM-AC5 (PEM-B5): `run` and `run --check` on a registered above-version fixture refuse with a message that names the workflow, both versions and `tempergraph update`, start no session and write no file under the state root, and `run --check` prints `broken` with the reason `engine_too_old` and creates nothing
 - PEM-AC6 (PEM-B6): `workflows list` and `workflows list --json` over a fixture registry of a package above the engine's version, one at it and one with none give `engine_too_old` true for the first only, and the first's text line names both versions
 - PEM-AC7 (PEM-B7): `update --check` and `update --check --json` over that registry give the above-version package a `workflow` line whose `engine_update` is `gives` for an update at or above its stated version and `does_not_give` for one below, the lines of a package that states nothing hold null in both keys, and the hash test of UPD-AC3 holds
 - PEM-AC8 (PEM-B8): A fixture entry pinned to an older engine whose package states a version above the engine's keeps its pin through a reconcile, `workflows list` and `update --check`, each of which shows it
 - PEM-AC9 (PEM-B9): A package manifest that holds a field no spec defines loads and is reported with `manifest-field-unknown`, which is how an engine without `min_engine` reads that field
+- PEM-AC10 (PEM-B10): `resume` with a decision on a thread paused at a gate of a registered above-version fixture refuses with a message that names the workflow, both versions and `tempergraph update` and says that the thread is unchanged, starts no session and leaves the hash of the state root as it was; after the fixture states the engine's own version the same `resume` continues the thread, and a fixture that states the engine's own version or none refuses nothing
