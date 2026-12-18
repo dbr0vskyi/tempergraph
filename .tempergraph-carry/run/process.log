@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/ag2b",
+  "message": "temperspec/ag2b is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--ag2b",
+    "resume": "tempergraph resume temperspec ag2b --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g2",
+        "text": "G2: May EAG-B14 and EAG-B6 be reworded in this run for the three differences A, B, E (error result with no `init` is classed from the result; ERROR without `error.type` classed from one table of the tool's fixed wording; denials read from the result's denied actions)? a) keep EAG-B14 and EAG-B6 as they are, add new behaviours beside them, and stop for a changed request where a criterion cannot be met without th\u2026 b) reword the clauses in place with the observation named, as the start note decides",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "g5",
+        "text": "G5: Which existing `ErrorKind` word carries an engine-side invalid invocation and the unclassified outcome? a) `unknown`, with the class word telling them apart b) add a new word to the closed list in the same run (changes `contracts.py` and SSN-B5) c) stop and ask which word is missing",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "c",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: Same question as G2 (the conflict between the start note and the closing spec paragraph). a) the start note decides, reword b) the closing paragraph holds, stop and ask",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u2",
+        "text": "U2: May `unknown` be the carrier and is the gate result then \"a failure for a person to look at\"? a) yes, use `unknown` if the gate decision shows a person is asked b) no, stop and say which word is missing",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-19T23:27:22+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 1 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/ag2b --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/ag2b",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.1+a4260477efc9",
+    "registered_version": "0.9.1+a4260477efc9",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g2",
+          "text": "G2: May EAG-B14 and EAG-B6 be reworded in this run for the three differences A, B, E (error result with no `init` is classed from the result; ERROR without `error.type` classed from one table of the \u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "g5",
+          "text": "G5: Which existing `ErrorKind` word carries an engine-side invalid invocation and the unclassified outcome? a) `unknown`, with the class word telling them apart b) add a new word to the closed list i\u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "c",
+          "required": true
+        },
+        {
+          "name": "u1",
+          "text": "U1: Same question as G2 (the conflict between the start note and the closing spec paragraph). a) the start note decides, reword b) the closing paragraph holds, stop and ask",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u2",
+          "text": "U2: May `unknown` be the carrier and is the gate result then \"a failure for a person to look at\"? a) yes, use `unknown` if the gate decision shows a person is asked b) no, stop and say which word is \u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 4.862134,
+      "estimated": 3.548712,
+      "incomplete": false,
+      "sessions": 31
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 3.93896,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.923175,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.1",
+      "segment": 0,
+      "last_seq": 185
+    },
+    "events": [
+      "182 2026-12-18T23:27:22.009Z paused at ask_owner (input): tempergraph resume temperspec ag2b --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judg\u2026",
+      "181 2026-12-18T23:27:22.005Z gate ask_owner: ESCALATE -> human",
+      "180 2026-12-18T23:27:21.993Z entered ask_owner (visit 1, from proceed)",
+      "179 2026-12-18T23:27:21.831Z route ask_route -> ask_owner",
+      "178 2026-12-18T23:27:21.830Z gate ask_route: PROCEED -> ask_owner",
+      "177 2026-12-18T23:27:21.826Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/ag2b --since 176",
+    "resume": [
+      "tempergraph resume temperspec ag2b --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/ag2b --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/ag2b: temperspec/ag2b is waiting for a person
+  tempergraph resume temperspec ag2b --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/ag2b (temperspec)
+state: paused
+version: 0.9.1+a4260477efc9 registered: 0.9.1+a4260477efc9
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g2: G2: May EAG-B14 and EAG-B6 be reworded in this run for the three differences A, B, E (error result with no `init` is classed from the result; ERROR without `error.type` classed from one table of the …; choices: a, b; default: a; required
+  g5: G5: Which existing `ErrorKind` word carries an engine-side invalid invocation and the unclassified outcome? a) `unknown`, with the class word telling them apart b) add a new word to the closed list i…; choices: a, b, c; default: c; required
+  u1: U1: Same question as G2 (the conflict between the start note and the closing spec paragraph). a) the start note decides, reword b) the closing paragraph holds, stop and ask; choices: a, b; default: b; required
+  u2: U2: May `unknown` be the carrier and is the gate result then "a failure for a person to look at"? a) yes, use `unknown` if the gate decision shows a person is asked b) no, stop and say which word is …; choices: a, b; default: b; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets:
+  triage.retries: used 1 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause check_fail
+units by cost:
+  read_gap: 3.93896 (complete)
+  triage: 0.923175 (complete)
+cost: reported 4.862134, estimated 3.548712, incomplete False, sessions 31
+run: engine 0.12.1, segment 0, last seq 185
+last records:
+  182 2026-12-18T23:27:22.009Z paused at ask_owner (input): tempergraph resume temperspec ag2b --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judg…
+  181 2026-12-18T23:27:22.005Z gate ask_owner: ESCALATE -> human
+  180 2026-12-18T23:27:21.993Z entered ask_owner (visit 1, from proceed)
+  179 2026-12-18T23:27:21.831Z route ask_route -> ask_owner
+  178 2026-12-18T23:27:21.830Z gate ask_route: PROCEED -> ask_owner
+  177 2026-12-18T23:27:21.826Z check ask_route: PASS
+read on with: tempergraph events temperspec/ag2b --since 176
+resume:
+  tempergraph resume temperspec ag2b --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/ag2b --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/ag2b --detail --unit ask_owner
+        tempergraph attention
