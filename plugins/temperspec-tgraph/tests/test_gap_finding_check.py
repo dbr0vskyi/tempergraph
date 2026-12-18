@@ -299,6 +299,33 @@ def test_gfc_ac7_the_judge_input_of_a_passing_finding_holds_the_checks_result(tm
     assert "ts-rdg-cited" in judge and OBEY in judge
 
 
+# -- what stays (R5) ---------------------------------------------------------------------------------------------------
+
+
+def test_gfc_ac7_a_judge_block_runs_the_retry_once_and_the_gate_behaviour_stays(tmp_path: Path) -> None:
+    # GFC-AC7, AC 5: G1 cites a place that exists, its judge blocks ts-rdg-answers once; G2 is over the size and cites
+    # nothing; G3 says what it searched; G4 is an uncertainty row
+    big = "x" * 3000
+    ex = Script({"G1": ["`src/a.py:30-40` holds it"], "G2": [big], "G3": ["I searched src and found nothing."],
+                 "G4": ["Not answered: the rows say nothing; searched `docs/a.spec.md`, found no rule."]},
+                gaps=4, unmet={"G1": 1})
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+
+    def sessions(kind: str, item: str) -> list[Any]:
+        return [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == (kind, "read_gap", item)]
+
+    assert len(sessions("step", "G1")) == 2 and len(sessions("judge", "G1")) == 2  # one retry, then it passes
+    for item in ("G2", "G3", "G4"):
+        assert len(sessions("step", item)) == 1, item
+    (prompt,) = ex.prompts("discovery")
+    assert "G2: " + big in prompt  # kept whole
+    assert "Not answered: the rows say nothing" in prompt  # the uncertainty row's finding reaches the next steps
+    log = next(tmp_path.rglob("run.jsonl"))
+    records = [json.loads(ln) for ln in log.read_text().splitlines() if '"value_overflow"' in ln]
+    assert [(r["item"], r["chars"], r["outcome"]) for r in records] == [("G2", 3000, "kept")]
+
+
 # -- the records ---------------------------------------------------------------------------------------------------
 
 
