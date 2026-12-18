@@ -24,9 +24,9 @@ def test_module_exists_and_nothing_imports_it() -> None:
         if path == MODULE:
             continue
         in_executors = SRC / "executors" in path.parents
-        if path.name in ("registry.py", "__init__.py") and in_executors or not in_executors:
-            if IMPORT.search(path.read_text(encoding="utf-8")):
-                offenders.append(str(path.relative_to(SRC)))
+        reachable_from = (path.name in ("registry.py", "__init__.py") and in_executors) or not in_executors
+        if reachable_from and IMPORT.search(path.read_text(encoding="utf-8")):
+            offenders.append(str(path.relative_to(SRC)))
     assert offenders == []
 
 
