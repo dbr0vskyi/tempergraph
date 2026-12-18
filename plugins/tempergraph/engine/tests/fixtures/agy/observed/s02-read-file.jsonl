@@ -1,0 +1,11 @@
+{"event":"init","conversation_id":"<conversation-id>","init":{"model":"gemini-4-hydrogen-low","cwd":"/work/toy","tools":["view_file","write_to_file","<more>"],"permission_mode":"request-review"}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":0,"state":"DONE","step_type":"user_input"}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"<text>"}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"<text>","duration_seconds":1.5,"usage":{"input_tokens":10670,"output_tokens":10,"thinking_tokens":10,"cache_read_tokens":0,"total_tokens":10680}}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":2,"state":"ACTIVE","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"EndLine":20,"Path":"/work/toy/README.md","StartLine":1}}}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":2,"state":"DONE","step_type":"tool","tool_name":"read_file","duration_seconds":0.5,"tool_info":{"name":"read_file","parameters":{"EndLine":20,"Path":"/work/toy/README.md","StartLine":1},"output":"<text>"}}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":3,"state":"ACTIVE","step_type":"agent_response","text_delta":"<text>"}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":3,"state":"ACTIVE","step_type":"agent_response","text_delta":"<text>"}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":3,"state":"DONE","step_type":"agent_response","text_delta":"<text>","duration_seconds":1.7,"usage":{"input_tokens":2350,"output_tokens":60,"thinking_tokens":30,"cache_read_tokens":8470,"total_tokens":2410}}}
+{"event":"result","result":{"conversation_id":"<conversation-id>","status":"SUCCESS","response":"<text>","duration_seconds":4.0,"num_turns":1,"usage":{"input_tokens":13030,"output_tokens":170,"thinking_tokens":90,"cache_read_tokens":8470,"total_tokens":13190}}}
+EXIT=0

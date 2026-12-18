@@ -1,0 +1,57 @@
+# `agy` stream fixtures and the table of shapes
+
+This is the one table of the shapes of the Antigravity tool's (`agy`, version 1.6.0) output that any fixture here uses. It is not split: a shape is a row here and nowhere else.
+
+- `observed/` holds one file per scenario of the live probe of 2026-12-18, neutralised (model text is `<text>`, a command `<command>`, a schema key `<key>`, a model argument `<model>`, the conversation id `<conversation-id>`, paths `/work/...`). Each file ends with its `EXIT=<n>` line and, where the probe gave one, its `STDERR first line:` line; those two kinds of line are not stream lines. Lists were shortened (`<more>`), repeated text deltas were cut to two, and token counts were rounded: the length of a list and the number of deltas are not observed facts.
+- `assumed/` holds the hand-written lines of shapes the probe did not reach. Neither folder is `recorded/`, which holds unneutralised captures of `claude`.
+- A shape moves from assumed to observed by changing its row (status and lines) and moving its lines from `assumed/` to `observed/`; the parser's mappings are constants at the top of its module, one for each row, so no structure changes.
+- Scenario files: 1 `s01` one-shot stream; 2 `s02` read; 3 `s03` write; 4 `s04` shell command; 5 `s05` soft denial; 6 `s06` deny rule; 7 `s07` unknown conversation; 8 `s08` unknown model; 9 `s09` first call and its resume in the plain JSON form; 10 `s10` structured output with a `finish` step (the file name is `s10-plain-json.json`; the plain JSON form itself is shown by scenario 9); 11 `s11` empty stdin, an `init` line and no `result`.
+- A line is named as `path:number`, the number counting every line of the file. A cell lists entries separated by `;`, each `path:n,a-b`.
+- Tool-name sets: the stream names tools `read_file`, `write_file`, `run_command`; `init.tools` names them `view_file`, `write_to_file`, `run_command`. Permission rules use the stream set.
+- Usage is cumulative over a resumed conversation: `usage`, `num_turns` and `duration_seconds` of the second line of scenario 9 count the whole conversation.
+
+| Key | Shape | Fixture lines | Status |
+|---|---|---|---|
+| `init_event` | `{"event":"init","conversation_id":…,"init":{cwd, tools, permission_mode}}` | observed/s01-init-text.jsonl:1; observed/s02-read-file.jsonl:1; observed/s03-write-file.jsonl:1; observed/s04-run-command.jsonl:1; observed/s05-soft-denial.jsonl:1; observed/s06-deny-rule.jsonl:1; observed/s10-plain-json.json:1; observed/s11-no-result.jsonl:1 | observed (scenarios 1, 2, 3, 4, 5, 6, 10, 11) |
+| `step_update_event` | `{"event":"step_update","step_update":{conversation_id, step_index, state, step_type, …}}` | observed/s01-init-text.jsonl:2-4 | observed (scenario 1) |
+| `result_event` | `{"event":"result","result":{conversation_id, status, response, duration_seconds, num_turns, usage, …}}` | observed/s01-init-text.jsonl:5; observed/s02-read-file.jsonl:10; observed/s03-write-file.jsonl:10; observed/s04-run-command.jsonl:10; observed/s05-soft-denial.jsonl:5; observed/s06-deny-rule.jsonl:10; observed/s07-error-no-init.jsonl:1; observed/s08-error-empty-conversation.jsonl:1; observed/s10-plain-json.json:4 | observed (scenarios 1, 2, 3, 4, 5, 6, 7, 8, 10) |
+| `init_model` | `init.model` present when a model was passed | observed/s01-init-text.jsonl:1 | observed (scenario 1) |
+| `init_no_model` | `init` with no `model` key; a stream with no `result` line follows (exit 0) | observed/s11-no-result.jsonl:1 | observed (scenario 11) |
+| `tools_init_set` | `init.tools` lists `view_file`, `write_to_file` and `<more>` | observed/s01-init-text.jsonl:1; observed/s10-plain-json.json:1 | observed (scenarios 1, 10) |
+| `conv_id_init` | conversation id at the top level of the `init` line | observed/s01-init-text.jsonl:1 | observed (scenario 1) |
+| `conv_id_step` | conversation id inside every `step_update` | observed/s01-init-text.jsonl:2 | observed (scenario 1) |
+| `conv_id_result` | conversation id inside `result` and in the plain JSON form | observed/s01-init-text.jsonl:5; observed/s09-resume-pair.jsonl:1-2 | observed (scenarios 1, 9) |
+| `conv_id_empty` | conversation id `""` in the result of an unknown-model error | observed/s08-error-empty-conversation.jsonl:1 | observed (scenario 8) |
+| `state_active` | tool step state `ACTIVE`: the call started, no output | observed/s02-read-file.jsonl:5 | observed (scenario 2) |
+| `state_done` | tool step state `DONE`: the call finished; `output` for a read and a shell command, none for a write | observed/s02-read-file.jsonl:6 | observed (scenario 2) |
+| `state_error` | tool step state `ERROR`: the call failed | observed/s05-soft-denial.jsonl:4; observed/s06-deny-rule.jsonl:6 | observed (scenarios 5, 6) |
+| `step_types_observed` | step types `user_input`, `agent_response`, `tool`, `finish` | observed/s01-init-text.jsonl:2-3; observed/s02-read-file.jsonl:2,5; observed/s03-write-file.jsonl:2; observed/s04-run-command.jsonl:2; observed/s05-soft-denial.jsonl:2; observed/s06-deny-rule.jsonl:2; observed/s10-plain-json.json:3 | observed (scenarios 1, 2, 3, 4, 5, 6, 10) |
+| `tool_name_stream_set` | tool step with `tool_name` and `tool_info.name` from the stream set, and no call id: start and end share only `step_index` | observed/s02-read-file.jsonl:5-6; observed/s03-write-file.jsonl:5-6; observed/s04-run-command.jsonl:5-6; observed/s05-soft-denial.jsonl:3-4; observed/s06-deny-rule.jsonl:5-6 | observed (scenarios 2, 3, 4, 5, 6) |
+| `tool_error_type` | `tool_info.error{type:"TOOL_ERROR", message}` on an `ERROR` step | observed/s05-soft-denial.jsonl:4; observed/s06-deny-rule.jsonl:6 | observed (scenarios 5, 6) |
+| `text_delta` | `text_delta` is a string on `agent_response` steps; `ACTIVE` chunks, the `DONE` line carries the last one | observed/s01-init-text.jsonl:3-4; observed/s02-read-file.jsonl:3-4,7-9; observed/s03-write-file.jsonl:3-4,7-9; observed/s04-run-command.jsonl:3-4,7-9; observed/s06-deny-rule.jsonl:3-4,7-9; observed/s10-plain-json.json:2 | observed (scenarios 1, 2, 3, 4, 6, 10) |
+| `usage_keys` | `usage{input_tokens, output_tokens, thinking_tokens, cache_read_tokens, total_tokens}`, on a `DONE` agent step and on the result; no cost field | observed/s01-init-text.jsonl:4-5; observed/s02-read-file.jsonl:4,9,10; observed/s03-write-file.jsonl:4,9,10; observed/s04-run-command.jsonl:4,9,10; observed/s05-soft-denial.jsonl:5; observed/s06-deny-rule.jsonl:4,9,10; observed/s07-error-no-init.jsonl:1; observed/s08-error-empty-conversation.jsonl:1; observed/s09-resume-pair.jsonl:1-2; observed/s10-plain-json.json:2,4 | observed (scenarios 1, 2, 3, 4, 5, 6, 7, 8, 9, 10) |
+| `usage_cumulative` | `num_turns` 2 and token counts that include the first call, on a resume of the same conversation | observed/s09-resume-pair.jsonl:2 | observed (scenario 9) |
+| `soft_denial` | `result.denied_actions[{action, display_name}]` with status `SUCCESS`; the tool step ends in `ERROR` | observed/s05-soft-denial.jsonl:5 | observed (scenario 5) |
+| `deny_rule` | a tool `ERROR` whose message says it matches a deny rule; status `SUCCESS` and no `denied_actions` | observed/s06-deny-rule.jsonl:6 | observed (scenario 6) |
+| `error_string` | status `ERROR`, `error` a plain string, `finished_reason:"error"`, zeroed usage, no `init` before it | observed/s07-error-no-init.jsonl:1; observed/s08-error-empty-conversation.jsonl:1 | observed (scenarios 7, 8) |
+| `plain_json_form` | the `result` object alone, no `event` envelope | observed/s09-resume-pair.jsonl:1-2 | observed (scenario 9) |
+| `structured_output` | `init.json_schema`, `result.structured_output` and `result.json_schema` | observed/s10-plain-json.json:1,4 | observed (scenario 10) |
+| `result_timeout` | a result with status `TIMEOUT` | assumed/results.jsonl:1 | assumed, not observed (research note antigravity-cli-headless, error classes) |
+| `result_cancelled_interrupted` | results with status `CANCELLED` and `INTERRUPTED` | assumed/results.jsonl:2-3 | assumed, not observed (report in issue #86) |
+| `error_object` | `error` that is an object, not a string | assumed/results.jsonl:4 | assumed, not observed (research note antigravity-cli-headless, error shape) |
+| `usage_not_object` | a result whose `usage` is not an object | assumed/results.jsonl:5 | assumed, not observed (hand-written wrong shape) |
+| `error_auth` | an authentication error result | assumed/results.jsonl:6 | assumed, not observed (research note antigravity-cli-headless, error classes) |
+| `error_quota` | a quota or usage-limit error result | assumed/results.jsonl:7 | assumed, not observed (research note antigravity-cli-headless, error classes) |
+| `event_hook` | a hook event | assumed/events-and-steps.jsonl:1 | assumed, not observed (research note antigravity-cli-headless, hooks) |
+| `event_retry` | a retry event | assumed/events-and-steps.jsonl:2 | assumed, not observed (research note antigravity-cli-headless, retries) |
+| `step_subagent` | step type `subagent` | assumed/events-and-steps.jsonl:3 | assumed, not observed (report in issue #86) |
+| `step_system_message` | step type `system_message` | assumed/events-and-steps.jsonl:4 | assumed, not observed (report in issue #86) |
+| `state_unseen` | a tool state other than `ACTIVE`, `DONE`, `ERROR` | assumed/events-and-steps.jsonl:5 | assumed, not observed (hand-written unseen word) |
+| `event_unseen` | an event name other than `init`, `step_update`, `result` | assumed/events-and-steps.jsonl:6 | assumed, not observed (hand-written unseen word) |
+| `tool_name_unmapped` | a tool named in neither set | assumed/events-and-steps.jsonl:7 | assumed, not observed (hand-written unseen name) |
+| `text_delta_not_string` | `text_delta` that is not a string | assumed/events-and-steps.jsonl:8 | assumed, not observed (hand-written wrong shape) |
+| `bad_empty` | an empty line | assumed/bad-lines.jsonl:1 | assumed, not observed (hand-written bad line) |
+| `bad_not_json` | a line that is not JSON | assumed/bad-lines.jsonl:2 | assumed, not observed (hand-written bad line) |
+| `bad_not_object` | valid JSON that is not an object | assumed/bad-lines.jsonl:3 | assumed, not observed (hand-written bad line) |
+| `bad_no_event` | an object with neither `event` nor `status` | assumed/bad-lines.jsonl:4-5 | assumed, not observed (hand-written bad line) |
+| `bad_canary` | a planted canary in a field no mapping reads | assumed/bad-lines.jsonl:5 | assumed, not observed (hand-written bad line) |
