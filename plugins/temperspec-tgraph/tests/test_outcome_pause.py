@@ -284,7 +284,7 @@ def test_a_failing_trace_beside_a_list_one_command_short_starts_no_command(tmp_p
     assert res.result == "FAIL" and res.environmental
     assert {"ts-traced", "ts-verify"} <= set(_failing(res))
     assert _starts(ctx, "git --version") == 0 and not [c for c in ctx.calls if c[1]]
-    assert "`git --version`: not run" not in res.evidence
+    assert "`git --version`: not run" not in res.evidence and "needs no verification command" not in res.evidence
 
 
 def test_a_stale_spec_beside_a_failure_the_change_would_cause_starts_no_command(tmp_path: Path) -> None:
@@ -310,6 +310,17 @@ def test_with_every_criterion_passing_the_commands_start_as_before(tmp_path: Pat
     assert _starts(ctx, "git --version") == 1 and _finding(res, "ts-verify").status == "pass"
     assert "not run" not in res.evidence
     assert "verification-starts" in res.facts and "verification-seconds" in res.facts
+    # the same tree and store again: the answer is reused, so no command starts a second time
+    store = tmp_path / "store" / "command_runs.jsonl"
+    again = _ctx(root, base, head, store=store)
+    checks.outcome_check(again)
+    second = _ctx(root, base, head, store=store)
+    checks.outcome_check(second)
+    assert all(r.reused for r in second.runs if r.argv == ("git", "--version") and not r.at_base)
+    # a failing command beside passing criteria is still started and fails ts-verify
+    root2, base2, head2 = _repo(tmp_path / "fails", ABSENT, moved=False)
+    ctx2 = _ctx(root2, base2, head2)
+    assert _failing(checks.outcome_check(ctx2)) == ["ts-verify"] and (ABSENT, False) in ctx2.calls
     # a ts-collateral warning alone keeps the commands: an edit with no change to a behaviour or a criterion
     root, base, head = _repo(tmp_path / "warn", "git --version", moved=False,
                              spec_run=SPEC_V1.replace("A scratch spec.", "A scratch spec, reworded."))
