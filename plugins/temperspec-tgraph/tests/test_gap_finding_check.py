@@ -188,8 +188,8 @@ def _run(tmp_path: Path, ex: pr.Stand) -> Any:
 @pytest.mark.parametrize("bad,place", [
     ("`docs/gone.spec.md:3-9` holds it", "docs/gone.spec.md"),  # GFC-AC2: a file that does not exist
     ("`../other/a.md` (lines 1-2) holds it", "../other/a.md"),  # GFC-AC2: a path outside the workspace
-    ("`src/a.py:30-45` holds it", "30-45"),  # GFC-AC3: a range past the end
-    ("`docs/a.spec.md` (GFC-B2) holds it", "GFC-B2"),  # GFC-AC4: an id the file does not hold
+    ("`src/a.py:35-50` holds it", "35-50"),  # GFC-AC3: a range past the end
+    ("`docs/a.spec.md` (GFC-B7) holds it", "GFC-B7"),  # GFC-AC4: an id the file does not hold
 ])
 def test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge(
         tmp_path: Path, bad: str, place: str) -> None:  # GFC-AC2, GFC-AC3, GFC-AC4, AC 1
@@ -254,6 +254,49 @@ def test_gfc_ac6_the_check_fixtures_pass_and_fail_as_their_folders_say(tmp_path:
             assert _fails(found) == [] and _cited(found), folder
         else:
             assert _fails(found), folder  # each must-fail finding names ts-rdg-cited
+
+
+# -- what the step and the judge are told (R3, R4) -------------------------------------------------------------------
+
+OBEY = "`src/a.py:30-40` and `docs/a.spec.md` (GFC-B1) hold it. Not read: `src/gone.py`"
+
+
+def _first_prompt_and_judge(tmp_path: Path) -> tuple[ExitCode, str, list[Any], str]:
+    ex = Script({"G1": [OBEY]}, gaps=2)
+    out = _run(tmp_path, ex)
+    assert out is not None
+    reads = [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("step", "read_gap", "G1")]
+    judged = [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("judge", "read_gap", "G1")]
+    return out.exit_code, " ".join(str(reads[0]["prompt"]).split()), reads, str(judged[0]["prompt"]) if judged else ""
+
+
+def test_gfc_ac8_the_first_prompt_names_what_the_check_fails(tmp_path: Path) -> None:  # GFC-AC8, AC 4
+    _code, prompt, _reads, _judge = _first_prompt_and_judge(tmp_path)
+    low = prompt.lower()
+    for phrase in ("file the workspace does not hold", "past the end", "id its file does not hold",
+                   "existing file listed as not read"):
+        assert phrase in low, phrase
+
+
+def test_gfc_ac9_the_first_prompt_shows_the_citation_and_the_unread_list(tmp_path: Path) -> None:  # GFC-AC9, AC 4
+    _code, prompt, _reads, _judge = _first_prompt_and_judge(tmp_path)
+    for shown in ("`src/a.py:30-45`", "`docs/a.spec.md` (lines 3-9, GFC-B2)", "root of the workspace",
+                  "Not read: `", "`Answered:`", "`Not answered:`", "at most 2,400 characters", "one line"):
+        assert shown in prompt, shown
+
+
+def test_gfc_ac10_a_reply_that_obeys_the_marker_rule_passes_on_its_first_attempt(tmp_path: Path) -> None:
+    # GFC-AC10, AC 4
+    code, prompt, reads, judge = _first_prompt_and_judge(tmp_path)
+    assert "ARTIFACT gap_finding:" in prompt and "start of its line" in prompt and "no markup" in prompt
+    assert "no line break" in prompt
+    assert code is ExitCode.FINISHED and len(reads) == 1 and judge
+
+
+def test_gfc_ac7_the_judge_input_of_a_passing_finding_holds_the_checks_result(tmp_path: Path) -> None:
+    # GFC-AC7, AC 3
+    _code, _prompt, _reads, judge = _first_prompt_and_judge(tmp_path)
+    assert "ts-rdg-cited" in judge and OBEY in judge
 
 
 # -- the records ---------------------------------------------------------------------------------------------------

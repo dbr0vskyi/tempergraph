@@ -176,6 +176,14 @@ NOT_READING = "lines a search printed are not a reading of that file"
 MARK = "set unread true and give the path and lines to open as its fix"
 
 
+def test_the_gap_brief_says_what_the_check_settled_and_what_the_judge_decides() -> None:  # JRD-AC25, AC 3
+    brief = _said((ROOT / "judges" / "read_gap.md").read_text(encoding="utf-8").split("# Brief", 1)[1])
+    for phrase in ("the check has already settled", "each cited file exists", "each range lies inside its file",
+                   "each id occurs there", "no place that could be opened is listed as not read",
+                   "whether the lines the finding cites say what it claims", "whether it answers the gap", MARK):
+        assert phrase in brief, phrase
+
+
 def test_the_judge_list_of_the_workflow_is_the_briefs_of_the_judges_folder() -> None:  # JRD-AC9, AC 7
     assert sorted(p.stem for p in (ROOT / "judges").glob("*.md")) == JUDGES
     assert {"phase", *UNITS} <= set(JUDGES)
