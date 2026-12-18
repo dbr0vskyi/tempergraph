@@ -48,7 +48,8 @@ def paused(repo: Path, tmp_path: Path) -> Path:
 
 
 def test_resume_refuses_a_too_new_package_and_changes_nothing(repo: Path, tmp_path: Path) -> None:
-    """PEM-AC10, DUR-AC23: exit 1, the workflow and both versions named, no session, nothing written."""
+    """PEM-AC10, DUR-AC23, AC 5, AC 6, AC 7: exit 1, the workflow and both versions named, no session, nothing
+    written; another reason keeps its text; the engine's own version resumes."""
     root = paused(repo, tmp_path)
     original = json.loads((root / "tempergraph.json").read_text(encoding="utf-8"))
     state(root, min_engine=ABOVE)
@@ -76,7 +77,7 @@ def test_resume_refuses_a_too_new_package_and_changes_nothing(repo: Path, tmp_pa
 
 
 def test_resume_of_a_finished_thread_of_a_too_new_package_exits_1(repo: Path, tmp_path: Path) -> None:
-    """PEM-AC10: a finished thread is refused with exit 1, not 2, and nothing is written."""
+    """PEM-AC10, AC 5: a finished thread is refused with exit 1, not 2, and nothing is written."""
     root = minimal_package(tmp_path / "pkg", NAME)
     reg.write_entries([{"name": NAME, "kind": "local", "path": str(root), "state": "ok", "engine_pin": None,
                         "installed_into": [], "registered_at": "2026-11-01T00:00:00Z"}])
@@ -95,7 +96,7 @@ def test_resume_of_a_finished_thread_of_a_too_new_package_exits_1(repo: Path, tm
 
 
 def test_resume_of_a_package_with_no_min_engine_starts_its_session(repo: Path, tmp_path: Path) -> None:
-    """PEM-AC10: a package that states no `min_engine` is not refused."""
+    """PEM-AC10, AC 7: a package that states no `min_engine` is not refused."""
     root = paused(repo, tmp_path)
     state(root)
     fresh = standin("claude", steps=[DRAFT] * 4, judges=[judge()] * 8)
