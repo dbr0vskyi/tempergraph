@@ -125,6 +125,13 @@ def test_gfc_ac5_an_id_beside_its_lines_is_ten_lines_away_at_most(tmp_path: Path
     assert all(s in _says(found) for s in ("docs/a.spec.md", "GFC-B1", "51-60"))
     assert _fails(_check(work, "`docs/a.spec.md` (GFC-B1)")) == []  # no lines, wherever it is held
     assert _fails(_check(work, "`docs/a.spec.md` (GFC-B1, lines 30-31)")) == []  # ten lines before
+    # an id held on two lines is near its lines when either line is: lines 40 and 200 hold it
+    twice = ["filler"] * 210
+    twice[39] = twice[199] = "### GFC-B5 z"
+    (work / "docs" / "twice.spec.md").write_text("\n".join(twice) + "\n", encoding="utf-8")
+    assert _fails(_check(work, "`docs/twice.spec.md` (GFC-B5, lines 195-205)")) == []
+    assert _fails(_check(work, "`docs/twice.spec.md` (GFC-B5, lines 38-42)")) == []
+    assert "GFC-B5" in _says(_check(work, "`docs/twice.spec.md` (GFC-B5, lines 100-110)"))
 
 
 def test_gfc_ac3_at_most_six_places_are_listed_each_with_its_fix(tmp_path: Path) -> None:  # GFC-AC3
@@ -295,7 +302,9 @@ def test_gfc_ac10_a_reply_that_obeys_the_marker_rule_passes_on_its_first_attempt
 def test_gfc_ac7_the_judge_input_of_a_passing_finding_holds_the_checks_result(tmp_path: Path) -> None:
     # GFC-AC7, AC 3
     _code, _prompt, _reads, judge = _first_prompt_and_judge(tmp_path)
-    assert "ts-rdg-cited" in judge and OBEY in judge
+    # the engine writes this line into the judge's input only from the result of the check it ran on the finding
+    assert "Check result: PASS" in judge and "- finding pass ts-rdg-cited gap_finding" in judge
+    assert OBEY in judge
 
 
 # -- what stays (R5) ---------------------------------------------------------------------------------------------------
