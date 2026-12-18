@@ -3485,6 +3485,9 @@ def _with_adjustment(evidence: str, ctx: Any, gate: str) -> str:
 # commands) are decided after them.
 NEEDS_NO_COMMAND = ("ts-code-rows", "ts-code-changed", "ts-code-named", "ts-code-order", "ts-code-lane",
                     "ts-code-ruleread", "ts-code-commit", "ts-code-leads")
+# VCG-B7: the criteria of `outcome_check` decided before `ts-verify`; a failure of one keeps every command from starting.
+OUTCOME_NEEDS_NO_COMMAND = ("ts-committed", "ts-spec-form", "ts-spec-cap", "ts-spec-links", "ts-spec-fresh",
+                            "ts-traced")
 NOT_STARTED = ("The verification commands were not started because a criterion that needs no verification command "
                "failed: ")
 
@@ -3886,6 +3889,11 @@ def outcome_check(ctx: Any) -> Any:
             found.append(_find("fail", "ts-verify", path, "the plan cannot be read"))
         elif differing := _list_findings(ctx, plan, "ts-verify"):
             found += differing  # a fact no step can change: the run pauses and no command starts for the refused list
+        elif failing := list(dict.fromkeys(str(f.criterion) for f in found
+                                           if f.status == "fail" and f.criterion in OUTCOME_NEEDS_NO_COMMAND)):
+            # VCG-B7: a criterion that needs no verification command failed; start none
+            command_lines += [f"`{cmd}`: not run" for cmd in plan.commands] + [NOT_STARTED + ", ".join(failing)]
+            found.append(_find("maybe", "ts-verify", message="the verification commands were not run on this attempt"))
         else:
             verified, got_lines = _run_commands(ctx, plan, "ts-verify", compare=True)
             found += verified

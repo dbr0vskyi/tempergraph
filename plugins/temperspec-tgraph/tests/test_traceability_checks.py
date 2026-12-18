@@ -533,3 +533,5 @@ def test_trm_ac11_the_outcome_check_names_no_path_of_the_matrix_document(tmp_pat
     changed = [x for x in str(res.evidence).splitlines() if x.startswith("Changed")]
     assert any(x.startswith("Changed paths since the run's base") for x in changed), changed
     assert all(".tempergraph" not in x for x in changed), changed
+    # VCG-AC9: this fixture has no readable plan, so `ts-verify` fails on that and no command line is written
+    assert "`: not run" not in str(res.evidence)
