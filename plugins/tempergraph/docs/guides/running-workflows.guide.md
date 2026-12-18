@@ -100,6 +100,8 @@ While a run waits for the machine's turn, `status` and `wait` show `turn_wait` (
 
 To have the first start of a command wait for another run's command on the machine, list its command prefix under `long_commands` in `tempergraph.commands.json` at the repository root, next to `commands` (`{"schema_version": 1, "commands": ["python -m pytest"], "long_commands": ["python -m pytest"]}`). A prefix matches whole words at the start of a command, `python3 -m pytest` is a prefix of its own, and a file that is not valid, has another `schema_version` or lists no such key marks nothing. A prefix that is not listed keeps the meaning it had; a command nobody lists starts at once and waits only after its records in the thread show it killed or over `run.command_turn_short_share` of its limit.
 
+A repository may also declare an outside source of results per command prefix, under `outside_sources` in `tempergraph.commands.json` (each entry has `prefix`, `command`, `name` and `bound_s`, the most seconds the source may take). `run.outside_results` (default `false`) switches it on. With it on, a check's command that is run with reuse on a clean workspace at a commit asks the source first, and its result is used only when it is tied to the tree: the same command and a commit with the same tree. Otherwise, or when the source is absent, slow or unreadable, the command runs on the machine as before and its run says why. A source's call takes no turn of the machine. With no declaration or the setting off, no source is asked.
+
 ```sh
 tempergraph run <workflow> 'the request' --pause-before <step>   # stop before a step, with nothing spent on it
 tempergraph resume <workflow> <thread> --answers answers.json

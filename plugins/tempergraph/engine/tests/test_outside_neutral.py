@@ -1,0 +1,48 @@
+"""A declared source that fails like an absent network leaves the base behaviour (OCR-AC2, OCR-AC9)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import tempergraph
+
+from . import test_outside_calls as shared
+from .test_outside_calls import COMMAND, Repo
+
+repo = shared.repo  # the fixture, shared by name
+
+SOURCE_FIELDS = {"source", "outside_result", "commit_asked", "limit_s", "output_path", "duration_s", "waited_s"}
+WORDS = ("github", "gitlab", "bitbucket", "jenkins", "circleci", "travis", "buildkite", "azure", "actions",
+         "temperspec", "release-notes", "doc-refresh")
+
+
+def _stored_fields(r: Repo) -> list[dict[str, Any]]:
+    return [{k: v for k, v in row["run"].items() if k not in SOURCE_FIELDS} for row in r.rows()]
+
+
+def _undeclare(r: Repo) -> None:
+    r.commit({"tempergraph.commands.json": json.dumps({"schema_version": 1})}, "no declaration")
+
+
+def test_ocr_ac2_ac9_a_failing_source_leaves_the_base_behaviour_and_names_no_product(repo: Repo) -> None:
+    # OCR-AC2, OCR-AC9
+    repo.declare(command="no-such-program-xyz", bound_s=2)  # the source fails as an absent network does
+    declaration = (repo.root / "tempergraph.commands.json").read_text(encoding="utf-8").lower()
+    with_source = repo.ctx().run(COMMAND, reuse=True)
+    with_rows = _stored_fields(repo)
+
+    _undeclare(repo)
+    repo.store.unlink()
+    without = repo.ctx().run(COMMAND, reuse=True)
+
+    assert (with_source.exit_code, with_source.finished, with_source.reused) == (
+        without.exit_code, without.finished, without.reused) == (1, True, False)
+    assert with_source.outside_result == "unavailable" and not without.outside_result
+    assert with_rows == _stored_fields(repo)
+
+    changelog = Path(tempergraph.__file__).parent / "data" / "changelog" / "0.12.1.json"
+    entries = [e for e in json.loads(changelog.read_text(encoding="utf-8"))["entries"] if e["id"] == "E0.12.1-15"]
+    text = (declaration + json.dumps(entries)).lower()
+    assert entries and not [w for w in WORDS if w in text]

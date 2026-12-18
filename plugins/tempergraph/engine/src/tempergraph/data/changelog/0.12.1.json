@@ -323,6 +323,26 @@
       "line": "`resume` of a workflow whose package needs a newer engine exits 1 before any session, names both versions and says the thread is unchanged.",
       "group": "Run state",
       "note": "resume now refuses a package whose min_engine is above the running engine as run does: it starts no session, writes nothing under the state root, names the workflow, both versions and tempergraph update, and says the thread is unchanged and can be resumed once the engine is updated."
+    },
+    {
+      "id": "E0.12.1-15",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A gate command can take its result from a declared outside source, only when the result is tied to the tree.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "off by default: with no declaration or with run.outside_results false, no source is asked and nothing changes"
+      },
+      "proof": [
+        "OCR-AC1",
+        "OCR-AC9"
+      ],
+      "line": "A repository may declare an outside source per command prefix; with `run.outside_results` on, its result is used only when tied to the tree.",
+      "group": "Checks",
+      "note": "A repository declares `outside_sources` in `tempergraph.commands.json` (`prefix`, `command`, `name`, `bound_s`) and sets `run.outside_results` to true. A check's command with reuse on a clean workspace at a commit then asks the source for the result of the same tree; the answer is used only when its commit, command and tree match, and the run says `reused` with the source named. A source that is absent, slow, unreadable or answers for another tree is never used: the command runs on the machine as before and its run records why. A source's call takes no turn and the setting is off by default."
     }
   ],
   "release": {
