@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the gate of the reading of one gap decides with a program before its judge, and what the reading step and its judge are told of it. The check fails a finding that cites a file the workspace does not hold, lines past the end of their file or an id its file does not hold, and a finding that lists as not read a file that exists; a finding that fails starts no judge session. A finding that passes reaches a judge that decides whether the lines it cites say what it claims and whether it answers the gap. A *gap's reading* is the reading session of the discovery step for one row of the triage note, a gap or an open question. A *finding* is the one line that session ends with ([PRL-B9](parallel-reading.spec.md)), *the check* is the check of the gate of that reading, and the *workspace* is the working directory the run reads, a path being read from its root. The owner who waits for a run and the maintainers of the reading step and its judge depend on it. Part of the [overview](overview.spec.md).
+What the gate of the reading of one gap decides with a program before its judge, and what the reading step and its judge are told of it. The check fails a finding that cites a file the workspace does not hold, lines past the end of their file or an id its file does not hold, and a finding that lists as not read a file that exists; the judge decides what no program can, whether the lines a finding cites say what it claims and whether it answers the gap. A *gap's reading* is the reading session of the discovery step for one row of the triage note, a gap or an open question. A *finding* is the one line that session ends with ([PRL-B9](parallel-reading.spec.md)), *the check* is the check of the gate of that reading, and the *workspace* is the working directory the run reads, a path being read from its root. The owner who waits for a run and the maintainers of the reading step and its judge depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -15,16 +15,17 @@ What the gate of the reading of one gap decides with a program before its judge,
 
 ## Does not own
 
-- The reading sessions, their tools, the size of a finding and the brief of the writing session: `parallel-reading.spec.md`
+- The reading sessions, their tools, the size of a finding, the judge session of each reading and the brief of the writing session: `parallel-reading.spec.md`
 - What every judge, the judge of a gap's reading included, is told to read, to quote and to mark: `judge-reading.spec.md`
 - The words the finding of an uncertainty row opens with and the question the owner is asked: `owner-questions.spec.md`
+- That a finding the check fails starts no judge session: `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`
 - How the engine reads the end of a reply and what a retry is given: `../../../tempergraph/docs/specs/prompt-rendering.spec.md`
 
 ## Behaviours
 
 ### GFC-B1 A citation is a file path in a code span with where its claim rests
 
-WHEN the check of a gap's reading reads a finding THE check SHALL read as a citation each code span that holds a file path (a word with a `/` that ends in a dot and one to six letters or digits), with the lines it rests on after a colon inside the span or with the lines and ids it rests on in the round brackets that follow the span, and read no other wording as a citation, the unread list of GFC-B6 included.
+WHEN the check of a gap's reading reads a finding THE check SHALL read as a citation each code span that holds a file path (a word with a `/` and no `://` that ends in a dot and one to six letters or digits), with the lines it rests on after a colon inside the span or with the lines and ids it rests on in the round brackets that follow the span, and read no other wording as a citation, the unread list of GFC-B6 included.
 
 - GIVEN a file `src/a.py` of 40 lines and a finding that writes `` `src/a.py:30-45` `` WHEN the check runs THEN it fails the finding, naming `src/a.py` and lines 30-45
 - GIVEN a file `docs/a.spec.md` that does not hold `GFC-B2` and a finding that writes `` `docs/a.spec.md` (lines 3-9, GFC-B2) `` WHEN the check runs THEN it fails the finding, naming `docs/a.spec.md` and `GFC-B2`
@@ -48,7 +49,7 @@ WHEN a finding cites lines of a file and the last cited line comes after the las
 
 ### GFC-B4 A cited id must occur in its file
 
-WHEN a finding cites an id of a file, a behaviour or criterion id or a criterion id of the workflow, and the file does not hold that id as a whole, not as the start or the end of a longer id, THE check SHALL fail the finding, naming the file and the id.
+WHEN a finding cites an id of a file (a behaviour or acceptance criterion id of a spec, or a criterion id of the workflow) and the file does not hold that id as a whole, not as the start or the end of a longer id, THE check SHALL fail the finding, naming the file and the id.
 
 - GIVEN a file that holds `GFC-B1` and not `GFC-B2` and a finding that cites `` `docs/a.spec.md` (GFC-B2) `` WHEN the check runs THEN it fails the finding and names `docs/a.spec.md` and `GFC-B2`
 - GIVEN a file that holds `GFC-B11` and not `GFC-B1` and a finding that cites `` `docs/a.spec.md` (GFC-B1) `` WHEN the check runs THEN it fails the finding and names `GFC-B1`
@@ -70,20 +71,18 @@ WHEN a finding lists places, each in a code span, after `Not read:` and up to th
 - GIVEN a finding that writes `` Not read: `src/gone.py:900` `` and no such file WHEN the check runs THEN the check does not fail the finding
 - GIVEN a finding that says what it searched and found nothing and writes no `Not read:` WHEN the check runs THEN the check does not fail the finding
 
-### GFC-B7 The check decides the citations and the judge the answer
+### GFC-B7 The check decides what a finding cites and the judge what it answers
 
-WHEN the gate of a gap's reading grades a finding THE gate SHALL take the grade of `ts-rdg-cited` from the findings of its check and leave the grade of `ts-rdg-answers` to its judge.
+WHEN the gate of a gap's reading grades a finding THE gate SHALL take the grade of `ts-rdg-cited` from the findings of its check and the grade of `ts-rdg-answers` from its judge, in the order that [PRL-B13](parallel-reading.spec.md) and [JDG-B1](../../../tempergraph/docs/specs/judge-and-verdict.spec.md) state.
 
-- GIVEN a finding whose citations the workspace holds WHEN the gate grades it THEN the findings of the check decide `ts-rdg-cited` and the judge is asked to grade `ts-rdg-answers`
-- GIVEN a finding that cites a file the workspace does not hold WHEN the gate grades it THEN the check fails the finding and no judge session starts for that attempt (JDG-B1)
-- GIVEN a finding that passes the check and cites a line that does not say what the finding claims WHEN the gate grades it THEN the judge grades `ts-rdg-answers` and the check decides nothing about the claim
+- GIVEN a finding that cites places the workspace holds WHEN the gate grades it THEN the findings of the check give `ts-rdg-cited` and the judge's grade gives `ts-rdg-answers`
+- GIVEN a finding that passes the check and cites lines that do not say what it claims WHEN the gate grades it THEN the judge grades `ts-rdg-answers` and the check decides nothing about the claim
 
 ### GFC-B8 The step is told what the check refuses
 
-WHEN a reading session of a gap is briefed, on its first attempt and on each retry, THE workflow SHALL tell it in its brief that the check fails a finding that cites a file the workspace does not hold, lines past the end of their file or an id its file does not hold, and one that lists an existing file as not read.
+WHEN a reading session of a gap is briefed THE workflow SHALL state in its brief that the check fails a finding that cites a file the workspace does not hold, lines past the end of their file or an id its file does not hold, and one that lists an existing file as not read.
 
 - GIVEN the brief of the first attempt of a reading session of a gap WHEN it is read THEN it names the four refusals: a cited file the workspace does not hold, cited lines past the end of their file, a cited id its file does not hold and an existing file listed as not read
-- GIVEN the brief of a retry of the same session WHEN it is read THEN it names the same four refusals
 
 ### GFC-B9 The step is told how to write a citation
 
@@ -96,14 +95,13 @@ WHEN a reading session of a gap is briefed THE workflow SHALL tell it to write e
 WHEN a reading session of a gap is briefed THE workflow SHALL tell it to write each place it did not read, each in a code span, after the words `Not read:`.
 
 - GIVEN the brief of a reading session of a gap WHEN it is read THEN it shows the words `Not read:` followed by places in code spans
-- GIVEN the same brief WHEN it is read THEN it says that the finding of an uncertainty row still opens with `Answered:` or `Not answered:` ([OWQ-B11](owner-questions.spec.md))
+- GIVEN the same brief WHEN it is read THEN it says that the finding of an uncertainty row opens with `Answered:` or `Not answered:` ([OWQ-B11](owner-questions.spec.md))
 
 ### GFC-B11 The step is told how its reply ends
 
 WHEN a reading session of a gap is briefed THE workflow SHALL tell it that its reply ends with the one line `ARTIFACT gap_finding:` and its finding, that the line starts at the first character of its line with no markup around it, and that the finding has no line break.
 
 - GIVEN the brief of the first attempt of a reading session of a gap WHEN it is read THEN it says that the marker line is the last line of the reply, starts its line with no markup around it and holds the whole finding with no line break
-- GIVEN a scripted first reply that ends with the marker line as the brief says WHEN the item's gate runs THEN the item passes on its first attempt with no retry spent on its output
 
 ## Acceptance criteria
 
@@ -115,7 +113,7 @@ WHEN a reading session of a gap is briefed THE workflow SHALL tell it that its r
 - GFC-AC6 (GFC-B6): In fixture runs with scripted findings, one that lists an existing file after `Not read:` fails the check naming the file with the fix "read it and answer from it, or say what stops you from reading it", one that lists a file that does not exist passes, one that says what it searched passes, and one for an uncertainty row that opens `Not answered:` and lists no place passes the check and reaches the judge ([OWQ-B11](owner-questions.spec.md)); a file named after `Reach:` is not read as a place not read
 - GFC-AC7 (GFC-B7): The outcome's record of `ts-rdg-cited` names the check as its verifier and that of `ts-rdg-answers` names the judge; in a fixture run the judge's input for a finding that passes the check holds the check's result as evidence ([CHK-B2](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)), and a scripted judge that blocks `ts-rdg-answers` for a claim the cited lines do not hold has the item's retry run once and pass
 - GFC-AC8 (GFC-B8): The prompt of the first attempt of a reading session of a gap, read in a fixture run of an item and not of a retry, names a cited file the workspace does not hold, cited lines past the end of their file, a cited id its file does not hold and an existing file listed as not read as what the check fails
-- GFC-AC9 (GFC-B9, GFC-B10): The same prompt shows a citation with lines after a colon inside the code span and one with lines and ids in round brackets after it, says that a path starts at the root of the workspace, shows `Not read:` followed by places in code spans, says that the finding of an uncertainty row still opens with `Answered:` or `Not answered:`, and keeps the one line of at most 2,400 characters that [PRL-B9](parallel-reading.spec.md) asks for
+- GFC-AC9 (GFC-B9, GFC-B10): The same prompt shows a citation with lines after a colon inside the code span and one with lines and ids in round brackets after it, says that a path starts at the root of the workspace, shows `Not read:` followed by places in code spans, says that the finding of an uncertainty row opens with `Answered:` or `Not answered:`, and keeps the one line of at most 2,400 characters that [PRL-B9](parallel-reading.spec.md) asks for
 - GFC-AC10 (GFC-B11): The same prompt says that the reply ends with the marker line `ARTIFACT gap_finding:`, which starts its line with no markup around it and holds the whole finding with no line break ([PRM-B11](../../../tempergraph/docs/specs/prompt-rendering.spec.md)), and in a fixture run whose scripted first reply obeys it the item passes on its first attempt with no value missing ([VAL-B6](../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md))
 
 ## Open questions
