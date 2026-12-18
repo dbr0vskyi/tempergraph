@@ -28,7 +28,7 @@ specs: [plugins/tempergraph/docs/specs/filed-finding-recurrence.spec.md, plugins
   - The text lines, the JSON member order and the help lines (which say which verb writes) are the coding session's, within FFR-B2, FFR-B7, FFR-B8 and IMD-B29. The `--commit`, `--version` and `--json` options are named in FFR; the caller options come with FFR-B2's caller block. Covered by R1, R2 and R5.
   - A fix recorded long after its commit counts only the runs after the record; an earlier fix that failed leaves the effect when a later one is recorded (FFR-B6). They need no row.
 - The change note is one entry `E0.12.1-15` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json`: audience `operator`, kind `behaviour`, group `Improvement loop`, surface `cli`, a `line` of at most 25 words, proof ids from FFR and IMD. No package version changes. It serves R2 and R5.
-- Why `complex`: the files the rows name exceed 10 and their size exceeds 200,000 bytes (`cli/improve.py` 974 lines, the guide's long paragraphs and the changelog), so the expand step writes the rows.
+- Why `complex`: phase 1 is the heavy phase, `Weight: heavy (large-context)`. It needs a large reading set: the new spec, `improve/held.py`, `improve/rates.py`, `improve/record.py`, `improve/promotion.py`, `durability/lock.py`, `cli/improve.py` (974 lines), `cli/main.py` and the fixtures of `tests/conftest.py` and `tests/test_improve_held.py`. The rows are not measured in a `complex` plan; I expect them to name more than 10 files, so the expand step writes them.
 - Tests left out of the verification list: none that carries an id of IMD or names an edited file is left out. The suites of the other specs that the task keeps unchanged (ISS, SAC, HLF) are listed to prove FFR-AC7.
 
 ## 1. Requirements
@@ -49,7 +49,7 @@ specs: [plugins/tempergraph/docs/specs/filed-finding-recurrence.spec.md, plugins
 ### Phase 1: The fix record and the two verbs
 
 Goal: `improve fix` records a fix for a fingerprint a finding holds and `improve filed` lists every filed fingerprint with its issue, sightings, threads, state, runs since and sightings since, reading only the state root; the filing rules decide as before.
-Weight: medium
+Weight: heavy (large-context)
 
 ### Phase 2: The loop report's three figures
 
