@@ -18,7 +18,7 @@ from tempergraph.improve import params
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
-                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs")
+                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs")
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
@@ -58,6 +58,52 @@ def _spend(doc: Mapping[str, Any]) -> tuple[float, float]:
     if "total" in s:
         return 0.0, float(s.get("total") or 0)  # a trial's total mixes both; shown as estimated
     return float(s.get("reported") or 0), float(s.get("estimated") or 0)
+
+
+NOT_ENOUGH = "not enough runs"
+
+
+def _fix_figures(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]:
+    """IMD-B3, IMD-B25, IMD-B26: issue precision, the effect of fixes and time to fix, from the filed-finding view."""
+    import statistics
+
+    from tempergraph.improve import fixes
+    from tempergraph.improve.held import _when
+
+    rows = [r for r in fixes.filed(root) if r["workflow"] == workflow
+            and (since is None or ((t := _when(r["first_filed"])) is not None and t >= since))]
+    fixed = [r for r in rows if r["fix"] is not None]
+    precision: dict[str, Any] = {"value": round(len(fixed) / len(rows), 3) if rows else None,
+                                 "with_fix": len(fixed), "filed": len(rows),
+                                 "not_derived": None if rows else NOT_ENOUGH}
+    days = []
+    for r in fixed:
+        filed_at, fixed_at = _when(r["first_filed"]), _when(r["fix"]["recorded_at"])
+        if filed_at is not None and fixed_at is not None and fixed_at >= filed_at:
+            days.append((fixed_at - filed_at).total_seconds() / 86400)
+    ttf = {"value": round(statistics.median(days), 1) if days else None, "fixes": len(days),
+           "not_derived": None if days else NOT_ENOUGH}
+    n = int(params.value("effect.window_runs"))
+    ends = fixes._ended(root, workflow) if fixed else {}
+    sightings: dict[str, list[tuple[str, datetime]]] = {}
+    for folder, task, f in fixes._findings(root) if fixed else []:
+        t = _when(f.get("at"))
+        if f.get("class") != "designed" and t is not None and str(f.get("workflow") or folder) == workflow:
+            sightings.setdefault(str(f.get("fingerprint")), []).append((task, t))
+    full = seen = waiting = 0
+    for r in fixed:
+        recorded = _when(r["fix"]["recorded_at"])
+        after = sorted((t, task) for task, t in ends.items() if recorded is not None and t > recorded)
+        if len(after) < n:
+            waiting += 1
+            continue
+        full += 1
+        first = {task for _t, task in after[:n]}
+        if any(task in first and t > recorded for task, t in sightings.get(r["fingerprint"], [])):  # type: ignore[operator]
+            seen += 1
+    effect = {"value": round((full - seen) / full, 3) if full else None, "fixes": full,
+              "not_seen_again": full - seen, "waiting": waiting, "not_derived": None if full else NOT_ENOUGH}
+    return {"issue_precision": precision, "fix_effect": effect, "time_to_fix_days": ttf}
 
 
 def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]:
@@ -107,8 +153,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
                                                  "figures": dict(f.get("figures") or {})}
     return {"workflow": workflow, "funnel": funnel,
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
-            "issue_precision": {"value": None, "not_derived": NOT_DERIVED},
-            "time_to_fix_days": {"value": None, "not_derived": NOT_DERIVED},
+            **_fix_figures(root, workflow, since),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": NOT_DERIVED},
             "loop_spend": spend,
@@ -160,8 +205,16 @@ def text(doc: Mapping[str, Any]) -> str:
                                              for k, v in s.items()))
         cov = w.get("label_coverage")
         lines.append("  label coverage: " + (", ".join(f"{k} {v:.0%}" for k, v in cov.items()) if cov else "no gates"))
-        lines.append(f"  reviews {w['reviews']}, days capped {w['skipped_daily_cap']}; precision, time to fix, held "
+        lines.append(f"  reviews {w['reviews']}, days capped {w['skipped_daily_cap']}; held "
                      f"after release, saving: not derived ({NOT_DERIVED})")
+        p, e, t = w["issue_precision"], w["fix_effect"], w["time_to_fix_days"]
+        lines.append("  precision: " + (f"{p['value']:.0%} ({p['with_fix']} with a fix of {p['filed']} filed)"
+                                         if p["value"] is not None else f"{NOT_ENOUGH} ({p['filed']} filed)"))
+        lines.append("  effect of fixes: " + (f"{e['value']:.0%} not seen again ({e['not_seen_again']} of {e['fixes']} fixes)"
+                                             if e["value"] is not None else f"{NOT_ENOUGH} ({e['fixes']} fixes"
+                                             f" with the runs since)") + f", waiting {e['waiting']}")
+        lines.append("  time to fix: " + (f"median {t['value']} days over {t['fixes']} fixes"
+                                          if t["value"] is not None else f"{NOT_ENOUGH} ({t['fixes']} fixes)"))
         for r in w.get("rules") or ():
             figs = ", ".join(f"{k} {v}" for k, v in sorted(r["figures"].items()))
             lines.append(f"  rule {r['rule']} {r['unit'] or '-'}: {figs or 'no figures'}"
