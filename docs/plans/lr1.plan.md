@@ -1,7 +1,7 @@
 ---
 task: lr1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/filed-finding-recurrence.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md]
 ---
 
