@@ -45,7 +45,7 @@ def fix(repo: Path, n: int, *argv: str) -> tuple[int, Any, str]:
     return cli(repo, None, "improve", "fix", fp(n), *argv)
 
 
-def test_ffr_ac1_a_commit_a_version_or_both_append_one_record_that_holds_no_text(repo: Path) -> None:  # FFR-AC1
+def test_ffr_ac1_a_commit_a_version_or_both_append_one_record_that_holds_no_text(repo: Path) -> None:  # FFR-AC1; AC 2
     put(repo, "T-1", 1)
     for n, argv, want in ((1, ("--commit", COMMIT), (COMMIT, None)),
                           (1, ("--version", "1.2.3"), (None, "1.2.3")),
@@ -67,7 +67,7 @@ def test_ffr_ac1_a_commit_a_version_or_both_append_one_record_that_holds_no_text
 @pytest.mark.parametrize("argv", [(), ("--commit", "abcdef1"), ("--commit", "A" * 40), ("--version", "1.2"),
                                   ("--version", "1.2.3+ABC"), ("--commit", COMMIT, "--version", "1.2")])
 def test_ffr_ac2_a_missing_option_or_a_form_that_is_not_a_fix_exits_2_and_writes_nothing(
-        repo: Path, argv: tuple[str, ...]) -> None:  # FFR-AC2
+        repo: Path, argv: tuple[str, ...]) -> None:  # FFR-AC2; AC 8
     put(repo, "T-1", 1)
     before = hash_tree(state_root_path(repo))
     code, doc, err = fix(repo, 1, *argv)

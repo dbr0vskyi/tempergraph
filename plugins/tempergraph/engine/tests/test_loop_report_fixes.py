@@ -45,7 +45,7 @@ def twelve_runs(repo: Path) -> None:
         ran(repo, f"R-{i}", 19 - i)
 
 
-def test_imd_ac6_precision_counts_a_fingerprint_once_and_only_in_the_window(repo: Path) -> None:  # IMD-AC6
+def test_imd_ac6_precision_counts_a_fingerprint_once_and_only_in_the_window(repo: Path) -> None:  # IMD-AC6; AC 5
     for n in range(1, 11):
         filed_fp(repo, n, 9, fix=5 if n <= 6 else None)
     put(repo, "T-11", 1, at=9)
@@ -117,7 +117,7 @@ def test_imd_ac7_a_fix_with_too_few_runs_since_waits_and_the_text_gives_counts_n
 
 
 def test_imd_ac8_no_host_no_canary_and_the_report_writes_nothing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # IMD-AC8
+    # IMD-AC8; AC 6
     from tempergraph.cli import improve as cli_improve
     from tempergraph.improve import codehost
 

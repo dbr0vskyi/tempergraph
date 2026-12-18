@@ -48,7 +48,7 @@ def at(days: float) -> datetime:
     return NOW - timedelta(days=days)
 
 
-def test_ffr_ac4_the_count_comes_first_and_the_later_filing_first(repo: Path) -> None:  # FFR-AC4
+def test_ffr_ac4_the_count_comes_first_and_the_later_filing_first(repo: Path) -> None:  # FFR-AC4; AC 1
     put(repo, "T-1", 1, at=9)
     issue(repo, "T-1", 1, 8, number=7)
     put(repo, "T-2", 2, at=5)
@@ -109,7 +109,7 @@ def test_ffr_ac4_no_filing_says_zero_and_a_finding_less_fingerprint_and_a_bad_fi
     assert (rec["first_seen"], rec["sightings"], rec["threads"], rec["state"]) == (None, 0, 0, "no_fix_recorded")
 
 
-def test_ffr_ac5_a_fix_counts_only_the_real_runs_that_ended_strictly_after_it(repo: Path) -> None:  # FFR-AC5
+def test_ffr_ac5_a_fix_counts_only_the_real_runs_that_ended_strictly_after_it(repo: Path) -> None:  # FFR-AC5; AC 3
     put(repo, "T-1", 1, at=10)
     issue(repo, "T-1", 1, 9)
     put(repo, "T-2", 2, at=10)
@@ -158,7 +158,7 @@ def test_ffr_ac5_a_sighting_after_the_fix_by_a_real_run_is_a_recurrence(repo: Pa
 
 
 def test_ffr_ac6_no_host_no_canary_and_the_listing_writes_nothing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # FFR-AC6
+    # FFR-AC6; AC 7
     from tempergraph.cli import improve as cli_improve
     from tempergraph.improve import codehost
 
