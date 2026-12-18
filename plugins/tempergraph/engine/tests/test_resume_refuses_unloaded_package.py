@@ -53,7 +53,7 @@ def test_resume_refuses_a_too_new_package_and_changes_nothing(repo: Path, tmp_pa
     root = paused(repo, tmp_path)
     original = json.loads((root / "tempergraph.json").read_text(encoding="utf-8"))
     state(root, min_engine=ABOVE)
-    before =hash_tree(state_root_path(repo))
+    before = hash_tree(state_root_path(repo))
     ex = standin("claude", steps=[DRAFT], judges=[judge(), judge()])
     code, out, err = cli(repo, ex, "resume", NAME, "T-1", "--decision", "proceed")
     assert code == 1 and out == ""

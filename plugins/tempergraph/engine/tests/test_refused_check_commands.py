@@ -96,7 +96,7 @@ def test_cbt_ac4_a_killed_command_pauses_a_refused_result_and_spends_no_retry(
     assert rec["command_count"] == 2 and isinstance(rec["command_digest"], str) and rec["command_digest"]
 
 
-@pytest.mark.parametrize("name", ["unlisted", "undeclared_statement"])
+@pytest.mark.parametrize("name", list(REFUSALS))
 def test_cbt_ac2_a_refused_result_with_only_finished_commands_spends_one_retry(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     # task AC 2, AC 4; CBT-AC2, CBT-AC5: the refusal still takes the retry and goes to no unit
@@ -121,6 +121,21 @@ def test_chk_b15_a_raising_check_is_a_fail_with_the_exception_type_and_spends_a_
     assert first["result"] == "FAIL" and any("RuntimeError" in n for n in first["notes"])
     assert "planned" not in json.dumps(first)
     assert retries(repo)[0] == ("retries", 1)
+
+
+def test_chk_b15_a_check_that_raises_after_a_killed_command_is_still_the_fail_chk_b15_states(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # task AC 8, the part left out: the task asks such a check to pause with `command_killed`, but CHK-B15 says a
+    # check that raises is a FAIL with `environmental: false` that spends a retry, and KIL-B5 says a record that holds
+    # a killed command reads `environmental` true. Both cannot hold for one raise, so CHK-B15 (the higher source than
+    # the task's optional criterion) stands and this test pins it. Changing it needs an exception clause in CHK-B15.
+    plan(tmp_path, monkeypatch, cmds=[FINISHES, KILLED], **{"raise": True})
+    run(repo)
+    first = checks(repo)[0]
+    assert first["result"] == "FAIL" and first["environmental"] is False
+    assert any("RuntimeError" in n for n in first["notes"])
+    assert retries(repo)[0] == ("retries", 1)
+    assert not [r for r in records(repo) if r["kind"] == "pause" and r.get("command_killed")]  # KIL-B6's entries
 
 
 @pytest.mark.parametrize("killed", [False, True], ids=["spent_wait", "spent_wait_and_killed"])
