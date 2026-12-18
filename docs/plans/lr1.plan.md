@@ -92,10 +92,12 @@ Weight: light
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/doc-refresh-tgraph && python -m pytest`
+- `cd plugins/temperspec-tgraph && python -m pytest`
+- `cd plugins/release-notes-tgraph && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
-The first command runs the engine's whole suite, so every test file that carries an FFR or IMD id, globs the spec folder, or names `README.md` or another edited file by its path runs, among them `tests/test_improvement_aims.py`, `tests/test_audit_surface.py`, `tests/test_cli.py`, `tests/test_council_docs.py` and `tests/test_install.py`; the second runs `plugins/doc-refresh-tgraph/tests/test_doc_refresh.py`, which names `README.md`. No test is left out.
+The first command runs the engine's whole suite, so every test file that carries an FFR or IMD id, globs the spec folder, or names `README.md` or another edited file by its path runs, among them `tests/test_improvement_aims.py`, `tests/test_audit_surface.py`, `tests/test_cli.py`, `tests/test_council_docs.py` and `tests/test_install.py`; the second runs `plugins/doc-refresh-tgraph/tests/test_doc_refresh.py`, which names `README.md`; the third runs every test of the temperspec package under `plugins/temperspec-tgraph/tests/` (among them `test_architectural_run.py`, `test_code_base.py`, `test_code_mode.py`, `test_discovery_preview.py` and `test_file_removal.py`), which name `README.md`; the fourth runs the release-notes package's tests. No test is left out.
 
 | Criterion | Test | Command |
 |---|---|---|
