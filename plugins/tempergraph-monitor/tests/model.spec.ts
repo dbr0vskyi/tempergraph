@@ -103,7 +103,7 @@ describe('band and status line (MBA §2.2, §2.3)', () => {
     const s = summarise(status.threads[0]!, paused, NOW)
     expect(s.mark).toBe('⏸')
     expect(s.unit).toBe('review')
-    expect(s.resume).toBe('tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop>')
+    expect(s.resume).toBe('tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop> --reason <engine_defect|judge_error|environment|plan|request|other>')
     expect(bandRow([s], 120)).toMatch(/^tg ⏸ .* waits \d+s$/)
     expect(statusLine([s])).toBe('tg 1⏸')
   })
