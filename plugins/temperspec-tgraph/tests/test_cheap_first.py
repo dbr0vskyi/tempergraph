@@ -205,17 +205,25 @@ def test_the_next_attempt_starts_the_commands_and_fails_or_passes_on_them_vcg_ac
 
 def test_with_the_criteria_passing_the_commands_start_as_before_vcg_ac8(tmp_path: Path) -> None:
     # VCG-AC8: one start for a command, none for a command answered from a stored run of the same tree
-    root, base = _repo(tmp_path / "repo", OK_COMMAND)
+    # the only open finding is a lead of ts-code-leads: the test replaces `load`, which the change defines
+    lead = {"def test_missing_config_exits_with_code_2():  # AC 2\n    assert True":
+            "def test_missing_config_exits_with_code_2():  # AC 2\n"
+            "    with mock.patch(\"tool.config.load\"):\n        assert True"}
+    root, base = _repo(tmp_path / "repo", OK_COMMAND, edit=lead)
     store = tmp_path / "store" / "command_runs.jsonl"
     one = _ctx(root, base, store=store)
     res = _check(one)
+    assert _finding(res, "ts-code-leads").status == "maybe", res.evidence
     assert _plan_starts(one) == [(OK_COMMAND, False)] and _finding(res, "ts-code-verify").status == "pass"
+    assert _failing(res) == []
     again = _ctx(root, base, store=store)
     res = _check(again)
-    assert f"`{OK_COMMAND}`: reused" in res.evidence
-    failing_root, failing_base = _repo(tmp_path / "bad", FAILING)
+    assert f"`{OK_COMMAND}`: reused" in res.evidence and _finding(res, "ts-code-leads").status == "maybe"
+    failing_root, failing_base = _repo(tmp_path / "bad", FAILING, edit=lead)
     bad = _ctx(failing_root, failing_base)
     res = _check(bad)
+    assert _finding(res, "ts-code-leads").status == "maybe"
+    assert _plan_starts(bad).count((FAILING, False)) == 1
     assert _finding(res, "ts-code-verify").status == "fail" and "not run on this attempt" not in res.evidence
 
 
