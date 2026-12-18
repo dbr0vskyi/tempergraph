@@ -108,6 +108,52 @@ def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
     return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
 
 
+@dataclass(frozen=True)
+class OutsideSource:
+    """OCR-B1: a repository's declaration of an outside source for a command prefix."""
+    prefix: str
+    command: str
+    name: str
+    bound_s: float
+
+
+_SOURCE_NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
+OUTSIDE_BOUND_MAX = 86_400
+
+
+def _source_entry(item: object) -> OutsideSource | None:
+    if not isinstance(item, dict):
+        return None
+    prefix, command, name, bound = item.get("prefix"), item.get("command"), item.get("name"), item.get("bound_s")
+    if not (isinstance(prefix, str) and _plain(prefix) and isinstance(command, str) and _plain(command)):
+        return None
+    if not (isinstance(name, str) and _SOURCE_NAME.match(name)):
+        return None
+    if isinstance(bound, bool) or not isinstance(bound, int | float) or not 0 < bound <= OUTSIDE_BOUND_MAX:
+        return None
+    return OutsideSource(prefix=" ".join(prefix.split()), command=" ".join(command.split()), name=name, bound_s=bound)
+
+
+def outside_source(workdir: Path, argv: Sequence[str]) -> OutsideSource | None:
+    """OCR-B1: the entry of `outside_sources` in `tempergraph.commands.json` with the longest prefix that begins the
+    command's words as `declared_long` matches; None when the file, the list or a matching valid entry is missing."""
+    try:
+        doc = json.loads((workdir / REPO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    got = doc.get("outside_sources") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    if not isinstance(got, list):
+        return None
+    best: OutsideSource | None = None
+    for item in got[:REPO_COMMANDS_MAX]:
+        entry = _source_entry(item)
+        if entry is None or not declared_long([entry.prefix], argv):
+            continue
+        if best is None or len(entry.prefix.split()) > len(best.prefix.split()):
+            best = entry
+    return best
+
+
 def expand(commands: Sequence[str], workdir: Path) -> tuple[str, ...]:
     """A step's commands with `@repository` replaced by what the repository declares."""
     out: list[str] = []
