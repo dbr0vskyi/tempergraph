@@ -8,6 +8,7 @@ What each judge of the temperspec workflow is told to read and to cite before it
 
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: how a judge marks a grade that rests on a place it did not open (JDG-B16), and when the engine re-reads a marked judgement (JDG-B17)
 - `../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md`: the statement a judge may put in a criterion's row and the grade it leaves as it is (CNM-B1, CNM-B4)
+- `gap-finding-check.spec.md`: what the check of a gap's reading settles before its judge (GFC-B2 to GFC-B6)
 - `outcome-gate.spec.md`: the facts no step can change that pause the outcome gate (OGT-B13)
 - `proving-tests-at-the-base.spec.md`: the `Base proof:` line of the code check's evidence, a file counted `not verified` in it (PTB-B21) and the landing review that its proof is left to (PTB-B8)
 - `regeneration.spec.md`: which changed files were written by the regeneration unit alone (RGN-B13)
@@ -166,6 +167,13 @@ WHEN the judge of the review gate is briefed THE workflow SHALL ask it to grade 
 - GIVEN the brief of the judge of the review gate WHEN it is read THEN it holds no instruction to grade `ts-rev-blockers`, to list blocking findings or to name a step
 - GIVEN the same brief WHEN it is read THEN it tells the judge that `ts-rev-examined` is the criterion it grades from the findings document and that it takes each criterion the check verified from the check's finding, as JRD-B7 says
 
+### JRD-B23 The judge of a gap's reading is told what the check settled
+
+WHEN the judge of the reading of a gap is briefed THE workflow SHALL tell it that the check has settled that each cited file exists, that each cited range and id is in its file and that no existing file is listed as not read (GFC-B2 to GFC-B6), and that it decides whether the cited lines say what the finding claims and whether the finding answers the gap.
+
+- GIVEN the brief of the judge of the reading of a gap WHEN it is read THEN it says that the check has settled the existence of each cited file, the range and the ids of each citation and the unread places that could be opened
+- GIVEN the same brief WHEN it is read THEN it says that the judge decides whether the cited lines say what the finding claims and whether the finding answers the gap, and keeps the instruction to mark a grade that fails only for a place the judge did not open (JRD-B9)
+
 ## Acceptance criteria
 
 - JRD-AC1 (JRD-B1): The check evidence of the code gate for a change that touches source files of 120, 80 and 30 changed lines, one Markdown document and one file that only the regeneration unit's commit changed lists exactly the three source files, in the order of 120, 80 and 30 lines, each with its count, and states 230 changed source lines
@@ -191,3 +199,4 @@ WHEN the judge of the review gate is briefed THE workflow SHALL ask it to grade 
 - JRD-AC22 (JRD-B20): The brief of the judge of the review gate tells the judge to read the section `Examined` against the task's numbered acceptance criteria and to grade `ts-rev-examined` MET only when each criterion has an item that names a file and a line holding what the criterion is about and says what the reader read there, PARTIAL when some have and others have none and UNMET when none has, and the scale that the criterion declares gives the same three meanings
 - JRD-AC23 (JRD-B21): The brief of the judge of the review gate tells the judge to open with the read tool the file that each item of `Examined` names before it counts the item, and to count no item whose file it cannot open
 - JRD-AC24 (JRD-B22): The brief of the judge of the review gate holds no instruction to grade `ts-rev-blockers`, to list blocking findings or to name a step, and tells the judge to take each criterion the check verified from the check's finding
+- JRD-AC25 (JRD-B23): The brief that the judge of the reading of a gap is given in a fixture run tells the judge that the check has settled the existence of each cited file, the range and the ids of each citation and the unread places that could be opened, and that the judge decides whether the cited lines say what the finding claims and whether the finding answers the gap

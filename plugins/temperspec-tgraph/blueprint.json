@@ -144,7 +144,7 @@
         "triage_note"
       ],
       "gate": {
-        "check": false,
+        "check": true,
         "judge": true
       },
       "on_budget_spent": "stop",

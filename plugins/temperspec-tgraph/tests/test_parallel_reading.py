@@ -95,7 +95,9 @@ def test_the_gap_reading_unit_is_a_concurrent_read_only_map() -> None:  # AC 1, 
     assert unit.map.extract is not None and not unit.gate.back_targets
     assert sorted(unit.step.tools) == ["list", "read", "search", "web_fetch", "web_search"]  # none writes or runs
     assert set(unit.step.produces) == {"gap_finding"} and unit.step.produces["gap_finding"].max_chars == 2400  # PRL-AC9
-    assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
+    assert isinstance(unit.gate.judge, JudgeSpec)
+    assert unit.gate.check is not None and unit.gate.check.qualname == "read_gap_check"  # PRL-AC13, GFC-B7: beside its judge
+    assert unit.gate.check.module.endswith("checks")
     order = list(SPEC.order)
     assert order.index("discovery_short") < order.index("read_gap") < order.index("owner_questions")
     assert order.index("owner_questions") < order.index("ask_route") < order.index("ask_owner") < order.index("discovery")
@@ -716,7 +718,7 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
     assert compare(bp, SPEC, OUTCOME) == []
-    _check_unit_records("read_gap", ["gap_finding"], True)
+    _check_unit_records("read_gap", ["gap_finding"], True, checked=("ts-rdg-cited",))
     flow = json.loads((ROOT / "blueprint.json").read_text())["flow"]
     assert flow["read_gap"] == {"map": {"over": "triage.triage_note"}}
     assert "read_gap" in flow["triage"]["route"] and "owner_questions" not in flow["triage"]["route"]

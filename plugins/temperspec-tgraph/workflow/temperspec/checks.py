@@ -4078,6 +4078,122 @@ def read_component_check(ctx: Any) -> Any:
     return checks.result(found)
 
 
+# ---------------------------------------------------------------------------------------------
+# read_gap (spec gap-finding-check)
+
+_SPAN = re.compile(r"`([^`\s:]+/[^`\s:]*\.[A-Za-z0-9]{1,6})(?::([^`]*))?`(?:\s*\(([^)]*)\))?")
+_WORKFLOW_ID = re.compile(r"(?<![\w-])ts-[a-z]+-[a-z0-9]+(?![\w-])")
+_NUMBERS = r"\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*[-–]\s*\d+)?)*"
+_LINES_AFTER_WORD = re.compile(rf"\blines?\s+({_NUMBERS})", re.IGNORECASE)
+_NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
+GAP_PLACES = 6
+NEAR_ID = 10
+
+
+def _cited_ids(text: str) -> list[str]:
+    """The ids written in `text`, in order: an id of a spec as `specfmt.ANY_ID` reads it, and a criterion id of the
+    workflow. In a slash list such as `PRL-AC13/14` the first id is read."""
+    found = [(m.start(), m.group(1)) for m in fmt.ANY_ID.finditer(text)]
+    found += [(m.start(), m.group(0)) for m in _WORKFLOW_ID.finditer(text)]
+    return list(dict.fromkeys(i for _, i in sorted(found)))
+
+
+def _line_ranges(text: str, *, bare: bool) -> list[tuple[str, int, int]]:
+    """(as written, first, last) of each line range in `text`: after a colon the whole text is the list (`bare`), in
+    round brackets the numbers after the word `line` or `lines`."""
+    without_ids = re.sub(r"(?:" + fmt.ANY_ID.pattern + r"|" + _WORKFLOW_ID.pattern + r")(?:/\d+)*", " ", text)
+    lists = [without_ids.strip()] if bare else [m.group(1) for m in _LINES_AFTER_WORD.finditer(without_ids)]
+    out: list[tuple[str, int, int]] = []
+    for item in lists:
+        for part in re.split(r"\s*(?:,|\band\b)\s*", item):
+            nums = re.fullmatch(r"(\d+)(?:\s*[-–]\s*(\d+))?", part.strip())
+            if nums:
+                first = int(nums.group(1))
+                out.append((part.strip(), first, int(nums.group(2) or first)))
+    return out
+
+
+def _held_at(text: str, ident: str) -> list[int]:
+    """The line numbers of `text` that hold `ident` as a whole, not as the start or end of a longer id."""
+    pattern = re.compile(r"(?<![\w-])" + re.escape(ident) + r"(?![\w-])")
+    return [n for n, line in enumerate(text.splitlines(), 1) if pattern.search(line)]
+
+
+def _unread_region(text: str) -> list[tuple[int, int]]:
+    return [m.span(1) for m in _NOT_READ.finditer(text)]
+
+
+def read_gap_check(ctx: Any) -> Any:
+    """ts-rdg-cited: each file a finding cites is in the workspace, each cited range ends inside its file and each
+    cited id occurs in its file, near the lines cited with it."""
+    text, path = _value(ctx, "gap_finding"), "gap_finding"  # a value of the step, in a run
+    if text is None:  # an artifact file, as the check's eval fixtures hold it
+        text, path = _read(ctx, "gap_finding")
+    if text is None:
+        return checks.result([_find("fail", "ts-rdg-cited", path, "the gap finding cannot be read",
+                                    "write the gap_finding artifact")])
+    root = Path(ctx.workdir).resolve()
+    unread = _unread_region(text)
+    failed: list[CheckFinding] = []
+
+    def refuse(place: str, message: str, fix: str) -> None:
+        if not any(f.place == place and f.message == message for f in failed):
+            failed.append(_find("fail", "ts-rdg-cited", place, message, fix))
+
+    for m in _SPAN.finditer(text):
+        if "://" in m.group(1) or any(a <= m.start() < b for a, b in unread):
+            continue
+        rel = m.group(1)
+        target = (root / rel).resolve()
+        if root != target and root not in target.parents:
+            refuse(rel, "the finding cites this file but its path leads outside the workspace",
+                   "name only files that exist in the workspace, as a path from its root")
+            continue
+        if not target.exists():
+            refuse(rel, "the finding cites this file but it does not exist in the workspace",
+                   "name only files that exist in the workspace, as a path from its root")
+            continue
+        try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
+            body: str | None = target.read_bytes().decode("utf-8")
+        except (OSError, ValueError):
+            body = None
+        if body is None:
+            continue  # lines and ids of a file that cannot be read as text cannot be decided
+        count = len(body.splitlines())
+        ranges = [*_line_ranges(m.group(2) or "", bare=True), *_line_ranges(m.group(3) or "", bare=False)]
+        for written, first, last in ranges:
+            if first < 1 or first > last:
+                refuse(rel, f"the finding cites lines {written}, which is no range of lines of the file",
+                       "cite lines inside the file, from the first line to a later one")
+            elif last > count:
+                refuse(rel, f"the finding cites lines {written} but the file has {count} lines",
+                       f"cite lines inside the file ({count} lines)")
+        for ident in _cited_ids(m.group(3) or ""):
+            at = _held_at(body, ident)
+            if not at:
+                refuse(rel, f"the finding cites {ident} but the file does not hold it",
+                       "cite an id the file holds, or cite its lines without an id")
+                continue
+            valid = [(f, last) for _, f, last in ranges if 1 <= f <= last]
+            if valid and not any(f - NEAR_ID <= n <= last + NEAR_ID for n in at for f, last in valid):
+                shown = ", ".join(w for w, f, last in ranges if 1 <= f <= last)
+                refuse(rel, f"the finding cites {ident} with lines {shown} but the file holds it only on lines "
+                            f"{', '.join(map(str, at[:5]))}",
+                       "cite an id the file holds, or cite its lines without an id")
+    for a, b in unread:  # a place listed after `Not read:` that exists in the workspace was readable
+        for m in _SPAN.finditer(text, a, b):
+            rel = m.group(1)
+            if "://" in rel:
+                continue
+            target = (root / rel).resolve()
+            if (root == target or root in target.parents) and target.exists():
+                refuse(rel, "the finding lists this file as not read but it exists in the workspace",
+                       "read it and answer from it, or say what stops you from reading it")
+    if failed:
+        return checks.result(failed[:GAP_PLACES])
+    return checks.result([_ok("ts-rdg-cited", path)])
+
+
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:
     """The answers check of the pause `ask_owner` (OWQ-B5): a pure function of the answers. One problem for
     each reading of a gap answered `wrong`, naming the gap and saying that the run can be stopped to correct the task

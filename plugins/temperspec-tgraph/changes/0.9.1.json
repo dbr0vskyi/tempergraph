@@ -200,6 +200,35 @@
         "RBV-AC10"
       ],
       "note": "The unit review_verdict follows independent_review: its check decides ts-rev-blockers, names plan or code, and states a finding marked cannot be met, so a blocking finding sends the run back whatever a judge grades. The review's judge grades ts-rev-examined only, unscored until a person labels cases. The minimum engine is now 0.12.1."
+    },
+    {
+      "id": "E0.9.1-9",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the gate of the read_gap unit holds a check of the cited files, ranges, ids and unread places, and its two briefs say so",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread in flight at read_gap follows the engine's rule for a changed workflow"
+      },
+      "line": "A reading finding is checked by a program before its judge: cited files, ranges, ids and unread places; both briefs say so.",
+      "group": "Setup",
+      "proof": [
+        "GFC-AC1",
+        "GFC-AC2",
+        "GFC-AC3",
+        "GFC-AC4",
+        "GFC-AC5",
+        "GFC-AC6",
+        "GFC-AC7",
+        "GFC-AC8",
+        "GFC-AC9",
+        "GFC-AC10",
+        "JRD-AC25"
+      ],
+      "note": "The gate of read_gap gains the check read_gap_check, which fails a cited file the workspace does not hold, a range past the end of its file, an id its file does not hold and an existing file listed after Not read:. ts-rdg-cited is now verified by the check (its text is widened to cover the Not read: list); ts-rdg-answers stays with the judge. The reading prompt and the judge's brief are extended to say what the check settles."
     }
   ],
   "release": {
