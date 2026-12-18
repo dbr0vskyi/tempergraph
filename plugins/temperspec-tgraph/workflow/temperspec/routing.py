@@ -407,10 +407,12 @@ def review_before(ctx: Any) -> dict[str, str]:
     """The `before` script of `independent_review`: write the change and the task's numbered criteria to the run's own
     folder `.tempergraph/review/`, which no step commits, and clear the draft of an earlier review. In the quick lane
     it also writes `scope.md` (the note's Change section); any other run gets no such file. It returns no key, so the
-    reader's prompt holds nothing of the run (IRV-B2 to IRV-B5)."""
+    reader's prompt holds nothing of the run (IRV-B2 to IRV-B5). The criteria file holds the criteria the thread builds:
+    those its adjustment leaves out are filtered by the pull request text's filter (CTD-B13)."""
     workdir = Path(ctx.workdir)
     base = own_base(getattr(ctx, "git", None))
-    review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base)
+    review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base,
+                        lambda lines: continued.listing(ctx, lines)[2])
     route = next((str(v["route"]) for v in (getattr(ctx, "values", None) or {}).values()
                   if isinstance(v, dict) and "route" in v), None)
     review.write_scope(workdir, _triage_path(ctx), route == "quick")

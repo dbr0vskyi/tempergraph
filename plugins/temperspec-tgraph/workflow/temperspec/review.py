@@ -1,4 +1,4 @@
-"""The model-free parts of the independent review unit (IRV-B3, IRV-B4, IRV-B9 to IRV-B11, IRV-B28; RVF-B1 to RVF-B7, RVF-B9).
+"""The model-free parts of the independent review unit (IRV-B3, IRV-B4, IRV-B9 to IRV-B11, IRV-B28; RVF-B1 to RVF-B7, RVF-B9; CTD-B13).
 
 The findings document: its parser, its writer, the form check of its `Findings` section and the builder of the committed
 document. The reader's inputs: the change since the run's base commit and the task's numbered criteria, written to the
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -199,12 +200,15 @@ def run_base(workdir: Path, task: str) -> tuple[str, list[str]]:
     return run[-1][1], sorted(set(prepared))
 
 
-def criteria_text(triage: str) -> str:
-    """The task's acceptance criteria as the triage note numbers them, and nothing else of the note."""
+def criteria_text(triage: str, keep: Callable[[list[str]], list[str]] | None = None) -> str:
+    """The task's acceptance criteria as the triage note numbers them, and nothing else of the note. `keep` (CTD-B13)
+    turns the numbered lines into the lines kept, under their own numbers; none keeps them all."""
     out: list[str] = []
     for line in fmt.sections(triage).get("Acceptance criteria", []):
         if ITEM.match(line) or (out and line.strip() and line[:1].isspace()):
             out.append(line.rstrip())
+    if keep is not None:
+        out = keep(out)
     return "# Acceptance criteria\n\n" + "\n".join(out) + "\n"
 
 
@@ -248,7 +252,8 @@ def _clear_inputs(folder: Path) -> None:
         (folder / name).unlink(missing_ok=True)
 
 
-def write_inputs(workdir: Path, task: str, triage: str, base: str) -> list[str]:
+def write_inputs(workdir: Path, task: str, triage: str, base: str,
+                 keep: Callable[[list[str]], list[str]] | None = None) -> list[str]:
     """Write `.tempergraph/review/` (`change.diff`, `files.txt`, `base.txt`, `criteria.md`) and return the paths the
     change touches. The change is the diff since the engine's base commit without the hand-over documents and without
     the files the run's prepare commits wrote or changed. A failing or timed-out git leaves `failed.txt` and no change
@@ -292,7 +297,7 @@ def write_inputs(workdir: Path, task: str, triage: str, base: str) -> list[str]:
         note = (workdir / triage).read_text(encoding="utf-8")
     except OSError:
         note = ""
-    (folder / "criteria.md").write_text(criteria_text(note), encoding="utf-8")
+    (folder / "criteria.md").write_text(criteria_text(note, keep), encoding="utf-8")
     return changed
 
 

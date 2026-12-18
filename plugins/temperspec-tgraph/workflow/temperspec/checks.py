@@ -3993,7 +3993,8 @@ _FORM_FIX = ("write each finding as ``N. `file:line` mark: text`` with a file of
 def review_check(ctx: Any) -> Any:
     """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
     commit state. It decides nothing about blocking findings, the step or a statement: the verdict check does
-    (RBV-B6, RBV-B10)."""
+    (RBV-B6, RBV-B10). Its evidence ends with the thread's adjustment for the judge of `ts-rev-examined` (CTD-B2,
+    CTD-B14)."""
     found = _review_inputs(ctx, _review_changed(ctx))
     text, path = _read(ctx, "findings")
     if text is None:
@@ -4004,7 +4005,9 @@ def review_check(ctx: Any) -> Any:
                   for place, message in review.form_problems(text, Path(ctx.workdir))] or [_ok("ts-rev-form", path)]
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
-    return checks.result(found)
+    res = checks.result(found)
+    res.evidence = _with_adjustment(res.evidence, ctx, "review")
+    return res
 
 
 def review_verdict_check(ctx: Any) -> Any:

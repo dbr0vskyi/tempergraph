@@ -1253,6 +1253,18 @@ def test_ac1_a_fixable_defect_graded_unmet_with_no_statement_goes_back_as_on_the
         assert after == ("code" if unit == "code" else "triage"), after
 
 
+# JRD-AC22, AC 6: a grade of `ts-rev-examined` below MET retries the reader, then the gate's budget decides
+def test_jrd_ac22_a_judge_that_grades_examined_partial_retries_the_reader_and_the_run_does_not_finish(
+        repo: Path) -> None:
+    stand = Stand(states={"independent_review": ("PARTIAL", "")})
+    out = _go(repo, stand)
+    assert out.exit_code is not ExitCode.FINISHED, out.message
+    assert len(stand.readers) > 1, "the reader is retried within its budget"
+    assert (out.payload or {}).get("reason") != "cannot_be_met", out.payload
+    assert "review_verdict" not in stand.units() and "outcome" not in stand.units("judge")
+    assert not [r for r in _records(repo, "gate") if r.get("unit") == "review_verdict"]
+
+
 # RVF-AC1 (RVF-B1), AC 3
 def test_rvf_ac1_the_findings_document_is_committed_beside_the_triage_note(repo: Path) -> None:
     stand = Stand(reviews=[["1. `src/app.py:2` not blocking: a name could be clearer"]])

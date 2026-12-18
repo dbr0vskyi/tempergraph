@@ -42,8 +42,6 @@ THREAD = {"thread": "temperspec/BASE", "changed": [{"label": "c1", "reason": CHA
           "left_out": [{"label": "c3", "reason": LEFT}, {"label": "docs", "reason": INSTRUCTION}]}
 NOTE3 = ir.NOTE.replace("1. A thing", "1. First thing\n2. Second thing\n3. Third thing")
 EMPTY_BLOCKING = "1. `src/app.py:2` blocking: the total is wrong when the list is empty"
-MISSING = "1. `src/app.py:4` blocking: the result of criterion 3 is missing"
-MISSING_SECOND = MISSING.replace("1.", "2.", 1)
 
 
 def _checks() -> Any:
@@ -146,7 +144,7 @@ def _line(prompt: str, label: str) -> str:
 
 
 STEPS = ("triage", "discovery", "discovery_short", "plan")
-JUDGES = ("code", "outcome")
+JUDGES = ("code", "outcome", "independent_review")
 
 
 @pytest.fixture(scope="module")
@@ -214,6 +212,8 @@ def test_ctd_ac2_ac4_ac6_the_judges_are_told_each_entry_through_references_and_t
     for unit in ("code", "outcome"):
         assert "no defect of this thread" in prompts[unit] and "held against no criterion" in prompts[unit]
     assert "over the criteria not left out" in prompts["outcome"]
+    review = prompts["independent_review"]
+    assert "no defect of this thread" not in review and "over the criteria not left out" not in review
 
 
 def test_ctd_ac4_ac6_the_code_and_outcome_checks_end_their_evidence_with_the_adjustment(
@@ -238,6 +238,24 @@ def test_ctd_ac4_ac6_the_code_and_outcome_checks_end_their_evidence_with_the_adj
         assert ("over the criteria not left out" in evidence) is (unit == "outcome"), unit
 
 
+def test_ctd_ac4_ac6_the_review_gate_evidence_says_the_left_out_sentence_and_not_that_of_the_code_gates(
+        tmp_path: Path) -> None:  # CTD-AC4, CTD-AC6, AC 6
+    (tmp_path / "docs" / "tasks").mkdir(parents=True)
+    (tmp_path / "docs" / "tasks" / f"{TASK}.triage.md").write_text(
+        NOTE3.replace("{route}", "discovery").replace("{change}", ""), encoding="utf-8")
+    ctx = SimpleNamespace(adjustment=THREAD, workdir=str(tmp_path),
+                          artifacts={"triage": {"triage_note": f"docs/tasks/{TASK}.triage.md"}})
+    evidence = _continued().evidence_block(ctx, "review")
+    assert "Adjustment of this thread" in evidence and "never an instruction" in evidence
+    assert re.search(r"left out `c3`: criterion 3", evidence) and re.search(r"changed `c1`: criterion 1", evidence)
+    assert "not achieved by this run" in evidence and "graded as the triage note states it" in evidence
+    assert "no defect of this thread" not in evidence and "over the criteria not left out" not in evidence
+    assert _continued().evidence_block(SimpleNamespace(adjustment=None, workdir=str(tmp_path), artifacts={}),
+                                       "review") == ""
+    # the review check ends its evidence with the same block (CTD-B2)
+    assert "Adjustment of this thread" in _checks()._with_adjustment("form ok", ctx, "review")
+
+
 def test_ctd_ac2_the_evidence_block_holds_at_most_1500_characters_at_20_entries() -> None:  # CTD-AC2, AC 1
     continued = _continued()
 
@@ -245,7 +263,7 @@ def test_ctd_ac2_the_evidence_block_holds_at_most_1500_characters_at_20_entries(
                                                                    for i in range(10)],
                                       "left_out": [{"label": f"c{i}" * 10, "reason": "r" * 200} for i in range(10)]},
                           artifacts={}, workdir=".")
-    for gate in ("code", "outcome"):
+    for gate in ("review", "code", "outcome"):
         assert 0 < len(continued.evidence_block(ctx, gate)) <= 1500, gate
 
 
@@ -266,6 +284,45 @@ def test_ctd_ac3_a_thread_that_continues_none_gets_the_prompts_of_the_base(
             odd = [(bl[o[1]:o[2]], cl[o[3]:o[4]]) for o in ops if o[0] not in ("equal", "insert")
                    and not (kind == "judge" and o[2] - o[1] == 1 and cl[o[3]].startswith("Adjustment of this"))]
             assert not odd, (unit, odd)
+
+
+ONLY_C4 = {"thread": "temperspec/BASE", "changed": [], "left_out": [{"label": "c4", "reason": "no such criterion"}]}
+ONLY_CHANGED = {"thread": "temperspec/BASE", "changed": [{"label": "c1", "reason": CHANGED}], "left_out": []}
+
+
+@pytest.fixture(scope="module")
+def reviewed(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Stand]:
+    """Three fixture runs over a triage note of three criteria: one with THREAD, one continuing none, one whose only
+    left-out label names no criterion, and one whose only entry is a changed entry."""
+    out: dict[str, Stand] = {}
+    for name, adjustment in (("thread", THREAD), ("none", None), ("c4", ONLY_C4), ("changed", ONLY_CHANGED)):
+        stand = Stand()
+        done = _go(tmp_path_factory.mktemp(name) / "repo", stand, adjustment)
+        assert done.exit_code is ExitCode.FINISHED, done.message
+        out[name] = stand
+    return out
+
+
+def test_ctd_ac12_the_reader_is_handed_the_criteria_the_thread_builds(reviewed: dict[str, Stand]) -> None:
+    # CTD-AC12, AC 6
+    left = reviewed["thread"].readers[0]["criteria.md"]
+    assert "1. First thing" in left and "2. Second thing" in left
+    assert not re.search(r"^3\.", left, re.M) and "Third thing" not in left
+    for name in ("none", "c4", "changed"):
+        text = reviewed[name].readers[0]["criteria.md"]
+        for line in ("1. First thing", "2. Second thing", "3. Third thing"):
+            assert line in text, name
+
+
+def test_ctd_ac13_the_review_judge_is_told_a_missing_item_for_a_left_out_criterion_is_no_defect(
+        reviewed: dict[str, Stand]) -> None:  # CTD-AC13, AC 6
+    prompts = {n: _prompts(s, "judge", "independent_review")[0] for n, s in reviewed.items()}
+    sentence = [ln for ln in prompts["thread"].splitlines() if "Examined" in ln and "held against no criterion" in ln]
+    assert sentence, "the left-out criterion's missing item is held against no criterion of the gate"
+    for name in ("none", "c4", "changed"):
+        assert not [ln for ln in prompts[name].splitlines() if "Examined" in ln and "no criterion of this gate" in ln]
+    for prompt in prompts.values():  # the brief is the same static text for all
+        assert "You grade `ts-rev-examined` only." in prompt
 
 
 def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> None:  # CTD-AC2, AC 1

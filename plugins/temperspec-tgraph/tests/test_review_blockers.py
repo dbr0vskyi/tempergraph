@@ -118,6 +118,23 @@ def test_rbv_ac2_a_document_that_cannot_be_read_never_means_no_blocker(tmp_path:
     assert res.evidence.strip()
 
 
+@pytest.mark.parametrize("adjustment", [
+    {"thread": "t/x", "changed": [], "left_out": [{"label": "c3", "reason": "later"}]}, None],
+    ids=["criterion-left-out", "continues-none"])
+def test_rbv_ac11_the_verdict_check_reads_no_adjustment(tmp_path: Path, adjustment: dict[str, Any] | None) -> None:
+    # RBV-AC11, AC 1, AC 3: a blocking finding on a left-out criterion still blocks; no finding still passes
+    blocked = _ctx(tmp_path / "a", _doc("1. `src/a.py:3` blocking: criterion 3 has no result"), unit="review_verdict")
+    blocked.adjustment = adjustment
+    res = run_check(GATE, blocked)[0]
+    failing = [f for f in _blockers(res) if f.status == "fail"]
+    assert res.result == "FAIL" and len(failing) == 1 and "finding 1" in failing[0].message
+    assert res.back_to in ("plan", "code")
+    clean = _ctx(tmp_path / "b", _doc("None"), unit="review_verdict")
+    clean.adjustment = adjustment
+    res = run_check(GATE, clean)[0]
+    assert res.result == "PASS" and res.back_to is None
+
+
 def test_rbv_ac4_the_step_is_code_for_changed_files_and_plan_for_untouched_ones(tmp_path: Path) -> None:
     # RBV-AC4, AC 3
     assert _run(tmp_path / "a", _doc("1. `src/a.py:3` blocking: x", "2. `src/a.py:9` blocking: y")).back_to == "code"
