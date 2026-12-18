@@ -41,7 +41,7 @@ def test_registry_and_constants_hold_no_antigravity_executor() -> None:
     assert SHIPPED_EXECUTORS == ("claude",)
     # the name stays reserved in EXECUTOR_NAMES; it is shipped nowhere
     assert "antigravity" not in SHIPPED_EXECUTORS
-    assert "antigravity" in EXECUTOR_NAMES
+    assert EXECUTOR_NAMES == ("claude", "agent-sdk", "messages-api", "antigravity")
 
 
 def test_change_note_e0_12_1_15() -> None:
