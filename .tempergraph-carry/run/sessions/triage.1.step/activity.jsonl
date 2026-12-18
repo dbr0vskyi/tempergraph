@@ -1,0 +1,34 @@
+{"t": 8.156, "n": 1, "ev": "session_started", "session_id": "5110f763-aad6-4c7a-959c-876edbcf4d32", "model": "claude-sonnet-5-5", "tools": ["Bash", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"n": 3, "ev": "resources", "t": 1999848.555, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 197776}
+{"t": 10.146, "n": 3, "ev": "tool_started", "name": "Read", "call_id": "toolu_011LFbkAToqoA7UDAoSG13nq", "capability": "read", "subagent": false, "input_summary": "batch-queue/tasks/ag2-the-engine-names-the-outcome-class-of-an-agy-session-from-its-events-exit-code-and-first-stderr-line.md"}
+{"t": 10.539, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WZJBxxAaXubo1QwShta4Ho", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/task-notes.rule.md"}
+{"t": 10.742, "n": 5, "ev": "tool_finished", "call_id": "toolu_011LFbkAToqoA7UDAoSG13nq", "ok": true, "duration_s": 0.596}
+{"t": 10.798, "n": 6, "ev": "tool_finished", "call_id": "toolu_01WZJBxxAaXubo1QwShta4Ho", "ok": true, "duration_s": 0.259}
+{"t": 10.853, "n": 7, "ev": "tool_started", "name": "Read", "call_id": "toolu_01UnMXWLVi5JFcD2MmLpyLiW", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/documents.rule.md"}
+{"t": 11.192, "n": 8, "ev": "tool_finished", "call_id": "toolu_01UnMXWLVi5JFcD2MmLpyLiW", "ok": true, "duration_s": 0.339}
+{"t": 13.51, "n": 9, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Sk4F74WErNfnY7JRqR18uH", "capability": "search", "subagent": false, "input_summary": "Kind: architecture|executor-antigravity|session-contract|^##"}
+{"t": 13.795, "n": 10, "ev": "tool_finished", "call_id": "toolu_01Sk4F74WErNfnY7JRqR18uH", "ok": true, "duration_s": 0.284}
+{"t": 14.45, "n": 11, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01H5MchkeSVL7KeYpxcxeHFT", "capability": "search", "subagent": false, "input_summary": "^- \\*\\*(EAG|SSN)-(B|AC)\\d+|EAG-B14|SSN-B5|SSN-B11"}
+{"t": 14.684, "n": 12, "ev": "tool_finished", "call_id": "toolu_01H5MchkeSVL7KeYpxcxeHFT", "ok": true, "duration_s": 0.234}
+{"t": 16.284, "n": 13, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Sadu2gUBGZ9D2JEmNkJBK6", "capability": "search", "subagent": false, "input_summary": "Kind: architecture"}
+{"t": 16.393, "n": 14, "ev": "tool_finished", "call_id": "toolu_01Sadu2gUBGZ9D2JEmNkJBK6", "ok": true, "duration_s": 0.109}
+{"t": 16.942, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EqEiR8U63kttq2KfDdWrrf", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/executor-antigravity.spec.md"}
+{"t": 17.097, "n": 16, "ev": "tool_finished", "call_id": "toolu_01EqEiR8U63kttq2KfDdWrrf", "ok": true, "duration_s": 0.155}
+{"t": 17.785, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01TfgrBWXtWyPNbKhvQy7yyS", "capability": "search", "subagent": false, "input_summary": "antigravity|outcome class|exit code|stderr"}
+{"t": 18.149, "n": 18, "ev": "tool_finished", "call_id": "toolu_01TfgrBWXtWyPNbKhvQy7yyS", "ok": true, "duration_s": 0.364}
+{"n": 20, "ev": "resources", "t": 1999858.601, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 223328}
+{"t": 20.556, "n": 20, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0164pti3J7RrLwrB1tNw1oQs", "capability": "search", "subagent": false, "input_summary": "Kind: architecture"}
+{"t": 20.733, "n": 21, "ev": "tool_finished", "call_id": "toolu_0164pti3J7RrLwrB1tNw1oQs", "ok": true, "duration_s": 0.177}
+{"t": 21.404, "n": 22, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SBLqxihaiJBQD6tjAVKgSj", "capability": "search", "subagent": false, "input_summary": "SSN-B(5|7|11|12)"}
+{"t": 21.604, "n": 23, "ev": "tool_finished", "call_id": "toolu_01SBLqxihaiJBQD6tjAVKgSj", "ok": true, "duration_s": 0.2}
+{"t": 27.665, "n": 24, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01U7D61Bx1Nnwo4x2NwNNupt", "capability": "list", "subagent": false, "input_summary": "plugins/tempergraph/docs/{adr,research,plans}/*antigravity*"}
+{"t": 27.891, "n": 25, "ev": "tool_finished", "call_id": "toolu_01U7D61Bx1Nnwo4x2NwNNupt", "ok": true, "duration_s": 0.227}
+{"t": 28.803, "n": 26, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01GwpF1LwiUSXSy1pw5iVmJY", "capability": "search", "subagent": false, "input_summary": "SSN-B5 |SSN-B11 |### SSN-B7|usage_limit"}
+{"t": 28.936, "n": 27, "ev": "tool_finished", "call_id": "toolu_01GwpF1LwiUSXSy1pw5iVmJY", "ok": true, "duration_s": 0.133}
+{"t": 29.04, "n": 28, "ev": "tool_started", "name": "Glob", "call_id": "toolu_016L9AQVTTMpz2hkB3nU2vP9", "capability": "list", "subagent": false, "input_summary": "docs/tasks/ag*.md"}
+{"t": 29.28, "n": 29, "ev": "tool_finished", "call_id": "toolu_016L9AQVTTMpz2hkB3nU2vP9", "ok": true, "duration_s": 0.24}
+{"n": 31, "ev": "resources", "t": 1999868.643, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 225584}
+{"t": 33.42, "n": 31, "ev": "text", "last_line": "Triage is nearly done. I've read the task, the rule files and the spec text for EAG-B14 and the session contract. I'm writing the note now, then I'll run the check preview."}
+{"n": 32, "ev": "resources", "t": 1999878.67, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 225808}
+{"n": 33, "ev": "resources", "t": 1999888.704, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 225808}
+{"n": 34, "ev": "resources", "t": 1999898.729, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 225808}
