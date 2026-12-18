@@ -1,6 +1,6 @@
 """What the package does with the adjustment of a thread that continues another (spec `continued-thread`): how a
 label names a criterion, the note the early steps are given, and the evidence block the checks of the review, code and
-outcome gates hand their judges. Plain functions of a context: no model. A thread that continues none gets the empty
+outcome gates hand their judges (for the review gate, with the sentence of CTD-B14). Plain functions of a context: no model. A thread that continues none gets the empty
 text from each of them, so its prompts are the base's."""
 
 from __future__ import annotations
@@ -162,8 +162,8 @@ def adjustment_note(ctx: Any) -> str:
 
 def evidence_block(ctx: Any, gate: str) -> str:
     """The lines a check of the gate `review`, `code` or `outcome` adds to its evidence: the criterion each label
-    names, the data sentence and the sentences of the gate (CTD-B4 to CTD-B7), at most 1,500 characters; the empty text
-    without entries."""
+    names, the data sentence and the sentences of the gate (CTD-B4 to CTD-B7; for the gate `review` the sentence of
+    CTD-B14 about the section `Examined`), at most 1,500 characters; the empty text without entries."""
     found = entries(ctx)
     if not found:
         return ""
@@ -176,14 +176,13 @@ def evidence_block(ctx: Any, gate: str) -> str:
         if gate in ("code", "outcome"):
             tail.append("The absence of a result, a plan row, a test and code for a left-out criterion is no defect of "
                         "this thread and is held against no criterion of this gate.")
+        if gate == "review" and any(
+                criterion_number(e.label, _known(ctx)) is not None for e in found if e.kind == "left_out"):
+            tail.append("The absence of an item of the section `Examined` for a left-out criterion is held against "
+                        "no criterion of this gate.")
         if gate == "outcome":
             tail.append("Grade the criterion that asks that each acceptance criterion of the task be achieved over "
                         "the criteria not left out.")
-        if gate == "review":
-            tail.append("For this thread, count as no blocking finding one whose only ground is that the result of a "
-                        "left-out criterion is missing, and count as blocking each finding that gives another ground "
-                        "of the blocking rule, whichever criterion its text names. This wins over the brief lines "
-                        "that grade every blocking finding UNMET.")
     if changed:
         tail.append("A changed criterion is graded as the triage note states it; the reason of its entry says why it "
                     "differs from the thread it continues.")

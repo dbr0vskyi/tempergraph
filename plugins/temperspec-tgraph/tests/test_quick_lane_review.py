@@ -158,9 +158,9 @@ def test_irv_ac27_ac11_the_review_check_of_a_quick_run_names_the_code_step_in_it
     work = _work(tmp_path)
     blocking = "1. `src/a.py:3` blocking: criterion 2 is not met"
     # a file the change did not touch: a planned run goes to `plan`, a quick run to `code`
-    plain = checks.review_check(_check_ctx(work, "plan", blocking))
+    plain = checks.review_verdict_check(_check_ctx(work, "plan", blocking))
     assert plain.evidence.splitlines()[0] == "Blocking findings, go back to the `plan` step:"
-    quick = checks.review_check(_check_ctx(work, "quick", blocking))
+    quick = checks.review_verdict_check(_check_ctx(work, "quick", blocking))
     assert quick.evidence.splitlines()[0] == "Blocking findings, go back to the `code` step:"
     assert not [f for f in plain.findings + quick.findings if f.criterion == "ts-rev-step"]  # ts-rev-step
 

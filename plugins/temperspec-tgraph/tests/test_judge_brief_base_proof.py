@@ -39,7 +39,7 @@ def _after_base_proof_bullet(text: str) -> str:
     return said[said.index("does not show it", start):]
 
 
-@pytest.mark.parametrize("name", ["code", "independent_review"])
+@pytest.mark.parametrize("name", ["code"])
 def test_jrd_ac20_a_brief_leaves_a_not_verified_file_to_the_landing_review_and_advises_no_base_run(
         name: str) -> None:
     # JRD-AC20, AC 3
@@ -56,7 +56,7 @@ def test_jrd_ac20_a_brief_leaves_a_not_verified_file_to_the_landing_review_and_a
     assert "a pass of `ts-code-without` does not show it" in whole
 
 
-@pytest.mark.parametrize("name", ["code", "independent_review"])
+@pytest.mark.parametrize("name", ["code"])
 def test_jrd_ac21_the_judge_input_of_a_not_verified_file_holds_the_brief_and_no_advice_to_run_a_base_proof(
         tmp_path: Path, name: str) -> None:
     # JRD-AC21, AC 3

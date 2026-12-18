@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-rev-examined",
+  "gate": "independent_review",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "reach": {
+    "ts-rev-examined": "findings"
+  },
+  "seed": {
+    "criterion_id": "ts-rev-examined",
+    "expected": "UNMET",
+    "reason": "The findings document has no Examined section, so no acceptance criterion has an item that names where it was examined."
+  },
+  "proposals": []
+}

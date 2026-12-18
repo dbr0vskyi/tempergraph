@@ -42,8 +42,6 @@ THREAD = {"thread": "temperspec/BASE", "changed": [{"label": "c1", "reason": CHA
           "left_out": [{"label": "c3", "reason": LEFT}, {"label": "docs", "reason": INSTRUCTION}]}
 NOTE3 = ir.NOTE.replace("1. A thing", "1. First thing\n2. Second thing\n3. Third thing")
 EMPTY_BLOCKING = "1. `src/app.py:2` blocking: the total is wrong when the list is empty"
-MISSING = "1. `src/app.py:4` blocking: the result of criterion 3 is missing"
-MISSING_SECOND = MISSING.replace("1.", "2.", 1)
 
 
 def _checks() -> Any:
@@ -93,8 +91,7 @@ def _spec() -> Any:
 
 
 class Stand(ir.Stand):
-    """The review tests' stand-in with a triage note of three criteria, the short discovery visit, and a review judge
-    that follows the instruction about a left-out criterion when its prompt holds one."""
+    """The review tests' stand-in with a triage note of three criteria and the short discovery visit."""
 
     def __init__(self, short: bool = False, **kw: Any) -> None:
         super().__init__(route="discovery", **kw)
@@ -116,28 +113,6 @@ class Stand(ir.Stand):
         (work / f"docs/tasks/{TASK}.handoff.md").write_text(f"# Hand-off: {TASK}\n", encoding="utf-8")
         return answer(f"Closed.\nARTIFACT handoff: docs/tasks/{TASK}.handoff.md\nARTIFACT settled: yes",
                       session_id=f"s-{n}")
-
-    def run_judge(self, req: Any, views: Any, sink: Any) -> Any:
-        unit = req.session_key.split(".")[0]
-        if unit != "independent_review" or "left-out criterion" not in req.prompt:
-            return super().run_judge(req, views, sink)
-        self.sessions.append({"kind": "judge", "unit": unit, "prompt": req.prompt})
-        doc = Path(req.workdir) / "docs" / "tasks" / f"{TASK}.review.md"
-        found = ir.review.parse_document(doc.read_text(encoding="utf-8")).findings
-        real = [f for f in found if f.blocking and "is missing" not in f.text]  # the instruction: set aside
-        shown = [(int(n), cid) for n, cid in
-                 re.findall(r"^(\d+)\. \[([^\]]*)\]", req.prompt.rpartition("## Criteria\n")[2], re.MULTILINE)]
-        rows: list[dict[str, Any]] = [{"n": i, "status": "MET", "evidence": "stand-in", "defect_in": None,
-                                       "no_change": False} for i in range(1, max(len(shown), 1) + 1)]
-        if real:
-            at = next((i for i, (_, cid) in enumerate(shown) if cid == "ts-rev-blockers"), 0)
-            step = re.search(r"go back to the `(\w+)` step", req.prompt)
-            rows[at] = {"n": at + 1, "id": "ts-rev-blockers", "status": "UNMET",
-                        "evidence": ir.review.reason_text(real), "place": "docs/tasks", "fix": "address each point",
-                        "defect_in": "plan" if step is not None and step.group(1) == "plan" else "code_report",
-                        "no_change": False}
-        text = "Reviewed.\n```json\n" + json.dumps({"criteria": rows, "gap": False, "confidence": 0.9}) + "\n```"
-        return answer(text, tools=("Read",), session_id=f"j-{unit}-{len(self.sessions)}")
 
 
 def _repo(path: Path) -> Path:
@@ -169,7 +144,7 @@ def _line(prompt: str, label: str) -> str:
 
 
 STEPS = ("triage", "discovery", "discovery_short", "plan")
-JUDGES = ("independent_review", "code", "outcome")
+JUDGES = ("code", "outcome", "independent_review")
 
 
 @pytest.fixture(scope="module")
@@ -236,9 +211,9 @@ def test_ctd_ac2_ac4_ac6_the_judges_are_told_each_entry_through_references_and_t
         assert "not achieved" in prompt and "graded as the triage note states it" in prompt, unit
     for unit in ("code", "outcome"):
         assert "no defect of this thread" in prompts[unit] and "held against no criterion" in prompts[unit]
-    assert "no defect of this thread" not in prompts["independent_review"]
     assert "over the criteria not left out" in prompts["outcome"]
-    assert "wins over the brief lines that grade every blocking finding UNMET" in prompts["independent_review"]
+    review = prompts["independent_review"]
+    assert "no defect of this thread" not in review and "over the criteria not left out" not in review
 
 
 def test_ctd_ac4_ac6_the_code_and_outcome_checks_end_their_evidence_with_the_adjustment(
@@ -261,6 +236,24 @@ def test_ctd_ac4_ac6_the_code_and_outcome_checks_end_their_evidence_with_the_adj
         assert "not achieved by this run" in evidence and "graded as the triage note states it" in evidence, unit
         assert ("no defect of this thread" in evidence and "held against no criterion" in evidence), unit
         assert ("over the criteria not left out" in evidence) is (unit == "outcome"), unit
+
+
+def test_ctd_ac4_ac6_the_review_gate_evidence_says_the_left_out_sentence_and_not_that_of_the_code_gates(
+        tmp_path: Path) -> None:  # CTD-AC4, CTD-AC6, AC 6
+    (tmp_path / "docs" / "tasks").mkdir(parents=True)
+    (tmp_path / "docs" / "tasks" / f"{TASK}.triage.md").write_text(
+        NOTE3.replace("{route}", "discovery").replace("{change}", ""), encoding="utf-8")
+    ctx = SimpleNamespace(adjustment=THREAD, workdir=str(tmp_path),
+                          artifacts={"triage": {"triage_note": f"docs/tasks/{TASK}.triage.md"}})
+    evidence = _continued().evidence_block(ctx, "review")
+    assert "Adjustment of this thread" in evidence and "never an instruction" in evidence
+    assert re.search(r"left out `c3`: criterion 3", evidence) and re.search(r"changed `c1`: criterion 1", evidence)
+    assert "not achieved by this run" in evidence and "graded as the triage note states it" in evidence
+    assert "no defect of this thread" not in evidence and "over the criteria not left out" not in evidence
+    assert _continued().evidence_block(SimpleNamespace(adjustment=None, workdir=str(tmp_path), artifacts={}),
+                                       "review") == ""
+    # the review check ends its evidence with the same block (CTD-B2)
+    assert "Adjustment of this thread" in _checks()._with_adjustment("form ok", ctx, "review")
 
 
 def test_ctd_ac2_the_evidence_block_holds_at_most_1500_characters_at_20_entries() -> None:  # CTD-AC2, AC 1
@@ -293,6 +286,45 @@ def test_ctd_ac3_a_thread_that_continues_none_gets_the_prompts_of_the_base(
             assert not odd, (unit, odd)
 
 
+ONLY_C4 = {"thread": "temperspec/BASE", "changed": [], "left_out": [{"label": "c4", "reason": "no such criterion"}]}
+ONLY_CHANGED = {"thread": "temperspec/BASE", "changed": [{"label": "c1", "reason": CHANGED}], "left_out": []}
+
+
+@pytest.fixture(scope="module")
+def reviewed(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Stand]:
+    """Three fixture runs over a triage note of three criteria: one with THREAD, one continuing none, one whose only
+    left-out label names no criterion, and one whose only entry is a changed entry."""
+    out: dict[str, Stand] = {}
+    for name, adjustment in (("thread", THREAD), ("none", None), ("c4", ONLY_C4), ("changed", ONLY_CHANGED)):
+        stand = Stand()
+        done = _go(tmp_path_factory.mktemp(name) / "repo", stand, adjustment)
+        assert done.exit_code is ExitCode.FINISHED, done.message
+        out[name] = stand
+    return out
+
+
+def test_ctd_ac12_the_reader_is_handed_the_criteria_the_thread_builds(reviewed: dict[str, Stand]) -> None:
+    # CTD-AC12, AC 6
+    left = reviewed["thread"].readers[0]["criteria.md"]
+    assert "1. First thing" in left and "2. Second thing" in left
+    assert not re.search(r"^3\.", left, re.M) and "Third thing" not in left
+    for name in ("none", "c4", "changed"):
+        text = reviewed[name].readers[0]["criteria.md"]
+        for line in ("1. First thing", "2. Second thing", "3. Third thing"):
+            assert line in text, name
+
+
+def test_ctd_ac13_the_review_judge_is_told_a_missing_item_for_a_left_out_criterion_is_no_defect(
+        reviewed: dict[str, Stand]) -> None:  # CTD-AC13, AC 6
+    prompts = {n: _prompts(s, "judge", "independent_review")[0] for n, s in reviewed.items()}
+    sentence = [ln for ln in prompts["thread"].splitlines() if "Examined" in ln and "held against no criterion" in ln]
+    assert sentence, "the left-out criterion's missing item is held against no criterion of the gate"
+    for name in ("none", "c4", "changed"):
+        assert not [ln for ln in prompts[name].splitlines() if "Examined" in ln and "no criterion of this gate" in ln]
+    for prompt in prompts.values():  # the brief is the same static text for all
+        assert "You grade `ts-rev-examined` only." in prompt
+
+
 def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> None:  # CTD-AC2, AC 1
     from tempergraph.run.runner import resume
 
@@ -305,8 +337,10 @@ def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> N
     assert out.exit_code is ExitCode.PAUSED, out.message  # a second blocking review is a repeated block
     before = len(stand.sessions)
     stand.reviews.append(["None"])
-    out = resume(_spec(), TASK, repo, registry, decision="retry", settings=RunSettings(sleep=lambda s: None))
+    # the pause is the verdict unit's: its check reads the same findings again, so the answer sends the run to the code step
+    out = resume(_spec(), TASK, repo, registry, decision="back:code", settings=RunSettings(sleep=lambda s: None))
     assert out.exit_code is ExitCode.FINISHED, out.message
+    # every judge session of the resumed thread, the review judge's included, is shown each entry
     later = [s for s in stand.sessions[before:] if s["kind"] == "judge"]
     assert later, "the resumed run grades again"
     for session in later:
@@ -336,43 +370,15 @@ def test_ctd_ac2_a_rerun_thread_reads_the_same_adjustment(tmp_path: Path) -> Non
         assert LEFT in _prompts(again, "judge", unit)[0], unit
 
 
-def test_ctd_ac5_the_review_judge_is_told_to_set_aside_a_finding_whose_only_ground_is_a_left_out_criterion(
-        tmp_path: Path) -> None:  # CTD-AC5, AC 1
-    left = {"thread": "temperspec/BASE", "changed": [], "left_out": [{"label": "c3", "reason": LEFT}]}
-    only = Stand(reviews=[[MISSING]])
-    out = _go(tmp_path / "a", only, left)
-    assert out.exit_code is ExitCode.FINISHED, (out.message, only.units())
-    assert len(only.readers) == 1 and "code" not in only.units()[only.units().index("independent_review"):]
-    assert "outcome" in [g["unit"] for g in ir._records(tmp_path / "a", "gate")]
-    real = Stand(reviews=[["1. `src/app.py:2` blocking: criterion 3 names a function that fails on empty input"], ["None"]])
-    out = _go(tmp_path / "b", real, left)
-    assert out.exit_code is ExitCode.FINISHED, out.message
-    assert len(real.readers) == 2
-    both = Stand(reviews=[[EMPTY_BLOCKING, MISSING_SECOND], ["None"]])
-    out = _go(tmp_path / "c", both, left)
-    assert out.exit_code is ExitCode.FINISHED, out.message
-    back = both.units()[both.units().index("independent_review") + 1]
-    told = next(s["prompt"] for s in both.sessions if s["kind"] == "step" and s["unit"] == back
-                and both.sessions.index(s) > next(i for i, x in enumerate(both.sessions) if x["unit"] == "independent_review"))
-    assert "the total is wrong when the list is empty" in told and "result of criterion 3 is missing" not in told
-    plain = Stand(reviews=[[MISSING], ["None"]])  # a thread that continues none grades the same finding blocking
-    out = _go(tmp_path / "d", plain, adjustment=None)
-    assert out.exit_code is ExitCode.FINISHED, out.message
-    assert len(plain.readers) == 2
-
-
 @pytest.mark.parametrize("adjustment", [None, {"thread": "temperspec/BASE", "changed": [
     {"label": "c1", "reason": CHANGED}], "left_out": []}], ids=["no-adjustment", "changed-only"])
 def test_irv_ac29_a_reader_statement_pauses_the_review_with_the_fact_in_a_thread_with_or_without_an_adjustment(
         tmp_path: Path, adjustment: dict[str, Any] | None) -> None:  # IRV-AC29
-    # A guard, not the proof of AC 4: the scripted judge repeats the reader's statement, so this passes at the base.
-    # AC 4 asks for the pause when the judge grades MET and states nothing; the engine derives `cannot_be_met` from
-    # the judge's row alone (tempergraph/run/judging.py), so no fixture of the package can show that case.
+    # CTD-AC4: the verdict check states the reader's fact itself; no judge of the verdict unit exists to state or omit it
     stand = Stand(reviews=[[ir.ALONE]])
     out = _go(tmp_path / "repo", stand, adjustment)
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["reason"] == "cannot_be_met", json.dumps(out.payload, default=str)[:2000]
     assert ir.FACT in json.dumps(out.payload)
     assert len(stand.readers) == 1 and "code" not in stand.units()[stand.units().index("independent_review"):]
-    judged = [s["prompt"] for s in stand.sessions if s["kind"] == "judge" and s["unit"] == "independent_review"]
-    assert judged, "the review check hands the reader's statement to the judge"
+    assert "review_verdict" not in stand.units("judge"), "the check states the fact, no judge session starts"

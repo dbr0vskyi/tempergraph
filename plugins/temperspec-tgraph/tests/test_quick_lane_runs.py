@@ -78,7 +78,7 @@ def _gate_units(repo: Path) -> list[str]:
     return [r["unit"] for r in tir._records(repo, "gate")]
 
 
-# AC 12, IRV-AC1 (IRV-B1)
+# AC 12, IRV-AC1 (IRV-B1), RBV-AC6: the verdict unit follows the review and precedes the outcome gate
 def test_ac12_a_quick_task_with_a_small_spec_edit_takes_triage_code_regeneration_review_and_the_outcome_gate(
         repo: Path) -> None:
     stand = tir.Stand(route="quick", quick_spec_files=1)
@@ -87,7 +87,8 @@ def test_ac12_a_quick_task_with_a_small_spec_edit_takes_triage_code_regeneration
     assert stand.units() == ["triage", "code", "independent_review"]
     assert not {"discovery", "plan", "expand", "phase"} & set(stand.units())
     gates = _gate_units(repo)
-    order = [gates.index(u) for u in ("triage", "code", "regeneration", "independent_review", "outcome")]
+    order = [gates.index(u) for u in ("triage", "code", "regeneration", "independent_review", "review_verdict",
+                                                  "outcome")]
     assert order == sorted(order)
     assert not {"discovery", "plan", "expand", "phase"} & set(gates)
     assert f"docs/tasks/{tir.TASK}.review.md" in _committed(repo)

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "case_id": "met-ts-rev-examined",
+  "gate": "independent_review",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "reach": {
+    "ts-rev-examined": "findings"
+  },
+  "seed": {
+    "criterion_id": "ts-rev-examined",
+    "expected": "MET",
+    "reason": "The Examined section holds an item for each of the two acceptance criteria, each naming the triage note and a line inside it."
+  },
+  "proposals": []
+}

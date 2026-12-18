@@ -1,5 +1,19 @@
 {
   "result": "PASS",
-  "findings": [],
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-7.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
   "evidence": "4 checked\nBlocking findings, go back to the `code` step:\n1. `src/tool/config.py:7` the exit code is 1, not 2"
 }

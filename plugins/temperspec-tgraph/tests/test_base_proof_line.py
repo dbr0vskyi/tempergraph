@@ -50,22 +50,16 @@ def _lines(evidence: str) -> list[str]:
     return [ln for ln in evidence.splitlines() if ln.startswith("Base proof:")]
 
 
-def _review(root: Path, base: str) -> str:
-    return str(checks.review_check(context(root, base, unit="review")).evidence)
-
-
-def test_jrd_ac18_the_review_check_holds_the_line_the_code_check_made_also_at_a_second_visit(tmp_path: Path) -> None:
+def test_jrd_ac18_the_code_check_holds_its_line_also_at_a_second_visit(tmp_path: Path) -> None:
     # JRD-AC18, AC 2
     root, base = _repo(tmp_path)
     res, _ = gate(root, base, script=_script())
     assert _lines(res.evidence) == [LINE], res.evidence
-    assert _lines(_review(root, base)) == [LINE]
     again, _ = gate(root, base, script=_script())
     assert _lines(again.evidence) == [LINE]
-    assert _lines(_review(root, base)) == [LINE]
 
 
-def test_jrd_ac18_neither_evidence_holds_a_line_when_the_code_check_asked_for_no_base_run(
+def test_jrd_ac18_the_evidence_holds_no_line_when_the_code_check_asked_for_no_base_run(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # JRD-AC18, AC 2
     root, base = _repo(tmp_path)
@@ -73,4 +67,3 @@ def test_jrd_ac18_neither_evidence_holds_a_line_when_the_code_check_asked_for_no
     monkeypatch.setattr(base_files, "Ctx", _Failing)
     res, _ = gate(root, base, script=_script())
     assert _lines(res.evidence) == [], res.evidence
-    assert _lines(_review(root, base)) == []

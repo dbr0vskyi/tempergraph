@@ -22,7 +22,7 @@ What the code gate does so that a criterion is not passed with a test that would
 - The `Guard` column of a plan's task table and how the planning steps are told to fill it: `plan-rows.spec.md`
 - That a criterion has a test that carries its id and is not skipped: `criterion-tests.spec.md`
 - How the starts and seconds of a base run are counted for the run: `verification-commands.spec.md`
-- What the judges of the code gate and of the review gate are handed and told about the `Base proof:` line: `judge-reading.spec.md`
+- What the judge of the code gate is handed and told about the `Base proof:` line: `judge-reading.spec.md`
 - The laying of files over a base checkout, the base checkout's removal and the key of a stored run: `../../../tempergraph/docs/specs/command-run-overlay.spec.md`
 
 ## Behaviours

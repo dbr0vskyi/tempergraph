@@ -1,5 +1,19 @@
 {
   "result": "PASS",
-  "findings": [],
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-7.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
   "evidence": "4 checked\nno finding blocks"
 }

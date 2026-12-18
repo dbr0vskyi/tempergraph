@@ -123,6 +123,12 @@
       "approval": false
     },
     {
+      "name": "review_verdict",
+      "kind": "script",
+      "summary": "",
+      "approval": false
+    },
+    {
       "name": "outcome",
       "kind": "outcome",
       "summary": "outcome gate",
@@ -210,6 +216,10 @@
     "independent_review.judge",
     "independent_review.gate",
     "independent_review.human",
+    "review_verdict.step",
+    "review_verdict.judge",
+    "review_verdict.gate",
+    "review_verdict.human",
     "outcome.step",
     "outcome.judge",
     "outcome.gate",
@@ -2174,23 +2184,13 @@
     ],
     [
       "independent_review.gate",
-      "outcome.step",
+      "review_verdict.step",
       "PROCEED"
     ],
     [
       "independent_review.gate",
       "independent_review.step",
       "RETRY"
-    ],
-    [
-      "independent_review.gate",
-      "plan.step",
-      "BACK"
-    ],
-    [
-      "independent_review.gate",
-      "code.step",
-      "BACK"
     ],
     [
       "independent_review.gate",
@@ -2204,22 +2204,12 @@
     ],
     [
       "independent_review.human",
-      "outcome.step",
+      "review_verdict.step",
       "decision"
     ],
     [
       "independent_review.human",
       "independent_review.step",
-      "decision"
-    ],
-    [
-      "independent_review.human",
-      "plan.step",
-      "decision"
-    ],
-    [
-      "independent_review.human",
-      "code.step",
       "decision"
     ],
     [
@@ -2284,6 +2274,11 @@
     ],
     [
       "independent_review.human",
+      "plan.step",
+      "decision"
+    ],
+    [
+      "independent_review.human",
       "code_mode.step",
       "decision"
     ],
@@ -2295,6 +2290,11 @@
     [
       "independent_review.human",
       "phase.step",
+      "decision"
+    ],
+    [
+      "independent_review.human",
+      "code.step",
       "decision"
     ],
     [
@@ -2315,6 +2315,166 @@
     [
       "independent_review.human",
       "independent_review.judge",
+      "decision"
+    ],
+    [
+      "review_verdict.step",
+      "review_verdict.judge",
+      "next"
+    ],
+    [
+      "review_verdict.judge",
+      "review_verdict.gate",
+      "next"
+    ],
+    [
+      "review_verdict.gate",
+      "outcome.step",
+      "PROCEED"
+    ],
+    [
+      "review_verdict.gate",
+      "review_verdict.step",
+      "RETRY"
+    ],
+    [
+      "review_verdict.gate",
+      "plan.step",
+      "BACK"
+    ],
+    [
+      "review_verdict.gate",
+      "code.step",
+      "BACK"
+    ],
+    [
+      "review_verdict.gate",
+      "review_verdict.human",
+      "ESCALATE"
+    ],
+    [
+      "review_verdict.gate",
+      "__end__",
+      "STOP"
+    ],
+    [
+      "review_verdict.human",
+      "outcome.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "review_verdict.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "plan.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "code.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "prepare.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "setup_route.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "list_components.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "read_component.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "setup.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "triage.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "discovery_short.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "read_gap.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "owner_questions.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "ask_route.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "ask_owner.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "discovery.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "code_mode.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "expand.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "phase.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "regeneration.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "code_join.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "independent_review.step",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "__end__",
+      "decision"
+    ],
+    [
+      "review_verdict.human",
+      "review_verdict.judge",
       "decision"
     ],
     [
@@ -2399,6 +2559,11 @@
     ],
     [
       "outcome.gate",
+      "review_verdict.step",
+      "BACK"
+    ],
+    [
+      "outcome.gate",
       "outcome.human",
       "ESCALATE"
     ],
@@ -2475,6 +2640,11 @@
     [
       "outcome.human",
       "independent_review.step",
+      "decision"
+    ],
+    [
+      "outcome.human",
+      "review_verdict.step",
       "decision"
     ],
     [
@@ -2538,5 +2708,5 @@
       "next"
     ]
   ],
-  "digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8"
+  "digest": "1c742ea33e102f9f2dd796663b57186ae2b9b133edcf460b1ce8856444ac0fb3"
 }
