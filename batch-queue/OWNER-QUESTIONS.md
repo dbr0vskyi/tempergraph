@@ -30,13 +30,15 @@ State on 2026-12-14 (holds over the lines of 2026-12-13 where they differ): nine
 
 State on 2026-12-16 (holds over the lines of 2026-12-14 where they differ): the owner answered in an interactive session on 2026-12-15 (D100 to D112): Q55, Q56, Q57, Q59, Q60, Q62, Q65, Q66, Q67, Q70 and Q72; each question carries its answer at its end. The owner delegated seven questions ("You decide, I review after"): Q58, Q63, Q64, Q68, Q69, Q71 and Q73, which the operator decided (D114 to D120); each is marked as the operator's decision, open to the owner's correction, and none is an owner decision. Open for the owner in section A: Q74 (is a new gate capability a minor version), Q61, and the carried Q52 and g4b limit question. Q74 holds the release of 0.12.1 and 0.9.1 only if the answer is a minor version (D110); the others hold no run.
 
+State on 2026-12-18, evening (holds over the lines of 2026-12-16 where they differ): the owner answered in interactive sessions Q75 ("No: keep the judge, add a real criterion"; D139) and Q76 ("Raise the engine's limit"; D141); they are answered below. The owner's sentence of 2026-12-18 ("apply your best judgement and efforts to find answers and proceed in standalone recording the decisions made", D152) puts the operator in standalone mode: Q74 (release as 0.13.0 and 0.10.0), Q77 (exit code stays 1) and Q78 (usage across a resume, decided per slice) are the operator's decisions, each open to the owner's correction. The other decisions of the operator in this period are D131 to D164 in `HANDOVER.md`, "Decided 2026-12-16 to 2026-12-18". Still open for the owner: whether the HITL branch `tg/temperspec/sync-ids` (local commits only) is wanted; whether the CI jobs `site` and `monitor` become required checks of the ruleset; the stable machine id in the bodies of old loop issues (D108); engine faults in the loop (kept as built, D152); the 13 review-category loop issues (to close after `lr1`, D152) and #528; the carried Q61, Q52 and the g4b limit question; the sign-in and credentials of `agy` (owner-only, never an agent). No question holds a live run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q75.
+- Ids are stable: a removed id is not reused. The next free id is Q79.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -269,6 +271,42 @@ The request `n6b` first kept it as proof and asked the run to tell it from an un
 
 The operator's notes give no recommendation. Meanwhile: b (as landed). The release of 0.12.1 and 0.9.1 waits for `k2` (D110), so the answer is needed before it.
 
+**Decided 2026-12-18 by the operator (D152), open to the owner's correction: a.** The content goes on trunk as engine 0.13.0 and temperspec 0.10.0 at the release preparation (added capabilities are on trunk: `readers` of `e2a`, the back target and `cannot_be_met` of `g7`, `improve held` of `f12`, the 30-unit blueprint of `g9`), to confirm with the owner; the merge of #586 is the owner's.
+
+### Q75. May a model step's gate hold no judge when a check verifies every criterion? (`v1b`, the engine's judge rule)
+
+The engine refuses a model step's gate with no judge (`validate.py` judge-missing; the rule is OVR-B6, WFM-B8, the opening of `judge-and-verdict.spec.md` and assumption B2 of an accepted record). `v1b` wanted the review blockers decided by a check, which left the reader's gate with no honest judged criterion. The operator first decided to land an engine request `g8` (a model step's gate may hold no judge when its check verifies every criterion) before `v1b` went on (D140), then asked the owner and corrected its own earlier statement that no spec states the rule.
+
+The owner was asked with three options; the notes record the question and the answer, not the lettered options.
+
+**Answered 2026-12-17 (D139), by the owner in an interactive choice: "No: keep the judge, add a real criterion"**: the rule stands. Built in `v1b` (landed `3ed735a3b`): the reader keeps its judge with one new honest criterion, `ts-rev-examined` (the review examined each acceptance criterion), which is unscored until a person labels cases; a script unit decides blockers, step and statement. `g8` was not started.
+
+### Q76. Does the engine's blueprint limit of 20 units stay, or is it raised? (`v1b`, SCF-B9)
+
+The two-unit design of `v1b` makes the workflow 21 units. The blueprint takes 1 to 20 (SCF-B9, `MAX_UNITS` in `author/blueprint.py`); three tests compare the blueprint with the built workflow and fail, and the run did not weaken them. No record or stated reason for 20 was found.
+
+The owner was asked with three options; the notes record the question and the answer, not the lettered options.
+
+**Answered 2026-12-17 (D141), by the owner in an interactive choice: "Raise the engine's limit"**. Built as `g9` (landed `168881cac`): up to 30 units. The spec does not say why 30 (small follow-up).
+
+### Q77. Should a workflow that is not loaded exit 2 instead of 1? (`e3`, CLI-B1 and the exit table)
+
+CLI-B1 says a not-loaded workflow exits 1 by a stated spec rule; the exit table says 2 for refused-before-spend. The request `e3` was written to change messages and records only, so the operator edited its criterion 5: the exit code stays 1.
+
+- a. Leave it as CLI-B1 says (exit 1). Trade-off: the table and the rule differ in one place.
+- b. Change it to 2. Trade-off: a changed exit code is a behaviour change for scripts that read it.
+
+**Decided by the operator (D147, D152), open to the owner's correction: a.** `e3` landed (`23132c95a`) with no exit code changed.
+
+### Q78. How is usage summed across a resume for an executor that reports cumulative figures? (`ag1b`, SSN-B6)
+
+`agy` reports usage that is CUMULATIVE on a resumed conversation. No behaviour states how a resume's usage is counted (SSN-B6 lists fields only).
+
+- a. Report as the tool gives it and mark it cumulative; no subtraction in the parser; decide the summing in the slice that connects the executor to session records. Trade-off: the double count is possible until that slice.
+- b. Subtract in the parser. Trade-off: the parser needs the previous figure.
+
+**Decided by the operator (D151, D152), open to the owner's correction: a**, per slice (G4 and U2 of `ag1b`).
+
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
 Neither is landed. `q7` met its three criteria but the landing review found two defects (D48); `q7b` was stopped because its criterion needs an engine change: a unit cannot read the gate verdict of one item of a map (comment on #391; branch `tg/temperspec/q7b`). The hand-over of 2026-12-09 still lists Q52 as the owner's. The options and the recommendation are in D48 and the comment on #391; the operator's notes of this pass do not restate them.
@@ -286,6 +324,11 @@ Meanwhile: the limit behaves as the landed code says.
 - A new decision record was added by the run of `m2` (#392) and is on `dbr0vskyi/trunk`, to read: `plugins/tempergraph/docs/adr/a-sequential-map-may-send-the-run-back-from-an-item.adr.md` (88 lines; it lifts the refusal of MAP-B11 for maps whose items run one after another, the operator's decision in the table "Taken in standalone mode" of `HANDOVER.md`).
 - The decision record of `g1` (`plugins/tempergraph/docs/adr/a-long-command-takes-a-turn-that-every-run-on-the-machine-shares.adr.md`) has no status line and no row in the records index (`plugins/tempergraph/docs/adr/README.md`). To be fixed at the next landing, as a status line and an index row only; its body is not edited.
 - The loop issues the review left open on purpose (D125): #383, #453, #456, #519 and #451, which the review says need the owner's eye or are to keep. A privacy item without a decision: an operating-system release string in loop report bodies shows the machine class (D124).
+- Operator's decisions of 2026-12-16 to 2026-12-18 open to correction (D131 to D164): the design answers at pauses (D132, D133, D138, D140, D142, D151, D156, D157, D161), F1 of the `v1b` landing (D143), the release version 0.13.0 and 0.10.0 (Q74), the loop issue closures of #472 and #479 (D146), G4 and U2 usage marking (D151), G7 and U1 check purity (D156), the run on the second repository and its limits (D154), the friction-lens engine faults waiting for a second run (D137), the narrowing of a task by a ruling not enforced (D136).
+- A known gap of Q60 (D136): `resume --ruling` accepts any text, so "a ruling clarifies and never narrows" holds as an operator rule and skill text, not as enforcement.
+- Q68 points for review (D136): a module the change was meant to create reads as missing at the base and pauses a person; module detection matches Python interpreters only.
+- The unscored judge `ts-rev-examined` needs labelled cases by a person (D143); the loop issue measures (precision, effect, latency) wait for `lr1` (D145).
+- Terms of a scripted consumer sign-in for `agy` (D150): not legal advice; the sign-in, the isolated config home probe P-AG-1 and any credential are the owner's.
 - Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
 
 ## B. Actions only the owner can take
@@ -310,3 +353,7 @@ No answer is needed; each is done by the owner when the time comes.
 - Delete the old revision of the body of #528 in the web interface if wanted: GitHub keeps the edit history of an issue body, and only the owner can delete a revision (D125). The body now says "(workflow withheld)" and "(thread withheld)".
 - Review the seven decisions the owner delegated on 2026-12-15 (D114 to D120; Q58, Q63, Q64, Q68, Q69, Q71, Q73): each is the operator's, open to correction.
 - The release of 0.12.1 and 0.9.1 (D110): the merge of #586 is the release, and the operator's own steps come first and are confirmed (D96). It waits for `k2` and for Q74.
+  Update of 2026-12-18: `k2` has landed and Q74 is the operator's decision (0.13.0 and 0.10.0, D152); the release content is written at the preparation, on trunk before the merge, and confirmed with the owner first.
+- Sign in to `agy` and run the owner-only probe P-AG-1 (an isolated config home needs its own interactive sign-in); no agent signs in or handles credentials (D150).
+- Decide whether the CI jobs `site` and `monitor` are required checks of the ruleset (the ruleset is the owner's setting; D135, D160).
+- Review the operator's decisions D131 to D164 (each marked open to correction); decide whether the local branch of the HITL repository is wanted (D154, D155).
