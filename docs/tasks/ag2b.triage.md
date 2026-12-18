@@ -19,6 +19,10 @@
 11. The table (`tests/fixtures/agy/README.md`) gains rows with fixture lines and a status "observed" (scenario or capture) or "assumed, not observed" (source) for: exit 0 of success and soft denial; exit 1 and the stderr line of an error result (`s07`, `s08`); the soft-denial notice (`s05`); exit 2 with a usage line and exit 0 with plain text (probe captures, new fixtures); exit codes of a timeout, a killed and an interrupted process and the stderr lines of an authentication failure and a quota error (assumed). The table test is extended: a fixture `EXIT=` or `STDERR first line:` value no row names is refused, an exit-code row marked assumed for a shape an observed fixture shows is refused, a row marked observed with no fixture is refused. The mapping is one table of constants at the top of the module, one entry per row, so a later probe corrects a row, its constant and its fixtures without a change of structure.
 12. Nothing reaches a user or a real tool: no test, import or fixture starts a process, reads `PATH`, needs a sign-in, network, home folder or environment variable; no module outside `executors/` imports the module (`tests/test_source_rules.py`); `default_registry().available()` is `["claude"]`; `SHIPPED_EXECUTORS`, `EXECUTOR_NAMES`, the `ANTIGRAVITY` flags and `executor_compat.json` are unchanged; no verb, setting, declaration or message is added; `executors/claude.py`, `launcher.py`, `session.py` and `contracts.py` show no change except one the plan names with its reason, and every `claude` test passes unchanged.
 13. Fixture privacy as in slice 1 (placeholders, `/work` paths, `<text>`, a flag `-<flag>`; no real id, e-mail, token, model text, home path or user name); the tool's own fixed error and notice wording may stay verbatim since a classifier matches it. The scan in `tests/test_antigravity_shapes.py` covers the new files.
+14. Each new test carries its behaviour id (EAG-B14, EAG-B6, EAG-AC3, BUD-B2, SSN-B5, SSN-B11 or one the run gives) and the report says each fails on the base because the function and fixtures do not exist there. No existing test changes; if one must, it is listed with its reason, and `test_shipped_registry_is_claude_only` never changes.
+15. Specs stay within 30,720 bytes (`wc -c`). The run may add behaviours to `executor-antigravity.spec.md` only by adding, changing no existing one; where EAG-B14's text would have to change (differences A, B, E), the run stops and asks.
+16. Version: one engine change note goes in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` (`0.12.0.json` is released and never edited), as the next free id read from the file at the run's base, `kind` `behaviour` or `changed`, never `added`, `line` at most 25 words, a `group` its neighbours use; it says the engine can name an Antigravity session's outcome in a test and no user-visible behaviour changes. Tests must not pin a fixed change-note id.
+17. Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_antigravity_stream.py tests/test_antigravity_shapes.py tests/test_antigravity_containment.py tests/test_antigravity_classify.py tests/test_claude_executor.py tests/test_conformance.py tests/test_launcher.py tests/test_preflight.py tests/test_source_rules.py tests/test_scrub.py tests/test_docs.py tests/test_spec_form.py tests/test_spec_budget.py` (`test_antigravity_classify.py` is new; add each file the run creates), `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`.
 
 ## Intent
 
@@ -34,7 +38,7 @@
 ## Existing documents
 
 - `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`: EAG-B14 gives the classification rows but by `error.type` and `no_output` before `init`; EAG-B6 speaks of a decision log; EAG-B23, B26, B27 to B30 cover the parser's events, result, denied events and unknown-line counts; EAG-AC3 and EAG-AC15 name the classification and error-result fixtures. It says nothing of exit codes, stderr, a deny rule, quota or authentication.
-- `plugins/tempergraph/docs/specs/session-contract.spec.md`: SSN-B5 (closed `ErrorKind`), SSN-B11 (`usage_limit`), SSN-B13 (cumulative usage).
+- `plugins/tempergraph/docs/specs/session-contract.spec.md`: SSN-B5 (read: the closed `ErrorKind` list is `model`, `refused`, `cap_reached`, `turn_cap`, `denied`, `auth`, `unknown` or null, no word for an engine-side defect), SSN-B11 (`usage_limit`), SSN-B13 (cumulative usage).
 - `plugins/tempergraph/docs/specs/budgets-and-failures.spec.md`: BUD-B1, BUD-B2, BUD-B11, BUD-B17 (what the gate does per cause and kind).
 - `plugins/tempergraph/docs/adr/isolated-config-home-for-antigravity.adr.md`: status proposed, about the config home; not touched by this task.
 
@@ -46,14 +50,14 @@
 
 ## Uncertainties
 
-- U1 existing behaviour: the start note decides differences A, B and E and says the spec behaviours are reworded with the observation named, while the task's closing spec paragraph says that where EAG-B14's text would have to change (A, B, E) the run stops and asks, and the owner's text also says "this request decides none of them". Which holds for EAG-B14 and EAG-B6? Blocks the spec change. Route: owner
+- U1 existing behaviour: the start note decides differences A, B and E and says the spec behaviours are reworded with the observation named, while the task's closing spec paragraph (criterion 15) says that where EAG-B14's text would have to change (A, B, E) the run stops and asks, and the owner's text also says "this request decides none of them". Which holds for EAG-B14 and EAG-B6? Blocks the spec change. Route: owner
 - U2 terms: the closed `ErrorKind` has no word for an engine-side defect (C) or an unclassified outcome; whether `unknown` (or `denied`) may carry them and whether the gate then treats them as a failure to look at is not stated in BUD rows. Shapes the class list and what the gate stand-in must show. Route: owner
 - U3 existing behaviour: what the gate decision does today for `ok` false with `error_kind` `denied` (pause `tool_access`, no counter), and for `unknown` with no infra cause (criteria 3, 6, 10)? Shapes whether the run can proceed or stops. Route: code
 - U4 existing behaviour: a kind-`denied` outcome whose denied names are empty (deny rule, criterion 4) and `ok` true: does a gate or `build_result` treat it as clean? Shapes the class for the deny rule. Route: code
 - U5 goal: criterion 8 allows the launcher's stop reason as a fourth input; whether the signature takes it is not decided. Shapes the function signature and the `timed_out`/`stalled` mapping. Route: code
 - U6 limits: "clipped" for the stderr line has no number, and the spec budget is 30,720 bytes. Detail of the clip length and spec size. Route: plan
 - U7 names: the class words, the constants table form, the outcome type name and the change-note id and group. Detail. Route: plan
-- U8 failures: a stderr line that matches a fixed wording with exit 0 and SUCCESS (criterion 10 "combination no row names") is two readers' call between clean and unclassified; the criteria do not say whether stderr text alone ever changes the class. Shapes the rows. Route: docs
+- U8 failures: whether stderr text alone ever changes the class, for example a fixed notice or error wording on stderr with exit 0 and SUCCESS and no denied events (criteria 3 and 10 read differently: clean or unclassified). Shapes the rows. Route: code
 
 ## Gaps
 
@@ -61,7 +65,7 @@
 - G2 spec update: EAG-B14's `no_output`, `error.type` and EAG-B6's decision log differ from what 1.6.0 gives (A, B, E). Owner: `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`. Reading it shows the three clauses. Owner decision
 - G3 spec gap: the deny rule class (tool ERROR with a typed error, SUCCESS, exit 0) and the unclassified outcome. Owner: `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`. Searched "deny rule", "unclassified": nothing. Findable
 - G4 spec gap: the closed class list with a reason per word, and the table-of-constants rule that a fixture exit code or stderr line must have a row. Owner: `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`. Searched "class word", "table": nothing. Findable
-- G5 decision needed: the carrier `ErrorKind` word for an engine-side defect and for unclassified (C). Owner: `plugins/tempergraph/docs/specs/session-contract.spec.md` (SSN-B5). Owner decision
+- G5 decision needed: the carrier `ErrorKind` word for an engine-side defect and for unclassified (C). Owner: `plugins/tempergraph/docs/specs/session-contract.spec.md` (SSN-B5, whose closed list was read and has no such word). Owner decision
 - G6 spec gap: assumed-not-observed outcomes (authentication, quota with `usage_limit`, CANCELED, INTERRUPTED, TIMEOUT, killed) marked as assumed. Owner: `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`; SSN-B11 states `usage_limit` for ok sessions. Searched "assumed": nothing about quota. Findable
 
 ## Owner decisions
