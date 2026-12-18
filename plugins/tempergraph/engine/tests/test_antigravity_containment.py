@@ -22,7 +22,7 @@ def test_module_exists() -> None:
 
 
 def test_nothing_else_imports_the_module() -> None:
-    # SSN-AC5
+    # AC 5, SSN-AC5
     offenders = []
     for path in SRC.rglob("*.py"):
         if path == MODULE:
@@ -33,20 +33,20 @@ def test_nothing_else_imports_the_module() -> None:
 
 
 def test_module_starts_no_process_and_reads_no_environment() -> None:
-    # SSN-AC5
+    # AC 5, SSN-AC5
     text = MODULE.read_text(encoding="utf-8")
     assert not re.search(r"\bsubprocess\b|\bos\.environ\b|\bgetenv\b|\bPATH\b|\bos\.system\b|expanduser|Path\.home", text)
 
 
 def test_registry_and_constants_hold_no_antigravity() -> None:
-    # SSN-AC5
+    # AC 5, SSN-AC5
     assert default_registry().available() == ["claude"]
     assert "antigravity" not in SHIPPED_EXECUTORS
     assert EXECUTOR_NAMES == ("claude", "agent-sdk", "messages-api", "antigravity")
 
 
 def test_change_note_says_no_user_visible_change() -> None:
-    # SSN-AC5
+    # AC 5, SSN-AC5
     notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))
     entry = next(e for e in notes["entries"] if e["id"] == "E0.12.1-15")
     assert (entry["kind"], entry["audience"], entry["surface"]) == ("behaviour", "integration", "capability")
