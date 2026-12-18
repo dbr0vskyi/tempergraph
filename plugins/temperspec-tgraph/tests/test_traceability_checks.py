@@ -522,7 +522,9 @@ def test_trm_ac11_the_outcome_check_names_no_path_of_the_matrix_document(tmp_pat
     """TRM-AC11: the outcome check wrote its document; `ts-committed` (failing here) and every other finding name
     no path of it, and the changed paths of the evidence do not list it."""
     work = _traced_work(tmp_path, "outcome-document", [LISTER], BOTH)
-    ctx = _ctx("outcome", work, {}, {"triage": {"route": "plan"}},
+    _put(work, "plan.md", "---\ntask: t\nstatus: completed\n---\n\n# Plan: x\n\n## 3. Verification\n\n"
+                          "- `git --version`\n- `pytest tests/test_cfg.py`\n")
+    ctx = _ctx("outcome", work, {OWNER["plan"]: {"plan": "plan.md"}}, {"triage": {"route": "plan"}},
                changed=("s.spec.md", "tests/test_cfg.py", ".tempergraph/traceability/outcome.md"))
     ctx.git = dataclasses.replace(ctx.git, clean=False)
     res = checks.outcome_check(ctx)
@@ -533,5 +535,7 @@ def test_trm_ac11_the_outcome_check_names_no_path_of_the_matrix_document(tmp_pat
     changed = [x for x in str(res.evidence).splitlines() if x.startswith("Changed")]
     assert any(x.startswith("Changed paths since the run's base") for x in changed), changed
     assert all(".tempergraph" not in x for x in changed), changed
-    # VCG-AC9: this fixture has no readable plan, so `ts-verify` fails on that and no command line is written
-    assert "`: not run" not in str(res.evidence)
+    # VCG-AC9: the failing `ts-committed` keeps every command from starting; each is named `not run`
+    assert "`git --version`: not run" in str(res.evidence) and "`pytest tests/test_cfg.py`: not run" in str(res.evidence)
+    assert [f.status for f in res.findings if f.criterion == "ts-verify"] == ["maybe"]
+    assert not [f for f in res.findings if _names_the_document(f)]
