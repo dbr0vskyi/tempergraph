@@ -9,7 +9,7 @@ for nothing and raise nothing.
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -64,9 +64,15 @@ def thread_rows(runs_root: Path | None) -> list[dict[str, Any]]:
     return out
 
 
+def answered_by_source(run: Mapping[str, Any]) -> bool:
+    """OCR-B15: whether a source answered the run. The machine's own run after a source that gave no answer also names
+    the source (OCR-B17), but its `outside_result` is not `answered` and its seconds are the machine's."""
+    return bool(run.get("source")) and run.get("outside_result") == "answered"
+
+
 def _qualifies(run: dict[str, Any]) -> bool:
     """CLRD-B2: a run that finished, was not killed, waited for no turn and overlapped no other run's hold."""
-    if not run.get("finished", True) or run.get("outcome") == "killed" or run.get("source"):  # OCR-B15
+    if not run.get("finished", True) or run.get("outcome") == "killed" or answered_by_source(run):  # OCR-B15
         return False
     return not (float(run.get("waited_s") or 0) != 0 or run.get("overlapped") is True)
 

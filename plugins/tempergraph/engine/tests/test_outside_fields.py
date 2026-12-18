@@ -94,11 +94,12 @@ def _seeded(repo: Path, name: str) -> Path:
     return store
 
 
-def _seed(root: Path, thread: str, seconds: float, *, source: str | None = None, unit: str | None = "gate") -> Path:
-    run: dict[str, Any] = {"argv": list(ARGV), "cwd": None, "finished": True, "outcome": "finished",
-                           "duration_s": seconds, "at_base": False}
+def _seed(root: Path, thread: str, seconds: float, *, source: str | None = None, unit: str | None = "gate",
+          result: str = "answered", killed: bool = False) -> Path:
+    run: dict[str, Any] = {"argv": list(ARGV), "cwd": None, "finished": not killed,
+                           "outcome": "killed" if killed else "finished", "duration_s": seconds, "at_base": False}
     if source:
-        run.update(source=source, outside_result="answered")
+        run.update(source=source, outside_result=result)
     folder = root / thread
     folder.mkdir(parents=True, exist_ok=True)
     with open(folder / "command_runs.jsonl", "a", encoding="utf-8") as fh:
@@ -130,3 +131,23 @@ def test_ocr_ac10_a_run_a_source_answered_gives_no_recorded_duration(tmp_path: P
     _seed(only, "T-1", 900.0, source="elsewhere")
     assert recorded.recorded_duration(only, ARGV, None) is None
     assert recorded.recorded_by_unit(only) == {}
+
+
+def test_ocr_ac10_the_machines_own_run_after_a_source_fallback_is_still_a_record(tmp_path: Path) -> None:
+    # OCR-AC10 (OCR-B15, CLRD-B2, TRN-B25): the run names the source, but the machine ran it, so it counts
+    cmd = ResolvedCommand(argv=ARGV, prefix="make check")
+    for word in ("unavailable", "unreadable", "not asked", "tree differs"):
+        fell = tmp_path / word / "runs" / "demo"
+        _seed(fell, "T-1", 3000.0, source="elsewhere", result=word)
+        assert recorded.recorded_duration(fell, ARGV, None) == 3000.0, word
+        assert recorded.recorded_by_unit(fell) == {"gate": 3000.0}, word
+        store = fell / "T-1" / "command_runs.jsonl"
+        ctx = checkmod.CheckContext(unit="gate", workdir=tmp_path, request={}, allow=("make",), reuse_store=store,
+                                    turn_home=tmp_path / "home", turn_lock=tmp_path / "lock")
+        assert ctx._long(cmd, 60.0) is True, word
+    cut = tmp_path / "killed" / "runs" / "demo"
+    _seed(cut, "T-1", 60.0, source="elsewhere", result="unavailable", killed=True)
+    ctx = checkmod.CheckContext(unit="gate", workdir=tmp_path, request={}, allow=("make",),
+                                reuse_store=cut / "T-1" / "command_runs.jsonl",
+                                turn_home=tmp_path / "home", turn_lock=tmp_path / "lock")
+    assert ctx._long(cmd, 60.0) is True  # killed at its limit after a fallback: the next call still waits its turn

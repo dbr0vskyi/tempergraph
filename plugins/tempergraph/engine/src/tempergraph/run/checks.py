@@ -520,7 +520,7 @@ class CheckContext:
         if declared_long(long_commands(self.workdir), cmd.argv):
             return True
         argv = tuple(scrub(a) for a in cmd.argv)
-        rows = [row for row in store_rows(self.reuse_store) if not row["run"].get("source")]  # OCR-B14: a source's run
+        rows = [row for row in store_rows(self.reuse_store) if not recorded.answered_by_source(row["run"])]  # OCR-B15
         return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
                                                                               self.short_share)
 
