@@ -183,7 +183,7 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 # (blockers), `ts-set-fallback`, `ts-code-lean`, `ts-plan-pins`, `ts-plan-budget`, `ts-plan-arch`, `ts-exp-pins`
 # (blockers), `ts-code-covered`, `ts-rdc-paths` and `ts-rdc-ruleread` (blockers), so the figures to take 27 from (8 of them
 # blockers) are 159 and 120.
-BASE_CRITERIA, BASE_BLOCKERS = 160, 121  # 159 and 120, and `ts-code-without` (a blocker) added since the base
+BASE_CRITERIA, BASE_BLOCKERS = 161, 122  # 159 and 120, and `ts-code-without` and `ts-rev-examined` (blockers) added since the base
 
 
 def test_ac_1_ts_code_without_is_a_blocker_of_the_code_gate() -> None:  # AC 1
@@ -354,16 +354,17 @@ def test_ac_5_the_code_check_fails_an_unfinished_plan_under_a_declared_criterion
     assert [f.criterion for f in no.findings if f.criterion in REMOVED] == []
 
 
-def _review(work: Path, doc: str) -> Any:
+def _review(work: Path, doc: str, check: str = "review_check") -> Any:
+    unit = "review_verdict" if check == "review_verdict_check" else "independent_review"
     (work / "src").mkdir(parents=True)
     (work / "src" / "a.py").write_text("".join(f"line {i}\n" for i in range(1, 51)))
     (work / "docs" / "tasks").mkdir(parents=True)
     (work / "docs" / "tasks" / "i1.review.md").write_text(doc)
-    ctx = CheckContext(unit="independent_review", workdir=work, request={"task_id": "i1"}, values={},
+    ctx = CheckContext(unit=unit, workdir=work, request={"task_id": "i1"}, values={},
                        artifacts={"independent_review": {"findings": "docs/tasks/i1.review.md"}}, git=GitFacts(),
                        allow=PACKAGE.allow_commands, out_dir=work.parent / f"{work.name}.out",
                        deadline_at=time.monotonic() + 60)
-    return CHECKS.review_check(ctx)
+    return getattr(CHECKS, check)(ctx)
 
 
 def test_ac_5_the_review_check_passes_a_findings_document_and_fails_a_malformed_one(tmp_path: Path) -> None:  # AC 5
@@ -371,13 +372,22 @@ def test_ac_5_the_review_check_passes_a_findings_document_and_fails_a_malformed_
     assert [f.criterion for f in ok.findings if f.criterion in REMOVED] == []
     doc = "docs/tasks/i1.review.md"
     assert [f.status for f in ok.findings if f.criterion == "ts-rev-form" and f.place == doc] == ["pass"]
-    assert ok.evidence.startswith("Blocking findings, go back to the `")
     bad = _review(tmp_path / "b", "# Review: i1\n\n## Findings\n\n1. `src/a.py:900` blocking: no such line\n")
     failed = {f.criterion for f in bad.findings if f.status == "fail"}
     form = [f for f in bad.findings if f.criterion == "ts-rev-form"]
     assert not [f for f in form if f.status == "pass"]  # the document's own pass is gone
     assert "ts-rev-form" in failed and failed <= declared("independent_review")
     assert [f.criterion for f in bad.findings if f.criterion in REMOVED] == []
+
+
+def test_ac_5_the_verdict_check_reports_a_blocking_finding_under_its_own_declared_criterion(tmp_path: Path) -> None:
+    # AC 8: the criterion of the verdict unit is the only one its check names
+    ok = _review(tmp_path / "a", "# Review: i1\n\n## Findings\n\n1. `src/a.py:3` blocking: criterion 2 is not met\n",
+                 "review_verdict_check")
+    assert ok.evidence.startswith("Blocking findings, go back to the `")
+    named = {f.criterion for f in ok.findings}
+    assert named == {"ts-rev-blockers"} and named <= declared("review_verdict")
+    assert "ts-rev-blockers" not in declared("independent_review")
 
 
 def test_ac_5_the_specs_this_run_changed_are_within_the_budget() -> None:  # AC 5

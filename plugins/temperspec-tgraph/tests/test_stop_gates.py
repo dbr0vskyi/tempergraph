@@ -26,6 +26,6 @@ def test_ac3_no_gate_that_declares_stop_lists_a_back_target_and_each_gate_with_o
     for name in stop:
         assert not gates[name].back_targets, name  # type: ignore[attr-defined]
     listing = {name for name, gate in gates.items() if gate.back_targets}  # type: ignore[attr-defined]
-    assert {"independent_review", "regeneration"} <= listing, listing
+    assert {"review_verdict", "regeneration"} <= listing and "independent_review" not in listing, listing
     for name in listing:
         assert gates[name].on_budget_spent == "ask", name  # type: ignore[attr-defined]

@@ -26,6 +26,7 @@ The run is in the quick lane. Read it after the criteria, and then:
 2. Open each file the change touches, and the code and tests around it that the change depends on or affects. Read narrowly: search for names first, read the line ranges you need.
 3. Check each criterion against the change: does the code do what the criterion says, and does a test show it? Look for what the change gets wrong: a wrong or missing result, a failure, a hang, a loss of data, a break of earlier behaviour.
 4. Write each finding as one numbered item in the draft file `.tempergraph/review/findings.md`, under the heading `## Findings`.
+5. Write what you examined in the same draft, under the heading `## Examined` beside `## Findings`: one item for each acceptance criterion of `criteria.md`, as described in the form below.
 
 ## What blocks
 
@@ -45,6 +46,20 @@ A finding is `blocking` when it is a wrong or missing result, a failure, a hang,
 - The mark is `blocking`, `not blocking` or `cannot be met`, nothing else.
 - `cannot be met` is only for a fact no step of the run can change that keeps a criterion from being met as written. Write it with the criterion's number and the fact, for example ``3. `docs/a.md:1` cannot be met: criterion 2 names a file that no step can make exist``. A defect a step could fix is never marked so: it is `blocking`.
 - When you find nothing, the section holds the single word `None`.
+
+## What you examined
+
+Beside `## Findings`, the draft holds a section `## Examined` with one item for each acceptance criterion of `criteria.md`:
+
+```markdown
+## Examined
+
+1. `src/a.py:42` the loop ends when every source fails, as the criterion says
+2. `tests/test_a.py:10` the test that proves the retry is served
+```
+
+- Each item is ``N. `file:line` text``: `N` is the criterion's number, `file` a path from the repository root of a file that exists, `line` a line number inside it, and the text says what you read there.
+- Write an item only for a criterion you examined. No item is made up for a criterion you did not examine: leave it out.
 
 ## Limits
 

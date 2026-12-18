@@ -24,4 +24,16 @@ def test_ac3_the_package_states_its_lowest_engine() -> None:
     """AC 3, PEM-B1: the first release that holds the overlay and the adjustment."""
     env = {**os.environ, "PYTHONPATH": str(ENGINE_SRC)}
     done = subprocess.run([sys.executable, "-c", READ, str(ROOT)], env=env, capture_output=True, text=True, check=True)
-    assert json.loads(done.stdout) == "0.12.0"
+    assert json.loads(done.stdout) == "0.12.1"  # AC 7
+
+
+def test_ac9_the_change_note_for_the_verdict_unit_says_the_minimum_engine() -> None:
+    """AC 9: changes/0.9.1.json holds one entry E0.9.1-7 for the verdict unit and the new minimum engine."""
+    notes = json.loads((ROOT / "changes" / "0.9.1.json").read_text(encoding="utf-8"))
+    entries = [entry for entry in notes["entries"] if entry["id"] == "E0.9.1-7"]
+    assert len(entries) == 1
+    entry = entries[0]
+    assert entry["kind"] == "behaviour"
+    assert entry["group"]
+    assert len(entry["line"].split()) <= 25
+    assert "0.12.1" in entry["line"]

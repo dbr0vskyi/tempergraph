@@ -172,6 +172,34 @@
         "PTS-AC10"
       ],
       "note": "`python -m pytest` in the package's folder spreads its tests over one worker per processor, at most four, and lists the 20 slowest tests. `-n 0`, a missing `pytest-xdist` and a start with `-o addopts=` run one process. A pytest child that a test starts is no worker, and a test of the package guards the repository, the real home folder and the real state root."
+    },
+    {
+      "id": "E0.9.1-8",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a verdict unit's check decides blocking findings, the step to go back to and the statement of a finding that cannot be met",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the unit list gains a unit; an engine from 0.12.1 on runs the package, and a thread paused in the review follows the engine's rule for a changed workflow"
+      },
+      "line": "A verdict unit's check decides blocking findings, the step and the statement; the minimum engine is now 0.12.1.",
+      "group": "Setup",
+      "proof": [
+        "RBV-AC1",
+        "RBV-AC2",
+        "RBV-AC3",
+        "RBV-AC4",
+        "RBV-AC5",
+        "RBV-AC6",
+        "RBV-AC7",
+        "RBV-AC8",
+        "RBV-AC9",
+        "RBV-AC10"
+      ],
+      "note": "The unit review_verdict follows independent_review: its check decides ts-rev-blockers, names plan or code, and states a finding marked cannot be met, so a blocking finding sends the run back whatever a judge grades. The review's judge grades ts-rev-examined only, unscored until a person labels cases. The minimum engine is now 0.12.1."
     }
   ],
   "release": {

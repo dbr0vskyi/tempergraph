@@ -1,0 +1,8 @@
+# Review: TASK-39
+
+## Findings
+
+1. `src/refusallog/access.py:6` blocking: `classify_refusal` puts a failed call into class `workspace_path` (path class `local`) as soon as its target is some text that is not the outside marker. Two exceptions exist: the search capability and list targets with wildcards. Web fetches, web searches, remote tools and helper calls have targets as well (an address, a query, a prompt, a summary), and all of them come out as paths within the workspace. The person is then advised to grant a folder for a call that had nothing to do with folders, the exact outcome criterion 2 is meant to prevent. The tests are limited to file tools.
+2. `src/refusallog/steps.py:11` not blocking: in `pause_blockers` the environmental branch collects blockers from findings in status `fail` only. A failed check without such a finding gives an empty list (there is a test fixing that), whereas the ordinary branch right below substitutes a generic entry. No comment explains the difference.
+3. `src/refusallog/steps.py:16` not blocking: `evidence_text` stores first line, line break, then a clip of 160 characters. Evidence consisting of one short line is thereby written two times. Check records used to hold a single line of evidence and now contain a line break; the spec covers it, but consumers expecting one line will see two.
+4. `src/refusallog/pause.py:16` not blocking: `shorten` cuts to 800 characters and, beyond that, flattens line breaks and trims every text field of a blocker. Scrubbing and cutting is all the spec mentions. A fix text of several lines that a pause used to list loses its shape even when it is short.
