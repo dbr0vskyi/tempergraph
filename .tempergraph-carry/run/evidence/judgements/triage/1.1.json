@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-tri-criteria",
+      "evidence": "UNMET: The note's 13 criteria match the task's lines 41-53. The task's Acceptance criteria section also states unnumbered requirements that the note omits: line 55 'Each new test carries its behaviour id (EAG-B14, ...)', line 61 'Specs stay within 30,720 bytes ... only by adding, changing no existing one', line 63 the change note in 0.12.1.json with 'Tests must not pin a fixed change-note id', an…",
+      "fix": "Add the task's unnumbered requirements (behaviour ids on tests, spec size and add-only rule, change note, verify commands) as criteria or state them verbatim.",
+      "status": "UNMET",
+      "place": "docs/tasks/ag2b.triage.md, '## Acceptance criteria' (lines 7-21)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G6",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: The spec, research and SSN-B11 claims match their files (research rsrch.md:123,126 \"not run\"; session-contract.spec.md:99; session.py:97 \"never true for an ok session\"). The overreach is \"No file marks authentication, quota, TIMEOUT or killed as assumed\". tests/fixtures/agy/README.md:39 (`result_timeout`), 40, 41, 43 (`error_auth`) and 44 (`error_quota`) all say \"assumed, not observed\". …",
+      "fix": "Narrow the claim to the spec, and add that fixtures/agy/README.md lines 39-44 mark TIMEOUT, CANCELLED/INTERRUPTED, error object, auth and quota as assumed.",
+      "status": "PARTIAL",
+      "place": "gap_finding G6 sentence \"No file marks authentication, quota, TIMEOUT or killed as assumed\"",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
