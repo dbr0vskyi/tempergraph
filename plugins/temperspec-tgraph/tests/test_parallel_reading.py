@@ -718,7 +718,7 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
     assert compare(bp, SPEC, OUTCOME) == []
-    _check_unit_records("read_gap", ["gap_finding"], True)
+    _check_unit_records("read_gap", ["gap_finding"], True, checked=("ts-rdg-cited",))
     flow = json.loads((ROOT / "blueprint.json").read_text())["flow"]
     assert flow["read_gap"] == {"map": {"over": "triage.triage_note"}}
     assert "read_gap" in flow["triage"]["route"] and "owner_questions" not in flow["triage"]["route"]
