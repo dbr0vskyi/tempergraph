@@ -1,7 +1,7 @@
 ---
 task: ag1b
 complexity: complex
-status: completed
+status: planned
 specs: [plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tempergraph/docs/specs/session-contract.spec.md]
 ---
 
@@ -30,6 +30,7 @@ specs: [plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tem
 - EAG-B18 (working folder check) and EAG-B14 (classification) are not built here: they need the session and are out of scope (#338, second slice). EAG-AC3 is met for the parse half by R3.
 - The review note on EAG-B31: it scrubs result and error text that `claude`'s path does not scrub today. That is intended: criterion 6 says every text a parsed event carries, and `claude` stays unchanged.
 - Not built: the table of shapes README does not exist yet; building it is a row of phase 1.
+- Trip back (outcome: `EAG-AC13`, `SSN-AC9` and `SSN-AC10` named by no test): rows 2.8, 2.9 and 2.10 add the three ids as comments on tests in `test_antigravity_stream.py`; every other row and mark is kept. R2 and R6 follow `EAG-AC13`, R4 and R5 follow `SSN-AC9`, R7 follows `SSN-AC10`, so the requirements are unchanged. The file is already in the verification command.
 
 ## 1. Requirements
 
@@ -85,6 +86,9 @@ Weight: heavy (many-tests)
 | 2.5 | test | R9 | `plugins/tempergraph/engine/tests/test_antigravity_stream.py` | EAG-AC14 | AC 6: a secret-like string in the result text, error text and a text delta is scrubbed in every text a parsed event carries | ✓ 2026-12-18 |  |
 | 2.6 | code | R2, R4, R5, R7 | `plugins/tempergraph/engine/src/tempergraph/executors/antigravity.py` | | New module: at the top the mapping constants (event names, state names, step types, usage keys, the one tool-name table for both spellings, the closed list of eight unknown-line reasons, the known status words, the 200-character clip); `UnknownLine(reason, length)` | ✓ 2026-12-18 |  |
 | 2.7 | code | R1, R2, R4, R5, R6, R7, R9 | `plugins/tempergraph/engine/src/tempergraph/executors/antigravity.py` | | The reading functions: one line gives events, unknown records and counts by reason; `parse_line(line, workdir=None) -> list[Event]` is the thin form with the launcher's signature; maps init, text, tool start and end (`call_id` from the step index, `error_kind` from the tool's error type, `capability` from `capability_of`), usage from the result only with `total_tokens` beside it, `denied` per entry, the plain JSON form as a result, an unseen status as not ok with `unknown_status`; scrubs every text through `security/scrub.py`; never raises; starts no process and reads no environment | ✓ 2026-12-18 |  |
+| 2.8 | test | R2, R6 | `plugins/tempergraph/engine/tests/test_antigravity_stream.py` | EAG-AC13 | Trip back: no test carries the id `EAG-AC13` (the existing tests carry `eag_ac13` in their names only). Add the comment header `# -- EAG-AC13 (EAG-B20, EAG-B21): tool start and end` above the two tests that prove it and rewrite them to hold the whole criterion: the observed read, write and shell scenarios (2, 3, 4) each give a `tool_started` and a `tool_finished` with `ok` true and one `call_id`; steps of different indexes give different `call_id`s; the observed ERROR step of scenario 6 gives `ok` false with `error_kind` `TOOL_ERROR` and no `denied` event. Each test carries the id `EAG-AC13` in a comment on it | |  |
+| 2.9 | test | R4, R5 | `plugins/tempergraph/engine/tests/test_antigravity_stream.py` | SSN-AC9 | Trip back: no test carries `SSN-AC9`. Add a test with the comment `# SSN-AC9 (SSN-B12)`: a fixture stream of an `init` line, a line that is not JSON, a line of an event name the parser does not map (`assumed/events-and-steps.jsonl`, the hook line), and the `result` line of scenario 2, read through `read_stream` and through `parse_line` line by line, still gives its `result` event as the last event, and the two middle lines push no event (`parse_line` gives `[]` for each); the same stream with the two lines removed gives the same events. The other executor of this criterion, `claude`, is unchanged and is proved by the existing tests of `tests/test_launcher.py` and `tests/test_claude_executor.py`, both in the verification command | |  |
+| 2.10 | test | R7 | `plugins/tempergraph/engine/tests/test_antigravity_stream.py` | SSN-AC10 | Trip back: no test carries `SSN-AC10`. Add a test with the comment `# SSN-AC10 (SSN-B13)`: the second result of `observed/s09-resume-pair.jsonl` (a resumed conversation that counts the first call and the second together) carries `usage_cumulative` true with the CLI's figures unchanged (input 13110, output 40, thinking 30, cache read 8470, total 13150, turns 2), and a fixture result that counts one invocation, a literal `claude` `type: result` line read by `tempergraph.executors.claude.parse_line`, gives a `result` event whose data has no `usage_cumulative` true (the key is absent or not true). It only reads `claude`'s `parse_line` and changes nothing in it | |  |
 
 ### Phase 3: Containment and the change note
 
