@@ -1,0 +1,5 @@
+{"event":"init","conversation_id":"<conversation-id>","init":{"model":"gemini-4-hydrogen-low","cwd":"/work/toy","tools":["view_file","write_to_file","<more>"],"permission_mode":"request-review","json_schema":{"type":"object","properties":{"<key>":{"type":"string"}},"required":["<key>"]}}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"<text>","duration_seconds":2.2,"usage":{"input_tokens":10740,"output_tokens":210,"thinking_tokens":190,"cache_read_tokens":0,"total_tokens":10950}}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":2,"state":"DONE","step_type":"finish","duration_seconds":0.6}}
+{"event":"result","result":{"conversation_id":"<conversation-id>","status":"SUCCESS","response":"<text>","duration_seconds":2.3,"num_turns":1,"structured_output":{"<key>":"<text>"},"json_schema":{"type":"object","properties":{"<key>":{"type":"string"}},"required":["<key>"]},"usage":{"input_tokens":10740,"output_tokens":210,"thinking_tokens":190,"cache_read_tokens":0,"total_tokens":10940}}}
+EXIT=0

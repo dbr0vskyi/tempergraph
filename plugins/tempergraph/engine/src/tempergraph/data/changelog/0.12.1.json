@@ -323,6 +323,25 @@
       "line": "`resume` of a workflow whose package needs a newer engine exits 1 before any session, names both versions and says the thread is unchanged.",
       "group": "Run state",
       "note": "resume now refuses a package whose min_engine is above the running engine as run does: it starts no session, writes nothing under the state root, names the workflow, both versions and tempergraph update, and says the thread is unchanged and can be resumed once the engine is updated."
+    },
+    {
+      "id": "E0.12.1-15",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine reads Antigravity `agy` output lines into session events in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the reader is reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "SSN-AC5"
+      ],
+      "line": "The engine reads Antigravity output lines into session events in a test only; no user-visible behaviour changes.",
+      "group": "Runs",
+      "note": "A new module of the executors folder turns the lines of an Antigravity run into the session events, keeps a record of reason and length for each line it cannot read, and scrubs every text it carries. No executor registers it and no verb calls it, so no run, setting or document changes."
     }
   ],
   "release": {

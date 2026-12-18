@@ -7,6 +7,13 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 ## Depends on
 
 - `executor-interface.spec.md`: cross-executor judge (EXI-B10)
+- `session-contract.spec.md`: the normalized events (SSN-B7) and the mark on cumulative usage (SSN-B13)
+- `self-improvement.spec.md`: a tool name the view catalog does not map (SIL-B4)
+
+## Does not own
+
+- The events every executor pushes, and the skipping of a line that cannot be read: `session-contract.spec.md`
+- Keeping every stream line verbatim in the session's raw record: `local-observability-store.spec.md`
 
 ## Behaviours
 
@@ -66,10 +73,117 @@ WHEN a prompt is sent THE executor SHALL write it JSON-encoded inside one line `
 
 ### EAG-B13 Stream mapping
 
-WHEN the executor reads the stream THE executor SHALL map `init` to `session_started` (`tools`, `model`, `permission_mode`, with `cwd` checked against the workspace), a tool `step_update` in state ACTIVE to `tool_started` (`name` from `tool_name`, `subagent` when `subagent_info` is present), in state DONE to `tool_finished` (`ok` when no `tool_info.error`), a `step_update` with `text_delta` to `model_delta` and `text`, a gatekeeper `deny` line to `denied`, and `result` to `result` (`usage` field by field, `reported_cost_usd` null, `conversation_id` as `session_id`), skipping and counting an unknown event or step type.
+WHEN the executor reads one line of the stream THE executor SHALL map it to zero or more events of [SSN-B7](session-contract.spec.md) and to no other event, and raise nothing for any bytes the line holds.
+
+- GIVEN a line that holds an `init` event WHEN it is read THEN one `session_started` event is pushed and no other
+- GIVEN a line of bytes that are not valid UTF-8 WHEN it is read THEN no event is pushed and nothing is raised
+- GIVEN a stream of one `init` line WHEN every line is read THEN no `result` event is pushed
+
+### EAG-B17 Session start
+
+WHEN the stream's `init` line is read THE executor SHALL push `session_started` with `session_id` the conversation id the line carries, `model` the model it names (null when it names none), `cwd`, `permission_mode` and `tools` as the CLI reports them, each tool under its name of EAG-B19.
+
+- GIVEN an `init` line that names a model, a working folder and two tools WHEN it is read THEN the event holds that model, folder and tools and the conversation id as `session_id`
+- GIVEN an `init` line that names no model WHEN it is read THEN `model` is null
+
+### EAG-B18 Working folder check
+
+WHEN an `init` line's working folder differs from the session's workspace THE executor SHALL kill the session with `infra_cause = spawn_failed` and record the mismatch.
 
 - GIVEN an `init` whose `cwd` differs from the workspace WHEN read THEN the session is killed with `infra_cause = spawn_failed` and the mismatch is recorded
-- GIVEN an unknown event type WHEN read THEN it is skipped and counted
+
+### EAG-B19 Tool names
+
+WHEN a tool name is read from the tool list of `init` or from a tool step THE executor SHALL give it as the one name EAG-B9 uses for that tool, whether the CLI spelled it as in its tool list or as in its tool steps, and give a name of neither spelling as the CLI wrote it, so that it counts as an unmapped tool name ([SIL-B4](self-improvement.spec.md)).
+
+- GIVEN a tool list entry `view_file` and a tool step named `read_file` WHEN both are read THEN both are given as `view_file`
+- GIVEN a tool step named by a word that neither spelling holds WHEN it is read THEN the event carries that word unchanged and nothing is raised
+
+### EAG-B20 Tool step events
+
+WHEN the stream reports a tool step THE executor SHALL push `tool_started` with the tool's `name` and `subagent` (true when the step carries `subagent_info`) for state ACTIVE, `tool_finished` with `ok` true for DONE, and `tool_finished` with `ok` false and `error_kind` the error type the tool reports for ERROR, never read from the message text.
+
+- GIVEN a tool step reported ACTIVE and then DONE WHEN read THEN a `tool_started` and a `tool_finished` with `ok` true are pushed
+- GIVEN a tool step reported ERROR with the error type `TOOL_ERROR` and a message that says the call was denied WHEN read THEN `tool_finished` has `ok` false and `error_kind` `TOOL_ERROR`, and no `denied` event is pushed
+
+### EAG-B21 Call identity
+
+WHEN the stream reports the start and the end of a tool call THE executor SHALL give both events the same `call_id`, made from the step's index, and give two calls of one stream different `call_id`s.
+
+- GIVEN tool steps with indexes 2 and 4, each reported ACTIVE and then DONE WHEN read THEN the two starts have different `call_id`s and each end has the `call_id` of its own start
+- GIVEN a tool step reported ACTIVE and then ERROR WHEN read THEN both events have the same `call_id`
+
+### EAG-B22 Model text
+
+WHEN an `agent_response` step carries `text_delta` THE executor SHALL push `model_delta` with the text's length in characters and `text` with its last line, scrubbed and clipped to 200 characters, and carry no other part of the text.
+
+- GIVEN a `text_delta` of 5000 characters WHEN it is read THEN `model_delta` holds the count 5000 and no text, and `text` holds at most 200 characters
+- GIVEN a `text_delta` whose last line holds an API key WHEN it is read THEN the `text` event holds the scrubbed line
+
+### EAG-B23 Result
+
+WHEN the stream's `result` line, or the CLI's plain output of one call (a JSON object with a `status` and no event name), is read THE executor SHALL push one `result` event with `ok` true only for status SUCCESS, the `status` word, the response as `text`, `session_id` the conversation id (null when it is empty) and, for status ERROR, the `error` string and `finished_reason`.
+
+- GIVEN a result with status SUCCESS WHEN it is read THEN `ok` is true and `text` is the response
+- GIVEN a result with status ERROR, an error string and a finished reason, which is the only line of the stream WHEN it is read THEN a `result` event with `ok` false, the status, the error string and the finished reason is pushed and no unknown line is recorded
+- GIVEN the plain output of a call whose conversation id is empty WHEN it is read THEN a `result` event is pushed and `session_id` is null
+
+### EAG-B24 Usage
+
+WHEN a result carries usage THE executor SHALL give `input_tokens`, `output_tokens`, `thinking_tokens`, `cache_read_tokens` and `turns` (the CLI's turn count) in the event's `usage` and `total_tokens` beside it, each as the CLI reports it, and null in place of a figure the CLI does not report, never 0.
+
+- GIVEN a result whose usage holds input, output, thinking, cache read and total tokens WHEN it is read THEN `usage` and `total_tokens` hold those figures and `reported_cost_usd` is null
+- GIVEN a result with no usage WHEN it is read THEN every figure is null
+
+### EAG-B25 Usage counts the conversation
+
+WHEN a result is read THE executor SHALL mark its usage as cumulative over the conversation with `usage_cumulative` true on the `result` event and leave the CLI's figures unchanged ([SSN-B13](session-contract.spec.md)).
+
+- GIVEN a first call and a resume of the same conversation, the resume reporting more turns and more tokens than the first WHEN both results are read THEN each `result` event has `usage_cumulative` true and the figures the CLI gave, and nothing is subtracted
+
+### EAG-B26 Soft denial
+
+WHEN a `result` line lists denied actions THE executor SHALL push one `denied` event for each entry, with the entry's `action` and `display_name` as fields and `name` the display name, and leave the result's `ok` as its status gives it.
+
+- GIVEN a result with status SUCCESS and one denied action WHEN it is read THEN one `denied` event is pushed and the `result` event has `ok` true
+- GIVEN a result with status SUCCESS and no denied actions WHEN it is read THEN no `denied` event is pushed
+
+### EAG-B27 Lines that cannot be read
+
+WHEN a line is not valid JSON, is not a JSON object, is an object with no event name and no `status`, or is an object whose event name the executor does not know THE executor SHALL push no event for it and record an unknown line with the reason `not_json`, `not_an_object`, `no_type` or `unknown_type` respectively, its length in bytes and none of its text.
+
+- GIVEN a line of bytes that are not valid UTF-8 WHEN it is read THEN no event is pushed and the record's reason is `not_json`
+- GIVEN an object whose event name the executor has not seen and whose field holds a planted canary string WHEN it is read THEN the record holds the reason `unknown_type` and the line's length, and the canary is in no record or event
+- GIVEN a JSON array WHEN it is read THEN the record's reason is `not_an_object`
+
+### EAG-B28 Steps of an unknown shape
+
+WHEN a line of a known event has a step type or a tool-step state the executor does not know, or has a part its event cannot be told without (the payload of a step or a result, a tool step's name or index, the status of a result) missing or of the wrong type, THE executor SHALL push no event and record an unknown line with the reason `unknown_step`, `unknown_state` or `field_wrong_type`.
+
+- GIVEN a `step_update` of step type `user_input` or `finish` WHEN it is read THEN no event is pushed and no unknown line is recorded
+- GIVEN a `step_update` whose step type the CLI has not been seen to report WHEN it is read THEN no event is pushed and the record's reason is `unknown_step`
+- GIVEN a tool step whose state is none of ACTIVE, DONE and ERROR WHEN it is read THEN no `tool_started` and no `tool_finished` is pushed and the record's reason is `unknown_state`
+
+### EAG-B29 Lines read in part
+
+WHEN an `init` or `result` line holds a field it reads of the wrong type, or a result carries a status other than SUCCESS and ERROR, THE executor SHALL push the event with null for each field it cannot read, with `ok` false and the status word as given for an unknown status, and record an unknown line with the reason `field_wrong_type` or `unknown_status`.
+
+- GIVEN a result whose `usage` is a string WHEN it is read THEN the `result` event holds null usage figures and one record has the reason `field_wrong_type`
+- GIVEN a result with the status `CANCELED` WHEN it is read THEN the `result` event has `ok` false and the status `CANCELED`, and the record's reason is `unknown_status`
+
+### EAG-B30 Unknown-line counts
+
+WHEN a stream has been read THE executor SHALL give, with the session's events, the number of unknown lines for each reason of the closed list `not_json`, `not_an_object`, `no_type`, `unknown_type`, `unknown_step`, `unknown_state`, `unknown_status` and `field_wrong_type`, zero for a reason that no line had.
+
+- GIVEN a stream with two lines that are not JSON and one object of an unknown event name WHEN it is read THEN `not_json` counts 2, `unknown_type` counts 1 and every other reason counts 0
+- GIVEN a stream whose lines are all known WHEN it is read THEN every count is 0
+
+### EAG-B31 Stream text is scrubbed
+
+WHEN an event carries a string taken from the stream (the response, an error string, a denied action's `action` or `display_name`) THE executor SHALL carry the string as the engine's scrubber returns it.
+
+- GIVEN a response that holds an API key WHEN it is read THEN the `result` event's `text` holds the scrubbed response
+- GIVEN an error string that holds a bearer token WHEN it is read THEN the `result` event's `error` holds the scrubbed string
 
 ### EAG-B14 Failure classification
 
@@ -119,7 +233,7 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 
 - EAG-AC1 (EAG-B1, EAG-B12): The prompt is never on argv or in the environment, by a planted-canary test
 - EAG-AC2 (EAG-B10): A session home is owner-only, holds only the files of EAG-B10, and is removed after the session on every exit path
-- EAG-AC3 (EAG-B13, EAG-B14): Each mapping of EAG-B13 and each classification of EAG-B14 is covered by a recorded-stream fixture
+- EAG-AC3 (EAG-B13, EAG-B14, EAG-B18): Each line shape that EAG-B13 maps, each classification of EAG-B14 and the folder check of EAG-B18 is covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
 - EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
 - EAG-AC6 (EAG-B5): The gatekeeper denies every tool outside its allow-list in a stand-in test and writes no argument text to its log
@@ -127,6 +241,12 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 - EAG-AC8 (EAG-B9): Each declared capability maps to the tool names and rule of EAG-B9, and the never-granted tools are in no session's tool set
 - EAG-AC9 (EAG-B6): A SUCCESS result with denials in the log records refused calls
 - EAG-AC10 (EAG-B4, EAG-B15, EAG-B16): A step on `antigravity` gets its judge on `claude`, each preflight refusal exits 2, and `--sandbox` appears only with the operator's opt-in
+- EAG-AC11 (EAG-B13, EAG-B27, EAG-B28, EAG-B29, EAG-B30): Fixture lines that are empty, not valid UTF-8, over 1 MB long, nested too deep to read, a JSON array, an object with no event name or an unseen one, a step of an unseen type or state, a result of an unseen status or a field of the wrong type raise nothing, give the events the rest of each line allows, give counts per reason equal to the lines of each kind, and put no part of a line's text in a record
+- EAG-AC12 (EAG-B17, EAG-B19): The observed `init` line gives a `session_started` event with the model, the conversation id as `session_id` and the tools, an `init` line with no model gives a null model, and the tool list entry `view_file` and the stream name `read_file` give one name
+- EAG-AC13 (EAG-B20, EAG-B21): The observed tool lines of a read, a write and a shell command each give a `tool_started` and a `tool_finished` with `ok` true and one `call_id`, steps of different indexes give different `call_id`s, and a step in ERROR gives `ok` false with the tool's error type and no `denied` event
+- EAG-AC14 (EAG-B22, EAG-B31): The observed reply lines give `model_delta` counts and a `text` of at most 200 characters, and a planted API key in a reply line, a response or an error string is scrubbed in every event
+- EAG-AC15 (EAG-B23, EAG-B24, EAG-B25): The observed result lines give `ok`, the status, the response as `text`, the session id and the usage figures, with null for an absent figure and `usage_cumulative` true, an error result with no `init` before it gives `ok` false with the error string and the finished reason, and the plain output of a call reads as a result
+- EAG-AC16 (EAG-B26): The observed result with a denied action gives one `denied` event for it and a `result` event with `ok` true, and the observed result with none gives no `denied` event
 
 ## Open questions
 
