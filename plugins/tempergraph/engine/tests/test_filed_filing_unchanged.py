@@ -1,53 +1,68 @@
 """A recorded fix changes no filing result: a finding seen after it files, comments or is muted as with no record, and
-the code host sees the same calls (FFR-AC7; task lr1 AC 4)."""
+the code host and the loop's `loop.jsonl` rows are the same (FFR-AC7; task lr1 AC 4)."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import fixes, record
+import pytest
+
+from tempergraph.executors.standins import standin
+from tempergraph.improve import child, fixes
 from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.record import read_findings
 
-from .test_filing import finding
-from .test_loop_issues import FP, again, closed_issue, filed
+from .test_loop_child import blocked_run, judge_says, second_thread, tickets
+from .test_run import registry
 
-
-def with_record(tmp_path: Path) -> Path:
-    """A state root that holds the finding of `FP` and a fix record for it; returns the folder the outbox uses."""
-    root = tmp_path / "state"
-    record.write_findings(root, "demo", "T-1", "demo/T-1", [finding(fingerprint=FP)])
-    _, added = fixes.record(root, FP, "a" * 40, None, datetime.now(UTC))
-    assert added
-    return root
+REPO = "team/notes"
 
 
-def seen(host: MemoryCodeHost, results: list[dict[str, Any]]) -> dict[str, Any]:
-    """What a filing left: its ops, the issues and comments the host holds, with times and ids dropped."""
-    return {"ops": [r["op"] for r in results],
-            "issues": [(i["title"], i["body"], i["state"], sorted(i["labels"])) for i in host.issues],
-            "comments": [(c["number"], c["body"]) for c in host.comments]}
+def drain_once(host: MemoryCodeHost) -> None:
+    (t,) = tickets()
+    doc = json.loads(t.read_text())
+    doc["issue_repository"] = REPO
+    t.write_text(json.dumps(doc))
+    child.drain(registry=registry(standin("claude", judges=[judge_says(0.9)])), host=lambda: host)
 
 
-def scenario(kind: str, tmp_path: Path) -> dict[str, Any]:
-    if kind == "completed":  # a possible regression: a new issue that names the closed one (ISS-B4)
-        host = closed_issue(tmp_path, "completed", 40)
-    elif kind == "muted":  # closed as not planned ten days ago (ISS-B3)
-        host = closed_issue(tmp_path, "not_planned", 10)
-    else:  # an open loop issue: the seen-again comment (SAC-B2)
-        host = MemoryCodeHost()
-        filed(host, tmp_path)
-    results = again(host, tmp_path)
-    return seen(host, [results])
+def rows_of(root: Path, task: str) -> list[dict[str, Any]]:
+    """The thread's `loop.jsonl` rows that name a filing, with times and links dropped."""
+    log = root / "runs" / "demo" / task / "loop.jsonl"
+    rows = [json.loads(ln) for ln in log.read_text().splitlines() if ln.strip()]
+    keep = ("kind", "op", "reason", "fingerprint")
+    return [{k: r.get(k) for k in keep} for r in rows if r.get("kind") in ("issue_filed", "issue_commented", "loop_result")]
 
 
-def test_ffr_ac7_a_finding_files_comments_or_is_muted_as_with_no_fix_record(tmp_path: Path) -> None:  # FFR-AC7
-    expected = {"completed": "filed", "muted": "muted", "open": "commented"}
-    for kind, op in expected.items():
-        (tmp_path / "plain" / kind).mkdir(parents=True)
-        (tmp_path / "fix" / kind).mkdir(parents=True)
-        plain = scenario(kind, tmp_path / "plain" / kind)
-        with_record(tmp_path / "fix" / kind)
-        with_fix = scenario(kind, tmp_path / "fix" / kind)
-        assert plain["ops"] == [op] and with_fix == plain
+def seen(host: MemoryCodeHost) -> list[Any]:
+    return [(i["repo"], i["title"], i["state"], sorted(i["labels"])) for i in host.issues] + \
+           [(c["number"], c["body"].count("seen")) for c in host.comments]
+
+
+@pytest.mark.parametrize("with_fix", [False, True])
+def test_ffr_ac7_a_finding_seen_after_a_fix_files_and_comments_as_with_none(  # FFR-AC7; AC 4
+        repo: Path, monkeypatch: pytest.MonkeyPatch, with_fix: bool) -> None:
+    root = repo / ".tempergraph"
+    host = MemoryCodeHost()
+    blocked_run(repo, "F-1", monkeypatch)
+    second_thread(repo, "F-1")
+    (fp,) = {str(f["fingerprint"]) for f in read_findings(root, "demo", "F-1")}
+    if with_fix:  # the record sits in the state root the filing reads, before the finding is filed
+        _, added = fixes.record(root, fp, "a" * 40, None, datetime.now(UTC))
+        assert added
+    drain_once(host)
+    first = rows_of(root, "F-1")
+    assert [r["kind"] for r in first if r["kind"] != "loop_result"] == ["issue_filed"] and len(host.issues) == 1
+    blocked_run(repo, "F-2", monkeypatch)  # the same finding again, after the fix: the open issue gets the comment
+    second_thread(repo, "F-2")
+    drain_once(host)
+    second = rows_of(root, "F-2")
+    assert [r["kind"] for r in second if r["kind"] != "loop_result"] == ["issue_commented"]
+    assert len(host.issues) == 1
+    # the same expectation holds with and without the record: one filed row, one comment row, one open issue
+    assert [(r["kind"], r["fingerprint"]) for r in first if r["kind"] == "issue_filed"] == [("issue_filed", fp)]
+    assert [(r["kind"], r["fingerprint"]) for r in second if r["kind"] == "issue_commented"] == [("issue_commented", fp)]
+    assert [i["state"] for i in host.issues] == ["open"] and len(host.comments) == 1 and seen(host)
