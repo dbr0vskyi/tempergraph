@@ -608,7 +608,7 @@ def _review_specs_hold_their_criteria(specs: Path) -> None:
     heads = lambda text: set(re.findall(r"^### ((?:RBV|JRD)-B\d+) ", text, re.MULTILINE))  # noqa: E731
     assert heads(cases) == {"RBV-B7", "RBV-B8"}
     assert heads(verdict) == {"RBV-B1", "RBV-B2", "RBV-B3", "RBV-B4", "RBV-B5", "RBV-B6", "RBV-B9", "RBV-B10", "RBV-B11",
-                           "JRD-B15"}
+                           "RBV-B12"}
     # each RBV id and the verdict unit's statement ids are defined in exactly one spec file
     files = {p: p.read_text(encoding="utf-8") for p in specs.glob("*.spec.md")}
     for cid in sorted(heads(cases) | heads(verdict)):

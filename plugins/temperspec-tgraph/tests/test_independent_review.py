@@ -506,7 +506,7 @@ def test_the_check_states_a_finding_marked_cannot_be_met_and_sends_the_run_to_no
     review_doc.write_text(_doc("1. `src/a.py:3` cannot be met: a fact", "2. `src/a.py:4` blocking: a defect"))
     both = checks.review_verdict_check(ctx)
     assert "a fact" in both.cannot_be_met["ts-rev-blockers"] and "2. `src/a.py:4` a defect" in both.evidence
-    assert both.back_to in ("code", "plan")  # the criterion fails and the step is named (JRD-B15)
+    assert both.back_to in ("code", "plan")  # the criterion fails and the step is named (RBV-B12)
     review_doc.write_text(_doc("1. `src/a.py:4` blocking: a defect"))
     assert checks.review_verdict_check(ctx).back_to in ("code", "plan")
 

@@ -1,5 +1,5 @@
 """Task v1b: the verdict check decides `ts-rev-blockers`, the step a blocking finding goes back to and the statement
-of a finding marked `cannot be met` (RBV-B1 to RBV-B5, JRD-B15); the review check decides none of it.
+of a finding marked `cannot be met` (RBV-B1 to RBV-B5, RBV-B12); the review check decides none of it.
 
 The fixture tests run `review_verdict_check` on a findings document, through the engine's own `run_check` on a gate
 with no judge, two back targets and `on_fail: back`, so that the engine's refusals of a result with no target are in
@@ -254,7 +254,7 @@ def test_rbv_ac3_a_blocking_finding_sends_the_run_back_whatever_a_judge_grades(t
 
 @pytest.mark.parametrize("all_met", [False, True], ids=["no-judge-change", "every-judge-met"])
 def test_jrd_ac17_a_cannot_be_met_finding_pauses_the_run_whatever_a_judge_grades(tmp_path: Path, all_met: bool) -> None:
-    # JRD-AC17, AC 4
+    # RBV-AC12, AC 4
     repo = _repo(tmp_path)
     stand = ir.Stand(reviews=[[ir.ALONE]], all_met=all_met)
     out = _start(repo, stand)
@@ -264,7 +264,7 @@ def test_jrd_ac17_a_cannot_be_met_finding_pauses_the_run_whatever_a_judge_grades
 
 
 def test_jrd_ac17_a_finding_marked_cannot_be_met_is_stated_and_passes_the_criterion(tmp_path: Path) -> None:
-    # JRD-AC17, IRV-B28, AC 4
+    # RBV-AC12, IRV-B28, AC 4
     res = _run(tmp_path, _doc("1. `src/a.py:3` cannot be met: criterion 2 names a file no step can make"))
     assert res.cannot_be_met == {CRITERION: "1. `src/a.py:3` criterion 2 names a file no step can make"}
     assert res.result == "PASS" and not res.back_to
@@ -273,7 +273,7 @@ def test_jrd_ac17_a_finding_marked_cannot_be_met_is_stated_and_passes_the_criter
 
 def test_jrd_ac17_a_blocking_finding_beside_the_statement_fails_the_criterion_and_names_the_step(
         tmp_path: Path) -> None:
-    # JRD-AC17, IRV-B28, AC 4 (JRD-B15, second scenario): the fact is stated, the blocking finding is listed
+    # RBV-AC12, IRV-B28, AC 4 (RBV-B12, second scenario): the fact is stated, the blocking finding is listed
     res = _run(tmp_path, _doc("1. `src/a.py:3` cannot be met: the fact", "2. `src/a.py:4` blocking: a defect"))
     assert CRITERION in res.cannot_be_met and "the fact" in res.cannot_be_met[CRITERION]
     assert res.result == "FAIL" and res.back_to == "code"
@@ -282,7 +282,7 @@ def test_jrd_ac17_a_blocking_finding_beside_the_statement_fails_the_criterion_an
 
 
 def test_jrd_ac17_a_document_with_no_such_finding_states_nothing(tmp_path: Path) -> None:
-    # JRD-AC17, AC 4
+    # RBV-AC12, AC 4
     assert _run(tmp_path, MIXED).cannot_be_met == {}
 
 

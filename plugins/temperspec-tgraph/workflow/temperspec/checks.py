@@ -4013,7 +4013,7 @@ def review_check(ctx: Any) -> Any:
 def review_verdict_check(ctx: Any) -> Any:
     """ts-rev-blockers: one failing finding for each blocking finding of the findings document, in order; the step
     the run goes back to (IRV-B9 to IRV-B12, IRV-B27); the statement of each finding marked `cannot be met` (IRV-B28,
-    JRD-B15). A document that is missing, empty or unparseable is never "no blocker" (RBV-B3): it fails the criterion
+    RBV-B12). A document that is missing, empty or unparseable is never "no blocker" (RBV-B3): it fails the criterion
     and names no step, so the engine does not send the run back for it."""
     text, path = _read(ctx, "findings")
     problems = [("", "the findings document cannot be read")] if text is None else \
