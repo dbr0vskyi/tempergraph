@@ -501,16 +501,21 @@ def test_trm_ac5_a_collected_test_the_change_did_not_edit_has_no_lead_found(tmp_
 # -- the matrix document is no change of the run (TRM-AC11) -----------------------------------------------------------
 
 def test_trm_ac11_the_code_check_names_no_path_of_the_matrix_document(tmp_path: Path) -> None:
-    """TRM-AC11: the code check wrote the document; `ts-code-commit` (a failing one here, the workspace being
-    unclean) and every other finding name no path of it, and the changed paths of the evidence do not list it."""
-    work, res = _code(tmp_path, "document", [LISTER], [FIRST, SECOND], changed=(*CHANGED, *DOCUMENT), clean=False)
+    """TRM-AC11, VCG-AC13: the code check wrote the document; `ts-code-commit` (passing here) and every other finding
+    name no path of it, and the changed paths of the evidence do not list it. With an unclean workspace the check
+    decides `ts-code-commit` first, starts no command and builds no document."""
+    work, res = _code(tmp_path, "document", [LISTER], [FIRST, SECOND], changed=(*CHANGED, *DOCUMENT))
     assert (work / ".tempergraph/traceability/code.md").is_file()
     commit = [f for f in res.findings if f.criterion == "ts-code-commit"]
-    assert [f.status for f in commit] == ["fail"], _statuses(commit)
+    assert [f.status for f in commit] == ["pass"], _statuses(commit)
     assert not [f for f in res.findings if _names_the_document(f)]
     changed = [x for x in str(res.evidence).splitlines() if x.startswith("Changed")]
     assert any(x.startswith("Changed paths since the run's base") for x in changed), changed
     assert all(".tempergraph" not in x for x in changed), changed
+    work, res = _code(tmp_path, "unclean", [LISTER], [FIRST, SECOND], changed=(*CHANGED, *DOCUMENT), clean=False)
+    assert not (work / ".tempergraph/traceability/code.md").exists()
+    assert [f.status for f in res.findings if f.criterion == "ts-code-commit"] == ["fail"]
+    assert "matrix built" not in str(res.evidence) and not [f for f in res.findings if _names_the_document(f)]
 
 
 def test_trm_ac11_the_outcome_check_names_no_path_of_the_matrix_document(tmp_path: Path) -> None:

@@ -207,14 +207,33 @@ def test_a_command_that_was_not_compared_fails_the_check(tmp_path: Path) -> None
 
 
 def test_a_mixed_failure_lists_only_what_the_step_can_fix(tmp_path: Path) -> None:
-    # ts-code-mixed, AC 1, AC 2
+    # ts-code-mixed, AC 1, AC 2, VCG-AC6: a failing criterion decided after the commands beside an environmental one
     root, base = _repo(tmp_path / "repo", ABSENT)
-    (root / "stray.txt").write_text("not committed\n")  # ts-code-commit fails as well
+    report = (root / "code_report.md").read_text()
+    reason = "No test starts at the command because the loop child has no verb of its own."
+    for row in ("AC 1", "AC 2"):  # a Note with a reason passes ts-code-named; no test carries the criterion
+        report = re.sub(rf"(\| {row} \| done \| )`[^`]*`( \|)", rf"\g<1>{reason}\g<2>", report)
+    (root / "code_report.md").write_text(report)
+    (root / "tests" / "test_config.py").write_text("def test_a():  # one\n    assert True\n\ndef test_b():  # two\n    assert True\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "the report names no proof")
     res, _ = run_check(GATE, _ctx(root, base))
     assert res.result == "FAIL" and not res.environmental
-    assert _failing(res) == ["ts-code-commit"]
+    assert set(_failing(res)) == {"ts-code-proof"}  # one finding for each criterion no test carries
     assert _verify_finding(res).status == "maybe"
     assert res.evidence.splitlines()[0].startswith(f"ts-code-verify: `{ABSENT}` exit 128 at the gate, 128 at the base")
+
+
+def test_a_failing_commit_criterion_keeps_an_environmental_command_from_starting(tmp_path: Path) -> None:
+    # ts-code-mixed, VCG-AC6: ts-code-commit is decided before the commands, so the command is never started
+    root, base = _repo(tmp_path / "repo", ABSENT)
+    (root / "stray.txt").write_text("not committed\n")
+    ctx = _ctx(root, base)
+    res, _ = run_check(GATE, ctx)
+    assert res.result == "FAIL" and not res.environmental
+    assert _failing(res) == ["ts-code-commit"] and ctx.calls == []
+    assert _verify_finding(res).status == "maybe"
+    assert res.evidence.splitlines()[0].startswith(f"`{ABSENT}`: not run")
 
 
 def test_the_evidence_leads_with_the_command_both_exits_and_the_reason(tmp_path: Path) -> None:
