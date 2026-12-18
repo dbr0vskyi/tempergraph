@@ -48,6 +48,6 @@ def test_registry_and_constants_hold_no_antigravity() -> None:
 def test_change_note_says_no_user_visible_change() -> None:
     # AC 5, SSN-AC5
     notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))
-    entry = next(e for e in notes["entries"] if e["id"] == "E0.12.1-15")
+    entry = next(e for e in notes["entries"] if e["line"].startswith("The engine reads Antigravity output lines"))
     assert (entry["kind"], entry["audience"], entry["surface"]) == ("behaviour", "integration", "capability")
     assert len(entry["line"].split()) <= 25
