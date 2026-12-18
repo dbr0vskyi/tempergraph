@@ -1,7 +1,7 @@
 ---
 task: lt1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/gap-finding-check.spec.md, plugins/temperspec-tgraph/docs/specs/judge-reading.spec.md, plugins/temperspec-tgraph/docs/specs/read-gap.spec.md, plugins/temperspec-tgraph/docs/specs/parallel-reading.spec.md, plugins/temperspec-tgraph/docs/specs/owner-questions.spec.md]
 ---
 

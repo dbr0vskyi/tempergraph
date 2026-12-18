@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import test_parallel_reading as pr
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.executors.registry import Registry
@@ -18,8 +19,6 @@ from tempergraph.executors.standins import answer
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.run.runner import RunSettings, start
-
-import test_parallel_reading as pr
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec

@@ -1,0 +1,32 @@
+# Code report: lt1
+
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py::test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge` |
+| AC 2 | done | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py::test_gfc_ac6_a_listed_unread_file_is_retried_and_the_others_pass` |
+| AC 3 | done | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py::test_gfc_ac7_the_judge_input_of_a_passing_finding_holds_the_checks_result` |
+| AC 4 | done | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py::test_gfc_ac10_a_reply_that_obeys_the_marker_rule_passes_on_its_first_attempt` |
+| AC 5 | done | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py::test_gfc_ac7_a_judge_block_runs_the_retry_once_and_the_gate_behaviour_stays` |
+
+## Verification
+
+- `cd plugins/temperspec-tgraph && python -m pytest`: not run in the phases (a phase runs only the files its rows name); run once through the preview at the end of the visit
+- `cd plugins/temperspec-tgraph && ruff check .`: run once through the preview at the end of the visit
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_workflow_packages.py`: run once through the preview at the end of the visit
+- Phase 1: `tests/test_gap_finding_check.py` and `tests/test_parallel_reading.py`, 54 passed.
+- Phase 2: `tests/test_gap_finding_check.py`, 15 passed.
+- Phase 3: `tests/test_gap_finding_check.py`, `tests/test_judge_reading.py` and `tests/test_parallel_reading.py`, 171 passed.
+- Phase 4: `tests/test_gap_finding_check.py`, `tests/test_parallel_reading.py` and `tests/test_owner_pause.py` in one run, exit code 0.
+
+All ten rows of phase 1, eleven of phase 2, seven of phase 3 and two of phase 4 are marked `✓ 2026-12-18`. This visit built no row: the join set the plan's status to `completed` and wrote this report.
+
+## Deviations
+
+- Phase 1: the marks were written as several edits, not one. Step 7 (spec search outside the plan's front matter) was not run.
+- Phase 2: the engine strips a closing backtick that ends the marker line, so a finding that ends in a code span loses its last span for the check. The scripted fixture-run findings end with text after the span, and the reading prompt tells the step not to end its finding on a code span. Step 7 was not run.
+- Phase 3: `test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge` (a file rows 3.1 to 3.4 name) used the places 30-45 and GFC-B2, which the new prompt examples contain, so its "place not in the first prompt" assertion failed; the two cases were changed to 35-50 and GFC-B7 with the same behaviour. Row 3.4's test passed before any code change, because the judge input already carried the check's result. No spec was made false.
+- Phase 4: the uncertainty-row case is checked by the row's finding appearing in the discovery prompt, not by running the `owner_questions` unit. The marks of rows 4.1 and 4.2 were written as two edits, not one.
+- Join: the preview found `ruff check .` failing (I001, import order, in `tests/test_gap_finding_check.py`); the `import test_parallel_reading as pr` line moved up among the third-party imports, and `ruff check .` then passed. No other change to the file.
+- Specs read for the step 7 search at the join: none beyond the plan's front matter.
