@@ -7,10 +7,10 @@
     "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-4e7932a35f0d/lib/python3.13/site-packages/tempergraph/cli/detached.py"
   },
   "last_on": {
-    "engine_version": "0.12.0",
-    "engine": "0.12.0-4e7932a35f0d",
-    "engine_digest": "4e7932a35f0d",
-    "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-4e7932a35f0d/lib/python3.13/site-packages/tempergraph/cli/detached.py"
+    "engine_version": "0.12.1",
+    "engine": "0.12.1-f5a9875e580e",
+    "engine_digest": "f5a9875e580e",
+    "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.1-f5a9875e580e/lib/python3.13/site-packages/tempergraph/__main__.py"
   },
   "pinned": null,
   "history": [
@@ -22,32 +22,42 @@
       "workflow_version": "0.9.0+c79cce0405c9",
       "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
       "checkpoint_format": 1,
+      "started_at": "2026-12-10T00:42:35.009Z"
+    },
+    {
+      "engine_version": "0.12.1",
+      "engine": "0.12.1-f5a9875e580e",
+      "engine_digest": "f5a9875e580e",
+      "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.1-f5a9875e580e/lib/python3.13/site-packages/tempergraph/__main__.py",
+      "workflow_version": "0.9.0+cf365059ce09",
+      "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
+      "checkpoint_format": 1,
       "units": {
         "prepare": {
           "kind": "script",
-          "digest": "919dbff873b41f70",
+          "digest": "7934cd9b516a950d",
           "produces": []
         },
         "setup_route": {
           "kind": "route",
-          "digest": "0b6de87a425ef979",
+          "digest": "1994fdbf22809523",
           "produces": []
         },
         "list_components": {
           "kind": "script",
-          "digest": "cb61a2c897026052",
+          "digest": "08079362da0a3e02",
           "produces": []
         },
         "read_component": {
           "kind": "map",
-          "digest": "3a20de51eafbe61c",
+          "digest": "64f6f7f8952deed4",
           "produces": [
             "component_finding"
           ]
         },
         "setup": {
           "kind": "step",
-          "digest": "0417149a9695e1d2",
+          "digest": "bd14bc81174e548d",
           "produces": [
             "overview",
             "setup_note"
@@ -55,7 +65,7 @@
         },
         "triage": {
           "kind": "step",
-          "digest": "8358c3634f1ef51a",
+          "digest": "5656228a6025eb58",
           "produces": [
             "covered",
             "gaps",
@@ -65,7 +75,7 @@
         },
         "discovery_short": {
           "kind": "step",
-          "digest": "e404ac57a43a7247",
+          "digest": "b428ff3f792250b5",
           "produces": [
             "handoff",
             "settled"
@@ -73,36 +83,36 @@
         },
         "read_gap": {
           "kind": "map",
-          "digest": "eabe3dc330706dc5",
+          "digest": "4a19c4a1c482d828",
           "produces": [
             "gap_finding"
           ]
         },
         "owner_questions": {
           "kind": "script",
-          "digest": "3aec26e4cc3de8d1",
+          "digest": "1908a5511c6595d0",
           "produces": []
         },
         "ask_route": {
           "kind": "route",
-          "digest": "ab05003adcbeb3ce",
+          "digest": "63327742020431ea",
           "produces": []
         },
         "ask_owner": {
           "kind": "ask",
-          "digest": "4876e98fb506829b",
+          "digest": "a3382d9973bac907",
           "produces": []
         },
         "discovery": {
           "kind": "step",
-          "digest": "5546d9defa584928",
+          "digest": "21a15e1909df8a28",
           "produces": [
             "handoff"
           ]
         },
         "plan": {
           "kind": "step",
-          "digest": "701bee8a0380ce21",
+          "digest": "733d10ab4817a905",
           "produces": [
             "complexity",
             "plan"
@@ -110,26 +120,26 @@
         },
         "code_mode": {
           "kind": "switch",
-          "digest": "50b77e33b77ef16b",
+          "digest": "4f07c7affb3784b4",
           "produces": []
         },
         "expand": {
           "kind": "step",
-          "digest": "ba4704a5b4b56c3b",
+          "digest": "43a4f2b49a6d86e5",
           "produces": [
             "phases"
           ]
         },
         "phase": {
           "kind": "map",
-          "digest": "f41ecac77ea7a723",
+          "digest": "842588db93bdd3d6",
           "produces": [
             "phase_note"
           ]
         },
         "code": {
           "kind": "step",
-          "digest": "ec7f55d017fa1c1d",
+          "digest": "35c3e9e4774a11b4",
           "produces": [
             "code_report",
             "tests_passed"
@@ -137,28 +147,28 @@
         },
         "regeneration": {
           "kind": "script",
-          "digest": "b6290a96b697019d",
+          "digest": "bece2257d1e62cb1",
           "produces": []
         },
         "code_join": {
           "kind": "route",
-          "digest": "72c15fafde9763af",
+          "digest": "fb0c6e2d7557459b",
           "produces": []
         },
         "independent_review": {
           "kind": "step",
-          "digest": "323519db054fb33e",
+          "digest": "b5800990cf9a1fc6",
           "produces": [
             "findings"
           ]
         },
         "outcome": {
           "kind": "step",
-          "digest": "96942c9a7907593e",
+          "digest": "28bae1436a32fce3",
           "produces": []
         }
       },
-      "started_at": "2026-12-10T00:42:35.009Z"
+      "started_at": "2026-12-18T23:11:37.529Z"
     }
   ]
 }
