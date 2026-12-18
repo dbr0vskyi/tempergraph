@@ -532,6 +532,8 @@ def test_trm_ac11_the_outcome_check_names_no_path_of_the_matrix_document(tmp_pat
     committed = [f for f in res.findings if f.criterion == "ts-committed"]
     assert [f.status for f in committed] == ["fail"], _statuses(committed)
     assert not [f for f in res.findings if _names_the_document(f)]
+    # VCG-AC9: the failing ts-committed keeps every command from starting, and each is named `not run`
+    assert "`git --version`: not run" in res.evidence and "`pytest tests/test_cfg.py`: not run" in res.evidence
     changed = [x for x in str(res.evidence).splitlines() if x.startswith("Changed")]
     assert any(x.startswith("Changed paths since the run's base") for x in changed), changed
     assert all(".tempergraph" not in x for x in changed), changed
