@@ -1,7 +1,7 @@
 ---
 task: ag1b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tempergraph/docs/specs/session-contract.spec.md]
 ---
 
