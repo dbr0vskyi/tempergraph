@@ -100,6 +100,17 @@ def test_gfc_ac1_a_file_that_cannot_be_read_as_text_passes(tmp_path: Path) -> No
     assert _fails(_check(work, "`src/blob.bin:900` (GFC-B1)")) == []
 
 
+def test_gfc_ac3_a_file_over_the_read_limit_is_checked_whole(tmp_path: Path) -> None:  # GFC-AC3, GFC-AC4, AC 1
+    work = _repo(tmp_path)
+    rows = ["x" * 19] * 60_000  # 1,200,000 bytes: more than a check's read of a file keeps
+    rows[59_989] = "### GFC-B9 held far down the file"
+    (work / "src" / "big.md").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    assert _fails(_check(work, "`src/big.md:59000-59990` (GFC-B9)")) == []
+    assert _fails(_check(work, "`src/big.md` (line 59999, GFC-B9)")) == []
+    assert "60000" in _says(_check(work, "`src/big.md:59000-60001`"))
+    assert "GFC-B8" in _says(_check(work, "`src/big.md` (GFC-B8)"))
+
+
 def test_gfc_ac3_a_range_ends_inside_its_file_and_an_id_is_held(tmp_path: Path) -> None:  # GFC-AC3, GFC-AC4, AC 1
     work = _repo(tmp_path)
     found = _fails(_check(work, "`src/a.py:30-45` holds it"))

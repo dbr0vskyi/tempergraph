@@ -4153,9 +4153,8 @@ def read_gap_check(ctx: Any) -> Any:
             refuse(rel, "the finding cites this file but it does not exist in the workspace",
                    "name only files that exist in the workspace, as a path from its root")
             continue
-        body = _read_path(ctx, rel)
-        try:
-            target.read_bytes().decode("utf-8")
+        try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
+            body: str | None = target.read_bytes().decode("utf-8")
         except (OSError, ValueError):
             body = None
         if body is None:
