@@ -252,6 +252,60 @@ def readable_commit(workdir: Path, commit: str) -> bool:
         return False
 
 
+def head_commit(workdir: Path) -> str:
+    """OCR-B5: the full id `HEAD` names in `workdir`. Raises GitError outside a repository or at no commit."""
+    out = git(["rev-parse", "--verify", "--quiet", "HEAD"], workdir, check=False).strip()
+    if not is_commit_id(out):
+        raise GitError("git rev-parse: no commit")
+    return out
+
+
+def tree_id(workdir: Path, commit: str) -> str:
+    """OCR-B8: the id of the tree of a full commit id. Raises GitError when git cannot read it."""
+    if not is_commit_id(commit):
+        raise GitError("git rev-parse: not a full commit id")
+    out = git(["rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}"], workdir, check=False).strip()
+    if not out:
+        raise GitError("git rev-parse: no tree")
+    return out
+
+
+def commit_exists(workdir: Path, commit: str) -> bool:
+    """OCR-B10: whether the repository of `workdir` holds `commit`, a full commit id, as a commit."""
+    return readable_commit(workdir, commit)
+
+
+def paths_differing(workdir: Path, commit: str) -> list[str]:
+    """OCR-B10: the paths, relative to `workdir`, that differ between `commit` and `HEAD`, with no rename detection.
+    Raises GitError when git fails."""
+    if not is_commit_id(commit):
+        raise GitError("git diff-tree: not a full commit id")
+    raw = git(["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--relative", commit, "HEAD"], workdir)
+    return [p for p in raw.split("\0") if p]
+
+
+def workspace_clean(workdir: Path) -> bool:
+    """OCR-B6: whether `workdir` holds no tracked change, no staged file and no untracked file git does not ignore,
+    outside the state root. Raises GitError when git fails."""
+    raw = git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", "."], workdir)
+    here = prefix(workdir)
+    skip = False
+    for entry in raw.split("\0"):
+        if skip:  # the old path of a rename or copy
+            skip = False
+            continue
+        if len(entry) < 4:
+            continue
+        if entry[0] in "RC" or entry[1] in "RC":
+            skip = True
+        path = entry[3:]
+        if here and path.startswith(here + "/"):
+            path = path[len(here) + 1:]
+        if not path.startswith(".tempergraph"):
+            return False
+    return True
+
+
 def prefix(workdir: Path) -> str:
     """The folder of `workdir` inside its repository, `""` at the top, with no trailing slash."""
     return git(["rev-parse", "--show-prefix"], workdir, check=False).strip().rstrip("/")
