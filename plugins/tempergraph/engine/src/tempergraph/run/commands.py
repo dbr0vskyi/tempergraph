@@ -206,6 +206,10 @@ class CommandRun:
     left_out: list[str] = field(default_factory=list)  # CRR-B4: the paths the call left out of the reuse key, sorted, once
     overlay: list[str] = field(default_factory=list)  # CRO-B1: the workspace paths laid over the base checkout, sorted, once
     reason: str = ""  # CRR-B10: why a run did not run to its end (a word of the closed set), empty for a run that did
+    source: str | None = None  # OCR-B17: the declared outside source a call was left to, None for any other call
+    outside_result: str = ""  # OCR-B16: the word of the closed list for the source's answer
+    commit_asked: str = ""  # OCR-B17: the commit the source was asked about, empty when it was not started
+    reported_s: float | None = None  # OCR-B17: the seconds an answer used reports
 
     @property
     def ran_and_failed(self) -> bool:
@@ -225,6 +229,10 @@ class CommandRun:
                 **({"left_out": list(self.left_out)} if self.left_out else {}),
                 **({"overlay": list(self.overlay)} if self.overlay else {}),
                 **({"reason": self.reason} if self.reason else {}),
+                **({"source": self.source} if self.source else {}),
+                **({"outside_result": self.outside_result} if self.outside_result else {}),
+                **({"commit_asked": self.commit_asked} if self.commit_asked else {}),
+                **({"reported_s": self.reported_s} if self.reported_s is not None else {}),
                 **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
 
 

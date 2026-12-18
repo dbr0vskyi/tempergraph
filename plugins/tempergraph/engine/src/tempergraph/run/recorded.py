@@ -66,7 +66,7 @@ def thread_rows(runs_root: Path | None) -> list[dict[str, Any]]:
 
 def _qualifies(run: dict[str, Any]) -> bool:
     """CLRD-B2: a run that finished, was not killed, waited for no turn and overlapped no other run's hold."""
-    if not run.get("finished", True) or run.get("outcome") == "killed":
+    if not run.get("finished", True) or run.get("outcome") == "killed" or run.get("source"):  # OCR-B15
         return False
     return not (float(run.get("waited_s") or 0) != 0 or run.get("overlapped") is True)
 

@@ -30,6 +30,7 @@ from tempergraph.run.commands import (
     declared_long,
     environment_loops,
     long_commands,
+    outside_source,
     python_path_outside,
     resolve_command,
     run_command,
@@ -310,7 +311,8 @@ class CheckContext:
         named = sorted(set(leave_out)) if asked else []  # CRR-B4: only a call that asked for reuse records its paths
         key = reuse_key(cmd, self.workdir, pp, named) if asked else None
         if key is not None:
-            hit = _stored(self.reuse_store, key)
+            hit = _stored(self.reuse_store, key,
+                          outside=self.outside_results and outside_source(self.workdir, cmd.argv) is not None)
             if hit is not None:
                 hit.python_path = pp
                 hit.left_out = named
@@ -487,7 +489,7 @@ class CheckContext:
         if declared_long(long_commands(self.workdir), cmd.argv):
             return True
         argv = tuple(scrub(a) for a in cmd.argv)
-        rows = store_rows(self.reuse_store)
+        rows = [row for row in store_rows(self.reuse_store) if not row["run"].get("source")]  # OCR-B14: a source's run
         return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
                                                                               self.short_share)
 
@@ -753,7 +755,8 @@ def _tree_files(workdir: Path) -> list[str]:
     return [p for p in paths if not p.startswith(".tempergraph")]  # not the state root
 
 
-def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun | None:
+def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool = False) -> CommandRun | None:
+    """The stored run of the key; a row that names an outside source is returned only when `outside` (OCR-B3)."""
     if store is None:
         return None
     try:
@@ -773,8 +776,15 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
                 continue
             if r.get("finished") is False:  # CHK-B13: a run that did not finish is never returned
                 continue
+            if r.get("source") and not outside:  # OCR-B3: a stored answer needs the setting and a declared source
+                continue
             limit = r.get("limit_s")  # a row with no `outcome` is a finished run (KIL-B3)
-            return CommandRun(argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
+            answer: dict[str, Any] = {}
+            if r.get("source") and r.get("outside_result") == "answered":  # OCR-B17: only an answered row carries them
+                answer = {"source": str(r["source"]), "outside_result": "answered",
+                          "commit_asked": str(r.get("commit_asked") or ""),
+                          "reported_s": float(r["reported_s"]) if r.get("reported_s") is not None else None}
+            return CommandRun(**answer,argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
                               exit_code=r.get("exit_code"), finished=True, reused=True, at_base=at_base,
                               duration_s=float(r.get("duration_s") or 0), output_path=str(r.get("output_path") or ""),
                               tail=str(r.get("tail") or ""), python_path=list(r.get("python_path") or []),
@@ -900,7 +910,10 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
         limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
         left_out=[str(p) for p in doc.get("left_out") or []],
-        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""))
+        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""),
+        source=str(doc["source"]) if doc.get("source") else None, outside_result=str(doc.get("outside_result") or ""),
+        commit_asked=str(doc.get("commit_asked") or ""),
+        reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None)
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -1078,6 +1091,13 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
             entry["left_out"] = [str(p) for p in r["left_out"]]
         if r.get("overlay"):
             entry["overlay"] = [str(p) for p in r["overlay"]]
+        if r.get("source"):  # OCR-B17: a call left to a source; never a line of an answer
+            entry["source"] = str(r["source"])
+            entry["outside_result"] = str(r.get("outside_result") or "")
+            if r.get("commit_asked"):
+                entry["commit_asked"] = str(r["commit_asked"])
+            if r.get("reported_s") is not None:
+                entry["reported_s"] = r["reported_s"]
         entries.append(entry)
     if not runs:
         return [], 0, None
