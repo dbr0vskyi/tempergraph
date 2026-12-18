@@ -76,7 +76,7 @@ Changes of this visit that no plan row names (each made to pass a command the ga
 - Phase 4 plan marks went in two edits (rows 4.1 to 4.5, then 4.6 to 4.55), not one.
 - The fixture folders of the 50 check cases hold only `findings.md`, as the rows say, so the test copies each case's `fixture/workspace` beside the document; a standalone eval run of those folders would lack that workspace.
 - Phase 3 first-visit marks of rows 3.1 to 3.4, 3.11 and 3.12 were rewritten after the plan check refused them; they were rebuilt and marked again.
-- `blueprint.json` is hand-authored and no command regenerates it; the earlier report called its failing test unrelated, which was wrong (it passes at the base and fails because of the new unit; see Blocked above).
+- `blueprint.json` is hand-authored and no command regenerates it; the earlier report called its failing test unrelated, which was wrong (it passes at the base and fails because of the new unit until row 3.43 lists `review_verdict` as the 21st unit, which the engine now reads under its limit of 30).
 - A thread paused in the review when this change lands holds a unit list that changed (`review_verdict` is new); the engine's rule for a changed workflow applies.
 - The audit rule `judge-shown-check-criterion` (GDR-B14) fires on the review unit's gate as before; no new finding was seen in the package's workflow-loading tests.
 - Generated, not hand-edited: `stamp.json`, `authoring.json`, `diagram/*`.
