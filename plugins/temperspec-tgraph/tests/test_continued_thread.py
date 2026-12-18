@@ -340,8 +340,8 @@ def test_ctd_ac2_a_resumed_thread_reads_the_same_adjustment(tmp_path: Path) -> N
     # the pause is the verdict unit's: its check reads the same findings again, so the answer sends the run to the code step
     out = resume(_spec(), TASK, repo, registry, decision="back:code", settings=RunSettings(sleep=lambda s: None))
     assert out.exit_code is ExitCode.FINISHED, out.message
-    # the review judge grades `ts-rev-examined` and is shown no adjustment; the judges of the other gates are
-    later = [s for s in stand.sessions[before:] if s["kind"] == "judge" and s["unit"] != "independent_review"]
+    # every judge session of the resumed thread, the review judge's included, is shown each entry
+    later = [s for s in stand.sessions[before:] if s["kind"] == "judge"]
     assert later, "the resumed run grades again"
     for session in later:
         assert LEFT in str(session["prompt"]) and CHANGED in str(session["prompt"]), session["unit"]

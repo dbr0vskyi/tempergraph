@@ -355,7 +355,8 @@ def workflow() -> Any:
             # unit `review_verdict` after it holds the check-only gate that decides the blocking findings, names the step
             # and states a finding marked `cannot be met`: one trip back for each target (`loop_budget` 1); on a second
             # review its check names the step the first trip used, so the second blocking review pauses (`on_budget_spent`
-            # ask).
+            # ask). The review judge reads the thread's adjustment as the code judge does (VAL-B17); the verdict check
+            # reads none (RBV-B11): a finding marked blocking counts whichever criterion its text names.
             "independent_review": Step(
                 prompt=text("prompts/independent_review.md"),
                 summary="Read the change as an independent reader; write findings",
@@ -367,7 +368,8 @@ def workflow() -> Any:
                               summary="Build the committed findings document", produces={"findings": "file"}),
                        _commit()],
                 gate=Gate(check=review_check,
-                          judge=_judge("independent_review", {"findings": "required", "triage_note": "required"}))),
+                          judge=_judge("independent_review", {"findings": "required", "triage_note": "required",
+                                                              "adjustment": "optional"}))),
             "review_verdict": Script(
                 call=review_verdict, name="review_verdict", side_effects="none",
                 summary="Decide blocking findings, the step back and the statement",
