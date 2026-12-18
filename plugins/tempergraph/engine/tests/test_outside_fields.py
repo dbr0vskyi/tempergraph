@@ -13,7 +13,7 @@ from tempergraph.run.commands import CommandRun, ResolvedCommand
 
 ARGV = ("make", "check")
 WORDS = {"answered", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
-         "tree differs", "changed while asked"}
+         "tree differs", "other commit", "changed while asked"}
 
 
 def _answered() -> CommandRun:
@@ -82,14 +82,49 @@ def test_ocr_ac2_a_stored_answer_is_returned_only_with_the_setting_on_and_a_sour
     assert on.commit_asked == "a" * 40 and on.reported_s == 3.0
 
 
-def _seeded(repo: Path, name: str) -> Path:
+def test_ocr_ac13_a_run_the_machine_made_after_a_fallback_is_reused_whatever_the_setting(
+        repo: Path) -> None:  # OCR-AC13 (OCR-B19, OCR-B3), AC 1 and AC 6
+    (repo / "notes.md").write_text("one")
+    for word in ("unavailable", "tree differs", "other commit", "not asked"):
+        for declared in (False, True):
+            for outside in (False, True):
+                if declared:
+                    _declare(repo)
+                else:
+                    (repo / "tempergraph.commands.json").unlink(missing_ok=True)
+                store = _seeded(repo, f"{word}-{declared}-{outside}", result=word)
+                got = _context(repo, store, outside).run("git --version", reuse=True)
+                where = (word, declared, outside)
+                assert got.reused and got.finished, where
+                assert got.source is None and got.outside_result == "" and got.reported_s is None, where
+                assert got.commit_asked == "", where
+
+
+def test_ocr_ac13_the_preview_reads_a_fallback_run_as_heavy_and_an_answer_as_none(tmp_path: Path) -> None:
+    # OCR-AC13, OCR-AC10 (LTG-B8, OCR-B15): a duration a source reported makes no command heavy for a preview
+    cmd = ResolvedCommand(argv=ARGV, prefix="make check")
+
+    def heavy(name: str, seconds: float, *, source: str | None = None, result: str = "answered",
+              killed: bool = False) -> bool:
+        store = _seed(tmp_path / name / "runs" / "demo", "T-1", seconds, source=source, result=result, killed=killed)
+        ctx = checkmod.CheckContext(unit="gate", workdir=tmp_path, request={}, allow=("make",), reuse_store=store,
+                                    preview=True)
+        return ctx._recorded_heavy(cmd, 60.0) is not None
+
+    assert heavy("answered", 900.0, source="elsewhere") is False
+    assert heavy("fell", 900.0, source="elsewhere", result="unavailable") is True
+    assert heavy("machine", 900.0) is True
+    assert heavy("killed", 60.0, killed=True) is True
+
+
+def _seeded(repo: Path, name: str, result: str = "answered") -> Path:
     """A store holding the machine's run of `git --version` for this tree, rewritten to name a source."""
     store = repo / ".tempergraph" / f"{name}.jsonl"
     store.unlink(missing_ok=True)
     assert _context(repo, store, False).run("git --version", reuse=True).finished
     rows = [json.loads(ln) for ln in store.read_text(encoding="utf-8").splitlines()]
     for row in rows:  # the stored row now names a source, as a stored answer's row does
-        row["run"].update(source="elsewhere", outside_result="answered", commit_asked="a" * 40, reported_s=3.0)
+        row["run"].update(source="elsewhere", outside_result=result, commit_asked="a" * 40, reported_s=3.0)
     store.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
     return store
 

@@ -502,7 +502,7 @@ class CheckContext:
     def _recorded_heavy(self, cmd: ResolvedCommand, limit: float) -> tuple[float] | None:
         """LTG-B2, LTG-B3: (seconds of the recorded run,) when the visit's kill or the latest record makes the command
         heavy for the preview (`defer_share`); "heavy" is the preview's word, "long" is the turn's (`_long`)."""
-        rows = store_rows(self.reuse_store)
+        rows = [row for row in store_rows(self.reuse_store) if not recorded.answered_by_source(row["run"])]  # OCR-B15
         argv = tuple(scrub(a) for a in cmd.argv)
         killed = visit_kill(rows, argv, cmd.cwd, self.unit, self.item, self.visit)
         if killed is not None:
@@ -807,11 +807,12 @@ def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool =
                 continue
             if r.get("finished") is False:  # CHK-B13: a run that did not finish is never returned
                 continue
-            if r.get("source") and not outside:  # OCR-B3: a stored answer needs the setting and a declared source
+            answered = recorded.answered_by_source(r)
+            if answered and not outside:  # OCR-B3, OCR-B19: only a stored answer needs the setting and a source
                 continue
             limit = r.get("limit_s")  # a row with no `outcome` is a finished run (KIL-B3)
             answer: dict[str, Any] = {}
-            if r.get("source") and r.get("outside_result") == "answered":  # OCR-B17: only an answered row carries them
+            if answered:  # OCR-B17: only an answered row carries them
                 answer = {"source": str(r["source"]), "outside_result": "answered",
                           "commit_asked": str(r.get("commit_asked") or ""),
                           "reported_s": float(r["reported_s"]) if r.get("reported_s") is not None else None}
