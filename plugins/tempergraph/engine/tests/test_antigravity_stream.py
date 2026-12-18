@@ -109,21 +109,27 @@ def test_eag_ac12_both_tool_name_spellings_give_one_name_and_an_unlisted_name_is
     assert unmapped.events[0].data["name"] == "teleport_file" and unmapped.unknown == []
 
 
+# -- EAG-AC13 (EAG-B20, EAG-B21): tool start and end
+
+
 def test_eag_ac13_tools_pair_by_call_id_made_from_the_step_index() -> None:
+    # EAG-AC13: observed read, write and shell scenarios each give one start and one ok end with one call_id
     evs = agy.read_stream([tool(2, "ACTIVE"), tool(2, "DONE"), tool(4, "ACTIVE"), tool(4, "DONE")]).events
     ids = [e.data["call_id"] for e in evs]
     assert ids[0] == ids[1] and ids[2] == ids[3] and ids[0] != ids[2]
     assert kinds(evs) == ["tool_started", "tool_finished", "tool_started", "tool_finished"]
-    for name in ("s03-write-file", "s04-run-command"):
+    for name in ("s02-read-file", "s03-write-file", "s04-run-command"):
         got = read(f"observed/{name}.jsonl").events
+        assert kinds(got).count("tool_started") == 1 and kinds(got).count("tool_finished") == 1
         started = next(e for e in got if e.kind == "tool_started").data
         finished = next(e for e in got if e.kind == "tool_finished").data
-        assert finished["ok"] is True and finished["call_id"] == started["call_id"]
+        assert finished["ok"] is True and finished["call_id"] == started["call_id"] != ""
 
 
 def test_eag_ac13_error_step_gives_a_not_ok_end_with_the_typed_error_and_no_denied_event() -> None:
+    # EAG-AC13: the observed ERROR step gives ok false, error_kind TOOL_ERROR and no denied event
     r = read("observed/s06-deny-rule.jsonl")
-    ended = next(e for e in r.events if e.kind == "tool_finished").data
+    ended =next(e for e in r.events if e.kind == "tool_finished").data
     started = next(e for e in r.events if e.kind == "tool_started").data
     assert ended["ok"] is False and ended["error_kind"] == "TOOL_ERROR" and ended["call_id"] == started["call_id"]
     assert "denied" not in kinds(r.events)
@@ -204,6 +210,20 @@ def test_eag_ac11_input_that_is_huge_invalid_or_deeply_nested_never_raises() -> 
     assert agy.read_line(b"[" * 100_000).unknown[0].reason == "not_json"
 
 
+def test_ssn_ac9_unreadable_and_unmapped_lines_push_no_event_and_the_result_still_comes() -> None:
+    # SSN-AC9 (SSN-B12)
+    s02 = stream_lines("observed/s02-read-file.jsonl")
+    init, final = s02[0], s02[-1]
+    hook = stream_lines("assumed/events-and-steps.jsonl")[0]
+    stream = [init, b"this is not json", hook, final]
+    whole = agy.read_stream(stream).events
+    assert whole[-1].kind == "result" and whole[0].kind == "session_started"
+    assert agy.parse_line(stream[1]) == [] and agy.parse_line(stream[2]) == []
+    by_line = [e for one in stream for e in agy.parse_line(one)]
+    assert by_line[-1].kind == "result" and kinds(by_line) == kinds(whole)
+    assert kinds(agy.read_stream([init, final]).events) == kinds(whole)
+
+
 def test_eag_ac11_parse_line_has_the_launchers_form_and_drops_the_records() -> None:
     got = agy.parse_line(stream_lines("observed/s07-error-no-init.jsonl")[0], None)
     assert kinds(got) == ["result"]
@@ -274,6 +294,21 @@ def test_eag_ac15_resume_results_carry_the_cli_figures_unchanged_and_cumulative(
     assert second["usage"].reported_cost_usd is None and second["usage"].cache_write_tokens is None
     # a result with no usage carries nulls, never 0
     assert agy.read_stream([result()]).events[0].data["usage"].output_tokens is None
+
+
+def test_ssn_ac10_a_resumed_result_is_cumulative_and_a_one_call_result_is_not() -> None:
+    # SSN-AC10 (SSN-B13)
+    from tempergraph.executors import claude
+
+    second = read("observed/s09-resume-pair.jsonl").events[1].data
+    u = second["usage"]
+    assert second["usage_cumulative"] is True
+    assert (u.input_tokens, u.output_tokens, u.thinking_tokens, u.cache_read_tokens, second["total_tokens"],
+            u.turns) == (13110, 40, 30, 8470, 13150, 2)
+    one = line({"type": "result", "subtype": "success", "is_error": False, "result": "ok", "session_id": "s",
+                "num_turns": 1, "usage": {"input_tokens": 5, "output_tokens": 2}})
+    got = [e for e in claude.parse_line(one) if e.kind == "result"]
+    assert got and got[0].data.get("usage_cumulative") is not True
 
 
 # -- EAG-AC14: scrubbing -------------------------------------------------------------------------
