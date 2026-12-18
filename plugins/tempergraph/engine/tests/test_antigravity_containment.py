@@ -17,7 +17,7 @@ IMPORT = re.compile(r"^\s*(?:from\s+tempergraph(?:\.executors)?(?:\.antigravity)
 
 
 def test_module_exists_and_nothing_imports_it() -> None:
-    # SSN-AC5 / AC 5
+    # SSN-AC5 / AC 5: the module exists and nothing that ships imports it
     assert MODULE.is_file()
     offenders = []
     for path in SRC.rglob("*.py"):

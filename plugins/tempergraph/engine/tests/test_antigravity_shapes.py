@@ -1,8 +1,9 @@
 """The table of `agy` shapes and the fixtures it names (EAG-AC3; privacy: AC 6).
 
-Reads `tests/fixtures/agy/README.md` and every fixture file beside it. It reads
-no parser: a small classifier here says which shapes a line shows, so a later
-probe corrects one row of the table and the lines that rest on it.
+Reads `tests/fixtures/agy/README.md` and every fixture file beside it. A small
+classifier here says which shapes a line shows, so a later probe corrects one
+row of the table and the lines that rest on it; the last test of the table half
+holds the parser to the table.
 """
 
 from __future__ import annotations
@@ -293,6 +294,46 @@ def test_no_assumed_row_for_a_shape_an_observed_fixture_shows_EAG_AC3():
             nums = {int(x) for x in re.findall(r"\d+", row["status"])}
             files = {int(Path(p).name[1:3]) for p, _ in row["refs"]}
             assert files <= nums, f"{row['key']}: scenario numbers {sorted(files - nums)} missing from its status"
+
+
+READ_AS = {  # the unknown-line reason the parser records for the lines of an assumed row; none: read cleanly
+    "bad_empty": "not_json",
+    "bad_not_json": "not_json",
+    "bad_not_object": "not_an_object",
+    "bad_no_event": "no_type",
+    "bad_canary": "no_type",
+    "event_hook": "unknown_type",
+    "event_retry": "unknown_type",
+    "event_unseen": "unknown_type",
+    "step_subagent": "unknown_step",
+    "step_system_message": "unknown_step",
+    "state_unseen": "unknown_state",
+    "text_delta_not_string": "field_wrong_type",
+    "usage_not_object": "field_wrong_type",
+    "result_timeout": "unknown_status",
+    "result_cancelled_interrupted": "unknown_status",
+    "error_object": None,
+    "error_auth": None,
+    "error_quota": None,
+    "tool_name_unmapped": None,
+}
+
+
+def test_the_parser_reads_the_table_the_way_each_row_says_EAG_AC3():
+    """AC 2: the table is the parser's source of truth, so a row and the parser's reading of its lines agree."""
+    from tempergraph.executors import antigravity as agy
+
+    assert set(READ_AS) == ASSUMED_KEYS
+    assert set(agy.TOOL_NAMES) == STREAM_TOOLS and set(agy.TOOL_NAMES.values()) == INIT_TOOLS
+    for r in table():
+        for path, n in r["refs"]:
+            reading = agy.read_line(_fixture_lines()[path][n].encode("utf-8"))
+            reasons = [u.reason for u in reading.unknown]
+            if r["key"] in OBSERVED_KEYS:
+                assert reasons == [], f"{r['key']}: {path}:{n} is observed, and the parser records {reasons}"
+            else:
+                want = READ_AS[r["key"]]
+                assert (want in reasons) if want else reasons == [], f"{r['key']}: {path}:{n} read as {reasons}"
 
 
 # --- privacy of fixtures and table (AC 6) ---------------------------------

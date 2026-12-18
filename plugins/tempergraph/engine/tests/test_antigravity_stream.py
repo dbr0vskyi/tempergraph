@@ -86,7 +86,8 @@ def test_eag_ac12_init_with_no_model_gives_a_null_model_and_no_result() -> None:
 
 
 def test_eag_ac12_scenario_2_through_summarize_gives_call_tools_session_and_tokens() -> None:
-    s = summarize(read("observed/s02-read-file.jsonl").events, 4.0)
+    # AC 1: the observed read stream, through the parser and `summarize`
+    s =summarize(read("observed/s02-read-file.jsonl").events, 4.0)
     assert [(c.name, c.ok) for c in s.tool_calls] == [("view_file", True)]
     assert s.tools_at_start[:2] == ("view_file", "write_to_file")
     assert s.session_id == "<conversation-id>"
@@ -143,7 +144,8 @@ def test_eag_ac12_steps_with_no_event_of_their_own_are_read_silently() -> None:
 
 
 def test_eag_ac11_every_bad_line_gives_a_record_of_reason_and_length_and_no_text() -> None:
-    raw = stream_lines("assumed/bad-lines.jsonl")
+    # AC 3: a line that cannot be read leaves a reason and a length, never text or a guessed event
+    raw =stream_lines("assumed/bad-lines.jsonl")
     assert len(raw) == 5
     r = agy.read_stream(raw)
     assert r.events == []
@@ -212,7 +214,8 @@ def test_eag_ac11_parse_line_has_the_launchers_form_and_drops_the_records() -> N
 
 
 def test_eag_ac16_success_error_unknown_status_and_the_plain_form_give_a_result() -> None:
-    ok = agy.read_stream([result()]).events[0].data
+    # AC 4: the result of a stream, by its status
+    ok =agy.read_stream([result()]).events[0].data
     assert ok["ok"] is True and ok["status"] == "SUCCESS" and ok["text"] == "ok" and ok["session_id"] == "c"
     for name, sid in (("s07-error-no-init", "<conversation-id>"), ("s08-error-empty-conversation", None)):
         r = read(f"observed/{name}.jsonl")
@@ -277,7 +280,8 @@ def test_eag_ac15_resume_results_carry_the_cli_figures_unchanged_and_cumulative(
 
 
 def test_eag_ac14_secret_like_strings_are_scrubbed_in_every_text_an_event_carries() -> None:
-    lines = [tool(1, "ACTIVE"),
+    # AC 6: no secret-like string survives in any text a parsed event carries
+    lines =[tool(1, "ACTIVE"),
              step(2, "ACTIVE", "agent_response", text_delta=f"first\nkey is {SECRET_KEY}"),
              result(response=f"done {SECRET_KEY}", denied_actions=[{"action": f"run {SECRET_KEY}",
                                                                     "display_name": f"{BEARER}"}]),
