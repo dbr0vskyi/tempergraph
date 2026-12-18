@@ -211,7 +211,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
-    rp = isub.add_parser("reports", help="the reports the loop sent, kept waiting or withheld, newest first; "
+    from tempergraph.cli.improve_filed import add_filed_parsers
+
+    add_filed_parsers(isub)  # FFR-B1, FFR-B7
+    rp =isub.add_parser("reports", help="the reports the loop sent, kept waiting or withheld, newest first; "
                                          "read-only")
     rp.add_argument("--json", action="store_true", help="print the reports as JSON")
     rp.add_argument("--all-roots", action="store_true", help="every state root of the machine index")
@@ -629,6 +632,10 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
         from tempergraph.cli.improve_review import cmd_review
 
         return cmd_review(env, a)
+    if a.action in ("filed", "fix"):  # FFR-B1, FFR-B7: `filed` reads, `fix` writes one record; no code host
+        from tempergraph.cli.improve_filed import cmd_filed, cmd_fix
+
+        return (cmd_filed if a.action == "filed" else cmd_fix)(env, a)
     from tempergraph.cli.main import _emit, _root, _spec
     from tempergraph.improve import analysis as ana
     from tempergraph.improve import proposals as prp
