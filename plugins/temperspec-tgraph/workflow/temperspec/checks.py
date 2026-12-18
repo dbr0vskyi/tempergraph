@@ -3494,7 +3494,7 @@ NOT_STARTED = ("The verification commands were not started because a criterion t
 
 def _withheld(ctx: Any, plan: fmt.Plan, head: list[CheckFinding], lead_found: list[CheckFinding],
               order_found: list[CheckFinding], named_found: list[CheckFinding], lane_found: list[CheckFinding],
-              ruleread_found: list[CheckFinding], commit_found: list[CheckFinding]) -> Any:
+              ruleread_found: list[CheckFinding], commit_found: list[CheckFinding], *, read: bool = True) -> Any:
     """VCG-B6 to VCG-B11: the result of a code check that started no verification command because a criterion that
     needs none failed: each command `not run`, one line naming the failing criteria, the verification criterion and
     the three decided after the commands left undecided, no list of passed commands and no `Base proof:` line."""
@@ -3509,7 +3509,9 @@ def _withheld(ctx: Any, plan: fmt.Plan, head: list[CheckFinding], lead_found: li
     verification.clear_base_proof(Path(ctx.workdir))
     if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    res = _result(ctx, found, plan, reading=_reading_lines(ctx), commands=lines, step="code")
+    # an unfinished plan reads nothing and runs nothing (PHC-B13): its early return passes `read=False`
+    res = _result(ctx, found, plan, reading=_reading_lines(ctx) if read else None, commands=lines,
+                  step="code" if read else None)
     res.evidence = _with_adjustment(res.evidence, ctx, "code")
     res.facts = _base_facts(ctx, res, found)
     return res
@@ -3583,7 +3585,7 @@ def code_check(ctx: Any) -> Any:
         tail = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]
         if _commands(ctx, plan, "ts-code-verify"):  # a refused list stays first (VCG-B3, VCG-B12)
             return _result(ctx, found + tail, plan)
-        return _withheld(ctx, plan, found, [], [], [], [], [], tail)
+        return _withheld(ctx, plan, found, [], [], [], [], [], tail, read=False)
     found.append(_ok("ts-code-rows", report_path if quick else path))
     if quick or not routing.own_base(ctx.git):
         found.append(_find("n_a", "ts-code-changed", message="the quick lane has no plan to mark" if quick else

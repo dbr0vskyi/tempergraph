@@ -246,7 +246,7 @@ def _starts(ctx: _Ctx, cmd: str) -> int:
 
 
 def test_a_failing_criterion_that_needs_no_command_keeps_every_command_from_starting(tmp_path: Path) -> None:
-    # OGT-AC27, VCG-AC9, VCG-AC10, VCG-AC11: one fixture each for ts-traced, ts-spec-fresh, ts-committed,
+    # OGT-AC27, VCG-AC9, VCG-AC10, VCG-AC11, AC 7: one fixture each for ts-traced, ts-spec-fresh, ts-committed,
     # ts-spec-form, ts-spec-cap and ts-spec-links
     cases: dict[str, dict[str, Any]] = {
         "ts-traced": dict(moved=False, traced=False, clean=True),

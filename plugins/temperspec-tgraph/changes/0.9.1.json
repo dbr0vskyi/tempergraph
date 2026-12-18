@@ -242,7 +242,7 @@
         "action": "none",
         "reason": "the checks of the package; no setting, declaration or stored document of a run changes, and a run whose cheap criteria pass behaves as before"
       },
-      "line": "A gate starts no verification command while a criterion that needs none has failed; the commands are named not run and the next attempt starts them.",
+      "line": "A gate starts no verification command while a criterion that needs none has failed, and names each command not run.",
       "group": "Plans",
       "proof": [
         "VCG-AC6",

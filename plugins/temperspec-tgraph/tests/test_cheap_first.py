@@ -188,7 +188,7 @@ def test_the_declared_set_is_decided_before_the_commands_ac_2() -> None:
 
 
 def test_the_next_attempt_starts_the_commands_and_fails_or_passes_on_them_vcg_ac12_vcg_ac13(tmp_path: Path) -> None:
-    # VCG-AC12, VCG-AC13: the first attempt fails ts-code-named, the second passes every criterion
+    # VCG-AC12, VCG-AC13, AC 5: the first attempt fails ts-code-named, the second passes every criterion
     first = _ctx(*_repo(tmp_path / "a", FAILING, named=False))
     res = _check(first)
     assert "ts-code-named" in _failing(res) and _plan_starts(first) == []
@@ -204,7 +204,7 @@ def test_the_next_attempt_starts_the_commands_and_fails_or_passes_on_them_vcg_ac
 
 
 def test_with_the_criteria_passing_the_commands_start_as_before_vcg_ac8(tmp_path: Path) -> None:
-    # VCG-AC8: one start for a command, none for a command answered from a stored run of the same tree
+    # VCG-AC8, AC 3: one start for a command, none for a command answered from a stored run of the same tree
     # the only open finding is a lead of ts-code-leads: the test replaces `load`, which the change defines
     lead = {"def test_missing_config_exits_with_code_2():  # AC 2\n    assert True":
             "def test_missing_config_exits_with_code_2():  # AC 2\n"
@@ -228,7 +228,7 @@ def test_with_the_criteria_passing_the_commands_start_as_before_vcg_ac8(tmp_path
 
 
 def test_the_preview_decides_in_the_same_order_vcg_ac7(tmp_path: Path) -> None:
-    # VCG-AC7: a failing ts-code-changed starts nothing in the preview; the engine's own leaving to the gate stays
+    # VCG-AC7, AC 6: a failing ts-code-changed starts nothing in the preview; the engine's own leaving to the gate stays
     root, base = _repo(tmp_path / "a", changed=False)
     ctx = _ctx(root, base, preview=True)
     res = _check(ctx)
@@ -245,7 +245,7 @@ def test_the_preview_decides_in_the_same_order_vcg_ac7(tmp_path: Path) -> None:
 
 
 def test_a_statement_that_a_command_need_not_run_keeps_nothing_from_starting_vcg_ac14(tmp_path: Path) -> None:
-    # VCG-AC14: the report and the plan say it, and the command starts when the criteria pass
+    # VCG-AC14, AC 8: the report and the plan say it, and the command starts when the criteria pass
     said = {"- `git --version`: exited 0": "- `git --version`: need not run, skipped",
             "The phase's change | ✓ 2026-11-21 |\n\n### Phase 2": "The phase's change; need not run | ✓ 2026-11-21 |\n\n### Phase 2"}
     ctx = _ctx(*_repo(tmp_path / "a", edit=said))
