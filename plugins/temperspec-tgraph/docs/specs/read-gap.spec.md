@@ -9,4 +9,4 @@ Part of the [overview](overview.spec.md). The full [discovery](discovery.spec.md
 ## 6. Acceptance criteria
 
 - [ ] ts-rdg-answers The findings of a gap's reading answer the gap, or state what was searched
-- [ ] ts-rdg-cited The findings name each file they rest on with its line ranges or ids
+- [ ] ts-rdg-cited The findings name each file they rest on with its line ranges or ids, and list no file that exists in the workspace as not read

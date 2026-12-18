@@ -1,0 +1,223 @@
+"""The check of the gate of a gap's reading (spec gap-finding-check, GFC-*): what it reads as a citation, what it fails,
+and fixture runs of the package in which a failed check starts no judge session and the retry's brief names the place."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+from tempergraph.constants import ExitCode
+from tempergraph.contracts import SessionRequest, SessionResult
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import answer
+from tempergraph.package.loader import load_package
+from tempergraph.run.checks import CheckContext, GitFacts, run_check
+from tempergraph.run.runner import RunSettings, start
+
+import test_parallel_reading as pr
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = load_package(ROOT).spec
+OUTCOME = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+WIDE = ("The findings name each file they rest on with its line ranges or ids, and list no file that exists in the "
+        "workspace as not read")
+
+
+# -- the check on a hand-built context -----------------------------------------------------------------------------
+
+
+def _check(work: Path, finding: str | None = None, *, artifacts: dict[str, Any] | None = None) -> list[Any]:
+    values = {} if finding is None else {"read_gap": {"gap_finding": finding}}
+    ctx = CheckContext(unit="read_gap", workdir=work, request={}, artifacts=artifacts or {}, values=values,
+                       git=GitFacts(), allow=SPEC.allow_commands, out_dir=work.parent / f"{work.name}.out",
+                       deadline_at=time.monotonic() + 60)
+    return list(run_check(SPEC.units["read_gap"].gate, ctx)[0].findings)
+
+
+def _cited(found: list[Any]) -> list[Any]:
+    return [f for f in found if f.criterion == "ts-rdg-cited"]
+
+
+def _fails(found: list[Any]) -> list[Any]:
+    return [f for f in _cited(found) if f.status == "fail"]
+
+
+def _says(found: list[Any]) -> str:
+    return " ".join(f"{f.place} {f.message} {f.fix}" for f in _fails(found))
+
+
+def _repo(root: Path) -> Path:
+    (root / "src").mkdir(parents=True)
+    (root / "docs").mkdir()
+    (root / "src" / "a.py").write_text("".join(f"line {n}\n" for n in range(1, 41)), encoding="utf-8")
+    spec = ["# Spec", ""] + ["filler"] * 37  # line 40 holds GFC-B1, line 41 holds GFC-B11
+    spec[39:39] = ["### GFC-B1 x"]
+    spec += ["### GFC-B11 y", "criterion ts-dis-form"] + ["tail"] * 25
+    (root / "docs" / "a.spec.md").write_text("\n".join(spec) + "\n", encoding="utf-8")
+    return root
+
+
+def test_gfc_ac1_citations_are_code_spans_with_lines_and_ids(tmp_path: Path) -> None:  # GFC-AC1, AC 1
+    work = _repo(tmp_path)
+    ok = ["`src/a.py:3-9` holds it.", "`docs/a.spec.md` (lines 40-41, GFC-B1) holds it.", "`src/a.py:3`",
+          "`src/a.py:1-2, 5 and 9`", "`src/a.py` (line 4)", "`src/a.py` (lines 3-9)"]
+    for text in ok:
+        assert _fails(_check(work, text)) == [], text
+    assert [f.status for f in _cited(_check(work, "`src/a.py:3-9` holds it."))] == ["pass"]
+    # a path outside a code span, a name with no folder and a web address are no citation
+    for text in ("src/gone.py (lines 1-5) holds it", "`gone.py:3` holds it", "`https://example.com/gone.html` (lines 1-5)",
+                 "Searched the workspace and found nothing."):
+        assert [f.status for f in _cited(_check(work, text))] == ["pass"], text
+
+
+def test_gfc_ac1_the_grammar_of_a_range_and_of_an_id(tmp_path: Path) -> None:  # GFC-AC1, AC 1
+    work = _repo(tmp_path)
+    for text, named in (("`src/a.py:9-3`", "9-3"), ("`src/a.py:0`", "0"), ("`src/a.py` (lines 0-4)", "0-4")):
+        found = _fails(_check(work, text))
+        assert found and "src/a.py" in _says(found) and named in _says(found), text
+    # a lower-case spec id is no id; in a slash list the first id is read
+    assert _fails(_check(work, "`docs/a.spec.md` (gfc-b99)")) == []
+    assert _fails(_check(work, "`docs/a.spec.md` (GFC-B1/99)")) == []
+    assert "GFC-B99" in _says(_check(work, "`docs/a.spec.md` (GFC-B99/1)"))
+
+
+def test_gfc_ac1_the_value_of_the_step_is_read_else_its_artifact_and_none_fails(tmp_path: Path) -> None:  # GFC-AC1
+    work = _repo(tmp_path)
+    (work / "gap_finding.md").write_text("`src/gone.py:3` is cited as `src/missing.py:3`", encoding="utf-8")
+    from_file = _check(work, artifacts={"read_gap": {"gap_finding": "gap_finding.md"}})
+    assert "src/missing.py" in _says(from_file)
+    assert "gap_finding" in _says(_check(work))  # neither readable
+    assert _fails(_check(work, "`src/a.py:1`")) == []
+
+
+def test_gfc_ac1_a_file_that_cannot_be_read_as_text_passes(tmp_path: Path) -> None:  # GFC-AC1
+    work = _repo(tmp_path)
+    (work / "src" / "blob.bin").write_bytes(b"\xff\xfe\x00\x80" * 50)
+    assert _fails(_check(work, "`src/blob.bin:900` (GFC-B1)")) == []
+
+
+def test_gfc_ac3_a_range_ends_inside_its_file_and_an_id_is_held(tmp_path: Path) -> None:  # GFC-AC3, GFC-AC4, AC 1
+    work = _repo(tmp_path)
+    found = _fails(_check(work, "`src/a.py:30-45` holds it"))
+    assert "src/a.py" in _says(found) and "30-45" in _says(found) and "40" in _says(found)
+    assert _fails(_check(work, "`src/a.py:30-40`")) == []
+    assert "41" in _says(_check(work, "`src/a.py` (line 41)"))
+    assert _fails(_check(work, "`src/a.py:1-2`, `src/a.py:50`")) != []
+    # ids: the file holds GFC-B11, not GFC-B1 beyond line 40; ts-dis-form is held
+    work2 = _repo(tmp_path / "w2")
+    only = work2 / "docs" / "only.spec.md"
+    only.write_text("### GFC-B11 y\n", encoding="utf-8")
+    bad = _check(work2, "`docs/only.spec.md` (GFC-B1)")
+    assert "docs/only.spec.md" in _says(bad) and "GFC-B1" in _says(bad)
+    assert _fails(_check(work2, "`docs/a.spec.md` (ts-dis-form)")) == []
+    assert _fails(_check(work2, "`docs/only.spec.md` (GFC-B11)")) == []
+    assert "GFC-B2" in _says(_check(work2, "`docs/a.spec.md` (lines 3-9, GFC-B2)"))
+
+
+def test_gfc_ac5_an_id_beside_its_lines_is_ten_lines_away_at_most(tmp_path: Path) -> None:  # GFC-AC4, GFC-AC5, AC 1
+    work = _repo(tmp_path)  # GFC-B1 on line 40
+    assert _fails(_check(work, "`docs/a.spec.md` (GFC-B1, lines 50-60)")) == []
+    found = _check(work, "`docs/a.spec.md` (GFC-B1, lines 51-60)")
+    assert all(s in _says(found) for s in ("docs/a.spec.md", "GFC-B1", "51-60"))
+    assert _fails(_check(work, "`docs/a.spec.md` (GFC-B1)")) == []  # no lines, wherever it is held
+    assert _fails(_check(work, "`docs/a.spec.md` (GFC-B1, lines 30-31)")) == []  # ten lines before
+
+
+def test_gfc_ac3_at_most_six_places_are_listed_each_with_its_fix(tmp_path: Path) -> None:  # GFC-AC3
+    work = _repo(tmp_path)
+    text = " ".join(f"`src/gone{n}.py:1`" for n in range(9)) + " `src/a.py:99`"
+    found = _fails(_check(work, text))
+    assert len(found) == 6 and all(f.fix for f in found)
+    assert "cite lines inside the file" in _says(_check(work, "`src/a.py:99`"))
+    assert "name only files that exist in the workspace" in _says(_check(work, "`src/gone.py:1`"))
+    assert "cite an id the file holds" in _says(_check(work, "`docs/a.spec.md` (GFC-B77)"))
+
+
+# -- fixture runs of the package ------------------------------------------------------------------------------------
+
+
+class Script(pr.Stand):
+    """The stand-in executor of the reading tests whose reading replies are scripted: item -> replies in order, the
+    last one repeated."""
+
+    def __init__(self, replies: dict[str, list[str]], **kw: Any) -> None:
+        super().__init__(**kw)
+        self.replies = replies
+
+    def run_step(self, req: SessionRequest, sink: Any) -> SessionResult:
+        unit, item = self.whose(req)
+        if unit == "read_gap" and item in self.replies:
+            row = self._enter("step", req)
+            try:
+                n = self.count("step", "read_gap", item)
+                line = self.replies[item][min(n, len(self.replies[item])) - 1]
+                return answer(f"Read.\nARTIFACT gap_finding: {line}", session_id=f"s-{item}-{n}")
+            finally:
+                self._leave(row)
+        return super().run_step(req, sink)
+
+
+FILES = {"src/a.py": "".join(f"line {n}\n" for n in range(1, 41)),
+         "docs/a.spec.md": "### GFC-B1 x\n\ntext\n"}
+
+
+def _spec() -> Any:
+    """The package's spec with the check of every gate but that of `read_gap` swapped for one that passes."""
+    base = pr._spec()
+    units = dict(base.units)
+    units["read_gap"] = dataclasses.replace(units["read_gap"], gate=SPEC.units["read_gap"].gate)
+    return dataclasses.replace(base, units=units)
+
+
+def _run(tmp_path: Path, ex: pr.Stand) -> Any:
+    repo = pr._repo(tmp_path / "repo", FILES)
+    reg = Registry()
+    reg.register(ex)
+    try:
+        settings = RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"})
+        return start(_spec(), pr.TASK, {"request": "x"}, repo, reg, settings)
+    except pr.Stop:
+        return None
+
+
+@pytest.mark.parametrize("bad,place", [
+    ("`docs/gone.spec.md:3-9` holds it", "docs/gone.spec.md"),  # GFC-AC2: a file that does not exist
+    ("`../other/a.md` (lines 1-2) holds it", "../other/a.md"),  # GFC-AC2: a path outside the workspace
+    ("`src/a.py:30-45` holds it", "30-45"),  # GFC-AC3: a range past the end
+    ("`docs/a.spec.md` (GFC-B2) holds it", "GFC-B2"),  # GFC-AC4: an id the file does not hold
+])
+def test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge(
+        tmp_path: Path, bad: str, place: str) -> None:  # GFC-AC2, GFC-AC3, GFC-AC4, AC 1
+    good = "`src/a.py:30-40` and `docs/a.spec.md` (GFC-B1) hold it"
+    ex = Script({"G1": [bad, good]}, gaps=2)
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    reads = [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("step", "read_gap", "G1")]
+    assert len(reads) == 2
+    assert place in str(reads[1]["prompt"])  # the retry's brief names the place
+    assert place not in str(reads[0]["prompt"])
+    judged = [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("judge", "read_gap", "G1")]
+    assert len(judged) == 1  # none for the failed attempt, one for the retry that cites what exists
+    assert good in str(judged[0]["prompt"]) and bad not in str(judged[0]["prompt"])
+    assert judged[0]["start"] >= reads[1]["end"]  # the judge came after the retry, not after the first reply
+
+
+# -- the records ---------------------------------------------------------------------------------------------------
+
+
+def _criterion(cid: str) -> dict[str, Any]:
+    return next(c for c in OUTCOME["intermediate"]["read_gap"]["criteria"] if c["id"] == cid)
+
+
+def test_gfc_ac7_the_check_verifies_cited_and_the_judge_answers(tmp_path: Path) -> None:  # GFC-AC7, AC 3
+    cited = _criterion("ts-rdg-cited")
+    assert cited["verified_by"] == "check" and cited["verifier"] == {"check": "tgwf_temperspec.checks:read_gap_check"}
+    assert cited["text"] == WIDE and "scale" not in cited["verifier"]
+    assert cited["check_method"] == "Open each file the findings cite and each place listed after Not read:"
+    assert _criterion("ts-rdg-answers")["verified_by"] == "judge"
+    page = (ROOT / "docs" / "specs" / "read-gap.spec.md").read_text(encoding="utf-8")
+    assert f"ts-rdg-cited {WIDE}" in page
