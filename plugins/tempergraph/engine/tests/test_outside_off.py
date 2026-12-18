@@ -49,7 +49,7 @@ def _unreadable(r: Repo) -> None:
 @pytest.mark.parametrize("prepare", [_no_declaration, _other_prefix, _unreadable],
                          ids=["no-declaration", "other-prefix", "unreadable-declaration"])
 def test_ocr_ac2_no_source_for_the_command_asks_none(repo: Repo, prepare: Callable[[Repo], None]) -> None:
-    # OCR-AC2 (OCR-B1)
+    # OCR-AC2 (OCR-B1), AC 1
     prepare(repo)
     ctx = repo.ctx()
     run = _plain(repo, ctx)
@@ -68,7 +68,7 @@ def test_ocr_ac2_the_setting_off_asks_none_and_returns_no_stored_answer(repo: Re
 
 
 def test_ocr_ac3_a_preview_asks_none_and_stores_nothing_from_a_source(repo: Repo) -> None:
-    # OCR-AC3 (OCR-B4)
+    # OCR-AC3 (OCR-B4), AC 7
     ctx = repo.ctx()
     ctx.preview = True
     run = _plain(repo, ctx)

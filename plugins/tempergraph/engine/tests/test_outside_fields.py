@@ -34,7 +34,7 @@ def test_ocr_ac11_a_run_writes_and_reads_its_source_fields_only_when_it_has_them
     assert again.source is None and again.outside_result == "" and again.reported_s is None
 
 
-def test_ocr_ac11_the_check_entry_holds_the_fields_of_a_call_left_to_a_source() -> None:  # OCR-AC11 (OCR-B17)
+def test_ocr_ac11_the_check_entry_holds_the_fields_of_a_call_left_to_a_source() -> None:  # OCR-AC11 (OCR-B17), AC 8
     answered = _answered().to_json()
     fell = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="tree differs",
                       commit_asked="b" * 40).to_json()

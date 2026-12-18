@@ -63,7 +63,7 @@ def test_ocr_ac5_a_source_that_is_absent_gives_the_machines_run(repo: Repo) -> N
 
 
 def test_ocr_ac3_a_source_that_never_answers_stays_inside_the_checks_limit(repo: Repo) -> None:
-    # OCR-AC3, OCR-AC5 (OCR-B7)
+    # OCR-AC3, OCR-AC5 (OCR-B7), AC 6
     repo.declare(bound_s=2)
     repo.mode(sleep=30)
     ctx = repo.ctx()
@@ -82,7 +82,7 @@ def _commit_with_other_tree(repo: Repo) -> str:
 @pytest.mark.parametrize("word", ["tree differs", "commit unknown", "other command", "not finished",
                                   "no exit code", "changed while asked"])
 def test_ocr_ac6_an_answer_not_tied_to_the_tree_is_never_used(repo: Repo, word: str) -> None:
-    # OCR-AC6 (OCR-B10), OCR-AC11
+    # OCR-AC6 (OCR-B10), OCR-AC11, AC 4
     first = _commit_with_other_tree(repo)
     answer: dict[str, Any] = {"tree differs": {"commit": first}, "commit unknown": {"commit": "f" * 40},
                               "other command": {"command": "python3 other.py"}, "not finished": {"finished": False},
@@ -94,7 +94,7 @@ def test_ocr_ac6_an_answer_not_tied_to_the_tree_is_never_used(repo: Repo, word: 
 
 
 def test_ocr_ac6_an_answer_for_another_commit_with_the_same_tree_is_used(repo: Repo) -> None:
-    # OCR-AC6, OCR-AC7: failing lines are read from `output_path`
+    # OCR-AC6, OCR-AC7, AC 5: failing lines are read from `output_path`
     first = gitmod.git(["rev-parse", "HEAD"], repo.root).strip()
     repo.commit({}, "same tree, another commit")
     repo.mode(answer={"commit": first})

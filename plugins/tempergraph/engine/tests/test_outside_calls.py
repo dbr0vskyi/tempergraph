@@ -119,7 +119,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
 
 
 def test_ocr_ac4_a_source_answers_the_call_and_no_process_of_the_command_starts(repo: Repo) -> None:
-    # OCR-AC4, OCR-AC7
+    # OCR-AC4, OCR-AC7, AC 2
     run = repo.ctx().run(COMMAND, reuse=True)
     assert repo.starts() == 1 and repo.machine_runs() == 0
     assert (run.exit_code, run.finished, run.reused, run.source, run.duration_s) == (1, True, True, "elsewhere", 540)
@@ -130,7 +130,7 @@ def test_ocr_ac4_a_source_answers_the_call_and_no_process_of_the_command_starts(
 
 
 def test_ocr_ac8_a_used_answer_is_stored_and_a_committed_change_asks_again(repo: Repo) -> None:
-    # OCR-AC8
+    # OCR-AC8, AC 3
     repo.ctx(unit="one").run(COMMAND, reuse=True)
     again = repo.ctx(unit="two").run(COMMAND, reuse=True)
     assert again.reused and again.source == "elsewhere" and repo.starts() == 1 and repo.machine_runs() == 0
