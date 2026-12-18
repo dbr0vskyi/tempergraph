@@ -92,4 +92,4 @@ We will take option A. A command's result may come from an outside source that t
 ## Revisit when
 
 A `check` entry shows `answered` for a command whose run on the machine on the same tree gives another result.
-A workspace with uncommitted changes must take an outside result.
+A person asks that a workspace with uncommitted changes take an outside result.
