@@ -9,7 +9,7 @@
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_outside_probe.py::test_oso_ac6_a_step_committed_declaration_and_forging_script_start_no_source` |
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_outside_base.py::test_oso_ac1_a_base_with_no_usable_declaration_starts_no_source` |
 | AC 5 | done | `plugins/tempergraph/engine/tests/test_outside_base.py::test_oso_ac2_a_run_with_no_base_commit_asks_no_source` |
-| AC 6 | done | `plugins/tempergraph/engine/tests/test_outside_fallback.py::test_ocr_ac5_a_source_that_fails_leaves_the_machines_verdict` |
+| AC 6 | done | `plugins/tempergraph/engine/tests/test_outside_fallback.py::test_ocr_ac3_a_source_that_never_answers_stays_inside_the_checks_limit` |
 | AC 7 | done | The criterion is about what the specs say and their budget, so no test through a public entry point exists; the engine's spec budget and spec form tests read the two specs, and a document test in the neutral file checks the guide and the change note. |
 
 ## Verification
