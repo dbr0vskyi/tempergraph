@@ -481,6 +481,32 @@ def _answered_pause(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, unit:
             [_finding_line(n, b, whole=True) for n, b in enumerate(blockers, 1)]}
 
 
+def _statement(snap: Snapshot, unit: str | None, item: str | None, attempt: Mapping[str, Any] | None,
+               pause: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """SDF-B7, SDF-B11: the step's own words of the newest attempt that ended with a blocked line or a claim, from the
+    attempt record in the checkpoint (already scrubbed and cut at 8,000 characters); None for another stop."""
+    if not unit:
+        return None
+    child = "/" in unit
+    held = ((snap.values or {}).get("attempts") or {}).get(f"{unit}.{item}" if item else unit)
+    held = held if isinstance(held, Mapping) and not child else {}
+    claim = held.get("upstream")
+    blocked = str(held.get("blocked") or "")
+    reason = (pause or {}).get("reason")
+    if not (blocked or claim or reason in ("blocked", "upstream")):
+        return None
+    number = (attempt or {}).get("number")
+    mine = held.get("attempt") is not None and held.get("attempt") == number and (held.get("item") or None) == item
+    text = " ".join(str(held.get("text") or "").split()) if mine else ""
+    claimed = None
+    if isinstance(claim, list | tuple) and claim:
+        claimed = str(claim[0])
+    elif blocked.startswith("upstream claim on ") and ":" in blocked:
+        claimed = blocked[len("upstream claim on "):].split(":", 1)[0].strip() or None
+    return {"source": "step", "unit": unit, "attempt": number, "text": scrub(text) if text else None,
+            "claimed_unit": claimed}
+
+
 def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], snap: Snapshot,
              recs: list[dict[str, Any]] | None, now: datetime, *, full: bool = False) -> dict[str, Any]:
     """The document model from the three sources taken as values; `recs` is None when the run log cannot be read.
@@ -527,6 +553,10 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     cost: Mapping[str, Any] = raw_cost if isinstance(raw_cost, Mapping) else {}
     code = ended.get("exit_code")
     attempt, older = _attempt(root, tid, recs, spec, unit, item) if unit else (None, 0)
+    if full:  # SDF-B7: the step's statement of a blocked or claimed attempt
+        said = _statement(snap, unit, item, attempt, pause)
+        if said is not None:
+            extra["statement"] = said
     if older:
         left_out["earlier"] = older
     units, more_units = _unit_costs(spec, fold) if readable else (None, 0)
@@ -737,6 +767,11 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
             out.append(f"  blockers: {NOT_RECORDED}")
         else:
             out += [f"  {b}" for b in held["blockers"]]
+    if model.get("statement"):  # SDF-B7, SDF-B11
+        said = model["statement"]
+        claims = f", claims a fault of {said['claimed_unit']}" if said.get("claimed_unit") else ""
+        out.append(f"statement (the step's own words), {said['unit']} attempt {_shown(said.get('attempt'))}{claims}:")
+        out.append(f"  {_shown(said.get('text'))}")
     if "budgets" in model:
         if model["budgets"]:
             out.append("budgets:")
