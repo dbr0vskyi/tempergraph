@@ -10,7 +10,9 @@ import dataclasses
 import importlib
 import json
 import re
+import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,7 @@ from tempergraph.contracts import CallableRef, SessionRequest, SessionResult, Us
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import answer, standin
 from tempergraph.package.loader import load_package
+from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.run.runner import RunSettings, start
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -184,6 +187,37 @@ def test_jpl_ac8_a_listed_place_marked_unread_is_read_again_once_and_then_pauses
     assert out.payload["reason"] == "unread_place", out.payload
     assert stand.kinds == ["judge", "judge_reread"], stand.kinds
     assert stand.code_sessions == 1, stand.code_sessions  # no retry before the pause
+
+
+def test_jrd_ac10_ts_code_covered_stays_a_lead_of_at_most_8_that_fails_nothing(tmp_path: Path) -> None:
+    # AC 6, JRD-AC10, FSI-AC9: ten changed files each read by a test of two specs the change leaves untouched
+    work = tmp_path / "w"
+    shutil.copytree(ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done", work)
+    paths = []
+    for name in ("AAA", "BBB"):
+        (work / "docs" / "specs").mkdir(parents=True, exist_ok=True)
+        (work / "docs" / "specs" / f"{name.lower()}.spec.md").write_text(
+            f"# Thing {name}\n\n## Purpose\n\nWhat.\n\n## Behaviours\n\n### {name}-B1 First\n\nWHEN a call arrives THE "
+            f"service SHALL answer.\n\n- GIVEN a call WHEN it arrives THEN it is answered\n\n## Acceptance criteria\n\n"
+            f"- {name}-AC1 ({name}-B1): A call is answered\n", encoding="utf-8")
+    for i in range(10):
+        (work / "src" / "tool").mkdir(parents=True, exist_ok=True)
+        (work / "tests").mkdir(exist_ok=True)
+        (work / "src" / "tool" / f"m{i:02d}.py").write_text(f"def func_{i:02d}():\n    return {i}\n", encoding="utf-8")
+        (work / "tests" / f"test_m{i:02d}.py").write_text(
+            f"from tool.m{i:02d} import func_{i:02d}\n\n\ndef test_{i:02d}():  # AAA-AC1 BBB-AC1\n    assert func_{i:02d}()\n",
+            encoding="utf-8")
+        paths.append(f"src/tool/m{i:02d}.py")
+    owner = {key: unit for unit in SPEC.order for key in (SPEC.units[unit].step.produces if SPEC.units[unit].step else {})}
+    artifacts = {owner[p.stem]: {p.stem: p.name} for p in work.glob("*.md") if p.stem in owner}
+    ctx = CheckContext(unit="code", workdir=work, request={}, artifacts=artifacts, values={"triage": {"route": "plan"}},
+                       git=GitFacts(changed_paths=("src/tool/config.py", "tests/test_config.py", "README.md", *paths)),
+                       allow=SPEC.allow_commands, out_dir=tmp_path / "out", deadline_at=time.monotonic() + 120)
+    res = run_check(SPEC.units["code"].gate, ctx)[0]
+    covered = [f for f in res.findings if f.criterion == "ts-code-covered"]
+    leads = [f for f in covered if f.status == "maybe"]
+    assert len(leads) == 8, [(f.status, f.place) for f in covered]
+    assert not [f for f in covered if f.status == "fail"]
 
 
 def test_jrd_ac10_a_source_file_beyond_the_reading_budget_is_unverifiable_with_its_name(repo: Path) -> None:
