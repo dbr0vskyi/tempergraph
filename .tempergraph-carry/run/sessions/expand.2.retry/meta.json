@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.2.retry",
+  "kind": "retry",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/lr2/sessions/expand.2.retry/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-19T04:21:07.736Z",
+  "ended_at": "2026-12-19T04:21:32.920Z",
+  "session_id": "8ee833b6-d502-4956-aac5-0ca4885116d8",
+  "model": "claude-sonnet-5-5",
+  "pgid": 3802551,
+  "cli_version": "2.1.332"
+}
