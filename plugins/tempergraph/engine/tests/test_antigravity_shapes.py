@@ -492,6 +492,30 @@ def test_an_observed_row_names_fixtures_that_hold_its_exit_code_and_wording_AGO_
             assert not r["fixtures"] or all(f.startswith("assumed/") for f in r["fixtures"]), r["key"]
 
 
+def test_the_rows_of_criterion_11_are_present_with_their_status_AGO_AC15_AC11():
+    # AGO-AC15, EAG-AC3; AC 11, AC 13
+    rows = exit_table()
+    observed = {(r["exit"], r["class"]): r for r in rows if r["status"].startswith("observed")}
+    for want in [(0, "success"), (0, "soft_denial"), (1, "unknown_conversation"), (1, "unknown_model"),
+                 (2, "invalid_invocation"), (0, "not_stream_output")]:
+        assert want in observed, want
+    assert "observed/s05-soft-denial.jsonl" in observed[(0, "soft_denial")]["fixtures"]
+    assumed = [r for r in rows if r["status"].startswith("assumed, not observed")]
+    assert {124, 137, 130} <= {r["exit"] for r in assumed}
+    assert {"sign_in_expired", "allowance_spent"} <= {r["class"] for r in assumed}
+    for name in ("s12-invalid-flag.jsonl", "s13-bad-output-format.txt"):
+        stream, meta = load(AGY / "observed" / name)
+        for _, raw in stream:
+            assert raw == PLAIN_TEXT_LINE or raw == "" or _no_text_values(raw), name
+        assert all(re.fullmatch(r"EXIT=\d", m) or m.removeprefix("STDERR first line:").strip().startswith(STDERR_WORDING)
+                   for m in meta), name
+    assert any("-<flag>" in m for m in load(AGY / "observed" / "s12-invalid-flag.jsonl")[1])
+
+
+def _no_text_values(raw: str) -> bool:
+    return all(s in WORDS or PLACEHOLDER.match(s) or WORK_PATH.match(s) for s in _strings(json.loads(raw)))
+
+
 def test_no_assumed_row_for_a_shape_an_observed_row_shows_AGO_AC15():
     rows = exit_table()
     observed = {(r["exit"], r["wording"], r["shape"]) for r in rows if r["status"].startswith("observed")}

@@ -75,6 +75,23 @@ def test_a_soft_denial_pauses_for_tool_access_and_spends_nothing_AGO_AC5(repo: P
     assert all(c.kind != "judge" for c in ex.calls)
 
 
+@pytest.mark.parametrize("variant", ["observed", "tool step ended DONE"])
+def test_the_pause_of_a_soft_denial_offers_the_feedback_fix_and_no_grant_RST_AC8_AC3(repo: Path, variant: str):
+    # RST-AC8, RST-B29, AGO-AC5; AC 3
+    lines, code, notice = soft_denial_variants()[variant]
+    out, ex, sleeps = run_gate(repo, result_of(lines, code, notice))
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "tool_access"
+    assert "retry" in out.payload["decisions"] and "stop" in out.payload["decisions"]
+    entries = out.payload["tool_access"]
+    (bash,) = [t for t in entries if t["name"] == "Bash"]
+    assert bash["capability"] is None and bash["class"] == "unclassified"
+    assert "--feedback" in bash["fix"] and "stop" in bash["fix"]
+    assert all(t["class"] != "undeclared_tool" for t in entries)
+    assert not any("--grant" in t["fix"] or "--allow-command" in t["fix"] for t in entries)
+    assert steps_started(ex) == 1 and sleeps == []
+
+
 @pytest.mark.parametrize("why,res", [
     ("invalid_invocation", lambda: of_fixture("observed/s12-invalid-flag.jsonl")),
     ("not_stream_output", lambda: of_fixture("observed/s13-bad-output-format.txt")),

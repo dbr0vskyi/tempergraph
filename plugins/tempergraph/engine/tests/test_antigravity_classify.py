@@ -116,6 +116,24 @@ def test_every_observed_fixture_gets_one_outcome_with_a_class_word_AGO_AC1_AC1()
             assert o.usage_limit is False and not o.assumed, rel
 
 
+def test_each_observed_fixture_has_the_class_word_of_its_table_row_AGO_AC1_AC1():
+    # AGO-AC1, AGO-B3; AC 1, AC 2, AC 4, AC 5, AC 6, AC 7, AC 8
+    from .test_antigravity_shapes import exit_table
+
+    checked = 0
+    for row in exit_table():
+        if not row["status"].startswith("observed"):
+            continue
+        for rel in row["fixtures"]:
+            o = outcome_of(rel)
+            assert o.class_word == row["class"], (rel, o.class_word)
+            assert o.ok is (row["class"] in ("success", "tool_failed")), rel
+            if row["class"] in ("invalid_invocation", "not_stream_output") or o.error_kind is not None:
+                assert o.infra_cause is None, rel
+            checked += 1
+    assert checked >= 9
+
+
 def test_the_error_line_alone_changes_no_mark_AGO_AC3_AC1():
     # AGO-AC3, AGO-B5; AC 1
     for rel in observed():
