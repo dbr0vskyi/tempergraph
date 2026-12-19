@@ -161,3 +161,191 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/ag3 --detail
         tempergraph logs temperspec/ag3
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/ag3",
+  "message": "temperspec/ag3 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--ag3",
+    "resume": "tempergraph resume temperspec ag3 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g7",
+        "text": "G7: Criterion 7 says `step_allow_rules` becomes false, and also that it stays as declared, while criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` do not change. Which holds? a) leave the field true and `capabilities.py` unchanged, naming the field as contradicted by the strict-mode allow result in the spec and the report b) set `step_allow_rules` false in `capabilities.py` and drop the \"unchanged fields\" part of criterion 12 for it",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: Same question as G7, as the uncertainty row. a) leave `step_allow_rules` true b) set it false",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-20T06:31:58+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/ag3 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/ag3",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.9.1+d755c183bf82",
+    "registered_version": "0.9.1+d755c183bf82",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g7",
+          "text": "G7: Criterion 7 says `step_allow_rules` becomes false, and also that it stays as declared, while criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` do not change. Which holds? a) leave \u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u1",
+          "text": "U1: Same question as G7, as the uncertainty row. a) leave `step_allow_rules` true b) set it false",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 5.149561,
+      "estimated": 3.724661,
+      "incomplete": false,
+      "sessions": 32
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 4.643108,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.506453,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.1",
+      "segment": 1,
+      "last_seq": 198
+    },
+    "events": [
+      "195 2026-12-19T06:31:58.909Z paused at ask_owner (input): tempergraph resume temperspec ag3 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge\u2026",
+      "194 2026-12-19T06:31:58.909Z gate ask_owner: ESCALATE -> human",
+      "193 2026-12-19T06:31:58.902Z entered ask_owner (visit 1, from proceed)",
+      "192 2026-12-19T06:31:58.794Z route ask_route -> ask_owner",
+      "191 2026-12-19T06:31:58.794Z gate ask_route: PROCEED -> ask_owner",
+      "190 2026-12-19T06:31:58.792Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/ag3 --since 189",
+    "resume": [
+      "tempergraph resume temperspec ag3 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/ag3: temperspec/ag3 is waiting for a person
+  tempergraph resume temperspec ag3 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/ag3 (temperspec)
+state: paused
+version: 0.9.1+d755c183bf82 registered: 0.9.1+d755c183bf82
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g7: G7: Criterion 7 says `step_allow_rules` becomes false, and also that it stays as declared, while criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` do not change. Which holds? a) leave …; choices: a, b; default: a; required
+  u1: U1: Same question as G7, as the uncertainty row. a) leave `step_allow_rules` true b) set it false; choices: a, b; default: a; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets:
+  read_gap.retries: used 2 of 2, cause check_fail
+units by cost:
+  read_gap: 4.643108 (complete)
+  triage: 0.506453 (complete)
+cost: reported 5.149561, estimated 3.724661, incomplete False, sessions 32
+run: engine 0.12.1, segment 1, last seq 198
+last records:
+  195 2026-12-19T06:31:58.909Z paused at ask_owner (input): tempergraph resume temperspec ag3 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge…
+  194 2026-12-19T06:31:58.909Z gate ask_owner: ESCALATE -> human
+  193 2026-12-19T06:31:58.902Z entered ask_owner (visit 1, from proceed)
+  192 2026-12-19T06:31:58.794Z route ask_route -> ask_owner
+  191 2026-12-19T06:31:58.794Z gate ask_route: PROCEED -> ask_owner
+  190 2026-12-19T06:31:58.792Z check ask_route: PASS
+read on with: tempergraph events temperspec/ag3 --since 189
+resume:
+  tempergraph resume temperspec ag3 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/ag3 --detail --unit ask_owner
+        tempergraph attention
