@@ -438,7 +438,7 @@
   ],
   "release": {
     "title": "Fewer false stops, clearer stops, and a quieter improvement loop",
-    "intro": "A gate's check can send a run back to the right step or say that a criterion cannot be met, instead of spending retries. One command shows a stop in full, and the improvement loop files fewer issues. This patch version also adds capabilities; the project's convention would make it a minor version, and it is released as a patch for timing.",
+    "intro": "A gate's check can send a run back to the right step or say that a criterion cannot be met. One command shows a stop in full, and the improvement loop files fewer issues. This patch version also adds capabilities; the project's convention would make it a minor version, and it is released as a patch for timing.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from; the **loop** is the self-improvement loop that files issues about runs.",
     "summary": "Runs stop less for reasons that are not your change's fault: a gate's check can name the step to go back to or state that a criterion cannot be met, and a killed command pauses the run without spending a retry. `why <thread> --full` shows a stop whole. The improvement loop files a finding only after a second run sees it, and records fixes. A package that needs a newer engine is refused, with both versions named.",
     "highlights": [
