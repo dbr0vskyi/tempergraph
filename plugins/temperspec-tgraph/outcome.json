@@ -1788,7 +1788,7 @@
           "severity": "blocker",
           "verified_by": "judge",
           "text": "The code change breaks no behaviour of a related spec that the run did not edit",
-          "check_method": "Related specs are those an edited spec links by id plus those the plan references; the check lists them. Read their behaviours against the changed code",
+          "check_method": "Related specs are those an edited spec links by id plus those the plan references; the check lists them and states for each which behaviours name a touched file, module or identifier. A spec the statement says names none is graded from the statement; read the listed behaviours of the others against the changed code",
           "source": "interview",
           "verifier": {
             "references": [
@@ -1796,10 +1796,10 @@
               "triage_note"
             ],
             "scale": {
-              "met": "no behaviour of a related spec is contradicted by the diff",
+              "met": "no behaviour of a related spec is contradicted by the diff: each spec the check's statement says names nothing is graded from that statement, each other spec by its listed behaviours",
               "partial": "no contradiction, but one related behaviour now depends on code the diff changed with no test that covers it",
               "unmet": "the diff makes a behaviour of a related spec false",
-              "evidence": "per related spec: the behaviour ids read, with the diff lines compared",
+              "evidence": "per related spec: the statement quoted for a spec that names nothing, or the behaviour ids read, with the diff lines compared",
               "seeds": [
                 "met-ts-code-related",
                 "unmet-ts-code-related"
@@ -1826,7 +1826,7 @@
               "met": "each row's change is present in its named file",
               "partial": "each row's change exists but one sits in a different file than the row names",
               "unmet": "a row is marked done with no matching change",
-              "evidence": "per row id: the path and line",
+              "evidence": "per row id: the path and line, or the line of a reader's result for the row's file",
               "seeds": [
                 "met-ts-code-change",
                 "unmet-ts-code-change"
@@ -1852,7 +1852,7 @@
               "met": "each such test fails if the criterion's result is absent",
               "partial": "each test exercises the behaviour but one asserts a weaker result than the criterion",
               "unmet": "a test carries a criterion id yet asserts nothing about it, or is skipped",
-              "evidence": "per criterion id: the test name and the asserting line",
+              "evidence": "per criterion id: the test name and the asserting line, or the line of a reader's result for the test",
               "seeds": [
                 "met-ts-code-tests",
                 "unmet-ts-code-tests"
@@ -1988,7 +1988,7 @@
               "met": "each criterion has a named test that starts at a public entry point, or a reason that no entry point contradicts",
               "partial": "a named test was not read to the call it starts at",
               "unmet": "a criterion has no test through a public entry point and no reason that stands",
-              "evidence": "per criterion: the test and the call it starts at, or the reason and the entry point checked",
+              "evidence": "per criterion: the test and the call it starts at (or the call a reader's result reports), or the reason and the entry point checked",
               "seeds": [
                 "met-ts-code-realpath-derived-input",
                 "unmet-ts-code-realpath-derived-input"
