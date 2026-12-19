@@ -125,7 +125,7 @@
         "reason": "a call whose PYTHONPATH names the workspace or the main checkout now starts with the entry repointed to the base checkout or left out; a command not run at the base keeps its environment"
       },
       "proof": [],
-      "line": "A check that runs a command at the base is no longer refused because the Python search path names your workspace; the entry is repointed or left out.",
+      "line": "A check's command at the base is no longer refused because the Python search path names your workspace; the entry is repointed or left out.",
       "group": "Gates",
       "note": "A command a check runs at the base no longer is refused when the engine's PYTHONPATH names the workspace or the main checkout. Each such entry is mapped to the same place of the base checkout where it holds one and left out where it does not; other entries stay in order after the folders of python_path. A PYTHONPATH entry that is a looping link is the one refusal, with the reason 'not a base run: environment cannot be cleaned'. The reuse key holds no environment and is as before, and commands not run at the base keep the engine's environment."
     },
@@ -157,7 +157,7 @@
         "RCW-AC13",
         "RCW-AC14"
       ],
-      "line": "The help now says a ruling only clarifies a criterion; the stop document and `status --detail` show how to continue a thread that leaves one out.",
+      "line": "The help says a ruling only clarifies a criterion; the stop document and `status --detail` show how to continue a thread that leaves one out.",
       "group": "Rulings",
       "note": "The help of `resume --ruling` and `rerun --ruling`, the stop document of a paused thread, the operate skill and the pauses reference say in one sentence that a ruling says how to read a criterion or settles a dispute between judges and never leaves one out or changes it; that is done by a continued thread (`run --continues ... --left-out` or `--changed`). The stop document (`continue_with`) and `status --detail` (`run.continue_with`) give that command for a paused, stopped, unfinished or finished thread. The outcome record lists each ruling the thread holds (`rulings`: id, given_at, applies_to, at, caller_kind; no text), and the `run` row and the stats row hold `rulings_given` only when the thread holds one; a row with no count is read as unmeasured, never as 0."
     },
@@ -232,7 +232,7 @@
         "CNM-AC11",
         "CNM-AC12"
       ],
-      "line": "A gate's check can name which step a failed run goes back to and can state that a criterion cannot be met, which pauses the gate for you.",
+      "line": "A gate's check can name the step a failed run goes back to and state that a criterion cannot be met, which pauses the gate.",
       "group": "Gates",
       "note": "A gate with no judge and on_fail back may list several back targets, and the result of its check names the one a failed result goes to in back_to; a gate that lists one target goes there when the result names none, and a result that names an unlisted target or none among several is refused as a check that raises is, a FAIL that spends a retry. A check's result may also hold cannot_be_met, an object from a criterion of its gate to a text: the check record keeps each text as one line cut to 300 characters, and the gate pauses with the reason cannot_be_met, whatever the result and the grades, spending no retry. The payload, why and status --detail give each statement with its criterion, fact and source (check or judge)."
     },
@@ -367,7 +367,7 @@
         "IMD-AC7",
         "IMD-AC8"
       ],
-      "line": "`improve fix` records a fix for a filed finding, `improve filed` shows each finding's state, and `report --loop` gives precision, effect of fixes and time to fix.",
+      "line": "`improve fix` records a fix, `improve filed` shows each finding's state, and `report --loop` gives precision, effect of fixes and time to fix.",
       "group": "Improvement loop",
       "note": "improve fix <fingerprint> --commit/--version appends one record without text to improve/fixes.jsonl; improve filed lists every filed fingerprint with its issue, sightings, threads and state (no_fix_recorded, fix_recorded, seen_again_after_fix), runs since and sightings since. Both read only the state root and use no code host; the loop files as before. report --loop now gives issue precision, the effect of fixes (effect.window_runs, 10 by default) and time to fix, and says not enough runs where a figure has nothing to state; held after release and estimated saving stay not derived."
     },
@@ -438,9 +438,9 @@
   ],
   "release": {
     "title": "Fewer false stops, clearer stops, and a quieter improvement loop",
-    "intro": "A gate's check can send a run back to the right step or say that a criterion cannot be met, instead of spending retries. One command shows a stop in full, and the improvement loop files fewer issues and can report whether a fix worked. This patch version also adds capabilities; the project's convention would make it a minor version, and it is released as a patch for timing.",
+    "intro": "A gate's check can send a run back to the right step or say that a criterion cannot be met, instead of spending retries. One command shows a stop in full, and the improvement loop files fewer issues. This patch version also adds capabilities; the project's convention would make it a minor version, and it is released as a patch for timing.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from; the **loop** is the self-improvement loop that files issues about runs.",
-    "summary": "Runs stop less for reasons that are not your change's fault: a gate's check can name the step to go back to or state that a criterion cannot be met, and a killed command or a busy machine pauses the run without spending a retry. `why <thread> --full` shows a stop whole. The improvement loop files a finding only after a second run sees it, and records fixes. A package that needs a newer engine is refused with both versions named.",
+    "summary": "Runs stop less for reasons that are not your change's fault: a gate's check can name the step to go back to or state that a criterion cannot be met, and a killed command pauses the run without spending a retry. `why <thread> --full` shows a stop whole. The improvement loop files a finding only after a second run sees it, and records fixes. A package that needs a newer engine is refused, with both versions named.",
     "highlights": [
       "Fewer wasted retries: a gate's check can pick the step a run goes back to, and can state that a criterion cannot be met, which pauses the run for you and spends no retry.",
       "A killed command or a spent wait pauses the gate and spends no retry, also when the check's result was refused as malformed.",

@@ -14,7 +14,7 @@
         "action": "none",
         "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
       },
-      "line": "A new test counts as proof only if a test ran and failed at the base; otherwise it reads not verified, and the code check gives one `Base proof:` line.",
+      "line": "A new test counts as proof only if a test ran and failed at the base; otherwise it reads not verified. One `Base proof:` line.",
       "group": "Proof at the base",
       "proof": [
         "PTB-AC10",
@@ -133,7 +133,7 @@
         "action": "none",
         "reason": "the checks of the package; a repository with no tests_never_run declaration is checked as before"
       },
-      "line": "A test not verified at the base is left to the landing review; a repository can list tests it never runs, and the plan checks no longer ask a command for them.",
+      "line": "A test not verified at the base is left to the landing review; a repository can list tests it never runs.",
       "group": "Proof at the base",
       "proof": [
         "PTB-AC4",
@@ -185,7 +185,7 @@
         "action": "none",
         "reason": "the unit list gains a unit; an engine from 0.12.1 on runs the package, and a thread paused in the review follows the engine's rule for a changed workflow"
       },
-      "line": "The review's blocking findings are decided by a program check, so a blocking finding sends the run back whatever a judge grades; the package needs engine 0.12.1.",
+      "line": "A program check decides the review's blocking findings, so a blocking finding sends the run back whatever a judge grades.",
       "group": "Review",
       "proof": [
         "RBV-AC1",
@@ -261,7 +261,7 @@
   ],
   "release": {
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; the **base** is the commit a run's change is measured from; a **continued thread** is a new thread started with `--continues` from an adjusted request.",
-    "summary": "A passed review means more: whether a blocking finding remains is decided by a program check, not only by a judge. A failure counts as environmental only when the same tests fail at the base, a new test must be shown to fail at the base, and cheap checks run before any test suite. This patch version also adds capabilities; the convention would make it a minor version, and it is released as a patch for timing. It needs engine 0.12.1.",
+    "summary": "A passed review means more: a program check decides whether a blocking finding remains, not only a judge. A failure counts as environmental only when the same tests fail at the base, a new test must be shown to fail there, and cheap checks run before any test suite. This patch version also adds capabilities; the convention would make it a minor version. It needs engine 0.12.1.",
     "highlights": [
       "A passed review means more: a program check decides whether a blocking finding remains, names whether the run goes back to the plan or the code, and states a finding that cannot be met, so a blocking finding sends the run back whatever a judge grades.",
       "The review judge now grades one thing, that the review examined each acceptance criterion. That grade is not yet calibrated: treat it as advisory until a person labels cases.",
