@@ -1,0 +1,2 @@
+{"event":"init","conversation_id":"<conversation-id>","init":{"cwd":"/work/toy","tools":["view_file","write_to_file","<more>"],"permission_mode":"request-review"}}
+EXIT=0

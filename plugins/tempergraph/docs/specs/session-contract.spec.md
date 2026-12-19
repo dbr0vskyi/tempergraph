@@ -102,6 +102,20 @@ WHEN a session ends THE executor SHALL return `usage_limit`, true only when the 
 - GIVEN a spent allowance reported with no reset instant WHEN the session returns THEN `usage_limit` is true and `usage_limit_resets_at` is null
 - GIVEN a session that ends ok, or fails with no report of a spent allowance WHEN it returns THEN `usage_limit` is false and `usage_limit_resets_at` is null
 
+### SSN-B12 An unreadable line is skipped
+
+WHEN a line of an executor's stream cannot be read as an event THE executor SHALL push no event for it and go on reading the lines after it, never ending or failing the session for that line alone.
+
+- GIVEN a stream whose second line is not valid JSON and whose third line is a result WHEN it is read THEN the result event is pushed and the session ends by it
+- GIVEN a line whose event type the executor does not map WHEN it is read THEN no event is pushed for it and the next line is read
+
+### SSN-B13 Cumulative usage is marked
+
+WHEN an executor's `result` reports usage that counts a whole conversation and not the one invocation THE executor SHALL carry the figures as the CLI reports them, subtract none, and mark them with `usage_cumulative` true on the `result` event.
+
+- GIVEN a CLI whose result for a resumed conversation counts the first call and the resumed call together WHEN the result is read THEN the figures are the CLI's own and `usage_cumulative` is true
+- GIVEN a CLI whose result counts only its own invocation WHEN the result is read THEN `usage_cumulative` is not true
+
 ## Acceptance criteria
 
 - SSN-AC1 (SSN-B1): A conformance fixture of every executor returns a failed result, never an exception, for each failure shape
@@ -112,3 +126,5 @@ WHEN a session ends THE executor SHALL return `usage_limit`, true only when the 
 - SSN-AC6 (SSN-B8, SSN-B9): A judgement is read from the last fenced block, and the verdict comes from the engine whatever the block holds
 - SSN-AC7 (SSN-B10): A check result is read with the fields of SSN-B10, and `runs` is added by the engine
 - SSN-AC8 (SSN-B11): Every executor's conformance fixture returns `usage_limit` false and a null `usage_limit_resets_at` unless its stream reports a spent allowance, and a stand-in executor that reports one returns it true with the reported instant
+- SSN-AC9 (SSN-B12): For each executor that reads a stream of lines, a fixture stream with a line that is not JSON and a line of an unmapped event type between its first and last lines still pushes its `result` event, and no event is pushed for either line
+- SSN-AC10 (SSN-B13): A fixture result that counts a whole conversation carries `usage_cumulative` true with the CLI's figures unchanged, and a fixture result that counts one invocation carries no `usage_cumulative` true

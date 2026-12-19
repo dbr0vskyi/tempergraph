@@ -17,17 +17,18 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
 from tempergraph.run import command_turn, recorded
 from tempergraph.run.commands import (
+    BaseView,
     CommandRefusal,
     CommandRun,
     ResolvedCommand,
     declared_long,
-    environment_reaches,
+    environment_loops,
     long_commands,
     python_path_outside,
     resolve_command,
@@ -39,7 +40,7 @@ ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
 FINDING_TO_RESULT = {"pass": "PASS", "n_a": "PASS", "maybe": "MAYBE", "fail": "FAIL"}
 FACT_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
 MAX_FACTS = 20
-ENVIRONMENT_REFUSAL = "not a base run: environment reaches the workspace or main checkout"  # CRO-B8
+ENVIRONMENT_REFUSAL = "not a base run: environment cannot be cleaned"  # CRO-B8
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -229,7 +230,7 @@ class CheckContext:
                 cwd=cmd.cwd or None, reason="python path outside the workspace",
                 extra={"refused": "python path outside the workspace"}))
         pp = list(python_path)
-        if at_base and self.environment_reaches_here():  # CRO-B8: before any key, stored result, checkout or process
+        if at_base and self.environment_loops_here():  # CRO-B8: before any key, stored result, checkout or process
             return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
                                           prefix=cmd.prefix, cwd=cmd.cwd or None, overlay=ov,
                                           reason=ENVIRONMENT_REFUSAL, extra={"refused": ENVIRONMENT_REFUSAL}))
@@ -244,9 +245,17 @@ class CheckContext:
         return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
                                               leave_out), moved)
 
-    def environment_reaches_here(self) -> bool:
-        """CRO-B8: the engine's own `PYTHONPATH` leads into the workspace or the main checkout."""
-        return environment_reaches(os.environ.get("PYTHONPATH"), self.workdir, self.main_checkout)
+    def environment_loops_here(self) -> bool:
+        """CRO-B8: the engine's own `PYTHONPATH` holds a symbolic link that loops, the one entry it cannot clean."""
+        return environment_loops(os.environ.get("PYTHONPATH"))
+
+    def _base_view(self, where: Path) -> BaseView:
+        """CRO-B10: what a call at the base cleans its `PYTHONPATH` against; `where` is the checkout's folder of the
+        workspace, whose top is `where` less the workspace's own prefix."""
+        top = where
+        for _ in Path(gitmod.prefix(self.workdir)).parts:
+            top = top.parent
+        return BaseView(workspace=self.workdir, main=self.main_checkout, where=where, top=top)
 
     def _overlay_refusal(self, paths: Sequence[str]) -> str | None:
         """CRO-B2: the reason the first failing path of `paths` (sorted) cannot be laid, None when all can."""
@@ -415,7 +424,7 @@ class CheckContext:
         try:
             r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
                             python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix),
-                            on_start=self._on_start(token))
+                            on_start=self._on_start(token), clean_for=self._base_view(where))
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
@@ -915,7 +924,7 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     at_base = bool(killed.get("at_base"))
     if isinstance(cmd, CommandRefusal) or python_path_outside(pp, ctx.workdir, exists=not at_base):
         return None
-    if at_base and ctx.environment_reaches_here():  # CRO-B8
+    if at_base and ctx.environment_loops_here():  # CRO-B8
         return None
     where = ctx.workdir
     base = ""
@@ -945,7 +954,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     over = ctx._other_holds()
     try:
         r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
-                        summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token))
+                        summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token),
+                        clean_for=ctx._base_view(where) if at_base else None)
         r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
         ctx._free(token)
@@ -1082,14 +1092,20 @@ def command_fields(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return {"commands": entries, "command_count": count, "command_digest": digest} if entries else {}
 
 
-def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
-    """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
-    notes: list[str] = []
+def worst_result(res: CheckResult) -> Literal["PASS", "MAYBE", "FAIL"]:
+    """CHK-B14: the worse of `result` and the worst finding."""
     worst = res.result
     for f in res.findings:
         r = FINDING_TO_RESULT.get(f.status, "MAYBE")
         if ORDER[r] > ORDER[worst]:
             worst = r  # type: ignore[assignment]
+    return worst
+
+
+def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
+    """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
+    notes: list[str] = []
+    worst = worst_result(res)
     if worst != res.result:
         notes.append(f"check_result_mismatch: {res.result} -> {worst}")
     facts = {}
@@ -1103,8 +1119,20 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
                 for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
                       untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
-                      reason=clip(scrub(res.reason), 200))
+                      reason=clip(scrub(res.reason), 200), back_to=res.back_to,
+                      cannot_be_met=_statements(res.cannot_be_met))
     return out, notes
+
+
+def _statements(stated: Any) -> dict[str, str]:
+    """CNM-B8: each statement as one scrubbed line cut to 300 characters; a text of blanks states nothing."""
+    out: dict[str, str] = {}
+    if isinstance(stated, dict):
+        for k, v in stated.items():
+            text = _one_line(v, 300) if isinstance(v, str) else ""
+            if text:
+                out[str(k)] = text
+    return out
 
 
 MAX_NOT_DECIDED = 20
@@ -1151,6 +1179,33 @@ def not_decided_blockers(res: CheckResult, not_selected: Any = ()) -> list[dict[
     return rows[:MAX_NOT_DECIDED] or [{"criterion": "check", "problem": _one_line(res.reason) or "no reason given"}]
 
 
+def _refusal(gate: GateSpec, res: CheckResult) -> tuple[str, str] | None:
+    """CNM-B11, CBT-B2: the note word and the reason when the result's statement or back target cannot be read.
+    Nothing reads `back_to` on a judged gate, on a gate whose policy is not `back`, on a result that does not fail
+    with findings or on an environmental one, and nothing refuses it there."""
+    stated = res.cannot_be_met
+    if not isinstance(stated, dict):
+        return "check_statement_invalid", "a statement that is not an object"
+    declared = {str(c.id) if c.id else str(i + 1) for i, c in enumerate(gate.criteria)}
+    for key, value in stated.items():
+        if str(key) not in declared:
+            return "check_statement_invalid", "a statement for a criterion the gate does not declare"
+        if not isinstance(value, str):
+            return "check_statement_invalid", "a statement that is not text"
+    if gate.judge is None and gate.on_fail == "back":
+        # CBT-B2: only a failed result with findings that is not environmental is read for its target; the result
+        # is the one `normalise` will keep (CHK-B14), so a failing finding under a `PASS` or `MAYBE` counts. Only a
+        # result marked environmental is exempt: a command run that did not finish does not exempt it, because the
+        # node that applies the target does not treat it as environmental either (CBT-B1, CBT-B2).
+        goes_back = (worst_result(res) == "FAIL" and any(f.status == "fail" for f in res.findings)
+                     and not res.environmental)
+        if goes_back and res.back_to is not None and res.back_to not in gate.back_targets:
+            return "check_back_target_invalid", "a back target the gate does not list"
+        if goes_back and res.back_to is None and len(gate.back_targets) > 1:
+            return "check_back_target_invalid", "no back target among several"
+    return None
+
+
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
     """Call the gate's check; a raising check is an environmental FAIL, never a pass."""
     if gate.check is None:
@@ -1168,6 +1223,11 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
         if not isinstance(res, CheckResult):
             return CheckResult(result="FAIL", evidence="check returned no CheckResult"), ["check_result_invalid"]
         res.runs = [r.to_json() for r in ctx.runs]
+        refused = _refusal(gate, res)
+        if refused is not None:  # CNM-B11, CBT-B2: refused as a check that raises is (CHK-B15)
+            word, why = refused
+            # the command records stay, so a killed command or a spent wait still pauses the gate (CBT-B4, CBT-B5)
+            return CheckResult(result="FAIL", evidence=f"check returned {why}", runs=res.runs), [f"{word}: {why}"]
         return normalise(res)
     finally:
         ctx.cleanup()  # CHK-B21: the base checkout is removed whether the check returned or raised
@@ -1204,4 +1264,5 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs, "reason": res.reason}
+            "facts": res.facts, "runs": res.runs, "reason": res.reason, "back_to": res.back_to,
+            "cannot_be_met": res.cannot_be_met}

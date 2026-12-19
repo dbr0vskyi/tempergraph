@@ -7,6 +7,7 @@ What the final gate of the temperspec workflow requires of the documents a run l
 ## Depends on
 
 - `code.spec.md`: how the code gate compares a verification command that fails with the run's base commit, judges it environmental or caused by the change and names it in its evidence (the package facts `ts-code-base`, `ts-code-touch`, `ts-code-passes`, `ts-code-nobase` and `ts-code-evidence`, rows of its section 7 that a test of the package proves; no gate grades them)
+- `failing-test-comparison.spec.md`: how a failing verification command is judged by the tests that fail at the gate and at the run's base commit where the repository declares how to read their names (FTC-B1, FTC-B2)
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: what a check returns and what an environmental result does (CHK-B14); a failed mechanical criterion starts no judge (CHK-B1); a run at the base is reused within a visit (CHK-B20)
 - `../../../tempergraph/docs/specs/gate-and-human.spec.md`: a check result that no step can change pauses with kind `escalation` (HUM-B7); the decision `retry` (HUM-B12)
 - `../../../tempergraph/docs/specs/run-outcome.spec.md`: a failing final criterion sends the run back to the earliest step that serves it (OUT-B16)
@@ -17,7 +18,7 @@ What the final gate of the temperspec workflow requires of the documents a run l
 - When `ts-spec-fresh` fails and what its failure names: `side-by-side-runs.spec.md`
 - How the code gate handles a verification command that fails, including what it does when another finding also fails: `code.spec.md`
 - Which step a failing final criterion sends the run back to, and how often: `../../../tempergraph/docs/specs/run-outcome.spec.md`
-- Whether a verification command that the code gate ran is started again at this gate, and how the gate's evidence names each command: `verification-commands.spec.md`
+- Whether a verification command that the code gate ran is started again at this gate, whether any command starts while a criterion that needs none has failed, and how the gate's evidence names each command: `verification-commands.spec.md`
 
 ## Behaviours
 
@@ -128,7 +129,7 @@ WHEN the outcome check fails for a fact no step can change (OGT-B13) THE outcome
 WHEN the outcome check fails for a fact no step can change (OGT-B13) and fails a final criterion that a step could repair as well THE outcome check SHALL name each failing criterion in its evidence, the facts no step can change first.
 
 - GIVEN a spec the run edited that the base branch has changed since the run started, and a failing `ts-traced` WHEN the outcome check runs THEN its evidence names `ts-spec-fresh` and then `ts-traced`
-- GIVEN a verification command that fails with the same exit code at the run's base commit, and a failing `ts-traced` WHEN the outcome check runs THEN its evidence names `ts-verify` and then `ts-traced`
+- GIVEN a plan that lists one command fewer than the code gate passed ([VCG-B4](verification-commands.spec.md)), and a failing `ts-traced` WHEN the outcome check runs THEN its evidence names `ts-verify` and then `ts-traced`
 - GIVEN a spec the run edited that the base branch has changed since the run started, and no other failing criterion WHEN the outcome check runs THEN the one failing criterion its evidence names is `ts-spec-fresh`
 
 ### OGT-B16 A failing verification command is judged as at the code gate
@@ -136,7 +137,7 @@ WHEN the outcome check fails for a fact no step can change (OGT-B13) and fails a
 WHEN a verification command fails at the outcome gate THE outcome check SHALL compare the failure with the run's base commit, judge it environmental, caused by the change or not compared, and name the command, its exit code at the gate and at the base commit and the reason in its evidence, in each of these exactly as the code gate does for the same command ([code.spec.md](code.spec.md)).
 
 - GIVEN a verification command that exits 0 at the run's base commit and 1 at the gate WHEN the outcome check runs THEN the failure is caused by the change, the run goes back as [OUT-B16](../../../tempergraph/docs/specs/run-outcome.spec.md) says to the earliest step that serves `ts-verify`, and the reason for that step's visit holds the last lines the command printed
-- GIVEN a verification command that exits 1 at the gate and at the run's base commit WHEN the outcome check runs THEN the failure is environmental, the evidence names the command, both exit codes and the reason, and the run pauses as OGT-B13 says
+- GIVEN a repository that declares no reading of failing test names and a verification command that exits 1 at the gate and at the run's base commit WHEN the outcome check runs THEN the failure is environmental, the evidence names the command, both exit codes and the reason, and the run pauses as OGT-B13 says
 - GIVEN a run with no base commit and a verification command that fails at the gate WHEN the outcome check runs THEN the failure is not compared, the evidence says so, and the run goes back as OUT-B16 says
 
 ### OGT-B17 A verification command is run at the base only when it fails, once in a visit
@@ -175,7 +176,8 @@ WHEN the outcome check runs a verification command THE outcome check SHALL start
 - OGT-AC24 (OGT-B13): In a stand-in run whose verification command fails with the same exit code at the run's base commit, and in one whose plan lists one command fewer after the code gate passed, the first invocation ends paused at the outcome gate with kind `escalation` and no step is entered after the check
 - OGT-AC25 (OGT-B13): In a stand-in run whose base branch gains a commit to an edited spec and whose `ts-traced` fails, the first invocation ends paused with no step entered after the check, and after the head is merged into the run's branch and the operator answers `retry` the run goes back to the earliest step that serves `ts-traced`
 - OGT-AC26 (OGT-B14): In the stand-in runs of OGT-AC23 to OGT-AC25 the outcome judge has started no session when the run pauses, and in the run of OGT-AC23 it starts one after the answer `retry`
-- OGT-AC27 (OGT-B15): In the stand-in run of OGT-AC25 the outcome check's evidence names `ts-spec-fresh` before `ts-traced`, and in the runs of OGT-AC23 and OGT-AC24 the one failing criterion it names is `ts-spec-fresh` and `ts-verify` respectively
+- OGT-AC27 (OGT-B15): In the stand-in run of OGT-AC25 the outcome check's evidence names `ts-spec-fresh` before `ts-traced`, and in the runs of OGT-AC23 and OGT-AC24 the one failing criterion it names is `ts-spec-fresh` and `ts-verify` respectively, and in a stand-in run whose plan lists one command fewer than the code gate passed and whose `ts-traced` fails it names `ts-verify` before `ts-traced`
 - OGT-AC28 (OGT-B16): In a stand-in run whose verification command exits 0 at the run's base commit and 1 at the gate, the run is sent back to the earliest step that serves `ts-verify`, the reason for that step's visit holds the last lines the command printed, and the run does not pause
 - OGT-AC29 (OGT-B16): The outcome check's evidence for a command that fails with the same exit code at the run's base commit names the command, its exit code at the gate, its exit code at the base commit and the reason, and for a run with no base commit it names the command as not compared
 - OGT-AC30 (OGT-B17): With the started commands counted, a verification command that exits 0 at the gate is never started at the run's base commit, and one that fails is started there once in a visit however many times the check runs in it, and once more in the next visit
+- OGT-AC31 (OGT-B16): In a stand-in run of a repository that declares a reading of failing test names, a verification command with a test failing at the gate that the run's base commit does not fail is not judged environmental and the run is sent back to the earliest step that serves `ts-verify` with evidence that names the test, and a command whose failing tests all fail at the base commit is judged environmental and the run pauses as OGT-B13 says ([FTC-B1](failing-test-comparison.spec.md), [FTC-B2](failing-test-comparison.spec.md))

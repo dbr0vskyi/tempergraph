@@ -186,6 +186,18 @@ class NormaliseKind:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ReadersSpec:
+    """RDR-B1: read-only sessions, one per item of a published list, between a gate's check and its judge."""
+
+    items_from: tuple[str, str]  # (unit, key) of the artifact that holds the list
+    instruction: str
+    extract: CallableRef | None = None
+    max_items: int = 20
+    timeout_s: int = 600
+    session_options: SessionOptions | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class GateSpec:
     check: CallableRef | None = None
     check_timeout_s: int = 1800
@@ -200,6 +212,7 @@ class GateSpec:
     retry_budget: int = 2
     judge_may_skip: tuple[str, ...] = ()
     normalise: tuple[NormaliseKind, ...] = ()
+    readers: ReadersSpec | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -632,7 +645,8 @@ class InfraCause(StrEnum):
 
 ErrorKind = Literal["model", "refused", "cap_reached", "turn_cap", "denied", "auth", "unknown",
                     "member_changed_the_workspace", "no_decision"]  # the last two are the council's (`council_run`)
-SessionKind = Literal["step", "retry", "judge", "judge_reask", "judge_reread", "grouping", "member", "member_reask", "chair"]
+SessionKind = Literal["step", "retry", "judge", "judge_reask", "judge_reread", "grouping", "member", "member_reask", "chair",
+                     "reader"]
 
 
 @dataclass(kw_only=True)
@@ -887,6 +901,8 @@ class CheckResult:
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
     reason: str = ""
+    back_to: str | None = None
+    cannot_be_met: dict[str, Any] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1025,6 +1041,7 @@ class PackageManifest:
     audit: Mapping[str, Any] = field(default_factory=dict)  # `{ignore: [...]}`, AUD-B14
     step_files: tuple[str, ...] = ()  # package-relative globs of the files steps read at run time, PKG-B13
     text_budgets: Mapping[str, int] = field(default_factory=dict)  # glob -> most characters, PKG-B26
+    min_engine: str | None = None  # the lowest engine version the package works with, PEM-B1
 
 
 @dataclass(frozen=True, kw_only=True)

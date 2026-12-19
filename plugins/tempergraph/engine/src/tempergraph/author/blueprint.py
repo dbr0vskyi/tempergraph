@@ -55,7 +55,7 @@ SESSION_UNIT_KINDS = frozenset({"step", "map"})  # kinds whose units run model s
 # A flow shape that belongs to one unit kind (SCF-B9, SCF-B11): the shape states that kind's parameters.
 SHAPE_KIND = {"map": "map", "parallel": "parallel", "wait": "wait"}
 FLOW_KINDS = frozenset({"route", "switch", "parallel", "map", "wait"})
-MAX_UNITS = 20
+MAX_UNITS = 30
 SUMMARY_CHARS = 60
 # Validation findings that are a reference problem of the shape; a blueprint check fails on them (SCF-B2).
 REFERENCE_WARNINGS = frozenset({"template-key-not-on-every-path"})

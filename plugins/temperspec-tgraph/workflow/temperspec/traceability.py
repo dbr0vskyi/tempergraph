@@ -79,6 +79,83 @@ def test_file_command(workdir: Path, file: str) -> TestFileCommand | None:
     return None
 
 
+class TestFileFailures(NamedTuple):
+    """RCM-B15: how a test file's runner ends when a test failed: the exit codes (other than 0) and a pattern."""
+    exit_codes: tuple[int, ...]
+    pattern: str | None
+
+
+def test_file_failures(workdir: Path, file: str) -> TestFileFailures | None:
+    """RCM-B15: the `test_file_failures` entry for the `test_file_commands` command that runs `file`, or `None` when
+    the key is absent, the entry is no object, it gives neither field or its pattern is no regular expression."""
+    got = test_file_command(workdir, file)
+    if got is None:
+        return None
+    failures = _commands_doc(workdir).get("test_file_failures")
+    if not isinstance(failures, dict):
+        return None
+    prefix = got.command[:-len(file[len(got.folder) + 1:] if got.folder else file)].strip()
+    entry = next((v for k, v in failures.items() if " ".join(str(k).split()) == prefix), None)
+    if not isinstance(entry, dict):
+        return None
+    codes_raw = entry.get("exit_codes")
+    codes = tuple(c for c in codes_raw if isinstance(c, int) and not isinstance(c, bool) and c != 0) \
+        if isinstance(codes_raw, list) else ()
+    pattern = entry.get("pattern")
+    if not isinstance(pattern, str) or not pattern:
+        pattern = None
+    if pattern is not None:
+        try:
+            re.compile(pattern)
+        except re.error:
+            return None
+    if not codes and pattern is None:
+        return None
+    return TestFileFailures(codes, pattern)
+
+
+def names_pattern(workdir: Path, command: str) -> re.Pattern[str] | None:
+    """RCM-B16, RCM-B17: the compiled (line-anchored: `^` and `$` match at each line) `names` pattern of the `test_file_failures` entry whose key is a
+    `test_file_commands` command that is a prefix of `command`; `None` when there is none or the `names` is not
+    text with exactly one capture group that compiles."""
+    doc = _commands_doc(workdir)
+    failures = doc.get("test_file_failures")
+    if not isinstance(failures, dict):
+        return None
+    text = " ".join(command.split())
+    listed = _texts(doc, "test_file_commands")
+    for key, entry in failures.items():
+        norm = " ".join(str(key).split())
+        if norm not in listed or not (text == norm or text.startswith(norm + " ")) or not isinstance(entry, dict):
+            continue
+        names = entry.get("names")
+        if not isinstance(names, str) or not names:
+            return None
+        try:
+            compiled = re.compile(names, re.MULTILINE)
+        except re.error:
+            return None
+        return compiled if compiled.groups == 1 else None
+    return None
+
+
+def failing_names(run: Any, pattern: re.Pattern[str]) -> list[str]:
+    """RCM-B16: the failing names of a run read from its whole output file, each once in first-seen order, spaces
+    stripped, empty captures dropped; no readable file names no test (the kept tail is never read)."""
+    if not getattr(run, "output_path", None):
+        return []
+    try:
+        text = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    found: dict[str, None] = {}
+    for m in pattern.finditer(text):
+        name = (m.group(1) or "").strip()
+        if name:
+            found.setdefault(name)
+    return list(found)
+
+
 def test_helpers(workdir: Path) -> list[str]:
     """RCM-B13: the `test_helpers` entries that are paths inside the repository; an absolute path, a path with a
     `..` part and an entry that is no text are dropped."""
@@ -98,6 +175,28 @@ def test_helpers(workdir: Path) -> list[str]:
 def is_helper(helpers: list[str], path: str) -> bool:
     """RCM-B13: `path` is a listed helper file or lies inside a listed helper folder."""
     return any(path == h or path.startswith(h + "/") for h in helpers)
+
+
+def tests_never_run(workdir: Path) -> list[str]:
+    """RCM-B18: the `tests_never_run` entries that are paths inside the repository, normalised and each once; an
+    absolute path, a path with a `..` part and an entry that is no text are dropped, and a value that is no list
+    declares nothing."""
+    got = _commands_doc(workdir).get("tests_never_run")
+    out: list[str] = []
+    for entry in got if isinstance(got, list) else []:
+        if not isinstance(entry, str) or not entry.strip():
+            continue
+        path = posixpath.normpath(entry.strip())
+        if path.startswith("/") or ".." in path.split("/") or path == ".":
+            continue
+        if path not in out:
+            out.append(path)
+    return out
+
+
+def is_never_run(paths: list[str], test: str) -> bool:
+    """RCM-B18: `test` is a declared never-run path or lies inside a declared never-run folder."""
+    return any(test == p or test.startswith(p + "/") for p in paths)
 
 
 def python_path(workdir: Path) -> list[str] | None:

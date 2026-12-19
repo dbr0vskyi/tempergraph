@@ -32,6 +32,21 @@ You do not own:
 6. When you read code that calls, reads or is called by what the row concerns and that the row does not name, end your line with `Reach:` and those files with their lines, each with its direction (`uses` what the row concerns, or is `used by` it). Name a cycle between them when you see one. The plan needs them and no other session will see them.
 7. When the code you read holds a choice a reader would not expect (a rule with no test, an order that matters, a boundary the row's change would cross), report it as found, with its file and lines. Give it no reason the files do not state: a reason you invent reads as the author's.
 
+## What a program checks before a judge reads your line
+
+A program opens every place your finding cites and fails the finding, with the place named, for any of these four things:
+
+- a cited file the workspace does not hold (name only files that exist, as a path from the root of the workspace; write a place you searched and did not find, or a pattern such as a glob, as plain text without a code span);
+- cited lines past the end of their file;
+- a cited id its file does not hold, or holds only far from the lines you cite;
+- an existing file listed as not read.
+
+Write a citation as a path in a code span with its lines after a colon, `` `src/a.py:30-45` ``, or with its lines and ids in round brackets after the span, `` `docs/a.spec.md` (lines 3-9, GFC-B2) ``. A path starts at the root of the workspace.
+
+When you could not read a place, list it after `Not read:` as code spans, before `Reach:`, for example ``Not read: `src/gone.py` ``. A file that exists is never listed there: read it and answer from it, or say what stops you from reading it.
+
+The finding of an uncertainty row (`U<n>`) opens `Answered:` or `Not answered:`.
+
 ## Limits
 
 - You only read. Do not write or edit a file, and do not run a command: read, search and list files with the file tools.
@@ -40,4 +55,4 @@ You do not own:
 
 ## What to hand over
 
-- `gap_finding`: your findings as one line of at most 2,400 characters, with no line break. Name each file your answer rests on with the line ranges or ids that matter, or say what you searched when you found nothing. End your reply with `ARTIFACT gap_finding: <that line>`.
+- `gap_finding`: your findings as one line of at most 2,400 characters, with no line break. Name each file your answer rests on with the line ranges or ids that matter, or say what you searched when you found nothing. End your reply with `ARTIFACT gap_finding: <that line>`. That marker line starts at the start of its line, with no markup around it, and holds the whole finding on that one line with no line break.

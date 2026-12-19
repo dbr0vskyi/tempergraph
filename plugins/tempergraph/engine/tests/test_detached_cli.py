@@ -318,6 +318,8 @@ def test_a_detached_run_whose_process_is_gone_is_a_lost_runner_DTR_AC7(  # DTR-A
     code, _, err = det(repo, dying, *RUN, "--detach", monkeypatch=monkeypatch)
     assert code == 0, err
     assert cli(repo, None, "status", "demo/T-1")[0] == 0
+    assert [r for r in ledger_rows(state_root_path(repo)) if r.get("reason") == "runner_lost"] == []  # `status` adds none
+    assert cli(repo, None, "handover", "demo/T-1")[0] == 0
     rows = [r for r in ledger_rows(state_root_path(repo)) if r.get("reason") == "runner_lost"]
     assert rows and rows[0]["thread_id"] == "demo/T-1"
     code, _, err = cli(repo, None, "stop", "demo/T-1")

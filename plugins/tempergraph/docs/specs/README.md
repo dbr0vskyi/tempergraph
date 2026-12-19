@@ -14,6 +14,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [executor-interface.spec.md](executor-interface.spec.md) EXI: protocol, capabilities, preflight, binding, lifetime, conformance.
 - [executor-claude-code.spec.md](executor-claude-code.spec.md) ECC: the `claude -p` mapping.
 - [executor-antigravity.spec.md](executor-antigravity.spec.md) EAG: the `agy` mapping.
+- [executor-antigravity-outcome.spec.md](executor-antigravity-outcome.spec.md) AGO (and EAG-B6, EAG-B14 split from executor-antigravity): the outcome of one `agy` session from its events, exit code and first error line, its marks and its class word.
 - [workspace-and-concurrency.spec.md](workspace-and-concurrency.spec.md) WSP: state root, shapes of parallel work, writers, batches.
 - [security.spec.md](security.spec.md) SEC: launch rules, scrubbing, publish boundary.
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
@@ -36,6 +37,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
 - [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
+- [trial-targets.spec.md](trial-targets.spec.md) TGT: the target a trial measures, the targets that wait for a judge graded `reliable` and `accepted`, and the target a trial takes when it is given none.
+- [trial-comparability.spec.md](trial-comparability.spec.md) TCO: the verdict of a grader trial whose patch left a case unscorable, no draft pull request from it, and a new trial of its proposal.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
 - [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, which words of a changed file are judged, where a refusal says it hit.
 - [proposal-judge.spec.md](proposal-judge.spec.md) PJG: what the proposal judge opens, its second session and what a proposal keeps of its reading.
@@ -89,6 +92,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [supervision-metrics.spec.md](supervision-metrics.spec.md) SUP: touches, the supervision record and level, aggregates.
 - [supervision-cost.spec.md](supervision-cost.spec.md) SCO: the supervision journal, usage sources, attribution, the `supervision` verbs.
 - [workflow-package.spec.md](workflow-package.spec.md) PKG: the plugin layout, engine manifest, builders, loading, the minimal package.
+- [package-engine-minimum.spec.md](package-engine-minimum.spec.md) PEM: the lowest engine a package states in `min_engine`, the refusal by an older engine, what `workflows list` and `update --check` show of the mismatch, and the limit of an engine without the field.
 - [workflow-authoring.spec.md](workflow-authoring.spec.md) AUT: entry paths, intake, the backwards interview, verification search, revise mode.
 - [run-outcome.spec.md](run-outcome.spec.md) OUT: the outcome file, verifier classes, trust, the outcome gate and record.
 - [blueprint-and-scaffold.spec.md](blueprint-and-scaffold.spec.md) SCF: the blueprint, the literal check, the scaffold, `author verify`.
@@ -112,6 +116,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate binds its cause to the issue it names; what a closed target decides.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
+- [lost-runner-hand-over.spec.md](lost-runner-hand-over.spec.md) LRH: the verb that hands a lost runner to the loop, and what the read verbs show of one that waits for it.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
 - [review-unit-declaration.spec.md](review-unit-declaration.spec.md) SRV (split from 44): what a session reviewer is told of a unit, with the intermediate outcome it serves.
@@ -140,6 +145,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [stop-document-run-facts.spec.md](stop-document-run-facts.spec.md) SDR: the budgets used, the cost by unit, the engine, the place of the run log, the last records with the command that reads on, and the last answered pause.
 - [stop-document-attempt-history.spec.md](stop-document-attempt-history.spec.md) SDH: the gate verdict and route of the newest attempt, the repeat cause, and the earlier attempts of its visit.
 - [stop-document-delivery.spec.md](stop-document-delivery.spec.md) SDD: where the stop document is printed besides `why` and `wait`: the output of `run`, `resume` and `rerun` at exit 3, 4 and 5, and each paused thread in `attention`, in the text and the JSON form.
+- [stop-document-full.spec.md](stop-document-full.spec.md) SDF: the full form of the stop document that `why --full` prints: every blocker of the pause and of the newest answered pause as the gate listed it, the reply a step stopped itself with and every question with its kind and answered mark, with no clip and no size bound, kept local.
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
@@ -168,8 +174,14 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [loop-report-requirement-and-place.spec.md](loop-report-requirement-and-place.spec.md) LRRP: the text of a criterion and the place of a blocking finding that a loop report shows, written only in a report to the repository the run worked in and withheld in any other.
 - [gate-normalising-step.spec.md](gate-normalising-step.spec.md) NRM: a gate's normalising step: the kinds of repair a workflow declares, the extract that holds each repair to form only, a refused repair as a finding of the check, the record of each repair, the preview's report and the counts per kind for a thread and a period.
 - [repeated-block-pause.spec.md](repeated-block-pause.spec.md) RBP: the pause, with no trip back, for a block on a criterion that an earlier visit of the same unit ended blocked on, the visits and the cost it names, and how the stop document and the detail document show it.
-- [criterion-cannot-be-met.spec.md](criterion-cannot-be-met.spec.md) CNM: a judge's statement that a criterion cannot be met as written, the pause for it with the criterion, the fact and the question, and that it changes no grade.
+- [criterion-cannot-be-met.spec.md](criterion-cannot-be-met.spec.md) CNM: the statement of a judge or of a gate's check that a criterion cannot be met as written, the pause for it with the criterion, the fact, who stated it and the question, and that it changes no grade.
+- [check-chosen-back-target.spec.md](check-chosen-back-target.spec.md) CBT: the back target that the result of a gate's check names among the several that a gate with no judge lists, the refusal of a target the gate does not list, and the loop budget kept for each target.
 - [criteria-stay-as-stated.spec.md](criteria-stay-as-stated.spec.md) CRS: that no session, no retry, trip back or re-open of the engine and no answer of a person changes a criterion of a running thread, and that words about an adjustment are read as text.
 - [criterion-selection.spec.md](criterion-selection.spec.md) CSL: which criteria a judge is shown: the conditions a criterion declares over recorded facts, the selection before the judge starts, the criteria the check decided, the record of what was not selected and of a condition that could not be evaluated, and the same selection on every executor and at a resume.
 - [loop-finding-local-report.spec.md](loop-finding-local-report.spec.md) LFR: the verb that prints one finding's recorded facts and the local text of its judge and its checks on the machine that made the run, the refusal of a finding that machine does not hold, and the command each loop report names for it.
 - [judge-earlier-blockers.spec.md](judge-earlier-blockers.spec.md) JEB: the blockers a judge raised on the latest earlier graded attempt of the same visit and item, named in its next prompt to re-check first, kept across attempts no judge graded and across a pause, and left out of a first judged attempt of a visit and of an item.
+- [gate-readers.spec.md](gate-readers.spec.md) RDR: a gate's readers: the read-only sessions, one for each item of a published list, that run after the gate's check and before its judge, what a reader is given and may call, the block of results and the items not read in the judge's prompt, and how a resume and a later attempt run them.
+- [ruling-and-continuation-words.spec.md](ruling-and-continuation-words.spec.md) RCW: the one sentence that says what a ruling may do and where it stands, the command that continues a thread with a new one, and the rulings that a run's outcome record lists and its row counts.
+- [loop-held-findings.spec.md](loop-held-findings.spec.md) HLF: the findings the loop holds instead of filing: a finding that one run saw with no remedy rule, the causes never filed, how runs are counted, the one reason word each carries and the verb that lists them.
+- [loop-seen-again-comment.spec.md](loop-seen-again-comment.spec.md) SAC: the one comment of the loop on an open issue, edited in place at each sighting of its cause to hold the count, the latest thread and the units seen.
+- [filed-finding-recurrence.spec.md](filed-finding-recurrence.spec.md) FFR: the fix of a filed finding that a person or an agent records with one verb, and the read-only verb that lists each finding the loop filed an issue for with its issue, its sightings, the runs since its fix and one state: no fix recorded, fix recorded or seen again after the fix.

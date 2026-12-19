@@ -75,7 +75,8 @@ RECORD_KINDS = frozenset({
     "judgement", "gate", "pause", "budget", "finalize", "engine_error", "workspace", "reservation", "self_check",
     "value_overflow", "contest", "map_items", "script", "turn_wait", "judge_risk", "audit_judge", "ladder_decision",
     "route", "human", "council_round", "council_tally", "stop_requested", "settings_resolved", "workflow_changed",
-    "ruling", "grant", "outcome", "supervision", "answers", "note", "finding_recorded", "intervention"})
+    "ruling", "grant", "outcome", "supervision", "answers", "note", "finding_recorded", "intervention",
+    "reader"})
 PAUSE_REASONS = frozenset({
     "budget", "loop_budget", "ask", "map", "infra", "no_decision", "failed", "route", "deadline", "person", "unparsed",
     "unresolved_gap", "gap", "blocked", "no_change", "check_repeat", "refused", "auth", "environmental", "upstream",
@@ -86,7 +87,8 @@ PAUSE_REASONS = frozenset({
     "verdict", "empty", "judge_mcp", "view_unlisted", "same_session", "workspace_changed", "no_action_report",
     "attempt_cap", "cost_cap", "-", "guard:judge_mcp", "guard:view_unlisted", "guard:same_session",
     "guard:workspace_changed", "guard:no_action_report", "guard:discarded", "member_changed_the_workspace",
-    "pause", "stop", "error", "local", "host", "dry_run", "trial", "not_given"})
+    "pause", "stop", "error", "local", "host", "dry_run", "trial", "not_given",
+    "readers"})
 # the reasons of a `run_exit` record that no pause carries: a `Drain` the engine raises (`run/runner.py` `drain`,
 # `run/nodes.py`) and the outcome of a run that has no finalizer or whose finalizer failed (`run/finalize.py`)
 EXIT_REASONS = PAUSE_REASONS | frozenset({"stopped_by_request", "workspace_refused", "none", "invalid"})
@@ -104,9 +106,15 @@ REREAD_TRIGGERS = frozenset({"mark", "count", "both"})  # what started a judge's
 FIXED_WORDS = frozenset({"same", "different", "no_earlier_finding", "too_short", "withheld", "none", "not_recorded"})
 
 # the rules of the remedy line and the fields they read (LRR-B1, LRR-B4), and the words of an analysis comment (LAR-B4)
-RULE_IDS = frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ", "command_limit_environment"})
+RULE_IDS = frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ", "command_limit_environment",
+                      "cost_repeat_share_figure", "cost_retry_after_check_figure", "cost_judge_over_step_figure",
+                      "cost_expensive_unblocked_figure", "cost_recurring_blocker_figure",
+                      "cost_first_attempt_share_figure", "cost_quiet_judge_figure", "cost_first_try_check_fail_figure",
+                      "route_rare_arm_share"})
 RULE_FIELDS = frozenset({"loop_budget_used", "loop_budget_limit", "check_failed_id", "judge_blocked_id",
-                         "command_limit_s", "command_last_finished_s"})
+                         "command_limit_s", "command_last_finished_s",
+                         "share", "usd_per_run", "runs", "arm_runs", "verdicts", "pass_rate", "judge_usd",
+                         "judge_share", "monthly_usd", "visits", "monthly_saving_usd"})
 ANALYSIS_CLASSES = frozenset({  # the classes of `analysis.CLASSES` (a test holds the two together)
     "prompt", "standard", "lessons", "limits", "model", "tools", "flow", "brief", "criterion", "check", "judge_model",
     "outcome", "weakening", "engine", "environment", "request"})

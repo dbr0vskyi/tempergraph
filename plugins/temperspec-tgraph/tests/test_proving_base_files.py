@@ -125,9 +125,9 @@ def without(res: Any) -> list[Any]:
     return [f for f in res.findings if f.criterion == CRITERION]
 
 
-def scripted(exit_code: int | None, **kw: Any) -> CommandRun:
+def scripted(exit_code: int | None, *, tail: str = "", **kw: Any) -> CommandRun:
     ok = exit_code is not None and not kw
-    return CommandRun(argv=("pytest",), exit_code=exit_code, finished=ok, at_base=True, duration_s=0.1, **kw)
+    return CommandRun(argv=("pytest",), exit_code=exit_code, finished=ok, at_base=True, duration_s=0.1, tail=tail, **kw)
 
 
 # -- PTB-B1: the checkout of the base run -----------------------------------------------------------------------
@@ -204,3 +204,20 @@ def test_ptb_ac3_the_command_is_the_declared_one_else_the_proof_tables_else_none
     npm = "cd web && npm test -- src/a.test.js"
     assert _command_of(tmp_path / "b", JS, npm, {"commands": ["pytest", "npm test", VERIFY]}) == [npm]
     assert _command_of(tmp_path / "c", TEST_A, "pytest", {}) == []
+
+
+def test_ptb_ac6_a_scripted_base_run_carries_its_tail_and_an_unfinished_one_fails_nothing(tmp_path: Path) -> None:
+    # PTB-AC6, AC 1: the `tail` of a scripted run reaches the gate; a killed run is `not verified`, a pass fails
+    assert scripted(1).tail == "" and scripted(1, tail="1 failed").tail == "1 failed"
+    other = "tests/test_b.py"
+    passing = "def test_it():  # AC 1\n    assert True\n"
+    root, base = build(
+        tmp_path, base={"src/util.py": "U = 0\n"}, head={TEST_A: passing, other: passing, "src/util.py": "U = 1\n"},
+        rows=[("1.1", "test", TEST_A, "AC 1", ""), ("1.2", "test", other, "AC 1", ""),
+              ("1.3", "code", "src/util.py", "", "")],
+        proof=[("AC 1", TEST_A, f"pytest {TEST_A}"), ("AC 1", other, f"pytest {other}")],
+        declared={"python_path": ["src"]})
+    res, _ = gate(root, base, script={f"pytest {TEST_A}": scripted(0, timed_out=True, outcome="killed"),
+                                      f"pytest {other}": scripted(0, tail="1 passed")})
+    bad = [f for f in without(res) if f.status == "fail"]
+    assert len(bad) == 1 and other in bad[0].message, res.evidence

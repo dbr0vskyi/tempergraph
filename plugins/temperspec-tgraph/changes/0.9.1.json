@@ -1,0 +1,307 @@
+{
+  "schema_version": 1,
+  "version": "0.9.1",
+  "entries": [
+    {
+      "id": "E0.9.1-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a base run that ran no test is no proof, and the code check counts the proof of the proving test files in one line",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A new test counts as proof only if a test ran and failed at the base; otherwise it reads not verified. One `Base proof:` line.",
+      "group": "Proof at the base",
+      "proof": [
+        "PTB-AC10",
+        "PTB-AC11",
+        "PTB-AC12",
+        "PTB-AC13",
+        "PTB-AC14",
+        "PTB-AC15"
+      ],
+      "note": "A base run of a proving test file counts as proof only when it ran a test and a test failed; a run that ran no test or ended at an import error is `not verified`. A plan's command with an argument that is not the file, or that runs in a folder that does not hold it, starts no base run. The code check gives one `Base proof:` line with the counts, the review check and both judges are told it, and a verification command that failed starts no base run."
+    },
+    {
+      "id": "E0.9.1-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the judges and the early steps of a continued thread are told its left-out and changed criteria, and the hand-off and pull request list them",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread that continues none gets the same prompts and documents as before; no setting or stored document changes"
+      },
+      "line": "A continued thread's judges and early steps are told its left-out and changed criteria; the hand-off and pull request list them as not done.",
+      "group": "Continued threads",
+      "proof": [
+        "CTD-AC1",
+        "CTD-AC2",
+        "CTD-AC3",
+        "CTD-AC4",
+        "CTD-AC5",
+        "CTD-AC6",
+        "CTD-AC7",
+        "CTD-AC8"
+      ],
+      "note": "A thread started with `--continues`, `--left-out` and `--changed` tells the triage, discovery and plan steps and the review, code and outcome judges each entry and the criterion its label names. A left-out criterion is listed as not done in the hand-off and the pull request text; a changed one is listed with its reason."
+    },
+    {
+      "id": "E0.9.1-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a failing command is environmental only when the same tests fail at the base, for a command whose repository declares how failing names are read",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a command with no names declaration is judged by exit codes as before; no setting or stored document changes"
+      },
+      "line": "A failing command is environmental only when the same tests fail at the base; a repository declares how failing test names are read.",
+      "group": "Environmental failures",
+      "proof": [
+        "FTC-AC1",
+        "FTC-AC2",
+        "FTC-AC3",
+        "FTC-AC4",
+        "FTC-AC5",
+        "FTC-AC6",
+        "RCM-AC16",
+        "RCM-AC17"
+      ],
+      "note": "A `names` pattern on a `test_file_failures` entry makes the code and outcome gates compare failing test names with the base run's: a new name fails the check, and a `proceed` answer stands only for the names it was given for. A command with no such declaration is judged by exit codes."
+    },
+    {
+      "id": "E0.9.1-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a command whose runner did not start pauses the run at once, and the plan and expand checks skip a criterion the adjustment leaves out",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A missing program or module pauses the run at once, and the plan checks ask for nothing for a criterion a continued thread leaves out.",
+      "group": "Missing programs",
+      "proof": [
+        "RNS-AC1",
+        "RNS-AC2",
+        "RNS-AC3",
+        "RNS-AC4",
+        "RNS-AC5",
+        "CTD-AC9",
+        "CTD-AC10",
+        "CTD-AC11"
+      ],
+      "note": "A command whose program is not on the machine, or whose interpreter cannot find a module with the same exit code at the base, pauses the gate on the first attempt with evidence naming what is missing. The plan and expand checks demand no requirement or proof row for a criterion the thread's adjustment leaves out."
+    },
+    {
+      "id": "E0.9.1-5",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the package states the lowest engine it works with",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "an engine from 0.12.0 on runs the package as before; a newer engine than the package's own refuses nothing"
+      },
+      "line": "The package states the lowest engine it works with, and an engine that knows the field refuses the package below it.",
+      "group": "Setup",
+      "proof": [],
+      "note": "The engine manifest states min_engine 0.12.0, the first engine release that holds the overlay of a check's run and the continued thread's adjustment."
+    },
+    {
+      "id": "E0.9.1-6",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a base proof that cannot be verified gives the judge no lead, and the pins checks exempt tests a repository declares never run",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; a repository with no tests_never_run declaration is checked as before"
+      },
+      "line": "A test not verified at the base is left to the landing review; a repository can list tests it never runs.",
+      "group": "Proof at the base",
+      "proof": [
+        "PTB-AC4",
+        "JRD-AC20",
+        "JRD-AC21",
+        "RCM-AC18",
+        "VFL-AC8",
+        "VFL-AC9"
+      ],
+      "note": "A proving test file counted `not verified` is left to the landing review: the code check makes no finding for it and the judge briefs advise no base run. A `tests_never_run` list in `tempergraph.commands.json` names test paths a run never runs; the plan and expand checks ask no command for them and list them as pinned by a test this run does not run."
+    },
+    {
+      "id": "E0.9.1-7",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the package's own test suite runs on up to four workers by default and lists its 20 slowest tests",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a test run; no setting, declaration or stored document of a run changes"
+      },
+      "line": "The package's tests run on up to four workers by default and list the 20 slowest tests; -n 0 runs one process.",
+      "group": "Package development",
+      "proof": [
+        "PTS-AC1",
+        "PTS-AC2",
+        "PTS-AC3",
+        "PTS-AC4",
+        "PTS-AC5",
+        "PTS-AC6",
+        "PTS-AC7",
+        "PTS-AC8",
+        "PTS-AC9",
+        "PTS-AC10"
+      ],
+      "note": "`python -m pytest` in the package's folder spreads its tests over one worker per processor, at most four, and lists the 20 slowest tests. `-n 0`, a missing `pytest-xdist` and a start with `-o addopts=` run one process. A pytest child that a test starts is no worker, and a test of the package guards the repository, the real home folder and the real state root."
+    },
+    {
+      "id": "E0.9.1-8",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a verdict unit's check decides blocking findings, the step to go back to and the statement of a finding that cannot be met",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the unit list gains a unit; an engine from 0.12.1 on runs the package, and a thread paused in the review follows the engine's rule for a changed workflow"
+      },
+      "line": "A program check decides the review's blocking findings, whatever a judge grades; the package now needs engine 0.12.1.",
+      "group": "Review",
+      "proof": [
+        "RBV-AC1",
+        "RBV-AC2",
+        "RBV-AC3",
+        "RBV-AC4",
+        "RBV-AC5",
+        "RBV-AC6",
+        "RBV-AC7",
+        "RBV-AC8",
+        "RBV-AC9",
+        "RBV-AC10"
+      ],
+      "note": "The unit review_verdict follows independent_review: its check decides ts-rev-blockers, names plan or code, and states a finding marked cannot be met, so a blocking finding sends the run back whatever a judge grades. The review's judge grades ts-rev-examined only, unscored until a person labels cases. The minimum engine is now 0.12.1."
+    },
+    {
+      "id": "E0.9.1-9",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the gate of the read_gap unit holds a check of the cited files, ranges, ids and unread places, and its two briefs say so",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread in flight at read_gap follows the engine's rule for a changed workflow"
+      },
+      "line": "A reading step's findings are checked by a program before the judge: cited files, ranges, ids and unread places.",
+      "group": "Reading step",
+      "proof": [
+        "GFC-AC1",
+        "GFC-AC2",
+        "GFC-AC3",
+        "GFC-AC4",
+        "GFC-AC5",
+        "GFC-AC6",
+        "GFC-AC7",
+        "GFC-AC8",
+        "GFC-AC9",
+        "GFC-AC10",
+        "JRD-AC25"
+      ],
+      "note": "The gate of read_gap gains the check read_gap_check, which fails a cited file the workspace does not hold, a range past the end of its file, an id its file does not hold and an existing file listed after Not read:. ts-rdg-cited is now verified by the check (its text is widened to cover the Not read: list); ts-rdg-answers stays with the judge. The reading prompt and the judge's brief are extended to say what the check settles."
+    },
+    {
+      "id": "E0.9.1-10",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a gate starts no verification command while a criterion that needs no command has failed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes, and a run whose cheap criteria pass behaves as before"
+      },
+      "line": "Cheap checks come first: while one fails, no test suite starts, and each command not run is named.",
+      "group": "Cheap checks first",
+      "proof": [
+        "VCG-AC6",
+        "VCG-AC7",
+        "VCG-AC8",
+        "VCG-AC9",
+        "VCG-AC10",
+        "VCG-AC11",
+        "VCG-AC12",
+        "VCG-AC13",
+        "VCG-AC14",
+        "OGT-AC27"
+      ],
+      "note": "The code gate and the outcome gate decide the criteria that need no verification command first. While one of them fails, no command and no base run starts, each command is named not run with one line naming the failing criteria, and the verification criterion gets a finding that fails nothing. The next attempt, with those criteria passing, starts the commands once. A plan that lists no command, or a refused one, still fails the verification criterion."
+    }
+  ],
+  "release": {
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; the **base** is the commit a run's change is measured from; a **continued thread** is a new thread started with `--continues` from an adjusted request.",
+    "summary": "A passed review means more: a program check decides whether a blocking finding remains, not only a judge. A failure counts as environmental only when the same tests fail at the base, a new test must be shown to fail there, and cheap checks run before any test suite. This patch version also adds capabilities; the convention would make it a minor version. It needs engine 0.12.1.",
+    "highlights": [
+      "A passed review means more: a program check decides whether a blocking finding remains, names whether the run goes back to the plan or the code, and states a finding that cannot be met, so a blocking finding sends the run back whatever a judge grades.",
+      "The review judge now grades one thing, that the review examined each acceptance criterion. That grade is not yet calibrated: treat it as advisory until a person labels cases.",
+      "Fewer false 'environmental' calls: a failing command counts as environmental only when the same tests fail at the base, in a repository that declares how failing test names are read. A new failing name fails the check, and a `proceed` answer stands only for the names it was given for.",
+      "A new test must be shown to fail without your change: a base run counts as proof only when a test ran and failed. A run that ran no test, or stopped at an import error, reads not verified, and the code check gives one `Base proof:` line.",
+      "Simple mistakes cost less: the code and outcome gates decide the checks that need no command first, and start no test suite or base run while one fails.",
+      "A command whose program or module is missing pauses the run on the first attempt and names what is missing.",
+      "A reading step's findings are checked early: a program fails a cited file that does not exist, a range past the end of its file, an id its file does not hold and a file listed as not read that exists, before the judge reads them.",
+      "A continued thread is handled better: the plan checks ask for nothing for a criterion it leaves out, its judges are told what was left out or changed, and the hand-off and pull request list those criteria as not done or changed.",
+      "A repository can list tests it never runs in `tests_never_run`; the plan checks then ask no command for them.",
+      "The package needs engine 0.12.1 and states it as `min_engine`; an older engine refuses it with both versions named."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.9.1-5",
+          "E0.9.1-8"
+        ],
+        "text": "**Update the engine to 0.12.1 or later by updating the plugin and the engine.** The package states `min_engine` 0.12.1, and an older engine refuses it with a message naming both versions. A thread paused in the review or the reading step follows the engine's rule for a changed workflow."
+      },
+      {
+        "ids": [
+          "E0.9.1-1",
+          "E0.9.1-3"
+        ],
+        "text": "Plans: a proving test file counts only if a test ran and failed at the base; a plan command with an argument that is not the file starts no base run. A repository that wants failing names compared declares `names` on a `test_file_failures` entry."
+      },
+      {
+        "ids": [
+          "E0.9.1-6"
+        ],
+        "text": "A repository that names test paths a run never runs lists them in `tests_never_run` in `tempergraph.commands.json`; the plan checks then ask no command for them."
+      },
+      {
+        "ids": [
+          "E0.9.1-8",
+          "E0.9.1-9"
+        ],
+        "text": "Known limits: the review's new judgement, that it examined each criterion, is not yet calibrated, so treat it as advisory. A reading step that runs out of retries still ends the run; resume it with a rewind. The engine does not yet check that a ruling only clarifies a criterion."
+      }
+    ]
+  }
+}

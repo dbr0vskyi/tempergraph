@@ -65,6 +65,7 @@ from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
+from tempergraph.run import readers as readersmod
 from tempergraph.run import repairs as repairsmod
 from tempergraph.run.check_worker import WorkerStopped, run_in_worker
 from tempergraph.run.commands import CommandRun, ResolvedCommand
@@ -73,6 +74,7 @@ from tempergraph.run.guard import guard, view_set
 from tempergraph.run.judging import (
     CLAIM_CRITERION_ID,
     JudgeInputs,
+    ReaderOutcome,
     Unparsed,
     brief_digest,
     claim_criterion,
@@ -89,6 +91,7 @@ from tempergraph.run.judging import (
     reread_needed,
     reread_prompt,
     reread_trigger,
+    statement_entries,
     text_digest,
 )
 from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, session_sink
@@ -860,6 +863,7 @@ class EngineNodes:
             "duration_s": res.duration_s, "tool_wall_share": res.tool_wall_share,
             "slow_host": res.timed_out and res.tool_wall_share >= 0.6, "missing_fields": rendered.missing_fields,
             **({"entry_head": entry_head, "map_fault": None} if u.map is not None else {}),  # a fault belongs to one visit
+            **({"readers_fault": None} if u.gate.readers is not None else {}),  # so does a readers fault (RDR-B4)
         }
         if limited:
             record.update(usage_limit_resets_at=res.usage_limit_resets_at, usage_limit_stage="step", reuse=inputs)
@@ -1810,6 +1814,7 @@ class EngineNodes:
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
                            **({"longer_limits": longer} if longer else {}),
+                           **({"cannot_be_met": dict(cres.cannot_be_met)} if cres.cannot_be_met else {}),  # CNM-B8
                            **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
                            **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
@@ -1829,6 +1834,17 @@ class EngineNodes:
                              "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
             write["judgements"] = {unit: self._busy_judgement(env_blockers, busy)}
             return write
+        starts_judge = self._judge_would_start(g, state, unit, cres)
+        if cres.cannot_be_met and not starts_judge:
+            # CNM-B9, CNM-B10: the check's statement ends the gate: no retry, no loop, no judge session of its own.
+            # A judged gate where a judge session would start without the statement goes on to its judge, and
+            # `derive` adds the statement to its pause.
+            write["judgements"] = {unit: {
+                "verdict": str(Verdict.ESCALATE), "reason": "cannot_be_met",
+                "statements": statement_entries(g, cres.cannot_be_met, {}),
+                "blockers": [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                              "fix": f.fix} for f in cres.findings if f.status == "fail"]}}
+            return write
         if cres.result == "FAIL":
             if cres.environmental:
                 att["escalate"] = "environmental"
@@ -1845,8 +1861,15 @@ class EngineNodes:
             else:
                 blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message, "fix": f.fix}
                             for f in cres.findings if f.status == "fail"]
-                if g.judge is None and g.on_fail == "back" and blockers and len(g.back_targets) == 1:  # HUM-B15
-                    write["judgements"] = {unit: {"verdict": str(Verdict.BACK), "back_to": g.back_targets[0],
+                # HUM-B15, CBT-B1, CBT-B2: the target the result names when the gate lists it, or the gate's one
+                # target when the result names none; a name the gate does not list is never replaced by a guess, and
+                # a result that names none among several was refused in `run_check`: both take the retry branch
+                if cres.back_to is not None:
+                    back_to = cres.back_to if cres.back_to in g.back_targets else None
+                else:
+                    back_to = g.back_targets[0] if len(g.back_targets) == 1 else None
+                if g.judge is None and g.on_fail == "back" and blockers and back_to is not None:
+                    write["judgements"] = {unit: {"verdict": str(Verdict.BACK), "back_to": back_to,
                                                   "reason": "check_fail", "blockers": blockers}}
                 else:
                     write["judgements"] = {unit: {"verdict": str(Verdict.RETRY), "reason": "check_fail",
@@ -1859,25 +1882,23 @@ class EngineNodes:
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
                                               "blockers": checkmod.not_decided_blockers(cres)}}
                 return write
-            if g.judge is not None:  # CSL-B11: a finding on a criterion not selected is for a person
-                left_out = selection.select(judged(g), state, unit, cres).not_selected
-                if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
-                    write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
-                                                  "blockers": checkmod.not_decided_blockers(cres, left_out)}}
-                    return write
-            if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
+            if not starts_judge:  # CSL-B11, NDC-B5: a finding on a criterion not selected, or one no judge grades
+                left_out = selection.select(judged(g), state, unit, cres).not_selected if g.judge is not None else ()
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
-                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                                              "blockers": checkmod.not_decided_blockers(cres, left_out)}}
                 return write
             # NDC-B4: the judge grades the criterion of each not-decided finding
         elif g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
+        if write["judgements"][unit].get("reason") == "readers_fault":  # RDR-B4: the gate stops the run, no session ran
+            att["readers_fault"] = write["judgements"][unit].pop("readers_fault")
+            return write
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding
-            g_names = [lv.name for lv in g.judge.risk.levels] if g.judge.risk is not None else []
+            g_names = [lv.name for lv in g.judge.risk.levels] if g.judge is not None and g.judge.risk is not None else []
             raised = level in g_names[1:]
             # the gate reads trust from the judgement (LAD-B10)
             state_of = self._judge_state()(f"{unit}@{level}" if raised else unit)
@@ -1893,7 +1914,22 @@ class EngineNodes:
         return {**write, "run": {"cost": write["judgements"][unit].pop("_cost")}} if "_cost" in write["judgements"][
             unit] else write
 
-    def _busy_judgement(self, blockers: list[dict[str, Any]], entries: list[dict[str, Any]]) -> dict[str, Any]:
+    def _judge_would_start(self, g: Any, state: Any, unit: str, cres: CheckResult) -> bool:
+        """CNM-B10: whether a judge session starts for this gate and result, with or without a statement: the gate has
+        a judge and the result is not a `FAIL`; a `MAYBE` starts one only when it is not environmental, names no
+        criterion the judge is not shown or not selected (CSL-B11), and every finding is one the judge grades (NDC-B2)."""
+        if g.judge is None or cres.result == "FAIL":
+            return False
+        if cres.result != "MAYBE":
+            return True
+        if checkmod.environmental_route(cres):
+            return False
+        left_out = selection.select(judged(g), state, unit, cres).not_selected
+        if any(f.status == "maybe" and f.criterion in left_out for f in cres.findings):
+            return False
+        return judge_grades_not_decided(g, cres)
+
+    def _busy_judgement(self,blockers: list[dict[str, Any]], entries: list[dict[str, Any]]) -> dict[str, Any]:
         """TRN-B11: the escalation of a spent wait; the entries of HUM-B21, then one for each command that did not
         start, with its declared prefix and the seconds of `command_turn_wait_s`, never its argument text."""
         listed = list(blockers) or [{"criterion": "check", "problem": "check FAIL"}]
@@ -2313,6 +2349,37 @@ class EngineNodes:
             subject, more = council_inputs(vals)
             for k, v in more.items():
                 refs.setdefault(k, v)
+        hold = self._hold(unit, state)
+        reader_results: list[SessionResult] = []  # the sessions of the readers: part of this judgement's cost
+        reader_outcomes: list[ReaderOutcome] = []
+        if g.readers is not None and claim is None:  # RDR-B5: after the check passed, before the judge's session starts
+            def reader_session(r: SessionRequest) -> SessionResult:
+                spent = CostTotals()
+                for done in reader_results:
+                    spent.add(done.usage)
+                try:
+                    self._council_boundary(state, spent.figure())  # RDR-B14: the cap holds before each reader
+                except Drain as d:
+                    raise Drain(d.reason, results=list(reader_results)) from None
+                try:
+                    res_r, made = self._session(ex, r, views, hold=hold)
+                except Drain as d:  # OBS-B20: the readers that ended before the stop are still spent
+                    raise Drain(d.reason, results=[*reader_results, *d.results]) from None
+                reader_results.extend(made)
+                return res_r
+
+            try:
+                ran = readersmod.run_readers(self, unit, state, att, workdir, readersmod.ReaderContext(
+                    caps=caps, views=views, alias=j.model or "inherit",
+                    plugin_dir=_judge_plugin_dir(spec.package_root, workdir, self.ctx.state_root), idle_s=j.idle_s,
+                    session=reader_session, workspace_mode=(state.get("workspace") or {}).get("mode", "in_place"),
+                    step_session_id=att.get("session_id")))
+            except readersmod.ReadersFault as fault:  # RDR-B4: no session starts; the gate stops the run
+                return {"verdict": str(Verdict.ESCALATE), "reason": "readers_fault", "readers_fault": fault.detail}
+            if ran.limited is not None:  # RDR-B15: the gate pauses; no further reader, no judge session
+                return self._judge_limited({"judge_executor": judge_name, "alias": j.model or "inherit",
+                                            "views": list(views.tools)}, ran.limited, state, reader_results)
+            reader_outcomes = ran.outcomes
         prompt = render_judge(JudgeInputs(
             gate=g, stance=stance, brief=brief, request=req_text, references=refs,
             subject=subject,
@@ -2322,7 +2389,8 @@ class EngineNodes:
             rulings=tuple(gatemod.active_rulings(spec, state, unit)),
             visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
             previous_blockers=() if claim else tuple(
-                ((state.get("judgements") or {}).get(unit) or {}).get("earlier_blockers") or ())))
+                ((state.get("judgements") or {}).get(unit) or {}).get("earlier_blockers") or ()),
+            readers=tuple(reader_outcomes)))
         alias = j.model or "inherit"  # resolved on the judge chain alone (RST-B22, RST-B23, CON-B3)
         attempt = int(att.get("attempt", 1))
         iid = att.get("item")
@@ -2344,8 +2412,7 @@ class EngineNodes:
         base = str(att.get("entry_head") or "") if u.map is not None else self._entry_commit(
             unit, int(((state.get("visits") or {}).get(unit) or {}).get("visit", 1)))
         counted = self._judge_count(unit, state, workdir, base, g)  # the digest's `changed_read` (SRV-B11, SRV-B34)
-        hold = self._hold(unit, state)
-        all_results: list[SessionResult] = []
+        all_results: list[SessionResult] = list(reader_results)
 
         value_keys = _value_keys(state)
         input_chars = {k: len(v) for k, v in {**refs, **subject}.items() if k in value_keys}  # VAL-B14
@@ -2456,7 +2523,8 @@ class EngineNodes:
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
-                         workspace=workdir, decided=sel.decided if sel is not None else ())
+                         workspace=workdir, decided=sel.decided if sel is not None else (),
+                         declared=None if claim else u.gate)  # CNM-B5: the check states any criterion the gate declares
         left: dict[str, Any] = {}  # CSL-B7, CSL-B8: no key when empty
         if sel is not None:
             if sel.not_selected:
@@ -2486,7 +2554,8 @@ class EngineNodes:
                     not_opened.append({"criterion": cid, "files": [x for x in named if x not in seen]})
         guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
-            outcome.reason = f"guard:{gr.reason}"
+            if outcome.reason != "cannot_be_met":  # CNM-B9: the check's statement stays the pause's reason
+                outcome.reason = f"guard:{gr.reason}"
             guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
         # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
         statement = clip(judgement.summary, 300) if judgement is not None and judgement.gap else ""

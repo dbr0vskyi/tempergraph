@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,13 @@ def _line(res: Any) -> str:
     return next(ln for ln in res.evidence.splitlines() if F in ln and "at the base" in ln)
 
 
+def _start(res: Any) -> str:
+    """The start of the file's line (`run`, `reused` or `not run`): the line now holds more than its start."""
+    m = re.search(r"at the base: (not run|reused|run)\b", _line(res))
+    assert m is not None, res.evidence
+    return m.group(1)
+
+
 def _base_starts(root: Path) -> int:
     rows = json.loads((root / ".tempergraph" / "verification" / "tally.json").read_text())["rows"]
     return sum(1 for r in rows if r["at_base"])
@@ -40,17 +48,17 @@ def test_ptb_ac8_a_second_visit_reuses_the_base_run_and_only_a_changed_test_side
     # PTB-AC8, AC 4
     root, base, store = _repo(tmp_path)
     first, _ = gate(root, base, store=store)
-    assert _line(first).endswith("run") and _base_starts(root) == 1, first.evidence
+    assert _start(first) == "run" and _base_starts(root) == 1, first.evidence
     second, _ = gate(root, base, store=store)
-    assert _line(second).endswith("reused") and _base_starts(root) == 1, second.evidence  # no process, no start
+    assert _start(second) == "reused" and _base_starts(root) == 1, second.evidence  # no process, no start
     write(root, "src/util.py", "VALUE = 2\n")  # a source file changed: nothing the base run depends on
     commit(root, "a source change")
     third, _ = gate(root, base, store=store)
-    assert _line(third).endswith("reused") and _base_starts(root) == 1, third.evidence
+    assert _start(third) == "reused" and _base_starts(root) == 1, third.evidence
     write(root, F, TEXT + "# changed\n")  # a test-side file changed
     commit(root, "a test change")
     fourth, _ = gate(root, base, store=store)
-    assert _line(fourth).endswith("run") and _base_starts(root) == 2, fourth.evidence
+    assert _start(fourth) == "run" and _base_starts(root) == 2, fourth.evidence
 
 
 def test_ptb_ac8_a_refused_base_run_is_named_not_run_and_counts_no_start(tmp_path: Path) -> None:
@@ -58,4 +66,4 @@ def test_ptb_ac8_a_refused_base_run_is_named_not_run_and_counts_no_start(tmp_pat
     root, base, store = _repo(tmp_path)
     refused = scripted(None, not_started=True, extra={"refused": "overlay path names no file"})
     res, _ = gate(root, base, store=store, script={f"pytest {F}": refused})
-    assert "not run" in _line(res) and _base_starts(root) == 0
+    assert _start(res) == "not run" and _base_starts(root) == 0

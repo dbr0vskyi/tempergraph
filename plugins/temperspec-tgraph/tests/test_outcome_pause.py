@@ -18,6 +18,7 @@ from tempergraph.run.commands import CommandRun
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
 checks = importlib.import_module("tgwf_temperspec.checks")
+verification = importlib.import_module("tgwf_temperspec.verification")
 DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"
 OWNER = {key: unit for unit in SPEC.order for key in (SPEC.units[unit].step.produces if SPEC.units[unit].step else {})}
 SPEC_PATH = "docs/specs/pause.spec.md"
@@ -37,7 +38,8 @@ def _git(cwd: Path, *args: str) -> str:
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
-def _repo(root: Path, command: str, *, moved: bool, traced: bool = True) -> tuple[Path, str, str]:
+def _repo(root: Path, command: str, *, moved: bool, traced: bool = True,
+          spec_run: str = SPEC_RUN) -> tuple[Path, str, str]:
     """`main` holds a spec and a file `gone.txt`; the run's branch edits the spec, deletes the file and holds the
     finished plan of the `1-done` fixture with `command` as its verification command. With `moved`, `main` then
     changes the same spec. Returns the root, the run's base commit and the base branch's head."""
@@ -58,7 +60,7 @@ def _repo(root: Path, command: str, *, moved: bool, traced: bool = True) -> tupl
     if traced:
         with (root / "tests" / "test_config.py").open("a") as out:
             out.write("\n# PSE-AC1\n")
-    (root / SPEC_PATH).write_text(SPEC_RUN)
+    (root / SPEC_PATH).write_text(spec_run)
     _git(root, "rm", "-q", "gone.txt")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "the run")
@@ -239,21 +241,59 @@ def test_a_stale_spec_beside_a_failing_trace_leads_the_evidence(tmp_path: Path) 
     assert res.evidence.index("ts-spec-fresh") < res.evidence.index("ts-traced")
 
 
-def test_an_environmental_command_beside_a_failing_trace_leads_the_evidence(tmp_path: Path) -> None:
-    # OGT-AC25, AC 5
-    root, base, head = _repo(tmp_path / "repo", ABSENT, moved=False, traced=False)
-    res = checks.outcome_check(_ctx(root, base, head))
-    assert res.environmental and {"ts-verify", "ts-traced"} <= set(_failing(res))
-    assert _lead(res).startswith("ts-verify:")
-    assert res.evidence.index("ts-verify") < res.evidence.index("ts-traced")
+def _starts(ctx: _Ctx, cmd: str) -> int:
+    return sum(1 for c, _ in ctx.calls if c == cmd)
 
 
-def test_a_stale_spec_beside_a_failure_the_change_caused_names_both(tmp_path: Path) -> None:  # OGT-AC25, AC 5
+def test_a_failing_criterion_that_needs_no_command_keeps_every_command_from_starting(tmp_path: Path) -> None:
+    # OGT-AC27, VCG-AC9, VCG-AC10, VCG-AC11, AC 7: one fixture each for ts-traced, ts-spec-fresh, ts-committed,
+    # ts-spec-form, ts-spec-cap and ts-spec-links
+    cases: dict[str, dict[str, Any]] = {
+        "ts-traced": dict(moved=False, traced=False, clean=True),
+        "ts-spec-fresh": dict(moved=True, traced=True, clean=True),
+        "ts-committed": dict(moved=False, traced=True, clean=False),
+        "ts-spec-form": dict(moved=False, traced=True, clean=True,
+                             spec=SPEC_RUN.replace("- GIVEN a state WHEN an event THEN a result\n\n", "")),
+        "ts-spec-cap": dict(moved=False, traced=True, clean=True,
+                            spec=SPEC_RUN.replace("A scratch spec.\n", "A scratch spec.\n" + "more\n" * 410)),
+        "ts-spec-links": dict(moved=False, traced=True, clean=True,
+                              spec=SPEC_RUN.replace("SHALL answer.", "SHALL answer as ZZZ-B9 does.")),
+    }
+    for criterion, case in cases.items():
+        root, base, head = _repo(tmp_path / criterion, ABSENT, moved=bool(case["moved"]), traced=bool(case["traced"]),
+                                 spec_run=case.get("spec", SPEC_RUN))
+        ctx = _ctx(root, base, head)
+        if not case["clean"]:
+            ctx.git = dataclasses.replace(ctx.git, clean=False)
+        res = checks.outcome_check(ctx)
+        assert res.result == "FAIL", criterion
+        assert criterion in _failing(res) and "ts-verify" not in _failing(res), (criterion, res.evidence)
+        assert _starts(ctx, ABSENT) == 0 and not [c for c in ctx.calls if c[1]], criterion
+        assert f"`{ABSENT}`: not run" in res.evidence and criterion in res.evidence
+        assert "needs no verification command" in res.evidence
+        assert _finding(res, "ts-verify").status == "maybe"
+        assert _finding(res, "ts-collateral").status != "fail"
+
+
+def test_a_failing_trace_beside_a_list_one_command_short_starts_no_command(tmp_path: Path) -> None:
+    # OGT-AC27, VCG-AC9: the differing list is a fact no step can change and stays first; no command starts
+    root, base, head = _repo(tmp_path / "repo", "git --version", moved=False, traced=False)
+    ctx = _ctx(root, base, head)
+    ctx.facts = {"code": verification.list_facts(["git --version", "git --help"])}
+    res = checks.outcome_check(ctx)
+    assert res.result == "FAIL" and res.environmental
+    assert {"ts-traced", "ts-verify"} <= set(_failing(res))
+    assert _starts(ctx, "git --version") == 0 and not [c for c in ctx.calls if c[1]]
+    assert "`git --version`: not run" not in res.evidence and "needs no verification command" not in res.evidence
+
+
+def test_a_stale_spec_beside_a_failure_the_change_would_cause_starts_no_command(tmp_path: Path) -> None:
+    # OGT-AC27: the failing command is never started, so only the stale spec fails and ts-verify says maybe
     root, base, head = _repo(tmp_path / "repo", GONE, moved=True)
-    res = checks.outcome_check(_ctx(root, base, head))
-    assert res.environmental and set(_failing(res)) == {"ts-spec-fresh", "ts-verify"}
-    assert _lead(res).startswith("ts-spec-fresh:") and "ts-verify:" in res.evidence
-    assert res.evidence.index("ts-spec-fresh") < res.evidence.index("ts-verify")
+    ctx = _ctx(root, base, head)
+    res = checks.outcome_check(ctx)
+    assert res.environmental and _failing(res) == ["ts-spec-fresh"]
+    assert _starts(ctx, GONE) == 0 and _finding(res, "ts-verify").status == "maybe"
 
 
 def test_each_fact_alone_is_the_one_failing_criterion(tmp_path: Path) -> None:  # OGT-AC27, AC 5
@@ -261,6 +301,35 @@ def test_each_fact_alone_is_the_one_failing_criterion(tmp_path: Path) -> None:  
     assert _failing(checks.outcome_check(_ctx(root, base, head))) == ["ts-spec-fresh"]
     root, base, head = _repo(tmp_path / "two", ABSENT, moved=False)
     assert _failing(checks.outcome_check(_ctx(root, base, head))) == ["ts-verify"]
+
+
+def test_with_every_criterion_passing_the_commands_start_as_before(tmp_path: Path) -> None:  # VCG-AC8
+    root, base, head = _repo(tmp_path / "repo", "git --version", moved=False)
+    ctx = _ctx(root, base, head)
+    res = checks.outcome_check(ctx)
+    assert _starts(ctx, "git --version") == 1 and _finding(res, "ts-verify").status == "pass"
+    assert "not run" not in res.evidence
+    assert "verification-starts" in res.facts and "verification-seconds" in res.facts
+    # the same tree and store again: the answer is reused, so no command starts a second time
+    store = tmp_path / "store" / "command_runs.jsonl"
+    again = _ctx(root, base, head, store=store)
+    first_res = checks.outcome_check(again)
+    second = _ctx(root, base, head, store=store)
+    second_res = checks.outcome_check(second)
+    reruns = [r for r in second.runs if r.argv == ("git", "--version") and not r.at_base]
+    assert reruns and all(r.reused for r in reruns)
+    assert int(second_res.facts["verification-starts"]) <= int(first_res.facts["verification-starts"])
+    # a failing command beside passing criteria is still started and fails ts-verify
+    root2, base2, head2 = _repo(tmp_path / "fails", ABSENT, moved=False)
+    ctx2 = _ctx(root2, base2, head2)
+    assert _failing(checks.outcome_check(ctx2)) == ["ts-verify"] and (ABSENT, False) in ctx2.calls
+    # a ts-collateral warning alone keeps the commands: an edit with no change to a behaviour or a criterion
+    root, base, head = _repo(tmp_path / "warn", "git --version", moved=False,
+                             spec_run=SPEC_V1.replace("A scratch spec.", "A scratch spec, reworded."))
+    ctx = _ctx(root, base, head)
+    res = checks.outcome_check(ctx)
+    assert _finding(res, "ts-collateral").status == "maybe" and "ts-collateral" not in _failing(res)
+    assert _starts(ctx, "git --version") == 1 and "not run" not in res.evidence
 
 
 def test_a_failing_trace_alone_is_not_marked(tmp_path: Path) -> None:  # OGT-AC25, AC 5

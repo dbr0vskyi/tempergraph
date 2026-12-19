@@ -268,10 +268,11 @@ def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypat
     from tempergraph.executors.standins import standin
     from tempergraph.improve import child
 
-    from .test_loop_child import blocked_run, judge_says, tickets
+    from .test_loop_child import blocked_run, judge_says, second_thread, tickets
     from .test_run import registry
 
     blocked_run(repo, "CX-1", monkeypatch)
+    second_thread(repo, "CX-1")  # HLF-B1: a second thread recorded the finding, so it is not held
     (t,) = tickets()
     doc = json.loads(t.read_text())
     t.write_text(json.dumps({**doc, "issue_repository": REPO}))

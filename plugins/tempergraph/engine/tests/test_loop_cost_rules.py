@@ -187,7 +187,9 @@ def test_lcr_ac1_the_tenth_exit_files_the_cost_findings_through_the_loop(repo: P
     (issue,) = [i for i in host.issues if "cost_first_attempt_share" in i["title"]]
     assert issue["repo"] == "acme/notes" and "`share`" in issue["body"] and "`usd_per_run` 2.0" in issue["body"]
     assert "measure a cheaper model" in first["remedy"]  # the finding's own record
-    assert "not determined from the recorded facts" in issue["body"] and "measure a cheaper model" not in issue["body"]  # LRR-B1
+    # LRR-B1, LRR-B8: the cost rule of the cause names the remedy, with its figures; the finding's own words are not shown
+    assert "`cost_first_attempt_share_figure`" in issue["body"] and "measure a cheaper model" not in issue["body"]
+    assert "(reads `share`, `usd_per_run`)" in issue["body"]
     filed = [r for r in out["results"] if r["op"] == "filed"]
     assert {r["fingerprint"] for r in filed} >= {first["fingerprint"]}
     held = [r for r in out["results"] if r["op"] == "recorded"]

@@ -13,5 +13,47 @@
     "pytest",
     "python -m pytest",
     "python3 -m pytest"
-  ]
+  ],
+  "python_path": [
+    "plugins/tempergraph/engine/src",
+    "plugins/doc-refresh-tgraph/workflow",
+    "plugins/release-notes-tgraph/workflow",
+    "plugins/temperspec-tgraph/workflow"
+  ],
+  "test_file_commands": [
+    "cd plugins/tempergraph/engine && python -m pytest",
+    "cd plugins/temperspec-tgraph && python -m pytest",
+    "cd plugins/doc-refresh-tgraph && python -m pytest",
+    "cd plugins/release-notes-tgraph && python -m pytest",
+    "cd site && python -m pytest"
+  ],
+  "test_helpers": [
+    "plugins/tempergraph/engine/conftest.py",
+    "plugins/temperspec-tgraph/pytest.ini"
+  ],
+  "tests_never_run": [
+    "plugins/tempergraph/engine/tests/live"
+  ],
+  "test_file_failures": {
+    "cd plugins/tempergraph/engine && python -m pytest": {
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
+    },
+    "cd plugins/temperspec-tgraph && python -m pytest": {
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
+    },
+    "cd plugins/doc-refresh-tgraph && python -m pytest": {
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
+    },
+    "cd plugins/release-notes-tgraph && python -m pytest": {
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
+    },
+    "cd site && python -m pytest": {
+      "exit_codes": [1],
+      "pattern": "\\b[1-9]\\d* failed\\b"
+    }
+  }
 }

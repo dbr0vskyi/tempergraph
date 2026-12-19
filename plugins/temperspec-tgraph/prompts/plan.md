@@ -8,7 +8,7 @@ If discovery ran, its hand-off is next to the triage note, ending in `.handoff.m
 
 The task:
 
-{request}
+{request}{adjustment_note}
 
 ## Rules to follow
 

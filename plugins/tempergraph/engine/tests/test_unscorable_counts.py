@@ -67,21 +67,26 @@ def test_pci_ac18_the_texts_state_the_counts_and_reason_words_and_no_case(
 
 
 def test_pci_ac19_the_loop_report_gives_listed_cases_of_shown_better_trials(tmp_path: Path) -> None:
-    # AC 2, PCI-AC19 (PCI-B17)
+    # AC 1, PCI-AC19 (PCI-B17): `not_comparable` trials are counted apart from `shown_better`, with their cases
     root = tmp_path / "state"
     case = {"case": "c", "why": "invalid"}
     for tid, decision, cases in [("t-1", "shown_better", [case, case]), ("t-2", "shown_better", [case]),
-                                 ("t-3", "not_shown", [case] * 4), ("t-4", "shown_better", None)]:
+                                 ("t-3", "not_shown", [case] * 4), ("t-4", "shown_better", None),
+                                 ("t-6", "not_comparable", [case] * 2), ("t-7", "not_comparable", [case])]:
         trl.save(root, trial_doc(tid, cases, decision=decision))
     fig = loop_report.workflow_figures(root, "wf", None)["funnel"]
-    assert fig["shown_better"] == 3 and fig["shown_better_unscorable"] == 3
+    assert fig["shown_better"] == 3 and fig["shown_better_unscorable"] == 3  # a stored record still counts here
+    assert fig["not_comparable"] == 2 and fig["not_comparable_unscorable"] == 3
     doc = loop_report.report(root, ["wf"], None)
-    assert doc["workflows"][0]["funnel"]["shown_better_unscorable"] == 3
-    assert "shown better 3 (3 cases unscorable)" in loop_report.text(doc)
+    assert doc["workflows"][0]["funnel"]["not_comparable_unscorable"] == 3
+    text = loop_report.text(doc)
+    assert "shown better 3 (3 cases unscorable)" in text
+    assert "not comparable 2 (3 cases unscorable)" in text
 
     empty = tmp_path / "other"
     trl.save(empty, trial_doc("t-5", None))
-    assert loop_report.workflow_figures(empty, "wf", None)["funnel"]["shown_better_unscorable"] == 0
+    fig = loop_report.workflow_figures(empty, "wf", None)["funnel"]
+    assert fig["shown_better_unscorable"] == 0 and fig["not_comparable"] == 0 == fig["not_comparable_unscorable"]
 
 
 def test_pci_ac11_the_cli_shows_the_listing_of_a_two_label_case(

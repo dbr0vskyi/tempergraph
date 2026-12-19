@@ -21,7 +21,7 @@ from tempergraph.executors.standins import standin
 from tempergraph.package.loader import load_package
 from tempergraph.run.outcome import parse_outcome
 
-from .conftest import hash_tree
+from .conftest import DOCS, SRC, hash_tree
 from .fixtures.packages import OUTCOME, blueprint, minimal_package, write
 
 CAPS = {"claude": DECLARED["claude"]}
@@ -86,7 +86,8 @@ def test_reference_nobody_produces() -> None:
 
 
 @pytest.mark.parametrize(("mutate", "code"), [
-    (lambda d: d["units"].extend(copy.deepcopy(d["units"][0]) | {"name": f"u{i}"} for i in range(20)),
+    # SCF-B9: the two-unit blueprint plus 29 more is 31 units, one over the limit
+    (lambda d: d["units"].extend(copy.deepcopy(d["units"][0]) | {"name": f"u{i}"} for i in range(29)),
      "blueprint-invalid"),
     (lambda d: d.update(name="release-notes-tgraph"), "blueprint-invalid"),  # ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`: suffix is the plugin's
     (lambda d: d["units"][0].update(summary="x" * 61), "summary-too-long"),
@@ -108,10 +109,56 @@ def test_reference_nobody_produces() -> None:
     (lambda d: d["units"][0]["gate"].update(review=True), "unknown_key"),
 ])
 def test_error_rows(mutate: Any, code: str) -> None:
+    """SCF-B9, AC 5: the other refusals read as before; the first case now pins 31 units as over the limit."""
     doc = two_units()
     mutate(doc)
     got = bpm.parse(doc)
     assert isinstance(got, list) and code in codes(got)
+
+
+def many_units(n: int) -> dict[str, Any]:
+    """A blueprint of `n` script units with a plain gate: each produces `k<i>` and reads the key before it."""
+    plain = {"check": False, "judge": False, "signoff": False}
+    return {"schema_version": 1, "name": "wide-flow", "units": [
+        {"name": f"u{i}", "kind": "script", "summary": f"Step {i}", "produces": [f"k{i}"],
+         "reads": [f"k{i - 1}"] if i else [], "gate": dict(plain)} for i in range(n)]}
+
+
+def test_blueprint_of_thirty_units_checks_clean(tmp_path: Path) -> None:
+    """SCF-B9, SCF-AC1, AC 1: the limit is 30 units, so 30 are read."""
+    write(tmp_path, "blueprint.json", many_units(30))
+    code, out = cli(tmp_path, "blueprint", "check", "blueprint.json")
+    doc = json.loads(out)
+    assert code == 0 and doc["ok"] is True and doc["findings"] == []
+
+
+def test_blueprint_of_thirty_one_units_is_refused_naming_the_limit(tmp_path: Path) -> None:
+    """SCF-B9, SCF-AC1, AC 2: a 31st unit is `blueprint-invalid` at `$.units` and the message says the limit."""
+    write(tmp_path, "blueprint.json", many_units(31))
+    code, out = cli(tmp_path, "blueprint", "check", "blueprint.json")
+    doc = json.loads(out)
+    assert code == 2 and doc["ok"] is False
+    first = doc["findings"][0]
+    assert first["code"] == "blueprint-invalid"
+    assert first["message"].startswith("$.units") and "1 to 30" in first["message"]
+    assert not any("20" in f["message"] for f in doc["findings"])
+
+
+def test_every_statement_of_the_unit_limit_says_thirty() -> None:
+    """SCF-B9, SCF-AC1, AC 4: the constant, the spec, the skill reference and the change note say the same number."""
+    assert bpm.MAX_UNITS == 30
+    spec_path = DOCS / "specs" / "blueprint-and-scaffold.spec.md"
+    spec = spec_path.read_text(encoding="utf-8")
+    b9 = spec.split("### SCF-B9 ", 1)[1].split("\n### ", 1)[0]
+    assert "units` (1 to 30 of" in b9
+    assert "30 units" in b9 and "31 units" in b9
+    assert "1 to 20" not in spec and "21 units" not in spec
+    assert len(spec.encode("utf-8")) <= 30_720 and len(spec.splitlines()) <= 400
+    reference = (DOCS.parent / "skills" / "author" / "references" / "steps-and-executors.md").read_text(encoding="utf-8")
+    assert "at most 30 units" in reference and "at most 20 units" not in reference
+    notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))
+    [entry] = [e for e in notes["entries"] if e["id"] == "E0.12.1-11"]
+    assert "30" in entry["line"]
 
 
 def test_outcome_cross_check() -> None:

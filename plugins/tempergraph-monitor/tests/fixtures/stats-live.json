@@ -3,69 +3,41 @@
   "source": "home",
   "machines": [
     {
-      "machine_id": "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba",
-      "label": "laptop-a",
-      "at": "2026-11-29T12:13:35.394Z",
-      "age_s": -0.0,
-      "stale": false,
-      "this_machine": true
-    },
-    {
-      "machine_id": "f63f5f62-d661-4c42-82a7-036f7a1df618",
+      "machine_id": "85a4cee8-e9fc-4f30-b964-7d2a5e5b5722",
       "label": "desk-b",
-      "at": "2026-11-29T12:13:34.761Z",
+      "at": "2026-12-15T21:45:59.982Z",
       "age_s": 0.6,
       "stale": false,
       "this_machine": false
+    },
+    {
+      "machine_id": "f97751e5-f96c-405d-aa5c-0bdbb1cc830f",
+      "label": "laptop-a",
+      "at": "2026-12-15T21:46:00.583Z",
+      "age_s": -0.0,
+      "stale": false,
+      "this_machine": true
     }
   ],
   "runs": [
     {
+      "thread_hash": "338612d17afb227cb20f8a2cbad702a7",
+      "repo_id": "08ea6b4cc753747669a7de5be018c940",
       "workflow": "demo",
       "alias": null,
       "state": "paused",
       "unit": "review",
       "attempt": 2,
       "estimated_cost_usd": null,
-      "waiting_for_person_s": 1.1,
+      "waiting_for_person_s": 1.0,
       "waiting_on": "person",
-      "thread_id": "demo/T-1",
-      "machine_id": "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba",
-      "label": "laptop-a",
-      "stale": false
-    },
-    {
-      "workflow": "demo",
-      "alias": null,
-      "state": "paused",
-      "unit": "draft",
-      "attempt": 1,
-      "estimated_cost_usd": null,
-      "waiting_for_person_s": 0.7,
-      "waiting_on": "person",
-      "thread_id": "demo/T-8",
-      "machine_id": "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba",
-      "label": "laptop-a",
-      "stale": false
-    },
-    {
-      "thread_hash": "49ba7b84efd44b53a8f46220f7a9e735",
-      "repo_id": "c1df016dd0fc1cc0ebe086172aee8d2a",
-      "workflow": "demo",
-      "alias": null,
-      "state": "paused",
-      "unit": "review",
-      "attempt": 2,
-      "estimated_cost_usd": null,
-      "waiting_for_person_s": 1.1,
-      "waiting_on": "person",
-      "machine_id": "f63f5f62-d661-4c42-82a7-036f7a1df618",
+      "machine_id": "85a4cee8-e9fc-4f30-b964-7d2a5e5b5722",
       "label": "desk-b",
       "stale": false
     },
     {
-      "thread_hash": "cbeb1db6b78b0e3f0f74db5316df017f",
-      "repo_id": "c1df016dd0fc1cc0ebe086172aee8d2a",
+      "thread_hash": "bc7583f29f7844baddd28685c304da41",
+      "repo_id": "08ea6b4cc753747669a7de5be018c940",
       "workflow": "demo",
       "alias": null,
       "state": "paused",
@@ -74,8 +46,36 @@
       "estimated_cost_usd": null,
       "waiting_for_person_s": 0.6,
       "waiting_on": "person",
-      "machine_id": "f63f5f62-d661-4c42-82a7-036f7a1df618",
+      "machine_id": "85a4cee8-e9fc-4f30-b964-7d2a5e5b5722",
       "label": "desk-b",
+      "stale": false
+    },
+    {
+      "workflow": "demo",
+      "alias": null,
+      "state": "paused",
+      "unit": "review",
+      "attempt": 2,
+      "estimated_cost_usd": null,
+      "waiting_for_person_s": 1.0,
+      "waiting_on": "person",
+      "thread_id": "demo/T-1",
+      "machine_id": "f97751e5-f96c-405d-aa5c-0bdbb1cc830f",
+      "label": "laptop-a",
+      "stale": false
+    },
+    {
+      "workflow": "demo",
+      "alias": null,
+      "state": "paused",
+      "unit": "draft",
+      "attempt": 1,
+      "estimated_cost_usd": null,
+      "waiting_for_person_s": 0.6,
+      "waiting_on": "person",
+      "thread_id": "demo/T-8",
+      "machine_id": "f97751e5-f96c-405d-aa5c-0bdbb1cc830f",
+      "label": "laptop-a",
       "stale": false
     }
   ]

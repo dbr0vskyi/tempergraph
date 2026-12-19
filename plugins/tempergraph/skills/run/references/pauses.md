@@ -38,8 +38,9 @@ Read the JSON the run printed (`payload`). Show, in this order:
    - a repeated-block pause (reason `block_repeat`): the gate would send the run back for a criterion an earlier
      visit also ended blocked on; no loop count was charged; show each entry of `payload.block_repeat` with its
      visits and cost;
-   - a cannot-be-met pause (reason `cannot_be_met`): the judge says a criterion cannot be met as written; no retry
-     was spent; show `payload.question` and each entry of `payload.cannot_be_met` (criterion and fact), and say
+   - a cannot-be-met pause (reason `cannot_be_met`): the judge or the check says a criterion cannot be met as written;
+     no retry was spent; show `payload.question` and each entry of `payload.cannot_be_met` (criterion, fact and
+     source, `judge` or `check`), and say
      that the run changed no criterion;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
@@ -72,6 +73,6 @@ person says to go on (before or after the reset instant). It runs only the sessi
 decision word is recommended.
 
 Feedback for the next attempt goes in `--feedback '…'` (or `--feedback-file <path>` for long text). A ruling
-that should hold on every later attempt is `--ruling`. Pass the person's text as one quoted word.
+that should hold on every later attempt is `--ruling`. A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change). Pass the person's text as one quoted word.
 
 If the resume exits 3 again, start over from the top of this page for the new pause.

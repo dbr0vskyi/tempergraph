@@ -144,7 +144,7 @@ def test_a_ticket_carries_the_workflows_labels_to_the_issue(repo: Path, monkeypa
     from tempergraph.improve import calibration, child
 
     from .fixtures.workflows import two_step
-    from .test_loop_child import blocked_run, judge_says, tickets
+    from .test_loop_child import blocked_run, judge_says, second_thread, tickets
     from .test_run import registry
 
     pkg = tmp_path / "pkg"
@@ -166,6 +166,7 @@ def test_a_ticket_carries_the_workflows_labels_to_the_issue(repo: Path, monkeypa
     assert ticket_of({"improvement": {"issue_labels": ["triage", "bot"]}})["issue_labels"] == ["triage", "bot"]
     assert ticket_of({"improvement": {}}).get("issue_labels") is None
     blocked_run(repo, "LB-1", monkeypatch)  # a ticket's labels reach the issue the loop's child files
+    second_thread(repo, "LB-1")  # HLF-B7: a second thread recorded the finding, so the drain files
     (t,) = tickets()
     doc = json.loads(t.read_text())
     doc.update(issue_repository=REPO, issue_labels=["triage", "bot"])
@@ -380,9 +381,10 @@ def test_a_repeated_cause_keeps_one_open_issue(tmp_path: Path) -> None:  # SIL-A
         seen.append(len(open_of_fingerprint(host)))
         return str(op)
 
-    # (a) the second and third occurrence comment on the one open issue
-    assert [step(), step(), step()] == ["filed", "commented", "commented"]
-    assert len(host.issues) == 1 and [c["number"] for c in host.comments] == [1, 1]
+    # (a) the second occurrence comments on the one open issue and the third edits that comment in place (SAC-B2)
+    assert [step(), step(), step()] == ["filed", "commented", "comment_edited"]
+    assert len(host.issues) == 1 and [c["number"] for c in host.comments] == [1]
+    assert "Sightings: 2" in host.comments[0]["body"]  # SAC-AC4
     # (b) after a close as completed the new issue is the one open issue; a further occurrence comments on it
     host.close(REPO, 1, "completed", ago(3))
     assert step() == "filed" and len(host.issues) == 2 and open_of_fingerprint(host) == [2]
@@ -457,23 +459,57 @@ def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; LFS-AC8
 
     first = step(NOW)
     assert first["op"] == "commented"
-    for _ in range(2):
-        capped = step(NOW)
-        assert capped["op"] == "comment_capped" and capped["number"] == 1 and capped["repo"] == REPO
-        assert "body" not in capped and "text" not in capped and "url" not in capped
+    for _ in range(2):  # SAC-B6: an edit of the comment is no comment added, so the bound does not cap it
+        edited = step(NOW)
+        assert edited["op"] == "comment_edited" and edited["number"] == 1 and edited["repo"] == REPO
+        assert "body" not in edited and "text" not in edited
     assert len(host.comments) == 1 and len(host.issues) == 1  # no issue opens in place of a comment
-    assert step(_day(1))["op"] == "commented" and len(host.comments) == 2  # the next UTC day
+    assert step(_day(1))["op"] == "comment_edited" and len(host.comments) == 1  # the next UTC day edits the same one
+    # a comment that is added is still bounded: an issue with no comment of its cause, commented on today
+    bare = MemoryCodeHost()
+    filed(bare, tmp_path / "bare", now=NOW)
+    (capped,) = filed(bare, tmp_path / "bare", now=NOW, comments_today={(REPO, 1): 1})
+    assert capped["op"] == "comment_capped" and capped["number"] == 1 and capped["repo"] == REPO
+    assert "body" not in capped and "text" not in capped and "url" not in capped
     monkeypatch.setitem(params.PARAMS, "seen_again.max_per_issue_per_day",
                         params.Param(name="seen_again.max_per_issue_per_day", value=2, source="ISS-B13"))
     sent.clear()
-    assert [step(_day(2))["op"] for _ in range(3)] == ["commented", "commented", "comment_capped"]
-    (dry,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
+    twice = MemoryCodeHost()
+    filed(twice, tmp_path / "twice", now=NOW)
+    counted: dict[tuple[str, int], int] = {}
+    (a,) = filed(twice, tmp_path / "twice", now=NOW, comments_today=counted)
+    assert a["op"] == "commented"
+    (b,) = filed(twice, tmp_path / "twice", now=NOW, comments_today={(REPO, 1): 2})
+    assert b["op"] == "comment_edited"
+    (dry,) = filed(bare, tmp_path / "bare", now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
     assert dry == {"op": "comment_capped", "number": 1, "repo": REPO, "fingerprint": dry["fingerprint"]}  # as a filing
-    (under,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 0})
+    (under,) = filed(bare, tmp_path / "bare", now=NOW, dry_run=True, comments_today={(REPO, 1): 0})
     assert under["op"] == "would_comment" and under["number"] == 1  # a dry run decides by the same bound
+    (edit,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
+    assert edit["op"] == "would_edit" and edit["number"] == 1  # an edit is under no bound
     fresh = MemoryCodeHost()
     (new,) = filed(fresh, tmp_path / "fresh", now=NOW, comments_today={(REPO, 1): 9})
     assert new["op"] == "filed"  # a new issue is never capped
+
+
+def test_the_bound_of_added_comments_follows_its_parameter(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ISS-AC12, SAC-B6; AC 3
+    """The bound reads `seen_again.max_per_issue_per_day`: at 2, a comment still goes with one sent today and is
+    capped with two (an edit of the loop's own comment is under no bound)."""
+    monkeypatch.setitem(params.PARAMS, "seen_again.max_per_issue_per_day",
+                        params.Param(name="seen_again.max_per_issue_per_day", value=2, source="ISS-B13"))
+    host = MemoryCodeHost()
+    filed(host, tmp_path, now=NOW)
+    (under,) = filed(host, tmp_path / "again", now=NOW, comments_today={(REPO, 1): 1}, dry_run=True)
+    assert under["op"] == "would_comment"
+    (at,) = filed(host, tmp_path / "again", now=NOW, comments_today={(REPO, 1): 2}, dry_run=True)
+    assert at["op"] == "comment_capped" and at["number"] == 1
+    (sent,) = filed(host, tmp_path, now=NOW, comments_today={(REPO, 1): 1})
+    assert sent["op"] == "commented" and len(host.comments) == 1
+    other = MemoryCodeHost()
+    filed(other, tmp_path / "other", now=NOW)
+    (capped,) = filed(other, tmp_path / "other", now=NOW, comments_today={(REPO, 1): 2})
+    assert capped["op"] == "comment_capped" and not other.comments
 
 
 @pytest.mark.parametrize("reason", ["reopened", ""])
@@ -536,13 +572,14 @@ def test_a_muted_result_is_recorded_and_not_counted_as_filed(repo: Path, monkeyp
     from tempergraph.executors.standins import standin
     from tempergraph.improve import child, loop_summary
 
-    from .test_loop_child import blocked_run, judge_says, tickets
+    from .test_loop_child import blocked_run, judge_says, second_thread, tickets
     from .test_run import registry
 
     host = MemoryCodeHost()
 
     def one(task: str) -> dict[str, Any]:
         blocked_run(repo, task, monkeypatch)
+        second_thread(repo, task, other=f"{task}-b")  # HLF-B7: a second thread recorded the finding
         (t,) = tickets()
         doc = json.loads(t.read_text())
         t.write_text(json.dumps({**doc, "issue_repository": REPO}))
@@ -622,6 +659,7 @@ def pkg(repo: Path) -> Path:
 
 def trialled(repo: Path, pkg: Path, issues: list[str]) -> tuple[Path, Any, dict[str, Any]]:
     """A person's proposal on a cluster holding `issues`, trialled on fake arms: 9 wins, 1 loss, 4 ties."""
+    from tempergraph.improve import calibration
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
     from tempergraph.package.loader import load
@@ -635,7 +673,9 @@ def trialled(repo: Path, pkg: Path, issues: list[str]) -> tuple[Path, Any, dict[
                      author="person", rule=RULE)
     a = [0] * 14
     a[9] = 1
-    out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": a, "B": [1] * 9 + [0] + [0] * 4}))
+    with pytest.MonkeyPatch.context() as mp:  # AC 5: a unit with no judge keeps first-pass yield as its default target
+        mp.setattr(calibration, "judged_gates", lambda spec: [])
+        out = trl.trial(root, spec, rec["proposal_id"], fake_runner({"A": a, "B": [1] * 9 + [0] + [0] * 4}))
     assert out["decision"] == "shown_better"
     return root, spec, out
 
@@ -750,6 +790,9 @@ def test_improve_trial_leaves_the_comment(repo: Path, pkg: Path, monkeypatch: py
     monkeypatch.setattr(cli_improve, "_host", lambda: host)
     monkeypatch.setattr(cli_improve, "_arm_runner", lambda env: fake_runner({"A": a, "B": [1] * 9 + [0] + [0] * 4}))
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
+    from tempergraph.improve import calibration
+
+    monkeypatch.setattr(calibration, "judged_gates", lambda spec: [])  # AC 5: a unit with no judge
     code, doc, err = cli(repo, None, "improve", "trial", rec["proposal_id"], "--json",
                          catalog=Catalog(specs={spec.name: spec}))
     assert code == 0, err

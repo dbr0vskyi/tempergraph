@@ -14,8 +14,13 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 - `loop-issue-cap.spec.md`: under a cap, a create is sent only below it (ICAP-B3) and one whose count cannot be read waits (ICAP-B7); under none, one whose issue list cannot be read waits (ICAP-B21)
 - `loop-issue-text.spec.md`: the first line of a body (LIT-B1)
 - `loop-report-fields.spec.md`: the types of the values a run-log line holds (LRF-B2)
+- `loop-seen-again-comment.spec.md`: the comment of a cause (SAC-B1, SAC-B6)
 - `runs-without-a-final-exit.spec.md`: the friction judge is told what answered a pause (SIL-B37)
 - `self-improvement.spec.md`: de-duplication by cause (SIL-B2); pattern rule (SIL-B3); fault sides (SIL-B11); filing by attribution or by count (SIL-B18); code host unreachable (SIL-B19)
+
+## Does not own
+
+- The hold of a finding that would file: `loop-held-findings.spec.md`
 
 ## Behaviours
 
@@ -70,10 +75,10 @@ WHEN the read of the loop's closed issues (ISS-B9) fails twice and PBD-B4 does n
 
 ### ISS-B7 One issue per cause
 
-WHEN findings would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or one "seen again" comment for each cause key of the filing, listing every unit of the cause, on the oldest open loop issue whose body holds a finding's fingerprint line, else on the oldest that holds its cause line `<!-- tempergraph:cause=<key> -->`, the key being a digest of side, workflow and cause without the unit.
+WHEN findings that pass the hold would file THE loop SHALL make one issue, within any cap of [ICAP-B3](loop-issue-cap.spec.md), or write the "seen again" comment for each cause key of the filing, on the oldest open loop issue whose body holds a finding's fingerprint line, else on the oldest that holds its cause line `<!-- tempergraph:cause=<key> -->`, the key being a digest of side, workflow and cause without the unit.
 
-- GIVEN one run whose one cause would file at three units WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three fingerprints' hidden lines, and the other two findings are recorded `grouped` with its URL
-- GIVEN that issue open WHEN a later run's same cause files at a fourth unit THEN the issue gets one "seen again" comment naming that unit and no issue opens
+- GIVEN one run whose one cause has findings at three units that pass the hold WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three fingerprints' hidden lines, and the other two findings are recorded `grouped` with its URL
+- GIVEN that issue open and a fourth unit of its cause that a second run recorded WHEN that finding passes the hold THEN the issue's one "seen again" comment names that unit and no issue opens
 - GIVEN an open issue that holds only a fingerprint's hidden line and no cause line WHEN that fingerprint files THEN it gets the comment, and WHEN another unit of its cause files THEN one new issue opens with a cause line
 
 ### ISS-B8 Environment
@@ -111,15 +116,14 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding that f
 
 - GIVEN a finding that filed with its fingerprint in three runs with three distinct requests on two machines WHEN its issue body is read THEN the line of its unit under `## Evidence` shows 3 runs, 3 requests and 2 machines
 - GIVEN that issue open WHEN a fourth run with a fourth request files a finding of the fingerprint THEN the "seen again" comment's `## Evidence` shows 4 runs and 4 requests
-- GIVEN a friction finding attributed at 0.9 whose fingerprint is recorded in one run WHEN it files THEN the line of its unit under `## Evidence` shows its count and fingerprint and no figure of the pattern rule
+- GIVEN a friction finding attributed at 0.9 whose fingerprint is recorded in two runs WHEN it files THEN the line of its unit under `## Evidence` shows its count and fingerprint and no figure of the pattern rule
 
 ### ISS-B13 An issue gets a bounded number of "seen again" comments a day
 
 WHEN a finding would add a "seen again" comment to an open issue on which the loop has commented at least `seen_again.max_per_issue_per_day` times in the current UTC day (1, a parameter record with provenance `default_no_data`, [IMD-B23](improvement-data.spec.md)), as the `issue_commented` records of every workflow's runs show, THE loop SHALL replace the comment by one `loop_result` record with op `comment_capped` that holds the issue's number and no text.
 
-- GIVEN one open issue of a cause and three exits of the workflow in one UTC day, each with a finding of that cause WHEN each files THEN the issue gets one comment, its `issue_commented` record holds the issue's number, and each of the other two exits leaves one `comment_capped` record that holds that number and no text
-- GIVEN that issue commented on today WHEN the cause files at an exit on the next UTC day THEN the issue gets a second comment
-- GIVEN that issue with its comment of the day made WHEN the cause files at a unit the issue does not name THEN no comment is added and no new issue opens
+- GIVEN an open issue of a cause that holds no comment of [SAC-B1](loop-seen-again-comment.spec.md) and a comment of the loop made today WHEN a finding of the cause files THEN no comment is added and one `comment_capped` record holds the issue's number and no text
+- GIVEN that issue on the next UTC day WHEN the cause files THEN the issue gets the comment
 
 ### ISS-B14 An issue shows the segment of its finding
 
@@ -138,7 +142,7 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding of a s
 
 ### ISS-B16 A waiting create is delivered as a comment when its cause has an open issue
 
-WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, and an open loop issue of its repository holds one of its fingerprint lines or its cause line (ISS-B7), THE loop SHALL deliver it as one "seen again" comment on that issue and open no issue, within the bound of ISS-B13.
+WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, and an open loop issue of its repository holds one of its fingerprint lines or its cause line (ISS-B7), THE loop SHALL deliver it as the "seen again" comment of that issue and open no issue, within the bound of ISS-B13.
 
 - GIVEN an entry that would open an issue and an open loop issue that holds its fingerprint line WHEN the next filing delivers the entry THEN that issue gets one comment, no issue opens and the entry has left the outbox
 - GIVEN an open loop issue that holds only the cause line of the entry WHEN the next filing delivers it THEN that issue gets the comment
@@ -162,9 +166,9 @@ WHEN the loop delivers an entry of the outbox that was first queued more than `o
 
 ### ISS-B19 An issue says what was answered
 
-WHEN the loop opens an issue for a finding of cause `answer_overrode`, `upstream_confirmed`, `retry_passed_unchanged`, `retry_same_failure` or `resume_no_progress` ([FRC-B7 to FRC-B12](friction-causes.spec.md)) THE loop SHALL write after `## Evidence` a section `## What was answered` that shows, for each unit, its decisions by word, operator reasons by word, criterion ids with counts, numbers of items and of runs and the median wait, as ids, enums and numbers only.
+WHEN the loop opens an issue for a finding of one of the causes of [FRC-B7 to FRC-B12](friction-causes.spec.md) THE loop SHALL write after `## Evidence` a section `## What was answered` that shows, for each unit, its decisions by word, operator reasons by word, the number of runs and the median wait, as ids, enums and numbers only.
 
-- GIVEN a filed issue for an `answer_overrode:check` finding of two `proceed` decisions, one with the operator reason `plan` and one with none, over the criteria `c1` twice and `c2` once, on two items in three runs, whose pauses waited 60 and 100 seconds WHEN its body is read THEN the section shows decisions `proceed` 2, reasons `plan` 1 and `not given` 1, criteria `c1` 2 and `c2` 1, 2 items, 3 runs and a median wait of 80
+- GIVEN a filed issue for a `retry_passed_unchanged:blocked` finding of two `retry` decisions, one with the operator reason `plan` and one with none, in three runs, whose pauses waited 60 and 100 seconds WHEN its body is read THEN the section shows decisions `retry` 2, reasons `plan` 1 and `not given` 1, 3 runs and a median wait of 80
 - GIVEN a decision whose feedback text and ruling text hold a canary word WHEN the issue files THEN the canary is in no section of its body
 - GIVEN a filed issue for a finding of another cause WHEN its body is read THEN it has no `## What was answered`
 
@@ -176,18 +180,18 @@ WHEN the loop opens an issue for a finding of cause `answer_overrode`, `upstream
 - ISS-AC4 (ISS-B4): Against a fake code host that holds an issue closed as completed, a finding of its fingerprint opens one new issue whose `## Summary` names the closed issue as a possible regression, on any close date, and the next occurrence comments on that new issue and opens no third
 - ISS-AC5 (ISS-B5): Against a fake code host that holds an issue closed with no reason, or with a reason the loop does not read, a finding of its fingerprint opens a new issue that names no regression and is not muted
 - ISS-AC6 (ISS-B6): Against a fake code host whose read of closed issues fails twice, a finding that would open an issue opens none and waits in the outbox, with the note `count_unreadable` under a cap and the result `list_unreadable` under none, and with one failure the read is retried and the close reason applies
-- ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units in one filing opens one issue naming the three units with their three hidden lines, a later unit of the cause comments on it, an issue with only a fingerprint line takes that fingerprint's comments, another cause opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
+- ISS-AC7 (ISS-B7): Against a fake code host, one cause at three units that pass the hold in one filing opens one issue naming the three units with their three hidden lines, a later unit that two runs recorded is named in the issue's one comment, an issue with only a fingerprint line takes that fingerprint's comment, another cause opens its own issue, and a cause closed as not planned 5 days ago is muted at other units
 - ISS-AC8 (ISS-B8, ISS-B11): Against a fake code host and a fixture run log, an issue shows the run's and the loop's engine versions, the workflow version, executor, CLI version, model, alias, mode, Python and OS, the thread, exit code, reason and cost, and the status, logs and rerun commands of its thread and unit, and a "seen again" comment holds the same sections; end to end, a loop child's issue shows the engine version, the thread and run-log lines
 - ISS-AC9 (ISS-B9): Against a fake code host, one filing of three causes reads the open and the closed list once each, and an issue opened by one filing is commented on by the next; the GitHub client reads the list of issues by the loop's label and state, makes no search, and leaves out pull requests
 - ISS-AC10 (ISS-B10): A canary placed in a fixture run log's request, notes, evidence, gap, transcript, changed paths and in free-text values of listed keys reaches no issue or comment, a value of a listed key that holds `@` is left out, the excerpt keeps 40 lines, the last 40 when no record made the cause (LFF-B11), and counts the rest as the earliest (LFF-B13), and another unit's records are not shown
-- ISS-AC11 (ISS-B12): Against a fake code host, the issue of an outcome finding and the issue of a friction finding that each file by the pattern rule from three runs with three distinct requests show 3 runs, 3 requests and the machines counted under `## Evidence`, the "seen again" comment of a fourth run shows 4 runs and 4 requests, and the issue of a friction finding attributed at 0.9 from one run shows no figure of the pattern rule
-- ISS-AC12 (ISS-B13): Against a fake code host, three exits of one workflow in one UTC day with one open issue of the cause leave one comment on it and two `loop_result` records with op `comment_capped` that hold its number and no text, no second issue opens, and an exit on the next UTC day adds a second comment
+- ISS-AC11 (ISS-B12): Against a fake code host, the issue of an outcome finding and the issue of a friction finding that each file by the pattern rule from three runs with three distinct requests show 3 runs, 3 requests and the machines counted under `## Evidence`, the "seen again" comment of a fourth run shows 4 runs and 4 requests, and the issue of a friction finding attributed at 0.9 from two runs shows no figure of the pattern rule
+- ISS-AC12 (ISS-B13): Against a fake code host, a finding of a cause on an open issue that holds no comment of SAC-B1 and on which the loop commented the same day adds no comment and leaves one `comment_capped` record that holds the issue's number and no text, and the same finding on the next UTC day adds the comment
 - ISS-AC13 (ISS-B14): Against a fake code host and a fixture thread that paused, was resumed and finished, the body of the issue for a finding of the paused segment shows under `## Run` that segment's start, exit code 3 and the reason of its pause, which differs from the reason of its exit record, also when no row of facts was made for the finding, and under `## Run log` that segment's records of the finding's unit and none of the last segment's, and the body for a finding of the last segment shows exit code 0 and the last segment's start
 - ISS-AC14 (ISS-B15): The body of the issue for that paused segment's finding holds under `## Run` the facts that the friction judge is told for it and no word of a fixture feedback text, and the body for a finding of the last segment holds none of them
 - ISS-AC15 (ISS-B16): Against a fake code host, an outbox entry that would open an issue is delivered as one comment on the open issue that holds its fingerprint line, and on the open issue that holds only its cause line, and opens no issue; with that issue's comment of the UTC day made it leaves one `loop_result` record with op `comment_capped` that holds the issue's number and no text; the entry has left the outbox in each case
 - ISS-AC16 (ISS-B17): Against a fake code host that holds an issue of the entry's fingerprint closed as not planned or as a duplicate whose comments name no target 10 days earlier and none open, an outbox entry that would open an issue is dropped with one `loop_result` record with op `outbox_dropped` and reason `muted` that holds its fingerprint and no text, and nothing is sent; with the close 31 days earlier it opens a new issue, and with a read of closed issues that fails twice it opens none and stays in the outbox
 - ISS-AC17 (ISS-B18): Against a fake code host, an outbox entry of each kind (one that would open an issue, a comment, a reopen) first queued 31 days earlier is dropped with one `loop_result` record with op `outbox_dropped` and reason `expired` and sends nothing, also when an open issue holds its cause; one first queued 29 days earlier is delivered; one that a refused delivery put back keeps its first time; and one that holds no time is not dropped for its age
-- ISS-AC18 (ISS-B19): Against a fake code host, the issue of a fixture `answer_overrode:check` finding shows under `## What was answered` its decisions by word, its operator reasons with `not given` for a decision that gave none, its criterion ids with counts, its numbers of items and runs and its median wait; the issue of each of the other four causes holds the section; an issue of another cause holds none; and a canary in a decision's feedback or ruling text is in no issue body
+- ISS-AC18 (ISS-B19): Against a fake code host, the issue of a fixture `retry_passed_unchanged:blocked` finding of three runs shows under `## What was answered` its decisions by word, its operator reasons with `not given` for a decision that gave none, its number of runs and its median wait; the issue of a fixture `resume_no_progress` finding that files holds the section; an issue of another cause holds none; and a canary in a decision's feedback or ruling text is in no issue body
 
 ## Open questions
 

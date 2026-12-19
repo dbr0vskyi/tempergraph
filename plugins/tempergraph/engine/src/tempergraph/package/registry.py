@@ -314,6 +314,25 @@ def after_update(caps: Mapping[str, Capabilities], *, previous: str | None, engi
     return out
 
 
+def stated_engine(entry: Mapping[str, Any]) -> str | None:
+    """PEM-B6: the lowest engine the entry's package states, read from its manifest; None when it states none,
+    its path is missing or its manifest does not read."""
+    from tempergraph.package.manifest import read_manifest
+
+    path = Path(str(entry.get("path") or ""))
+    if entry.get("state") == "missing" or not (path / ENGINE_JSON).is_file():
+        return None
+    got = read_manifest(path)
+    return None if isinstance(got, list) else got.min_engine
+
+
+def is_above_engine(stated: str | None, engine: str = ENGINE_VERSION) -> bool:
+    """PEM-B2: a stated lowest engine above `engine`, the three parts compared as numbers."""
+    from tempergraph.package.changelog import semver
+
+    return stated is not None and semver(stated) > semver(engine)
+
+
 def listing(home: Path | None = None) -> dict[str, Any]:
     from tempergraph.package import change_report
 
@@ -322,6 +341,8 @@ def listing(home: Path | None = None) -> dict[str, Any]:
         row: dict[str, Any] = {k: e.get(k) for k in ("name", "kind", "plugin", "path", "version", "workflow_version", "state",
                                      "reason", "engine_pin", "dependencies", "registered_at",
                                      "last_checked_at") if k in e or k in ("state", "engine_pin")}
+        row["min_engine"] = stated_engine(e)
+        row["engine_too_old"] = is_above_engine(row["min_engine"])
         prev = e.get("previous")
         row["previous_version"] = prev.get("version") if isinstance(prev, Mapping) else None
         row["changes_since_previous"] = change_report.count(change_report.build(e)) if prev else 0

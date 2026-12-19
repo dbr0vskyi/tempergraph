@@ -36,6 +36,7 @@ from tempergraph.contracts import (
     MemberSpec,
     NormaliseKind,
     ProducesKind,
+    ReadersSpec,
     RearmSpec,
     ResolveResult,
     RiskLevel,
@@ -64,7 +65,7 @@ __all__ = [
     "CheckFinding", "CheckResult", "Condition", "Criterion", "FinalizerContext", "FinalizerResult", "Gate", "Input", "Judge", "Param", "ResolveResult", "Route",
     "ComplexitySwitch", "Escalation", "Level", "Measure", "Risk", "When", "stock", "Rearm", "RouteView", "Routing", "Script", "SessionOptions", "Setting", "Step", "Switch", "Value", "Workflow",
     "WorktreeDecl", "checks", "text", "Parallel", "Question", "Map", "Ask", "Wait", "Council", "Member", "Chair", "Contest", "Slot", "Subworkflow",
-    "Normalise",
+    "Normalise", "Readers",
 ]
 
 
@@ -158,11 +159,21 @@ def Gate(*, check: Callable[..., Any] | None = None, check_timeout_s: int = 1800
          judge: JudgeSpec | None = None, criteria: Iterable[Criterion] = (), on_fail: str = "retry",
          on_budget_spent: str = "ask", fallback: str | None = None, approval: bool = False,
          back_targets: Iterable[str] = (), loop_budget: int = 1, retry_budget: int = 2,
-         judge_may_skip: Iterable[str] = (), normalise: Iterable[NormaliseKind] = ()) -> GateSpec:
+         judge_may_skip: Iterable[str] = (), normalise: Iterable[NormaliseKind] = (),
+         readers: ReadersSpec | None = None) -> GateSpec:
     return GateSpec(normalise=tuple(normalise),check=_opt_ref(check), check_timeout_s=check_timeout_s, judge=judge, criteria=tuple(criteria),
                     on_fail=on_fail, on_budget_spent=on_budget_spent, fallback=fallback,  # type: ignore[arg-type]
                     approval=approval, back_targets=tuple(back_targets), loop_budget=loop_budget,
-                    retry_budget=retry_budget, judge_may_skip=tuple(judge_may_skip))
+                    retry_budget=retry_budget, judge_may_skip=tuple(judge_may_skip), readers=readers)
+
+
+def Readers(*, items_from: tuple[str, str], instruction: str, extract: Callable[..., Any] | None = None,  # noqa: N802
+            max_items: int = 20, timeout_s: int = 600, session_options: SessionOptions | None = None) -> ReadersSpec:
+    """RDR-B1: one read-only session for each item of a published list, run after the gate's check passed and before
+    its judge; the judge receives each result as data."""
+    return ReadersSpec(items_from=tuple(items_from), instruction=instruction,  # type: ignore[arg-type]
+                       extract=_opt_ref(extract), max_items=max_items, timeout_s=timeout_s,
+                       session_options=session_options)
 
 
 def Normalise(*, name: str, artifact: str, repair: Callable[..., Any],  # noqa: N802

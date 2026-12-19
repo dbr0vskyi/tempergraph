@@ -8,6 +8,7 @@ A small, itemised place in a workflow package for what runs have taught one step
 
 - `observability-and-cost.spec.md`: observability and cost
 - `prompt-rendering.spec.md`: prompt rendering and output contract
+- `trial-targets.spec.md`: the target a trial takes when it is given none (TGT-B4)
 
 ## Behaviours
 
@@ -81,7 +82,7 @@ WHEN a proposer patch that rewrites five entries is classified THE engine SHALL 
 
 ### LSN-B4 Retire by trial
 
-WHEN a person proposes retiring an entry of a step at the entry budget THE engine SHALL classify it `lessons`, target the trial at the step's first-pass yield, and retire it on a `not_shown` or `shown_better` decision with guards holding.
+WHEN a person proposes retiring an entry of a step at the entry budget THE engine SHALL classify it `lessons`, trial it on the default target of its unit ([TGT-B4](trial-targets.spec.md)), and retire it on a `not_shown` or `shown_better` decision with guards holding.
 
 - GIVEN a retirement trial decided `not_shown` with guards holding WHEN it ends THEN the entry may be retired
 

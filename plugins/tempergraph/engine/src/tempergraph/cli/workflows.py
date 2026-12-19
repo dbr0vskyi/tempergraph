@@ -50,6 +50,10 @@ def _list_line(r: dict[str, Any]) -> str:
     parts = [str(r.get("name")), version, str(r.get("state"))]
     if r.get("reason"):
         parts.append(str(r["reason"]))
+    if r.get("engine_too_old"):
+        from tempergraph.constants import ENGINE_VERSION
+
+        parts.append(f"needs engine {r.get('min_engine')}, running {ENGINE_VERSION} (run `tempergraph update`)")
     if r.get("engine_pin"):
         parts.append(f"pinned {r['engine_pin']}")
     return "  ".join(parts)

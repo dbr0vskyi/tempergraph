@@ -39,18 +39,22 @@ def test_ptb_ac4_a_new_test_that_asserts_nothing_about_the_change_fails_the_chec
 
 
 def test_ptb_ac4_a_new_test_that_imports_a_module_the_change_adds_draws_no_finding(tmp_path: Path) -> None:
-    # PTB-AC4, AC 1
+    # PTB-AC4, AC 1: the real run ends at an import error, so the file is not verified and fails nothing
     f = "tests/test_new.py"
     text = "import added\n\n\ndef test_new():  # AC 1\n    assert added.X == 1\n"
     res = _run(tmp_path, {f: text}, [("1.1", "test", f, "AC 1", "")], [("AC 1", f, f"pytest {f}")])
-    assert [x for x in without(res) if x.status in ("fail", "maybe")] == [], res.evidence
+    assert [x for x in without(res) if x.status == "fail"] == [], res.evidence
+    line = next(ln for ln in res.evidence.splitlines() if f in ln and "at the base" in ln)
+    assert "not verified" in line and "ended at an import error" in line, line
 
 
 def test_ptb_ac4_an_untouched_unmarked_proving_file_that_passes_at_the_base_fails(tmp_path: Path) -> None:
     # PTB-AC4, AC 1
     f = "tests/test_old.py"
-    res = _run(tmp_path, {}, [("1.1", "test", f, "AC 2", "")], [("AC 2", f, f"pytest {f}")],
-               extra_base={f: PASSING.format(ids="AC 2")})
+    # a marked row whose file the run did not change fails `ts-code-changed` first and no base run starts (VCG-B6), so
+    # the file is touched by a comment alone: its test is the base's test and passes there
+    res = _run(tmp_path, {f: PASSING.format(ids="AC 2") + "# touched\n"}, [("1.1", "test", f, "AC 2", "")],
+               [("AC 2", f, f"pytest {f}")], extra_base={f: PASSING.format(ids="AC 2")})
     (bad,) = [x for x in without(res) if x.status == "fail"]
     assert f in bad.message and "AC 2" in bad.message and "passes without the change" in bad.message
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -175,9 +176,39 @@ NOT_READING = "lines a search printed are not a reading of that file"
 MARK = "set unread true and give the path and lines to open as its fix"
 
 
+def test_the_gap_brief_says_what_the_check_settled_and_what_the_judge_decides() -> None:  # JRD-AC25, AC 3
+    brief = _said((ROOT / "judges" / "read_gap.md").read_text(encoding="utf-8").split("# Brief", 1)[1])
+    for phrase in ("the check has already settled", "each cited file exists", "each range lies inside its file",
+                   "each id occurs there", "no place that could be opened is listed as not read",
+                   "whether the lines the finding cites say what it claims", "whether it answers the gap", MARK):
+        assert phrase in brief, phrase
+
+
 def test_the_judge_list_of_the_workflow_is_the_briefs_of_the_judges_folder() -> None:  # JRD-AC9, AC 7
     assert sorted(p.stem for p in (ROOT / "judges").glob("*.md")) == JUDGES
-    assert {"phase", "independent_review", *UNITS} <= set(JUDGES)
+    assert {"phase", *UNITS} <= set(JUDGES)
+    assert "independent_review" in JUDGES and (ROOT / "judges" / "independent_review.md").is_file()
+    assert "review_verdict" not in JUDGES  # the verdict unit's gate holds no judge (RBV-B6)
+
+
+def _review_brief() -> str:
+    return _said((ROOT / "judges" / "independent_review.md").read_text(encoding="utf-8").split("# Brief", 1)[1])
+
+
+def test_the_review_brief_grades_what_the_reader_examined_against_the_numbered_criteria() -> None:
+    # JRD-AC22, JRD-AC23, AC 6
+    brief = _review_brief()
+    assert "ts-rev-examined" in brief and "examined" in brief
+    for phrase in ("each acceptance criterion", "file and a line", "met", "partial", "unmet"):
+        assert phrase in brief, phrase
+    assert "open the file each item names before you count that item" in brief
+
+
+def test_the_review_brief_is_asked_nothing_about_blocking_findings_or_a_step() -> None:
+    # JRD-AC24, AC 6: the verdict unit's check decides them
+    brief = _review_brief()
+    for held in ("ts-rev-blockers", "blocking findings", "defect_in", "base proof", "go back to"):
+        assert held not in brief, held
 
 
 def _texts() -> dict[str, str]:
@@ -251,28 +282,30 @@ CANNOT_BE_MET = ("state `cannot_be_met`, with the fact, only when a fact no outp
                  "criterion from being met as written, never for a defect a step could fix or for a place you did not open")
 STATEMENT_CHANGES_NO_GRADE = ("a statement changes no grade: a defect you found stays unmet with its place, "
                               "whether or not you state `cannot_be_met`")
-THREE_TEXTS = ["independent_review", "code", "outcome stance"]
+THREE_TEXTS = ["code", "independent_review", "outcome stance"]
 
 
 @pytest.mark.parametrize("name", THREE_TEXTS)
-def test_the_review_code_and_outcome_texts_tell_when_a_criterion_cannot_be_met(name: str) -> None:  # JRD-AC15, AC 1
+def test_the_code_and_outcome_texts_tell_when_a_criterion_cannot_be_met(name: str) -> None:  # JRD-AC15, AC 8
     assert CANNOT_BE_MET in _texts()[name]
 
 
 @pytest.mark.parametrize("name", THREE_TEXTS)
-def test_the_review_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statement(name: str) -> None:
-    # JRD-AC16, AC 1
+def test_the_code_and_outcome_texts_keep_a_defect_unmet_beside_a_statement(name: str) -> None:
+    # JRD-AC16, AC 8
     assert STATEMENT_CHANGES_NO_GRADE in _texts()[name]
 
 
-def test_the_review_brief_states_what_the_reader_marked_and_lists_each_blocking_finding() -> None:
-    # JRD-AC17, AC 2
-    text = _texts()["independent_review"]
-    assert "for each finding the reader marked `cannot be met`, state `cannot_be_met` for `ts-rev-blockers`" in text
-    assert "with the fact the reader wrote" in text and "do not judge whether the fact holds" in text
-    assert "list no finding marked `cannot be met` among the blocking findings" in text
-    assert ("grade `ts-rev-blockers` unmet and list each blocking finding by its number, file, line and text "
-            "whenever the reader marked one blocking, whether or not a finding is marked `cannot be met`") in text
+@pytest.mark.parametrize("name", ["code"])
+def test_the_code_brief_says_what_a_base_proof_line_states(name: str) -> None:  # JRD-AC19, AC 2
+    text = _texts()[name]
+    assert "`base proof:` line" in text and "a fact of the check and not a `maybe` finding" in text
+    assert "counts `not verified` has no base run showing that it fails without the change" in text
+    assert "a pass of `ts-code-without` does not show it" in text
+    # the statement names no spec id, record or folder of a repository
+    start = text.index("`base proof:` line")
+    bullet = text[start : text.index("does not show it", start)]
+    assert not re.search(r"\b[a-z]{2,4}-(?:b|ac)\d+\b|\.spec\.md|\.adr\.md|docs/|\bspec\b|\brecord\b", bullet)
 
 
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5

@@ -1,4 +1,6 @@
 # The offline suite, ruff and mypy of the engine on every pull request and on main (#85).
+# The site's own tests run as the `site` job.
+# The monitor plugin's model tests run as the `monitor` job.
 # The suite also runs every workflow package's own tests (tests/test_workflow_packages.py). It runs in three shares on
 # three machines per Python version; the `engine` jobs gather the results under the names the ruleset requires.
 # The file also runs the repository's version check on pull requests into main and on pushes to main and, on a push to
@@ -86,6 +88,39 @@ jobs:
         run: |
           echo "lint: $LINT, suite: $SUITE"
           test "$LINT" = success && test "$SUITE" = success
+  # The site's own tests (site/tests): the blog's release posts, the stats page, the analytics tag. They need only pytest
+  # (the site build uses the standard library), so they run once, on one Python, without the engine installed.
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pytest
+      - name: Site tests
+        run: python -m pytest -q
+  # The monitor plugin's model tests (plugins/tempergraph-monitor/tests/*.spec.ts): pure TypeScript run by bun's own test
+  # runner against fixtures the engine wrote. The plugin has no package.json, lockfile or dependencies (the specs import only
+  # bun:test and the plugin's own files), and no browser is involved. The session tests (monitor.test.tsx) need
+  # `claude plugin test` and are not run here.
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: plugins/tempergraph-monitor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6  # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - name: Monitor model tests
+        run: bun test ./tests/*.spec.ts
   # The version check (.github/check-versions.py): a plugin whose shipped content changed needs a higher version and
   # its change notes. Its scope is the one `if:` line below; the jobs above run on every pull request.
   versions:

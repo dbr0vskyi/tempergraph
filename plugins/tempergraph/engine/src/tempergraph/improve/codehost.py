@@ -38,6 +38,10 @@ class CodeHost(Protocol):
 
     def create(self, repo: str, title: str, body: str, labels: list[str]) -> str: ...
     def comment(self, repo: str, number: int, body: str) -> str: ...
+    def edit_comment(self, repo: str, number: int, comment_id: int, body: str) -> None:
+        """Replaces the text of one comment of an issue; a comment the host does not hold raises `NotFound`."""
+        ...
+
     def reopen(self, repo: str, number: int) -> None: ...
 
 
@@ -199,7 +203,8 @@ class GhCodeHost:
         n = _number(number)
         text = self._run(["api", "--method", "GET", f"repos/{_check(repo)}/issues/{n}/comments",
                           "-f", "per_page=100", "--paginate", "--jq", ".[]"])
-        return [{"text": str(r.get("body") or ""), "author_kind": _kind(r.get("user"), r.get("author_association")),
+        return [{"id": r.get("id") if isinstance(r.get("id"), int) else 0, "text": str(r.get("body") or ""),
+                 "author_kind": _kind(r.get("user"), r.get("author_association")),
                  "created_at": str(r.get("created_at") or "")} for r in _records(text)]
 
     def issue(self, repo: str, number: int) -> dict[str, Any]:
@@ -226,6 +231,17 @@ class GhCodeHost:
         got = self._gh(["api", f"repos/{_check(repo)}/issues/{int(number)}/comments", "--method", "POST",
                         "--input", "-"], {"body": body})
         return str((got or {}).get("html_url") or "")
+
+    def comment_id(self, url: str) -> int:
+        """SAC-B7: the id of the comment a link names (`#issuecomment-<id>`), 0 when the link names none."""
+        m = re.search(r"#issuecomment-(\d+)$", str(url))
+        return int(m.group(1)) if m else 0
+
+    def edit_comment(self, repo: str, number: int, comment_id: int, body: str) -> None:
+        """SAC-B2: one PATCH of the comment's text; the issue number only checks that the call names an issue."""
+        _number(number)
+        self._gh(["api", f"repos/{_check(repo)}/issues/comments/{_number(comment_id)}", "--method", "PATCH",
+                  "--input", "-"], {"body": body})
 
     def issue_state(self, repo: str, number: int) -> str | None:
         """DRV-B2: `open` or `closed`, None when the issue cannot be read."""
@@ -371,6 +387,7 @@ class MemoryCodeHost:
     fail_closed: int = 0
     fail_issue: int = 0
     fail_comments: int = 0
+    fail_edit: int = 0
     fail_open_issues: int = 0
     thread: list[dict[str, Any]] = field(default_factory=list)
     down: bool = False
@@ -378,7 +395,8 @@ class MemoryCodeHost:
 
     def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str) -> None:
         """Seeds a comment of a given author kind (`person`, `bot` or `other`) at an ISO time."""
-        self.thread.append({"repo": repo, "number": number, "text": body, "author_kind": author_kind, "created_at": at})
+        self.thread.append({"repo": repo, "number": number, "text": body, "author_kind": author_kind, "created_at": at,
+                            "id": len(self.thread) + 1})
 
     def _count(self, repo: str, number: int) -> int:
         return sum(1 for c in self.thread if c["repo"] == repo and c["number"] == number)
@@ -396,7 +414,7 @@ class MemoryCodeHost:
             self.fail_comments -= 1
             raise CodeHostError("comments read failed")
         self._find(repo, number)
-        return [{"text": c["text"], "author_kind": c["author_kind"], "created_at": c["created_at"]}
+        return [{"id": c["id"], "text": c["text"], "author_kind": c["author_kind"], "created_at": c["created_at"]}
                 for c in self.thread if c["repo"] == repo and c["number"] == number]
 
     def issue(self, repo: str, number: int) -> dict[str, Any]:
@@ -487,9 +505,30 @@ class MemoryCodeHost:
     def comment(self, repo: str, number: int, body: str) -> str:
         if self.down:
             raise CodeHostError("unreachable")
-        self.comments.append({"repo": repo, "number": number, "body": body})
         self.add_comment(repo, number, body, "other", "")
+        self.comments.append({"repo": repo, "number": number, "body": body, "id": self.thread[-1]["id"]})
         return f"https://example.test/{repo}/issues/{number}#c{len(self.comments)}"
+
+    def comment_id(self, url: str) -> int:
+        """SAC-B7: the thread id of the comment the `#c<n>` link of `comment` names, 0 when it names none."""
+        m = re.search(r"#c(\d+)$", str(url))
+        n = int(m.group(1)) if m else 0
+        return int(self.comments[n - 1].get("id") or 0) if 0 < n <= len(self.comments) else 0
+
+    def edit_comment(self, repo: str, number: int, comment_id: int, body: str) -> None:
+        if self.down:
+            raise CodeHostError("unreachable")
+        if self.fail_edit:
+            self.fail_edit -= 1
+            raise CodeHostError("edit refused")
+        for c in self.thread:
+            if c["repo"] == repo and c["number"] == number and c["id"] == comment_id:
+                c["text"] = body
+                for logged in self.comments:
+                    if logged.get("id") == comment_id and logged["repo"] == repo and logged["number"] == number:
+                        logged["body"] = body
+                return
+        raise NotFound("HTTP 404")
 
     def reopen(self, repo: str, number: int) -> None:
         if self.down:

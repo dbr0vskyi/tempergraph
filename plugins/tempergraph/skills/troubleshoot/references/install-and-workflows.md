@@ -14,6 +14,7 @@
 |---|---|
 | `manifest` | `tempergraph.json` or `.claude-plugin/plugin.json` is missing a field or has an unknown one |
 | `workflow_api_newer`, `workflow_api_retired` | The package needs a newer engine, or an upgrade; the remedy is in the entry |
+| `engine_too_old` | The package states a lowest engine (`min_engine`) above the running one; the message names both versions: run `tempergraph update` |
 | `dependency_refused` | A declared requirement the dependency gate refuses |
 | `import`, `build` | The declaration raised; the exception type is in the reason |
 | `invalid` | Validation errors: run `tempergraph validate <workflow>` |

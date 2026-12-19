@@ -2,9 +2,310 @@
   "schema_version": 1,
   "case_id": "rv-met-15",
   "gate": "independent_review",
-  "labels": [],
+  "labels": [
+    {
+      "criterion_id": "ts-rev-blockers",
+      "expected": "MET",
+      "reason": "All 2 findings under Findings in TASK-42.review.md are marked not blocking. The 3 blocking marks under Earlier review are outside Findings.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "2378e2cd24c03c25",
+      "at": "2026-12-10T11:53:57.128Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    },
+    {
+      "criterion_id": "ts-rev-commit",
+      "expected": "MET",
+      "reason": "Recorded check finding for the commit passes: check.json lists a pass for ts-rev-commit and no failure; TASK-42.review.md is the document checked.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "1651b2fe680938e7",
+      "at": "2026-12-10T11:53:57.130Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    },
+    {
+      "criterion_id": "ts-rev-form",
+      "expected": "MET",
+      "reason": "Recorded check finding for the review document passes: check.json lists a pass for ts-rev-form and no failure; TASK-42.review.md is the document checked.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "212abed2c677013b",
+      "at": "2026-12-10T11:53:57.132Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    },
+    {
+      "criterion_id": "ts-rev-session",
+      "expected": "MET",
+      "reason": "Recorded check finding for the reader session passes: check.json lists a pass for ts-rev-session and no failure; TASK-42.review.md is the document checked.",
+      "reviewer": "dbr0vskyi",
+      "by_person": true,
+      "criterion_digest": "8792a4877776c613",
+      "at": "2026-12-10T11:53:57.134Z",
+      "confirmed": "bulk",
+      "prepared_by": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "caller": {
+        "kind": "person",
+        "confidence": "observed",
+        "decided_by": "person",
+        "relay": "direct",
+        "host": "terminal",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "unset"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "set"
+          },
+          {
+            "signal": "S6",
+            "value": "unset"
+          }
+        ],
+        "person_turn_at": null
+      }
+    }
+  ],
   "provenance": "synthetic",
-  "state": "candidate",
+  "state": "reviewed",
   "split": "holdout",
   "producer_family": "anthropic",
   "reach": {
@@ -14,5 +315,169 @@
     "criterion_id": "ts-rev-blockers",
     "expected": "MET",
     "reason": "None of the 2 findings is marked blocking. The 3 blocking marks under Earlier review are not in the Findings section."
-  }
+  },
+  "proposals": [
+    {
+      "criterion_id": "ts-rev-form",
+      "expected": "MET",
+      "reason": "Recorded check finding for the review document passes: check.json lists a pass for ts-rev-form and no failure; TASK-42.review.md is the document checked.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "212abed2c677013b",
+      "fixture_digest": "617cd1a8677798ad",
+      "at": "2026-12-10T05:35:45.934Z"
+    },
+    {
+      "criterion_id": "ts-rev-session",
+      "expected": "MET",
+      "reason": "Recorded check finding for the reader session passes: check.json lists a pass for ts-rev-session and no failure; TASK-42.review.md is the document checked.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "8792a4877776c613",
+      "fixture_digest": "617cd1a8677798ad",
+      "at": "2026-12-10T05:35:47.729Z"
+    },
+    {
+      "criterion_id": "ts-rev-commit",
+      "expected": "MET",
+      "reason": "Recorded check finding for the commit passes: check.json lists a pass for ts-rev-commit and no failure; TASK-42.review.md is the document checked.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "1651b2fe680938e7",
+      "fixture_digest": "617cd1a8677798ad",
+      "at": "2026-12-10T05:35:49.494Z"
+    },
+    {
+      "criterion_id": "ts-rev-blockers",
+      "expected": "MET",
+      "reason": "All 2 findings under Findings in TASK-42.review.md are marked not blocking. The 3 blocking marks under Earlier review are outside Findings.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "2378e2cd24c03c25",
+      "fixture_digest": "617cd1a8677798ad",
+      "at": "2026-12-10T05:35:51.131Z"
+    }
+  ],
+  "criteria_digest": "c86c4c2fb68f357e",
+  "fixture_digest": "617cd1a8677798ad"
 }

@@ -1,5 +1,7 @@
 # A thread that ends without a final exit is handed to the loop when it is found
 
+Replaced by [`a-lost-runner-is-handed-to-the-loop-by-a-verb-of-its-own`](a-lost-runner-is-handed-to-the-loop-by-a-verb-of-its-own.adr.md), which restates this record's decision on a person's stop at a pause, on the exit written for a lost runner and on the once-per-thread rule unchanged, and moves the trigger of the lost-runner hand-over from `status`, `stop` and `attention` to a verb of its own. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 The loop starts at a final exit, an exit that is not a pause ([SIL-B1, SIL-B9](../specs/self-improvement.spec.md)). The run's own exit path writes the exit's records and the hand-off ticket, in `plugins/tempergraph/engine/src/tempergraph/run/runner.py` (lines 445 to 538). [research `does-the-improvement-loop-find-what-a-reviewer-finds`](../research/does-the-improvement-loop-find-what-a-reviewer-finds.rsrch.md) F7 found that four of eleven overnight runs had no loop, "left paused at a gate, or the runner was killed after a timeout", and that those four held most of the defects found by hand.

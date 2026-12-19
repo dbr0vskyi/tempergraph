@@ -462,7 +462,8 @@ def _git_fixture_spec(seen: list[dict[str, Any]]) -> Any:
                      "files": sorted(p.name for p in ctx.workdir.rglob("*") if p.is_file())})
         return CheckResult(result="PASS", evidence="")
 
-    gate = SimpleNamespace(check=SimpleNamespace(resolve=lambda: check), criteria=[], check_timeout_s=30)
+    gate = SimpleNamespace(check=SimpleNamespace(resolve=lambda: check), criteria=[], check_timeout_s=30,
+                         judge=None, on_fail="retry", back_targets=())  # what the engine reads a result against
     unit = SimpleNamespace(gate=gate, step=SimpleNamespace(produces={"notes": "file"}), script=None)
     return SimpleNamespace(order=("u",), units={"u": unit}, allow_commands=())
 
@@ -544,6 +545,27 @@ def test_verify_rung_1_runs_the_criteria_lint(pkg: Path, tmp_path: Path) -> None
     assert code == 2
     assert doc["rungs"][0]["state"] == "failed"
     assert "criterion-vague" in {f["code"] for f in doc["rungs"][0]["findings"]}
+
+
+@pytest.mark.parametrize("n", [21, 30])
+def test_scaffold_of_a_wide_blueprint_compares_equal(tmp_path: Path, n: int) -> None:
+    """SCF-B4, SCF-AC3, AC 3: a blueprint of more than 20 units and the workflow scaffolded from it compare equal."""
+    o = outcome()
+    bp = blueprint(name="wide-flow", outcome=o)
+    plain = {"check": False, "judge": False, "signoff": False}
+    previous = "notes"
+    for i in range(1, n):
+        bp["units"].append({"name": f"wide{i}", "kind": "script", "summary": f"Script {i}", "produces": [f"k{i}"],
+                            "reads": [previous], "gate": dict(plain)})
+        previous = f"k{i}"
+    out = tmp_path / "out" / "wide-flow"
+    scaffold(read_session(session(tmp_path, o=o, bp=bp)), out)
+    reg = Registry()
+    reg.register(standin("claude"))
+    buf = io.StringIO()
+    code = main(["blueprint", "compare", str(out)], registry=reg, cwd=tmp_path, out=buf, err=io.StringIO())
+    doc = json.loads(buf.getvalue())
+    assert code == 0 and doc["ok"] is True and doc["differences"] == []
 
 
 def test_release_two_shapes_scaffold_and_compare_clean(tmp_path: Path) -> None:  # SCF-B9, SCF-B11: map, ask and wait

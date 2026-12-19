@@ -550,8 +550,10 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         if outcome.reason == "attempt_cap":  # CMP-B20: the exit says what repeated
             capped = ctx.report()
             outcome.payload = {**(outcome.payload or {}), **capped}
+        n_rulings = len(outcome_record.rulings_of(final))  # RCW-B9: written only when the thread holds a ruling
         log.write("run_exit", exit_code=int(outcome.exit_code), reason=outcome.reason, cost=cost.to_json(),
-                  cost_so_far=cost_so_far(cost.to_json()), **deg, **capped)
+                  cost_so_far=cost_so_far(cost.to_json()), **deg, **capped,
+                  **({"rulings_given": n_rulings} if n_rulings else {}))
         mark_ws = final.get("workspace") or {}
         if outcome.exit_code in (ExitCode.PAUSED, ExitCode.STOPPED) and mark_ws.get("mode") == "worktree" \
                 and mark_ws.get("path") and Path(str(mark_ws["path"])).exists():

@@ -23,6 +23,7 @@ from tempergraph.durability.status import split_thread
 from tempergraph.improve import loop_summary
 from tempergraph.model import flow
 from tempergraph.model.diagram import diagram_model
+from tempergraph.ruling_words import continuation_command
 from tempergraph.run.events import records, route_unit, tail
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import now_iso, run_dir, session_dir
@@ -31,7 +32,7 @@ TEXT_CLIP = 200
 EVIDENCE_CLIP = 400
 MAX_BYTES = 1_000_000
 STEP_KINDS = frozenset({"step", "retry"})
-JUDGE_KINDS = frozenset({"judge", "judge_reask", "judge_reread"})
+JUDGE_KINDS = frozenset({"judge", "judge_reask", "judge_reread", "reader"})
 ENTERED_WORDS = ("start", "proceed", "retry", "resume", "rerun")
 
 
@@ -642,6 +643,8 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         "events_tail": tail(recs),
         "truncated": truncated,
     }
+    if row.get("state") in ("paused", "stopped", "unfinished", "finished"):  # RCW-B7: the stop document's command
+        doc["run"]["continue_with"] = continuation_command(tid)
     if fold.repairs:  # NRM-B13: absent for a thread with no `repair` record
         doc["repairs"] = fold.repairs
     if (fold.segment_exit or {}).get("reason") == "map":  # RDD-B26
@@ -667,7 +670,19 @@ def _clipped(v: Any) -> Any:
     return v
 
 
-def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: str, only: str | None) -> None:
+def _scrubbed(v: Any) -> Any:
+    """SDF-B6: the twin of `_clipped` that scrubs and does not clip."""
+    if isinstance(v, str):
+        return scrub(v)
+    if isinstance(v, Mapping):
+        return {str(k): _scrubbed(x) for k, x in v.items()}
+    if isinstance(v, list | tuple):
+        return [_scrubbed(x) for x in v]
+    return v
+
+
+def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: str, only: str | None,
+                   *, whole: bool = False) -> None:
     """RDD-B27, RDD-B29: the blockers, refused tool access, guard and questions of each answered pause, from the checkpoint
     history (read once, and only when the run log shows an answered pause of a unit that is returned). Each pause takes the
     payload that came in the same order for its unit. Null when the history cannot be read or holds none for it."""
@@ -678,6 +693,7 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
     if history is None:
         return
     seen: dict[tuple[str, Any], int] = {}
+    cut = _scrubbed if whole else _clipped
     for held in wanted.values():
         for p in held:
             key = p["_key"]
@@ -689,10 +705,10 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
             if n >= len(mine):
                 continue
             payload = mine[n]
-            p["blockers"] = [_clipped(b) for b in payload.get("blockers") or [] if isinstance(b, Mapping)]
-            p["tool_access"] = [_clipped(t) for t in payload.get("tool_access") or [] if isinstance(t, Mapping)]
-            p["guard"] = _clipped(payload["guard"]) if payload.get("guard") else None
-            p["questions"] = [_clipped(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
+            p["blockers"] = [cut(b) for b in payload.get("blockers") or [] if isinstance(b, Mapping)]
+            p["tool_access"] = [cut(t) for t in payload.get("tool_access") or [] if isinstance(t, Mapping)]
+            p["guard"] = cut(payload["guard"]) if payload.get("guard") else None
+            p["questions"] = [cut(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
 
 
 def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None) -> None:
@@ -821,8 +837,10 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
             figure = "cost unknown" if total is None or e.get("completeness") == "incomplete" else f"cost {total} USD"
             lines.append(f"block repeat, {e.get('criterion')}: visits {', '.join(str(v) for v in visits)} {figure}")
     if p.get("reason") == "cannot_be_met":  # CNM-B7: each statement with its criterion and fact, and a line each
-        block["cannot_be_met"] = [_clipped(e) for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
-        lines += [f"cannot be met, {e.get('criterion')}: {e.get('fact')}" for e in block["cannot_be_met"]]
+        block["cannot_be_met"] = [{**_clipped(e), "source": _clipped(e.get("source")) or None}
+                                  for e in p.get("cannot_be_met") or [] if isinstance(e, Mapping)]
+        lines += [f"cannot be met, {e.get('criterion')}: {e.get('fact')} (source {e.get('source') or 'not recorded'})"
+                  for e in block["cannot_be_met"]]
     block["lines"] = lines
     return block
 

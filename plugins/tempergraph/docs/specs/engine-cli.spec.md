@@ -34,6 +34,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `local-observability-store.spec.md`: the logs verb (LOS-B14); the store verbs (LOS-B15)
 - `loop-summary-and-review-retries.spec.md`: the loop's summary (SIL-B22); the summary counts the reviews that failed (SIL-B24)
+- `lost-runner-hand-over.spec.md`: the hand-over verb (LRH-B2)
 - `observability-and-cost.spec.md`: model-free reports (OBS-B15)
 - `orchestration.spec.md`: plan before approval (ORC-B2); answering a node (ORC-B6); stop (ORC-B10); edits while running (ORC-B14); status, wait and other verbs (ORC-B24)
 - `plugin-shell.spec.md`: host hooks write the supervision journal (SHL-B14); hooks stay out of the engine's own sessions (SHL-B15)
@@ -46,7 +47,6 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); the config verb (RST-B31)
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
 - `run-statistics-aggregate.spec.md`: the aggregate verb (RSA-B19); the aggregate's format (RSA-B16)
-- `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 - `schedule-ticks-and-unattended-fires.spec.md`: scheduled-run ledger (TCK-B23); what a scheduled run adds elsewhere (TCK-B24)
 - `schedules.spec.md`: verbs (SCH-B27)
 - `self-improvement.spec.md`: code host unreachable (SIL-B19)
@@ -74,7 +74,7 @@ WHEN `run --check <workflow> <request…>` is given THE engine CLI SHALL resolve
 
 - GIVEN a valid request WHEN `run --check` runs THEN it prints `ok`, exits 0 and the state root is unchanged
 - GIVEN an empty request WHEN `run --check` runs THEN it prints `needs` with the question `request` and exits 2
-- GIVEN a workflow whose resolver does not load WHEN `run --check` runs THEN it prints `broken` and exits 1
+- GIVEN a workflow whose package or resolver does not load WHEN `run --check` runs THEN it prints `broken` and exits 1, and `run` exits 1 too
 - GIVEN a request the check refuses with `error` WHEN `run` is given the same request THEN `run` refuses it with the same reason and exits 2
 - GIVEN a workflow package with authoring findings and a valid request WHEN `run --check` returns `ok` THEN the JSON carries `authoring_warnings` with counts by code and the `validate` command to view them, and `warnings` holds only run-dependent findings
 - GIVEN a file input that exists at HEAD but not at the worktree base ref WHEN `run --check --worktree --worktree-base ref:<b>` is given THEN it refuses with status `error` and code `request_missing_at_base`, naming the path and the ref, and `run` refuses with the same message
@@ -116,7 +116,7 @@ WHEN `facts <selector> [--json]` is given THE engine CLI SHALL print the run's s
 
 ### CLI-B6 One list of what waits on a person
 
-WHEN `attention [--all-roots] [--json]` is given THE engine CLI SHALL print every item waiting on a person, oldest first, each with the thread, workflow, unit and item, pause kind, age, a one-line reason and the exact command that answers it, reading only status documents and orchestration status documents for the items (CLI-B20 adds the loop summaries), and create nothing but the hand-off of a lost runner ([SIL-B29](runs-without-a-final-exit.spec.md), [ADR `take-script-steps-attention-and-composition-from-archon`](../adr/take-script-steps-attention-and-composition-from-archon.adr.md)).
+WHEN `attention [--all-roots] [--json]` is given THE engine CLI SHALL print every item waiting on a person, oldest first, each with the thread, workflow, unit and item, pause kind, age, a one-line reason and the exact command that answers it, reading only status documents and orchestration status documents for the items (CLI-B20 adds the loop summaries), and create nothing ([ADR](../adr/take-script-steps-attention-and-composition-from-archon.adr.md)).
 
 - GIVEN three paused threads (an approval, an escalation and an orchestration's paused node) WHEN `attention` runs THEN it prints three items, oldest first, each with a command that `resume` or `orchestrate answer` accepts
 - GIVEN `--all-roots` WHEN `attention` runs THEN it reads every state root in the machine index ([CST-B8](central-run-stats.spec.md)), schedule items included ([TCK-B23, TCK-B24](schedule-ticks-and-unattended-fires.spec.md))
@@ -124,15 +124,15 @@ WHEN `attention [--all-roots] [--json]` is given THE engine CLI SHALL print ever
 
 ### CLI-B7 Verb words
 
-WHEN the engine CLI is called THE engine CLI SHALL accept exactly the verbs `run`, `resume`, `rerun`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `batch`, `orchestrate`, `schedule`, `stop`, `worktree`, `update`, `install`, `workflows`, `upgrade`, `upgrade-check`, `facts`, `stats`, `aggregate`, `store`, `hooks`, `improve`, `label`, `labels`, `evals`, `promote-check`, `carry`, `supervision`, `author`, `blueprint`, `literals`, `scaffold`, `outcome`, `self-check`, `why` and `help`, and exit 2 on any other first word.
+WHEN the engine CLI is called THE engine CLI SHALL accept exactly the verbs `run`, `resume`, `rerun`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `batch`, `orchestrate`, `schedule`, `stop`, `handover`, `worktree`, `update`, `install`, `workflows`, `upgrade`, `upgrade-check`, `facts`, `stats`, `aggregate`, `store`, `hooks`, `improve`, `label`, `labels`, `evals`, `promote-check`, `carry`, `supervision`, `author`, `blueprint`, `literals`, `scaffold`, `outcome`, `self-check`, `why` and `help`, and exit 2 on any other first word.
 
 - GIVEN `tempergraph frobnicate` WHEN it runs THEN it exits 2 naming the unknown verb
 
 ### CLI-B8 Read-only verbs write nothing
 
-WHEN a verb this spec marks read-only runs THE engine CLI SHALL leave the state root unchanged and start no session, except that `status` and `attention` hand a lost runner to the loop ([SIL-B29](runs-without-a-final-exit.spec.md)); the read-only verbs are `run --check`, `rerun --check`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `facts`, `why`, `stats` (but `stats flush`, `stats sync` and `stats forget`), `outcome`, `upgrade --check` and `install --check` and `update --check`.
+WHEN a verb this spec marks read-only runs THE engine CLI SHALL leave the state root unchanged and start no session; the read-only verbs are `run --check`, `rerun --check`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `facts`, `why`, `stats` (but `stats flush`, `stats sync` and `stats forget`), `outcome`, `upgrade --check` and `install --check` and `update --check`.
 
-- GIVEN a fixture state root WHEN each read-only verb runs THEN the state root's hash is unchanged and no process starts except the read-only probes of `executors --probe`
+- GIVEN a fixture state root that holds a lost runner WHEN each read-only verb runs THEN the state root's hash is unchanged and no process starts except the read-only probes of `executors --probe`
 
 ### CLI-B9 Run
 
@@ -176,7 +176,7 @@ WHEN `list`, `graph <workflow> [--format mermaid|svg|md] [--overlay <thread>]`, 
 
 ### CLI-B14 Verbs owned by other specs
 
-WHEN a verb owned by another spec is given THE engine CLI SHALL take the synopsis that spec states and write and spend only what it states: `config` ([RST-B31](run-settings-and-overrides.spec.md)), `audit` ([AUD](workflow-audit.spec.md)), `batch` ([ADR `batch-is-a-one-node-orchestration`](../adr/batch-is-a-one-node-orchestration.adr.md)), `orchestrate` ([ORC-B24, ORC-B2, ORC-B6, ORC-B10, ORC-B14](orchestration.spec.md)), `schedule` ([SCH-B27](schedules.spec.md), [TCK](schedule-ticks-and-unattended-fires.spec.md)), `stop` ([RCT](run-control.spec.md)), `worktree` ([WTR-B27](worktree-mode.spec.md)), `update` and `install` and `workflows` ([UPD](engine-update.spec.md)), `upgrade` and `upgrade-check` ([WUP](workflow-upgrade.spec.md)), `stats` ([OBS-B15](observability-and-cost.spec.md), [CST-B10, CST-B12, CST-B13, CST-B14, CST-B15, CST-B16](central-run-stats.spec.md)), `aggregate` ([RSA-B19](run-statistics-aggregate.spec.md)), `store` ([LOS-B14, LOS-B15](local-observability-store.spec.md)), `hooks` ([HOK](lifecycle-hooks.spec.md)), `improve` ([PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22](improvement-proposals.spec.md), [SRV-B23](session-review.spec.md), [CAN-B1](cause-analysis.spec.md), [CRV-B11](cause-rates-by-version.spec.md)), `label` and `labels` ([FBK](feedback-and-judge-reliability.spec.md)), `evals` ([EVS](eval-suites.spec.md), [JCL-B14, JCL-B18](judge-calibration.spec.md), [LIF-B7 to LIF-B16](lifecycle-and-evals.spec.md), [CCI-B1 for `evals draft`, CCI-B6 for `evals add`, CCI-B10 for `evals reach`](calibration-case-intake.spec.md), [LPC-B5 for `evals sheet`, LPC-B10 for `evals confirm`](label-proposals-and-bulk-confirmation.spec.md)), `promote-check` ([PRO](promotion-check.spec.md)), `carry` ([CAR](run-state-on-a-branch.spec.md)), `supervision` ([SHL-B14, SHL-B15](plugin-shell.spec.md), [SCO-B16](supervision-cost.spec.md)), `author` ([AUT-B11, AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md), [SCF-B23](blueprint-and-scaffold.spec.md)), `blueprint`, `literals` and `scaffold` ([SCF-B23](blueprint-and-scaffold.spec.md)), `outcome` ([OUT-B18, OUT-B19, OUT-B20, OUT-B21](run-outcome.spec.md)), `self-check` ([CHK-B17](check-contract-and-command-runs.spec.md)) and `why` ([STD-B1, STD-B3](stop-document.spec.md)).
+WHEN a verb owned by another spec is given THE engine CLI SHALL take the synopsis that spec states and write and spend only what it states: `config` ([RST-B31](run-settings-and-overrides.spec.md)), `audit` ([AUD](workflow-audit.spec.md)), `batch` ([ADR `batch-is-a-one-node-orchestration`](../adr/batch-is-a-one-node-orchestration.adr.md)), `orchestrate` ([ORC-B24, ORC-B2, ORC-B6, ORC-B10, ORC-B14](orchestration.spec.md)), `schedule` ([SCH-B27](schedules.spec.md), [TCK](schedule-ticks-and-unattended-fires.spec.md)), `stop` ([RCT](run-control.spec.md)), `handover` ([LRH-B2](lost-runner-hand-over.spec.md)), `worktree` ([WTR-B27](worktree-mode.spec.md)), `update` and `install` and `workflows` ([UPD](engine-update.spec.md)), `upgrade` and `upgrade-check` ([WUP](workflow-upgrade.spec.md)), `stats` ([OBS-B15](observability-and-cost.spec.md), [CST-B10, CST-B12, CST-B13, CST-B14, CST-B15, CST-B16](central-run-stats.spec.md)), `aggregate` ([RSA-B19](run-statistics-aggregate.spec.md)), `store` ([LOS-B14, LOS-B15](local-observability-store.spec.md)), `hooks` ([HOK](lifecycle-hooks.spec.md)), `improve` ([PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22](improvement-proposals.spec.md), [SRV-B23](session-review.spec.md), [CAN-B1](cause-analysis.spec.md), [CRV-B11](cause-rates-by-version.spec.md)), `label` and `labels` ([FBK](feedback-and-judge-reliability.spec.md)), `evals` ([EVS](eval-suites.spec.md), [JCL-B14, JCL-B18](judge-calibration.spec.md), [LIF-B7 to LIF-B16](lifecycle-and-evals.spec.md), [CCI-B1 for `evals draft`, CCI-B6 for `evals add`, CCI-B10 for `evals reach`](calibration-case-intake.spec.md), [LPC-B5 for `evals sheet`, LPC-B10 for `evals confirm`](label-proposals-and-bulk-confirmation.spec.md)), `promote-check` ([PRO](promotion-check.spec.md)), `carry` ([CAR](run-state-on-a-branch.spec.md)), `supervision` ([SHL-B14, SHL-B15](plugin-shell.spec.md), [SCO-B16](supervision-cost.spec.md)), `author` ([AUT-B11, AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md), [SCF-B23](blueprint-and-scaffold.spec.md)), `blueprint`, `literals` and `scaffold` ([SCF-B23](blueprint-and-scaffold.spec.md)), `outcome` ([OUT-B18, OUT-B19, OUT-B20, OUT-B21](run-outcome.spec.md)), `self-check` ([CHK-B17](check-contract-and-command-runs.spec.md)) and `why` ([STD-B1, STD-B3](stop-document.spec.md)).
 
 - GIVEN `upgrade-check <workflow>` WHEN it runs THEN it does what `upgrade <workflow> --check` does
 - GIVEN `supervision hook <event>` with an event's JSON on standard input WHEN it runs THEN it appends to the journal and exits 0 whatever happens
@@ -256,7 +256,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 
 ## Acceptance criteria
 
-- CLI-AC1 (CLI-B8, CLI-B5, CLI-B6): Every read-only verb leaves a fixture state root's hash unchanged and starts no process except the read-only probes of `executors --probe`
+- CLI-AC1 (CLI-B8, CLI-B5, CLI-B6): Every read-only verb leaves the hash of a fixture state root unchanged, one that holds a lost runner included, and starts no process except the read-only probes of `executors --probe`
 - CLI-AC2 (CLI-B1): `run --check` and `run` agree on every refusal in a corpus of requests
 - CLI-AC3 (CLI-B2, CLI-B7): Every verb word is refused as a request's first word, and the verb words in CLI-B7 equal the verbs the built CLI accepts
 - CLI-AC4 (CLI-B4, CLI-B17, CLI-B18, CLI-B19): The exit codes this spec names equal the engine's exit-code constants by a drift test against [CON-B12, CON-B13](contracts.spec.md)

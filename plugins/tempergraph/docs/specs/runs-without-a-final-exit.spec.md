@@ -11,7 +11,7 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 - `friction-filing-decisions.spec.md`: a finding files by the count only on a majority of its recorded answers (FFD-B1); the judge is told that attribution can file by the count (FFD-B6)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11)
-- `run-control.spec.md`: not live (RCT-B3)
+- `lost-runner-hand-over.spec.md`: the hand-over verb (LRH-B2)
 - `run-detail-document.spec.md`: health (RDD-B14)
 - `session-review.spec.md`: review setting (SRV-B13); signals and what they read (SRV-B16)
 - `supervision-metrics.spec.md`: touches (SUP-B9)
@@ -133,32 +133,32 @@ WHEN the loop child binds a finding to the segment it was made in, for the frict
 
 ### SIL-B29 A lost runner is a final exit
 
-WHEN `status`, `stop` or `attention` reads a thread whose runner is gone without an exit, that is whose lock is not held and whose newest segment started and wrote no `run_exit` (a process killed, crashed or cut off by its caller's timeout, which the engine cannot tell apart, [RDD-B14](run-detail-document.spec.md)), and whose newest record is at most `lost_runner.window_days` (7) days old ([IMD-B23](improvement-data.spec.md)), THE engine SHALL treat that segment as a final exit with exit code 5 and reason `runner_lost`, writing the records of SIL-B8 and starting the loop under SIL-B1, SIL-B10 and SIL-B31.
+WHEN `handover` (LRH-B2) selects a thread whose lock is not held, whose newest segment started and wrote no `run_exit` (a runner killed, crashed or timed out, [RDD-B14](run-detail-document.spec.md)) and whose newest record is at most `lost_runner.window_days` ([IMD-B23](improvement-data.spec.md)) days old, THE engine SHALL treat that segment as a final exit with exit code 5 and reason `runner_lost`, writing the records of SIL-B8 and starting the loop under SIL-B1, SIL-B10 and SIL-B31.
 
-- GIVEN a dev-mode run whose process was killed in unit `code` after its check failed once WHEN `status` runs THEN one ledger row with exit code 5 and reason `runner_lost`, a `check_fail:code` finding in `findings.json` and a hand-off ticket exist, and `status --detail` still shows `health.orphaned` true and the thread resumable ([DUR-B2](durability-and-resume.spec.md))
-- GIVEN that thread WHEN `attention` runs, or `stop` names it, THEN the same records and ticket exist, and `stop` exits 2 as [RCT-B3](run-control.spec.md) says
-- GIVEN a thread whose newest record is 8 days old WHEN `status` runs THEN nothing is written
+- GIVEN a dev-mode run whose process was killed in unit `code` after its check failed once WHEN `handover` runs THEN one ledger row with exit code 5 and reason `runner_lost`, a `check_fail:code` finding in `findings.json` and a hand-off ticket exist, and `status --detail` still shows `health.orphaned` true and the thread resumable ([DUR-B2](durability-and-resume.spec.md))
+- GIVEN a thread whose newest record is 8 days old WHEN `handover` runs THEN nothing is written
+- GIVEN a thread whose run lock is held WHEN `handover` selects it THEN nothing is written for it and its run goes on
 
 ### SIL-B30 A lost runner is recorded once
 
-WHEN `status`, `stop` or `attention` reads a lost runner whose segment is already recorded as an exit, or reads it at the same moment as another of them, THE engine SHALL write no second ledger row, no second findings entry and no second ticket for that segment.
+WHEN `handover` selects a lost runner whose segment an earlier hand-over recorded as an exit, or selects it at the same moment as another `handover`, THE engine SHALL write no second ledger row, no second findings entry and no second ticket for that segment.
 
-- GIVEN a lost runner WHEN `status` runs twice THEN the ledger holds one `runner_lost` row for it, one ticket was written and, after the loop child ends, `loop.jsonl` holds one `loop_started`
-- GIVEN a lost runner WHEN `status` and `attention` run at the same moment THEN the ledger holds one `runner_lost` row for it and one ticket was written
+- GIVEN a lost runner WHEN `handover` runs twice THEN the ledger holds one `runner_lost` row for it, one ticket was written and, after the loop child ends, `loop.jsonl` holds one `loop_started`
+- GIVEN a lost runner WHEN two `handover` run at the same moment THEN the ledger holds one `runner_lost` row for it and one ticket was written
 
 ### SIL-B31 Once per thread
 
 WHEN a lost runner has started the loop for a thread THE engine SHALL start no second loop for a lost runner of that thread, however often the thread is resumed.
 
-- GIVEN a thread whose lost runner started the loop WHEN it is resumed, lost again and read by `status` THEN the later segment has its own ledger row with exit code 5 and reason `runner_lost` and no second ticket is written
+- GIVEN a thread whose lost runner started the loop WHEN it is resumed, lost a second time and `handover` runs THEN the later segment has its own ledger row with exit code 5 and reason `runner_lost` and no second ticket is written
 - GIVEN a thread whose lost runner started the loop WHEN it is resumed and finishes THEN its final exit starts the loop under SIL-B1 as any final exit does
 
-### SIL-B32 The finding verbs keep their results
+### SIL-B32 A hand-over that cannot be recorded leaves nothing
 
-WHEN `status`, `stop` or `attention` hands a lost runner to the loop THE engine SHALL print the document or message and exit with the code it would without the hand-off, even when the hand-off fails, and start no session of its own.
+WHEN `handover` cannot write the ledger row of a lost runner's segment THE engine SHALL write no finding, ticket or record for that segment and start no session, so that a later `handover` records it whole.
 
-- GIVEN a lost runner and a ledger that cannot be written WHEN `status` runs THEN it prints its document and exits 0
-- GIVEN a lost runner WHEN `stop` names it THEN it exits 2 with the message of [RCT-B3](run-control.spec.md)
+- GIVEN a lost runner and a ledger that cannot be written WHEN `handover` runs THEN no finding, ticket or `finding_recorded` record exists for the thread, no `run_exit` is written and no session starts
+- GIVEN that thread WHEN `handover` runs on a ledger that can be written THEN the segment is recorded and handed to the loop under SIL-B31
 
 ## Acceptance criteria
 
@@ -187,10 +187,9 @@ WHEN `status`, `stop` or `attention` hands a lost runner to the loop THE engine 
 - SIL-AC60 (SIL-B37): A fixture decision given with `--reason judge_error` gives a friction judge prompt that names the operator reason `judge_error` for the finding of the paused segment, and one given with no reason gives a prompt that says no operator reason was given
 - SIL-AC61 (SIL-B50): The prompt that a fixture friction judge session receives when a finding of a paused segment is in it holds the sentence of SIL-B50
 - SIL-AC62 (SIL-B51): A fixture thread of two paused segments and a final one, whose paused-segment findings are some with and some without a segment start, gives every one of them its row and each paused segment its section, and a fixture finding made within the second of its segment's `run_exit` is bound to that segment
-- SIL-AC22 (SIL-B29): A fixture thread whose process died after a failed check, with no `run_exit`, leaves after `status` one ledger row with exit code 5 and reason `runner_lost`, a `check_fail` finding in `findings.json` and one ticket, and `status --detail` still shows `health.orphaned` true
-- SIL-AC23 (SIL-B29): After `attention`, and after `stop` (which exits 2), the same fixture leaves the same records and ticket as after `status`
-- SIL-AC24 (SIL-B29): The same fixture with its newest record older than 7 days leaves the state root unchanged after `status`
-- SIL-AC25 (SIL-B30): Two runs of `status`, and one `status` with one `attention` at the same moment, on a fixture lost runner leave one `runner_lost` ledger row and one ticket
-- SIL-AC26 (SIL-B31): A fixture thread whose lost runner started the loop and that is resumed and lost again leaves a second `runner_lost` ledger row and no second ticket
+- SIL-AC22 (SIL-B29): A fixture thread whose process died after a failed check, with no `run_exit`, leaves after `handover` one ledger row with exit code 5 and reason `runner_lost`, a `check_fail` finding in `findings.json` and one ticket, and `status --detail` still shows `health.orphaned` true
+- SIL-AC24 (SIL-B29): The same fixture with its newest record older than 7 days, and a fixture thread whose run lock is held, leave the state root unchanged after `handover`
+- SIL-AC25 (SIL-B30): Two runs of `handover`, and two `handover` at the same moment, on a fixture lost runner leave one `runner_lost` ledger row and one ticket
+- SIL-AC26 (SIL-B31): A fixture thread whose lost runner started the loop and that is resumed, lost a second time and handed over a second time leaves a second `runner_lost` ledger row and no second ticket
 - SIL-AC27 (SIL-B31): A fixture thread whose lost runner started the loop and that is then resumed and finishes has two tickets in all, one for each end
-- SIL-AC28 (SIL-B32): With a ledger that cannot be written, `status` on a fixture lost runner prints its document and exits 0, and `stop` exits 2 with the message of RCT-B3
+- SIL-AC28 (SIL-B32): With a fixture ledger that cannot be written, `handover` on a fixture lost runner leaves no finding, ticket or `run_exit` and starts no session, and a later `handover` on a ledger that can be written records the segment

@@ -22,6 +22,7 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")  # a workflow name, kebab-case
 RESERVED_PREFIXES = ("claude-", "anthropic-", "anthropics-", "cc-plugin-")  # Claude Code reserves these
 ENTRY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):([A-Za-z_][A-Za-z0-9_]*)$")
 DOCS_RE = re.compile(r"^(provisional|[a-z0-9][a-z0-9._-]{0,63})$")
+MIN_ENGINE_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")  # PEM-B1: exactly three whole numbers
 PLUGIN_JSON = Path(".claude-plugin") / "plugin.json"
 ENGINE_JSON = Path("tempergraph.json")
 PYPROJECT = Path("workflow") / "pyproject.toml"
@@ -224,8 +225,12 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
             for k, v in budgets.items()):
         out.append(_err("manifest", "text_budgets must map a package-relative glob to a positive number of "
                         "characters, such as {\"prompts/*.md\": 12000}"))
+    min_engine = engine.get("min_engine")
+    if "min_engine" in engine and not (isinstance(min_engine, str) and MIN_ENGINE_RE.fullmatch(min_engine)):
+        out.append(_err("manifest", f"min_engine {min_engine!r} must be three whole numbers separated by dots, "
+                        "such as \"0.12.0\""))
     unknown = set(engine) - {"schema_version", "name", "entry", "workflow_api", "docs", "surfaces", "audit",
-                             "step_files", "text_budgets", "improvement"}
+                             "step_files", "text_budgets", "improvement", "min_engine"}
     if unknown:
         out.append(_err("manifest-field-unknown", f"tempergraph.json fields {sorted(unknown)} are unknown "
                         "(the version comes from plugin.json)", "warning"))
@@ -234,7 +239,8 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
         return out
     return Manifests(plugin=plugin, engine=PackageManifest(
         schema_version=1, name=str(name), entry=str(entry), workflow_api=int(api or 0), docs=str(docs),
-        surfaces=dict(surfaces), audit=dict(audit), step_files=tuple(step_files), text_budgets=dict(budgets)))
+        surfaces=dict(surfaces), audit=dict(audit), step_files=tuple(step_files), text_budgets=dict(budgets),
+        min_engine=min_engine if isinstance(min_engine, str) else None))
 
 
 def read_manifest(package_path: Path) -> PackageManifest | list[Finding]:

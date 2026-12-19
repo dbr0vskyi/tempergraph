@@ -1,0 +1,495 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.1",
+  "entries": [
+    {
+      "id": "E0.12.1-1",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the wording of the notes of 0.12.0 changes; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes.",
+      "group": "Release notes",
+      "note": "The wording of the change notes of 0.12.0 is rewritten for readers: each entry's group names its topic, and the release of 0.12.0 carries a title, an intro, a summary, highlights and the step to take for the changed exit code of a wait. No entry of 0.12.0 changes in what it records."
+    },
+    {
+      "id": "E0.12.1-2",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The engine's published wheel and source archive hold the change notes and every other data file the engine reads.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "an engine installed from the published files now holds the change notes it already read from a staged engine; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The engine's wheel and source archive now hold the change notes and every other data file the engine reads.",
+      "group": "Release notes",
+      "note": "The data files below the engine's data folder, among them the change notes of every release, were left out of the published files. An engine installed from them now answers about change notes, pending items and changes as the staged engine does."
+    },
+    {
+      "id": "E0.12.1-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A lost runner is handed to the improvement loop by `handover`, and `status`, `attention`, `stop` and `why` write nothing and name it.",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "`status`, `attention` and `stop` no longer hand a lost runner to the loop and nothing calls `handover` for you; a script or agent that relied on them must run `tempergraph handover`, or a job of the operating system's scheduler must"
+      },
+      "proof": [
+        "LRH-AC1",
+        "LRH-AC2",
+        "LRH-AC3",
+        "LRH-AC4",
+        "LRH-AC5",
+        "LRH-AC6"
+      ],
+      "line": "`status`, `attention` and `stop` only read now; to hand a lost runner to the improvement loop, run `handover`.",
+      "group": "Lost runners",
+      "note": "`tempergraph handover [<selector>]` is the one hand-over of a lost runner: it records the thread as exit 5 with reason `runner_lost` and hands it to the improvement loop, within 7 days of the newest record and once per thread, and prints one `thread_id` and `result` for each lost runner it met (`handed_over`, `already_handed_over` or `failed`; exit 5 on `failed`). `status`, `status <thread>`, `attention`, `stop` and `why` write nothing and start nothing for a lost runner: `status` shows `hand_over` with the command, `attention` lists an item of kind `lost_runner`, and the stop document names the verb. A thread that was lost before this version and not yet recorded stays unrecorded until `handover` runs. Nothing calls `handover` by itself: a person runs it, or an agent under the operate skill, or a job the person sets in the operating system's scheduler; a thread resumed before it is handed over keeps its lost segment unrecorded."
+    },
+    {
+      "id": "E0.12.1-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A grader trial that loses a case is not comparable, and a judge-graded first-pass-yield trial waits for its judge.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a stored trial and proposal read as before; only trials started after the change take the new verdict and the new target rules"
+      },
+      "proof": [
+        "TCO-AC1",
+        "TCO-AC2",
+        "TGT-AC1",
+        "TGT-AC4"
+      ],
+      "line": "A grader trial that loses a case is marked not comparable; a trial on a judged unit waits until its judge is reliable and accepted.",
+      "group": "Improvement loop",
+      "note": "A grader trial that lists an unscorable case now ends not_comparable with the reason unscorable_cases and opens no pull request; report --loop counts it apart. A trial on first_pass_yield of a unit whose gate has a judge is refused before spend unless that judge is reliable and accepted, and a trial with no target takes run_cost for a judged unit, first_pass_yield for an unjudged one and label_agreement for a grader proposal."
+    },
+    {
+      "id": "E0.12.1-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "A gate can declare readers that read each item of a set and report under the heading Reader results.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the declaration readers is new and optional; a workflow that does not declare it runs as before"
+      },
+      "proof": [
+        "RDR-AC1",
+        "RDR-AC2",
+        "RDR-AC3",
+        "RDR-AC4",
+        "RDR-AC5",
+        "RDR-AC6",
+        "RDR-AC7",
+        "RDR-AC8",
+        "RDR-AC9",
+        "RDR-AC10",
+        "RDR-AC11",
+        "RDR-AC12"
+      ],
+      "line": "A gate can read each item of a set in its own session before the judge, and the judge sees the results under Reader results.",
+      "group": "Gates",
+      "note": "The gate declaration readers starts one session for each item of a set, keeps each ended result so a rerun of the attempt starts only readers that have not ended, counts their cost against the run's cap, and gives the judge the results under the heading Reader results."
+    },
+    {
+      "id": "E0.12.1-6",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A command run at the base gets the base checkout's source first: entries of the engine's PYTHONPATH into the workspace are repointed or left out, and a looping link is the one refusal.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call whose PYTHONPATH names the workspace or the main checkout now starts with the entry repointed to the base checkout or left out; a command not run at the base keeps its environment"
+      },
+      "proof": [],
+      "line": "A check's command at the base is no longer refused because the Python search path names your workspace; the entry is repointed or left out.",
+      "group": "Gates",
+      "note": "A command a check runs at the base no longer is refused when the engine's PYTHONPATH names the workspace or the main checkout. Each such entry is mapped to the same place of the base checkout where it holds one and left out where it does not; other entries stay in order after the folders of python_path. A PYTHONPATH entry that is a looping link is the one refusal, with the reason 'not a base run: environment cannot be cleaned'. The reuse key holds no environment and is as before, and commands not run at the base keep the engine's environment."
+    },
+    {
+      "id": "E0.12.1-7",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A ruling's help says it never leaves out or changes a criterion; the stop and detail documents give the continuation command; the outcome record and the `run` row list and count the rulings.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the words and documents gain keys and a record gains a list only when a thread holds a ruling; no setting, declaration or stored document of a workflow changes, and a row with no count is read as unmeasured"
+      },
+      "proof": [
+        "RCW-AC1",
+        "RCW-AC2",
+        "RCW-AC3",
+        "RCW-AC4",
+        "RCW-AC5",
+        "RCW-AC6",
+        "RCW-AC7",
+        "RCW-AC8",
+        "RCW-AC9",
+        "RCW-AC10",
+        "RCW-AC11",
+        "RCW-AC12",
+        "RCW-AC13",
+        "RCW-AC14"
+      ],
+      "line": "The help says a ruling only clarifies a criterion; the stop document and `status --detail` show how to continue a thread that leaves one out.",
+      "group": "Rulings",
+      "note": "The help of `resume --ruling` and `rerun --ruling`, the stop document of a paused thread, the operate skill and the pauses reference say in one sentence that a ruling says how to read a criterion or settles a dispute between judges and never leaves one out or changes it; that is done by a continued thread (`run --continues ... --left-out` or `--changed`). The stop document (`continue_with`) and `status --detail` (`run.continue_with`) give that command for a paused, stopped, unfinished or finished thread. The outcome record lists each ruling the thread holds (`rulings`: id, given_at, applies_to, at, caller_kind; no text), and the `run` row and the stats row hold `rulings_given` only when the thread holds one; a row with no count is read as unmeasured, never as 0."
+    },
+    {
+      "id": "E0.12.1-8",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "A package may state the lowest engine it works with in `min_engine`, and an older engine refuses it as `engine_too_old`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the field min_engine is new and optional; a package that does not state it loads as before"
+      },
+      "proof": [
+        "PEM-AC1",
+        "PEM-AC2",
+        "PEM-AC3",
+        "PEM-AC4",
+        "PEM-AC5",
+        "PEM-AC6",
+        "PEM-AC7",
+        "PEM-AC8",
+        "PEM-AC9"
+      ],
+      "line": "A package may state the lowest engine it works with; an older engine refuses it, naming both versions.",
+      "group": "Packages and engine version",
+      "note": "A package whose engine manifest states min_engine above the running engine is refused by workflows register, recorded not_loaded with the reason engine_too_old by reconcile and reinstall, and refused by run and run --check before any session. The message names both versions and `tempergraph update`. workflows list gives every row min_engine and engine_too_old, and update --check prints a workflow line with engine_update (gives or does_not_give) for such a package. A pin is kept."
+    },
+    {
+      "id": "E0.12.1-9",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The improvement loop files a finding only on a second run or a remedy rule, `improve held` lists the held ones, and a repeated sighting edits one comment.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or stored document of a workflow changes; findings held back are recorded and file when a second run or a remedy rule meets them"
+      },
+      "proof": [
+        "HLF-AC1",
+        "HLF-AC5",
+        "HLF-AC8",
+        "SAC-AC1"
+      ],
+      "line": "The improvement loop files a finding only after a second run sees it or a known remedy applies; `improve held` lists the held ones.",
+      "group": "Improvement loop",
+      "note": "A finding that would file is held with the reason `one_run` until a second run saw it or a rule of the remedy table names its remedy (an outcome-lens fault of the engine is not held), and the causes `answer_overrode`, `upstream_confirmed`, `retry_same_failure`, `agent_decided` and `pushback` are held `never_filed`. The remedy table gains a rule for each cost cause. `tempergraph improve held [--json]` lists the findings still held, count first, from files only. A sighting of a cause with an open loop issue adds one \"seen again\" comment and each later sighting edits that comment in place; an edit does not count toward the day's bound."
+    },
+    {
+      "id": "E0.12.1-10",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A check's result may name the back target of a gate with no judge among several, and may state that a criterion cannot be met.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the result fields back_to and cannot_be_met are new and optional; a gate that lists one back target and a check that states nothing behave as before"
+      },
+      "proof": [
+        "CBT-AC1",
+        "CBT-AC2",
+        "CBT-AC3",
+        "CNM-AC8",
+        "CNM-AC9",
+        "CNM-AC10",
+        "CNM-AC11",
+        "CNM-AC12"
+      ],
+      "line": "A gate's check can name the step a failed run goes back to and state that a criterion cannot be met, which pauses the gate.",
+      "group": "Gates",
+      "note": "A gate with no judge and on_fail back may list several back targets, and the result of its check names the one a failed result goes to in back_to; a gate that lists one target goes there when the result names none, and a result that names an unlisted target or none among several is refused as a check that raises is, a FAIL that spends a retry. A check's result may also hold cannot_be_met, an object from a criterion of its gate to a text: the check record keeps each text as one line cut to 300 characters, and the gate pauses with the reason cannot_be_met, whatever the result and the grades, spending no retry. The payload, why and status --detail give each statement with its criterion, fact and source (check or judge)."
+    },
+    {
+      "id": "E0.12.1-11",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "A blueprint may hold up to 30 units, where it held at most 20.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a blueprint of 20 units or fewer reads as before"
+      },
+      "proof": [
+        "SCF-AC1",
+        "SCF-AC3"
+      ],
+      "line": "A blueprint may hold up to 30 units, where it held at most 20.",
+      "group": "Packages and engine version",
+      "note": "A workflow of the real world needs a 21st unit, and no earlier reason for the limit of 20 is written down, so the limit is 30. `blueprint check` reads a blueprint of 1 to 30 units, and a 31st unit is refused as `blueprint-invalid` at `$.units` with a message that names the limit. A blueprint of 21 to 30 units is scaffolded and compared with its workflow as any other. An older engine refuses a blueprint of 21 to 30 units as `blueprint-invalid`; a package that holds one may state `min_engine`."
+    },
+    {
+      "id": "E0.12.1-12",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A failing hold files nothing, and the loop edits only the comment it recorded itself.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a hold that works, and a comment the loop added before this version, behave as before: a comment that no record names is left alone and the loop adds one of its own"
+      },
+      "proof": [
+        "HLF-AC11",
+        "HLF-AC12",
+        "HLF-AC13",
+        "HLF-AC14",
+        "HLF-AC15",
+        "SAC-AC4",
+        "SAC-AC5",
+        "SAC-AC6",
+        "SAC-AC7",
+        "SAC-AC8"
+      ],
+      "line": "If the loop's hold fails, it files nothing, and it edits only the comment it recorded itself.",
+      "group": "Improvement loop",
+      "note": "When the hold cannot be applied at an exit, each finding that would file (an outcome-lens fault of the engine excepted) is recorded `hold_unavailable`, nothing is filed, commented on or queued for it, and the exit code is unchanged; a later exit with a working hold decides it again. `improve held` lists a finding held at several exits once with its latest reason and marks a dry run's row. The loop records each \"seen again\" comment it adds, edits or delivers, edits and reads only that comment and takes the count and units from its record, not from the text on the host; a comment it did not record is foreign and the loop adds one of its own. A waiting edit whose count is below the count its comment shows is dropped when delivered."
+    },
+    {
+      "id": "E0.12.1-13",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A refused check result keeps its command records, so a killed command or a spent wait pauses the gate.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only a refused result whose check ran a killed command or waited out the machine's turn now pauses instead of spending a retry; no setting or declaration changes"
+      },
+      "proof": [
+        "CBT-AC4",
+        "CBT-AC5"
+      ],
+      "line": "A killed command or a spent wait now pauses the gate and spends no retry, even when the check's result was refused.",
+      "group": "Gates",
+      "note": "A result refused for an unlisted or missing back target or a statement for an undeclared criterion used to hide the commands its check ran. It now keeps them: a killed command pauses the gate with command_killed, a spent wait with machine_busy, no retry is spent, and the check record holds commands, command_count and command_digest. A refusal with no such command still spends one retry."
+    },
+    {
+      "id": "E0.12.1-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`resume` of a workflow whose package needs a newer engine exits 1 before any session and says the thread is unchanged.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the text of a refusal that already exited 1 changes; a package that states no min_engine or one at or below the engine behaves as before"
+      },
+      "proof": [
+        "PEM-AC10",
+        "DUR-AC23"
+      ],
+      "line": "`resume` of a workflow whose package needs a newer engine exits 1 before any session, names both versions and says the thread is unchanged.",
+      "group": "Packages and engine version",
+      "note": "resume now refuses a package whose min_engine is above the running engine as run does: it starts no session, writes nothing under the state root, names the workflow, both versions and tempergraph update, and says the thread is unchanged and can be resumed once the engine is updated."
+    },
+    {
+      "id": "E0.12.1-15",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine reads Antigravity `agy` output lines into session events in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the reader is reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "SSN-AC5"
+      ],
+      "line": "The engine reads Antigravity output lines into session events: groundwork for a second executor; nothing to use yet.",
+      "group": "Groundwork",
+      "note": "A new module of the executors folder turns the lines of an Antigravity run into the session events, keeps a record of reason and length for each line it cannot read, and scrubs every text it carries. No executor registers it and no verb calls it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.12.1-16",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`improve fix` records a fix for a filed finding, `improve filed` lists each filed finding's state, and `report --loop` gives precision, effect and time to fix.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new store file and new members of the loop report; nothing stored changes and every existing member stays"
+      },
+      "proof": [
+        "FFR-AC1",
+        "FFR-AC2",
+        "FFR-AC3",
+        "FFR-AC4",
+        "FFR-AC5",
+        "FFR-AC6",
+        "FFR-AC7",
+        "IMD-AC6",
+        "IMD-AC7",
+        "IMD-AC8"
+      ],
+      "line": "`improve fix` records a fix, `improve filed` shows each finding's state, and `report --loop` gives precision, effect of fixes and time to fix.",
+      "group": "Improvement loop",
+      "note": "improve fix <fingerprint> --commit/--version appends one record without text to improve/fixes.jsonl; improve filed lists every filed fingerprint with its issue, sightings, threads and state (no_fix_recorded, fix_recorded, seen_again_after_fix), runs since and sightings since. Both read only the state root and use no code host; the loop files as before. report --loop now gives issue precision, the effect of fixes (effect.window_runs, 10 by default) and time to fix, and says not enough runs where a figure has nothing to state; held after release and estimated saving stay not derived."
+    },
+    {
+      "id": "E0.12.1-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`why <thread> --full` prints the whole texts of a stop: every blocker, the newest answered pause's blockers, the step's statement and every question.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the option is new and the default forms of `why`, `wait`, `attention`, the run exit and the `stop` key are unchanged"
+      },
+      "proof": [
+        "SDF-AC1",
+        "SDF-AC2",
+        "SDF-AC3",
+        "SDF-AC4",
+        "SDF-AC5",
+        "SDF-AC6",
+        "SDF-AC7",
+        "SDF-AC8",
+        "SDF-AC9",
+        "SDF-AC10",
+        "SDF-AC11",
+        "SDF-AC12"
+      ],
+      "line": "`why <thread> --full` prints a stop whole: every blocker, the step's statement and every question.",
+      "group": "Seeing why a run stopped",
+      "note": "The full form reads the same checkpoint as `why` and writes nothing, opens no session log and adds no bound of its own. Its whole texts stay local: no published row, report, filed issue or journal holds them."
+    },
+    {
+      "id": "E0.12.1-18",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine names the outcome of an Antigravity `agy` session from its events, exit code, first error line and stop reason in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the function is reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGO-AC1",
+        "AGO-AC2",
+        "AGO-AC3",
+        "AGO-AC4",
+        "AGO-AC5",
+        "AGO-AC6",
+        "AGO-AC7",
+        "AGO-AC8",
+        "AGO-AC9",
+        "AGO-AC10",
+        "AGO-AC11",
+        "AGO-AC12",
+        "AGO-AC13",
+        "AGO-AC14",
+        "AGO-AC15",
+        "AGO-AC16"
+      ],
+      "line": "Groundwork for a second executor (Antigravity); nothing to use yet.",
+      "group": "Groundwork",
+      "note": "A pure function in the Antigravity module of the executors folder gives the outcome of one session from the lines the reader parsed, the exit code, the first line of error output and the reason the engine stopped the process: whether it succeeded, which marks a session result takes and one word of a closed list of classes. No executor registers it and no verb calls it, so no run, setting or document changes."
+    }
+  ],
+  "release": {
+    "title": "Fewer false stops, clearer stops, and a quieter improvement loop",
+    "intro": "A gate's check can send a run back to the right step or say that a criterion cannot be met. One command shows a stop in full, and the improvement loop files fewer issues. This patch version also adds capabilities; the project's convention would make it a minor version, and it is released as a patch for timing.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from; the **loop** is the self-improvement loop that files issues about runs.",
+    "summary": "Runs stop less for reasons that are not your change's fault: a gate's check can name the step to go back to or state that a criterion cannot be met, and a killed command pauses the run without spending a retry. `why <thread> --full` shows a stop whole. The improvement loop holds most findings until a second run sees them, and records fixes. A package that needs a newer engine is refused, with both versions named.",
+    "highlights": [
+      "Fewer wasted retries: a gate's check can pick the step a run goes back to, and can state that a criterion cannot be met, which pauses the run for you and spends no retry.",
+      "A killed command or a spent wait pauses the gate and spends no retry, also when the check's result was refused as malformed.",
+      "Base runs work more often: a check that runs a command at the base is no longer refused because the Python search path names your workspace; the entry is repointed to the base checkout or left out.",
+      "See why a run stopped in one command: `why <thread> --full` prints every blocker, the step's statement and every question, in text and JSON. The default forms are unchanged.",
+      "A quieter improvement loop: a finding is held until a second run sees it or a known remedy applies, `improve held` lists the held ones, and nothing is filed while the hold fails.",
+      "The loop can tell you whether a fix worked: `improve fix` records one, `improve filed` shows each filed finding's state, and `report --loop` gives issue precision, the effect of fixes and time to fix, or says there are not enough runs.",
+      "Clear refusal when a package needs a newer engine: `run` and `resume` refuse it before any session, name both versions and `tempergraph update`, and `resume` leaves the thread unchanged.",
+      "A gate can read each item of a set in its own session before its judge; the judge sees the results, ended reads are kept when an attempt reruns, and their cost counts against the run's cap.",
+      "Reading never changes a run: `status`, `attention` and `why` only read, and a lost runner is handed to the improvement loop only by `handover`.",
+      "The help for a ruling now says it only clarifies a criterion; leaving one out or changing it is done with a continued thread, and the stop document shows that command.",
+      "A blueprint may hold up to 30 units, where it held 20. An engine installed from the published wheel or source archive now answers about change notes as the staged engine does.",
+      "A grader trial that loses a case is marked not comparable and opens no pull request.",
+      "Groundwork for a second executor (Antigravity); nothing to use yet."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.12.1-3"
+        ],
+        "text": "**`status`, `attention` and `stop` no longer hand a lost runner to the improvement loop.** `status` shows `hand_over` and `attention` lists an item of kind `lost_runner`, each with the command. If a script or agent relied on a read verb for the hand-over, run `handover` instead. Nothing runs it by itself: a person, an agent under the operate skill or a job of the operating system's scheduler does."
+      },
+      {
+        "ids": [
+          "E0.12.1-8",
+          "E0.12.1-14"
+        ],
+        "text": "Update the plugin and the engine together (`tempergraph update`). A package that states `min_engine` above your engine is refused by `run` and `resume` before any session, with both versions named; a paused thread stays unchanged and can be resumed after the update."
+      },
+      {
+        "ids": [
+          "E0.12.1-10",
+          "E0.12.1-13"
+        ],
+        "text": "Check authors: a result that names an unlisted back target, or none among several, is refused like a check that raises, and spends a retry. A result that holds `cannot_be_met` pauses the gate whatever the grades, with no retry spent."
+      },
+      {
+        "ids": [
+          "E0.12.1-9",
+          "E0.12.1-12"
+        ],
+        "text": "Improvement loop: a finding that would file may now be held; `improve held` lists them. Nothing is filed while the hold is unavailable. A comment the loop did not record is left alone and the loop adds one of its own."
+      },
+      {
+        "ids": [
+          "E0.12.1-7"
+        ],
+        "text": "Known limit: the engine does not yet check that a ruling only clarifies a criterion. The help says it does; leaving out or changing a criterion is done with a continued thread."
+      }
+    ]
+  }
+}

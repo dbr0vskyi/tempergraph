@@ -15,7 +15,7 @@
         "reason": "the plan and expand checks read fewer lines of the section, two briefs and one rule file say the form, and two criterion texts change; no setting, declaration or stored document of a run changes, and a plan that lists each document as an item that begins with its path is read as before"
       },
       "line": "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
-      "group": "Plans",
+      "group": "Plan and expand",
       "proof": [
         "PDL-AC1",
         "PDL-AC2",
@@ -38,7 +38,7 @@
         "reason": "the check reads the calls of every session of the visit instead of the attempt's own; no setting, declaration or stored document of a run changes"
       },
       "line": "A retry that fixes another finding no longer fails the rule-file check for a rule file an earlier session of the visit opened.",
-      "group": "Plans",
+      "group": "Checks",
       "proof": [
         "SRC-AC3",
         "SRC-AC18"
@@ -58,7 +58,7 @@
         "reason": "the check reads the answers file the run already holds and the briefs reword one sentence; no setting, declaration or stored document of a run changes"
       },
       "line": "A hand-off that assumes, defaults or names another option for a question the owner answered now fails the discovery check.",
-      "group": "Plans",
+      "group": "Discovery",
       "proof": [
         "OWQ-AC12",
         "OWQ-AC13",
@@ -79,7 +79,7 @@
         "reason": "the criteria left outcome.json and are package facts of the specs, each proved by a test of the package; no setting, declaration a run reads or stored document of a run changes"
       },
       "line": "Run gates no longer grade statements about the package itself, and a judge marks a place it did not open instead of failing the step.",
-      "group": "Plans",
+      "group": "Judges",
       "proof": [
         "GCR-AC1",
         "GCR-AC2",
@@ -104,7 +104,7 @@
         "reason": "a repository that declares no collect_commands, or whose collection cannot be read, is checked by id as before; no setting, declaration or stored document of a run changes"
       },
       "line": "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "TRM-AC1",
         "TRM-AC2",
@@ -135,7 +135,7 @@
         "reason": "the gates leave the run's five notes out of the question whether the tree changed; no setting, declaration or stored document of a run changes"
       },
       "line": "The last gate reuses the commands the code gate passed, regenerations run before the code gate, and a changed command list pauses the run.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "VCG-AC1",
         "VCG-AC2",
@@ -160,7 +160,7 @@
       },
       "proof": [],
       "line": "`improvement.aims` in the package manifest sets the loop's cost, wall-time and outcome targets and two units' cost shares.",
-      "group": "Plans",
+      "group": "Improvement loop",
       "note": "`improvement.aims` sets `targets.cost_usd` 18.66, `targets.wall_minutes` 211.5 and `targets.met_share` 0.86, and `units.discovery.cost_share` 0.324 and `units.code.cost_share` 0.125. Each is the figure of the 48 threads of this workflow whose last segment was a final exit between 2026-12-04 and 2026-12-09 in the published run rows of the stats branch: the median cost per thread (reported, else estimated, summed over its segments), the median wall minutes per thread (summed segment `wall_s`), the share of the 43 threads that reached the outcome gate graded `met` or `met_with_open` (37), and each unit's share of the 1,014.25 USD those threads cost by unit. The cost lens measures against them in place of the engine's own ratios, and `run --check` warns when no run of the last 30 days came under a target. No judge cost share and no invariant pattern is declared: the published rows give no cost by session kind, and the boundary files are the target repository's."
     },
     {
@@ -176,7 +176,7 @@
         "reason": "a step declaration, a prompt and the triage check of the package; no setting or stored document changes"
       },
       "line": "The triage step previews its route check before it ends, and its prompt shows one worked Change section.",
-      "group": "Plans",
+      "group": "Triage",
       "proof": [
         "ts-tri-preview",
         "ts-tri-previewed",
@@ -197,7 +197,7 @@
         "reason": "the code and outcome checks of the package; no setting or stored document changes"
       },
       "line": "A verification command that failed at the base and ran no test no longer counts as environmental; the code step retries.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "ts-code-empty",
         "ts-code-base"
@@ -217,7 +217,7 @@
         "reason": "a new setting with a default that asks once; a thread that started before keeps asking at each gate only until its code gate records a fact"
       },
       "line": "A proceed answer to a failure that is also there at the base now stands for the later gates; the setting base_failures revokes it.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "ts-code-signature",
         "ts-code-answered",
@@ -261,7 +261,7 @@
         "reason": "two prompts, the code judge's brief, the code check and two criteria of the package; no setting or stored document changes"
       },
       "line": "The code prompts ask for one test per behaviour and input class, and the code judge lists duplicate, tautological and pinned tests.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "ts-code-onetest",
         "ts-code-lean"
@@ -281,7 +281,7 @@
         "reason": "computed by the checks from the repository's specs, the plan's rows and the ids its tests carry; nothing is stored and no spec file is written"
       },
       "line": "A file-to-spec index is computed at each check, and the code gate lists a changed file that an untouched spec's test reads.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "FSI-AC1",
         "FSI-AC2",
@@ -309,7 +309,7 @@
         "reason": "a plan that lists the tests the gate names, or names a test it leaves out with why, passes; no setting or stored document changes"
       },
       "line": "The plan and expand gates fail a verification list that leaves out a test pinning an edited spec, and a spec over the budget.",
-      "group": "Plans",
+      "group": "Plan and expand",
       "proof": [
         "VFL-AC1",
         "VFL-AC2",
@@ -334,7 +334,7 @@
         "reason": "a repository with no marked spec and no spec that owns a file of a plan row gets the criterion not applicable"
       },
       "line": "The plan judge grades each row against the architecture of the specs that own the row's file.",
-      "group": "Plans",
+      "group": "Plan and expand",
       "proof": [
         "ABH-AC14",
         "ABH-AC15",
@@ -375,7 +375,7 @@
         "reason": "the judges' briefs, the reader's prompt and the pauses' texts change; no setting, declaration a run reads or stored document changes"
       },
       "line": "Judges state a criterion that cannot be met as written, the review reader marks it, and a repeated block pauses showing the repeat.",
-      "group": "Plans",
+      "group": "Judges",
       "proof": [
         "JRD-AC15",
         "JRD-AC16",
@@ -401,7 +401,7 @@
         "reason": "the code and outcome checks of the package; no setting or stored document changes"
       },
       "line": "A verification command whose interpreter names a module it cannot find no longer counts as environmental; the code step retries.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "ts-code-empty"
       ],
@@ -420,7 +420,7 @@
         "reason": "the code check of the package and an optional Guard column of a plan row; no setting or stored document changes"
       },
       "line": "The code gate runs each proving test file at the base commit and fails one that passes there; a guard row is exempt.",
-      "group": "Plans",
+      "group": "Code and outcome gates",
       "proof": [
         "PTB-AC1",
         "PTB-AC2",
@@ -447,7 +447,7 @@
         "reason": "the checks of the package; no setting, declaration or stored document of a run changes"
       },
       "line": "A check's commands no longer grow with the repository's documents; a retry reuses earlier reads; a test row's stand-in is no scope cut.",
-      "group": "Plans",
+      "group": "Plan and expand",
       "proof": [
         "CMR-AC1",
         "CMR-AC2",
@@ -459,10 +459,51 @@
     }
   ],
   "release": {
-    "summary": "The plan and expand checks now read a document in a plan's Docs to update only from a list item that begins with its path, so a sentence that says a file is not updated no longer fails the plan.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from.",
+    "summary": "The code gate now fails a proving test that already passes without the change, and a verification command that ran no test fails the check as having verified nothing. The regeneration runs before the code gate, 27 criteria about the package itself leave the run's gates, and the judges' briefs changed. Use this version with engine 0.12.0 or later.",
     "highlights": [
-      "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
+      "The code gate fails a proving test file that passes at the run's base commit, unless its plan row is marked a guard.",
+      "A verification command that ran no test fails the check with a finding that says it verified nothing, and the code step retries.",
+      "A due regeneration runs before the code gate's commands, and the outcome gate reuses the commands the code gate passed.",
+      "A `proceed` answer to a failure that is also there at the base stands for the later gates, and the setting `base_failures` revokes it.",
+      "The plan and expand gates fail a verification list that leaves out a test pinning an edited spec, and a spec over the size budget.",
+      "A first run specifies only the components the request names and lists the others.",
       "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.9.0-19"
+        ],
+        "text": "**The code gate has a new blocking check: a proving test file that passes at the run's base commit now fails it.** Plans: make the test assert what the change does, or mark a test that guards behaviour the change must not alter in the plan row's `Guard` column. A run that cannot show it, for example with no declared `python_path`, fails nothing."
+      },
+      {
+        "ids": [
+          "E0.9.0-9",
+          "E0.9.0-18"
+        ],
+        "text": "**A verification command that fails the way it fails at the base and ran no test now fails the check as having verified nothing,** where it used to count as environmental and pause with `proceed` among the answers. This covers a command that ended at collection, at a usage error or with no test collected, and one whose interpreter cannot find a module. Correct the command in the plan."
+      },
+      {
+        "ids": [
+          "E0.9.0-4",
+          "E0.9.0-17"
+        ],
+        "text": "**The review, code and outcome judges' briefs changed, as did those of the other steps' judges, and 27 criteria about the package itself left the run's gates.** Scripts that read those criteria in the outcome file must stop; their eval scores of the judges read stale until you re-score them."
+      },
+      {
+        "ids": [
+          "E0.9.0-6"
+        ],
+        "text": "**The regeneration unit now runs before the code gate's commands, and a changed list of verification commands pauses the run at the outcome gate** with kind `escalation`. Answer it as any pause."
+      },
+      {
+        "ids": [
+          "E0.9.0-19",
+          "E0.9.0-7"
+        ],
+        "text": "**Update the engine to 0.12.0 or later first:** the code gate's base run uses a check call that earlier engines lack."
+      }
     ]
   }
 }

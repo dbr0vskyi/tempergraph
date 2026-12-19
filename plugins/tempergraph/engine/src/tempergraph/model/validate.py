@@ -420,10 +420,7 @@ class _Validator:
             self.err("back-with-judge", name, "`on_fail: back` is declared on a gate with a judge; the judge "
                                               "decides where a run goes back")
         if not g.back_targets:
-            self.err("back-target-missing", name, "`on_fail: back` needs one back target")
-        elif len(g.back_targets) > 1:
-            self.err("back-targets-many", name, "`on_fail: back` takes exactly one back target, "
-                                                f"not {len(g.back_targets)}")
+            self.err("back-target-missing", name, "`on_fail: back` needs a back target")
 
     def _may_skip(self, name: str, g: Any) -> None:  # WFM-B14
         if not g.judge_may_skip:
@@ -493,6 +490,7 @@ class _Validator:
         self._may_skip(name, g)
         self._back(name, g)
         self._fallback(name, u)
+        self._readers(name, u)
         if u.kind not in ("ask", "wait"):
             for label, d in (("ask", u.ask), ("wait", u.wait)):
                 if d is not None:
@@ -557,6 +555,30 @@ class _Validator:
                     self.err("criterion-invalid", name, problem)
             if not c.check_method.strip():
                 self.warn("criterion-no-check-method", name, f"criterion {c.id or c.text[:30]!r} has no check method")
+
+    def _readers(self, name: str, u: UnitSpec) -> None:
+        """RDR-B2: the refusals of a gate's `readers`, each with a finding code of its own."""
+        r = u.gate.readers
+        if r is None:
+            return
+        s = self.spec
+        if u.gate.judge is None:
+            self.err("readers-no-judge", name, "`readers` hand their results to the gate's judge: the gate needs one")
+        src, key = r.items_from
+        order = list(s.order)
+        if src not in s.units or src not in order or name not in order or order.index(src) >= order.index(name):
+            self.err("readers-items-unit", name, f"readers' items_from names {src!r}, which does not precede the "
+                                                 "gate's unit")
+        elif key not in _produced(s.units[src]) or key not in self._earlier_keys(name)["all"]:
+            self.err("readers-items-key", name, f"{src!r} produces no {key!r} on every path into the gate's unit")
+        if isinstance(r.max_items, bool) or not isinstance(r.max_items, int) or not 1 <= r.max_items <= 50:
+            self.err("readers-max-items", name, "readers' `max_items` must be an integer from 1 to 50")
+        if isinstance(r.timeout_s, bool) or not isinstance(r.timeout_s, int) or r.timeout_s < 1:
+            self.err("readers-timeout", name, "readers' `timeout_s` must be a whole number of seconds, at least 1")
+        if not isinstance(r.instruction, str) or not r.instruction.strip():
+            self.err("readers-instruction", name, "readers' `instruction` must not be empty")
+        if r.extract is not None:
+            self._callable(name, r.extract, "readers extract")
 
     def _map(self, name: str, u: UnitSpec) -> None:
         """MAP-B11 and the limits of MAP-B7: the mode, `concurrency` of a concurrent map, a concurrent map whose

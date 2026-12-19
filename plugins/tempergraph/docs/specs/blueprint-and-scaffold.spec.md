@@ -49,6 +49,7 @@ WHEN `scaffold` runs on an approved one-unit session THE scaffold SHALL write th
 WHEN the built spec differs from the approved blueprint in a compared field THE engine SHALL report the difference in words with its two fixes at rung 2.
 
 - GIVEN a package whose person added `approval=True` to `draft` without changing the blueprint WHEN `author verify` runs THEN rung 2 reports "draft now pauses for approval after a pass; the blueprint does not"
+- GIVEN a package scaffolded from a 30-unit blueprint WHEN `author verify` runs THEN rung 2 reports no difference
 
 ### SCF-B5 A literal
 
@@ -76,9 +77,10 @@ WHEN a seed is graded differently on its two gradings at rung 8 THE engine SHALL
 
 ### SCF-B9 The blueprint
 
-WHEN `blueprint.json` is read, stating only what was decided, an omitted field taking its default THE engine SHALL read `schema_version` (`1`); `name` (the workflow name, [PKG-B14](workflow-package.spec.md), a name ending in `-tgraph`, with a reserved prefix or over 57 characters being `blueprint-invalid`); `units` (1 to 20 of `{name, kind, summary, produces[], reads[], gate: {check, judge, signoff}, on_fail?, on_budget_spent?, approval?, back_targets[]?, executor?, sizing, judge_sizing}`, `kind` a release kind, `summary` at most 60 characters (`summary-too-long`), `reads` naming earlier `produces` keys); `flow` (unit to `{route: [targets]}`, `{switch: {arms, default}}`, `{parallel: [branches]}`, `{map: {over: "<unit>.<key>"}}` or `{wait: {event?}}`, shape only and no predicate, `parallel`, `map` and `wait` sitting on a unit of that kind, a `map` unit being the step run per item, an `ask` unit producing `answers` only with its `reads` what the person is shown, a `wait` without `event` waiting for one named after the unit, a kind or shape of a later release `not_in_release`); `outcome_ref` (`{revision, digest}`, the digest a SHA-256 of the outcome as canonical JSON with sorted keys and no spaces, without its `revisions` history); and `input` (`{kind, parameters}`); holding no criteria, prompts, tools or paths, and stating no sub-workflow or which branches write.
+WHEN `blueprint.json` is read, stating only what was decided, an omitted field taking its default THE engine SHALL read `schema_version` (`1`); `name` (the workflow name, [PKG-B14](workflow-package.spec.md), a name ending in `-tgraph`, with a reserved prefix or over 57 characters being `blueprint-invalid`); `units` (1 to 30 of `{name, kind, summary, produces[], reads[], gate: {check, judge, signoff}, on_fail?, on_budget_spent?, approval?, back_targets[]?, executor?, sizing, judge_sizing}`, `kind` a release kind, `summary` at most 60 characters (`summary-too-long`), `reads` naming earlier `produces` keys); `flow` (unit to `{route: [targets]}`, `{switch: {arms, default}}`, `{parallel: [branches]}`, `{map: {over: "<unit>.<key>"}}` or `{wait: {event?}}`, shape only and no predicate, `parallel`, `map` and `wait` sitting on a unit of that kind, a `map` unit being the step run per item, an `ask` unit producing `answers` only with its `reads` what the person is shown, a `wait` without `event` waiting for one named after the unit, a kind or shape of a later release `not_in_release`); `outcome_ref` (`{revision, digest}`, the digest a SHA-256 of the outcome as canonical JSON with sorted keys and no spaces, without its `revisions` history); and `input` (`{kind, parameters}`); holding no criteria, prompts, tools or paths, and stating no sub-workflow or which branches write.
 
-- GIVEN a blueprint with 21 units WHEN `blueprint check` runs THEN it fails with the path
+- GIVEN a blueprint with 30 units WHEN `blueprint check` runs THEN it reports no finding at `$.units`
+- GIVEN a blueprint with 31 units WHEN `blueprint check` runs THEN it fails `blueprint-invalid` at `$.units`, the message naming the limit 30
 
 ### SCF-B10 Sizing
 

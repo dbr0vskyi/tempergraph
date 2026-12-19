@@ -6,12 +6,15 @@ What the draft pull request's description holds and how it reaches the pull requ
 
 ## Depends on
 
+- `continued-thread.spec.md`: how a label of an adjustment names a criterion (CTD-B1)
 - `delivery-level.spec.md`: the level at which the last stage opens a pull request (DLV-B2)
 - `side-by-side-runs.spec.md`: the existing gaps the outcome check reports (SBS-B7)
 - `verification-commands.spec.md`: the starts and the seconds of the verification commands that the outcome check records (VCG-B5)
+- `../../../tempergraph/docs/specs/thread-continuation.spec.md`: the adjustment that the last stage reads (CTN-B14)
 
 ## Does not own
 
+- How a label of an adjustment names a criterion, and what the hand-off lists of an adjustment: `continued-thread.spec.md`
 - How far the last stage takes a run's work at each delivery level: `delivery-level.spec.md`
 - The sections `Decided` and `Assumptions to confirm` (CONV-B7, CONV-B8): `conversation.spec.md`
 - When the review runs and what a blocking finding does: `independent-review.spec.md`
@@ -22,10 +25,11 @@ What the draft pull request's description holds and how it reaches the pull requ
 
 ### PRD-B1 The description lists the task's acceptance criteria
 
-WHEN the last stage writes the description THE last stage SHALL list under `Acceptance criteria of the task` the lines of the triage note's `Acceptance criteria` section, the first 14 of them.
+WHEN the last stage writes the description THE last stage SHALL list under `Acceptance criteria of the task` the lines of the triage note's `Acceptance criteria` section that are not a criterion the thread's adjustment lists as left out (CTD-B1), the first 14 of them.
 
 - GIVEN a triage note whose section holds one criterion WHEN the description is written THEN the heading lists that criterion as the note states it
 - GIVEN a triage note whose section holds 15 lines WHEN the description is written THEN the heading lists the first 14
+- GIVEN a triage note of three criteria and a thread that left out the third WHEN the description is written THEN the heading lists the first two and not the third
 
 ### PRD-B2 The description lists what each changed spec gained or lost
 
@@ -99,9 +103,25 @@ WHEN the last result of the outcome check holds the starts and the seconds of th
 - GIVEN a last result whose facts hold 2 starts and 220 seconds WHEN the description is written THEN one line starts `Verification commands:` and gives 2 starts and 220 seconds
 - GIVEN a last result that holds neither figure WHEN the description is written THEN the description has no such line
 
+### PRD-B12 The criteria left out are listed as not done
+
+WHEN the last stage writes the description of a thread whose adjustment lists a criterion as left out (CTN-B14) THE last stage SHALL list under `Criteria not done`, directly after `Acceptance criteria of the task`, each such entry with its reason and the criterion its label names (CTD-B1), under a first line that says how many criteria were left out.
+
+- GIVEN a triage note of three criteria and a thread that left out `c3` for a stated reason WHEN the description is written THEN `Criteria not done` says that one criterion was left out and lists the third criterion with that reason, and `Acceptance criteria of the task` does not list it
+- GIVEN a thread that left out an entry whose label names no criterion WHEN the description is written THEN `Criteria not done` lists the label with its reason and no criterion
+- GIVEN a thread that only changed a criterion, or one that continues none WHEN the description is written THEN the description has no `Criteria not done` heading
+
+### PRD-B13 The criteria changed are listed with their reason
+
+WHEN the last stage writes the description of a thread whose adjustment lists a criterion as changed THE last stage SHALL list under `Criteria changed`, after `Acceptance criteria of the task` and after `Criteria not done` when that heading is written, each such entry with its reason and the criterion its label names.
+
+- GIVEN a thread that changed `c1` for a stated reason WHEN the description is written THEN `Criteria changed` lists the first criterion with that reason and `Acceptance criteria of the task` still lists it as the triage note states it
+- GIVEN a thread that left out `c3` and changed `c1` WHEN the description is written THEN `Criteria not done` comes before `Criteria changed`
+- GIVEN a thread that left out a criterion and changed none, or one that continues none WHEN the description is written THEN the description has no `Criteria changed` heading
+
 ## Acceptance criteria
 
-- PRD-AC1 (PRD-B1): The description built from a triage note with one criterion lists it under `Acceptance criteria of the task`, and from a note whose section holds 15 lines lists the first 14
+- PRD-AC1 (PRD-B1): The description built from a triage note with one criterion lists it under `Acceptance criteria of the task`, from a note whose section holds 15 lines lists the first 14, and from a note of three criteria whose third the thread's adjustment left out lists the first two
 - PRD-AC2 (PRD-B2): The description built from a run that changed a spec lists under `Read these` the spec's path and its added behaviour heading, behaviour sentence and criterion and none of the added prose, names a spec with no such line changed as such, lists a changed decision record by its path, and says that none changed for a run that changed neither
 - PRD-AC3 (PRD-B3): The description built from a hand-off with one decision and `None` for open questions has `Decisions taken` and no `Open questions` heading, and one built from a code report with one deviation lists it under `Deviations from the plan`, while a code report whose deviations say `None` gives no such heading
 - PRD-AC4 (PRD-B4): The description names the triage note, the hand-off, the plan and the code report the run wrote by their paths in a line that says they are not needed for review, and names no document the run did not write
@@ -112,3 +132,5 @@ WHEN the last result of the outcome check holds the starts and the seconds of th
 - PRD-AC9 (PRD-B9): The description built from a findings document with findings 1, blocking, and 2 and 3, not blocking, lists findings 2 and 3 with their files, lines and texts after `Read these` and not finding 1, and has no such heading for a document that says `None` and for a run with no document
 - PRD-AC10 (PRD-B10): The description built from a run whose last outcome check reported existing gaps for more than one criterion has one line that starts `Existing gaps:` and names the id of each of them, each once also when an earlier result reported one of them, and the description of a run whose last result reported none has no such line
 - PRD-AC11 (PRD-B11): The description built from a run whose last outcome check holds 2 starts and 220 seconds of verification commands has one line that starts `Verification commands:` and gives both figures, and the description of a run whose last result holds neither has no such line
+- PRD-AC12 (PRD-B12): The description built in a fixture run started with `--continues` and a `--left-out` entry for the third of three criteria has a heading `Criteria not done` directly after `Acceptance criteria of the task` that says one criterion was left out and lists the third criterion with its reason, the outcome record of the same run holds the verdict `met_with_open`, an entry whose label names no criterion is listed with its label and reason, and the description of a run that only changed a criterion, or continues none, has no such heading
+- PRD-AC13 (PRD-B13): The description built in a fixture run started with `--continues`, a `--left-out` entry and a `--changed` entry lists the changed criterion and its reason under `Criteria changed` after `Criteria not done`, while `Acceptance criteria of the task` still lists the changed criterion, and the description of a run with no `--changed` entry has no such heading

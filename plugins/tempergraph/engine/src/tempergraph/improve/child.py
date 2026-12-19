@@ -745,6 +745,17 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                       **{**context, "records": _records(root, wf, etask)}))
     history = _history(root, wf, thread)
     decisions = [filing.decide(c, history, str(t.get("issue_repository") or "")) for c in cands]
+    try:  # HLF-B1, HLF-B5: the hold above `decide`; a failed hold holds each finding it could have held (HLF-B11, SIL-B1)
+        from tempergraph.improve import hold
+
+        reruns = hold.rerun_map(root, wf)
+        decisions = [hold.apply(d, history, reruns) for d in decisions]
+    except Exception:  # noqa: BLE001 - best effort
+        if t.get("autonomy") != "record":  # at `record` nothing files, and the ledger reads the decisions as they were
+            try:  # `filing` is loaded already: a hold that cannot even be imported is held the same way
+                decisions = [filing.unavailable(d) for d in decisions]
+            except Exception:  # noqa: BLE001 - fail closed: nothing that would file goes on to the filing
+                decisions = [d for d in decisions if d.action != "file"]
     try:  # LFS-B16: the outbox as it stood before the filing, for the ledger of reports
         outbox_before = [dict(e) for e in filing.Outbox.at(root).entries()]
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
@@ -780,7 +791,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
-        kind = {"filed": "issue_filed", "commented": "issue_commented",
+        kind = {"filed": "issue_filed", "commented": "issue_commented", "comment_edited": "comment_edited",
                                                   "analysis_commented": "analysis_commented"}.get(str(r.get("op")), "loop_result")
         d = by_fp.get(str(r.get("fingerprint")))
         extra: dict[str, Any] = {}
@@ -795,6 +806,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                 extra["signals"] = fnd.get("signals") or {}
             if d.reason in ("recurring", "local") and "machines" in d.counted:  # ENC-B2, ENC-B3
                 extra["machines"] = int(d.counted["machines"])
+        if kind == "loop_result" and r.get("op") == "recorded" and t.get("dry_run"):  # HLF-B13: a dry run's held row
+            extra["dry_run"] = True
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **extra, **r})
     acted: dict[str, Any] = {}
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room

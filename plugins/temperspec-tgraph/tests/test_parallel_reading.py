@@ -95,7 +95,9 @@ def test_the_gap_reading_unit_is_a_concurrent_read_only_map() -> None:  # AC 1, 
     assert unit.map.extract is not None and not unit.gate.back_targets
     assert sorted(unit.step.tools) == ["list", "read", "search", "web_fetch", "web_search"]  # none writes or runs
     assert set(unit.step.produces) == {"gap_finding"} and unit.step.produces["gap_finding"].max_chars == 2400  # PRL-AC9
-    assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
+    assert isinstance(unit.gate.judge, JudgeSpec)
+    assert unit.gate.check is not None and unit.gate.check.qualname == "read_gap_check"  # PRL-AC13, GFC-B7: beside its judge
+    assert unit.gate.check.module.endswith("checks")
     order = list(SPEC.order)
     assert order.index("discovery_short") < order.index("read_gap") < order.index("owner_questions")
     assert order.index("owner_questions") < order.index("ask_route") < order.index("ask_owner") < order.index("discovery")
@@ -716,12 +718,12 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
     assert compare(bp, SPEC, OUTCOME) == []
-    _check_unit_records("read_gap", ["gap_finding"], True)
+    _check_unit_records("read_gap", ["gap_finding"], True, checked=("ts-rdg-cited",))
     flow = json.loads((ROOT / "blueprint.json").read_text())["flow"]
     assert flow["read_gap"] == {"map": {"over": "triage.triage_note"}}
     assert "read_gap" in flow["triage"]["route"] and "owner_questions" not in flow["triage"]["route"]
     assert "discovery" in flow["ask_route"]["route"] and "read_gap" in flow["discovery_short"]["route"]
-    assert _sizing("discovery")["reads"] == ["answers", "gap_finding", "triage_note"]  # sorted, as compare.py reads it
+    assert _sizing("discovery")["reads"] == ["adjustment_note", "answers", "gap_finding", "triage_note"]  # sorted, as compare.py reads it
 
 
 def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
@@ -739,17 +741,15 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]
 
 
-def test_diagram_files_follow_the_spec() -> None:  # AC 5, SCF-B16
+def test_diagram_files_follow_the_spec(tmp_path: Path) -> None:  # AC 5, SCF-B16
+    # The model and the drawing are written into a folder of the test's own and checked against the spec's model; no
+    # committed diagram file is read here (a stale committed diagram is repaired by the regeneration, not by this
+    # test), so no test writes into the package folder and the tests that read `diagram/workflow.md` race no writer.
     model = diagram_model(SPEC)
-    path = ROOT / "diagram" / "model.json"
-    try:
-        have = json.loads(path.read_text(encoding="utf-8")).get("digest")
-    except (OSError, ValueError):
-        have = None
+    path = tmp_path / "diagram" / "model.json"
     drawn = "```mermaid\n" + to_mermaid(model) + "\n```\n"
-    if have != model["digest"] or not (ROOT / "diagram" / "workflow.md").is_file() \
-            or (ROOT / "diagram" / "workflow.md").read_text(encoding="utf-8") != drawn:
-        write_json(path, model, mode=0o644)
-        (ROOT / "diagram" / "workflow.md").write_text(drawn, encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_json(path, model, mode=0o644)
+    (tmp_path / "diagram" / "workflow.md").write_text(drawn, encoding="utf-8")
     assert json.loads(path.read_text(encoding="utf-8"))["digest"] == model["digest"]
-    assert (ROOT / "diagram" / "workflow.md").read_text(encoding="utf-8") == drawn
+    assert (tmp_path / "diagram" / "workflow.md").read_text(encoding="utf-8") == drawn

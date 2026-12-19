@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -285,6 +286,35 @@ def test_cre_ac6_a_run_at_the_base_imports_from_the_base_checkouts_own_folders(r
     assert late.not_started and late.at_base and late.extra["refused"] == "python path outside the workspace"
     assert len(ctx.runs) == before + 1  # CRR-AC6: the refused run is a command of the check
     assert ctx.runs[-1] is late and ctx.runs[-1].not_started
+    ctx.cleanup()
+
+
+def test_cre_ac7_a_command_in_the_workspace_gets_the_same_environment_around_a_base_call(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRE-AC7 (CRE-B8), AC 4: a call at the base does not change what an ordinary command receives
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    monkeypatch.setenv("PYTHONPATH", f"{repo}{os.pathsep}{outside}")
+    commit(repo, "showenv.py", "import os\nfor k in sorted(os.environ):\n    print(k + '=' + os.environ[k])\n")
+    base = g(repo, "rev-parse", "HEAD").strip()
+    commit(repo, "later.txt", "later\n")
+
+    def printed(ctx: CheckContext) -> str:
+        r = ctx.run("python showenv.py")
+        assert r.exit_code == 0 and not r.at_base
+        return Path(r.output_path).read_text()
+
+    plain = make(repo, tmp_path, base, base_dir=tmp_path / "b0", tag="0")
+    plain.allow = ("python showenv.py",)
+    expected = printed(plain)
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases", tag="1")
+    ctx.allow = ("python showenv.py",)
+    before = printed(ctx)
+    there = ctx.run("python showenv.py", at_base=True)
+    assert there.at_base and there.exit_code == 0 and not there.not_started
+    after = printed(ctx)
+    assert before == after == expected
+    assert f"PYTHONPATH={repo}{os.pathsep}{outside}" in after.splitlines()
     ctx.cleanup()
 
 

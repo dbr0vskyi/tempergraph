@@ -30,6 +30,7 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 ## Does not own
 
 - A command killed at its limit, from its row to its run alone: `killed-commands.spec.md`
+- The `PYTHONPATH` a command run at the base starts with and which copy of a module it imports: `command-run-overlay.spec.md`
 - The key of a stored run in the workspace, the paths a call leaves out and what the `check` record lists of a check's commands: `command-run-reuse.spec.md`
 
 ## Behaviours
@@ -232,4 +233,3 @@ WHEN a gate's check runs on the same workspace in workflows whose steps use diff
 
 - Should the check worker be kept warm across gates of one run to save the interpreter start? Until answered: one worker per check; measure first. Owner: engine implementer.
 - Not built yet: the preview's grant ships for `claude` only; the other executors get theirs with their own release. Owner: engine owner.
-- Should a run at the base put the base checkout ahead of an installed copy of the code under test? A Python package installed in editable mode loads the tree it was installed from, so a command run at the base can exercise the workspace's code. Until answered: no, the run has the workspace's environment (CHK-B18), and a workflow that compares a run at the base with its own run allows for it. Owner: engine owner.

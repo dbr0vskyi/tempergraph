@@ -24,6 +24,8 @@ from .conftest import ENGINE_ROOT, hash_tree
 from .fixtures.packages import change_notes, minimal_package, write
 from .test_install import LinkBuilder, run_install
 
+# PEM-AC7: every `workflow` line carries `min_engine` and `engine_update` (null for a package that states nothing);
+# test_every_line_kind_has_a_fixed_key_set compares the lines with these sets.
 KEYS = {
     "engine": {"kind", "says", "decision", "state", "current", "target", "digest"},
     "extras": {"kind", "says", "name", "range", "state"},
@@ -31,7 +33,7 @@ KEYS = {
     "threads": {"kind", "says", "state_root", "pinned", "reasons"},
     "store": {"kind", "says", "path", "from_layout", "backup"},
     "workflow": {"kind", "says", "name", "version", "source", "state", "dependencies", "engine_pin", "findings",
-                 "remedy"},
+                 "remedy", "min_engine", "engine_update"},
     "plugin": {"kind", "says", "plugin", "engine", "match"},
     "summary": {"kind", "says"},
     "changes": {"kind", "says", "name", "previous_version", "version", "entries", "revisions", "missing", "reason"},
@@ -141,7 +143,7 @@ def test_downgrade_and_no_engine_are_refused(installed: Path, tmp_path: Path) ->
 
 
 def test_every_line_kind_has_a_fixed_key_set(installed: Path, tmp_path: Path) -> None:
-    """UPD-AC4."""
+    """UPD-AC4, PEM-AC7."""
     pkg = minimal_package(tmp_path / "src")
     reg.register(pkg, caps())
     root = tmp_path / "repo" / ".tempergraph"

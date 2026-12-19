@@ -60,7 +60,10 @@ def test_five_runs_file_one_issue_for_the_steady_cause_and_nothing_for_the_other
     rows = [r for n in range(1, 6) for r in loop_rows(root, f"F-{n}")]
     assert len([r for r in rows if r["kind"] == "issue_commented"]) == bound
     capped = [r for r in rows if r["kind"] == "loop_result" and r.get("op") == "comment_capped"]
-    assert len(capped) == 5 - 3 - bound and all("body" not in r and "text" not in r for r in capped)
+    # SAC-B1, SAC-B6: the fifth sighting edits the one comment, which the day's bound does not count, so none is capped
+    assert not capped
+    edited = [r for r in rows if r["kind"] == "comment_edited"]
+    assert len(edited) == 5 - 3 - bound and all("body" not in r and "text" not in r for r in edited)
 
 
 def test_the_five_runs_give_the_same_reasons_as_before_the_share_rule(tmp_path: Path) -> None:  # FFD-AC10, AC 6
@@ -109,6 +112,8 @@ def working_case_ticket(root: Path, dry_run: bool) -> tuple[dict[str, Any], dict
                      "remedy": c.remedy, "fingerprint": fp, "at": stamp, "request_digest": "r1", "machine": "m",
                      **{k: f[k] for k in record.ANSWER_FIELDS if k in f}})
     record.append_findings(root, "demo", "F-1", "demo/F-1", rows)
+    # HLF-B1: a finding files from a second run, so another thread of the workflow recorded the same fingerprints
+    record.append_findings(root, "demo", "F-0", "demo/F-0", [{**r, "thread": "demo/F-0"} for r in rows])
     return ({"ticket_id": "w1", "thread": "demo/F-1", "workflow": "demo", "task_id": "F-1", "state_root": str(root),
              "issue_repository": "team/notes", "dry_run": dry_run, "executor": "claude",
              "fingerprints": [r["fingerprint"] for r in rows], "lenses": {"friction": True, "outcome": False}},
@@ -121,7 +126,7 @@ def attribute_all(req: Any) -> Any:
     return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
 
-FILING = ("trip_back:draft", "judge_blocked:c-a", "loop_budget_spent")
+FILING = ("trip_back:draft", "judge_blocked:c-a")  # `loop_budget_spent` meets no rule of the table: never filed (HLF-B5)
 
 
 def test_ffd_ac20_a_replay_of_the_working_cases_files_the_avoidable_ones_and_records_the_rest(
@@ -133,10 +138,11 @@ def test_ffd_ac20_a_replay_of_the_working_cases_files_the_avoidable_ones_and_rec
     assert set(by_cause) == {"trip_back:draft", "judge_blocked:c-a", "judge_blocked:c-b", "answer_overrode:environment",
                              "loop_budget_spent"}
     assert all(by_cause[c]["op"] == "filed" for c in FILING)  # avoidable (`defect_elsewhere`), each names a failing thing
+    assert (by_cause["loop_budget_spent"]["op"], by_cause["loop_budget_spent"]["reason"]) == ("recorded", "never_filed")
     assert (by_cause["judge_blocked:c-b"]["op"], by_cause["judge_blocked:c-b"]["reason"]) == ("recorded", "undecided")
     assert (by_cause["answer_overrode:environment"]["op"], by_cause["answer_overrode:environment"]["reason"]) == (
         "recorded", "local")
-    assert len(host.issues) == 3 and not host.comments
+    assert len(host.issues) == 2 and not host.comments
 
 
 def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_and_writes_nothing(
@@ -146,6 +152,7 @@ def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_an
     out = child.process(ticket, registry(standin("claude", judges=[attribute_all])), host)
     by_cause = {causes_of[r["fingerprint"]]: r for r in out["results"] if "fingerprint" in r}
     assert sorted(c for c, r in by_cause.items() if r["op"] == "would_file") == sorted(FILING)
+    assert by_cause["loop_budget_spent"]["reason"] == "never_filed"
     assert by_cause["judge_blocked:c-b"]["reason"] == "undecided"
     assert by_cause["judge_blocked:c-b"]["reason"] == "undecided"
     assert by_cause["answer_overrode:environment"]["reason"] == "local"
@@ -153,6 +160,7 @@ def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_an
 
 
 def run_records_through_the_loop(tmp_path: Path, records: list[dict[str, Any]], dry_run: bool = False,
+                                 second_run: bool = True,
                                  ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], MemoryCodeHost]:
     """Fixture run records of one segment, through `record_exit` (so `causes.derive` and the findings line are the
     engine's own), the thread's findings file and the loop child with a judge that attributes every finding at 0.9.
@@ -171,6 +179,9 @@ def run_records_through_the_loop(tmp_path: Path, records: list[dict[str, Any]], 
     (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
     record_exit(root, spec, "R-1", log, {}, row, seg=records)
     lines = read_findings(root, spec.name, "R-1")
+    if second_run:  # HLF-B1: a finding files from a second run, so another thread of the workflow recorded the same ones
+        from tempergraph.improve.record import write_findings
+        write_findings(root, spec.name, "R-0", f"{spec.name}/R-0", [{**x, "thread": f"{spec.name}/R-0"} for x in lines])
     ticket = {"ticket_id": "w1", "thread": thread, "workflow": spec.name, "task_id": "R-1", "state_root": str(root),
               "issue_repository": "team/notes", "dry_run": dry_run, "executor": "claude",
               "fingerprints": [x["fingerprint"] for x in lines], "lenses": {"friction": True, "outcome": False}}
@@ -204,11 +215,13 @@ def test_ffd_ac21_findings_made_from_run_records_file_only_when_they_hold_an_id(
     assert sorted(x["failed"] for x in both) == [["c-x"], ["c-y"]]
     assert found["check_fail:c"]["failed"] == ["c-z"] and found["retries_spent"]["failed"] == ["c-z"]
     assert "failed" not in found["check_fail:b"] and "failed" not in found["gap_escalation"]
-    assert all(got[c]["op"] == "filed" for c in ("check_fail:c", "retries_spent"))
+    assert got["check_fail:c"]["op"] == "filed"
+    # HLF-B5: a spent retry budget whose facts meet no rule of the remedy table is held, whatever it names
+    assert (got["retries_spent"]["op"], got["retries_spent"]["reason"]) == ("recorded", "never_filed")
     assert got["check_fail:a"]["op"] in ("filed", "grouped")  # the two findings of one cause key share one issue
     for cause in ("check_fail:b", "gap_escalation", "escalation:check"):
         assert got[cause]["op"] == "recorded" and got[cause]["reason"] == "no_failing_thing", cause
-    assert len(host.issues) == 3
+    assert len(host.issues) == 2
 
 
 def test_ffd_ac21_a_spent_retry_budget_holds_the_ids_of_the_last_failed_check(
@@ -221,7 +234,8 @@ def test_ffd_ac21_a_spent_retry_budget_holds_the_ids_of_the_last_failed_check(
     ]
     found, got, _ = run_records_through_the_loop(tmp_path, recs)
     assert found["retries_spent"]["failed"] == ["c-w", "c-z"]
-    assert got["retries_spent"]["op"] == "filed"
+    # HLF-B5: the finding keeps both ids, and it meets no rule of the remedy table, so it is held
+    assert (got["retries_spent"]["op"], got["retries_spent"]["reason"]) == ("recorded", "never_filed")
 
 
 def test_ffd_ac17_the_dry_run_of_run_records_decides_the_same_way(tmp_path: Path) -> None:  # FFD-AC17, FFD-AC19, AC 3
@@ -254,10 +268,12 @@ def test_ffd_ac21_a_finding_of_a_decision_files_by_the_count_only_with_an_id(
     now = datetime(2026, 11, 24, tzinfo=UTC)
     base = {"workflow": "demo", "class": "fault", "side": "workflow", "fingerprint": "fp", "machine": "m",
             "at": "2026-11-20T10:00:00+00:00"}
-    for fnd, want in ((with_ids["retry_same_failure"], "pattern_met"), (without["retry_same_failure"], "no_failing_thing")):
+    # FFD-B7 names `retry_passed_unchanged` only: a judge's answer decides the others, and a finding that names no
+    # failing thing is held back under either rule
+    for fnd, want in ((with_ids["retry_same_failure"], "fault"), (without["retry_same_failure"], "no_failing_thing")):
         cur = {**base, **fnd, "thread": "demo/T-1", "request_digest": "r1"}
         hist = [{**cur, "thread": f"demo/T-{n}", "request_digest": f"r{n}"} for n in (2, 3)]
-        d = filing.decide(filing.Candidate(finding=cur, confidence=0.9, attributed=False, request_digest="r1"),
+        d = filing.decide(filing.Candidate(finding=cur, confidence=0.9, attributed=True, request_digest="r1"),
                           hist, "team/notes", now=now)
         assert d.reason == want, want
 

@@ -23,8 +23,13 @@ verbs, never with scripts of your own.
 - **Read through the verbs.** `tempergraph status <thread> --detail --unit <unit>`, `tempergraph logs <thread>
   --kind check`, `tempergraph events <thread>`, `tempergraph facts <thread>`. Raw files under `.tempergraph/`
   are the last resort.
+- **A lost runner is handed over only on the person's say.** `tempergraph status` and `tempergraph attention` list a
+  thread whose runner was killed or timed out with `tempergraph handover <thread>`; they write nothing and nothing calls
+  that verb for you. It starts the improvement loop, which spends: run it only when the mandate covers it, with
+  `--as-agent`, and otherwise tell the person.
 - **Never edit run state.** Fix a run by resuming, rerunning or starting a new task id.
 - **Never `proceed` after an infrastructure failure** (exit 5): nothing was judged.
+- **A ruling clarifies and never narrows.** A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
 
 ## Procedure
 

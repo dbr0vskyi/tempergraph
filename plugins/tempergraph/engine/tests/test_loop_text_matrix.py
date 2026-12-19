@@ -52,7 +52,7 @@ class Host(MemoryCodeHost):
 def exit_of(root: Path, n: int, host: Any, cause: str = CAUSE, **ticket: Any) -> list[dict[str, Any]]:
     """The loop child on the final exit of run `demo/F-<n>`, whose one finding holds `@` in its cause detail, in a
     criterion id and in two versions."""
-    t = {**friction_ticket(root, n, (cause,)), **ticket}
+    t = {**friction_ticket(root, n, (cause,), second_run=True), **ticket}  # HLF-B1: a second run saw the finding
     path = record.findings_path(root, "demo", f"F-{n}")
     doc = json.loads(path.read_text())
     for f in doc["findings"]:

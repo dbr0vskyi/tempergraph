@@ -146,7 +146,7 @@ REASONS = {"command refused", "overlay needs at_base", "overlay path names no fi
            "overlay path outside the workspace", "overlay path in the state root", "overlay path in the git folder",
            "overlay path holds a NUL byte", "overlay path name too long", "overlay names too many files",
            "overlay files too large", "python path outside the workspace",
-           "not a base run: environment reaches the workspace or main checkout", "no time left", "no base commit",
+           "not a base run: environment cannot be cleaned", "no time left", "no base commit",
            "folder not in base commit", "checkout failed", "no turn", "left to the gate", "runner missing", "limit"}
 
 
@@ -236,8 +236,11 @@ def test_crr_ac8_an_entry_holds_only_its_runs_own_word_and_none_is_made_up() -> 
 def test_crr_ac6_crr_ac8_every_refused_call_is_an_entry_with_a_reason_and_no_argument_text(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # CRR-AC6, CRR-AC8, CRR-B8, CRR-B10, AC 2: a refused text, overlay, python path and environment at the base
-    # the suite's own entry (the engine's source) stays, so that a worker process finds the engine
-    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in (os.environ.get("PYTHONPATH"), str(repo)) if p))
+    # the suite's own entry (the engine's source) stays, so that a worker process finds the engine; the entry that
+    # cannot be cleaned is a symbolic link that loops (a path into the workspace is cleaned and starts)
+    loop = repo.parent / "loop-link"
+    loop.symlink_to("loop-link")
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in (os.environ.get("PYTHONPATH"), str(loop)) if p))
     plan = [call(f"curl {CANARY}"), call(STATUS, at_base=True, overlay=["nope.py"]),
             call(STATUS, python_path=["../x"]), call(STATUS, at_base=True), call(STATUS)]
     rec = checks_of(repo, plan, "S-10", monkeypatch)
@@ -246,7 +249,7 @@ def test_crr_ac6_crr_ac8_every_refused_call_is_an_entry_with_a_reason_and_no_arg
     assert rec["command_count"] == 5
     assert [c["reason"] for c in cmds[:4]] == [
         "command refused", "overlay path names no file", "python path outside the workspace",
-        "not a base run: environment reaches the workspace or main checkout"]
+        "not a base run: environment cannot be cleaned"]
     assert cmds[1]["at_base"] is True and cmds[1]["overlay"] == ["nope.py"]
     assert "reason" not in cmds[4]
     assert CANARY not in json.dumps({k: rec[k] for k in KEYS})

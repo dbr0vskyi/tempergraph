@@ -71,13 +71,15 @@ def test_lrf_ac1_the_fields_of_the_conditions_sizes_and_rates_are_declared_with_
 
 
 def test_lrf_ac1_the_closed_lists_of_the_rule_line_and_the_analysis_comment() -> None:  # LRF-AC1, AC 1, AC 4
-    from tempergraph.improve import analysis, report_sets
+    from tempergraph.improve import analysis, remedy_rules, report_sets
 
-    assert report_sets.closed("rule_id") == frozenset({"loop_budget_blockers_differ", "retry_accounting_ids_differ",
-                                                       "command_limit_environment"})
-    assert report_sets.closed("rule_field") == frozenset({
+    first_three = {"loop_budget_blockers_differ", "retry_accounting_ids_differ", "command_limit_environment"}
+    assert report_sets.closed("rule_id") >= first_three
+    assert report_sets.closed("rule_id") == frozenset(r.id for r in remedy_rules.RULES)  # LRR-B8: twelve rules
+    assert report_sets.closed("rule_field") >= {
         "loop_budget_used", "loop_budget_limit", "check_failed_id", "judge_blocked_id", "command_limit_s",
-        "command_last_finished_s"})
+        "command_last_finished_s"}
+    assert report_sets.closed("rule_field") == frozenset(f for r in remedy_rules.RULES for f in r.fields)
     classes = report_sets.closed("analysis_remedy_class")
     assert classes == frozenset(analysis.CLASSES)  # the written-out list and the analysis's own stay together
     assert report_sets.closed("analysis_place") == frozenset({"engine", "environment", "request", "withheld"})
@@ -302,8 +304,9 @@ def _issue_six(body: str) -> list[str]:
 def _comment_six(body: str) -> list[str]:
     lines = body.splitlines()
     at = next(i for i, ln in enumerate(lines) if ln.startswith("**Seen again**"))
-    assert lines[at + 7 : at + 9] == ["", "## Environment"], lines[at:at + 10]
-    return _six(lines[at + 1 : at + 7])
+    assert lines[at + 1].startswith("Sightings: "), lines[at:at + 10]  # SAC-B1: the count follows the sentence
+    assert lines[at + 8 : at + 10] == ["", "## Environment"], lines[at:at + 11]
+    return _six(lines[at + 2 : at + 8])
 
 
 def _history(code: str, f: dict[str, Any]) -> list[dict[str, Any]]:
@@ -472,7 +475,7 @@ def test_lrf_ac4_the_child_leaves_one_loop_result_record_and_files_nothing(
     root = tmp_path / ".tempergraph"
     host = MemoryCodeHost()
     reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
-    out = child.process(friction_ticket(root, 1), reg, host)
+    out = child.process(friction_ticket(root, 1, second_run=True), reg, host)  # HLF-B1: a second run saw it
     assert [r["op"] for r in out["results"]] == ["undeclared_field"]
     rows = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result"]
     assert [(r["op"], r["field"], r["section"]) for r in rows] == [("undeclared_field", "lens", "summary")]

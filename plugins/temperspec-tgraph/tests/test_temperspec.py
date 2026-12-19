@@ -622,7 +622,7 @@ def test_prepare_installs_rules_and_the_project_note_once_and_reports_setup(
     monkeypatch.setattr(Path, "home", lambda: repo / "no-home")
     (repo / "CLAUDE.md").write_text("# Project\n\nRun the tests with `pytest`.\n")
     ctx = SimpleNamespace(workdir=repo, unit="prepare", request={"task_id": "TASK-7"})
-    assert routing.prepare(ctx) == {"setup_needed": "yes"}
+    assert routing.prepare(ctx) == {"setup_needed": "yes", "adjustment_note": ""}  # CTD-AC3, AC 1
     text = (repo / "CLAUDE.md").read_text()
     assert text.startswith("# Project\n\nRun the tests with `pytest`.\n")  # the repository's own text is kept
     assert text.count(fmt.CONTEXT_START) == 1 and "temperspec" in text
@@ -634,7 +634,7 @@ def test_prepare_installs_rules_and_the_project_note_once_and_reports_setup(
     _git(repo, "add", "-A")
     _git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "overview")
     after = _git(repo, "rev-parse", "HEAD")
-    assert routing.prepare(ctx) == {"setup_ready": "yes"}
+    assert routing.prepare(ctx) == {"setup_ready": "yes", "adjustment_note": ""}  # CTD-AC3, AC 1
     assert (repo / "CLAUDE.md").read_text() == text and _git(repo, "rev-parse", "HEAD") == after != head
 
 
@@ -1017,7 +1017,8 @@ def test_an_unmarked_plan_goes_back_to_code_with_no_command_run(tmp_path: Path) 
     ctx = _code_ctx(tmp_path, ROOT / "evals" / "checks" / "code" / "must-fail" / "open-row")
     res, _ = run_check(SPEC.units["code"].gate, ctx)
     assert res.result == "FAIL" and _named(res, "ts-code-rows") == ["fail"] and ctx.ran == []
-    assert not _named(res, "ts-code-verify") and not _named(res, "ts-code-proof")
+    # VCG-B9, VCG-B10: the criteria that need a command are listed and graded as no pass, since none was started
+    assert _named(res, "ts-code-verify") == ["maybe"] and _named(res, "ts-code-proof") == ["n_a"]
 
 
 def test_a_marked_row_whose_file_did_not_change_fails_the_code_gate(tmp_path: Path) -> None:
@@ -1103,6 +1104,7 @@ def test_a_second_gate_run_on_an_unchanged_tree_runs_no_verification_command(
     assert first and all(r["reused"] is False and r["exit_code"] == 0 for r in first)
     assert len(second) == len(first) and all(r["reused"] is True for r in second)  # none was started again
     (repo / "notes.txt").write_text("changed\n")  # a changed tree changes the key: the commands run again
+    _commit_all(repo, "a change after the code gate")  # an uncommitted tree would fail `ts-code-commit` and start none
     third = gate_run()
     assert third and all(r["reused"] is False for r in third)
 
@@ -1317,8 +1319,10 @@ def test_the_gate_runs_the_commands_again_when_a_file_changed_after_the_previews
         (repo / "notes.txt").write_text("changed after the run\n")
     else:
         (repo / "late.txt").write_text("added after the run\n")
+    _commit_all(repo, "a change after the run")  # an uncommitted tree would fail `ts-code-commit` and start none
     res = _gate_after(repo, store, base)
     assert res.runs and all(r["reused"] is False for r in res.runs), res.evidence
+    assert "`git --version`: run" in res.evidence, res.evidence
 
 
 def test_the_gates_evidence_says_for_each_command_whether_it_was_reused_or_run(

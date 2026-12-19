@@ -70,7 +70,7 @@ from tempergraph.api import (
     text,
 )
 
-from . import specfmt
+from . import continued, specfmt
 from .checks import (
     code_check,
     discovery_check,
@@ -80,7 +80,9 @@ from .checks import (
     phase_check,
     plan_check,
     read_component_check,
+    read_gap_check,
     review_check,
+    review_verdict_check,
     setup_check,
     triage_check,
 )
@@ -96,6 +98,7 @@ from .routing import (
     prepare,
     review_after,
     review_before,
+    review_verdict,
     route_ask,
     route_code_join,
     route_discovery,
@@ -145,8 +148,8 @@ SIZING = {
             ("high", "It reads the diff, the report and the proof of every criterion, and a miss ships a defect")),
     "independent_review": (("high", "It reads a whole change with no account of how it was built and must find what the "
                                     "build's own gates missed; a missed defect ships"),
-                           ("medium", "It reads one findings document against the check's finding and lists the blocking "
-                                      "findings; the reader's judgement is not redone")),
+                           ("medium", "It reads one findings document against the task's criteria to see that each was "
+                                      "examined; the reader's judgement is not redone")),
 }
 
 
@@ -158,6 +161,11 @@ def _sized(unit: str) -> dict[str, Any]:
 def _removal() -> Any:
     return Script(call=remove_marked, name="removal", side_effects="workspace",
                   summary="Remove the files of marked removal rows")
+
+
+def _handoff_sections() -> Any:
+    return Script(call=continued.handoff_sections, name="handoff_sections", side_effects="workspace",
+                  summary="List the criteria left out and changed in the hand-off")
 
 
 def _commit() -> Any:
@@ -174,7 +182,8 @@ def workflow() -> Any:
     return Workflow(
         order=["prepare", "setup_route", "list_components", "read_component", "setup", "triage", "discovery_short",
                "read_gap", "owner_questions", "ask_route", "ask_owner", "discovery", "plan", "code_mode",
-               "expand", "phase", "code", "regeneration", "code_join", "independent_review"],
+               "expand", "phase", "code", "regeneration", "code_join", "independent_review",
+               "review_verdict"],
         routing=Routing(
             description="Take a task from its acceptance criteria to specs, a plan, tested code and a draft "
                         "pull request",
@@ -208,7 +217,8 @@ def workflow() -> Any:
                 call=prepare, summary="Install rules and the project note; see if setup is due",
                 side_effects="workspace", gate=Gate(),
                 produces={"setup_needed": Value(choices=["yes"], optional=True),
-                          "setup_ready": Value(choices=["yes"], optional=True)}),
+                          "setup_ready": Value(choices=["yes"], optional=True),
+                          "adjustment_note": Value(max_chars=4000, overflow="keep", optional=True)}),
             "setup_route": Route(select=route_setup, targets=["list_components", "triage"]),
             "list_components": Script(
                 call=list_components, summary="List the component folders to read", side_effects="workspace",
@@ -243,7 +253,7 @@ def workflow() -> Any:
                 summary="Confirm the cited behaviours; write the hand-off",
                 **_sized("discovery_short"), timeout_s=1200, tools=[*READ, "write"],
                 produces={"handoff": "file", "settled": Value(choices=["no", "yes"])},
-                after=[_commit()], route=route_short, route_targets=["read_gap", "plan"],
+                after=[_handoff_sections(), _commit()], route=route_short, route_targets=["read_gap", "plan"],
                 gate=Gate(check=discovery_short_check,
                           judge=_judge("discovery_short", ["handoff", "triage_note"]), on_budget_spent="stop")),
             "read_gap": Map(
@@ -253,7 +263,7 @@ def workflow() -> Any:
                     prompt=text("prompts/read_gap.md"), summary="Read one gap's documents and code; report findings",
                     **_sized("read_gap"), tools=[*READ, "web_search", "web_fetch"], timeout_s=1200,
                     produces={"gap_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
-                    gate=Gate(judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
+                    gate=Gate(check=read_gap_check, judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
             # takes the defaults at its deadline.
@@ -267,7 +277,7 @@ def workflow() -> Any:
                 prompt=text("prompts/discovery.md"), summary="Close each gap with a spec, record or research note",
                 **_sized("discovery"), timeout_s=3600,
                 tools=[*READ, "edit", "write", "web_search", "web_fetch"], produces={"handoff": "file"},
-                self_check=True, after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
+                self_check=True, after=[_handoff_sections(), _commit()], route=route_discovery, route_targets=["plan", "finalizer"],
                 gate=Gate(check=discovery_check, judge=_judge("discovery", {"handoff": "required", "triage_note": "required",
                                                           "answers": "optional"}),
                           on_budget_spent="stop")),
@@ -322,7 +332,7 @@ def workflow() -> Any:
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
-                                                "plan": "optional"}, timeout_s=1800),
+                                                "plan": "optional", "adjustment": "optional"}, timeout_s=1800),
                           back_targets=["plan", "discovery", "triage"])),
             # RGN-B1 to RGN-B12: after the code step on both arms, before the join, a script unit with no session judges
             # the pass of the regenerations the repository declares in `tempergraph.regenerations.json` for the files
@@ -341,8 +351,13 @@ def workflow() -> Any:
             # IRV-B3 to IRV-B14: a reader that sees the change, the task's criteria and the repository and nothing of the
             # run's other outputs; the `before` script writes its inputs (the change, the criteria and, in the quick
             # lane, the scope), the `after` script builds the committed
-            # findings document. One trip back for each target (`loop_budget` 1); the judge names the step the first trip
-            # used on a second review, so the second blocking review pauses (`on_budget_spent` ask).
+            # findings document. RBV-B6: the unit keeps its check (form, session, commit) and a judge that grades what the
+            # reader examined (`ts-rev-examined`); it lists no back target, so a failing check retries the reader. The
+            # unit `review_verdict` after it holds the check-only gate that decides the blocking findings, names the step
+            # and states a finding marked `cannot be met`: one trip back for each target (`loop_budget` 1); on a second
+            # review its check names the step the first trip used, so the second blocking review pauses (`on_budget_spent`
+            # ask). The review judge reads the thread's adjustment as the code judge does (VAL-B17); the verdict check
+            # reads none (RBV-B11): a finding marked blocking counts whichever criterion its text names.
             "independent_review": Step(
                 prompt=text("prompts/independent_review.md"),
                 summary="Read the change as an independent reader; write findings",
@@ -353,8 +368,13 @@ def workflow() -> Any:
                 after=[Script(call=review_after, name="review_after", side_effects="workspace",
                               summary="Build the committed findings document", produces={"findings": "file"}),
                        _commit()],
-                gate=Gate(check=review_check, judge=_judge("independent_review", ["findings"]),
-                          back_targets=["plan", "code"], loop_budget=1)),
+                gate=Gate(check=review_check,
+                          judge=_judge("independent_review", {"findings": "required", "triage_note": "required",
+                                                              "adjustment": "optional"}))),
+            "review_verdict": Script(
+                call=review_verdict, name="review_verdict", side_effects="none",
+                summary="Decide blocking findings, the step back and the statement",
+                gate=Gate(check=review_verdict_check, on_fail="back", back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,
         finalizer_outcomes=["opened", "reused", "pushed", "skipped", "committed", "left"],

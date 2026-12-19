@@ -8,7 +8,8 @@
       "summary": "Install rules and the project note; see if setup is due",
       "produces": [
         "setup_needed",
-        "setup_ready"
+        "setup_ready",
+        "adjustment_note"
       ]
     },
     {
@@ -85,6 +86,9 @@
         "route",
         "covered"
       ],
+      "reads": [
+        "adjustment_note"
+      ],
       "gate": {
         "check": true,
         "judge": true
@@ -110,6 +114,7 @@
         "settled"
       ],
       "reads": [
+        "adjustment_note",
         "triage_note"
       ],
       "gate": {
@@ -139,7 +144,7 @@
         "triage_note"
       ],
       "gate": {
-        "check": false,
+        "check": true,
         "judge": true
       },
       "on_budget_spent": "stop",
@@ -185,6 +190,7 @@
         "handoff"
       ],
       "reads": [
+        "adjustment_note",
         "answers",
         "gap_finding",
         "triage_note"
@@ -214,6 +220,7 @@
         "complexity"
       ],
       "reads": [
+        "adjustment_note",
         "triage_note"
       ],
       "gate": {
@@ -362,10 +369,6 @@
         "check": true,
         "judge": true
       },
-      "back_targets": [
-        "plan",
-        "code"
-      ],
       "sizing": {
         "model": "medium",
         "effort": "high",
@@ -374,8 +377,22 @@
       "judge_sizing": {
         "model": "medium",
         "effort": "medium",
-        "why": "It reads one findings document against the check's finding and lists the blocking findings; the reader's judgement is not redone"
+        "why": "It reads one findings document against the task's criteria to see that each was examined; the reader's judgement is not redone"
       }
+    },
+    {
+      "name": "review_verdict",
+      "kind": "script",
+      "summary": "Decide blocking findings, the step back and the statement",
+      "gate": {
+        "check": true,
+        "judge": false
+      },
+      "on_fail": "back",
+      "back_targets": [
+        "plan",
+        "code"
+      ]
     }
   ],
   "flow": {

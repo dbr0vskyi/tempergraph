@@ -30,6 +30,7 @@ TRACKER_KEY = re.compile(r"^[A-Z][A-Z0-9]{0,9}-[0-9]{1,9}$")
 class Catalog:
     specs: dict[str, WorkflowSpec] = field(default_factory=dict)
     broken: dict[str, str] = field(default_factory=dict)  # name -> not_loaded reason
+    broken_detail: dict[str, tuple[str, str]] = field(default_factory=dict)  # name -> (detail, remedy) of an engine_too_old refusal
     packages: dict[str, LoadedPackage] = field(default_factory=dict)  # name -> digests and load findings
     compat: dict[str, str] = field(default_factory=dict)  # name -> VER-B2, VER-B5 state
 
@@ -89,6 +90,8 @@ def from_registry(home: Path | None = None) -> Catalog:
             cat.compat[name] = _compat(loaded)
         except PackageNotLoaded as exc:
             cat.broken[name] = exc.reason
+            if exc.reason == "engine_too_old":
+                cat.broken_detail[name] = (exc.detail, exc.remedy)
     return builtins(cat)
 
 

@@ -9,6 +9,7 @@ What the self-improvement loop ([SIL](self-improvement.spec.md), [PRP](improveme
 - `caller-provenance.spec.md`: caller provenance
 - `central-run-stats.spec.md`: identity and privacy (CST-B11)
 - `feedback-and-judge-reliability.spec.md`: label record (FBK-B8)
+- `filed-finding-recurrence.spec.md`: the fix record, the findings filed, the runs since a fix and the sightings after it (FFR-B1, FFR-B7, FFR-B11, FFR-B12)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `overview.spec.md`: observability never changes a run (OVR-B4); secrets scrubbed (OVR-B11)
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
@@ -137,15 +138,62 @@ WHEN the loop records findings, files or comments on an issue THE engine SHALL e
 
 ### IMD-B22 Loop metrics
 
-WHEN `report --loop` runs THE engine SHALL print per workflow and for the engine side over the window, read-only, the funnel (findings, clusters, issues filed, proposals, trials, `shown_better`, opened, merged, held after release), issue precision (`fixed` over `fixed` plus `noise`), time to fix (median days from a cluster's first finding to the merge that closed it), held after release, loop spend (children, proposer and trials, reported and estimated apart, a trial's total shown as estimated), estimated saving (repeat cost per run before and after the merge times runs since, with its run counts, never one headline figure), label coverage (share of gates whose binding is `reliable`, `unmeasured` or `unreliable`) and the parameters with their provenance, printing a figure that needs code-host state as not derived with that reason, never as zero.
+WHEN `report --loop` runs THE engine SHALL print per workflow and for the engine side over the window, read-only, the funnel (findings, clusters, issues filed, proposals, trials, `shown_better`, opened, merged, held after release), issue precision (IMD-B3), the effect of fixes (IMD-B25) and time to fix (IMD-B26), printing a figure that needs code-host state (held after release, estimated saving) as not derived with that reason, never as zero.
 
-- GIVEN no code-host state read WHEN `report --loop` runs THEN issue precision prints as not derived with its reason
+- GIVEN no code-host state read WHEN `report --loop` runs THEN held after release and estimated saving print as not derived with their reason
 
 ### IMD-B3 Loop precision is computed
 
-WHEN `report --loop` runs over 10 loop issues closed in a window, 6 by a merged change and 4 as not planned THE engine SHALL show issue precision 0.6 and name both counts.
+WHEN `report --loop` runs THE engine SHALL show per workflow issue precision as the findings filed inside the window that have a fix recorded over the findings filed inside it, rounded to three places, and name both counts, a finding filed being a fingerprint with an `issue_filed` row inside the window ([FFR-B1, FFR-B7](filed-finding-recurrence.spec.md)).
 
-- GIVEN 6 fixed and 4 noise WHEN reported THEN precision is 0.6
+- GIVEN 10 findings filed inside the window, 6 of them with a fix recorded WHEN `report --loop --json` runs THEN `issue_precision` holds `value` 0.6, `with_fix` 6 and `filed` 10
+- GIVEN a fingerprint with two `issue_filed` rows inside the window WHEN reported THEN it counts once
+- GIVEN a fingerprint filed before the window and a fix recorded for it inside the window WHEN reported THEN it is in neither count
+
+### IMD-B25 The effect of fixes is the share not seen again
+
+WHEN `report --loop` runs THE engine SHALL show per workflow the effect of fixes as the share, among the fixes of the findings filed inside the window with at least `effect.window_runs` (10, IMD-B23) runs since ([FFR-B11](filed-finding-recurrence.spec.md)), that have no sighting after the fix ([FFR-B12](filed-finding-recurrence.spec.md)) in their first `effect.window_runs` runs since, in the order they finished, naming the fixes counted, those not seen again and those waiting for runs.
+
+- GIVEN 4 fixes that each have 10 runs since, the parameter at 10 and a sighting of one fingerprint in the third run after its fix WHEN `report --loop --json` runs THEN `fix_effect` holds `value` 0.75, `fixes` 4, `not_seen_again` 3 and `waiting` 0
+- GIVEN a fix whose fingerprint has its first sighting after the fix in the 11th run since it WHEN reported THEN the fix counts as not seen again
+- GIVEN a fix with 9 runs since WHEN reported THEN it is in neither count and is counted as waiting
+
+### IMD-B26 Time to fix is the median days from the filing to the fix
+
+WHEN `report --loop` runs THE engine SHALL show per workflow time to fix as the median, in days to one decimal place, of the time from the first filing of each finding filed inside the window to the time its fix was recorded, over the fixes recorded at or after that filing, the mean of the two middle values when their number is even, and name the number of fixes it is over.
+
+- GIVEN three findings whose fixes were recorded 2, 4 and 9 days after their first filing WHEN `report --loop --json` runs THEN `time_to_fix_days` holds `value` 4.0 and `fixes` 3
+- GIVEN two fixes recorded 2 and 3 days after their first filing WHEN reported THEN time to fix is 2.5 over 2 fixes
+- GIVEN a fix recorded before the first filing of its finding WHEN reported THEN it is not among the fixes counted
+
+### IMD-B27 A figure with nothing to state says not enough runs
+
+WHEN issue precision has no finding filed, time to fix has no fix, or the effect of fixes has no fix with `effect.window_runs` runs since THE engine SHALL print `not enough runs` and the counts it has in place of the figure, give its `value` null and its `not_derived` `not enough runs` in JSON, and never print the figure as zero.
+
+- GIVEN three fixes with 4, 6 and 9 runs since and the parameter at 10 WHEN `report --loop --json` runs THEN `fix_effect` holds `value` null, `not_derived` `not enough runs`, `fixes` 0 and `waiting` 3
+- GIVEN findings filed and no fix recorded WHEN reported THEN time to fix prints `not enough runs` over 0 fixes and issue precision prints 0.0 over the findings filed
+- GIVEN no finding filed inside the window WHEN reported THEN issue precision prints `not enough runs` over 0 findings
+
+### IMD-B28 Loop spend, saving, label coverage and parameters
+
+WHEN `report --loop` runs THE engine SHALL also print per workflow loop spend (children, proposer and trials, reported and estimated apart, a trial's total shown as estimated), estimated saving (repeat cost per run before and after the merge times runs since, with its run counts, never one headline figure), label coverage (share of gates whose binding is `reliable`, `unmeasured` or `unreliable`) and the parameters with their provenance.
+
+- GIVEN a trial whose spend is one total of 4.0 WHEN `report --loop --json` runs THEN `loop_spend` shows 4.0 under the trials as estimated and none as reported
+- GIVEN two judged gates graded `reliable` and `unmeasured` WHEN `report --loop --json` runs THEN `label_coverage` is 0.5 for each of the two grades and 0.0 for `unreliable`
+
+### IMD-B29 The report's JSON keeps its figure members
+
+WHEN `report --loop --json` prints a workflow THE engine SHALL give its entry the members `issue_precision`, `time_to_fix_days`, `held_after_release`, `estimated_saving` and `fix_effect`, each with `value` and `not_derived` (null while the figure has a value), under the document's `schema_version` 1.
+
+- GIVEN a fixture state root with one filed finding that has no fix WHEN `report --loop --json` runs THEN the document holds `schema_version` 1 and the workflow's entry holds the five members, each with `value` and `not_derived`
+- GIVEN issue precision with the value 0.6 WHEN `report --loop --json` runs THEN its `not_derived` is null
+
+### IMD-B30 The report asks no code host and prints no text of a run
+
+WHEN `report --loop` runs THE engine SHALL make no request to a code host and print only ids, enums, cause codes, numbers, times and names, never a text of a run.
+
+- GIVEN a fixture state root and a code host that raises on any call WHEN `report --loop` runs, with and without `--json`, THEN it prints the figures and the host received no call
+- GIVEN a run whose request, feedback and notes each hold a canary word WHEN `report --loop` runs, with and without `--json`, THEN no canary is in any line of either output
 
 ### IMD-B23 Parameters with provenance
 
@@ -170,8 +218,11 @@ WHEN a store write fails THE engine SHALL leave the run and its exit code unchan
 - IMD-AC1 (IMD-B20, IMD-B2, IMD-B10): Every record kind that crosses passes the canary test over the sink, the fleet copy, the outbox and label rows: no planted request, output or feedback text crosses to the aggregate
 - IMD-AC2 (IMD-B12, IMD-B1, IMD-B11): Every loop query returns `scope: local` or `scope: aggregate`, and IMD-B1 holds in both
 - IMD-AC3 (IMD-B23): Every threshold named in SIL, ISS, PRP, FBK and LSN exists as a parameter record with a provenance
-- IMD-AC4 (IMD-B22, IMD-B3, IMD-B4): `report --loop` reproduces a hand-computed fixture of every figure
+- IMD-AC4 (IMD-B22, IMD-B3, IMD-B4, IMD-B28): `report --loop` reproduces a hand-computed fixture of every figure
 - IMD-AC5 (IMD-B5, IMD-B6, IMD-B7, IMD-B8, IMD-B9, IMD-B13, IMD-B14, IMD-B15, IMD-B16, IMD-B17, IMD-B18, IMD-B19, IMD-B21, IMD-B24): A fixture run's records carry the join keys, digests, settings, grants and callers, loop records are append-only with their own kinds, and a failed store write leaves the exit code unchanged
+- IMD-AC6 (IMD-B3, IMD-B25, IMD-B26, IMD-B29): `report --loop` on fixture findings, fix records and runs reproduces a hand-computed issue precision, effect of fixes and median days to fix, counts a fingerprint filed twice once, reads only the first `effect.window_runs` runs since a fix, leaves out a fix recorded before its finding's first filing, prints `effect.window_runs` with its provenance, and keeps `schema_version` 1 and each member of IMD-B29 with `value` and `not_derived`
+- IMD-AC7 (IMD-B27): `report --loop` on fixtures with no finding filed, with findings filed and no fix, and with fixes that have fewer than `effect.window_runs` runs since prints `not enough runs` and the counts it has for each figure that has nothing to state, in text and with a null `value` and `not_derived` `not enough runs` in JSON, and prints issue precision 0.0 for findings filed with no fix
+- IMD-AC8 (IMD-B30): `report --loop` on a fixture state root, with a code host that raises on any call and a canary planted in a run's request, feedback and notes, makes no call to the host and prints no canary, in text and in JSON
 
 ## Open questions
 

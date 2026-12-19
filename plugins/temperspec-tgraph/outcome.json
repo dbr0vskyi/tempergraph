@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 44,
+  "revision": 46,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -28,6 +28,9 @@
   "check_timeout_s": 3600,
   "judge": {
     "model": "medium",
+    "references": [
+      "adjustment"
+    ],
     "stance": "The task's acceptance criteria and the files on the run's branch are the truth; everything a step said is a claim to verify. Judge meaning, not wording. Behind every MET, quote the line you relied on, with its path and line number. Grade a criterion PARTIAL, not MET, when its only evidence is lines a search printed. When you searched and then read the file around the line, quote the line from the file you read. A criterion the gate's check verified is graded from the check's finding: quote that finding from the evidence as the line behind its MET, and never grade it UNVERIFIABLE because you cannot run the check yourself. For each criterion you grade PARTIAL or UNMET, state in its evidence the place of the defect and the fix, in one line. Open with the read tool the file a row or a criterion names before you grade it. Lines a search printed are not a reading of that file. When a grade fails only because you did not open a place you could open, set unread true and give the path and lines to open as its fix. Grade a criterion UNMET only when its finding's place names where in the work under review the defect is, as a path with its lines or as a part of a document. Grade a criterion PARTIAL or UNVERIFIABLE, and never UNMET, when it is not met only because you did not open a place you could open or could not tell what a place holds. When one place you did not open decides the grades of two or more criteria, set unread true on each of those grades and give that place's path and lines as its fix. State `cannot_be_met`, with the fact, only when a fact no output of any step can change keeps a criterion from being met as written, never for a defect a step could fix or for a place you did not open. A statement changes no grade: a defect you found stays UNMET with its place, whether or not you state `cannot_be_met`."
   },
   "final": [
@@ -795,24 +798,12 @@
         {
           "id": "ts-rdg-cited",
           "severity": "blocker",
-          "verified_by": "judge",
-          "text": "The findings name each file they rest on with its line ranges or ids",
-          "check_method": "Read the findings line for the files it names and their line ranges or ids",
+          "verified_by": "check",
+          "text": "The findings name each file they rest on with its line ranges or ids, and list no file that exists in the workspace as not read",
+          "check_method": "Open each file the findings cite and each place listed after Not read:",
           "source": "created",
           "verifier": {
-            "references": [
-              "triage_note"
-            ],
-            "scale": {
-              "met": "every claim of the findings names its file with the line ranges or ids it rests on, or the findings say what was searched",
-              "partial": "some claims name a file and others name none",
-              "unmet": "the findings name no file and say nothing about what was searched",
-              "evidence": "the claim, and the file and range or id it names",
-              "seeds": [
-                "met-ts-rdg-cited",
-                "unmet-ts-rdg-cited"
-              ]
-            }
+            "check": "tgwf_temperspec.checks:read_gap_check"
           },
           "serves": [
             "ts-accepted"
@@ -1209,8 +1200,8 @@
           "id": "ts-plan-trace",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every acceptance criterion in the triage note is named by at least one plan requirement, and in a simple plan by a proof row with its test file and command",
-          "check_method": "Match criterion numbers between the note, the plan's requirement table and, for a simple plan, the proof table; a proof row's test is the file of a test row and its command is a listed command",
+          "text": "Every acceptance criterion in the triage note that the thread's adjustment does not leave out (CTD-B10) is named by at least one plan requirement, and in a simple plan by a proof row with its test file and command",
+          "check_method": "Match criterion numbers between the note, the plan's requirement table and, for a simple plan, the proof table, skipping a criterion the thread's adjustment leaves out; a proof row's test is the file of a test row and its command is a listed command",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:plan_check"
@@ -1386,8 +1377,8 @@
           "id": "ts-exp-tests",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every code row is preceded by a test row that names an acceptance criterion id, every acceptance criterion of the task has a proof row with its test file and command, with every task row passing the row rules of PRW-B1 to PRW-B5",
-          "check_method": "Read the row order of each task table, and match the triage note's criterion numbers against the proof table; a removal row asks for no proof and no test row before it, and a row for a file under `.claude/` and an unusable or shared removal path are refused",
+          "text": "Every code row is preceded by a test row that names an acceptance criterion id, every acceptance criterion of the task that the thread's adjustment does not leave out (CTD-B10) has a proof row with its test file and command, with every task row passing the row rules of PRW-B1 to PRW-B5",
+          "check_method": "Read the row order of each task table, and match the triage note's criterion numbers, except those the thread's adjustment leaves out, against the proof table; a removal row asks for no proof and no test row before it, and a row for a file under `.claude/` and an unusable or shared removal path are refused",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:expand_check"
@@ -2051,7 +2042,7 @@
       ]
     },
     "independent_review": {
-      "statement": "A reader that sees only the change, the task's criteria and the repository writes numbered findings, each with a file, a line and a mark, and no blocking finding is left",
+      "statement": "A reader that sees only the change, the task's criteria and the repository writes numbered findings, each with a file, a line and a mark, and records where it examined each acceptance criterion",
       "criteria": [
         {
           "id": "ts-rev-form",
@@ -2096,26 +2087,46 @@
           ]
         },
         {
-          "id": "ts-rev-blockers",
+          "id": "ts-rev-examined",
           "severity": "blocker",
           "verified_by": "judge",
+          "text": "The review document names, for each acceptance criterion of the task, the file and line where the review examined it",
+          "check_method": "Read the Examined section against the numbered criteria of the triage note; open the file each item names and check that the line exists and holds what the item says",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "findings",
+              "triage_note"
+            ],
+            "scale": {
+              "met": "each acceptance criterion has an item that names a file and a line, and each file and line was opened and holds what the item says",
+              "partial": "some criteria have such an item, or an item names a file or line that was not opened or does not hold what it says",
+              "unmet": "no criterion has an item, or the document has no Examined section",
+              "evidence": "per criterion: its number, and the file and line of its item, or that it has none",
+              "seeds": [
+                "met-ts-rev-examined",
+                "unmet-ts-rev-examined"
+              ]
+            }
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        }
+      ]
+    },
+    "review_verdict": {
+      "statement": "No finding the reader marked blocking remains, and a finding marked cannot be met is stated",
+      "criteria": [
+        {
+          "id": "ts-rev-blockers",
+          "severity": "blocker",
+          "verified_by": "check",
           "text": "No finding the reader marked blocking remains",
           "check_method": "Read the Findings section; list each finding marked blocking by number, file, line and text, and none that is not blocking",
           "source": "created",
           "verifier": {
-            "references": [
-              "findings"
-            ],
-            "scale": {
-              "met": "no finding is marked blocking, or the section says None",
-              "partial": "a finding is marked blocking but names no step to go back to",
-              "unmet": "at least one finding is marked blocking",
-              "evidence": "each blocking finding with its number, file, line and text, in the order of the document",
-              "seeds": [
-                "met-ts-rev-blockers",
-                "unmet-ts-rev-blockers"
-              ]
-            }
+            "check": "tgwf_temperspec.checks:review_verdict_check"
           },
           "serves": [
             "ts-accepted"
@@ -2454,6 +2465,18 @@
       "origin": "authored",
       "at": "2026-12-13T15:00:00.000Z",
       "note": "issue 136: the read_component gate also checks that each file named by its finding exists and each rule file named by its prompt was opened with the read tool (ts-rdc-paths, ts-rdc-ruleread; spec read-component)"
+    },
+    {
+      "revision": 45,
+      "origin": "authored",
+      "at": "2026-12-16T12:00:00.000Z",
+      "note": "task p6: the plan and expand checks demand no requirement row and no proof row for a criterion the thread's adjustment leaves out (ts-plan-trace, ts-exp-tests; specs continued-thread, runner-not-started)"
+    },
+    {
+      "revision": 46,
+      "origin": "authored",
+      "at": "2026-12-17T12:00:00.000Z",
+      "note": "task v1b: a check-only unit review_verdict decides ts-rev-blockers (check, text unchanged) and names the step; the review unit's judge grades the new criterion ts-rev-examined (judge, blocker) and no blocking finding or step (specs review-verdict, independent-review, judge-reading). The judge of ts-rev-examined has no case a person labelled, so it is unscored and the audit reports outcome-unverified-blocker for it until a person labels cases and scores it outside a run"
     }
   ]
 }

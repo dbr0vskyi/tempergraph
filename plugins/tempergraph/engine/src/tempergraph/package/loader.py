@@ -1,6 +1,6 @@
 """Loading a workflow package (PKG-B15, PKG-B16, PKG-B17): read-only, calls no model (OVR-B15).
 
-Steps: 1 manifests, 2 interface level, then the dependency gate and the source scan before any import,
+Steps: 1 manifests, 2 interface level and the stated lowest engine (`min_engine`, PEM-B2), then the dependency gate and the source scan before any import,
 3 import under the private name, 4 build, 5 attach `outcome.json`, 6 validation (WFM `validate`, whose
 last step is :func:`package_findings`). The Python half is imported from the package folder, never
 installed (PKG-B15, PKG-B16, PKG-B17).
@@ -16,10 +16,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from tempergraph.constants import LOADS_WORKFLOW_API_FROM, WORKFLOW_API
+from tempergraph.constants import ENGINE_VERSION, LOADS_WORKFLOW_API_FROM, WORKFLOW_API
 from tempergraph.contracts import Criterion, GateSpec, WorkflowSpec
 from tempergraph.model.validate import Finding
 from tempergraph.package import docs_check, importer, rules
+from tempergraph.package.changelog import semver
 from tempergraph.package.inventory import (
     PackageInventory,
     content_digest,
@@ -150,13 +151,17 @@ def _attach_outcome(spec: WorkflowSpec, root: Path) -> tuple[WorkflowSpec, list[
 
 
 def load_package(package_path: Path, *, engine_api: int = WORKFLOW_API,
-                 loads_from: int = LOADS_WORKFLOW_API_FROM) -> LoadedPackage:
+                 loads_from: int = LOADS_WORKFLOW_API_FROM, engine_version: str = ENGINE_VERSION) -> LoadedPackage:
     root = package_path.resolve()
     got = read_manifests(root)
     if isinstance(got, list):
         raise PackageNotLoaded("manifest", "; ".join(f.message for f in got if f.severity == "error"), got)
     m = got
     _interface(m.engine.workflow_api, engine_api, loads_from)
+    stated = m.engine.min_engine
+    if stated is not None and semver(stated) > semver(engine_version):  # PEM-B2: before any import
+        raise PackageNotLoaded("engine_too_old", f"the package needs engine {stated}, this engine is {engine_version}; "
+                               "run `tempergraph update`", remedy="update the engine (`tempergraph update`)")
     findings: list[Finding] = _behind(m.engine.workflow_api, engine_api)
     py = read_pyproject(root)
     pyproject = py if isinstance(py, Pyproject) else None

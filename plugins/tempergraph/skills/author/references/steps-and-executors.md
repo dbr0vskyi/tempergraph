@@ -11,7 +11,7 @@ Write one unit per intermediate outcome, in order:
  "flow": {}}
 ```
 
-- `summary` is at most 60 characters. A blueprint has at most 20 units.
+- `summary` is at most 60 characters. A blueprint has at most 30 units.
 - Kinds in this release: `step` (a model session), `script` (model-free work), `route` and `switch` (a choice on a value), `map` (one step run per item of a list: `flow: {"<unit>": {"map": {"over": "<unit>.<key>"}}}`, sized like a step), `parallel` (the join of two or more branches: `{"parallel": [branches]}`; a branch that declares `write` or `edit` runs in its own worktree and is merged at the join, the others are read-only), `ask` (a pause for a person's typed answers, which it produces as `answers`) and `wait` (a pause for an outside event: `{"wait": {"event": "<name>"}}`). Offer later kinds (council, contest, sub-workflow) only by name, marked "later".
 - Each step gets a check where any criterion is `check`, and a judge where any is `judge`. Every step declares at least one criterion.
 - `outcome_ref.digest` must match the outcome draft. After an outcome edit, `blueprint check` reports `blueprint_outcome_mismatch`; update the digest.

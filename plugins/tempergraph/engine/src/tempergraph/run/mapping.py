@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.compiler.state import ITEM, item_view, slot, slot_writes  # noqa: F401 - the item's addressing, re-exported
-from tempergraph.contracts import ExtractContext, MapItem, MapSpec, WorkflowSpec
+from tempergraph.contracts import CallableRef, ExtractContext, MapItem, MapSpec, WorkflowSpec
 from tempergraph.model import flow
 
 ITEM_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
@@ -58,7 +58,18 @@ def read_items(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], workdir:
     """The list of one visit, read once (MAP-B8, MAP-B9, MAP-B10 row 1). Raises `MapFault`."""
     m: MapSpec | None = spec.units[unit].map
     assert m is not None
-    src, key = m.items_from
+    items = read_list(m.items_from, m.extract, m.max_items, state, workdir, whole=m.on_empty == "one_item")
+    if not items and m.on_empty == "stop":
+        raise MapFault("map_empty", "the list is empty", 0)
+    return items
+
+
+def read_list(items_from: tuple[str, str], extract: CallableRef | None, max_items: int, state: Mapping[str, Any],
+              workdir: Path, *, whole: bool = False) -> list[MapItem]:
+    """Read the list a unit published as a map reads it (MAP-B8, MAP-B9, MAP-B10) and the gate's readers (RDR-B3):
+    the items, each text cut to `ITEM_TEXT`. An empty array is no item, or with `whole` one item of the whole file.
+    Raises `MapFault`."""
+    src, key = items_from
     pointer = ((state.get("artifacts") or {}).get(src) or {}).get(key)
     if not pointer:
         raise MapFault("map_list_missing", f"{src} produced no {key!r}")
@@ -67,9 +78,9 @@ def read_items(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], workdir:
         raise MapFault("map_list_unreadable", f"{pointer} is not a file in the workspace")
     values = {str(k): str(v) for vals in (state.get("values") or {}).values() if isinstance(vals, dict)
               for k, v in vals.items()}
-    if m.extract is not None:
+    if extract is not None:
         try:
-            raw = m.extract.resolve()(ExtractContext(artifact=path, workdir=workdir, values=values))
+            raw = extract.resolve()(ExtractContext(artifact=path, workdir=workdir, values=values))
         except Exception as exc:  # noqa: BLE001 - the extractor's fault stops the run, its type recorded
             raise MapFault("map_extract_raised", f"extract raised {type(exc).__name__}") from None
     else:
@@ -79,14 +90,12 @@ def read_items(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], workdir:
             raise MapFault("map_list_unreadable", f"{pointer} is not a JSON array") from None
     items = _items(raw)
     if not items:
-        if m.on_empty == "one_item":
+        if whole:
             text = path.read_text(encoding="utf-8", errors="replace")
             return [MapItem(id=WHOLE, text=text[:ITEM_TEXT])]
-        if m.on_empty == "skip":
-            return []
-        raise MapFault("map_empty", "the list is empty", 0)
-    if len(items) > min(m.max_items, MAX_ITEMS):
-        raise MapFault("map_too_many", f"{len(items)} items, more than max_items {min(m.max_items, MAX_ITEMS)}",
+        return []
+    if len(items) > min(max_items, MAX_ITEMS):
+        raise MapFault("map_too_many", f"{len(items)} items, more than max_items {min(max_items, MAX_ITEMS)}",
                        len(items))
     seen: set[str] = set()
     for it in items:

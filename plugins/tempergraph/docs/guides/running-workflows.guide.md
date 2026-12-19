@@ -74,7 +74,7 @@ tempergraph resume <workflow> <thread> --decision retry --feedback 'Keep the tab
 
 Add `--reason <word>` to say why you decided: one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`. It is recorded on the decision's ledger row and counted in the findings of the improvement loop. A person may leave it out; an agent that decides at a pause (a gate, an ask or a wait) must give it, and the engine refuses its decision without one (exit 2, `reason_missing`, nothing changed). A breakpoint, a usage-limit resume and `--apply-deadline` need none.
 
-Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below). `retry` at a `command_killed` or `machine_busy` pause (below) starts no step session: it runs the killed or unstarted commands, then the check.
+Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change). Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below). `retry` at a `command_killed` or `machine_busy` pause (below) starts no step session: it runs the killed or unstarted commands, then the check.
 
 ### Questions, events and breakpoints
 
@@ -93,7 +93,7 @@ Some pauses are not about a failed gate. They show their kind in `tempergraph at
 | `escalation`, reason `no_place` | A judge's block names no place in the step's artifact (each failing blocker is marked `owner_unknown`: the judge could not tell whose artifact holds the defect), so a retry could not act on it. No retry was spent. The pause lists each failing blocker | `proceed`, `retry`, `back:<unit>` and `stop` act as at any escalation |
 | `escalation`, reason `unread_place` | Every failing blocker of a judge's block rests on a place the judge did not open (by its mark or the engine's count of opened cited files). No retry was spent. The pause gives the question and, for each blocker, the files not opened | `proceed`, `retry`, `back:<unit>` and `stop` act as at any escalation |
 | `escalation`, reason `block_repeat` | A gate would send the run back for a criterion that an earlier visit of the same unit also ended blocked on. No loop count was charged. The pause names each repeating criterion, its visits and their cost (a cost not reported is shown as not complete, never as 0) | `proceed`, `retry`, `back:<unit>` and `stop` act as at any escalation. No decision changes a criterion; an adjustment is made outside the run |
-| `escalation`, reason `cannot_be_met` | The judge says a criterion cannot be met as written. The pause gives the criterion, the fact that prevents it and the question. Nothing was retried, and the grades stand as the judge gave them | `proceed`, `retry`, `back:<unit>` and `stop` act as at any escalation. No decision changes a criterion; an adjustment is made outside the run |
+| `escalation`, reason `cannot_be_met` | The judge or the check says a criterion cannot be met as written. The pause gives each statement's criterion, the fact that prevents it and its source (`judge` or `check`), and the question. Nothing was retried, and the grades stand as the judge gave them | `proceed`, `retry`, `back:<unit>` and `stop` act as at any escalation. No decision changes a criterion; an adjustment is made outside the run |
 | `escalation`, reason `answers_undelivered` | The answers file of an ask unit is missing, unreadable or malformed. No session started and nothing was judged. The pause lists one blocker with criterion `answers`, the ask unit as place and the problem (`missing`, `unreadable` or `malformed`) | Restore the answers file or answer the ask again, then `retry`: it reads the file again and starts the step. `proceed`, `back:<unit>` and `stop` act as at any escalation |
 
 While a run waits for the machine's turn, `status` and `wait` show `turn_wait` (the command's prefix, its folder and the instant the wait began, and also its place in the queue, the number of runs ahead, the holder of the turn and the holder's prefix, and `holder_no_live_command`, shown only while the run that holds the turn has no live command) on its row, and `why` says that it waits and shows the place and the holder; `why --json` holds `holder_no_live_command` too and its text line is unchanged; the row holds nothing once the wait ends. Runs take the turn in the order they asked.
@@ -119,7 +119,10 @@ tempergraph events <thread> [--follow]         # the run log, record by record
 tempergraph logs <thread> --kind raw|check|stderr|engine   # raw session and check output
 tempergraph facts <thread>                     # read-only facts about a run
 tempergraph stop <thread> [--now]              # drain after the current step, or stop now
+tempergraph handover [<thread>]                # record a lost runner and hand it to the improvement loop
 ```
+
+`status` shows `hand_over` for a lost runner that awaits `handover` and writes nothing itself.
 
 A thread is named `<workflow>/<task id>` or by its alias; a bare task id is refused with the threads it could mean. `wait` also returns when a running thread records a new gate verdict; `wait --any` returns only when a thread pauses or ends.
 

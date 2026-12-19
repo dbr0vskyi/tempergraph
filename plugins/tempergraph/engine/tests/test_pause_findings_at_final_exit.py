@@ -13,7 +13,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, filing, pause_facts, review
 from tempergraph.improve.codehost import MemoryCodeHost
-from tempergraph.improve.record import findings_path, read_findings
+from tempergraph.improve.record import findings_path, read_findings, write_findings
 from tempergraph.run.runner import resume, start
 from tempergraph.store.layout import state_root_path
 
@@ -48,13 +48,17 @@ def finding_of(repo: Path, task: str, cause: str) -> dict[str, Any]:
 
 
 def name_a_failing_thing(repo: Path, task: str, cause: str) -> None:
-    """Rewrite the thread's findings so every finding of `cause` names a failing thing (`failed` holds an id)."""
+    """Rewrite the thread's findings so every finding of `cause` names a failing thing (`failed` holds an id), and
+    record the same findings under a second thread of the workflow, so none is held for one run (HLF-B1)."""
     path = findings_path(state_root_path(repo), "demo", task)
     doc = json.loads(path.read_text())
     for f in doc["findings"]:
         if f.get("cause") == cause:
             f["failed"] = ["c-fixture"]
     path.write_text(json.dumps(doc))
+    prior = f"{task}-prior"
+    write_findings(state_root_path(repo), "demo", prior, f"demo/{prior}",
+                   [{**f, "thread": f"demo/{prior}"} for f in doc["findings"]])
 
 
 def held(doc: dict[str, Any]) -> set[str]:

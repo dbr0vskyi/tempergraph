@@ -15,7 +15,7 @@ from typing import Any
 
 from tempergraph.api import FinalizerResult
 
-from . import review, specfmt, summary
+from . import continued, review, specfmt, summary
 
 PACKAGE = Path(__file__).resolve().parents[2]
 RULES = "rules"
@@ -407,10 +407,12 @@ def review_before(ctx: Any) -> dict[str, str]:
     """The `before` script of `independent_review`: write the change and the task's numbered criteria to the run's own
     folder `.tempergraph/review/`, which no step commits, and clear the draft of an earlier review. In the quick lane
     it also writes `scope.md` (the note's Change section); any other run gets no such file. It returns no key, so the
-    reader's prompt holds nothing of the run (IRV-B2 to IRV-B5)."""
+    reader's prompt holds nothing of the run (IRV-B2 to IRV-B5). The criteria file holds the criteria the thread builds:
+    those its adjustment leaves out are filtered by the pull request text's filter (CTD-B13)."""
     workdir = Path(ctx.workdir)
     base = own_base(getattr(ctx, "git", None))
-    review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base)
+    review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base,
+                        lambda lines: continued.listing(ctx, lines)[2])
     route = next((str(v["route"]) for v in (getattr(ctx, "values", None) or {}).values()
                   if isinstance(v, dict) and "route" in v), None)
     review.write_scope(workdir, _triage_path(ctx), route == "quick")
@@ -452,6 +454,12 @@ def review_after(ctx: Any) -> dict[str, str]:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(review.build_document(task, draft, earlier, True), encoding="utf-8")
     return {"findings": path.as_posix()}
+
+
+def review_verdict(ctx: Any) -> dict[str, str]:
+    """The call of the unit `review_verdict`: it writes nothing and returns no key. The unit exists for its gate, whose
+    check decides `ts-rev-blockers`, names the step and states a finding marked `cannot be met` (RBV-B6)."""
+    return {}
 
 
 # -- scripts the engine runs around a step --------------------------------------------------------
@@ -628,7 +636,7 @@ def prepare(ctx: Any) -> dict[str, str]:
     write_commands(workdir)
     write_inventory(workdir)
     commit_step(ctx)
-    return setup_due(workdir, request_text(ctx))
+    return {**setup_due(workdir, request_text(ctx)), "adjustment_note": continued.adjustment_note(ctx)}
 
 
 def setup_due(workdir: Path, request: str) -> dict[str, str]:

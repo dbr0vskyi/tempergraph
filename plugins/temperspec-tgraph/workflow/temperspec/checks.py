@@ -15,11 +15,21 @@ import re
 import shlex
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from tempergraph.api import CheckFinding, checks
 
-from . import fileindex, regeneration, removal, review, routing, summary, traceability, verification
+from . import (
+    continued,
+    fileindex,
+    regeneration,
+    removal,
+    review,
+    routing,
+    summary,
+    traceability,
+    verification,
+)
 from . import specfmt as fmt
 
 SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
@@ -598,7 +608,8 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
         pause or not any(f.status == "fail" and not isinstance(f, _Environmental) for f in found))
     specs, _ = _edited_specs(ctx)
     stood = [f"{f.criterion}: {f.message}" for f in found if isinstance(f, _Answered)]  # ts-code-answered
-    head = [bad or f"{len(found)} checked"] + stood + (facts or [])
+    compared = [f.detail for f in found if isinstance(f, (_Environmental, _Named)) and f.detail]  # FTC-B3 to FTC-B5
+    head = [bad or f"{len(found)} checked"] + stood + compared + (facts or [])
     # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview, except
     # at the outcome check (`pause`), whose first line and push line keep their place and the command lines follow
     lines = (head + [*(commands or [])] if lead or pause else [*(commands or []), *head]) + (reading or [])
@@ -1956,8 +1967,8 @@ def _reads_fixed(ctx: Any, ref: str) -> bool:
 
 def _run_read(ctx: Any, cmd: Any, ref: str) -> Any:
     """The run of a read of a file at `ref`: with reuse, at the base, when `_reads_fixed` says so. A run at the base that
-    did not start (no base checkout can be made or used here: the engine's environment reaches the workspace, the
-    checkout failed) says nothing of the file, and a caller reads a read that did not start as a file the commit does not
+    did not start (no base checkout can be made or used here: a symbolic link that loops in the engine's `PYTHONPATH`,
+    the checkout failed) says nothing of the file, and a caller reads a read that did not start as a file the commit does not
     hold; the check then reads this and every later file of a commit as it did before, by a plain run."""
     if _reads_fixed(ctx, ref):
         run = ctx.run(cmd, reuse=True, at_base=True)
@@ -2202,11 +2213,24 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
     found: list[CheckFinding] = []
     lines: list[str] = []
     asked: set[str] = set()
+    never = traceability.tests_never_run(Path(ctx.workdir))
+    listed: dict[tuple[str, str], str] = {}  # VFL-B8: (test, spec or file) -> its line
+
+    def never_run(test: str, target: str, how: str) -> bool:
+        if not traceability.is_never_run(never, test) or test in removed or _runs(ctx, plan.commands, test):
+            return False
+        listed.setdefault((test, target), f"Pinned by a test this run does not run: `{test}` {how} `{target}`"
+                          if how.startswith("names") else
+                          f"Pinned by a test this run does not run: `{test}` {how} of `{target}`")
+        return True
+
     for spec in specs:
         e = index[spec]
         lines.append(f"Tests that pin `{spec}`: carry its ids: " + (", ".join(e.carriers[:20]) or "none")
                      + "; test its form: " + (", ".join(e.form_tests[:10]) or "none"))
         for test in dict.fromkeys([*e.carriers, *e.form_tests]):
+            if never_run(test, spec, "carries an id" if test in e.carriers else "tests the form"):
+                continue
             if test in removed or test in asked or _runs(ctx, plan.commands, test):
                 continue
             asked.add(test)
@@ -2215,6 +2239,8 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
                                f"add a command that runs `{test}` under `## 3. Verification`"))
     for path in edited:
         for test in index[path].by_path:
+            if never_run(test, path, "names"):
+                continue
             if test in removed or test in asked or test in text or _runs(ctx, plan.commands, test):
                 continue
             asked.add(test)
@@ -2224,7 +2250,11 @@ def _pins(ctx: Any, plan: fmt.Plan, text: str, criterion: str, place: str) -> tu
     if asked:  # a finding is clipped and the findings are capped: the evidence lists every test left out
         lines.insert(0, f"Tests the verification list leaves out ({criterion}): " + ", ".join(sorted(asked)))
     text_lines = "\n".join(lines)
-    return found[:12] or [_ok(criterion, place)], _clip(text_lines, PINS_CHARS).splitlines() if lines else []
+    out = _clip(text_lines, PINS_CHARS).splitlines() if lines else []
+    out += list(listed.values())[:10]
+    if len(listed) > 10:
+        out.append(f"... and {len(listed) - 10} more pinned by tests this run does not run")
+    return found[:12] or [_ok(criterion, place)], out
 
 
 def _budget(ctx: Any, plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:
@@ -2382,18 +2412,22 @@ def plan_check(ctx: Any) -> Any:
     else:
         found.append(_find("n_a", "ts-plan-links", path, "a complex plan gets its task rows from the expand step"))
 
+    left_lines: list[str] = []
     note_text, note_path = _read(ctx, "triage_note")
     if note_text is None:
         found.append(_find("fail", "ts-plan-trace", note_path, "the triage note cannot be read"))
     else:
         criteria = fmt.parse_triage(note_text).criteria
+        skipped = continued.left_out(ctx, criteria)  # CTD-B10
+        proved = {n for c, _, _ in plan.proof for n in fmt.task_criteria(c)}
+        left_lines = continued.left_out_lines(skipped, set(plan.requirement_criteria) | proved)
         lost = [_find("fail", "ts-plan-trace", path, f"acceptance criterion {n} is named by no requirement",
                       f"add a requirement row whose Criteria cell holds `AC {n}`")
-                for n in criteria if n not in plan.requirement_criteria]
+                for n in criteria if n not in plan.requirement_criteria and n not in skipped]
         if plan.complexity == "simple":  # a complex plan gets its proof table from expand
             lost += [_find("fail", "ts-plan-trace", "3. Verification", b,
                            "add a row `| AC <n> | <test file> | <command> |` for each criterion")
-                     for b in fmt.proof_problems(plan, criteria)[:8]]
+                     for b in fmt.proof_problems(plan, criteria, skipped)[:8]]
         found += lost or [_ok("ts-plan-trace", path)]
 
     value = _value(ctx, "complexity")
@@ -2433,7 +2467,7 @@ def plan_check(ctx: Any) -> Any:
     index = _index(ctx, files, plan) if files else {}
     arch, arch_lines = _architecture(ctx, plan, index)
     found += arch
-    res = _result(ctx, found, plan, facts=[*arch_lines, *_slice_lines(index, files), *pins])
+    res = _result(ctx, found, plan, facts=[*left_lines, *arch_lines, *_slice_lines(index, files), *pins])
     res.facts = {k: str(v) for k, v in fmt.plan_facts(plan, reading).items()}  # CDM-B2
     return res
 
@@ -2455,14 +2489,19 @@ def expand_check(ctx: Any) -> Any:
             for p in empty] + _marks(plan, "ts-exp-rows", path, done=False, ctx=ctx)
     found += rows or [_ok("ts-exp-rows", path)]
     note_text, note_path = _read(ctx, "triage_note")
+    left_lines: list[str] = []
     tests = [_find("fail", "ts-exp-tests", path, b, "put the test row first and name its criterion") for b in bad[:8]]
     tests += _removal_refusals(ctx, plan, "ts-exp-tests")
     if note_text is None:
         tests.append(_find("fail", "ts-exp-tests", note_path, "the triage note cannot be read"))
     else:
+        criteria = fmt.parse_triage(note_text).criteria
+        skipped = continued.left_out(ctx, criteria)  # CTD-B10
+        proved = {n for c, _, _ in plan.proof for n in fmt.task_criteria(c)}
+        left_lines = continued.left_out_lines(skipped, proved)
         tests += [_find("fail", "ts-exp-tests", "3. Verification", b,
                         "add a row `| AC <n> | <test file> | <command> |` for each criterion")
-                  for b in fmt.proof_problems(plan, fmt.parse_triage(note_text).criteria)[:8]]
+                  for b in fmt.proof_problems(plan, criteria, skipped)[:8]]
     found += tests or [_ok("ts-exp-tests", path)]
     found += _links_of(plan, "ts-exp-links", path)
     found += _commands(ctx, plan, "ts-exp-commands") or [_ok("ts-exp-commands", path)]
@@ -2472,7 +2511,7 @@ def expand_check(ctx: Any) -> Any:
     found.append(_committed(ctx, "ts-exp-commit"))
     pinned, pins = _pins(ctx, plan, text, "ts-exp-pins", path)
     found += pinned
-    res = checks.result(found, evidence="\n".join(pins))
+    res = checks.result(found, evidence="\n".join([*left_lines, *pins]))
     unopened = _unopened(ctx, plan, path)
     if unopened:  # the message of a finding is clipped; the evidence lists every row and path
         res.evidence = "\n".join([res.evidence, "Unopened files named by task rows:", *(f"{r}: {f}" for r, f in unopened)])
@@ -2909,6 +2948,16 @@ class _Environmental(CheckFinding):
     gate keeps for it (ts-code-signature)."""
 
     record: str = ""
+    detail: str = ""  # an extra evidence line (FTC-B3, FTC-B4, FTC-B5)
+    answered: str = ""  # the digests of the answered names, for a failure by names that fits the record (FTC-B6)
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Named(CheckFinding):
+    """A command that failed with a declared names reading, judged by the sets of names and not environmental
+    (FTC-B3, FTC-B4); `detail` is its extra evidence line."""
+
+    detail: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -2918,8 +2967,10 @@ class _Answered(CheckFinding):
 
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
-FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error, the "
-             "usage line or the module its interpreter could not find, and fix what it stopped at)")
+FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
+             "usage line, and fix what it stopped at)")
+FIX_MISSING = ("the code step cannot repair a runner that did not start: install the program or module, or correct "
+               "the command's program, then answer the pause")
 FIX_STANDS = ("the change cannot fix this: `proceed` stands for this command and failure at the run's later gates; "
               "`--set settings.base_failures=each_gate` asks at each gate")
 
@@ -2928,6 +2979,8 @@ RAN_NOTHING = re.compile(r"no tests? (?:ran|found|collected)|collected 0 items|e
                          r"unrecognized arguments|file or directory not found|no test files|"
                          r"^\S*python[\d.]*: No module named [^\s'\"]", re.I | re.M)
 RAN_SOME = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+# RNS-B2: the interpreter's own line for a module it cannot find
+MODULE_MISSING = re.compile(r"^\S*python[\d.]*: No module named ([^\s'\"]+)", re.I | re.M)
 # ts-code-signature: failing test ids (pytest's summary lines, go's), else the first error line, its numbers left out
 FAILED_ID = re.compile(r"^(?:FAILED|ERROR) +(\S+)|^--- FAIL: (\S+)", re.M)
 BASE_FAILURES = "base_failures"  # the setting: `answer_once` (the default) or `each_gate` (ts-code-eachgate)
@@ -2937,6 +2990,13 @@ BASE_FACT = "base-failure-"
 def _ran_nothing(tail: Any) -> bool:
     text = str(tail or "")
     return RAN_NOTHING.search(text) is not None and RAN_SOME.search(text) is None
+
+
+def _missing_module(tail: Any) -> str | None:
+    """The module an interpreter names as not found in the last lines, when they show no count of tests."""
+    text = str(tail or "")
+    found = MODULE_MISSING.search(text)
+    return found.group(1) if found is not None and RAN_SOME.search(text) is None else None
 
 
 def _digest(text: str) -> str:
@@ -2959,15 +3019,39 @@ def _base_record(cmd: str, exit_code: Any, signature: str) -> str:
     return f"{_digest(cmd)} {exit_code} {signature} {cmd[:150]}"
 
 
-def _base_answered(ctx: Any, record: str) -> str | None:
+NAMES_FACT = "base-names-"
+NAMES_KEPT = 25  # answered names a record holds: 25 digests of 6 hex digits fit the engine's 200 characters
+RECORDS_KEPT = 10  # commands that get a record pair: the engine keeps 20 facts
+
+
+def _name_digest(name: str) -> str:
+    return hashlib.sha256(name.encode("utf-8")).hexdigest()[:6]
+
+
+def _answered_names(names: list[str]) -> str:
+    """FTC-B6: the digests of the answered names, space separated; empty when the set does not fit the record."""
+    return " ".join(_name_digest(n) for n in names) if len(names) <= NAMES_KEPT else ""
+
+
+def _base_answered(ctx: Any, record: str, names: list[str] | None = None) -> str | None:
     """The key of the code gate's fact that holds `record`, read at a later gate while `base_failures` is not
     `each_gate` (ts-code-answered, ts-code-eachgate). The code gate's own facts are from an earlier attempt of its
-    visit, which a person answered with `retry`, so it reads none."""
+    visit, which a person answered with `retry`, so it reads none. For a failure by names (`names`), the command and
+    exit code must match and every failing name must be in the companion fact of the answered names (FTC-B6)."""
     if ctx.unit == "code" or (getattr(ctx, "settings", None) or {}).get(BASE_FAILURES) == "each_gate":
         return None
     held = (getattr(ctx, "facts", None) or {}).get("code") or {}
-    key = record.split(" ", 3)[:3]
-    return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
+    if names is None:
+        key = record.split(" ", 3)[:3]
+        return next((k for k, v in held.items() if k.startswith(BASE_FACT) and str(v).split(" ", 3)[:3] == key), None)
+    key = record.split(" ", 2)[:2]
+    for k, v in held.items():
+        if not k.startswith(BASE_FACT) or str(v).split(" ", 2)[:2] != key:
+            continue
+        companion = str(held.get(NAMES_FACT + k[len(BASE_FACT):]) or "").split()
+        if companion and all(_name_digest(n) in companion for n in names):
+            return k
+    return None
 
 
 def _named_in(tail: str, path: str) -> bool:
@@ -2985,45 +3069,130 @@ def _touches(ctx: Any, cmd: str, tail: str) -> str | None:
     return None
 
 
+RUNNER_MISSING = "runner missing"  # the engine's reason for a command whose program is not on the machine
+
+
+def _program_of(cmd: str) -> str:
+    """The first word of a command, after a leading `cd <folder> &&`."""
+    rest = re.sub(r"^\s*cd\s+\S+\s*&&\s*", "", cmd)
+    words = rest.split()
+    return words[0] if words else ""
+
+
+def _runner_missing(cmd: str, what: str, criterion: str) -> CheckFinding:
+    """RNS-B3: the environmental finding of a command whose runner did not start; `what` names the program or the
+    module. It holds no record, so no fact stands for it (RNS-B4)."""
+    message = f"`{cmd[:60]}`: the runner did not start: {what}"[:MESSAGE_LIMIT]
+    detail = (f"`{cmd}`: the runner did not start: {what}; install it or correct the command's program, then answer "
+              f"the pause")
+    return _Environmental(status="fail", criterion=criterion, place=cmd[:80], message=message, fix=FIX_MISSING,
+                          detail=detail)
+
+
 def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     """A command that finished with a non-zero exit at the gate, compared with the run's base commit. The base run
     is asked for with reuse, so it is made once per visit (ts-code-spend, CHK-B20)."""
     place = cmd[:80]
+    if run.not_started:  # RNS-B1: only a program the machine does not hold is compared
+        if getattr(run, "reason", "") != RUNNER_MISSING:
+            return _find("fail", criterion, place, "the command did not start (refused, or out of time)")
+        if not ctx.git.base:
+            return _find("fail", criterion, place, f"`{cmd[:60]}`: not compared: the run has no base commit", FIX_COMMAND)
+        base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
+        _tally(ctx, cmd, base)
+        if base.not_started and getattr(base, "reason", "") == RUNNER_MISSING:
+            return _runner_missing(cmd, f"program `{_program_of(cmd)}` is not on the machine", criterion)
+        why = ("it did not start at the base commit for another reason" if base.not_started
+               else "it started at the base commit")
+        return _find("fail", criterion, place, f"`{cmd[:60]}`: not compared: its program is missing at the gate and "
+                     f"{why}", FIX_COMMAND)
     there = "none"
     why = "not compared: the run has no base commit"
     verdict = "fail"
+    detail = ""
+    by_names = False
     if ctx.git.base:
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
         _tally(ctx, cmd, base)
         there = "none" if base.exit_code is None else str(base.exit_code)
+        pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
+        only_codes = f"`{cmd[:60]}`: only exit codes were compared (no failing names are declared for this command)"
         if base.not_started:
             why = "not compared: the command could not start at the base commit"
         elif base.timed_out or not base.finished:
             why = "not compared: the command did not finish at the base commit"
         elif base.exit_code == 0:
             why = "caused by the change: the command exits 0 at the base commit"
+        elif (base.exit_code == run.exit_code and (module := _missing_module(run.tail)) is not None
+              and _missing_module(base.tail) == module):  # the base lacks it too: else the change removed it
+            return _runner_missing(cmd, f"module `{module}` cannot be found by its interpreter", criterion)
         elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
             at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""
             why = f"verified nothing: its last lines show that it ran no test{at_base}"
+        elif pattern is not None:
+            why, verdict, detail = _by_names(cmd, pattern, run, base)
+            by_names = True
         elif base.exit_code == run.exit_code:
-            why, verdict = "environmental: it fails the same at the base commit", "environmental"
+            why, verdict, detail = "environmental: it fails the same at the base commit", "environmental", only_codes
         elif (named := _touches(ctx, cmd, str(run.tail or ""))) is not None:
-            why = f"caused by the change: its output names the changed file {named}"
+            why, detail = f"caused by the change: its output names the changed file {named}", only_codes
         else:
-            why, verdict = "environmental: its output names no file the run changed", "environmental"
+            why, verdict, detail = ("environmental: its output names no file the run changed", "environmental",
+                                    only_codes)
     tail = " ".join(str(run.tail or "").split())[-120:]
     message = f"`{cmd[:60]}` exit {run.exit_code} at the gate, {there} at the base: {why}"
+    if by_names:
+        message = message[:MESSAGE_LIMIT]
     if verdict == "environmental":
-        record = _base_record(cmd, run.exit_code, _signature(run.tail))
-        held = _base_answered(ctx, record)
+        gate_names = traceability.failing_names(run, pattern) if by_names and pattern is not None else None
+        signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
+        record = _base_record(cmd, run.exit_code, signature)
+        held = _base_answered(ctx, record, gate_names)
         if held is not None:
             return _Answered(status="pass", criterion=criterion, place=place, message=(
                 f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
                 f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
         return _Environmental(status="fail", criterion=criterion, place=place, message=message, fix=FIX_STANDS,
-                              record=record)
-    return _find("fail", criterion, place, f"{message}: {tail}",
-                 FIX_EMPTY if why.startswith("verified nothing") else FIX_COMMAND)
+                              record=record, detail=detail,
+                              answered=_answered_names(gate_names) if gate_names is not None else "")
+    if by_names:
+        return _Named(status="fail", criterion=criterion, place=place, message=message, fix=FIX_COMMAND, detail=detail)
+    return _Named(status="fail", criterion=criterion, place=place, message=f"{message}: {tail}",
+                  fix=FIX_EMPTY if why.startswith("verified nothing") else FIX_COMMAND, detail=detail)
+
+
+MESSAGE_LIMIT = 200  # the engine clips a finding's message to 200 characters
+NAME_LIMIT = 120  # a failing name in the evidence (FTC-B3)
+NAMES_SHOWN = 5
+
+
+def _new_names(names: list[str]) -> str:
+    """FTC-B3: at most 5 names in the order the output first gave them, each clipped, then the count of the others."""
+    shown = ", ".join(n[:NAME_LIMIT] for n in names[:NAMES_SHOWN])
+    return shown + (f" and {len(names) - NAMES_SHOWN} others" if len(names) > NAMES_SHOWN else "")
+
+
+def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, str]:
+    """FTC-B1 to FTC-B5: `(why, verdict, detail)` of a failing command with a declared reading, decided by the sets of
+    names whatever the two exit codes are. `detail` is the command's extra evidence line."""
+    gate = traceability.failing_names(run, pattern)
+    there = traceability.failing_names(base, pattern)
+    label = f"`{cmd[:60]}`"
+    if not gate:
+        return ("no failing test was read: its output at the gate holds no name the declared reading finds", "fail",
+                f"{label}: no failing test was read at the gate")
+    if not there:
+        return ("no failing test was read: its output at the base commit holds no name the declared reading finds",
+                "fail", f"{label}: no failing test was read at the base commit")
+    old = set(there)
+    fresh = [n for n in gate if n not in old]
+    if fresh:
+        text = f"{len(fresh)} failing at the gate and not at the base: {_new_names(fresh)}"
+        return f"caused by the change: {text}", "fail", f"{label}: {text}"
+    only = len(old - set(gate))
+    return ("environmental: every failing test at the gate also fails at the base commit", "environmental",
+            f"{label}: {len(gate)} failing at the gate, {len(there)} at the base; every one at the gate also fails at "
+            f"the base; {only} fail at the base only")
 
 
 def _left_out(ctx: Any) -> list[str]:
@@ -3067,7 +3236,10 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
             continue
         if run.not_started:
             lines.append(f"`{cmd}`: not run")
-            found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
+            if compare and getattr(run, "reason", "") == RUNNER_MISSING:  # RNS-B1
+                found.append(_compared(ctx, cmd, run, criterion))
+            else:
+                found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
             continue
         lines.append(f"`{cmd}`: {'reused' if run.reused else 'run'}")
         if compare and run.finished and run.exit_code not in (0, None):
@@ -3123,13 +3295,43 @@ def _names_file(cmd: str, file: str) -> bool:
     return file in words or bool(prefix and file.startswith(prefix) and file[len(prefix):] in words)
 
 
-def _file_command(ctx: Any, plan: fmt.Plan, file: str) -> str | None:
-    """PTB-B3: the declared command that runs `file`, else the command of a proof-table row that has it as its test
-    and names it."""
+ARGUMENT_REFUSAL = "the plan's command carries an argument that is not the file"
+
+
+class _Refusal(NamedTuple):
+    """PTB-B15: the plan's command for a file that no base run may use, and why."""
+    reason: str
+
+
+def _plan_command(work: Path, cmd: str, file: str) -> str | _Refusal | None:
+    """PTB-B15: a proof-table command that names `file`, when every word after the declared runner it starts with is
+    the file's path (a lone `--` before it allowed); a refusal when not; `None` when it does not name the file."""
+    if not _names_file(cmd, file):
+        return None
+    folder = IN_FOLDER_PATH.match(cmd)
+    rest = cmd[folder.end():] if folder else cmd
+    where = posixpath.normpath(folder.group(1)) if folder else "."
+    prefix = "" if where == "." else where + "/"
+    runners = traceability._texts(traceability._commands_doc(work), "commands")
+    fits = [c for c in runners if rest == c or rest.startswith(c + " ")]
+    if not fits or (prefix and not file.startswith(prefix)):  # a folder that does not hold the file runs another file
+        return _Refusal(ARGUMENT_REFUSAL)
+    after = rest[len(max(fits, key=len)):].split()
+    if after[:1] == ["--"]:
+        after = after[1:]
+    return cmd if len(after) == 1 and after[0] == file[len(prefix):] else _Refusal(ARGUMENT_REFUSAL)
+
+
+def _file_command(ctx: Any, plan: fmt.Plan, file: str) -> str | _Refusal | None:
+    """PTB-B3, PTB-B15: the declared command that runs `file`, else the command of a proof-table row that has it as
+    its test and names it, when its words after the runner are the file alone."""
     got = traceability.test_file_command(Path(ctx.workdir), file)
     if got is not None:
         return got.command
-    return next((cmd for _, test, cmd in plan.proof if test == file and _names_file(cmd, file)), None)
+    for _, test, cmd in plan.proof:
+        if test == file and (found := _plan_command(Path(ctx.workdir), cmd, file)) is not None:
+            return found
+    return None
 
 
 def _row_ids(row: fmt.Row) -> list[str]:
@@ -3153,8 +3355,64 @@ def _unfinished(run: Any) -> str | None:
     return None
 
 
-def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding], list[str]]:
-    """ts-code-without (PTB-B1 to PTB-B12): the base run of each proving test file, its findings and evidence lines."""
+# PTB-B13, PTB-B14, PTB-B19, PTB-B20: the readings of a base run that ran to its end (its own, so that
+# `RAN_NOTHING`, `RAN_SOME` and `_ran_nothing` stay as the gate's other checks read them)
+BASE_NO_TEST = re.compile(RAN_NOTHING.pattern, RAN_NOTHING.flags)
+BASE_COUNTED = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+BASE_FAILED = re.compile(r"\b[1-9]\d* failed\b", re.I)
+BASE_IMPORT = re.compile(r"ImportError|ModuleNotFoundError|Cannot find module")
+FAILS, PASSES, UNVERIFIED = "fails without the change", "passes without the change", "not verified"
+NO_PYTHON_PATH = "the base run may have used the changed source: no `python_path` is declared"
+BASE_PROOF = "Base proof:"
+BASE_PROOF_LEFT = "The proof that each of them fails without the change is made at the landing review."
+SOURCE_SENTENCE = "A base run sees whatever source its command's environment gives it."
+
+
+def _base_verdict(ctx: Any, file: str, run: Any) -> tuple[str, str, str]:
+    """The verdict of a base run, its reason (for `not verified`) and whether tests ran (`yes`, `no`, `not shown`):
+    PTB-B13 (ran no test), PTB-B14 (an import error), PTB-B19 (a test failed) and PTB-B20 (a failing run that shows
+    no failed test), where a declared reading of the runner (RCM-B15) decides what a failed test is."""
+    why = _unfinished(run)
+    if why is not None:
+        return UNVERIFIED, why, "not shown"
+    tail = str(run.tail or "")
+    if run.exit_code != 0 and BASE_IMPORT.search(tail) is not None:  # PTB-B13 leaves the runs PTB-B14 reads
+        return UNVERIFIED, "it ended at an import error", "not shown"
+    if BASE_NO_TEST.search(tail) is not None and BASE_COUNTED.search(tail) is None:
+        return UNVERIFIED, "it ran no test", "no"
+    if run.exit_code == 0:
+        return PASSES, "", "yes" if BASE_COUNTED.search(tail) is not None else "not shown"
+    reading = traceability.test_file_failures(Path(ctx.workdir), file)
+    if reading is None:
+        failed = BASE_FAILED.search(tail) is not None
+    else:
+        failed = ((not reading.exit_codes or run.exit_code in reading.exit_codes)
+                  and (reading.pattern is None or re.search(reading.pattern, tail) is not None))
+    if failed:
+        return FAILS, "", "yes"
+    return UNVERIFIED, "nothing shows a test ran", "not shown"
+
+
+def _shown_command(work: Path, cmd: str, file: str) -> str:
+    """The command of a base run as the evidence shows it: the declared command up to the file, else the proof
+    table's command up to its runner; never an argument."""
+    got = traceability.test_file_command(work, file)
+    if got is not None:
+        arg = file[len(got.folder) + 1:] if got.folder else file
+        return got.command[:-len(arg)].strip() if got.command.endswith(arg) else got.command
+    doc = traceability._commands_doc(work)
+    runners = traceability._texts(doc, "commands")
+    folder = IN_FOLDER_PATH.match(cmd)
+    head, rest = (cmd[:folder.end()], cmd[folder.end():]) if folder else ("", cmd)
+    fits = [c for c in runners if rest == c or rest.startswith(c + " ")]
+    return " ".join((head + (max(fits, key=len) if fits else rest.split(" ", 1)[0])).split())
+
+
+def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool, verify_failed: bool = False
+               ) -> tuple[list[CheckFinding], list[str]]:
+    """ts-code-without (PTB-B1 to PTB-B12, PTB-B15, PTB-B18, PTB-B21): the base run of each proving test file, its
+    findings and evidence lines, the `Base proof:` line first among them. After a failed verification command no
+    command is run."""
     def na(why: str) -> tuple[list[CheckFinding], list[str]]:
         return [_find("n_a", WITHOUT, message=why)], []
 
@@ -3163,6 +3421,8 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding
     rows = [r for r in plan.rows if r.kind == "test" and r.file]
     if not any(r.kind == "test" for r in plan.rows):
         return na("the plan has no row of kind `test`")
+    if verify_failed:
+        return na("a verification command failed")
     work = Path(ctx.workdir)
     files = list(dict.fromkeys(r.file for r in rows))
     commands = {f: c for f in files if (work / f).is_file() and (c := _file_command(ctx, plan, f))}
@@ -3171,25 +3431,90 @@ def _base_runs(ctx: Any, plan: fmt.Plan, quick: bool) -> tuple[list[CheckFinding
     found: list[CheckFinding] = []
     lines = [f"Exemption (guard): `{r.file}` proves {', '.join(_row_ids(r))}: {r.guard}" for r in rows if r.guard]
     overlay, declared = _test_side(ctx), traceability.python_path(work)
+    counted: dict[str, tuple[str, str]] = {}  # PTB-B21: the verdict and reason of each file a row without a guard proves
     for f in files:
-        if f not in commands:
-            lines.append(f"`{f}` at the base: not run ({'no command runs it' if (work / f).is_file() else 'the file is missing'})")
-            continue
-        run = ctx.run(commands[f], at_base=True, overlay=overlay, python_path=declared or [], reuse=True, min_start_s=0)
-        _tally(ctx, commands[f], run)
-        state = "reused" if run.reused else "not run" if run.not_started or getattr(run, "left_to_gate", False) else "run"
-        why = _unfinished(run)
         asked = [r for r in rows if r.file == f and not r.guard]
-        if why is None and run.exit_code == 0:
+        refused = commands.get(f)
+        if refused is None or isinstance(refused, _Refusal):
+            why = refused.reason if refused is not None else (
+                "no command runs it" if (work / f).is_file() else "the file is missing")
+            if refused is not None:
+                lines.append(f"`{f}` at the base: not run: {UNVERIFIED}: {why}")
+            else:
+                lines.append(f"`{f}` at the base: not run ({why})")
+            if asked:
+                counted[f] = (UNVERIFIED, why)
+            continue
+        command: str = refused
+        run = ctx.run(command, at_base=True, overlay=overlay, python_path=declared or [], reuse=True, min_start_s=0)
+        _tally(ctx, command, run)
+        state = "reused" if run.reused else "not run" if run.not_started or getattr(run, "left_to_gate", False) else "run"
+        verdict, why, ran = _base_verdict(ctx, f, run)
+        if verdict == PASSES:
             if declared is None:
-                why = "the base run may have used the changed source: no `python_path` is declared"
+                verdict, why = UNVERIFIED, NO_PYTHON_PATH
             else:
                 found += [_find("fail", WITHOUT, f, f"`{f}` proves {', '.join(_row_ids(r))} and passes without the change",
                                 FIX_WITHOUT) for r in asked]
-        if why is not None and asked:
-            found.append(_find("maybe", WITHOUT, f, f"`{f}` is not verified at the base: {why}"))
-        lines.append(f"`{f}` at the base: {state}" + (f" (not verified: {why})" if why is not None else ""))
+        if asked:
+            counted[f] = (verdict, why)
+        code = "none" if run.exit_code is None else str(run.exit_code)
+        lines.append(f"`{f}` at the base: {state}: command `{_shown_command(work, command, f)}`, {len(overlay)} "
+                     f"files laid, exit {code}, tests ran {ran}, " + (f"{UNVERIFIED}: {why}" if verdict == UNVERIFIED else verdict))
+    if declared is None:
+        lines.append(SOURCE_SENTENCE)
+    tally = [v for v, _ in counted.values()]
+    proof = (f"{BASE_PROOF} {tally.count(FAILS)} fail without the change, {tally.count(PASSES)} pass, "
+             f"{tally.count(UNVERIFIED)} not verified")
+    named = "; ".join(f"`{f}` ({why})" for f, (v, why) in counted.items() if v == UNVERIFIED)
+    lines.insert(0, f"{proof}: {named} {BASE_PROOF_LEFT}" if named else proof)
     return found or [_ok(WITHOUT)], lines
+
+
+def _with_adjustment(evidence: str, ctx: Any, gate: str) -> str:
+    """CTD-B2, CTD-B4 to CTD-B7: the evidence of a gate with the block that tells its judge of the thread's adjustment
+    after it; the evidence as it is for a thread that continues none."""
+    block = continued.evidence_block(ctx, gate)
+    return f"{evidence}\n{block}" if block and evidence else (block or evidence)
+
+
+# VCG-B6: the criteria of `code_check` that read only the plan, the report, the session's record, the git state and
+# files, and start no process but read-only git, so they are decided before any verification command starts.
+# `ts-code-rows` and `ts-code-changed` come first in `code_check`, then the rest in the block before `_run_commands`.
+# `ts-code-proof` (the collection command), `ts-code-without` (the base runs) and `ts-code-covered` (kept after the
+# commands) are decided after them.
+NEEDS_NO_COMMAND = ("ts-code-rows", "ts-code-changed", "ts-code-named", "ts-code-order", "ts-code-lane",
+                    "ts-code-ruleread", "ts-code-commit", "ts-code-leads")
+# VCG-B7: the criteria of `outcome_check` decided before `ts-verify`; a failure of one keeps every command from starting.
+OUTCOME_NEEDS_NO_COMMAND = ("ts-committed", "ts-spec-form", "ts-spec-cap", "ts-spec-links", "ts-spec-fresh",
+                            "ts-traced")
+NOT_STARTED = ("The verification commands were not started because a criterion that needs no verification command "
+               "failed: ")
+
+
+def _withheld(ctx: Any, plan: fmt.Plan, head: list[CheckFinding], lead_found: list[CheckFinding],
+              order_found: list[CheckFinding], named_found: list[CheckFinding], lane_found: list[CheckFinding],
+              ruleread_found: list[CheckFinding], commit_found: list[CheckFinding], *, read: bool = True) -> Any:
+    """VCG-B6 to VCG-B11: the result of a code check that started no verification command because a criterion that
+    needs none failed: each command `not run`, one line naming the failing criteria, the verification criterion and
+    the three decided after the commands left undecided, no list of passed commands and no `Base proof:` line."""
+    decided = head + lead_found + order_found + named_found + lane_found + ruleread_found + commit_found
+    failing = list(dict.fromkeys(str(f.criterion) for f in decided if f.status == "fail"))
+    lines = [f"`{cmd}`: not run" for cmd in plan.commands] + [NOT_STARTED + ", ".join(failing)]
+    left = "not decided on this attempt: no verification command was started"
+    found = (head + [_find("maybe", "ts-code-verify", message="the verification commands were not run on this attempt")]
+             + lead_found + order_found + named_found + [_find("n_a", "ts-code-proof", message=left)] + lane_found
+             + [_find("n_a", "ts-code-without", message=left), _find("n_a", "ts-code-covered", message=left)]
+             + ruleread_found + commit_found)
+    verification.clear_base_proof(Path(ctx.workdir))
+    if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
+        found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
+    # an unfinished plan reads nothing and runs nothing (PHC-B13): its early return passes `read=False`
+    res = _result(ctx, found, plan, reading=_reading_lines(ctx) if read else None, commands=lines,
+                  step="code" if read else None)
+    res.evidence = _with_adjustment(res.evidence, ctx, "code")
+    res.facts = _base_facts(ctx, res, found)
+    return res
 
 
 def code_check(ctx: Any) -> Any:
@@ -3200,8 +3525,9 @@ def code_check(ctx: Any) -> Any:
     the proof table's that names it) is run once at the run's base commit with the change's test-side files laid
     over it, the declared `python_path` and reuse; a file that passes there fails the criterion unless its row has
     `Guard` text (listed as an exemption). A run that did not run to its end, and a pass with no `python_path`
-    declared, is `not verified` (status `maybe`). The quick lane, a plan with no test row and a repository with no
-    command for any proving file grade the criterion not applicable. Each start is added to the tally.
+    declared, is `not verified`: it draws no finding and its proof is left to the landing review. The quick lane, a
+    plan with no test row and a repository with no command for any proving file grade the criterion not applicable.
+    Each start is added to the tally.
 
     ts-code-covered (FSI-B9): a `maybe` finding, which fails nothing, for each changed file that a test of a spec the
     run did not touch reads, naming the spec, the file and the test.
@@ -3255,8 +3581,11 @@ def code_check(ctx: Any) -> Any:
                   for r in plan.rows if status.get(r.id) != "done" and not ctx.preview][:10]
     else:
         found += _marks(plan, "ts-code-rows", path, done=True)
-    if any(f.status == "fail" for f in found):  # the cheap return: nothing is run on an unfinished plan
-        return _result(ctx, found + ([] if ctx.preview else [_committed(ctx, "ts-code-commit")]), plan)
+    if any(f.status == "fail" for f in found):  # an unfinished plan: nothing is run on it (VCG-B6)
+        tail = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]
+        if _commands(ctx, plan, "ts-code-verify"):  # a refused list stays first (VCG-B3, VCG-B12)
+            return _result(ctx, found + tail, plan)
+        return _withheld(ctx, plan, found, [], [], [], [], [], tail, read=False)
     found.append(_ok("ts-code-rows", report_path if quick else path))
     if quick or not routing.own_base(ctx.git):
         found.append(_find("n_a", "ts-code-changed", message="the quick lane has no plan to mark" if quick else
@@ -3272,29 +3601,42 @@ def code_check(ctx: Any) -> Any:
                               "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in plan.rows if r.file and r.file not in changed and r.id not in skip
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
+    # VCG-B6: the criteria that need no verification command are decided before any command starts (NEEDS_NO_COMMAND)
+    leads = _leads(ctx)  # its git runs are asked for with reuse
+    lead_found = _lead_findings(leads, "ts-code-leads")
+    order_found = _test_first(ctx, plan, "ts-code-order")
+    named_found = (_named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
+                   if report is not None and not ctx.preview else [])
+    lane_found = _lane(ctx, "ts-code-lane")
+    ruleread_found = _ruleread(ctx, "code", "ts-code-ruleread")
+    commit_found = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]
+    decided = found + lead_found + order_found + named_found + lane_found + ruleread_found + commit_found
+    if any(f.status == "fail" for f in decided) and not _commands(ctx, plan, "ts-code-verify"):
+        return _withheld(ctx, plan, found, lead_found, order_found, named_found, lane_found, ruleread_found,
+                         commit_found)
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
-    base_found, base_lines = _base_runs(ctx, plan, quick)
+    base_found, base_lines = _base_runs(ctx, plan, quick, any(f.status == "fail" for f in verified))
     found += base_found
     lines += base_lines
+    proof_line = next((ln for ln in base_lines if ln.startswith(BASE_PROOF)), None)
+    if proof_line is not None:  # JRD-B16: kept for the review check; never outlives its check
+        verification.write_base_proof(Path(ctx.workdir), proof_line)
+    else:
+        verification.clear_base_proof(Path(ctx.workdir))
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
-    leads = _leads(ctx)  # its git runs are asked for with reuse
     matrix_lines: list[str] = []
     proof, links = _proof(ctx, plan, "ts-code-proof", leads, check="code", lines=matrix_lines)
-    found += _lead_findings(leads, "ts-code-leads")
-    found += _test_first(ctx, plan, "ts-code-order")
-    if report is not None and not ctx.preview:
-        found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
-    found += proof + _lane(ctx, "ts-code-lane")
+    found += lead_found + order_found + named_found
+    found += proof + lane_found
     found += _covered_lead(ctx, plan, "ts-code-covered")
-    found += _ruleread(ctx, "code", "ts-code-ruleread")
-    if not ctx.preview:
-        found.append(_committed(ctx, "ts-code-commit"))
+    found += ruleread_found + commit_found
     if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
     res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    res.evidence = _with_adjustment(res.evidence, ctx, "code")
     res.facts = _base_facts(ctx, res, found)
     if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed
         res.facts = {**res.facts, **verification.list_facts(plan.commands)}
@@ -3306,8 +3648,13 @@ def _base_facts(ctx: Any, res: Any, found: list[CheckFinding]) -> dict[str, str]
     environmental, which a `proceed` answer to its pause stands for at the later gates of the run (ts-code-answered)."""
     if not res.environmental or ctx.preview:
         return {}
-    records = [f.record for f in found if isinstance(f, _Environmental) and f.record]
-    return {f"{BASE_FACT}{n}": r for n, r in enumerate(records[:20], start=1)}
+    kept = [f for f in found if isinstance(f, _Environmental) and f.record][:RECORDS_KEPT]
+    facts: dict[str, str] = {}
+    for n, f in enumerate(kept, start=1):
+        facts[f"{BASE_FACT}{n}"] = f.record
+        if f.answered:
+            facts[f"{NAMES_FACT}{n}"] = f.answered
+    return facts
 
 
 # ---------------------------------------------------------------------------------------------
@@ -3544,6 +3891,11 @@ def outcome_check(ctx: Any) -> Any:
             found.append(_find("fail", "ts-verify", path, "the plan cannot be read"))
         elif differing := _list_findings(ctx, plan, "ts-verify"):
             found += differing  # a fact no step can change: the run pauses and no command starts for the refused list
+        elif failing := list(dict.fromkeys(str(f.criterion) for f in found
+                                           if f.status == "fail" and f.criterion in OUTCOME_NEEDS_NO_COMMAND)):
+            # VCG-B7: a criterion that needs no verification command failed; start none
+            command_lines += [f"`{cmd}`: not run" for cmd in plan.commands] + [NOT_STARTED + ", ".join(failing)]
+            found.append(_find("maybe", "ts-verify", message="the verification commands were not run on this attempt"))
         else:
             verified, got_lines = _run_commands(ctx, plan, "ts-verify", compare=True)
             found += verified
@@ -3558,6 +3910,7 @@ def outcome_check(ctx: Any) -> Any:
         f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
     res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True, matrix=matrix_lines,
                   commands=command_lines)
+    res.evidence = _with_adjustment(res.evidence, ctx, "outcome")
     collateral = sum(1 for f in found if f.criterion == "ts-collateral" and f.status == "maybe")
     # the starts and the seconds first (VCG-B5), then the count of collateral edits (FSI-B10), then the gaps: the engine
     # keeps 20 facts of 200 characters
@@ -3675,48 +4028,80 @@ def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     return found
 
 
-def review_check(ctx: Any) -> Any:
-    """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
-    commit state. The evidence names the step a blocking finding goes back to, with the findings (IRV-B9, IRV-B10,
-    IRV-B12)."""
-    found: list[CheckFinding] = []
+def _review_changed(ctx: Any) -> list[str]:
+    """The files the run changed, less the hand-over documents, the reader's prepared inputs and the engine's own files."""
     base = routing.own_base(ctx.git) if ctx.git is not None else ""
     task = str((ctx.request or {}).get("task_id") or "task")
     try:
         prepared = set(review.prepared_files(Path(ctx.workdir), base, task)) if base else set()
     except review.GitFailed:
         prepared = set()
-    all_changed = [p for p in (ctx.git.changed_paths if ctx.git is not None else ())
-                   if not review.HAND_OVER.search(p) and p not in prepared and not p.startswith(".tempergraph/")]
-    found += _review_inputs(ctx, all_changed)
+    return [p for p in (ctx.git.changed_paths if ctx.git is not None else ())
+            if not review.HAND_OVER.search(p) and p not in prepared and not p.startswith(".tempergraph/")]
+
+
+_FORM_FIX = ("write each finding as ``N. `file:line` mark: text`` with a file of the branch, a line inside it and the "
+             "mark `blocking`, `not blocking` or `cannot be met`")
+
+
+def review_check(ctx: Any) -> Any:
+    """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
+    commit state. It decides nothing about blocking findings, the step or a statement: the verdict check does
+    (RBV-B6, RBV-B10). Its evidence ends with the thread's adjustment for the judge of `ts-rev-examined` (CTD-B2,
+    CTD-B14)."""
+    found = _review_inputs(ctx, _review_changed(ctx))
     text, path = _read(ctx, "findings")
-    evidence: list[str] = []
     if text is None:
         found.append(_find("fail", "ts-rev-form", path, "the findings document cannot be read",
                            "write the findings document at its path"))
     else:
-        problems = review.form_problems(text, Path(ctx.workdir))
-        found += [_find("fail", "ts-rev-form", place, message, "write each finding as ``N. `file:line` mark: text`` "
-                        "with a file of the branch, a line inside it and the mark `blocking`, `not blocking` or "
-                        "`cannot be met`")
-                  for place, message in problems] or [_ok("ts-rev-form", path)]
-        if not problems:
-            doc = review.parse_document(text)
-            quick = _value(ctx, "route") == "quick"
-            step = review.choose_step(doc.findings, all_changed, quick=quick)
-            if step and doc.earlier:
-                step = _first_trip(ctx) or step
-            stated = [f for f in doc.findings if f.mark == "cannot be met"]
-            if stated:  # a statement pauses the run and sends it to no step (IRV-B28)
-                evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:",
-                            "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)]
-                if step:
-                    evidence += ["Blocking findings, listed beside the statements:", review.reason_text(doc.findings)]
-            elif step:
-                evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
+        found += [_find("fail", "ts-rev-form", place, message, _FORM_FIX)
+                  for place, message in review.form_problems(text, Path(ctx.workdir))] or [_ok("ts-rev-form", path)]
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
-    return checks.result(found, evidence="\n".join(evidence))
+    res = checks.result(found)
+    res.evidence = _with_adjustment(res.evidence, ctx, "review")
+    return res
+
+
+def review_verdict_check(ctx: Any) -> Any:
+    """ts-rev-blockers: one failing finding for each blocking finding of the findings document, in order; the step
+    the run goes back to (IRV-B9 to IRV-B12, IRV-B27); the statement of each finding marked `cannot be met` (IRV-B28,
+    RBV-B12). A document that is missing, empty or unparseable is never "no blocker" (RBV-B3): it fails the criterion
+    and names no step, so the engine does not send the run back for it."""
+    text, path = _read(ctx, "findings")
+    problems = [("", "the findings document cannot be read")] if text is None else \
+        review.form_problems(text, Path(ctx.workdir))
+    if text is None or problems:
+        why = problems[0][1] if text is None else "the findings document fails the form check, so its blocking " \
+                                                  "findings cannot be read"
+        out = checks.result([_find("maybe", "ts-rev-blockers", path, why, "fix the findings document")])
+        out.result = "FAIL"
+        out.reason = f"ts-rev-blockers: {why}"[:200]
+        out.evidence = out.reason
+        return out
+    doc = review.parse_document(text)
+    all_changed = _review_changed(ctx)
+    step = review.choose_step(doc.findings, all_changed, quick=_value(ctx, "route") == "quick")
+    if step and doc.earlier:
+        step = _first_trip(ctx) or step
+    blocking = [f for f in doc.findings if f.blocking]
+    found = [_find("fail", "ts-rev-blockers", f"{f.file}:{f.line}", f"finding {f.number}: {f.text}",
+                   "resolve the finding") for f in blocking] or [_ok("ts-rev-blockers", path)]
+    stated = [f for f in doc.findings if f.mark == "cannot be met"]
+    evidence: list[str] = []
+    if blocking:
+        evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
+    out = checks.result(found)
+    if stated:
+        fact = "\n".join(f"{f.number}. `{f.file}:{f.line}` {f.text}" for f in stated)
+        out.cannot_be_met = {"ts-rev-blockers": fact}
+        evidence = ["Findings marked `cannot be met`, statements that a criterion cannot be met as written:", fact,
+                    *(evidence[:1] and ["Blocking findings, listed beside the statements:"] + evidence[1:])]
+    out.evidence = "\n".join(evidence)
+    if blocking and step:
+        out.back_to = step
+    return out
 
 
 # ---------------------------------------------------------------------------------------------
@@ -3745,6 +4130,123 @@ def read_component_check(ctx: Any) -> Any:
         found.append(_ok("ts-rdc-paths", path))
     found += _ruleread(ctx, "read_component", "ts-rdc-ruleread")
     return checks.result(found)
+
+
+# ---------------------------------------------------------------------------------------------
+# read_gap (spec gap-finding-check)
+
+_SPAN = re.compile(r"`([^`\s:]+/[^`\s:]*\.[A-Za-z0-9]{1,6})(?::([^`]*))?`(?:\s*\(([^)]*)\))?")
+_WORKFLOW_ID = re.compile(r"(?<![\w-])ts-[a-z]+-[a-z0-9]+(?![\w-])")
+_NUMBERS = r"\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*[-–]\s*\d+)?)*"
+_LINES_AFTER_WORD = re.compile(rf"\blines?\s+({_NUMBERS})", re.IGNORECASE)
+_PATTERN_CHARS = frozenset("*?{}<>[]$")  # a glob or a placeholder names no one file
+_NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
+GAP_PLACES = 6
+NEAR_ID = 10
+
+
+def _cited_ids(text: str) -> list[str]:
+    """The ids written in `text`, in order: an id of a spec as `specfmt.ANY_ID` reads it, and a criterion id of the
+    workflow. In a slash list such as `PRL-AC13/14` the first id is read."""
+    found = [(m.start(), m.group(1)) for m in fmt.ANY_ID.finditer(text)]
+    found += [(m.start(), m.group(0)) for m in _WORKFLOW_ID.finditer(text)]
+    return list(dict.fromkeys(i for _, i in sorted(found)))
+
+
+def _line_ranges(text: str, *, bare: bool) -> list[tuple[str, int, int]]:
+    """(as written, first, last) of each line range in `text`: after a colon the whole text is the list (`bare`), in
+    round brackets the numbers after the word `line` or `lines`."""
+    without_ids = re.sub(r"(?:" + fmt.ANY_ID.pattern + r"|" + _WORKFLOW_ID.pattern + r")(?:/\d+)*", " ", text)
+    lists = [without_ids.strip()] if bare else [m.group(1) for m in _LINES_AFTER_WORD.finditer(without_ids)]
+    out: list[tuple[str, int, int]] = []
+    for item in lists:
+        for part in re.split(r"\s*(?:,|\band\b)\s*", item):
+            nums = re.fullmatch(r"(\d+)(?:\s*[-–]\s*(\d+))?", part.strip())
+            if nums:
+                first = int(nums.group(1))
+                out.append((part.strip(), first, int(nums.group(2) or first)))
+    return out
+
+
+def _held_at(text: str, ident: str) -> list[int]:
+    """The line numbers of `text` that hold `ident` as a whole, not as the start or end of a longer id."""
+    pattern = re.compile(r"(?<![\w-])" + re.escape(ident) + r"(?![\w-])")
+    return [n for n, line in enumerate(text.splitlines(), 1) if pattern.search(line)]
+
+
+def _unread_region(text: str) -> list[tuple[int, int]]:
+    return [m.span(1) for m in _NOT_READ.finditer(text)]
+
+
+def read_gap_check(ctx: Any) -> Any:
+    """ts-rdg-cited: each file a finding cites is in the workspace, each cited range ends inside its file and each
+    cited id occurs in its file, near the lines cited with it."""
+    text, path = _value(ctx, "gap_finding"), "gap_finding"  # a value of the step, in a run
+    if text is None:  # an artifact file, as the check's eval fixtures hold it
+        text, path = _read(ctx, "gap_finding")
+    if text is None:
+        return checks.result([_find("fail", "ts-rdg-cited", path, "the gap finding cannot be read",
+                                    "write the gap_finding artifact")])
+    root = Path(ctx.workdir).resolve()
+    unread = _unread_region(text)
+    failed: list[CheckFinding] = []
+
+    def refuse(place: str, message: str, fix: str) -> None:
+        if not any(f.place == place and f.message == message for f in failed):
+            failed.append(_find("fail", "ts-rdg-cited", place, message, fix))
+
+    for m in _SPAN.finditer(text):
+        if "://" in m.group(1) or _PATTERN_CHARS & set(m.group(1)) or any(a <= m.start() < b for a, b in unread):
+            continue
+        rel = m.group(1)
+        target = (root / rel).resolve()
+        if root != target and root not in target.parents:
+            refuse(rel, "the finding cites this file but its path leads outside the workspace",
+                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
+            continue
+        if not target.exists():
+            refuse(rel, "the finding cites this file but it does not exist in the workspace",
+                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
+            continue
+        try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
+            body: str | None = target.read_bytes().decode("utf-8")
+        except (OSError, ValueError):
+            body = None
+        if body is None:
+            continue  # lines and ids of a file that cannot be read as text cannot be decided
+        count = len(body.splitlines())
+        ranges = [*_line_ranges(m.group(2) or "", bare=True), *_line_ranges(m.group(3) or "", bare=False)]
+        for written, first, last in ranges:
+            if first < 1 or first > last:
+                refuse(rel, f"the finding cites lines {written}, which is no range of lines of the file",
+                       "cite lines inside the file, from the first line to a later one")
+            elif last > count:
+                refuse(rel, f"the finding cites lines {written} but the file has {count} lines",
+                       f"cite lines inside the file ({count} lines)")
+        for ident in _cited_ids(m.group(3) or ""):
+            at = _held_at(body, ident)
+            if not at:
+                refuse(rel, f"the finding cites {ident} but the file does not hold it",
+                       "cite an id the file holds, or cite its lines without an id")
+                continue
+            valid = [(f, last) for _, f, last in ranges if 1 <= f <= last]
+            if valid and not any(f - NEAR_ID <= n <= last + NEAR_ID for n in at for f, last in valid):
+                shown = ", ".join(w for w, f, last in ranges if 1 <= f <= last)
+                refuse(rel, f"the finding cites {ident} with lines {shown} but the file holds it only on lines "
+                            f"{', '.join(map(str, at[:5]))}",
+                       "cite an id the file holds, or cite its lines without an id")
+    for a, b in unread:  # a place listed after `Not read:` that exists in the workspace was readable
+        for m in _SPAN.finditer(text, a, b):
+            rel = m.group(1)
+            if "://" in rel or _PATTERN_CHARS & set(rel):
+                continue
+            target = (root / rel).resolve()
+            if (root == target or root in target.parents) and target.exists():
+                refuse(rel, "the finding lists this file as not read but it exists in the workspace",
+                       "read it and answer from it, or say what stops you from reading it")
+    if failed:
+        return checks.result(failed[:GAP_PLACES])
+    return checks.result([_ok("ts-rdg-cited", path)])
 
 
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:

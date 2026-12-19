@@ -66,7 +66,7 @@ def test_help_groups_every_verb_with_operating_first(repo: Path) -> None:
     for verb in COMMANDS:
         assert f"\n  {verb} " in text, verb
     operate = text[text.index("Operate runs:"):text.index("Inspect and improve workflows:")]
-    for verb in ("run", "resume", "attention", "status", "wait", "logs", "events"):
+    for verb in ("run", "resume", "attention", "status", "wait", "logs", "events", "handover"):
         assert f"\n  {verb} " in operate, verb
     code, out, err = cli(repo, None, "help")
     assert code == 0 and out == text, err

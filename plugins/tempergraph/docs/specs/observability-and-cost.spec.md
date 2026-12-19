@@ -16,6 +16,7 @@ What a run leaves behind so a person or a later analysis can see what it did, wh
 - `durability-and-resume.spec.md`: status document (DUR-B11)
 - `engine-cli.spec.md`: engine cli
 - `finalizer-contract.spec.md`: finalizer contract
+- `gate-readers.spec.md`: a gate's reader session (RDR-B7)
 - `judge-and-verdict.spec.md`: judge and verdict
 - `local-observability-store.spec.md`: local observability store
 - `map-unit.spec.md`: map unit
@@ -172,6 +173,13 @@ WHEN an operator runs `report [30d|7d|24h|all]` THE engine SHALL show, in its te
 - GIVEN a record of the period whose `not_selected` holds `c1` ([CSL-B7](criterion-selection.spec.md)) WHEN `report` runs THEN the record is in none of the figures of `c1`
 - GIVEN a criterion of which no record of the period holds a status WHEN `report` runs THEN no figure is shown for it
 
+### OBS-B22 A reader session is counted with its unit's sessions
+
+WHEN a reader session ([RDR-B7](gate-readers.spec.md)) ends THE engine SHALL write its `agent_run` record of kind `reader` with its own usage and count that usage wherever the unit's judge session is counted: in the unit's cost, in the run's cost and in the spend that the run cost cap is checked against ([BUD-B9](budgets-and-failures.spec.md)).
+
+- GIVEN a unit whose step session cost 0.30 USD, whose three reader sessions cost 0.10 USD each and whose judge session cost 0.20 USD WHEN `status` reads the thread THEN the unit's cost is 0.80 USD and the run's cost holds those 0.80 USD
+- GIVEN a run cost cap of 1.00 USD, 0.30 USD spent by earlier units and the unit above WHEN the gate has decided PROCEED and the next attempt is due THEN the run drains with exit 5 and reason `cost_cap`
+
 ## Acceptance criteria
 
 - OBS-AC1 (OBS-B3): A failure injected into each recording step leaves the run and its exit code unchanged
@@ -182,3 +190,4 @@ WHEN an operator runs `report [30d|7d|24h|all]` THE engine SHALL show, in its te
 - OBS-AC6 (OBS-B19): `report`, in its text and its JSON form, gives for fixture threads whose scripted judges set `gap` in a judgement followed by a pause for an UNVERIFIABLE blocker, in one followed by a retry and in one followed by a pass, beside a judgement the engine could not read, the figures of a hand count for each thread and for the period: the judgements, those that set `gap`, those followed by a pause by its reason, and those followed by none
 - OBS-AC7 (OBS-B20): After a `now` request cuts a fixture run's session off, `status` and the `run_exit` record give one thread cost that counts that session, with the usage it reported or as `incomplete` when it reported none, and the cost after the resume holds that session and the one that ran in its place
 - OBS-AC8 (OBS-B21): `report`, in its text and its JSON form, over fixture runs whose scripted judge answers N/A for a criterion in one of four judgements of the period, and in whose records another criterion is not selected, shows 4 records, 1 N/A and 25% for the first and no figure for the second
+- OBS-AC9 (OBS-B22): A fixture unit with a step session, three reader sessions and a judge session of stand-in costs 0.30, 0.10 each and 0.20 USD has an `agent_run` record of kind `reader` with its own usage for each reader, a unit cost, a run cost and a `run_exit` cost of 0.80 USD, and a fixture run cost cap of 1.00 USD with 0.30 USD spent by earlier units drains the run when the unit's gate has decided PROCEED and the next attempt is due

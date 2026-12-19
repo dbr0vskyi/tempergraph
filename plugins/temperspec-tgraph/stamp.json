@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "engine_version": "0.12.0",
+  "engine_version": "0.12.1",
   "workflow_api": 1,
-  "workflow_version": "0.9.0+363eb9a7e8a3",
-  "docs_digest": "e9bbedc1791ef369540df3a3f2668bdc075a4895968709f0e5e129ec520d7890",
-  "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
+  "workflow_version": "0.9.1+d755c183bf82",
+  "docs_digest": "2cea57ff3c24950ec0e9afb7234008ac61c7b90e9e4407c52e9a0643433c31c6",
+  "shape_digest": "1c742ea33e102f9f2dd796663b57186ae2b9b133edcf460b1ce8856444ac0fb3",
   "entries_applied": [
     {
       "id": "E0.2.0-1",
@@ -117,7 +117,6 @@
     "hold-time-exposure|discovery||workflow/temperspec/__init__.py",
     "hold-time-exposure|setup||workflow/temperspec/__init__.py",
     "hold-time-exposure||order|workflow/temperspec/__init__.py",
-    "outcome-uncovered|outcome|ts-accepted|outcome.json",
     "outcome-uncovered|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|code|ts-code-aligned|outcome.json",
     "outcome-unverified-blocker|code|ts-code-change|outcome.json",
@@ -130,7 +129,7 @@
     "outcome-unverified-blocker|discovery|ts-dis-gaps|outcome.json",
     "outcome-unverified-blocker|discovery|ts-dis-general|outcome.json",
     "outcome-unverified-blocker|expand|ts-exp-design|outcome.json",
-    "outcome-unverified-blocker|independent_review|ts-rev-blockers|outcome.json",
+    "outcome-unverified-blocker|independent_review|ts-rev-examined|outcome.json",
     "outcome-unverified-blocker|outcome|ts-accepted|outcome.json",
     "outcome-unverified-blocker|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|phase|ts-phs-change|outcome.json",
@@ -140,7 +139,6 @@
     "outcome-unverified-blocker|read_component|ts-rdc-answers|outcome.json",
     "outcome-unverified-blocker|read_component|ts-rdc-cited|outcome.json",
     "outcome-unverified-blocker|read_gap|ts-rdg-answers|outcome.json",
-    "outcome-unverified-blocker|read_gap|ts-rdg-cited|outcome.json",
     "outcome-unverified-blocker|setup|ts-set-true|outcome.json",
     "outcome-unverified-blocker|triage|ts-tri-criteria|outcome.json",
     "outcome-unverified-blocker|triage|ts-tri-gaps|outcome.json",
@@ -165,10 +163,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 44,
+  "outcome_revision": 46,
   "baseline": {
     "error": 0,
     "warning": 41
   },
-  "stamped_at": "2026-12-14T11:22:35.334Z"
+  "stamped_at": "2026-12-19T01:58:34.963Z"
 }

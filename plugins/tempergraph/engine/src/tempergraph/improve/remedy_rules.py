@@ -1,4 +1,4 @@
-"""The remedy line of a loop issue: a closed table of three rules over the report's typed facts (LRR-B1 to LRR-B7).
+"""The remedy line of a loop issue: a closed table of twelve rules over the report's typed facts (LRR-B1 to LRR-B7).
 
 A rule is an id, fixed words and the names of the report fields its condition reads. No text of a run is in a line:
 the cause code only gates a rule (LRR-B2), the facts decide it, and a fact that is not recorded keeps a rule from
@@ -53,6 +53,18 @@ def _limit_environment(cause: str, facts: Mapping[str, Any], killed: Sequence[Ma
                and e["last_finished_s"] < e["limit_s"] for e in killed)
 
 
+COST_WORDS = "May be right: measure first; do not remove on this count alone."  # the three cautions, 12 words
+
+
+def _cost_rule(cause: str, rule_id: str, *figures: str) -> Rule:
+    """A rule of the cost lens: it holds for its cause code when every figure it reads is a number the finding holds."""
+    def holds(code: str, facts: Mapping[str, Any], killed: Sequence[Mapping[str, Any]]) -> bool:
+        recorded = facts.get("figures")
+        return code == cause and isinstance(recorded, Mapping) and all(_is_number(recorded.get(f)) for f in figures)
+
+    return Rule(rule_id, COST_WORDS, figures, holds)
+
+
 RULES = (
     Rule("loop_budget_blockers_differ", "Loop budget spent over different blockers: review the budget, not a criterion.",
          ("loop_budget_used", "loop_budget_limit", "judge_blocked_id"), _budget_blockers_differ),
@@ -60,6 +72,16 @@ RULES = (
          ("check_failed_id", "judge_blocked_id"), _retry_ids_differ),
     Rule("command_limit_environment", "Killed at its limit after a faster run finished: suspect the environment.",
          ("command_limit_s", "command_last_finished_s"), _limit_environment),
+    _cost_rule("cost_repeat_share", "cost_repeat_share_figure", "share", "monthly_saving_usd"),
+    _cost_rule("cost_retry_after_check", "cost_retry_after_check_figure", "monthly_saving_usd"),
+    _cost_rule("cost_judge_over_step", "cost_judge_over_step_figure", "monthly_saving_usd"),
+    _cost_rule("cost_expensive_unblocked", "cost_expensive_unblocked_figure", "monthly_saving_usd"),
+    _cost_rule("cost_recurring_blocker", "cost_recurring_blocker_figure", "runs", "monthly_saving_usd"),
+    _cost_rule("cost_first_attempt_share", "cost_first_attempt_share_figure", "share", "usd_per_run"),
+    _cost_rule("cost_quiet_judge", "cost_quiet_judge_figure", "verdicts", "pass_rate", "judge_usd", "judge_share",
+               "monthly_usd"),
+    _cost_rule("cost_first_try_check_fail", "cost_first_try_check_fail_figure", "visits", "share"),
+    _cost_rule("route_rare_arm", "route_rare_arm_share", "share", "runs", "arm_runs"),
 )
 
 
