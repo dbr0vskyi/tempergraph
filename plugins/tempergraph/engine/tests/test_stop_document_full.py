@@ -56,6 +56,7 @@ def doc(repo: Path, *argv: str, catalog: Any = None) -> Any:
     return out
 
 
+# AC 1 of the task: the default forms are unchanged
 def test_sdf_ac2_the_default_forms_stay_clipped_bounded_and_free_of_the_new_keys(repo: Path, pause_with: Any) -> None:
     # SDF-AC2: the default `why`, `wait`, `attention` clip and bound as before
     pause_with(payload(blockers=blockers(20, 1000), blockers_left_out=5))
@@ -91,6 +92,7 @@ def test_sdf_ac2_the_pausing_run_s_standard_error_and_stop_key_stay_clipped_and_
     assert "y" * 300 not in err and "answered_pause" not in err
 
 
+# AC 2 of the task: every blocker of an escalation whole, numbered, scrubbed, with the left-out count
 def test_sdf_ac4_every_listed_blocker_is_whole_numbered_and_the_gate_s_left_out_count_is_kept(
         repo: Path, pause_with: Any) -> None:
     # SDF-AC4
@@ -112,6 +114,7 @@ def test_sdf_ac4_every_listed_blocker_is_whole_numbered_and_the_gate_s_left_out_
         assert js["pause"]["blockers"][n - 1] in text
 
 
+# AC 5 of the task: every question of an ask whole, with kind, choices, default, required and answered
 def test_sdf_ac7_every_question_is_whole_in_the_asks_order_with_its_kind_and_marks(
         repo: Path, pause_with: Any) -> None:
     # SDF-AC7
@@ -163,6 +166,7 @@ def test_sdf_ac3_the_help_of_why_lists_the_full_option_naming_what_it_prints_who
     assert "blocker" in line and "statement" in line and "question" in line
 
 
+# AC 6 of the task: the JSON form holds the same facts, values and counts as the text form
 def test_sdf_ac8_the_json_form_holds_every_fact_of_the_text_form_with_the_same_counts(
         repo: Path, pause_with: Any) -> None:
     # SDF-AC8: blockers fixture of SDF-AC4 and ask fixture of SDF-AC7
@@ -246,6 +250,7 @@ def test_sdf_ac9_a_running_thread_and_an_unreadable_checkpoint_read_as_why_reads
     assert cli(repo, None, "why", "demo/T-1", "--full", "--json")[1]["state"] == "unreadable"
 
 
+# AC 7 of the task: the full read is a pure read
 def test_sdf_ac9_the_full_read_changes_no_file_and_starts_no_session(repo: Path, pause_with: Any) -> None:
     # SDF-AC9
     pause_with(payload(blockers=blockers(3)))
@@ -321,6 +326,7 @@ def answered(repo: Path, *words: str) -> Any:
     return spec
 
 
+# AC 3 of the task: the newest answered pause of a stopped thread, whole and marked as answered
 def test_sdf_ac5_a_stopped_thread_gives_the_blockers_of_its_newest_answered_pause_whole(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # SDF-AC5, SDF-AC8: two escalations answered `retry` then `stop`

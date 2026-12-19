@@ -63,6 +63,7 @@ def statement_of(repo: Path, spec: Any, task: str = "T-1") -> dict[str, Any] | N
     return dict(got)
 
 
+# AC 4 of the task: the step's own statement, whole, with its unit and attempt
 def test_sdf_ac6_a_blocked_line_gives_the_statement_whole_with_unit_and_attempt(repo: Path) -> None:
     # SDF-AC6, SDF-AC8: pause reason `blocked`
     spec = one_step()

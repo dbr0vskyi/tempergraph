@@ -61,6 +61,7 @@ def planted(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     return spec
 
 
+# AC 8 of the task: the whole texts reach no published or journal document
 def test_sdf_ac10_the_whole_texts_reach_no_published_or_journal_document(repo: Path, planted: Any) -> None:
     # SDF-AC10: the canary is whole in the full form only
     from tempergraph.catalog import Catalog
@@ -125,6 +126,7 @@ def test_sdf_ac11_no_code_of_the_full_form_names_a_session_log() -> None:
         assert "raw.jsonl" not in src and "activity.jsonl" not in src
 
 
+# AC 9 of the task: the new spec sits beside its parent and each criterion is carried by a test
 def test_sdf_ac1_the_spec_sits_beside_its_parent_and_each_criterion_is_carried_by_a_test() -> None:
     # SDF-AC1 (SDF-AC1 to SDF-AC12 of the new spec): its place, its ids and its size
     specs = Path(__file__).resolve().parents[2] / "docs" / "specs"
