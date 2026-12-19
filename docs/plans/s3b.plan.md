@@ -50,20 +50,53 @@ Decisions that settle the lines left to the plan (each is covered by the require
 Goal: `run.outside_program_folders` is in the catalog with the default empty list, is validated as OSO-B7 says, and reaches `CheckContext` through the run context, the worker's request and the worker's reading of it.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R5 | `plugins/tempergraph/engine/tests/test_outside_folders.py` | OSO-AC7 | New file: the catalog holds `outside_program_folders` at scope `run` with the default empty list; `--set`/settings-file values that are a list of absolute folders (`/opt/outside`) are accepted; `tools/bin`, a path with a `..` segment, a number and a plain string are refused `setting_value`; a `CheckContext` built with the folders survives the worker's request and its reading back as a list | | |
+| 1.2 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/settings.py` | | Add the validator `_folders` (a list or tuple of strings, each absolute, none with a `..` segment, else `SettingError("setting_value", …)`) and the catalog entry `"outside_program_folders": Entry(RUN, _folders, [])` beside `outside_results` | | |
+| 1.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add the field `outside_program_folders: tuple[str, ...] = ()` to `CheckContext` beside `outside_results`; no test constructs `CheckContext` by position, so no other test row | | |
+| 1.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | Add `outside_program_folders: tuple[str, ...] = ()` to the run context beside `outside_results` (line 210) and `"outside_program_folders": list(self.ctx.outside_program_folders)` to `_turn_fields` beside `outside_results` (line 2173) | | |
+| 1.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/runner.py` | | Pass `outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ())` into the run context beside `outside_results` (line 359) | | |
+| 1.6 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/check_worker.py` | | Write `"outside_program_folders": list(ctx.outside_program_folders)` into the worker's request beside `outside_results` (line 61) and read it back in `_context_from` as `tuple(str(p) for p in c.get("outside_program_folders") or ())` | | |
+
 ### Phase 2: Reading the source's origin from the base commit
 
 Goal: a bounded reader of a file at a commit, a text-taking parser for the declaration, and one module that decides the origin of a call (the base's entry, `declaration_differs`, `no base commit`, `source program changed`, and the resolver of OSO-B5 and OSO-B6) are built and proved on their own, with `outside.ask` gaining the two new words and no other change.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R1, R2, R3, R4, R7 | `plugins/tempergraph/engine/tests/test_outside_origin.py` | OSO-AC4, OSO-AC5 | New file, on a fixture git repository, of the origin module and the git reader: a file read at a commit returns its bytes, nothing for an absent path and `GitError` for a bad commit or a file over the bound; the origin carries the base's entry and sets `declaration_differs` only when the two entries differ (equal entries and an entry of another prefix: none); `no base commit` for an empty or unheld base; a script with the base's bytes starts, one changed, uncommitted or deleted reads `source program changed`; an absolute program under a named folder is admitted, an empty or other setting, links into the workspace or a command that names no file of the base (`make outside`) read `unavailable`; the resolver never reads an allow list | | |
+| 2.2 | code | R1, R3 | `plugins/tempergraph/engine/src/tempergraph/git.py` | | Add `file_at_commit(workdir, commit, path, *, limit=1_048_576, timeout_s=30)`: reads the blob with `git cat-file` (refs and the path as constant-form arguments, `commit:path` checked safe), returns `None` for an absent path or a non-regular file, raises `GitError` for any other failure or a blob over `limit`; `git` and `git_bytes` keep their signatures | | |
+| 2.3 | code | R1, R4 | `plugins/tempergraph/engine/src/tempergraph/run/commands.py` | | Add `outside_source_from_text(text, argv)` (the JSON parse, the `schema_version` 1 check and the longest-prefix choice of today's body) and make `outside_source(workdir, argv)` read the workspace file and call it; `_source_entry` admits an absolute path as the first word of `command` only (`..` and shell metacharacters stay refused, `prefix` stays as `_plain` has it); add `declaration_differs: bool = False` to `CommandRun`, written by `to_json` only when true and no other field changed | | |
+| 2.4 | code | R1, R2, R3, R4, R7 | `plugins/tempergraph/engine/src/tempergraph/run/outside_origin.py` | | New module: `origin(workdir, base, argv, folders, main_checkout)` reads the base's `tempergraph.commands.json` with `git.file_at_commit` (no text or unreadable or over the bound is no declaration), takes the entry from `outside_source_from_text`, compares it with the workspace's `outside_source` for `declaration_differs`, answers `no base commit` for an empty or unheld base when the workspace declares a source, checks each command word naming a regular file of the base against the workspace's bytes (`source program changed`), and returns a resolver for OSO-B5 and OSO-B6 (first word absolute, symbolic links followed, inside a named folder and outside the workspace and the main checkout, else a `CommandRefusal`) that reads no allow list | | |
+| 2.5 | code | R3, R7, R8 | `plugins/tempergraph/engine/src/tempergraph/run/outside.py` | | Add `"no base commit"` and `"source program changed"` to the closed list `WORDS` (after `"answered"`, the existing order kept); `ask` keeps its signature and its tie rules | | |
 
 ### Phase 3: The check takes its source from the origin
 
 Goal: `CheckContext` reads the source, the stored-row flag and the marks from that origin, `command_entries` writes `declaration_differs`, the fixtures commit their declaration at the base, `test_outside_fallback.py` expects `no base commit` where it now applies, and the reviewer's probe is a regression test with a broad and a narrow allow list.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R8 | `plugins/tempergraph/engine/tests/test_outside_calls.py` | OCR-AC1 | `Repo.ctx` gives the context `git=checkmod.GitFacts(base=<HEAD at the call>)` unless the caller passes `git` (the fixture now commits the declaration at the base); `test_outside_fallback.py`, `test_outside_neutral.py`, `test_outside_off.py` and `test_outside_canary.py` share it and need no edit of their own | | Existing outside tests pass unchanged apart from the fixture |
+| 3.2 | test | R7, R8 | `plugins/tempergraph/engine/tests/test_outside_fallback.py` | OCR-AC3 | `test_ocr_ac3_no_git_and_no_commit_are_not_asked` (lines 155-168): the folder outside git and the repository with no commit expect `outside_result` `no base commit` (and still no `commit_asked`, exit 1); carry `AC 6` in the comment | | |
+| 3.3 | test | R2, R8 | `plugins/tempergraph/engine/tests/test_outside_fields.py` | OSO-AC3 | `WORDS` gains `no base commit` and `source program changed`; `_context` gets `git=checkmod.GitFacts(base=<the commit holding the declaration>)` and `_declare` commits the file (the fixture now commits the declaration at the base); the run round trip and the `check` entry test assert `declaration_differs` is written only when true and read back by `command_run_from`, and appears in `command_entries` | | |
+| 3.4 | test | R1, R2, R7 | `plugins/tempergraph/engine/tests/test_outside_base.py` | OSO-AC1, OSO-AC2, OSO-AC3 | New file, through `ctx.run(COMMAND, reuse=True)` on the shared `Repo`: a later commit that changes, removes or adds another prefix leaves the base's source; a base with no declaration, a missing file, non-JSON or `schema_version` 2 starts no source and the verdict is the machine's; a run in place, outside git and with an unheld base gives `source`, `no base commit` and no `commit_asked`, and no outside fields for an undeclared command; `declaration_differs` `true` on the check entry (`command_fields`) when added, changed or removed, none when equal; a stored run carries no mark | | |
+| 3.5 | test | R3, R4, R6 | `plugins/tempergraph/engine/tests/test_outside_probe.py` | OSO-AC6, OSO-AC4 | New file: the reviewer's probe. A step-side commit of a declaration plus a forging script, on a base with none, with allow lists `@repository`, a bare `python3` and the command alone: no source starts (`Repo.starts() == 0`), the machine runs the command and the verdict is the machine's; with the allow list holding only the command asked and a source declared at the base, it starts while `fake.py` is unchanged and reads `source program changed` after it is edited | | |
+| 3.6 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | `command_run_from` reads `declaration_differs` (`bool(doc.get(...))`) and `command_entries` writes `declaration_differs: true` into the entry under its own gate, not the `source` gate | | |
+| 3.7 | code | R1, R2, R3, R4, R7, R8 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | In `_run_here`, take the origin once per call (base `self.git.base`, the workspace entry and `self.outside_program_folders`): the stored-row lookup's `outside` flag comes from the base's entry; the source is the base's entry; a `no base commit` or `source program changed` origin skips `outside.ask` and sets `marks` with that word and no `commit_asked`; `outside.ask` is handed the origin's resolver as `resolve`; `declaration_differs` is set on the run the call returns, and never on a call a stored run answers | | |
+
 ### Phase 4: The documents that describe the rule
 
 Goal: the guide paragraph on outside sources and the change note of the slice state the base commit's declaration and program, the folders setting and the new words, and the change note carries the proof ids of OSO.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 4.1 | test | R9 | `plugins/tempergraph/engine/tests/test_outside_neutral.py` | AC 7 | A test that the change note whose proof holds `OCR-AC1` also holds `OSO-AC1` to `OSO-AC7` and that the guide's `outside_sources` paragraph names `no base commit`, `source program changed` and `run.outside_program_folders`; the product-name check on the note and guide stays | | |
+| 4.2 | docs | R9 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | Line 103: the source's declaration and program are the run's base commit's (a later change in the workspace has no effect and is shown as `declaration_differs`), a program of the repository starts only unchanged (`source program changed`), a program outside it only by an absolute path under `run.outside_program_folders`, a run with no base commit asks none (`no base commit`); no product name | | |
+| 4.3 | docs | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` | | Entry `E0.12.1-17`: extend `proof` with `OSO-AC1` to `OSO-AC7` and the `note` with the base-commit rule, the program check, the folders setting and the new words; its id and `OCR-AC1`, `OCR-AC9` stay | | |
 
 ## 3. Verification
 
@@ -71,7 +104,17 @@ Weight: light
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
-The whole engine suite is the one command for every test: it holds every test file that carries an id of the two specs, every test that reads the spec folder (`test_spec_budget.py`, `test_spec_form.py`, `test_specs_name_no_workflow.py` and the temperspec package's own tests, which `test_workflow_packages.py` runs) and every test that names an edited file by its path, so none is left out. The expand step writes the proof table.
+The whole engine suite is the one command for every test: it holds every test file that carries an id of the two specs, every test that reads the spec folder (`test_spec_budget.py`, `test_spec_form.py`, `test_specs_name_no_workflow.py` and the temperspec package's own tests, which `test_workflow_packages.py` runs) and every test that names an edited file by its path, so none is left out.
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_outside_base.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_outside_origin.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_outside_probe.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_outside_base.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_outside_base.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 6 | `plugins/tempergraph/engine/tests/test_outside_fallback.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 7 | `plugins/tempergraph/engine/tests/test_outside_neutral.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
