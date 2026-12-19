@@ -1,7 +1,7 @@
 ---
 task: lt2
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/judge-places.spec.md, plugins/temperspec-tgraph/docs/specs/file-spec-index.spec.md, plugins/temperspec-tgraph/docs/specs/judge-reading.spec.md]
 ---
 
