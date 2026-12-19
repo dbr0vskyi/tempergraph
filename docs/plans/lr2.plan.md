@@ -108,10 +108,11 @@ Weight: light
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_loop_report_fixes.py tests/test_loop_report_real_shape.py tests/test_loop_report_sizes.py tests/test_loop_summary.py tests/test_loop_fixes_coverage.py tests/test_loop_hold_failure.py tests/test_improve_held.py tests/test_improve_filed.py tests/test_schedule_attention.py tests/test_loop_hold_streak.py tests/test_loop_report_reads.py tests/test_loop_report_hold.py tests/test_improve_fix.py tests/test_loop_report_ids.py tests/test_loop_report_rates.py tests/test_loop_report_fields.py tests/test_cause_rates.py tests/test_cause_rates_cli.py tests/test_reliability.py tests/test_proposals.py tests/test_autonomy.py tests/test_cli.py tests/test_improving_guide_reports.py tests/test_released_change_notes.py tests/test_spec_budget.py tests/test_spec_form.py tests/test_improvement_aims.py tests/test_contract_tables.py tests/test_engine_names_no_workflow_setting.py tests/test_cause_bindings_documents.py tests/test_check_back_target_documents.py`
+- `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
-The command runs the test files that carry an id of the three edited specs (HLF, IMD, CLI) that this plan knows of, the tests that glob the spec files (`test_spec_budget.py`, `test_spec_form.py`, `test_contract_tables.py`) and the tests that exercise the edited modules. Test files that only mention an edited source file in passing are not run one by one: the whole suite (`python -m pytest`) runs them in CI.
+The first command runs the test files that carry an id of the three edited specs (HLF, IMD, CLI), the tests that glob the spec files (`test_spec_budget.py`, `test_spec_form.py`, `test_contract_tables.py`) and the tests that exercise the edited modules. The second command runs the engine's whole suite, so every other test file that carries an id of `engine-cli.spec.md` (for example `test_aggregate_verb.py`, `test_claude_executor.py`, `test_cli_help.py`, `test_detached_cli.py`, `test_lost_runner.py`, `test_operator_reason.py`, `test_operator_surface.py`, `test_outbox_verbs.py`, `test_read_only_contract.py`, `test_reports.py`, `test_schedule_run_records.py`, `test_supervision_cost.py`) and every test that names an edited file by its path runs too; the proof table keeps the first command for each criterion.
 
 | Criterion | Test | Command |
 |---|---|---|
