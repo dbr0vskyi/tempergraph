@@ -185,7 +185,7 @@
         "action": "none",
         "reason": "the unit list gains a unit; an engine from 0.12.1 on runs the package, and a thread paused in the review follows the engine's rule for a changed workflow"
       },
-      "line": "A program check decides the review's blocking findings, so a blocking finding sends the run back whatever a judge grades.",
+      "line": "A program check decides the review's blocking findings, whatever a judge grades; the package now needs engine 0.12.1.",
       "group": "Review",
       "proof": [
         "RBV-AC1",

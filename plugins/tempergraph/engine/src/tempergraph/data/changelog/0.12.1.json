@@ -339,7 +339,7 @@
       "proof": [
         "SSN-AC5"
       ],
-      "line": "Groundwork for a second executor (Antigravity); nothing to use yet.",
+      "line": "The engine reads Antigravity output lines into session events: groundwork for a second executor; nothing to use yet.",
       "group": "Groundwork",
       "note": "A new module of the executors folder turns the lines of an Antigravity run into the session events, keeps a record of reason and length for each line it cannot read, and scrubs every text it carries. No executor registers it and no verb calls it, so no run, setting or document changes."
     },
