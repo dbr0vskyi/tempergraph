@@ -105,7 +105,7 @@ Weight: light
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
-The whole engine suite is the one command for every test: it holds every test file that carries an id of the two specs, every test that reads the spec folder (`test_spec_budget.py`, `test_spec_form.py`, `test_specs_name_no_workflow.py` and the temperspec package's own tests, which `test_workflow_packages.py` runs) and every test that names an edited file by its path, so none is left out.
+The whole engine suite is the one command for every test: it holds every test file that carries an id of the two specs, every test that reads the spec folder (`test_spec_budget.py`, `test_spec_form.py`, `test_specs_name_no_workflow.py` and the temperspec package's own tests, which `test_workflow_packages.py` runs) and every test that names an edited file by its path, so none is left out. `site/tests/test_release_posts.py` names the change note's version only in scratch fixtures it builds itself and reads neither the note `0.12.1.json` nor the guide, so the site's command is not run.
 
 | Criterion | Test | Command |
 |---|---|---|
