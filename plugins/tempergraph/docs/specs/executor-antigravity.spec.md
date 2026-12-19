@@ -14,6 +14,7 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 
 - The events every executor pushes, and the skipping of a line that cannot be read: `session-contract.spec.md`
 - Keeping every stream line verbatim in the session's raw record: `local-observability-store.spec.md`
+- The outcome of a session from its events, exit code and first error line (the failure classification, the soft denial and the class word): `executor-antigravity-outcome.spec.md`
 
 ## Behaviours
 
@@ -51,12 +52,6 @@ WHEN a model in an isolated session calls a tool outside the session's allow-lis
 - GIVEN an allow-list of `view_file` and `run_command` WHEN the model calls `write_to_file` THEN the gatekeeper answers `deny`, the log records `write_to_file deny` and a `denied` event is emitted
 - GIVEN that allow-list WHEN the model calls `run_command pytest -q` THEN the gatekeeper answers nothing and `agy`'s `command(pytest)` rule decides
 - GIVEN any allow-list WHEN the model calls `define_subagent` THEN the gatekeeper answers `deny`
-
-### EAG-B6 Soft denial is not success
-
-WHEN a session exits 0 with status SUCCESS but its decision log holds denials THE executor SHALL record the denials as refused calls that reach the friction signals, never marking the step clean by the exit code alone.
-
-- GIVEN a SUCCESS result and two denials in the log WHEN the step is recorded THEN two refused calls are recorded
 
 ### EAG-B12 Launch
 
@@ -185,13 +180,6 @@ WHEN an event carries a string taken from the stream (the response, an error str
 - GIVEN a response that holds an API key WHEN it is read THEN the `result` event's `text` holds the scrubbed response
 - GIVEN an error string that holds a bearer token WHEN it is read THEN the `result` event's `error` holds the scrubbed string
 
-### EAG-B14 Failure classification
-
-WHEN an `agy` session fails THE executor SHALL classify a raised spawn as `spawn_failed`, a broken pipe on the user event as `broken_pipe`, no `init` before exit as `no_output`, `init` without `result` as `no_result`, status CANCELED or INTERRUPTED as `partial = true` with `error_kind = unknown`, status ERROR by its structured `error.type` per P-AG-7 and otherwise `error_kind = model`, and exit 1 before `init` on a slug the probe listed as `error_kind = model` (binding drift).
-
-- GIVEN `init` seen and no `result` before exit WHEN classified THEN `infra_cause` is `no_result`
-- GIVEN status ERROR with no known `error.type` WHEN classified THEN `error_kind` is `model`
-
 ### EAG-B2 Cost is never zero
 
 WHEN a result reports tokens and no cost THE executor SHALL record `reported_cost_usd` null and `estimated_cost_usd` from the binding table's prices, and with no price for the slug record both as null and mark the run's usage line incomplete.
@@ -233,13 +221,12 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 
 - EAG-AC1 (EAG-B1, EAG-B12): The prompt is never on argv or in the environment, by a planted-canary test
 - EAG-AC2 (EAG-B10): A session home is owner-only, holds only the files of EAG-B10, and is removed after the session on every exit path
-- EAG-AC3 (EAG-B13, EAG-B14, EAG-B18): Each line shape that EAG-B13 maps, each classification of EAG-B14 and the folder check of EAG-B18 is covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
+- EAG-AC3 (EAG-B13, EAG-B18): Each line shape that EAG-B13 maps and the folder check of EAG-B18 are covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
 - EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
 - EAG-AC6 (EAG-B5): The gatekeeper denies every tool outside its allow-list in a stand-in test and writes no argument text to its log
 - EAG-AC7 (EAG-B11, EAG-B7): Every session record carries the `agy` version and the isolation mode
 - EAG-AC8 (EAG-B9): Each declared capability maps to the tool names and rule of EAG-B9, and the never-granted tools are in no session's tool set
-- EAG-AC9 (EAG-B6): A SUCCESS result with denials in the log records refused calls
 - EAG-AC10 (EAG-B4, EAG-B15, EAG-B16): A step on `antigravity` gets its judge on `claude`, each preflight refusal exits 2, and `--sandbox` appears only with the operator's opt-in
 - EAG-AC11 (EAG-B13, EAG-B27, EAG-B28, EAG-B29, EAG-B30): Fixture lines that are empty, not valid UTF-8, over 1 MB long, nested too deep to read, a JSON array, an object with no event name or an unseen one, a step of an unseen type or state, a result of an unseen status or a field of the wrong type raise nothing, give the events the rest of each line allows, give counts per reason equal to the lines of each kind, and put no part of a line's text in a record
 - EAG-AC12 (EAG-B17, EAG-B19): The observed `init` line gives a `session_started` event with the model, the conversation id as `session_id` and the tools, an `init` line with no model gives a null model, and the tool list entry `view_file` and the stream name `read_file` give one name

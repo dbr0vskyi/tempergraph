@@ -14,6 +14,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [executor-interface.spec.md](executor-interface.spec.md) EXI: protocol, capabilities, preflight, binding, lifetime, conformance.
 - [executor-claude-code.spec.md](executor-claude-code.spec.md) ECC: the `claude -p` mapping.
 - [executor-antigravity.spec.md](executor-antigravity.spec.md) EAG: the `agy` mapping.
+- [executor-antigravity-outcome.spec.md](executor-antigravity-outcome.spec.md) AGO (and EAG-B6, EAG-B14 split from executor-antigravity): the outcome of one `agy` session from its events, exit code and first error line, its marks and its class word.
 - [workspace-and-concurrency.spec.md](workspace-and-concurrency.spec.md) WSP: state root, shapes of parallel work, writers, batches.
 - [security.spec.md](security.spec.md) SEC: launch rules, scrubbing, publish boundary.
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
