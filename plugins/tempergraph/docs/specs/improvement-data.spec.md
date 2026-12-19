@@ -11,6 +11,7 @@ What the self-improvement loop ([SIL](self-improvement.spec.md), [PRP](improveme
 - `feedback-and-judge-reliability.spec.md`: label record (FBK-B8)
 - `filed-finding-recurrence.spec.md`: the fix record, the findings filed, the runs since a fix and the sightings after it (FFR-B1, FFR-B7, FFR-B11, FFR-B12)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
+- `local-observability-store.spec.md`: the files of a run folder (LOS-B8)
 - `overview.spec.md`: observability never changes a run (OVR-B4); secrets scrubbed (OVR-B11)
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
 - `run-events.spec.md`: in-process observers (EVT-B23)
@@ -144,7 +145,7 @@ WHEN `report --loop` runs THE engine SHALL print per workflow and for the engine
 
 ### IMD-B3 Loop precision is computed
 
-WHEN `report --loop` runs THE engine SHALL show per workflow issue precision as the findings filed inside the window that have a fix recorded over the findings filed inside it, rounded to three places, and name both counts, a finding filed being a fingerprint with an `issue_filed` row inside the window ([FFR-B1, FFR-B7](filed-finding-recurrence.spec.md)).
+WHEN `report --loop` runs and a workflow has a finding filed inside the window that has a fix recorded THE engine SHALL show that workflow's issue precision as the findings filed inside the window that have a fix recorded over the findings filed inside it, rounded to three places, and name both counts, a finding filed being a fingerprint with an `issue_filed` row inside the window ([FFR-B1, FFR-B7](filed-finding-recurrence.spec.md)).
 
 - GIVEN 10 findings filed inside the window, 6 of them with a fix recorded WHEN `report --loop --json` runs THEN `issue_precision` holds `value` 0.6, `with_fix` 6 and `filed` 10
 - GIVEN a fingerprint with two `issue_filed` rows inside the window WHEN reported THEN it counts once
@@ -171,8 +172,16 @@ WHEN `report --loop` runs THE engine SHALL show per workflow time to fix as the 
 WHEN issue precision has no finding filed, time to fix has no fix, or the effect of fixes has no fix with `effect.window_runs` runs since THE engine SHALL print `not enough runs` and the counts it has in place of the figure, give its `value` null and its `not_derived` `not enough runs` in JSON, and never print the figure as zero.
 
 - GIVEN three fixes with 4, 6 and 9 runs since and the parameter at 10 WHEN `report --loop --json` runs THEN `fix_effect` holds `value` null, `not_derived` `not enough runs`, `fixes` 0 and `waiting` 3
-- GIVEN findings filed and no fix recorded WHEN reported THEN time to fix prints `not enough runs` over 0 fixes and issue precision prints 0.0 over the findings filed
+- GIVEN findings filed and no fix recorded WHEN reported THEN time to fix prints `not enough runs` over 0 fixes
 - GIVEN no finding filed inside the window WHEN reported THEN issue precision prints `not enough runs` over 0 findings
+
+### IMD-B31 Findings filed and none fixed say no fix recorded yet
+
+WHEN `report --loop` runs and a workflow has findings filed inside the window and none of them has a fix recorded THE engine SHALL print its issue precision as `no fix recorded yet` with the number filed, in place of a percentage, and in JSON give `issue_precision` `value` null, `with_fix` 0, `filed` that number and `not_derived` `no fix recorded yet`.
+
+- GIVEN 2 findings filed inside the window and no fix recorded WHEN `report --loop` runs THEN its precision line reads `precision: no fix recorded yet (2 filed)` with no percentage, and `--json` holds `value` null, `with_fix` 0, `filed` 2 and `not_derived` `no fix recorded yet`
+- GIVEN the same findings and a fix recorded for one of them WHEN `report --loop` runs THEN its precision line reads `precision: 50% (1 with a fix of 2 filed)` as IMD-B3 gives
+- GIVEN a finding filed before the window with a fix recorded and one finding filed inside the window with none WHEN `report --loop` runs THEN its precision line reads `precision: no fix recorded yet (1 filed)`
 
 ### IMD-B28 Loop spend, saving, label coverage and parameters
 
@@ -194,6 +203,13 @@ WHEN `report --loop` runs THE engine SHALL make no request to a code host and pr
 
 - GIVEN a fixture state root and a code host that raises on any call WHEN `report --loop` runs, with and without `--json`, THEN it prints the figures and the host received no call
 - GIVEN a run whose request, feedback and notes each hold a canary word WHEN `report --loop` runs, with and without `--json`, THEN no canary is in any line of either output
+
+### IMD-B32 The report opens each record file of a thread once
+
+WHEN `report --loop` runs THE engine SHALL open the `findings.json`, the `run.jsonl` and the `loop.jsonl` of each thread of the state root ([LOS-B8](local-observability-store.spec.md)) at most once, whatever the number of workflows, clusters and fixes it reports and whatever the window.
+
+- GIVEN a state root of several workflows, each with several threads that belong to more than one cluster, and fixes recorded WHEN `report --loop` runs THEN no `findings.json`, `run.jsonl` or `loop.jsonl` under it is opened twice
+- GIVEN the same state root WHEN `report --loop 30d` and `report --loop all` each run THEN each run opens every one of those files at most once
 
 ### IMD-B23 Parameters with provenance
 
@@ -221,8 +237,10 @@ WHEN a store write fails THE engine SHALL leave the run and its exit code unchan
 - IMD-AC4 (IMD-B22, IMD-B3, IMD-B4, IMD-B28): `report --loop` reproduces a hand-computed fixture of every figure
 - IMD-AC5 (IMD-B5, IMD-B6, IMD-B7, IMD-B8, IMD-B9, IMD-B13, IMD-B14, IMD-B15, IMD-B16, IMD-B17, IMD-B18, IMD-B19, IMD-B21, IMD-B24): A fixture run's records carry the join keys, digests, settings, grants and callers, loop records are append-only with their own kinds, and a failed store write leaves the exit code unchanged
 - IMD-AC6 (IMD-B3, IMD-B25, IMD-B26, IMD-B29): `report --loop` on fixture findings, fix records and runs reproduces a hand-computed issue precision, effect of fixes and median days to fix, counts a fingerprint filed twice once, reads only the first `effect.window_runs` runs since a fix, leaves out a fix recorded before its finding's first filing, prints `effect.window_runs` with its provenance, and keeps `schema_version` 1 and each member of IMD-B29 with `value` and `not_derived`
-- IMD-AC7 (IMD-B27): `report --loop` on fixtures with no finding filed, with findings filed and no fix, and with fixes that have fewer than `effect.window_runs` runs since prints `not enough runs` and the counts it has for each figure that has nothing to state, in text and with a null `value` and `not_derived` `not enough runs` in JSON, and prints issue precision 0.0 for findings filed with no fix
+- IMD-AC7 (IMD-B27): `report --loop` on fixtures with no finding filed, with findings filed and no fix, and with fixes that have fewer than `effect.window_runs` runs since prints `not enough runs` and the counts it has for each figure that has nothing to state, in text and with a null `value` and `not_derived` `not enough runs` in JSON
 - IMD-AC8 (IMD-B30): `report --loop` on a fixture state root, with a code host that raises on any call and a canary planted in a run's request, feedback and notes, makes no call to the host and prints no canary, in text and in JSON
+- IMD-AC9 (IMD-B31, IMD-B3): `report --loop` on a fixture of findings filed inside the window and no fix recorded prints `precision: no fix recorded yet` with the number filed and no percentage, and with `--json` holds `issue_precision` with `value` null, `with_fix` 0, `filed` that number and `not_derived` `no fix recorded yet`; on a fixture with no finding filed it prints `not enough runs (0 filed)`; and on a fixture of two findings filed with a fix recorded for one it prints 50% with both counts
+- IMD-AC10 (IMD-B32): `report --loop` on a fixture state root of several workflows with several threads each, clusters whose threads overlap and fixes recorded, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once in one run, with and without a window, and prints the text and the JSON of a golden file built by hand or by the fixture, not by the report
 
 ## Open questions
 

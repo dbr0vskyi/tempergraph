@@ -2,17 +2,18 @@
 
 ## Purpose
 
-The loop files an issue for what a developer can act on. A finding that the loop's rules decide to file is held, not filed, when only one run saw it and no rule of the remedy table names its remedy for it, and a finding of a cause that records an answer at a pause, or a spent budget with no criterion or check named, is never filed. When the hold cannot be applied at an exit, each finding it could have held is held, so that a failing hold publishes nothing. A held finding is recorded on the machine with one reason word, listed by a read-only verb with the runs that saw it and a mark when its hold was at a dry run, and filed by the filing path of every finding at the first exit that meets the rule. One engine fault of the outcome lens is filed at its first sighting. Maintainers who triage the loop's issues and workflow owners who want to see what the loop keeps back depend on it.
+The loop files an issue for what a developer can act on. A finding that the loop's rules decide to file is held, not filed, when only one run saw it and no rule of the remedy table names its remedy for it, and a finding of a cause that records an answer at a pause, or a spent budget with no criterion or check named, is never filed. When the hold cannot be applied at an exit, each finding it could have held is held, so that a failing hold publishes nothing. A held finding is recorded on the machine with one reason word, listed by a read-only verb with the runs that saw it and a mark when its hold was at a dry run, and filed by the filing path of every finding at the first exit that meets the rule. One engine fault of the outcome lens is filed at its first sighting. A hold that was unavailable on repeated passes of a workflow in a row is named in `attention` and in `report --loop`, so that filing that has stopped is seen. Maintainers who triage the loop's issues and workflow owners who want to see what the loop keeps back depend on it.
 
 ## Depends on
 
+- `engine-cli.spec.md`: `attention` and the loop summaries it shows (CLI-B20); read-only verbs write nothing (CLI-B8)
 - `friction-filing-decisions.spec.md`: a polish or undecided finding is not counted (FFD-B15); a finding recorded without filing writes nothing (FFD-B19)
-- `improvement-data.spec.md`: a rerun's records name the thread it reran (IMD-B17)
+- `improvement-data.spec.md`: a rerun's records name the thread it reran (IMD-B17); the loop report (IMD-B22)
 - `loop-filing-state.spec.md`: an exit that files or runs dry, as against one held at the level `record` (LFS-B5)
 - `loop-issue-cap.spec.md`: a create over the cap waits in the outbox (ICAP-B5)
 - `loop-issues.spec.md`: one issue for each cause, and a comment on the open one (ISS-B7)
 - `loop-remedy-rules.spec.md`: the rule that names a remedy (LRR-B1, LRR-B5, LRR-B6)
-- `loop-summary-and-review-retries.spec.md`: the summary counts the findings held back by reason (SIL-B54)
+- `loop-summary-and-review-retries.spec.md`: the summary a loop child writes (SIL-B22); it counts the findings held back by reason (SIL-B54)
 - `self-improvement.spec.md`: the pattern rule and its count of class `fault` (SIL-B3, SIL-B46); the loop child's failure never changes the parent's exit code (SIL-B1)
 
 ## Does not own
@@ -24,6 +25,9 @@ The loop files an issue for what a developer can act on. A finding that the loop
 - One issue for each cause and what an issue or a comment holds: `loop-issues.spec.md`
 - The one comment a later sighting edits: `loop-seen-again-comment.spec.md`
 - A thread's whole exit held at the level `record`: `loop-filing-state.spec.md`
+- The `loop_summary` record and its counts: `loop-summary-and-review-retries.spec.md`
+- What `attention` prints besides the hold line: `engine-cli.spec.md`
+- The figures `report --loop` prints: `improvement-data.spec.md`
 
 ## Behaviours
 
@@ -128,6 +132,38 @@ WHEN `improve held` lists a finding whose latest hold was at an exit that ran dr
 - GIVEN the same findings WHEN `improve held --json` runs THEN `count` is 2, `held` has two rows and only the dry run's row holds `dry_run`, with the value `true`
 - GIVEN a finding held at an exit that ran dry and held again at a later exit of its thread that did not run dry WHEN `improve held` runs THEN it is listed once, with no mark
 
+### HLF-B14 A loop summary is one pass, failing, idle or good
+
+WHEN the engine CLI reads a `loop_summary` record that holds a `ts` ([SIL-B22](loop-summary-and-review-retries.spec.md)) THE engine CLI SHALL take it as one pass, a dry run's included: failing when its `held_back` counts `hold_unavailable` above 0 ([SIL-B54](loop-summary-and-review-retries.spec.md)), idle when its `filed` is 0 and its `held_back` counts no finding, and good in every other case.
+
+- GIVEN a summary with `filed` 1 whose `held_back` counts `hold_unavailable` 1, and one with `filed` 0 whose `held_back` counts `one_run` 1 WHEN the passes of their workflow are counted THEN the first is a failing pass and the second a good pass
+- GIVEN a summary with `filed` 0 and an empty `held_back`, and one with `filed` 1 and an empty `held_back` WHEN the passes of their workflow are counted THEN the first is an idle pass and the second a good pass
+- GIVEN a summary written by a dry run and a summary that holds no `ts` WHEN the passes of their workflow are counted THEN the first is a pass and the second is not one
+
+### HLF-B15 The failing passes in a row are counted from the newest pass
+
+WHEN the engine CLI counts the failing passes of a workflow in a row THE engine CLI SHALL order the passes (HLF-B14) of all its threads by `ts`, then thread name, then place in the thread's `loop.jsonl`, the greater being the newer, count the failing passes from the newest up to the first good pass, leave out the idle passes, and give the `ts` of the oldest counted as where the run starts.
+
+- GIVEN the passes of one workflow, oldest first: good, failing, idle, failing, failing WHEN they are counted THEN 3 failing passes are in a row and the run starts at the `ts` of the first failing pass after the good one
+- GIVEN the passes of one workflow, oldest first: failing, failing, good WHEN they are counted THEN no failing pass is in a row
+- GIVEN a failing pass in thread `a` and a good pass in thread `b` of one workflow, both with the same `ts` WHEN they are counted THEN the good pass is the newer and no failing pass is in a row
+
+### HLF-B16 `attention` names a hold that has been unavailable for passes in a row
+
+WHEN `attention` is given THE engine CLI SHALL print, for each workflow whose hold has been unavailable for 2 or more passes in a row (HLF-B15) and for no other, one line `hold  <workflow>: unavailable for <passes> consecutive passes since <time>` after the items, and with `--json` carry the member `hold_unavailable`, holding `passes` and `since`, in the workflow's entry of `loop[]`, never among `items`.
+
+- GIVEN a workflow whose newest three passes each count `hold_unavailable` in `held_back` and whose pass before them filed a finding WHEN `attention` runs THEN it prints one line that says the hold has been unavailable for 3 consecutive passes since the `ts` of the oldest of the three, and `--json` holds in the workflow's entry of `loop[]` `hold_unavailable` with `passes` 3 and that `ts` as `since`, and `items` holds nothing about it
+- GIVEN a workflow whose newest pass counts `hold_unavailable` and whose pass before it filed a finding WHEN `attention` runs THEN it prints no hold line and no entry of `loop[]` holds `hold_unavailable`
+- GIVEN a workflow with two failing passes and a newer idle pass whose summary shows nothing ([CLI-B20](engine-cli.spec.md)) WHEN `attention` runs THEN it prints the line for 2 consecutive passes and `--json` holds `hold_unavailable` with `passes` 2 in the workflow's entry of `loop[]`
+
+### HLF-B17 `report --loop` names the same hold under its workflow
+
+WHEN `report --loop` is given ([IMD-B22](improvement-data.spec.md)) THE engine CLI SHALL print under each workflow whose hold HLF-B16 names, and under no other, the line of HLF-B16, and with `--json` carry in its entry the member `hold_unavailable` of HLF-B16, whatever the report's window.
+
+- GIVEN a workflow whose newest three passes each count `hold_unavailable` in `held_back` WHEN `report --loop` runs THEN under the workflow it prints the line for 3 consecutive passes since the `ts` of the oldest of the three, and `--json` holds `hold_unavailable` with `passes` 3 and `since` in its entry
+- GIVEN the same workflow and a window that starts after the three passes WHEN `report --loop` runs THEN the line still says 3 consecutive passes
+- GIVEN a state root with no `loop_summary` record and one whose workflows each have a good pass as their newest WHEN `report --loop --json` runs THEN no workflow's entry holds `hold_unavailable` and the text holds no hold line
+
 ## Acceptance criteria
 
 - HLF-AC1 (HLF-B1, HLF-B3, HLF-B4): Against a fake code host and fixture runs of an engine fixture workflow with no rule of the remedy table meeting them, a finding that one thread recorded in two segments and a finding that a thread and its rerun recorded are each held `one_run` and open no issue, the same finding recorded by a second thread opens one issue, and a review finding, a cost finding whose figure is not recorded and a judged friction finding of one run are each held `one_run`
@@ -145,3 +181,7 @@ WHEN `improve held` lists a finding whose latest hold was at an exit that ran dr
 - HLF-AC13 (HLF-B7, HLF-B11): Against a fake code host, a finding recorded `hold_unavailable` at one thread's exit is not filed on its own, opens one issue when a second thread records its fingerprint and exits with a hold that does not fail, and is held `one_run` when a later exit of its own thread records its fingerprint with a hold that does not fail and no rule of the remedy table names its remedy
 - HLF-AC14 (HLF-B12): With fixture records of one thread that held a finding `hold_unavailable` at one exit and `one_run` at a later one, `improve held` says 1 held and lists one row with `one_run`, and the number in its first line equals the rows shown, in text and with `--json`
 - HLF-AC15 (HLF-B13): With fixture records of an exit that ran dry and one that filed, each holding one finding, `improve held` says 2 held and ends only the dry run's line with `dry run`, `improve held --json` gives `count` 2 and the member `dry_run` with the value `true` in only the dry run's row, and a finding held at a dry-run exit and at a later exit that filed is listed once with no mark
+- HLF-AC16 (HLF-B14, HLF-B15, HLF-B16): On a fixture state root whose workflow has `loop_summary` records in several threads, `attention` prints one line for the workflow that says its hold has been unavailable for 3 consecutive passes since the `ts` of the oldest of its newest three failing passes, also when an idle pass lies between two of them or a dry run wrote one of them, and `attention --json` holds `hold_unavailable` with `passes` 3 and that `ts` as `since` in the workflow's entry of `loop[]`, nothing about it in `items`, and neither the line nor the member holds anything of a run but the workflow's name, the number and the time
+- HLF-AC17 (HLF-B14, HLF-B15, HLF-B16): On fixture records, `attention` prints no hold line and `attention --json` holds no `hold_unavailable` for a workflow whose only failing pass is its newest, for one whose newest pass filed a finding or held one back as `one_run`, and for one whose failing pass and good pass have the same `ts` with the good pass in the thread named later, and prints the line for 2 passes after two failing passes and a newer idle pass
+- HLF-AC18 (HLF-B15, HLF-B17): `report --loop` and `report --loop --json` on the fixture records of HLF-AC16 print the same line under the workflow and hold the same member in its entry, also in a window that starts after every pass, and print and hold nothing of the hold for a workflow whose only failing pass is its newest, on a state root with no `loop_summary` record and on one with no failing pass
+- HLF-AC19 (HLF-B16, HLF-B17): `attention` and `report --loop`, each with and without `--json`, leave the state root's hash unchanged ([CLI-B8](engine-cli.spec.md)), and after a fixture good pass is appended to a workflow that has the line, the next `attention` and the next `report --loop` print no hold line and hold no `hold_unavailable`
