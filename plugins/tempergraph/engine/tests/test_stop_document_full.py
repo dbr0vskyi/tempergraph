@@ -72,6 +72,25 @@ def test_sdf_ac2_the_default_forms_stay_clipped_bounded_and_free_of_the_new_keys
         assert set(q) == {"name", "text", "choices", "default", "required"} and len(q["text"]) <= 200
 
 
+def test_sdf_ac2_the_pausing_run_s_standard_error_and_stop_key_stay_clipped_and_bounded(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SDF-AC2: the run that pauses prints the default form to standard error and in the `stop` key of its JSON outcome
+    from tempergraph.constants import ExitCode
+
+    from .test_run import DRAFT, judge, verdict_block
+
+    monkeypatch.setattr(stop_document, "_payload",
+                        lambda snap, first, rec: dict(payload(blockers=blockers(20, 1000), blockers_left_out=5)))
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    code, out, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "T-1", "--json")
+    assert code == ExitCode.PAUSED
+    stop = out["stop"]
+    assert set(stop) >= STD_B1_KEYS and "answered_pause" not in stop and "statement" not in stop
+    assert all(len(line) <= 205 for line in stop["pause"]["blockers"])
+    assert len(json.dumps(stop)) <= BOUND * 2 and "y" * 300 not in json.dumps(stop)
+    assert "y" * 300 not in err and "answered_pause" not in err
+
+
 def test_sdf_ac4_every_listed_blocker_is_whole_numbered_and_the_gate_s_left_out_count_is_kept(
         repo: Path, pause_with: Any) -> None:
     # SDF-AC4
@@ -81,6 +100,7 @@ def test_sdf_ac4_every_listed_blocker_is_whole_numbered_and_the_gate_s_left_out_
     js = doc(repo, "--full", "--json")
     text = doc(repo, "--full")
     assert js["pause"]["blockers"] and len(js["pause"]["blockers"]) == 20 and js["left_out"] == {"blockers": 5}
+    assert [ln for ln in text.splitlines() if ln.startswith("left out")] == ["left out: blockers 5"]
     for n, line in enumerate(js["pause"]["blockers"], 1):
         assert line.startswith(f"{n}. [c{n - 1}] f{n - 1}.py:{n - 1}: ") and line.endswith("z" * 600 + ")")
         assert ("y" * 600 in line) or n == 4
