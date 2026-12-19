@@ -49,3 +49,16 @@ def test_ocr_ac2_ac9_a_failing_source_leaves_the_base_behaviour_and_names_no_pro
     assert paragraphs
     text = (declaration + json.dumps(entries) + "\n".join(paragraphs)).lower()
     assert entries and not [w for w in WORDS if w in text]
+
+
+def test_oso_ac1_to_ac7_the_change_note_and_the_guide_state_the_base_commit_rule() -> None:
+    # AC 7: OSO-AC1 to OSO-AC7 are carried by the note, and the guide names the new words
+    changelog = Path(tempergraph.__file__).parent / "data" / "changelog" / "0.12.1.json"
+    entries = [e for e in json.loads(changelog.read_text(encoding="utf-8"))["entries"] if "OCR-AC1" in e["proof"]]
+    assert len(entries) == 1
+    assert {f"OSO-AC{n}" for n in range(1, 8)} <= set(entries[0]["proof"])
+    guide = Path(__file__).resolve().parents[2] / "docs" / "guides" / "running-workflows.guide.md"
+    paragraphs = [p for p in guide.read_text(encoding="utf-8").splitlines() if "`outside_sources`" in p]
+    text = "\n".join(paragraphs)
+    assert all(w in text for w in ("no base commit", "source program changed", "run.outside_program_folders"))
+    assert not [w for w in WORDS if w in (text + json.dumps(entries)).lower()]

@@ -385,11 +385,18 @@
       },
       "proof": [
         "OCR-AC1",
-        "OCR-AC9"
+        "OCR-AC9",
+        "OSO-AC1",
+        "OSO-AC2",
+        "OSO-AC3",
+        "OSO-AC4",
+        "OSO-AC5",
+        "OSO-AC6",
+        "OSO-AC7"
       ],
       "line": "A repository may declare an outside source per command prefix; with `run.outside_results` on, its result is used only when tied to the tree.",
       "group": "Checks",
-      "note": "A repository declares `outside_sources` in `tempergraph.commands.json` (`prefix`, `command`, `name`, `bound_s`) and sets `run.outside_results` to true. A check's command with reuse on a clean workspace at a commit then asks the source for the result of the same tree; the answer is used only when it names the commit the engine asked about (the head commit), the same command and a commit whose tree ties to the workspace's, and the run says `reused` with the source named. A source that is absent, slow, unreadable or answers for another commit or another tree is never used: the command runs on the machine as before and its run records why. A source's call takes no turn and the setting is off by default."
+      "note": "A repository declares `outside_sources` in `tempergraph.commands.json` (`prefix`, `command`, `name`, `bound_s`) and sets `run.outside_results` to true. A check's command with reuse on a clean workspace at a commit then asks the source for the result of the same tree; the answer is used only when it names the commit the engine asked about (the head commit), the same command and a commit whose tree ties to the workspace's, and the run says `reused` with the source named. A source that is absent, slow, unreadable or answers for another commit or another tree is never used: the command runs on the machine as before and its run records why. A source's call takes no turn and the setting is off by default. The declaration and the source's program are those of the run's base commit: a later change in the workspace has no effect and is shown as `declaration_differs`. A program of the repository starts only when it is unchanged from the base commit (otherwise `source program changed`), a program outside the repository only by an absolute path under a folder of `run.outside_program_folders`, and a run with no base commit asks no source (`no base commit`)."
     }
   ],
   "release": {

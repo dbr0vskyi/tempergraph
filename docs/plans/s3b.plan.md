@@ -96,9 +96,9 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 4.1 | test | R9 | `plugins/tempergraph/engine/tests/test_outside_neutral.py` | AC 7 | A test that the change note whose proof holds `OCR-AC1` also holds `OSO-AC1` to `OSO-AC7` and that the guide's `outside_sources` paragraph names `no base commit`, `source program changed` and `run.outside_program_folders`; the product-name check on the note and guide stays | | |
-| 4.2 | docs | R9 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | Line 103: the source's declaration and program are the run's base commit's (a later change in the workspace has no effect and is shown as `declaration_differs`), a program of the repository starts only unchanged (`source program changed`), a program outside it only by an absolute path under `run.outside_program_folders`, a run with no base commit asks none (`no base commit`); no product name | | |
-| 4.3 | docs | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` | | Entry `E0.12.1-17`: extend `proof` with `OSO-AC1` to `OSO-AC7` and the `note` with the base-commit rule, the program check, the folders setting and the new words; its id and `OCR-AC1`, `OCR-AC9` stay | | |
+| 4.1 | test | R9 | `plugins/tempergraph/engine/tests/test_outside_neutral.py` | AC 7 | A test that the change note whose proof holds `OCR-AC1` also holds `OSO-AC1` to `OSO-AC7` and that the guide's `outside_sources` paragraph names `no base commit`, `source program changed` and `run.outside_program_folders`; the product-name check on the note and guide stays | | ✓ 2026-12-19 |
+| 4.2 | docs | R9 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | Line 103: the source's declaration and program are the run's base commit's (a later change in the workspace has no effect and is shown as `declaration_differs`), a program of the repository starts only unchanged (`source program changed`), a program outside it only by an absolute path under `run.outside_program_folders`, a run with no base commit asks none (`no base commit`); no product name | | ✓ 2026-12-19 |
+| 4.3 | docs | R9 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.1.json` | | Entry `E0.12.1-17`: extend `proof` with `OSO-AC1` to `OSO-AC7` and the `note` with the base-commit rule, the program check, the folders setting and the new words; its id and `OCR-AC1`, `OCR-AC9` stay | | ✓ 2026-12-19 |
 
 ## 3. Verification
 
