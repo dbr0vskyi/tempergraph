@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: I opened every file of rows 4.1 to 4.8. Rows 4.1 to 4.3 and 4.5 to 4.8 hold their change. Row 4.4 holds only part of it. The row asks that 'the judge's input of a run whose reader timed out names the place with `timed_out`'. The new test `test_jpl_ac9_a_place_nobody_read_is_unverifiable_and_a_timed_out_reader_is_named` (test_judge_places_brief.py:203-214) starts no reader. It asserts onl…",
+      "fix": "Add a `timed_out` assertion to the JPL-AC9 test in test_judge_places_brief.py, or have the plan move that clause to the Phase 3 row that holds it.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_judge_places_brief.py:203-214 (row 4.4)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

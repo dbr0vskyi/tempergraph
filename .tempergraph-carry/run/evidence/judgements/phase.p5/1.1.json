@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p5",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "upstream-claim",
+      "evidence": "UNMET: Plan rows 5.2-5.4 (docs/plans/lt2.plan.md:115-117) say 'keep as they are' / 'change ... only' to the extent needed, so tests passing unchanged satisfies them and is no plan defect. The _touched double call is real (checks.py:620 and checks.py:677), but it is a code defect from earlier rows 1.5/2.5, not in expand's plan output, and the step could have fixed it by computing _touched once.",
+      "fix": "Compute _touched once per check in checks.py (or amend the plan with a row naming checks.py), then make the four test_temperspec.py tests pass for row 5.5; mark 5.2-5.4 as needing no change.",
+      "status": "UNMET",
+      "place": "plugins/temperspec-tgraph/workflow/temperspec/checks.py:620,677 (code defect, not the plan)",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}

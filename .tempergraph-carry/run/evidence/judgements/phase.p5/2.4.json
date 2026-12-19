@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p5",
+  "visit": 2,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 5.1 (plan line 114) lists four behaviours. Three are in plugins/temperspec-tgraph/tests/test_judge_places_unchanged.py: line 170 `test_jrd_ac10_an_unmet_grade_with_the_place_of_a_related_spec_gives_one_retry_and_no_pause`; line 179 `test_jpl_ac8_a_listed_place_marked_unread_is_read_again_once_and_then_pauses`; line 189 `test_jrd_ac10_a_source_file_beyond_the_reading_budget_is_unverif…",
+      "fix": "Add a test that `ts-code-covered` is a lead of at most 8 and fails nothing, or confirm another test file carries it and amend the row.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_judge_places_unchanged.py (whole file; row 5.1 in docs/plans/lt2.plan.md:114)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

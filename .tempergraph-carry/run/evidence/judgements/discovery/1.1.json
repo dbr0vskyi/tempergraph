@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: The behaviours are general rules and defer to the owning specs, but scenarios copy the task's fixture numbers: JPL-B1 l.30 ('14 files... 9 tests... 12 related specs of which 6') and FSI-B12 l.106 (45 related specs, 40 listed, 5 left out). Illustrative numbers could replace these without loss.",
+      "fix": "Replace the scenario counts with illustrative values that are not the task's fixture numbers.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/docs/specs/judge-places.spec.md JPL-B1 l.30; file-spec-index.spec.md FSI-B12 l.106-108",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}
