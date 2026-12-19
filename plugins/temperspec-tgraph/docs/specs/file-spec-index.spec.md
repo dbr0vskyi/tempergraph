@@ -2,16 +2,18 @@
 
 ## Purpose
 
-The file-to-spec index tells a check which specs own a file that a run touches, which tests pin the file and which specs depend on its owners, so that a gate can check a plan or a change against the specs of the files it changes and not only against the specs a step chose to name. A spec *owns* a file when a task row of the plan names the file with an id the spec defines, or when a test that carries an id the spec defines reads the file; a test *carries* an id as [CRT-B1](criterion-tests.spec.md) states. A test *reads* a file when its text names the file by path or, for a Python file, by its module name. A *dependent spec* of a file names one of the file's owners under `## Depends on`, which is the "used by" of the capability list (CAPL-B4). The index is one shared reading for every check that needs it: the plan check's verification list ([verification list](verification-list.spec.md)), the plan judge's architecture evidence (ABH-B23) and the code check's lead below. The plan step, the code step and the owner who reads a gate's evidence depend on it. Part of the [overview](overview.spec.md), where its criterion is `ts-code-covered`.
+The file-to-spec index tells a check which specs own a file that a run touches, which tests pin the file and which specs depend on its owners, so that a gate can check a plan or a change against the specs of the files it changes and not only against the specs a step chose to name. A spec *owns* a file when a task row of the plan names the file with an id the spec defines, or when a test that carries an id the spec defines reads the file; a test *carries* an id as [CRT-B1](criterion-tests.spec.md) states. A test *reads* a file when its text names the file by path or, for a Python file, by its module name. A *dependent spec* of a file names one of the file's owners under `## Depends on`, which is the "used by" of the capability list (CAPL-B4). A spec *names* a file when the text of one of its behaviours or scenarios holds the file's path from the repository root or from the folder that holds the spec's `docs` folder, or, for a Python file, its module name as FSI-B3 reads it, and *names an identifier*, the name of a function, a class or a method that a source file defines, when a code span of that text holds the name. A run *touches* a file when it is a changed source file ([JRD-B1](judge-reading.spec.md)), and an identifier when its definition in a changed source file has a line that the run added or removed. The index is one shared reading for every check that needs it: the plan check's verification list ([verification list](verification-list.spec.md)), the plan judge's architecture evidence (ABH-B23) and the code check's lead below. The plan step, the code step and the owner who reads a gate's evidence depend on it. Part of the [overview](overview.spec.md), where its criterion is `ts-code-covered`.
 
 ## Depends on
 
 - `criterion-tests.spec.md`: what makes a test carry a criterion's id (CRT-B1)
 - `capability-list.spec.md`: the specs that name a spec under `Depends on` (CAPL-B4)
 - `plan-rows.spec.md`: the task row, its file and its cells (PRW-B1)
+- `judge-reading.spec.md`: the changed source files of a run (JRD-B1)
 
 ## Does not own
 
+- What the code gate's judge is told to do with the statement of a related spec: `judge-places.spec.md`
 - What the plan check asks of the verification list: `verification-list.spec.md`
 - What the plan judge does with the architecture of the files a plan changes: `architectural-behaviours.spec.md`
 - Which spec edits are collateral (`ts-collateral`): `overview.spec.md`
@@ -29,7 +31,7 @@ WHEN a check of the workflow reads the specs of a file THE workflow SHALL comput
 
 WHEN a task row of the plan names a file and its Proves cell, or the `Spec ids` cell of a requirement it names, holds an id that a spec defines THE index SHALL list that spec as an owner of the file, through the row (PRW-B1).
 
-- GIVEN a code row for `src/a.py` that names R1, whose Spec ids cell holds `SES-B1` WHEN the index is read for `src/a.py` THEN the spec that defines `SES-B1` owns it through the row
+- GIVEN a code row for `src/a.py` that names R1, whose Spec ids cell holds an id that `a.spec.md` defines WHEN the index is read for `src/a.py` THEN `a.spec.md` owns it through the row
 - GIVEN a row whose cells and requirements hold no id that a spec defines WHEN the index is read for its file THEN the row makes no owner
 
 ### FSI-B3 A test that names a file reads it
@@ -44,7 +46,7 @@ WHEN a test file names a file by its path from the repository root, by its path 
 
 WHEN a test that reads a file, or the file itself when it is a test, carries an id that a spec defines (CRT-B1) and lies below the folder that holds that spec's `docs` folder THE index SHALL list that spec as an owner of the file, through that test.
 
-- GIVEN `src/a.py` read by `tests/test_a.py`, which carries `SES-AC1` WHEN the index is read for `src/a.py` THEN the spec that defines `SES-AC1` owns it through `tests/test_a.py`
+- GIVEN `src/a.py` read by `tests/test_a.py`, which carries an id that `a.spec.md` defines WHEN the index is read for `src/a.py` THEN `a.spec.md` owns it through `tests/test_a.py`
 - GIVEN a reader that carries no id any spec defines, or only an id of a spec whose `docs` folder lies in another component WHEN the index is read THEN the reader makes no owner
 
 ### FSI-B5 A test over the spec files tests the form of each spec below its folder
@@ -63,7 +65,7 @@ WHEN a spec names an owner of a file under its `## Depends on` (CAPL-B4) THE ind
 
 ### FSI-B7 The related specs of a gate include the specs that depend on an edited spec
 
-WHEN a gate's evidence lists the related specs of the specs a run edited THE check SHALL list each spec that names an edited spec under `## Depends on`, beside the specs an edited spec links and the specs the plan names.
+WHEN a gate's evidence lists the related specs of the specs a run edited THE check SHALL list each spec that names an edited spec under `## Depends on`, beside the specs an edited spec links and the specs the plan names, all of them or, when it lists fewer, all but the number that FSI-B12 says it left out.
 
 - GIVEN an edited `a.spec.md` and an unedited `b.spec.md` whose Depends on names it WHEN the code check runs THEN its evidence lists `b.spec.md` among the related specs
 - GIVEN an unedited spec whose Depends on names no edited spec and that no edited spec links WHEN the code check runs THEN it is not among the related specs
@@ -76,11 +78,11 @@ WHEN a check gives a judge entries of the index THE check SHALL give the entries
 
 ### FSI-B9 A changed file that an untouched spec's test reads is a lead
 
-WHEN a file the run changed, other than a test or a document, has an owner through a test, and the run did not touch that spec (it did not edit it, the plan's front matter does not name it and no cell of the plan's rows or requirements names an id it defines) THE code check SHALL report a `maybe` finding of `ts-code-covered` that names the spec, the file and the test, and fail nothing for it.
+WHEN a file the run changed, other than a test or a document, has an owner through a test, and the run did not touch that spec (it did not edit it, the plan's front matter does not name it and no cell of the plan's rows or requirements names an id it defines) THE code check SHALL report a `maybe` finding of `ts-code-covered` that names the spec, the file and the test, for the first 8 such pairs of a file and a spec in the order of the changed paths, and fail nothing for it.
 
 - GIVEN a changed `src/a.py` read by `tests/test_a.py`, which carries an id of `other.spec.md`, a spec the run did not touch WHEN the code check runs THEN a `maybe` finding names `other.spec.md`, `src/a.py` and `tests/test_a.py`, and no failure follows from it
-- GIVEN the same file and a plan whose front matter names `other.spec.md` WHEN the code check runs THEN it reports no lead for the file
-- GIVEN a changed file that no test reads WHEN the code check runs THEN it reports no lead for the file
+- GIVEN the same file and a plan whose front matter names `other.spec.md`, or a changed file that no test reads WHEN the code check runs THEN it reports no lead for the file
+- GIVEN changed files that make 9 pairs of a file and a spec the run did not touch WHEN the code check runs THEN it reports 8 findings, those of the first 8 pairs in the order of the changed paths, and fails nothing
 
 ### FSI-B10 The outcome check counts the collateral spec edits
 
@@ -88,6 +90,22 @@ WHEN the outcome check runs THE check SHALL record the number of specs it report
 
 - GIVEN a run that edited two specs, one with no change to a behaviour or a criterion WHEN the outcome check runs THEN the fact `collateral-edits` is `1`
 - GIVEN a run that edited no spec WHEN the outcome check runs THEN the fact `collateral-edits` is `0`
+
+### FSI-B11 Each related spec has a statement of what it names
+
+WHEN the code check lists a related spec in its evidence THE check SHALL give a statement for that spec: the ids of the behaviours, and the lines of the spec, that name a file, a module or an identifier the run touched, or that no behaviour or scenario of the spec names one, with the numbers of touched files, modules and identifiers and of behaviours it searched.
+
+- GIVEN a related spec whose behaviour `X-B3` holds, on its line 41, the path of a changed source file ([JRD-B1](judge-reading.spec.md)) WHEN the code check lists the spec THEN its statement gives `X-B3` and line 41
+- GIVEN a related spec whose behaviour holds in a code span the name of a function that a changed source file defines, with a line of the definition that the run added WHEN the code check lists the spec THEN its statement gives the id of that behaviour and the line
+- GIVEN a related spec none of whose behaviours or scenarios names a touched file, module or identifier WHEN the code check lists the spec THEN its statement says that it names none and gives the numbers of touched files, modules and identifiers and of behaviours it searched
+
+### FSI-B12 The evidence says how many related specs it left out
+
+WHEN the evidence of the code check lists fewer related specs than the check found for the change THE check SHALL say in the evidence how many related specs it left out.
+
+- GIVEN a change with 45 related specs and evidence that lists 40 WHEN the code check runs THEN the evidence says that 5 were left out
+- GIVEN a change with 45 related specs and evidence that lists all 45 WHEN the code check runs THEN the evidence says nothing of related specs left out
+- GIVEN a run that edited no spec and a plan that names 45 specs, of which the evidence lists 40 WHEN the code check runs THEN the evidence says that 5 were left out
 
 ## Acceptance criteria
 
@@ -99,5 +117,7 @@ WHEN the outcome check runs THE check SHALL record the number of specs it report
 - FSI-AC6 (FSI-B6): A spec whose Depends on names an owner of a file is a dependent spec of the file and is marked read-only in the evidence, and a spec that names no owner is not
 - FSI-AC7 (FSI-B7): A gate's related specs list an unedited spec whose Depends on names an edited spec, and not a spec that neither names nor is linked by an edited spec
 - FSI-AC8 (FSI-B8): The plan check's evidence holds the index entry of a file the plan's rows name and none of a file they do not name
-- FSI-AC9 (FSI-B9): The code check reports a `maybe` finding of `ts-code-covered` naming the spec, the file and the test for a changed file that a test of an untouched spec reads, fails nothing for it, and reports none when the plan names the spec or no test reads the file
+- FSI-AC9 (FSI-B9): The code check reports a `maybe` finding of `ts-code-covered` naming the spec, the file and the test for a changed file that a test of an untouched spec reads, fails nothing for it, reports at most 8 for a run and none when the plan names the spec or no test reads the file
 - FSI-AC10 (FSI-B10): The outcome check's fact `collateral-edits` holds the number of specs reported under `ts-collateral`, and `0` for a run that edited no spec
+- FSI-AC11 (FSI-B11): In a fixture run of the package through its public run entry, a change with 12 related specs of which 2 name a changed source file gives the judge's input a statement for each of the 12: for the 2, the ids of the behaviours and the lines of the spec that name the file, and for the other 10, that they name none, with the numbers of touched files, modules and identifiers and of behaviours searched
+- FSI-AC12 (FSI-B12): The evidence of the code check for a change with 45 related specs says that 5 were left out when it lists 40, says nothing of related specs left out when it lists all 45, and says the same of the specs the plan names when the run edited no spec

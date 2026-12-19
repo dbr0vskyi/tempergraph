@@ -9,6 +9,7 @@ What each judge of the temperspec workflow is told to read and to cite before it
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: how a judge marks a grade that rests on a place it did not open (JDG-B16), and when the engine re-reads a marked judgement (JDG-B17)
 - `../../../tempergraph/docs/specs/criterion-cannot-be-met.spec.md`: the statement a judge may put in a criterion's row and the grade it leaves as it is (CNM-B1, CNM-B4)
 - `gap-finding-check.spec.md`: what the check of a gap's reading settles before its judge (GFC-B2 to GFC-B6)
+- `judge-places.spec.md`: the places that the code gate's evidence gives as settled by the check or as read by a reader (JPL-B8, JPL-B9)
 - `outcome-gate.spec.md`: the facts no step can change that pause the outcome gate (OGT-B13)
 - `proving-tests-at-the-base.spec.md`: the `Base proof:` line of the code check's evidence, a file counted `not verified` in it (PTB-B21) and the landing review that its proof is left to (PTB-B8)
 - `regeneration.spec.md`: which changed files were written by the regeneration unit alone (RGN-B13)
@@ -69,7 +70,7 @@ WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to gra
 
 ### JRD-B8 A file a row names is opened before the row is graded
 
-WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to open with the read tool the file that a row or a criterion names before it grades that row or criterion, and that lines a search printed are not a reading of the file.
+WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to open with the read tool the file that a row or a criterion names before it grades that row or criterion, except a place that the code gate's evidence gives as settled by the check or as read by a reader ([JPL-B8](judge-places.spec.md), [JPL-B9](judge-places.spec.md)), and that lines a search printed are not a reading of the file.
 
 - GIVEN the brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge WHEN each text is read THEN each tells the judge to open with the read tool the file a row or a criterion names before grading it, and says that lines a search printed are not a reading of that file
 
