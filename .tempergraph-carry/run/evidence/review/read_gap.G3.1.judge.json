@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.judge",
+  "view_chars": 5750,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        6
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.65,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge says it did not open the test files, fixture or README that the finding cites, although it could have, so claims resting on them were not checked and should be graded PARTIAL with unread set."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

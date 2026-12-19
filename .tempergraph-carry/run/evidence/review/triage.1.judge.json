@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.judge",
+  "view_chars": 12037,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        5,
+        7,
+        8,
+        10,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The gaps criterion was graded MET mostly from grep output and a single spec file read, without opening the other specs the gap rows name."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        12
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The verdict covers only three criteria although twelve are listed, and the turns show no per-category scan of the task for open questions."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

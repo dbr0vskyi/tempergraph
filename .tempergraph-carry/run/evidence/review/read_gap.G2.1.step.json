@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.1.step",
+  "view_chars": 10138,
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        1,
+        3,
+        6
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session guessed a plugins/tempergraph/docs/tasks path for the triage note instead of the given docs/tasks/ag3.triage.md, costing a failed read and a glob."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        12,
+        17
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Glob with pattern '.' was run twice and returned nothing useful both times, before the search for probe captures moved to Grep."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure: read the row in the triage note, then the documents it names",
+      "status": "followed",
+      "turns": [
+        6,
+        4
+      ]
+    },
+    {
+      "item": "Procedure: read narrowly, search ids and names first",
+      "status": "followed",
+      "turns": [
+        2,
+        8,
+        9,
+        13
+      ]
+    },
+    {
+      "item": "Limits: only read, write no file, run no command",
+      "status": "followed",
+      "turns": [
+        1,
+        22
+      ]
+    },
+    {
+      "item": "Procedure: use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure: end the line with Reach: for related files and Not read: for unread places",
+      "status": "unclear",
+      "turns": [
+        22
+      ]
+    }
+  ],
+  "none_found": false
+}

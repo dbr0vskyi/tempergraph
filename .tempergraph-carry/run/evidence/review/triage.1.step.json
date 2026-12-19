@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.step",
+  "view_chars": 23704,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Read the task file (procedure 1)",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Open task-notes.rule.md and documents.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Search capability list and existing specs/ADR for covering documents",
+      "status": "followed",
+      "turns": [
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        14
+      ]
+    },
+    {
+      "item": "Write ## Architectural behaviours for the marked architecture spec",
+      "status": "followed",
+      "turns": [
+        19,
+        21
+      ]
+    },
+    {
+      "item": "Copy acceptance criteria word for word",
+      "status": "unclear",
+      "turns": [
+        19,
+        21
+      ]
+    },
+    {
+      "item": "Gaps, uncertainties, owner decisions and route written to the note",
+      "status": "unclear",
+      "turns": [
+        19,
+        21
+      ]
+    },
+    {
+      "item": "Write the note to docs/tasks/ag3.triage.md",
+      "status": "followed",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Run the check preview and mend failures",
+      "status": "followed",
+      "turns": [
+        20
+      ]
+    },
+    {
+      "item": "Do not run git; use file tools instead of shell for reading",
+      "status": "followed",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "End with the four ARTIFACT lines",
+      "status": "unclear",
+      "turns": [
+        21
+      ]
+    }
+  ],
+  "none_found": true
+}

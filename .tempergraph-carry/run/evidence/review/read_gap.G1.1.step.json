@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.1.step",
+  "view_chars": 9963,
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        1,
+        2,
+        3
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session guessed a path under plugins/tempergraph for the triage note instead of using the given docs/tasks/ag3.triage.md, and needed two Globs to recover."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        7,
+        9,
+        10,
+        11,
+        13,
+        15
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The closing status says the engine code and fixtures were read, but only Grep was used on them, so any rule labelled as read from code rests on search snippets."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

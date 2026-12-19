@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "thread": "temperspec/ag3",
+  "base_commit": "881f6e4dbe89acff677f04be797f25b8f9a51ba0",
+  "end_commit": "8d98ecd5284b2d15198a66d79eda4703b2cdf953",
+  "view_chars": 121538,
+  "left_out": {
+    "diff": [],
+    "prompts": [],
+    "prompts_cut": [],
+    "standards": []
+  },
+  "none_found": true,
+  "observations": []
+}

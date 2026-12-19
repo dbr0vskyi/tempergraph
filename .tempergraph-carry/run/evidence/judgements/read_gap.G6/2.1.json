@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G6",
+  "visit": 2,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Cited lines are accurate (executor-interface.spec.md:62,169,175,187,221; contracts.py:694; capabilities.py:71; preflight.py:118; registry.py:62; rsrch:33; adr:16). But the finding says 'no file says ... the condition for turning it true', while executor-antigravity.spec.md:23 (EAG-B8) says 'restricts_judge_tools false until P-AG-1, P-AG-2 and P-AG-3 are confirmed'. The finding cites EAG-…",
+      "fix": "State that EAG-B8 (line 23) gives the probe condition P-AG-1/2/3 and the ADR line 12 glosses the promise as read-only; leave only the 'cannot write, cannot run commands' narrowing as unanswered.",
+      "status": "PARTIAL",
+      "place": "gap_finding G6, the 'Not answered' sentence and the EAG-B8 mention",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
