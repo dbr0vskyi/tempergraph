@@ -46,7 +46,9 @@ def as_json(result, model="model-x"):
 
 
 def golden(name):
-    return json.loads((GOLDEN / name).read_text())
+    data = json.loads((GOLDEN / name).read_text())
+    data.pop("proves")  # the criterion id the golden carries
+    return data
 
 
 def subsets(items):
@@ -69,7 +71,7 @@ def accepted():
     return [(f, r) for f in every_facts() if not mod.is_refusal(r := build(**f))]
 
 
-def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tmp_path):
+def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tmp_path):  # AGC-AC1
     step = build(capabilities=("read", "shell"), shell_prefixes=("make",), in_worktree=True)
     ro = build(read_only=True)
     for r in (step, ro):
@@ -93,7 +95,7 @@ def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tm
     assert "PLANTED" not in repr(again) and str(tmp_path) not in repr(again)
 
 
-def test_agc_ac2_arguments_are_constants_and_checked_values():
+def test_agc_ac2_arguments_are_constants_and_checked_values():  # AGC-AC2
     n = 0
     for f, r in accepted():
         n += 1
@@ -121,7 +123,7 @@ def test_agc_ac2_arguments_are_constants_and_checked_values():
             build(print_timeout=bad)
 
 
-def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():
+def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():  # AGC-AC3
     g = golden("readonly-session.golden.json")
     ro = build(read_only=True, capabilities=("read", "search", "list"))
     assert as_json(ro) == g
@@ -139,7 +141,7 @@ def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():
             assert word not in text
 
 
-def test_agc_ac4_denies_and_unenforced_per_capability():
+def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4
     def deny(**o):
         return build(**o).settings["permissions"]["deny"]
 
@@ -181,7 +183,7 @@ def test_agc_ac4_denies_and_unenforced_per_capability():
     assert as_json(step) == golden("step-worktree.golden.json")
 
 
-def test_agc_ac5_confinement_refused_or_reach_listed():
+def test_agc_ac5_confinement_refused_or_reach_listed():  # AGC-AC5
     cases = [
         dict(capabilities=("read", "write"), in_worktree=True),
         dict(capabilities=("read",), read_only=True),
@@ -202,7 +204,7 @@ def test_agc_ac5_confinement_refused_or_reach_listed():
     assert not any("writes outside the workspace" in e for e in closed.unenforced)
 
 
-def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():
+def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():  # AGC-AC6
     r = build(capabilities=("read", "skill:review"))
     assert r.unmapped == ("skill:review",)
     assert not any("skill" in e for e in r.unenforced)
@@ -215,7 +217,7 @@ def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():
     assert build(capabilities=("skill:a", "skill:a")).unmapped == ("skill:a",)
 
 
-def test_eag_ac17_declared_capability_fields():
+def test_eag_ac17_declared_capability_fields():  # EAG-AC17
     c = ANTIGRAVITY
     for flag in ("step_allow_rules", "restricts_judge_tools", "enforces_step_tools", "isolates_user_config", "judge_mcp"):
         assert getattr(c, flag) is False, flag
@@ -231,7 +233,7 @@ def test_eag_ac17_declared_capability_fields():
     assert c.tool_map["mcp:*"] == ("mcp({server}/{tool})",)
 
 
-def test_agc_ac7_no_credential_handling():
+def test_agc_ac7_no_credential_handling():  # AGC-AC7
     src = Path(mod.__file__).read_text()
     for pattern in (r"\bHOME\b", r"environ", r"getenv", r"subprocess", r"open\(", r"read_text", r"auth", r"token",
                     r"credential", r"oauth", r"\.json\b", r"expanduser"):
