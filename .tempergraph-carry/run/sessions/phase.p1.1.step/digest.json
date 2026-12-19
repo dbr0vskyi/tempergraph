@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.1.step",
+  "kind": "step",
+  "unit": "phase",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 35,
+  "peak_context": 63785,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 52135,
+  "files_reread": 1,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 7,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.82
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.772
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.229
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 3,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 51.818
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 15,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 30.48
+    }
+  },
+  "declared_unused": [
+    "list"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "6b5240df4b2f2368",
+      "error_class": null,
+      "count": 7,
+      "first_turn": 27,
+      "last_turn": 34
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 12,
+    "capability": "shell",
+    "tool": "Bash",
+    "target": "c0d7398dd6e8c5bc",
+    "error_class": "timeout",
+    "acted_after": true,
+    "recovered": true,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "55fa559b62b80e72",
+    "b3829a8c7c8e5069"
+  ],
+  "_wrote": [
+    "01cc568b768bc70a",
+    "160819c977f7c38d",
+    "378d8f2b996f6257",
+    "57e1cc8101fd3b3e",
+    "a1fa09573759cb4f",
+    "b0080874e68596be",
+    "c9ed82c64e964c13"
+  ]
+}
