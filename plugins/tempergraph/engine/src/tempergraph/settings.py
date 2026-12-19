@@ -159,6 +159,16 @@ def _prefix(v: Any) -> str:
     return str(v)
 
 
+def _folders(v: Any) -> tuple[str, ...]:
+    """OSO-B7: a list of absolute folders, none with a `..` segment."""
+    if not isinstance(v, (list, tuple)) or not all(isinstance(x, str) for x in v):
+        raise SettingError("setting_value", f"{v!r} is not a list of absolute folders")
+    for x in v:
+        if not x.startswith("/") or ".." in x.split("/"):
+            raise SettingError("setting_value", f"{x!r} is not an absolute folder with no '..' segment")
+    return tuple(v)
+
+
 @dataclasses.dataclass(frozen=True)
 class Entry:
     scopes: frozenset[str]
@@ -208,6 +218,8 @@ CATALOG: dict[str, Entry] = {
     # the share of the seconds a command can be given within which its recorded runs leave it short (TRN-B25, TRN-B26)
     "command_turn_short_share": Entry(RUN, _float(0, 1), 0.25),
     "outside_results": Entry(RUN, _bool, False),  # a command's result may come from a declared outside source (OCR-B2)
+    # absolute folders an outside source's program may live under (OSO-B7)
+    "outside_program_folders": Entry(RUN, _folders, []),
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),

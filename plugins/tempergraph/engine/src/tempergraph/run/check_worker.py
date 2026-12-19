@@ -59,6 +59,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "defer_share": ctx.defer_share,
             "short_share": ctx.short_share,
             "outside_results": ctx.outside_results,  # OCR-B2
+            "outside_program_folders": list(ctx.outside_program_folders),  # OSO-B7
             "ceiling": ctx.ceiling,  # CLRD-B3
             "runs_root": str(ctx.runs_root) if ctx.runs_root else None,  # CLRD-B2
             "turn_wait_s": ctx.turn_wait_s,  # TRN-B6: the wait's bound, and where the turn lives (TRN-B1)
@@ -98,6 +99,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
         defer_share=float(c.get("defer_share") or 0.8), short_share=float(c.get("short_share") or 0.25),
         ceiling=float(c.get("ceiling") or 2.0), outside_results=bool(c.get("outside_results")),
+        outside_program_folders=tuple(str(p) for p in c.get("outside_program_folders") or ()),
         runs_root=Path(c["runs_root"]) if c.get("runs_root") else None,  # CLRD-B2
         turn_wait_s=float(c.get("turn_wait_s") or 3600.0), turn_thread=str(c.get("turn_thread") or ""),
         turn_lock=Path(c["turn_lock"]) if c.get("turn_lock") else None,

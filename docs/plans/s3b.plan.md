@@ -1,7 +1,7 @@
 ---
 task: s3b
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/outside-source-origin.spec.md, plugins/tempergraph/docs/specs/outside-command-results.spec.md]
 ---
 
@@ -52,12 +52,12 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 1.1 | test | R5 | `plugins/tempergraph/engine/tests/test_outside_folders.py` | OSO-AC7 | New file: the catalog holds `outside_program_folders` at scope `run` with the default empty list; `--set`/settings-file values that are a list of absolute folders (`/opt/outside`) are accepted; `tools/bin`, a path with a `..` segment, a number and a plain string are refused `setting_value`; a `CheckContext` built with the folders survives the worker's request and its reading back as a list | | |
-| 1.2 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/settings.py` | | Add the validator `_folders` (a list or tuple of strings, each absolute, none with a `..` segment, else `SettingError("setting_value", …)`) and the catalog entry `"outside_program_folders": Entry(RUN, _folders, [])` beside `outside_results` | | |
-| 1.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add the field `outside_program_folders: tuple[str, ...] = ()` to `CheckContext` beside `outside_results`; no test constructs `CheckContext` by position, so no other test row | | |
-| 1.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | Add `outside_program_folders: tuple[str, ...] = ()` to the run context beside `outside_results` (line 210) and `"outside_program_folders": list(self.ctx.outside_program_folders)` to `_turn_fields` beside `outside_results` (line 2173) | | |
-| 1.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/runner.py` | | Pass `outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ())` into the run context beside `outside_results` (line 359) | | |
-| 1.6 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/check_worker.py` | | Write `"outside_program_folders": list(ctx.outside_program_folders)` into the worker's request beside `outside_results` (line 61) and read it back in `_context_from` as `tuple(str(p) for p in c.get("outside_program_folders") or ())` | | |
+| 1.1 | test | R5 | `plugins/tempergraph/engine/tests/test_outside_folders.py` | OSO-AC7 | New file: the catalog holds `outside_program_folders` at scope `run` with the default empty list; `--set`/settings-file values that are a list of absolute folders (`/opt/outside`) are accepted; `tools/bin`, a path with a `..` segment, a number and a plain string are refused `setting_value`; a `CheckContext` built with the folders survives the worker's request and its reading back as a list | ✓ 2026-12-19 | |
+| 1.2 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/settings.py` | | Add the validator `_folders` (a list or tuple of strings, each absolute, none with a `..` segment, else `SettingError("setting_value", …)`) and the catalog entry `"outside_program_folders": Entry(RUN, _folders, [])` beside `outside_results` | ✓ 2026-12-19 | |
+| 1.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add the field `outside_program_folders: tuple[str, ...] = ()` to `CheckContext` beside `outside_results`; no test constructs `CheckContext` by position, so no other test row | ✓ 2026-12-19 | |
+| 1.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | Add `outside_program_folders: tuple[str, ...] = ()` to the run context beside `outside_results` (line 210) and `"outside_program_folders": list(self.ctx.outside_program_folders)` to `_turn_fields` beside `outside_results` (line 2173) | ✓ 2026-12-19 | |
+| 1.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/runner.py` | | Pass `outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ())` into the run context beside `outside_results` (line 359) | ✓ 2026-12-19 | |
+| 1.6 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/run/check_worker.py` | | Write `"outside_program_folders": list(ctx.outside_program_folders)` into the worker's request beside `outside_results` (line 61) and read it back in `_context_from` as `tuple(str(p) for p in c.get("outside_program_folders") or ())` | ✓ 2026-12-19 | |
 
 ### Phase 2: Reading the source's origin from the base commit
 

@@ -118,6 +118,7 @@ class CheckContext:
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
     short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
     outside_results: bool = False  # OCR-B2: `run.outside_results`
+    outside_program_folders: tuple[str, ...] = ()  # OSO-B7: `run.outside_program_folders`
     ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`, the most a command's seconds pass its limit, times it
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`

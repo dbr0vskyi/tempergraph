@@ -357,6 +357,7 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      command_turn_wait_s=int(rv.get("command_turn_wait_s") or 3600),
                      command_turn_short_share=float(rv.get("command_turn_short_share") or 0.25),
                      outside_results=bool(rv.get("outside_results", False)),
+                     outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ()),
                      check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
                      audit_seed=settings.audit_seed,
