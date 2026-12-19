@@ -29,4 +29,5 @@ Specs read for the search of step 7: none beyond the three the plan names. Earli
 
 - None from the plan's rows. All 25 rows were built and marked in earlier visits; this visit added the missing fourth case of row 5.1 (`ts-code-covered` stays a lead of at most 8 and fails nothing) in an earlier phase visit, set the plan's status to `completed` and wrote this report.
 - Rows 1.4, 1.5, 2.4, 2.5 and 3.4 already had their code from an earlier visit; their marks were written without a further change.
+- The gate's `ts-code-named` check found that the tests named for AC 1 and AC 3 carried only spec ids (`FSI-AC11`, `JPL-AC1`), not the task's `AC <n>`. This visit added `AC 1` to the comment of `test_fsi_ac11_each_related_spec_has_a_statement_of_what_it_names` and `AC 3` to the comment of `test_jpl_ac1_a_place_of_each_kind_with_name_path_and_lines_in_the_stated_order`, with no change to either test's body. Both files pass alone (13 passed) and `ruff check` on them passes.
 - Plan text left as the plan states it: section 0 line 31 and the Phase 5 goal (line 109) say existing tests change, though no row changes one. The plan step owns this.

@@ -81,7 +81,7 @@ def _related_line(evidence: str) -> list[str]:
 
 
 def test_fsi_ac11_each_related_spec_has_a_statement_of_what_it_names(tmp_path: Path) -> None:
-    # FSI-AC11: 12 related specs, 2 of which name a changed file or an identifier a changed file defines
+    # FSI-AC11, AC 1: 12 related specs, 2 of which name a changed file or an identifier a changed file defines
     naming = {3: "It reads `src/tool/config.py` on each call.", 7: "It calls the function `load` of the tool."}
     res = _check(tmp_path / "w", _related_files(12, naming))
     got = _statements(res.evidence)

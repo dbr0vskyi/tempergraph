@@ -98,8 +98,8 @@ def _of(places: dict[str, dict[str, str]], kind: str) -> list[str]:
 
 
 def test_jpl_ac1_a_place_of_each_kind_with_name_path_and_lines_in_the_stated_order(tmp_path: Path) -> None:
-    # JPL-AC1: 14 rows (a removal, two rows naming one file), 9 criterion tests (one test with two criteria) and 12
-    # related specs of which 6 name a changed file
+    # JPL-AC1, AC 3: 14 rows (a removal, two rows naming one file), 9 criterion tests (one test with two criteria) and
+    # 12 related specs of which 6 name a changed file
     rows = [("test", f"tests/test_t0{i}.py", f"AC {1 if i < 2 else i}") for i in range(8)]
     rows += [("test", "tests/test_t08.py", "AC 8"), ("test", "tests/test_t08.py", "AC 9"),
              ("code", "src/tool/a.py", ""), ("code", "src/tool/a.py", ""), ("code", "src/tool/b.py", ""),
