@@ -1,7 +1,7 @@
 ---
 task: lr2
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/loop-held-findings.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md]
 ---
 
@@ -50,8 +50,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 1.1 | test | R6, R7 | `plugins/tempergraph/engine/tests/test_loop_report_fixes.py` | IMD-AC9 | In `test_imd_ac7_nothing_to_state_says_not_enough_runs_and_no_rate` replace the assertion at line 93 (`value` 0.0 over 2 filed) with `value` None, `with_fix` 0, `filed` 2 and `not_derived` `no fix recorded yet`, leaving every other assertion as it is; add a test named `test_imd_ac9_filed_and_no_fix_says_no_fix_recorded_yet` that, on fixture files through the CLI, checks the text line `precision: no fix recorded yet (2 filed)` with no percentage, `not enough runs (0 filed)` for a state root with no filed finding, and `50% (1 with a fix of 2 filed)` once one fix is recorded with `write_fix` | | |
-| 1.2 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | In `_fix_figures` give `issue_precision` `value` the rounded share only when at least one row has a fix, else None, with `not_derived` `NOT_ENOUGH` when no row is filed, the new constant `NO_FIX = "no fix recorded yet"` when rows are filed and none has a fix, else None; in `text` print `precision: no fix recorded yet (N filed)` for the new case and keep the other two lines as they are. `test_autonomy.py` line 343 asserts only a None value with a non-empty `not_derived`, which the new case keeps true, so no other test breaks | | |
+| 1.1 | test | R6, R7 | `plugins/tempergraph/engine/tests/test_loop_report_fixes.py` | IMD-AC9 | In `test_imd_ac7_nothing_to_state_says_not_enough_runs_and_no_rate` replace the assertion at line 93 (`value` 0.0 over 2 filed) with `value` None, `with_fix` 0, `filed` 2 and `not_derived` `no fix recorded yet`, leaving every other assertion as it is; add a test named `test_imd_ac9_filed_and_no_fix_says_no_fix_recorded_yet` that, on fixture files through the CLI, checks the text line `precision: no fix recorded yet (2 filed)` with no percentage, `not enough runs (0 filed)` for a state root with no filed finding, and `50% (1 with a fix of 2 filed)` once one fix is recorded with `write_fix` | ✓ 2026-12-19 | |
+| 1.2 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | In `_fix_figures` give `issue_precision` `value` the rounded share only when at least one row has a fix, else None, with `not_derived` `NOT_ENOUGH` when no row is filed, the new constant `NO_FIX = "no fix recorded yet"` when rows are filed and none has a fix, else None; in `text` print `precision: no fix recorded yet (N filed)` for the new case and keep the other two lines as they are. `test_autonomy.py` line 343 asserts only a None value with a non-empty `not_derived`, which the new case keeps true, so no other test breaks | ✓ 2026-12-19 | |
 
 ### Phase 2: `attention` names a hold unavailable for passes in a row
 

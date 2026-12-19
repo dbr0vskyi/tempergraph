@@ -61,6 +61,7 @@ def _spend(doc: Mapping[str, Any]) -> tuple[float, float]:
 
 
 NOT_ENOUGH = "not enough runs"
+NO_FIX = "no fix recorded yet"
 
 
 def _fix_figures(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]:
@@ -73,9 +74,9 @@ def _fix_figures(root: Path, workflow: str, since: datetime | None) -> dict[str,
     rows = [r for r in fixes.filed(root) if r["workflow"] == workflow
             and (since is None or ((t := _when(r["first_filed"])) is not None and t >= since))]
     fixed = [r for r in rows if r["fix"] is not None]
-    precision: dict[str, Any] = {"value": round(len(fixed) / len(rows), 3) if rows else None,
+    precision: dict[str, Any] = {"value": round(len(fixed) / len(rows), 3) if fixed else None,
                                  "with_fix": len(fixed), "filed": len(rows),
-                                 "not_derived": None if rows else NOT_ENOUGH}
+                                 "not_derived": None if fixed else (NO_FIX if rows else NOT_ENOUGH)}
     days = []
     for r in fixed:
         filed_at, fixed_at = _when(r["first_filed"]), _when(r["fix"]["recorded_at"])
@@ -209,7 +210,8 @@ def text(doc: Mapping[str, Any]) -> str:
                      f"after release, saving: not derived ({NOT_DERIVED})")
         p, e, t = w["issue_precision"], w["fix_effect"], w["time_to_fix_days"]
         lines.append("  precision: " + (f"{p['value']:.0%} ({p['with_fix']} with a fix of {p['filed']} filed)"
-                                         if p["value"] is not None else f"{NOT_ENOUGH} ({p['filed']} filed)"))
+                                         if p["value"] is not None
+                                         else f"{p['not_derived']} ({p['filed']} filed)"))
         lines.append("  effect of fixes: " + (f"{e['value']:.0%} not seen again ({e['not_seen_again']} of {e['fixes']} fixes)"
                                              if e["value"] is not None else f"{NOT_ENOUGH} ({e['fixes']} fixes"
                                              f" with the runs since)") + f", waiting {e['waiting']}")

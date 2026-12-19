@@ -90,10 +90,28 @@ def test_imd_ac7_nothing_to_state_says_not_enough_runs_and_no_rate(repo: Path) -
     filed_fp(repo, 1, 9)
     filed_fp(repo, 2, 9)
     w = figures(repo)
-    assert (w["issue_precision"]["value"], w["issue_precision"]["filed"]) == (0.0, 2)
+    p = w["issue_precision"]
+    assert (p["value"], p["with_fix"], p["filed"], p["not_derived"]) == (None, 0, 2, "no fix recorded yet")
     for key in ("time_to_fix_days", "fix_effect"):
         assert w[key]["value"] is None and w[key]["not_derived"] == "not enough runs"
     assert w["time_to_fix_days"]["fixes"] == 0
+
+
+def precision_line(repo: Path) -> str:
+    code, out, err = cli(repo, None, "report", "--loop", "all")
+    assert code == 0, err
+    (line,) = [ln.strip() for ln in out.splitlines() if "precision" in ln]
+    return line
+
+
+def test_imd_ac9_filed_and_no_fix_says_no_fix_recorded_yet(repo: Path) -> None:  # IMD-AC9
+    assert precision_line(repo) == "precision: not enough runs (0 filed)"
+    filed_fp(repo, 1, 9)
+    filed_fp(repo, 2, 9)
+    line = precision_line(repo)
+    assert line == "precision: no fix recorded yet (2 filed)" and "%" not in line
+    write_fix(repo, 1, fixed_at(5))
+    assert precision_line(repo) == "precision: 50% (1 with a fix of 2 filed)"
 
 
 def test_imd_ac7_a_fix_with_too_few_runs_since_waits_and_the_text_gives_counts_not_a_rate(repo: Path) -> None:
