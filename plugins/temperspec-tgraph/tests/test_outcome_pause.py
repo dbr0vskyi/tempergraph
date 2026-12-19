@@ -313,10 +313,12 @@ def test_with_every_criterion_passing_the_commands_start_as_before(tmp_path: Pat
     # the same tree and store again: the answer is reused, so no command starts a second time
     store = tmp_path / "store" / "command_runs.jsonl"
     again = _ctx(root, base, head, store=store)
-    checks.outcome_check(again)
+    first_res = checks.outcome_check(again)
     second = _ctx(root, base, head, store=store)
-    checks.outcome_check(second)
-    assert all(r.reused for r in second.runs if r.argv == ("git", "--version") and not r.at_base)
+    second_res = checks.outcome_check(second)
+    reruns = [r for r in second.runs if r.argv == ("git", "--version") and not r.at_base]
+    assert reruns and all(r.reused for r in reruns)
+    assert int(second_res.facts["verification-starts"]) <= int(first_res.facts["verification-starts"])
     # a failing command beside passing criteria is still started and fails ts-verify
     root2, base2, head2 = _repo(tmp_path / "fails", ABSENT, moved=False)
     ctx2 = _ctx(root2, base2, head2)
