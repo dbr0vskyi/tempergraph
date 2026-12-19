@@ -29,7 +29,7 @@ from tempergraph.security.scrub import DROPPED, head_tail, scrub
 
 READ_BYTES = 4_194_304  # the last bytes of the source's output the engine reads
 WORDS = ("not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown", "tree differs",
-         "other commit", "changed while asked", "answered")  # OCR-B16: the closed list
+         "other commit", "changed while asked", "answered", "no base commit", "source program changed")  # OCR-B16: the closed list
 
 
 @dataclass

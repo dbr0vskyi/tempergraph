@@ -121,11 +121,18 @@ _SOURCE_NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
 OUTSIDE_BOUND_MAX = 86_400
 
 
+def _command_plain(text: str) -> bool:
+    """OSO-B5: plain words, except that the first word may be an absolute path (never with a `..` segment)."""
+    words = text.split()
+    return bool(words) and not has_shell_metacharacter(text) and ".." not in words[0].split("/") \
+        and not any(w.startswith("/") or ".." in w.split("/") for w in words[1:])
+
+
 def _source_entry(item: object) -> OutsideSource | None:
     if not isinstance(item, dict):
         return None
     prefix, command, name, bound = item.get("prefix"), item.get("command"), item.get("name"), item.get("bound_s")
-    if not (isinstance(prefix, str) and _plain(prefix) and isinstance(command, str) and _plain(command)):
+    if not (isinstance(prefix, str) and _plain(prefix) and isinstance(command, str) and _command_plain(command)):
         return None
     if not (isinstance(name, str) and _SOURCE_NAME.match(name)):
         return None
@@ -138,8 +145,17 @@ def outside_source(workdir: Path, argv: Sequence[str]) -> OutsideSource | None:
     """OCR-B1: the entry of `outside_sources` in `tempergraph.commands.json` with the longest prefix that begins the
     command's words as `declared_long` matches; None when the file, the list or a matching valid entry is missing."""
     try:
-        doc = json.loads((workdir / REPO_FILE).read_text(encoding="utf-8"))
+        text = (workdir / REPO_FILE).read_text(encoding="utf-8")
     except (OSError, ValueError):
+        return None
+    return outside_source_from_text(text, argv)
+
+
+def outside_source_from_text(text: str, argv: Sequence[str]) -> OutsideSource | None:
+    """OCR-B1: `outside_source` on the text of a `tempergraph.commands.json` read from anywhere (OSO-B1)."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
         return None
     got = doc.get("outside_sources") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
     if not isinstance(got, list):
@@ -210,6 +226,7 @@ class CommandRun:
     outside_result: str = ""  # OCR-B16: the word of the closed list for the source's answer
     commit_asked: str = ""  # OCR-B17: the commit the source was asked about, empty when it was not started
     reported_s: float | None = None  # OCR-B17: the seconds an answer used reports
+    declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
 
     @property
     def ran_and_failed(self) -> bool:
@@ -233,6 +250,7 @@ class CommandRun:
                 **({"outside_result": self.outside_result} if self.outside_result else {}),
                 **({"commit_asked": self.commit_asked} if self.commit_asked else {}),
                 **({"reported_s": self.reported_s} if self.reported_s is not None else {}),
+                **({"declaration_differs": True} if self.declaration_differs else {}),
                 **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
 
 
