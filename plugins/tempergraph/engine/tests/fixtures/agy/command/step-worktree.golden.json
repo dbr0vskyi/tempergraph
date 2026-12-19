@@ -1,0 +1,24 @@
+{
+  "arguments": [
+    "--input-format", "stream-json",
+    "--output-format", "stream-json",
+    "--print-timeout", "90s",
+    "--settings", "{\"permissions\":{\"deny\":[]}}",
+    "--model", "<model>"
+  ],
+  "working_directory": "/work",
+  "settings": {"permissions": {"deny": []}},
+  "unenforced": [
+    "edit: not enforced, a deny of one write spelling refuses the other as well",
+    "shell prefix make: commands are not narrowed to it",
+    "shell: the session is wider than declared",
+    "search: no observed rule spelling",
+    "list: no observed rule spelling",
+    "web_fetch: no observed rule spelling",
+    "web_search: no observed rule spelling",
+    "subagent: no observed rule spelling",
+    "reads outside the workspace are not prevented",
+    "writes outside the workspace are not prevented"
+  ],
+  "unmapped": []
+}

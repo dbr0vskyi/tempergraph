@@ -1,0 +1,248 @@
+"""The command line, working directory and settings the engine would give `agy` (AGC-B1 to AGC-B18)."""
+
+from __future__ import annotations
+
+import itertools
+import json
+import os
+import re
+import subprocess
+from dataclasses import fields
+from pathlib import Path
+
+import pytest
+
+from tempergraph.executors import antigravity_command as mod
+from tempergraph.executors.antigravity_command import antigravity_command
+from tempergraph.executors.capabilities import ANTIGRAVITY
+
+GOLDEN = Path(__file__).parent / "fixtures" / "agy" / "command"
+DENY = ["write_file(*)", "edit_file(*)", "command(*)"]
+FORBIDDEN_ARGS = {
+    "-p", "--dangerously-skip-permissions", "--mode", "--sandbox", "--add-dir", "--project", "-c", "--continue",
+    "--conversation", "--resume", "--disable-slash-commands",
+}
+TOOL_CAPS = ("read", "search", "list", "edit", "write", "shell", "web_fetch", "web_search", "subagent")
+NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search", "subagent")
+
+
+def build(**over):
+    facts = dict(
+        capabilities=("read",), shell_prefixes=(), in_worktree=False, read_only=False, requires_confinement=False,
+        workspace="/work", model="model-x", effort=None, print_timeout=90,
+    )
+    facts.update(over)
+    return antigravity_command(**facts)
+
+
+def as_json(result, model="model-x"):
+    return {
+        "arguments": [("<model>" if a == model else a) for a in result.arguments],
+        "working_directory": result.working_directory,
+        "settings": result.settings,
+        "unenforced": list(result.unenforced),
+        "unmapped": list(result.unmapped),
+    }
+
+
+def golden(name):
+    return json.loads((GOLDEN / name).read_text())
+
+
+def subsets(items):
+    for n in range(len(items) + 1):
+        yield from itertools.combinations(items, n)
+
+
+def every_facts():
+    for caps in subsets(TOOL_CAPS):
+        for read_only, in_wt, conf, model, effort in itertools.product(
+            (False, True), (False, True), (False, True), ("model-x", None), ("high", "xhigh", None)
+        ):
+            yield dict(
+                capabilities=caps, shell_prefixes=("make",) if "shell" in caps else ("zz",), in_worktree=in_wt,
+                read_only=read_only, requires_confinement=conf, model=model, effort=effort,
+            )
+
+
+def accepted():
+    return [(f, r) for f in every_facts() if not mod.is_refusal(r := build(**f))]
+
+
+def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tmp_path):
+    step = build(capabilities=("read", "shell"), shell_prefixes=("make",), in_worktree=True)
+    ro = build(read_only=True)
+    for r in (step, ro):
+        assert not mod.is_refusal(r)
+        assert r.arguments and r.working_directory == "/work" and isinstance(r.settings, dict)
+        assert json.loads(r.line_shape) == {"event": "user", "message": {"content": "<text>"}}
+        assert r.unenforced and r.unmapped == ()
+    assert build(read_only=True) == ro
+
+    (tmp_path / "secret.txt").write_text("PLANTED-HOME-CONTENT")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("PLANTED_VAR", "PLANTED-ENV-VALUE")
+
+    def boom(*a, **k):
+        raise AssertionError("touched the outside")
+
+    monkeypatch.setattr(subprocess, "Popen", boom)
+    monkeypatch.setattr(os, "getenv", boom)
+    again = build(read_only=True)
+    assert again == ro
+    assert "PLANTED" not in repr(again) and str(tmp_path) not in repr(again)
+
+
+def test_agc_ac2_arguments_are_constants_and_checked_values():
+    n = 0
+    for f, r in accepted():
+        n += 1
+        a = list(r.arguments)
+        assert not FORBIDDEN_ARGS & set(a)
+        settings_text = json.dumps(r.settings, separators=(",", ":"))
+        expected = ["--input-format", "stream-json", "--output-format", "stream-json", "--print-timeout", "90s",
+                    "--settings", settings_text]
+        if f["model"]:
+            expected += ["--model", "model-x"]
+        if f["effort"] == "high":
+            expected += ["--effort", "high"]
+        assert a == expected
+        assert r.working_directory == "/work" and "/work" not in a
+        assert not any(x.startswith("/") for x in a)
+    assert n > 1000
+    r = build(model=None, effort="xhigh")
+    assert "--model" not in r.arguments and "--effort" not in r.arguments
+    # SEC-B5: checked values
+    for bad in ("-x", "a b", "m;rm", "", "<model>"):
+        with pytest.raises(ValueError):
+            build(model=bad)
+    for bad in (0, -5, "90", 1.5, True):
+        with pytest.raises(ValueError):
+            build(print_timeout=bad)
+
+
+def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():
+    g = golden("readonly-session.golden.json")
+    ro = build(read_only=True, capabilities=("read", "search", "list"))
+    assert as_json(ro) == g
+    assert ro.settings == {"permissions": {"deny": DENY}}
+    for extra in (("write",), ("edit",), ("shell",)):
+        other = build(read_only=True, in_worktree=True, capabilities=("read", "search", "list") + extra,
+                      shell_prefixes=("make",))
+        assert other.settings == ro.settings
+    for _f, r in accepted():
+        assert set(r.settings) == {"permissions"} and set(r.settings["permissions"]) == {"deny"}
+        deny = r.settings["permissions"]["deny"]
+        assert set(deny) <= set(DENY)
+        text = json.dumps(r.settings)
+        for word in ("toolPermission", "hook", "allow", "regex:", "make", "/"):
+            assert word not in text
+
+
+def test_agc_ac4_denies_and_unenforced_per_capability():
+    def deny(**o):
+        return build(**o).settings["permissions"]["deny"]
+
+    # write deny: neither declared, or outside a worktree
+    assert deny(capabilities=("read",), in_worktree=True)[:2] == DENY[:2]
+    assert deny(capabilities=("write",), in_worktree=False)[:2] == DENY[:2]
+    assert deny(capabilities=("edit", "write"), in_worktree=True, ) == ["command(*)"]
+    # command deny
+    assert "command(*)" in deny(capabilities=("write",), in_worktree=True)
+    assert "command(*)" not in deny(capabilities=("shell",))
+    assert "command(*)" in deny(capabilities=(), shell_prefixes=("make",))
+    # one of edit and write
+    for have, other in (("edit", "write"), ("write", "edit")):
+        r = build(capabilities=(have, "shell"), in_worktree=True)
+        assert r.settings["permissions"]["deny"] == []
+        assert any(e.startswith(other + ":") for e in r.unenforced)
+        assert not any(e.startswith(have + ":") for e in r.unenforced)
+    both = build(capabilities=("edit", "write", "shell"), in_worktree=True)
+    assert not any(e.startswith(("edit", "write:")) for e in both.unenforced)
+    # declared shell: prefixes named, wider than declared
+    r = build(capabilities=("shell",), shell_prefixes=("make", "git"))
+    assert any("make" in e for e in r.unenforced) and any("git" in e for e in r.unenforced)
+    assert any("wider than declared" in e for e in r.unenforced)
+    r = build(capabilities=("shell",))
+    assert any("wider than declared" in e for e in r.unenforced)
+    assert not any("wider than declared" in e for e in build(capabilities=("read",)).unenforced)
+    # no observed spelling: each undeclared one listed, no rule
+    for caps in subsets(TOOL_CAPS):
+        for read_only in (False, True):
+            r = build(capabilities=caps, read_only=read_only, in_worktree=True)
+            listed = {e.split(":")[0] for e in r.unenforced if e.endswith("no observed rule spelling")}
+            assert listed == {c for c in NO_SPELLING if c not in caps}
+            assert set(r.settings["permissions"]["deny"]) <= set(DENY)
+    # all together and none
+    assert build(capabilities=TOOL_CAPS, in_worktree=True).settings["permissions"]["deny"] == []
+    assert build(capabilities=(), in_worktree=True).settings["permissions"]["deny"] == DENY
+    # a golden step
+    step = build(capabilities=("read", "shell", "write"), shell_prefixes=("make",), in_worktree=True)
+    assert as_json(step) == golden("step-worktree.golden.json")
+
+
+def test_agc_ac5_confinement_refused_or_reach_listed():
+    cases = [
+        dict(capabilities=("read", "write"), in_worktree=True),
+        dict(capabilities=("read",), read_only=True),
+    ]
+    for c in cases:
+        refused = build(requires_confinement=True, **c)
+        assert mod.is_refusal(refused) and refused.code == "confinement_unavailable"
+        assert "no workspace boundary observed in agy 1.6.0" in refused.reason
+        assert not hasattr(refused, "arguments") and not hasattr(refused, "settings")
+        ok = build(**c)
+        assert not mod.is_refusal(ok) and ok.arguments and ok.settings
+        assert any("reads outside the workspace" in e for e in ok.unenforced)
+        writes = any("writes outside the workspace" in e for e in ok.unenforced)
+        assert writes is (not c.get("read_only", False))
+    # a step with writes and commands both denied is not refused
+    closed = build(capabilities=("read",), in_worktree=True, requires_confinement=True)
+    assert not mod.is_refusal(closed)
+    assert not any("writes outside the workspace" in e for e in closed.unenforced)
+
+
+def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():
+    r = build(capabilities=("read", "skill:review"))
+    assert r.unmapped == ("skill:review",)
+    assert not any("skill" in e for e in r.unenforced)
+    r = build(capabilities=("read", "mcp:srv/tool"))
+    assert r.unmapped == ("mcp:srv/tool",)
+    assert not any("srv" in e for e in r.unenforced)
+    assert "srv" not in json.dumps(r.settings) and "review" not in json.dumps(r.settings)
+    assert build(capabilities=("read", "write", "shell")).unmapped == ()
+    # a repeated capability collapses
+    assert build(capabilities=("skill:a", "skill:a")).unmapped == ("skill:a",)
+
+
+def test_eag_ac17_declared_capability_fields():
+    c = ANTIGRAVITY
+    for flag in ("step_allow_rules", "restricts_judge_tools", "enforces_step_tools", "isolates_user_config", "judge_mcp"):
+        assert getattr(c, flag) is False, flag
+    assert c.name == "antigravity" and c.binds_aliases == frozenset({"small", "medium", "large", "inherit"})
+    assert c.families == {k: "google" for k in ("small", "medium", "large", "inherit")}
+    assert c.efforts == frozenset({"low", "medium", "high"})
+    assert c.session_options == frozenset({"effort"})
+    assert c.unattended_credentials == frozenset({"api_key"})
+    assert c.fresh_session and c.hosts_authoring_surface
+    assert c.prompt_off_argv and c.streams_events and c.reports_actions and c.reports_tokens
+    assert c.reports_cost is False
+    assert c.tool_map["shell"] == ("run_command",) and c.tool_map["write"] == ("write_to_file",)
+    assert c.tool_map["mcp:*"] == ("mcp({server}/{tool})",)
+
+
+def test_agc_ac7_no_credential_handling():
+    src = Path(mod.__file__).read_text()
+    for pattern in (r"\bHOME\b", r"environ", r"getenv", r"subprocess", r"open\(", r"read_text", r"auth", r"token",
+                    r"credential", r"oauth", r"\.json\b", r"expanduser"):
+        assert not re.search(pattern, src, re.I if pattern != r"\bHOME\b" else 0), pattern
+    ok = build(read_only=True)
+    names = " ".join(f.name for f in fields(ok)).lower()
+    for word in ("cred", "token", "home", "config", "env"):
+        assert word not in names
+    canary = "sk-CANARY-credential-0123"
+    r = build(capabilities=("read", canary), effort=canary)
+    assert canary not in repr(r)
+    for _f, r in accepted():
+        text = repr(r).lower()
+        assert "home" not in text and "token" not in text and "credential" not in text

@@ -1,0 +1,18 @@
+{
+  "arguments": [
+    "--input-format", "stream-json",
+    "--output-format", "stream-json",
+    "--print-timeout", "90s",
+    "--settings", "{\"permissions\":{\"deny\":[\"write_file(*)\",\"edit_file(*)\",\"command(*)\"]}}",
+    "--model", "<model>"
+  ],
+  "working_directory": "/work",
+  "settings": {"permissions": {"deny": ["write_file(*)", "edit_file(*)", "command(*)"]}},
+  "unenforced": [
+    "web_fetch: no observed rule spelling",
+    "web_search: no observed rule spelling",
+    "subagent: no observed rule spelling",
+    "reads outside the workspace are not prevented"
+  ],
+  "unmapped": []
+}
