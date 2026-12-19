@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.2.retry",
+  "view_chars": 13762,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Limits: read only, no file written, no command run",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Limits: read inside the working directory only",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Procedure: search for ids and names first, then read narrow ranges",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        7,
+        10,
+        11,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Procedure: use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "What a program checks: list no existing file as not read",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "What a program checks: cite only files that exist in the workspace",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding as an ARTIFACT line",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "What is yours: report what the files show with file and lines, and say plainly when they do not show it",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Procedure: Reach line for code that uses or is used by the row",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    }
+  ],
+  "none_found": true
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.read_gap.G3.1.judge.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "",
+  "tokens_so_far": null,
+  "turns_so_far": null,
+  "pgid": 620157,
+  "last_event_at": "2026-12-19T06:27:09.792Z",
+  "updated_at": "2026-12-19T06:27:09.793Z",
+  "pid": 598480,
+  "ended": false
+}

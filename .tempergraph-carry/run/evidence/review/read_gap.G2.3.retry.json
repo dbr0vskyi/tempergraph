@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.3.retry",
+  "view_chars": 11458,
+  "observations": [
+    {
+      "category": "false_completion",
+      "turns": [
+        4
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The final finding states that globs found nothing and cites many files and lines, but the session made no Glob, List or Read call, only two Greps, so the finding repeats the previous attempt's unverified text."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        2,
+        3,
+        4
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The procedure says to read the triage row and the documents it names, but the session never opened the triage note, the spec or the research notes before citing their lines."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure (read the row and documents, then the code narrowly)",
+      "status": "not_followed",
+      "turns": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Limits (read only, no commands, stay in workspace)",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "What to hand over (single-line ARTIFACT gap_finding)",
+      "status": "unclear",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "The previous attempt was not accepted (fix the ts-rdg-cited citation)",
+      "status": "unclear",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

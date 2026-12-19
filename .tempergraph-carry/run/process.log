@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "exit_code": 5,
+  "reason": "budget",
+  "thread_id": "temperspec/ag3",
+  "message": "temperspec/ag3 stopped at read_gap (budget)",
+  "payload": null,
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 1 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/ag3 --detail",
+    "tempergraph logs temperspec/ag3"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/ag3",
+    "workflow": "temperspec",
+    "state": "stopped",
+    "workflow_version": "0.9.1+d755c183bf82",
+    "registered_version": "0.9.1+d755c183bf82",
+    "exit_code": 5,
+    "exit_reason": "budget",
+    "unit": "read_gap",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": null,
+    "attempt": {
+      "number": 3,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": "1 checked 1 checked",
+        "output": null
+      },
+      "judge": {
+        "met": 2,
+        "total": 2,
+        "not_applicable": 0,
+        "unmet": []
+      },
+      "gate": {
+        "verdict": "PROCEED",
+        "route_target": "read_gap"
+      },
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 2,
+          "check": "FAIL",
+          "failed": [
+            "ts-rdg-cited"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        },
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-rdg-cited"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 2.038619,
+      "estimated": 1.475089,
+      "incomplete": false,
+      "sessions": 11
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 1.532166,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.506453,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.1",
+      "segment": 0,
+      "last_seq": 80
+    },
+    "events": [
+      "77 2026-12-19T06:25:18.289Z gate read_gap[G1]: PROCEED -> read_gap",
+      "76 2026-12-19T06:25:18.287Z gate read_gap[G2]: RETRY -> end",
+      "71 2026-12-19T06:24:57.766Z check read_gap[G2]#3: FAIL",
+      "70 2026-12-19T06:24:57.543Z check read_gap[G1]#3: PASS",
+      "61 2026-12-19T06:24:16.252Z budget retries: 2/2 (check_fail)",
+      "60 2026-12-19T06:24:16.248Z budget retries: 2/2 (check_fail)"
+    ],
+    "events_command": "tempergraph events temperspec/ag3 --since 59",
+    "resume": [
+      "tempergraph resume temperspec ag3 --decision <retry|back:<unit>|rewind:<unit>> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {}
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/ag3: temperspec/ag3 stopped at read_gap (budget)
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/ag3 (temperspec)
+state: stopped
+version: 0.9.1+d755c183bf82 registered: 0.9.1+d755c183bf82
+exit: 5 reason: budget
+stopped at: read_gap
+attempt: 3
+check: PASS, environmental False
+evidence: 1 checked 1 checked
+judged: 2 of 2 met, 0 not applicable
+gate: PROCEED -> read_gap
+earlier attempts:
+  attempt 2: check FAIL, failed ts-rdg-cited, judged not recorded, gate RETRY
+  attempt 1: check FAIL, failed ts-rdg-cited, judged not recorded, gate RETRY
+last answered pause: none recorded
+budgets:
+  read_gap.retries: used 2 of 2, cause check_fail
+units by cost:
+  read_gap: 1.532166 (complete)
+  triage: 0.506453 (complete)
+cost: reported 2.038619, estimated 1.475089, incomplete False, sessions 11
+run: engine 0.12.1, segment 0, last seq 80
+last records:
+  77 2026-12-19T06:25:18.289Z gate read_gap[G1]: PROCEED -> read_gap
+  76 2026-12-19T06:25:18.287Z gate read_gap[G2]: RETRY -> end
+  71 2026-12-19T06:24:57.766Z check read_gap[G2]#3: FAIL
+  70 2026-12-19T06:24:57.543Z check read_gap[G1]#3: PASS
+  61 2026-12-19T06:24:16.252Z budget retries: 2/2 (check_fail)
+  60 2026-12-19T06:24:16.248Z budget retries: 2/2 (check_fail)
+read on with: tempergraph events temperspec/ag3 --since 59
+resume:
+  tempergraph resume temperspec ag3 --decision <retry|back:<unit>|rewind:<unit>> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/ag3 --detail
+        tempergraph logs temperspec/ag3
