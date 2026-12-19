@@ -370,6 +370,39 @@
       "line": "`improve fix` records a fix, `improve filed` says per filed finding whether a fix was recorded and seen again, and `report --loop` gives three figures.",
       "group": "Improvement loop",
       "note": "improve fix <fingerprint> --commit/--version appends one record without text to improve/fixes.jsonl; improve filed lists every filed fingerprint with its issue, sightings, threads and state (no_fix_recorded, fix_recorded, seen_again_after_fix), runs since and sightings since. Both read only the state root and use no code host; the loop files as before. report --loop now gives issue precision, the effect of fixes (effect.window_runs, 10 by default) and time to fix, and says not enough runs where a figure has nothing to state; held after release and estimated saving stay not derived."
+    },
+    {
+      "id": "E0.12.1-17",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine names the outcome of an Antigravity `agy` session from its events, exit code, first error line and stop reason in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the function is reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGO-AC1",
+        "AGO-AC2",
+        "AGO-AC3",
+        "AGO-AC4",
+        "AGO-AC5",
+        "AGO-AC6",
+        "AGO-AC7",
+        "AGO-AC8",
+        "AGO-AC9",
+        "AGO-AC10",
+        "AGO-AC11",
+        "AGO-AC12",
+        "AGO-AC13",
+        "AGO-AC14",
+        "AGO-AC15"
+      ],
+      "line": "The engine can name an Antigravity session's outcome in a test only; no user-visible behaviour changes.",
+      "group": "Runs",
+      "note": "A pure function in the Antigravity module of the executors folder gives the outcome of one session from the lines the reader parsed, the exit code, the first line of error output and the reason the engine stopped the process: whether it succeeded, which marks a session result takes and one word of a closed list of classes. No executor registers it and no verb calls it, so no run, setting or document changes."
     }
   ],
   "release": {

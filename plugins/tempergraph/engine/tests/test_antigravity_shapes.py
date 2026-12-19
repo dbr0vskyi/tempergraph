@@ -43,6 +43,7 @@ OBSERVED_KEYS = {
     "error_string",
     "plain_json_form",
     "structured_output",
+    "plain_text_output",
 }
 ASSUMED_KEYS = {
     "result_timeout",
@@ -69,6 +70,7 @@ ASSUMED_KEYS = {
 STREAM_TOOLS = {"read_file", "write_file", "run_command"}
 INIT_TOOLS = {"view_file", "write_to_file", "run_command"}
 OBSERVED_STEP_TYPES = {"user_input", "agent_response", "tool", "finish"}
+PLAIN_TEXT_LINE = "<text>"  # the one stream line of scenario 13: the tool answered in plain text
 
 
 def _files(folder: str) -> list[Path]:
@@ -134,7 +136,7 @@ def shapes(raw: str) -> set[str]:
     try:
         obj = json.loads(raw)
     except ValueError:
-        return {"bad_not_json"}
+        return {"plain_text_output"} if raw == PLAIN_TEXT_LINE else {"bad_not_json"}
     if not isinstance(obj, dict):
         return {"bad_not_object"}
     keys: set[str] = set()
@@ -234,9 +236,9 @@ def _fixture_lines() -> dict[str, dict[int, str]]:
     return out
 
 
-def test_eleven_observed_scenarios_and_three_assumed_files_exist():
+def test_fourteen_observed_scenarios_and_three_assumed_files_exist():
     names = [p.name for p in _files("observed")]
-    assert [n[:3] for n in names] == [f"s{i:02d}" for i in range(1, 12)]
+    assert [n[:3] for n in names] == [f"s{i:02d}" for i in range(1, 15)]
     assert [p.name for p in _files("assumed")] == [
         "bad-lines.jsonl",
         "events-and-steps.jsonl",
@@ -245,7 +247,7 @@ def test_eleven_observed_scenarios_and_three_assumed_files_exist():
     for p in _files("observed"):
         _, meta = load(p)
         assert any(m.startswith("EXIT=") for m in meta), p.name
-    for name in ("s05", "s07", "s08"):
+    for name in ("s05", "s07", "s08", "s12", "s14"):
         p = next(q for q in _files("observed") if q.name.startswith(name))
         assert any(m.startswith("STDERR first line:") for m in load(p)[1]), p.name
 
@@ -330,7 +332,8 @@ def test_the_parser_reads_the_table_the_way_each_row_says_EAG_AC3():
             reading = agy.read_line(_fixture_lines()[path][n].encode("utf-8"))
             reasons = [u.reason for u in reading.unknown]
             if r["key"] in OBSERVED_KEYS:
-                assert reasons == [], f"{r['key']}: {path}:{n} is observed, and the parser records {reasons}"
+                want_observed = ["not_json"] if r["key"] == "plain_text_output" else []
+                assert reasons == want_observed, f"{r['key']}: {path}:{n} is observed, and the parser records {reasons}"
             else:
                 want = READ_AS[r["key"]]
                 assert (want in reasons) if want else reasons == [], f"{r['key']}: {path}:{n} read as {reasons}"
@@ -359,7 +362,7 @@ FIXED_WORDING = (
     'conversation "<conversation-id>" not found',
     "invalid model selection ",
 )
-STDERR_WORDING = ("jetski: no output produced", "error: ")
+STDERR_WORDING = ("jetski: no output produced", "error: ", "flags provided but not defined: ")
 WORK_PATH = re.compile(r"^/(work|scratch)(/[\w.\-]+)*$")
 
 
@@ -395,6 +398,9 @@ def test_observed_text_values_are_placeholders_words_or_fixed_wording_AC6():
     for p in files:
         stream, meta = load(p)
         for n, raw in stream:
+            if raw == PLAIN_TEXT_LINE:  # the one stream line that is not JSON: plain text of scenario 13
+                assert p.name.startswith("s13"), p.name
+                continue
             for s in _strings(json.loads(raw)):
                 ok = (
                     s in WORDS
@@ -408,3 +414,127 @@ def test_observed_text_values_are_placeholders_words_or_fixed_wording_AC6():
                 assert m.removeprefix("STDERR first line:").strip().startswith(STDERR_WORDING), p.name
             else:
                 assert re.fullmatch(r"EXIT=\d", m), f"{p.name}: {m}"
+
+
+def test_the_privacy_scan_reads_the_new_fixtures_AC13_EAG_AC3():
+    names = {n for n, _ in _all_texts()}
+    assert {"observed/s12-invalid-flag.jsonl", "observed/s13-bad-output-format.txt",
+            "observed/s14-error-plain-form.json"} <= names
+
+
+# --- the second table: exit codes and first error lines (AGO-AC15) -----------------------------------------
+
+PLACEHOLDER_ANY = re.compile(r"<[a-z-]+>")
+
+
+def _matches(wording: str | None, line: str | None) -> bool:
+    """A table wording against a line; each `<placeholder>` stands for any text without a line break."""
+    if wording is None or line is None:
+        return wording is None and line is None
+    parts = [re.escape(p) for p in PLACEHOLDER_ANY.split(wording)]
+    return re.fullmatch("[^\n]*".join(parts), line) is not None
+
+
+def exit_table() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for ln in README.read_text(encoding="utf-8").splitlines():
+        if not ln.startswith("|"):
+            continue
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) != 7 or not cells[0].startswith("`"):
+            continue
+        key, code, wording, cls, shape, fixtures, status = cells
+        rows.append({
+            "key": key.strip("`"),
+            "exit": None if code == "-" else int(code),
+            "wording": None if wording == "-" else wording.strip("`"),
+            "class": cls.strip("`"),
+            "shape": shape.strip("`"),
+            "fixtures": [] if fixtures in ("-", "hand-written") else [f.strip() for f in fixtures.split(";")],
+            "status": status,
+        })
+    return rows
+
+
+def _meta_of(p: Path) -> tuple[int | None, str | None]:
+    _, meta = load(p)
+    code = next((int(m.removeprefix("EXIT=")) for m in meta if m.startswith("EXIT=")), None)
+    line = next((m.removeprefix("STDERR first line:").strip() for m in meta if m.startswith("STDERR first line:")), None)
+    return code, line
+
+
+def test_every_exit_code_and_error_line_of_a_fixture_has_a_row_AGO_AC15():
+    rows = exit_table()
+    assert rows
+    for folder in ("observed", "assumed"):
+        for p in _files(folder):
+            code, line = _meta_of(p)
+            if code is None:
+                continue
+            assert any(r["exit"] == code and _matches(r["wording"], line) for r in rows), (
+                f"{folder}/{p.name}: no row for exit code {code} and error line {line!r}")
+            assert any(r["exit"] == code for r in rows), p.name
+            if line is not None:
+                assert any(_matches(r["wording"], line) for r in rows), f"{folder}/{p.name}: {line!r}"
+
+
+def test_an_observed_row_names_fixtures_that_hold_its_exit_code_and_wording_AGO_AC15():
+    for r in exit_table():
+        if r["status"].startswith("observed"):
+            assert r["fixtures"], f"{r['key']}: an observed row names no fixture"
+            for f in r["fixtures"]:
+                assert (AGY / f).is_file(), f"{r['key']}: {f} is no file"
+                assert f.startswith("observed/"), f"{r['key']}: {f}"
+                code, line = _meta_of(AGY / f)
+                assert code == r["exit"] and _matches(r["wording"], line), f"{r['key']}: {f} holds {code}, {line!r}"
+        else:
+            assert r["status"].startswith("assumed, not observed ("), f"{r['key']}: {r['status']}"
+            assert not r["fixtures"] or all(f.startswith("assumed/") for f in r["fixtures"]), r["key"]
+
+
+def test_the_rows_of_criterion_11_are_present_with_their_status_AGO_AC15_AC11():
+    # AGO-AC15, EAG-AC3; AC 11, AC 13
+    rows = exit_table()
+    observed = {(r["exit"], r["class"]): r for r in rows if r["status"].startswith("observed")}
+    for want in [(0, "success"), (0, "soft_denial"), (1, "unknown_conversation"), (1, "unknown_model"),
+                 (2, "invalid_invocation"), (0, "not_stream_output")]:
+        assert want in observed, want
+    assert "observed/s05-soft-denial.jsonl" in observed[(0, "soft_denial")]["fixtures"]
+    assumed = [r for r in rows if r["status"].startswith("assumed, not observed")]
+    assert {124, 137, 130} <= {r["exit"] for r in assumed}
+    assert {"sign_in_expired", "allowance_spent"} <= {r["class"] for r in assumed}
+    for name in ("s12-invalid-flag.jsonl", "s13-bad-output-format.txt"):
+        stream, meta = load(AGY / "observed" / name)
+        for _, raw in stream:
+            assert raw == PLAIN_TEXT_LINE or raw == "" or _no_text_values(raw), name
+        assert all(re.fullmatch(r"EXIT=\d", m) or m.removeprefix("STDERR first line:").strip().startswith(STDERR_WORDING)
+                   for m in meta), name
+    assert any("-<flag>" in m for m in load(AGY / "observed" / "s12-invalid-flag.jsonl")[1])
+
+
+def _no_text_values(raw: str) -> bool:
+    return all(s in WORDS or PLACEHOLDER.match(s) or WORK_PATH.match(s) for s in _strings(json.loads(raw)))
+
+
+def test_no_assumed_row_for_a_shape_an_observed_row_shows_AGO_AC15():
+    rows = exit_table()
+    observed = {(r["exit"], r["wording"], r["shape"]) for r in rows if r["status"].startswith("observed")}
+    for r in rows:
+        if r["status"].startswith("assumed"):
+            assert (r["exit"], r["wording"], r["shape"]) not in observed, r["key"]
+    keys = [r["key"] for r in rows]
+    assert len(keys) == len(set(keys)), "a key has two rows"
+    assert not set(keys) & {r["key"] for r in table()}, "a key of the second table is a key of the first"
+
+
+def test_every_class_word_has_a_row_and_each_row_is_one_constant_AGO_AC15():
+    from tempergraph.executors import antigravity as agy
+
+    rows = exit_table()
+    assert {r["class"] for r in rows} == set(agy.CLASSES)
+    constants = {s.key: s for s in agy.SHAPE_ROWS}
+    assert set(constants) == {r["key"] for r in rows}
+    for r in rows:
+        c = constants[r["key"]]
+        assert (c.exit_code, c.wording, c.class_word) == (r["exit"], r["wording"], r["class"]), r["key"]
+        assert c.observed == r["status"].startswith("observed"), r["key"]

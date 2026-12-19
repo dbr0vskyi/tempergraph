@@ -17,7 +17,8 @@ from tempergraph.security.launch import SANCTIONED_SITES
 from .conftest import SRC, workflow_names
 
 LANGGRAPH_ALLOWED = ("tempergraph.compiler", "tempergraph.durability")
-CONCRETE_EXECUTORS = ("tempergraph.executors.claude", "tempergraph.executors.standins")
+CONCRETE_EXECUTORS = ("tempergraph.executors.claude", "tempergraph.executors.standins",
+                      "tempergraph.executors.antigravity")
 EXECUTOR_PACKAGE = "tempergraph.executors"
 SHIPPED_WORKFLOW_NAMES = tuple(workflow_names())  # found in the repository, never typed here
 LAUNCH_CALLS = {("os", "system"), ("os", "popen"), ("os", "execv"), ("os", "execve"), ("os", "execvp"),
@@ -109,6 +110,18 @@ def test_concrete_executors_only_in_executor_package() -> None:
         hits = [i for i in imported(tree) if _within(i, CONCRETE_EXECUTORS)]
         if hits:
             bad.append((name, hits))
+    assert bad == [], bad
+
+
+def test_no_module_outside_the_executor_package_imports_the_antigravity_outcome_EXI_AC1_AC12() -> None:
+    # EXI-AC1, EXI-B16; AC 12
+    module = "tempergraph.executors.antigravity"
+    assert module in CONCRETE_EXECUTORS
+    for source in ("import tempergraph.executors.antigravity", "from tempergraph.executors import antigravity"):
+        names = imported(ast.parse(source))
+        assert any(_within(n, CONCRETE_EXECUTORS) and n == module for n in names), (source, names)
+    bad = [name for name, _, tree in modules()
+           if not _within(name, (EXECUTOR_PACKAGE,)) and any(_within(i, (module,)) for i in imported(tree))]
     assert bad == [], bad
 
 

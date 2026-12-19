@@ -1,0 +1,2 @@
+EXIT=2
+STDERR first line: flags provided but not defined: -<flag>
