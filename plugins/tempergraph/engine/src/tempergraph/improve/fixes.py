@@ -88,8 +88,9 @@ def record(root: Path, fingerprint: str, commit: str | None, version: str | None
                "recorded_at": now.astimezone(UTC).isoformat(timespec="seconds"), "commit": commit, "version": version}
         path = root / STORE
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("a", encoding="utf-8") as fh:
-            fh.write(json.dumps(row) + "\n")
+        torn = path.is_file() and path.stat().st_size > 0 and not path.read_bytes().endswith(b"\n")
+        with path.open("a", encoding="utf-8") as fh:  # a torn last line (a crash mid-write) must not swallow this one
+            fh.write(("\n" if torn else "") + json.dumps(row) + "\n")
     return row, True
 
 

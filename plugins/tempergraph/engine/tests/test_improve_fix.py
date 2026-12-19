@@ -125,3 +125,23 @@ def test_ffr_ac3_two_calls_at_once_give_one_record(repo: Path) -> None:  # FFR-A
     assert all(code == 0 for code, _, _ in results)
     assert sorted(doc["added"] for _, doc, _ in results) == [False, True]
     assert len(stored(repo)) == 1
+
+
+def test_ffr_ac3_a_torn_last_line_does_not_swallow_the_next_record(repo: Path) -> None:  # FFR-AC3
+    put(repo, "T-1", 1)
+    assert fix(repo, 1, "--commit", COMMIT)[0] == 0
+    path = fixes_file(repo)
+    path.write_text(path.read_text(encoding="utf-8") + '{"kind": "fix_recorded", "fing', encoding="utf-8")
+    assert fix(repo, 1, "--commit", OTHER)[0] == 0
+    last = [r for r in stored_lenient(path)][-1]
+    assert last["commit"] == OTHER and last["fingerprint"] == fp(1)
+
+
+def stored_lenient(path: Path) -> list[dict[str, Any]]:
+    out = []
+    for ln in path.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(ln))
+        except ValueError:
+            continue
+    return out
