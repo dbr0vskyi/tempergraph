@@ -54,7 +54,7 @@ Weight: medium
 ### Phase 2: Soft-denial naming and the `rule_denied` class
 
 Goal: a soft denial names the engine tool of a known display name, and `classify_outcome` names a failed call of an undeclared capability `rule_denied`, with the gate's decision proven on stand-ins.
-Weight: medium
+Weight: heavy (large-context)
 
 ### Phase 3: Table, containment, privacy and change note
 
