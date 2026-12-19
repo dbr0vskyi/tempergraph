@@ -29,7 +29,7 @@ SPECS = ENGINE.parent / "docs" / "specs"
 SECRET = "sk-" + "a1B2c3D4e5F6g7H8i9J0k1L2"
 KEEP: Any = object()
 
-CLASS_WORDS = {"success", "tool_failed", "soft_denial", "unknown_conversation", "unknown_model", "unlisted_error",
+CLASS_WORDS = {"success", "tool_failed", "rule_denied", "soft_denial","unknown_conversation", "unknown_model", "unlisted_error",
                "sign_in_expired", "allowance_spent", "invalid_invocation", "not_stream_output", "no_result", "no_output",
                "engine_stop", "tool_stop", "tool_timeout", "unrecognised"}
 OUTCOME_FIELDS = {"ok", "infra_cause", "error_kind", "partial", "timed_out", "usage_limit", "usage_limit_resets_at",
@@ -54,14 +54,19 @@ def load_fixture(rel: str) -> tuple[list[bytes], int | None, str | None]:
     return stream, code, err
 
 
-def outcome_of_lines(lines: list[bytes], exit_code: Any, error_line: Any = None, stop: Any = None) -> agy.Outcome:
-    return agy.classify_outcome(agy.read_stream(lines), exit_code, error_line, stop)
+def outcome_of_lines(lines: list[bytes], exit_code: Any, error_line: Any = None, stop: Any = None,
+                     capabilities: Any = None) -> agy.Outcome:
+    reading = agy.read_stream(lines)
+    if capabilities is None:  # not given: the four-argument call
+        return agy.classify_outcome(reading, exit_code, error_line, stop)
+    return agy.classify_outcome(reading, exit_code, error_line, stop, capabilities)
 
 
-def outcome_of(rel: str, exit_code: Any = KEEP, error_line: Any = KEEP, stop: Any = None) -> agy.Outcome:
+def outcome_of(rel: str, exit_code: Any = KEEP, error_line: Any = KEEP, stop: Any = None,
+               capabilities: Any = None) -> agy.Outcome:
     lines, code, err = load_fixture(rel)
     return outcome_of_lines(lines, code if exit_code is KEEP else exit_code, err if error_line is KEEP else error_line,
-                            stop)
+                            stop, capabilities)
 
 
 def observed() -> list[str]:
@@ -125,9 +130,10 @@ def test_each_observed_fixture_has_the_class_word_of_its_table_row_AGO_AC1_AC1()
         if not row["status"].startswith("observed"):
             continue
         for rel in row["fixtures"]:
-            o = outcome_of(rel)
+            # a `rule_denied` row is given only when the declared capabilities are known (AGO-B20)
+            o = outcome_of(rel, capabilities=frozenset() if row["class"] == "rule_denied" else None)
             assert o.class_word == row["class"], (rel, o.class_word)
-            assert o.ok is (row["class"] in ("success", "tool_failed")), rel
+            assert o.ok is (row["class"] in ("success", "tool_failed", "rule_denied")), rel
             if row["class"] in ("invalid_invocation", "not_stream_output") or o.error_kind is not None:
                 assert o.infra_cause is None, rel
             checked += 1
@@ -178,7 +184,7 @@ def test_a_soft_denial_is_not_a_success_AGO_AC16_AC3(variant: str):
     lines, code, notice = soft_denial_variants()[variant]
     o = outcome_of_lines(lines, code, notice)
     assert (o.ok, o.error_kind, o.class_word, o.infra_cause) == (False, "denied", "soft_denial", None)
-    assert o.denied == ("Bash",)
+    assert o.denied == ("run_command",)  # EAG-AC18: the engine's tool name
     assert notice and o.error_line is not None and o.error_line.startswith(notice[:40]) and len(o.error_line) <= 200
     without = outcome_of_lines(lines, code, None)
     assert marks(without) == marks(o) and without.class_word == "soft_denial"
@@ -200,6 +206,47 @@ def test_a_deny_rule_is_a_failed_tool_call_that_keeps_the_session_ok_AGO_AC6_AC4
     other = [ln.replace(b"Matches user-configured deny rule", b"Some other words of the tool") for ln in lines]
     assert other != lines
     assert outcome_of_lines(other, code, err) == seen  # the message decides nothing
+
+
+def test_a_failed_call_of_an_undeclared_capability_is_rule_denied_AGO_AC17_AC10():
+    # AGO-AC17, AGO-B20, AGO-B3; AC 10
+    lines, code, err = load_fixture("observed/s06-deny-rule.jsonl")
+    seen = outcome_of_lines(lines, code, err, None, frozenset({"read", "shell"}))
+    assert (seen.ok, seen.class_word, seen.error_kind, seen.infra_cause) == (True, "rule_denied", None, None)
+    assert seen.denied == ("write_to_file",)
+    assert seen.failed_calls == (("write_to_file", "TOOL_ERROR"),)
+    other = [ln.replace(b"Matches user-configured deny rule", b"Some other words of the tool") for ln in lines]
+    assert other != lines
+    assert outcome_of_lines(other, code, err, None, frozenset({"read"})) == outcome_of_lines(
+        lines, code, err, None, frozenset({"read"}))  # no message is read
+    assert outcome_of_lines(lines, code, err, None, frozenset()).class_word == "rule_denied"  # a given empty set
+    # a set holding the capability, or no set: a plain failed call
+    assert outcome_of_lines(lines, code, err, None, frozenset({"write"})).class_word == "tool_failed"
+    assert outcome_of_lines(lines, code, err).class_word == "tool_failed"
+    assert agy.classify_outcome(agy.read_stream(lines), code, err, None, None).class_word == "tool_failed"
+
+
+def test_rule_denied_needs_a_mapped_tool_and_no_denied_event_AGO_AC17_AC10():
+    # AGO-AC17, AGO-B20; AC 10
+    def failed(name: str, index: int = 2) -> list[bytes]:
+        return [tool_step(index, "ACTIVE", name), tool_step(index, "ERROR", name, error={"type": "TOOL_ERROR"})]
+
+    nothing = frozenset({"read"})
+    # a tool no table maps stays a plain failure
+    unmapped = outcome_of_lines([INIT, *failed("made_up_tool"), result_line()], 0, None, None, nothing)
+    assert unmapped.class_word == "tool_failed" and unmapped.denied == ()
+    # a declared and an undeclared failed call: the undeclared name only in `denied`, both in `failed_calls`
+    both = outcome_of_lines([INIT, *failed("view_file", 2), *failed("write_to_file", 3), result_line()], 0, None,
+                            None, nothing)
+    assert both.class_word == "rule_denied" and both.ok is True
+    assert both.denied == ("write_to_file",)
+    assert [n for n, _ in both.failed_calls] == ["view_file", "write_to_file"]
+    # a declared failed call alone is a plain failure
+    declared = outcome_of_lines([INIT, *failed("view_file"), result_line()], 0, None, None, nothing)
+    assert declared.class_word == "tool_failed" and declared.denied == ()
+    # a session with a denied event stays a soft denial
+    lines, code, notice = soft_denial_variants()["observed"]
+    assert outcome_of_lines(lines, code, notice, None, frozenset()).class_word == "soft_denial"
 
 
 # -- AGO-AC7: an error result ----------------------------------------------------------------------------

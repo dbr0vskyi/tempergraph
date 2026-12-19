@@ -236,6 +236,10 @@ def _usage(raw: Any, wrong: list[str]) -> tuple[Usage, int | None]:
                  cache_read_tokens=fig(USAGE_KEYS["cache_read_tokens"])), fig(TOTAL_KEY)
 
 
+# (display name, action word) of a soft denial to the engine's tool name (EAG-B32); one row observed (scenario 5)
+SOFT_DENIAL_TOOLS: dict[tuple[str, str], str] = {("Bash", "command"): "run_command"}
+
+
 def _result(msg: Mapping[str, Any], res: Mapping[str, Any], out: Reading, n: int) -> None:
     status = res.get("status")
     if not isinstance(status, str):
@@ -260,8 +264,9 @@ def _result(msg: Mapping[str, Any], res: Mapping[str, Any], out: Reading, n: int
             wrong.append("type")
             continue
         display = _text(a.get("display_name"), wrong)
-        denied.append(Event(kind="denied", data={"action": _text(a.get("action"), wrong), "display_name": display,
-                                                 "name": display or ""}))
+        action = _text(a.get("action"), wrong)
+        name = SOFT_DENIAL_TOOLS.get((display, action), display) if display and action else display
+        denied.append(Event(kind="denied", data={"action": action, "display_name": display, "name": name or ""}))
     out.events.extend(denied)
     out.events.append(Event(kind="result", data={
         "ok": status == STATUS_OK, "status": status, "text": _text(res.get("response"), wrong) or "",
@@ -304,6 +309,8 @@ NOTICE = ('jetski: no output produced — a tool required the "<permission>" per
 CLASSES: dict[str, str] = {
     "success": "exit 0, status SUCCESS, no denied event and no failed tool call (AGO-B6)",
     "tool_failed": "a tool call ended in ERROR in a session that ended SUCCESS, with no denied event (AGO-B7)",
+    "rule_denied": "exit 0, status SUCCESS, no denied event and a failed call of a capability outside the declared "
+                   "ones (AGO-B20)",
     "soft_denial": "exit 0, status SUCCESS and a denied event: a call the tool refused for want of a permission (EAG-B6)",
     "unknown_conversation": "an error result whose text is the tool's wording for a conversation it does not hold (AGO-B8)",
     "unknown_model": "an error result whose text is the tool's wording for a model it does not know (AGO-B9)",
@@ -339,6 +346,7 @@ SHAPE_ROWS: tuple[ShapeRow, ...] = (
     ShapeRow("exit_soft_denial", 0, NOTICE, "SUCCESS", "soft_denial", True),
     ShapeRow("exit_soft_denial_tool_done", 0, NOTICE, "SUCCESS", "soft_denial", False),
     ShapeRow("exit_tool_error", 0, None, "SUCCESS", "tool_failed", True),
+    ShapeRow("exit_rule_denied", 0, None, "SUCCESS", "rule_denied", True),
     ShapeRow("exit_unknown_conversation", 1, ERROR_PREFIX + WORDING_UNKNOWN_CONVERSATION, "ERROR",
              "unknown_conversation", True),
     ShapeRow("exit_unknown_model", 1, ERROR_PREFIX + WORDING_UNKNOWN_MODEL, "ERROR", "unknown_model", True),
@@ -410,21 +418,36 @@ def _first_line(text: Any) -> str:
 
 
 def classify_outcome(reading: Reading, exit_code: Any, first_error_line: Any,
-                     stop_reason: str | None = None) -> Outcome:
+                     stop_reason: str | None = None, capabilities: Iterable[str] | None = None) -> Outcome:
     """The outcome of a session; the error line decides no mark (AGO-B5) and nothing here raises (AGO-B4).
 
-    `stop_reason` is the launcher's `KillReason` when the engine stopped the process (AGO-B13).
+    `stop_reason` is the launcher's `KillReason` when the engine stopped the process (AGO-B13). `capabilities` is the
+    declared set when known (none: not given, even an empty set is given); only then can a failed call be `rule_denied`
+    (AGO-B20).
     """
     code = exit_code if isinstance(exit_code, int) and not isinstance(exit_code, bool) else None
     text = _line_text(first_error_line)
     line = clip(text, CLIP) if text is not None else None
     try:
-        return _classify(reading, code, text, line, stop_reason if stop_reason in STOP_REASONS else None)
+        return _classify(reading, code, text, line, stop_reason if stop_reason in STOP_REASONS else None,
+                         None if capabilities is None else frozenset(capabilities))
     except Exception:  # the last resort: an input the reading above did not foresee is named, not guessed
         return _make("unrecognised", code, None, line, kind="unknown")
 
 
-def _classify(reading: Reading, code: int | None, text: str | None, line: str | None, stop: str | None) -> Outcome:
+def _undeclared(failed: Iterable[tuple[str, str | None]], declared: frozenset[str]) -> tuple[str, ...]:
+    """The tool names of failed calls whose capability a table maps and the declared set lacks (AGO-B20)."""
+    out: list[str] = []
+    declared = frozenset(c.partition(":")[0] for c in declared)  # `mcp:<server>/<tool>` counts as the family `mcp`
+    for name, _ in failed:
+        cap = capability_of(ANTIGRAVITY, name)
+        if cap is not None and cap.partition(":")[0] not in declared and name not in out:
+            out.append(name)
+    return tuple(out)
+
+
+def _classify(reading: Reading, code: int | None, text: str | None, line: str | None, stop: str | None,
+              declared: frozenset[str] | None = None) -> Outcome:
     events, unknown = reading.events, reading.unknown
     results = [e for e in events if e.kind == "result"]
     denied = tuple(str(e.data.get("name", "")) for e in events if e.kind == "denied")
@@ -477,6 +500,9 @@ def _classify(reading: Reading, code: int | None, text: str | None, line: str | 
     if status == STATUS_OK and code == EXIT_OK:
         if denied:  # EAG-B6
             return _make("soft_denial", code, status, line, kind="denied", **carry)
+        undeclared = _undeclared(failed, declared) if declared is not None and failed else ()
+        if undeclared:  # AGO-B20
+            return _make("rule_denied", code, status, line, ok=True, denied=undeclared, failed=tuple(failed))
         if failed:  # AGO-B7
             return _make("tool_failed", code, status, line, ok=True, **carry)
         return _make("success", code, status, line, ok=True, **carry)  # AGO-B6

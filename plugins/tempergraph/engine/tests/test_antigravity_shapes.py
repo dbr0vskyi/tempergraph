@@ -527,6 +527,16 @@ def test_no_assumed_row_for_a_shape_an_observed_row_shows_AGO_AC15():
     assert not set(keys) & {r["key"] for r in table()}, "a key of the second table is a key of the first"
 
 
+def test_the_rule_denied_row_is_observed_with_no_wording_AGO_AC17():
+    from tempergraph.executors import antigravity as agy
+
+    (row,) = [r for r in exit_table() if r["key"] == "exit_rule_denied"]
+    assert (row["exit"], row["wording"], row["class"], row["shape"]) == (0, None, "rule_denied", "deny_rule")
+    assert row["fixtures"] == ["observed/s06-deny-rule.jsonl"] and row["status"] == "observed (scenario 6)"
+    (const,) = [s for s in agy.SHAPE_ROWS if s.key == "exit_rule_denied"]
+    assert (const.exit_code, const.wording, const.class_word, const.observed) == (0, None, "rule_denied", True)
+
+
 def test_every_class_word_has_a_row_and_each_row_is_one_constant_AGO_AC15():
     from tempergraph.executors import antigravity as agy
 

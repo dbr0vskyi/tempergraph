@@ -57,7 +57,7 @@ This is the one table of the shapes of the Antigravity tool's (`agy`, version 1.
 | `bad_no_event` | an object with neither `event` nor `status` | assumed/bad-lines.jsonl:4-5 | assumed, not observed (hand-written bad line) |
 | `bad_canary` | a planted canary in a field no mapping reads | assumed/bad-lines.jsonl:5 | assumed, not observed (hand-written bad line) |
 
-The second table holds the exit codes and first error lines; its key, exit code, wording and class are the entries of `SHAPE_ROWS` in `executors/antigravity.py`, each `<placeholder>` of a wording stands for any text without a line break, `-` is none, and a fixture is a file whose `EXIT=` and `STDERR first line:` lines hold the row's exit code and wording.
+The second table holds the exit codes and first error lines; its key, exit code, wording and class are the entries of `SHAPE_ROWS` in `executors/antigravity.py`, the class `rule_denied` is given only when the declared capabilities are known and the failed call's capability is outside them (its fixture is also the one of `exit_tool_error`), each `<placeholder>` of a wording stands for any text without a line break, `-` is none, and a fixture is a file whose `EXIT=` and `STDERR first line:` lines hold the row's exit code and wording.
 
 | Key | Exit | First error line | Class | Shape | Fixture | Status |
 |---|---|---|---|---|---|---|
@@ -65,6 +65,7 @@ The second table holds the exit codes and first error lines; its key, exit code,
 | `exit_soft_denial` | 0 | `jetski: no output produced — a tool required the "<permission>" permission that headless mode cannot prompt for, so it was auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. <permission>(<target>)). Alternatively, re-run with --dangerously-skip-permissions to auto-approve all tools.` | `soft_denial` | `soft_denial` | observed/s05-soft-denial.jsonl | observed (scenario 5) |
 | `exit_soft_denial_tool_done` | 0 | `jetski: no output produced — a tool required the "<permission>" permission that headless mode cannot prompt for, so it was auto-denied. Add an allow-rule under permissions.allow in settings.json (e.g. <permission>(<target>)). Alternatively, re-run with --dangerously-skip-permissions to auto-approve all tools.` | `soft_denial` | `soft_denial_tool_done` | hand-written | assumed, not observed (derived from the probe findings of the soft denial) |
 | `exit_tool_error` | 0 | - | `tool_failed` | `deny_rule` | observed/s06-deny-rule.jsonl | observed (scenario 6) |
+| `exit_rule_denied` | 0 | - | `rule_denied` | `deny_rule` | observed/s06-deny-rule.jsonl | observed (scenario 6) |
 | `exit_unknown_conversation` | 1 | `error: conversation "<id>" not found` | `unknown_conversation` | `error_string` | observed/s07-error-no-init.jsonl; observed/s14-error-plain-form.json | observed (scenarios 7, 14) |
 | `exit_unknown_model` | 1 | `error: invalid model selection (--model "<model>" --effort "<level>"): model <model> is not recognized as a known model or custom model in settings` | `unknown_model` | `error_string` | observed/s08-error-empty-conversation.jsonl | observed (scenario 8) |
 | `exit_unlisted_error` | 1 | `error: <message>` | `unlisted_error` | `error_unlisted` | hand-written | assumed, not observed (hand-written: any other error line) |
