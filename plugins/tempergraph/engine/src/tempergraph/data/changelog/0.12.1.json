@@ -370,6 +370,26 @@
       "line": "`improve fix` records a fix, `improve filed` says per filed finding whether a fix was recorded and seen again, and `report --loop` gives three figures.",
       "group": "Improvement loop",
       "note": "improve fix <fingerprint> --commit/--version appends one record without text to improve/fixes.jsonl; improve filed lists every filed fingerprint with its issue, sightings, threads and state (no_fix_recorded, fix_recorded, seen_again_after_fix), runs since and sightings since. Both read only the state root and use no code host; the loop files as before. report --loop now gives issue precision, the effect of fixes (effect.window_runs, 10 by default) and time to fix, and says not enough runs where a figure has nothing to state; held after release and estimated saving stay not derived."
+    },
+    {
+      "id": "E0.12.1-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A gate command can take its result from a declared outside source, only when the result is tied to the tree.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "off by default: with no declaration or with run.outside_results false, no source is asked and nothing changes"
+      },
+      "proof": [
+        "OCR-AC1",
+        "OCR-AC9"
+      ],
+      "line": "A repository may declare an outside source per command prefix; with `run.outside_results` on, its result is used only when tied to the tree.",
+      "group": "Checks",
+      "note": "A repository declares `outside_sources` in `tempergraph.commands.json` (`prefix`, `command`, `name`, `bound_s`) and sets `run.outside_results` to true. A check's command with reuse on a clean workspace at a commit then asks the source for the result of the same tree; the answer is used only when it names the commit the engine asked about (the head commit), the same command and a commit whose tree ties to the workspace's, and the run says `reused` with the source named. A source that is absent, slow, unreadable or answers for another commit or another tree is never used: the command runs on the machine as before and its run records why. A source's call takes no turn and the setting is off by default."
     }
   ],
   "release": {

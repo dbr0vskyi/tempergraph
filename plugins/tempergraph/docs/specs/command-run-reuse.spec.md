@@ -25,6 +25,7 @@ A gate's check can ask for the same command more than once: in a preview and at 
 - The counts of the commands of a preview call, on its `self_check` record: `commands-left-to-the-gate.spec.md`
 - How the stop document shows a check's commands: `stop-document.spec.md`
 - How the run detail document shows a check's commands: `run-detail-document.spec.md`
+- The fields a run, its row and its entry hold for a command that a declared outside source was asked for or answered: `outside-command-results.spec.md`
 
 ## Behaviours
 

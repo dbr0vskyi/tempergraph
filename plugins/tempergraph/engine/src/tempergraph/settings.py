@@ -207,6 +207,7 @@ CATALOG: dict[str, Entry] = {
     "command_turn_wait_s": Entry(RUN, _int(1, 86_400), 3600),
     # the share of the seconds a command can be given within which its recorded runs leave it short (TRN-B25, TRN-B26)
     "command_turn_short_share": Entry(RUN, _float(0, 1), 0.25),
+    "outside_results": Entry(RUN, _bool, False),  # a command's result may come from a declared outside source (OCR-B2)
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),
