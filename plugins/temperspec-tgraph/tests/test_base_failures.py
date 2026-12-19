@@ -49,6 +49,9 @@ def _repo(root: Path, command: str, *, head_known: str = KNOWN) -> tuple[Path, s
     (root / "known").mkdir()
     (root / "known" / "test_known.py").write_text(KNOWN)
     (root / "tempergraph.commands.json").write_text(json.dumps({"schema_version": 1, "commands": ["pytest"]}))
+    # what a verification command leaves behind is no uncommitted change: the outcome check's `ts-committed` would
+    # otherwise fail after the code gate's run, and no command starts while a criterion that needs none fails (VCG-B7)
+    (root / ".gitignore").write_text("__pycache__/\n.pytest_cache/\n.tempergraph/\n")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "base")
     base = _git(root, "rev-parse", "HEAD").strip()

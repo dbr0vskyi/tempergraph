@@ -61,8 +61,9 @@ def test_jrd_ac21_the_judge_input_of_a_not_verified_file_holds_the_brief_and_no_
         tmp_path: Path, name: str) -> None:
     # JRD-AC21, AC 3
     root, base = base_files.build(
-        tmp_path, base={"src/util.py": "VALUE = 1\n"}, head={F: "def test_it():  # AC 1\n    assert True\n"},
-        rows=[("1.1", "test", F, "AC 1", ""), ("1.2", "code", "src/util.py", "", "")],
+        tmp_path, base={"src/util.py": "VALUE = 1\n"},
+        head={F: "def test_it():  # AC 1\n    assert True\n", "src/added.py": "X = 1\n"},  # the code row's file changes
+        rows=[("1.1", "test", F, "AC 1", ""), ("1.2", "code", "src/added.py", "", "")],
         proof=[("AC 1", F, f"pytest {F}")], declared={"python_path": ["src"]})
     script = {f"pytest {F}": base_files.scripted(2, tail=IMPORT_TAIL)}
     res, _ = base_files.gate(root, base, script=script)

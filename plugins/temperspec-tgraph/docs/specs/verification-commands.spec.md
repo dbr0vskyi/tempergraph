@@ -2,16 +2,17 @@
 
 ## Purpose
 
-What the code gate and the outcome gate do with the verification commands of a run beyond starting them: which files of the run do not count when a gate asks whether the tree has changed since a command last ran, when the outcome gate starts no process for a command the code gate ran, how the outcome gate's evidence names each command, which list of commands the outcome gate accepts, and how many processes the run starts for verification commands and for the base runs of proving test files, and for how many seconds. A *verification command* is a command that the plan lists, or in the quick lane the `Verify` line of the triage note; the check preview that the code step's session runs asks for the same commands as the code gate. The stored result of a command, its key and the paths a call leaves out are the engine's ([command run reuse](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What the code gate and the outcome gate do with the verification commands of a run beyond starting them: which files of the run do not count when a gate asks whether the tree has changed since a command last ran, when the outcome gate starts no process for a command the code gate ran, how the outcome gate's evidence names each command, which list of commands the outcome gate accepts, when a gate starts none because a criterion that needs none has failed and what it then says and records, and how many processes the run starts for verification commands and for the base runs of proving test files, and for how many seconds. A *verification command* is a command that the plan lists, or in the quick lane the `Verify` line of the triage note; the check preview that the code step's session runs asks for the same commands as the code gate. A criterion *needs no verification command* when VCG-B6 or VCG-B7 lists it for its gate. The stored result of a command, its key and the paths a call leaves out are the engine's ([command run reuse](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
-- `code.spec.md`: how the code gate names each verification command in its evidence (the package fact `ts-code-ran`)
+- `code.spec.md`: the criteria of the code gate that VCG-B6 lists, and how the code gate names each verification command in its evidence (the package fact `ts-code-ran`)
 - `outcome-gate.spec.md`: what the run does when the outcome check fails for a fact no step can change (OGT-B13)
 - `regeneration.spec.md`: the regenerations commit their files before the code gate reads the tree (RGN-B1)
 - `review-findings.spec.md`: where the findings document is written and how it is named (RVF-B1)
-- `proving-tests-at-the-base.spec.md`: the base run of a proving test file, which the starts and the seconds count (PTB-B1)
+- `proving-tests-at-the-base.spec.md`: the base run of a proving test file, which the starts and the seconds count (PTB-B1), and the `Base proof:` line (PTB-B21)
 - `../../../tempergraph/docs/specs/command-run-reuse.spec.md`: the paths a call leaves out (CRR-B3), the state of a command and the check record that lists it (CRR-B5, CRR-B6)
+- `../../../tempergraph/docs/specs/commands-left-to-the-gate.spec.md`: a command the check preview does not start is marked as left to the gate (LTG-B1)
 
 ## Does not own
 
@@ -61,6 +62,60 @@ WHEN the outcome check runs THE outcome check SHALL record, as its facts `verifi
 - GIVEN the same command and a source file changed after the code gate, so that the outcome gate started it a second time for 100 seconds WHEN the outcome check runs THEN `verification-starts` is 2 and `verification-seconds` is 220
 - GIVEN a command that failed at the code gate after 100 seconds and was started at the run's base commit for 50 seconds, and a base run of a proving test file that started and ran for 30 seconds WHEN the outcome check runs THEN the three starts and the 180 seconds are counted
 
+### VCG-B6 A failing criterion that needs no command keeps the code gate from starting one
+
+WHEN the code gate's check, or the preview of it, finds any of the criteria that need no verification command (`ts-code-rows`, `ts-code-changed`, `ts-code-named`, `ts-code-order`, `ts-code-lane`, `ts-code-ruleread`, `ts-code-commit` and `ts-code-leads`) failing THE code gate SHALL start no verification command of the plan and no base run of a proving test file ([PTB-B1](proving-tests-at-the-base.spec.md)) in that check.
+
+- GIVEN a code report that names no test for an acceptance criterion, so that `ts-code-named` fails, and a plan with one verification command WHEN the code gate's check runs THEN no process starts for that command, no base run starts and the check fails with the finding of `ts-code-named`
+- GIVEN the session's preview of the check and a task row marked completed whose file the run did not change, so that `ts-code-changed` fails WHEN the preview runs THEN it starts no verification command
+- GIVEN a lead of `ts-code-leads`, which fails nothing, and every other listed criterion passing WHEN the code gate's check runs THEN the verification commands start as for any plan
+
+### VCG-B7 A failing criterion that needs no command keeps the outcome gate from starting one
+
+WHEN the outcome check finds any of the criteria that need no verification command (`ts-committed`, `ts-spec-form`, `ts-spec-cap`, `ts-spec-links`, `ts-spec-fresh` and `ts-traced`) failing THE outcome gate SHALL start no verification command of the plan, whether or not the tree differs from the code gate's in a file other than the run's notes.
+
+- GIVEN a source file changed since the code gate, so that VCG-B2 does not answer the command from the code gate's run, and a failing `ts-traced` WHEN the outcome check runs THEN no process starts for the command and the check fails with the finding of `ts-traced`
+- GIVEN a spec that the base branch has changed since the run started, so that `ts-spec-fresh` fails WHEN the outcome check runs THEN no process starts for the command and the run pauses as [OGT-B13](outcome-gate.spec.md) says
+- GIVEN every one of those criteria passing and a source file changed since the code gate WHEN the outcome check runs THEN one process starts for the command, whatever `ts-collateral` says
+
+### VCG-B8 The evidence says that no command was started and why
+
+WHEN a gate's check starts no verification command because of VCG-B6 or VCG-B7 THE check SHALL name each verification command of the plan `not run` in its evidence, with one line that says the commands were not started because a criterion that needs no verification command failed and names each such criterion.
+
+- GIVEN a code gate whose check fails `ts-code-named` and `ts-code-commit`, and a plan of two commands WHEN the check runs THEN its evidence names each command `not run`, as [code.spec.md](code.spec.md) words it, and holds one line that names `ts-code-named` and `ts-code-commit`
+- GIVEN an outcome check that fails `ts-traced` WHEN it runs THEN its evidence names each command `not run`, as VCG-B3 words it, and holds one line that names `ts-traced`
+- GIVEN a preview in which every criterion that needs no verification command passes and the engine leaves a command to the gate ([LTG-B1](../../../tempergraph/docs/specs/commands-left-to-the-gate.spec.md)) WHEN the preview runs THEN its evidence names the command `not run` and holds no such line
+
+### VCG-B9 The verification criterion neither passes nor fails on an attempt that started no command
+
+WHEN a gate's check starts no verification command because of VCG-B6 or VCG-B7 THE check SHALL give the verification criterion (`ts-code-verify` at the code gate, `ts-verify` at the outcome gate) a finding that is neither a pass nor a failure and says that the commands were not run on this attempt.
+
+- GIVEN a code gate whose check fails `ts-code-named` WHEN the check runs THEN its result holds for `ts-code-verify` a finding that is neither a pass nor a failure and says that the commands were not run on this attempt
+- GIVEN the next attempt, with every criterion that needs no verification command passing, and a command that the change makes fail WHEN the check runs THEN the command starts once and `ts-code-verify` fails on it
+- GIVEN that next attempt and a command that exits 0 WHEN the check runs THEN `ts-code-verify` passes
+
+### VCG-B10 A criterion decided after the commands is never passed on an attempt that started none
+
+WHEN the code gate's check, or the preview of it, starts no verification command because of VCG-B6 THE code gate SHALL list `ts-code-proof`, `ts-code-without` and `ts-code-covered`, the criteria it decides after the verification commands, as not decided on this attempt and give none of them a pass.
+
+- GIVEN a code gate whose check fails `ts-code-lane` WHEN the check runs THEN its result holds for each of the three criteria a finding that is no pass and says it was not decided on this attempt
+- GIVEN every criterion that needs no verification command passing WHEN the check runs THEN each of the three criteria is decided as for any plan
+
+### VCG-B11 The code gate records nothing of a verification outcome on an attempt that started no command
+
+WHEN the code gate's check starts no verification command because of VCG-B6 THE code gate SHALL record no list of passed verification commands (VCG-B4) and no `Base proof:` line ([PTB-B21](proving-tests-at-the-base.spec.md)).
+
+- GIVEN a code gate whose check fails `ts-code-named` WHEN the check runs THEN its facts hold no list of passed commands and its evidence holds no `Base proof:` line
+- GIVEN the next attempt, which passes every criterion and whose commands pass WHEN the check runs THEN its facts hold the list of the plan's commands that VCG-B4 compares
+
+### VCG-B12 A statement that a command need not run does not keep it from starting
+
+WHEN a step's report, the plan, a note or a setting states that a verification command need not run THE gate's check SHALL start the command, or answer it from a stored run of the same tree, unless a criterion that needs no verification command failed on the tree the check judges (VCG-B6, VCG-B7) or the plan's list holds a command the gate refuses (VCG-B3).
+
+- GIVEN a code report and a plan that both say a command need not run, and every criterion that needs no verification command passing WHEN the code gate's check runs THEN the command starts once
+- GIVEN the same report and plan and a failing `ts-code-named` WHEN the check runs THEN no command starts and the check fails with the finding of `ts-code-named`
+- GIVEN a report that says a command need not run and a plan whose list holds a command the repository does not allow WHEN a gate's check runs THEN its verification criterion (`ts-code-verify` or `ts-verify`) fails and each listed command is named `not run`, as VCG-B3 says
+
 ## Acceptance criteria
 
 - VCG-AC1 (VCG-B1): In a fixture run a verification command asked for a second time after a change to only one of the five notes of the run starts no process, one asked for after a change to a spec, a test, a source file, a generated file, a file named like a note in another folder or one named like a note by another task id starts one process, also when a plan, a note or a setting of the run names that path as one to leave out, and the package's suite fails for a fixed list that holds a path other than the five or that can match a file outside them
@@ -68,3 +123,12 @@ WHEN the outcome check runs THE outcome check SHALL record, as its facts `verifi
 - VCG-AC3 (VCG-B3): The evidence of the outcome check of a fixture run names a command with `reused` when it was answered from an earlier run, with `run` when it started and with `not run` for every command of a list that holds a refused command, and the check's record holds the states `reused` and `run` with the run's notes as the paths left out
 - VCG-AC4 (VCG-B4): A fixture run whose plan lists one command fewer after the code gate fails `ts-verify` naming the removed command, one that lists a narrower command names it as added and the original as removed, and one whose list differs from the code gate's first pass and not from its last, or only in order or by a repeated command, does not fail for the list
 - VCG-AC5 (VCG-B5): The outcome check's facts of a fixture run with a declared script that counts its starts hold the number of processes started and the seconds they ran, counting a start at the run's base commit and a base run of a proving test file as one start each, and none for a command or base run answered from an earlier run
+- VCG-AC6 (VCG-B6): In a fixture run of the code gate whose plan lists a declared script that counts its starts, a failing `ts-code-named`, a failing `ts-code-ruleread`, a failing `ts-code-order` and a failing `ts-code-commit`, each in a fixture of its own, and two of them failing together leave the script with 0 starts and start no base run of a proving test file, and the check fails with the finding of each failing criterion
+- VCG-AC7 (VCG-B6): The check preview of a fixture code step whose `ts-code-changed` fails starts the script 0 times, and with every listed criterion passing and the script left to the gate by the engine it names the script `not run` with the finding that the engine left it to the gate
+- VCG-AC8 (VCG-B6, VCG-B7): With every criterion that needs no verification command passing, and with a lead of `ts-code-leads` or a warning of `ts-collateral` alone, a fixture run of either gate starts the script once for each command it starts and none for a command answered from a stored run of the same tree, and fails the verification criterion for a script that the change makes fail and not for one that exits 0
+- VCG-AC9 (VCG-B7): A fixture run whose tree changed since the code gate and whose `ts-committed`, `ts-spec-form`, `ts-spec-cap`, `ts-spec-links`, `ts-spec-fresh` or `ts-traced` fails, each in a fixture of its own, leaves the script with 0 starts at the outcome gate
+- VCG-AC10 (VCG-B8): In the fixtures of VCG-AC6 and VCG-AC9 the evidence names each command of the plan `not run` and holds one line that says the commands were not started because a criterion that needs no verification command failed and names each failing criterion, and the evidence of the preview of VCG-AC7 whose script the engine leaves to the gate holds no such line
+- VCG-AC11 (VCG-B9, VCG-B10): In the fixtures of VCG-AC6 and VCG-AC9 the result holds for `ts-code-verify` and `ts-verify` a finding that is neither a pass nor a failure and says that the commands were not run on this attempt, and for `ts-code-proof`, `ts-code-without` and `ts-code-covered` a finding that is no pass
+- VCG-AC12 (VCG-B9): In a fixture whose first attempt fails `ts-code-named` and whose second attempt passes every criterion that needs no verification command, the script starts once on the second attempt and `ts-code-verify` fails when the change makes the script fail and passes when the script exits 0
+- VCG-AC13 (VCG-B11): The facts of the fixture code check of VCG-AC6 hold no list of passed commands and its evidence holds no `Base proof:` line, and the facts of a later attempt that starts and passes the commands hold the list
+- VCG-AC14 (VCG-B12): A fixture whose code report and plan say that a command need not run and whose criteria pass starts the script once, the same fixture with a failing `ts-code-named` starts it 0 times, and a plan that lists no verification command, or lists one the repository does not allow, fails `ts-code-verify`

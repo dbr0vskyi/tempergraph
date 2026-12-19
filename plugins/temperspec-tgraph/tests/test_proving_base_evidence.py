@@ -24,9 +24,12 @@ A, B = "tests/test_a.py", "tests/test_b.py"
 
 def _run(tmp_path: Path, files: list[str], runs: dict[str, Any], declared: dict[str, Any], prefix: str,
          head: dict[str, str] | None = None) -> Any:
-    root, base = build(tmp_path, base={"src/util.py": "VALUE = 1\n"}, head={**{f: TEXT for f in files}, **(head or {})},
+    # the code row's file is one the change adds: a marked row whose file did not change fails `ts-code-changed`, and no
+    # base run starts while a criterion that needs no command fails (VCG-B6)
+    root, base = build(tmp_path, base={"src/util.py": "VALUE = 1\n"},
+                       head={**{f: TEXT for f in files}, "src/added.py": "X = 1\n", **(head or {})},
                        rows=[(f"1.{n}", "test", f, "AC 1", "") for n, f in enumerate(files, 1)]
-                       + [("9.9", "code", "src/util.py", "", "")],
+                       + [("9.9", "code", "src/added.py", "", "")],
                        proof=[("AC 1", f, f"{prefix} {f}") for f in files], declared=declared)
     res, _ = gate(root, base, script={f"{prefix} {f}": run for f, run in runs.items()})
     return res

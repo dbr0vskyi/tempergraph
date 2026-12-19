@@ -77,14 +77,21 @@ NAMED = _report([("AC 1", "done", f"`{TEST}::test_prints_one_line`"), ("AC 2", "
 
 
 def test_crt_ac1_a_criterion_is_proved_by_a_test_that_runs(tmp_path: Path) -> None:  # CRT-AC1, AC 1
+    # a Note that gives a reason passes ts-code-named, so the proof is read on the test file alone
+    reasons = _report([("AC 1", "done", "No test starts at the command because the loop child has no verb of its own."),
+                       ("AC 2", "done", f"`{TEST}::test_exits_with_two`")])
+    # VCG-AC11: with ts-code-named failing, no command starts and the proof is not decided on that attempt
+    res = _quick(tmp_path / "unnamed", tests=GOOD.replace("# AC 1", "# one"), report=NAMED)
+    assert _by(res, "ts-code-named") and not _by(res, "ts-code-proof")
+    assert [f.status for f in res.findings if f.criterion == "ts-code-proof"] == ["n_a"]
     # CRT-AC1, AC 1: no test of the file carries AC 1
-    res = _quick(tmp_path / "none", tests=GOOD.replace("# AC 1", "# one"), report=NAMED)
+    res = _quick(tmp_path / "none", tests=GOOD.replace("# AC 1", "# one"), report=reasons)
     proof = _by(res, "ts-code-proof")
     assert res.result == "FAIL" and proof and "AC 1" in proof[0].message
     # CRT-AC1, AC 1: the only carrier of AC 1 is skipped
     skipped = GOOD.replace("def test_prints", "@pytest.mark.skip\ndef test_prints").replace('"""Tests."""',
                                                                                           '"""Tests."""\nimport pytest')
-    res = _quick(tmp_path / "skipped", tests=skipped, report=NAMED)
+    res = _quick(tmp_path / "skipped", tests=skipped, report=reasons)
     proof = _by(res, "ts-code-proof")
     assert res.result == "FAIL" and proof and "AC 1" in proof[0].message
     # CRT-AC1, AC 1: a carrier that runs gives no failing finding

@@ -34,7 +34,7 @@ def test_ptb_ac9_the_quick_lane_has_no_base_run(tmp_path: Path) -> None:
     # PTB-AC9, AC 5
     env = commands_run._repo(tmp_path, quick=True)
     res = commands_run._code(env)
-    _na(res, "quick lane", ["ts-code-named", "ts-code-proof", "ts-code-lane"])
+    _na(res, "quick lane")  # every criterion that needs no command passes, so the criteria after the commands are decided
     assert not any(r["at_base"] for r in res.runs)
 
 

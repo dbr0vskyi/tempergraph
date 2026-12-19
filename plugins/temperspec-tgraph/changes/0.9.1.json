@@ -229,6 +229,34 @@
         "JRD-AC25"
       ],
       "note": "The gate of read_gap gains the check read_gap_check, which fails a cited file the workspace does not hold, a range past the end of its file, an id its file does not hold and an existing file listed after Not read:. ts-rdg-cited is now verified by the check (its text is widened to cover the Not read: list); ts-rdg-answers stays with the judge. The reading prompt and the judge's brief are extended to say what the check settles."
+    },
+    {
+      "id": "E0.9.1-10",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a gate starts no verification command while a criterion that needs no command has failed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the checks of the package; no setting, declaration or stored document of a run changes, and a run whose cheap criteria pass behaves as before"
+      },
+      "line": "A gate starts no verification command while a criterion that needs none has failed, and names each command not run.",
+      "group": "Plans",
+      "proof": [
+        "VCG-AC6",
+        "VCG-AC7",
+        "VCG-AC8",
+        "VCG-AC9",
+        "VCG-AC10",
+        "VCG-AC11",
+        "VCG-AC12",
+        "VCG-AC13",
+        "VCG-AC14",
+        "OGT-AC27"
+      ],
+      "note": "The code gate and the outcome gate decide the criteria that need no verification command first. While one of them fails, no command and no base run starts, each command is named not run with one line naming the failing criteria, and the verification criterion gets a finding that fails nothing. The next attempt, with those criteria passing, starts the commands once. A plan that lists no command, or a refused one, still fails the verification criterion."
     }
   ],
   "release": {
