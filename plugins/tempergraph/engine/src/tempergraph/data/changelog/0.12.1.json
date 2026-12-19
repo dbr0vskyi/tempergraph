@@ -373,6 +373,36 @@
     },
     {
       "id": "E0.12.1-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`why <thread> --full` prints the whole texts of a stop: every blocker, the newest answered pause's blockers, the step's statement and every question.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the option is new and the default forms of `why`, `wait`, `attention`, the run exit and the `stop` key are unchanged"
+      },
+      "proof": [
+        "SDF-AC1",
+        "SDF-AC2",
+        "SDF-AC3",
+        "SDF-AC4",
+        "SDF-AC5",
+        "SDF-AC6",
+        "SDF-AC7",
+        "SDF-AC8",
+        "SDF-AC9",
+        "SDF-AC10",
+        "SDF-AC11",
+        "SDF-AC12"
+      ],
+      "line": "`why <thread> --full` prints every blocker, the step's statement and every question whole, in text and JSON; default forms are unchanged.",
+      "group": "Run state",
+      "note": "The full form reads the same checkpoint as `why` and writes nothing, opens no session log and adds no bound of its own. Its whole texts stay local: no published row, report, filed issue or journal holds them."
+    },
+    {
+      "id": "E0.12.1-18",
       "audience": "integration",
       "kind": "behaviour",
       "breaking": false,

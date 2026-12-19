@@ -51,8 +51,10 @@ def test_ptb_ac4_a_new_test_that_imports_a_module_the_change_adds_draws_no_findi
 def test_ptb_ac4_an_untouched_unmarked_proving_file_that_passes_at_the_base_fails(tmp_path: Path) -> None:
     # PTB-AC4, AC 1
     f = "tests/test_old.py"
-    res = _run(tmp_path, {}, [("1.1", "test", f, "AC 2", "")], [("AC 2", f, f"pytest {f}")],
-               extra_base={f: PASSING.format(ids="AC 2")})
+    # a marked row whose file the run did not change fails `ts-code-changed` first and no base run starts (VCG-B6), so
+    # the file is touched by a comment alone: its test is the base's test and passes there
+    res = _run(tmp_path, {f: PASSING.format(ids="AC 2") + "# touched\n"}, [("1.1", "test", f, "AC 2", "")],
+               [("AC 2", f, f"pytest {f}")], extra_base={f: PASSING.format(ids="AC 2")})
     (bad,) = [x for x in without(res) if x.status == "fail"]
     assert f in bad.message and "AC 2" in bad.message and "passes without the change" in bad.message
 

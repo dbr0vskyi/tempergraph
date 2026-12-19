@@ -21,10 +21,10 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
-from tempergraph.observe.detail import _Fold, _sessions_of, _snapshot, _unit_cost, map_list
+from tempergraph.observe.detail import _fill_answered, _Fold, _sessions_of, _snapshot, _unit_cost, map_list
 from tempergraph.ruling_words import RULING_WORDS, continuation_command
 from tempergraph.run.events import NARRATED, narrate, records
-from tempergraph.security.scrub import clip
+from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import run_dir
 
 TEXT_CLIP = 200
@@ -107,10 +107,25 @@ def _payload(snap: Snapshot, first: Mapping[str, Any], rec: Mapping[str, Any] | 
     return {"kind": first.get("kind")}
 
 
-def _finding_line(n: int, b: Mapping[str, Any]) -> str:
+def _finding_line(n: int, b: Mapping[str, Any], *, whole: bool = False) -> str:
     from tempergraph.run.gate import _finding_line as line
 
+    if whole:  # SDF-B5: scrubbed and not clipped
+        return f"{n}. {scrub(' '.join(line(dict(b)).split()))}"
     return f"{n}. {clip(line(dict(b)), TEXT_CLIP)}"
+
+
+def _answered_names(root: Path | None, tid: str, unit: Any) -> set[str]:
+    """The names an accepted resume answered, from the unit's answers file (names only, never values)."""
+    if root is None or not unit:
+        return set()
+    from tempergraph.run import asking
+
+    try:
+        folder = run_dir(root, tid.partition("/")[0], split_thread(tid)[1])
+        return {str(k) for k in asking.load(asking.answers_path(folder, str(unit).split(".", 1)[0]))}
+    except Exception:  # noqa: BLE001 - an unreadable answers file marks nothing answered
+        return set()
 
 
 def _visit_number(v: Any) -> Any:
@@ -119,9 +134,15 @@ def _visit_number(v: Any) -> Any:
     return n if isinstance(n, int) else None
 
 
-def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None
-           ) -> tuple[dict[str, Any], int]:
-    """STD-B8 to STD-B12: the pause block of the first pending gate and the blockers the gate itself left out."""
+def _whole(v: Any) -> str | None:
+    """SDF-B8: scrubbed and not clipped, None when empty."""
+    return scrub(str(v)) if v not in (None, "") else None
+
+
+def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None, *, full: bool = False,
+           root: Path | None = None, tid: str = "") -> tuple[dict[str, Any], int]:
+    """STD-B8 to STD-B12: the pause block of the first pending gate and the blockers the gate itself left out. With
+    `full` (SDF-B5, SDF-B8) every blocker and every question is whole."""
     p = _payload(snap, first, rec)
     kind = p.get("kind") or first.get("kind")
     reason = p.get("reason") or ("breakpoint" if kind == "breakpoint" else None)
@@ -131,7 +152,7 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
     out: dict[str, Any] = {"kind": _text(kind), "reason": _text(reason), "decisions": decisions}
     blockers = [b for b in p.get("blockers") or [] if isinstance(b, Mapping)]
     if blockers:
-        out["blockers"] = [_finding_line(n, b) for n, b in enumerate(blockers, 1)]
+        out["blockers"] = [_finding_line(n, b, whole=full) for n, b in enumerate(blockers, 1)]
     if reason == "unread_place":  # JUO-B10: the question and, for each blocker, the files the judge did not open
         out["question"] = _text(p.get("question"))
         out["not_opened"] = [{"criterion": _text(e.get("criterion")), "files": [_text(f) for f in e.get("files") or []]}
@@ -156,6 +177,17 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
     if isinstance(g, Mapping) and g:
         out["guard"] = {k: (g[k] if isinstance(g[k], bool) else _text(g[k]))
                         for k in ("reason", "tool", "subagent", "prefix") if g.get(k) is not None}
+    if full:
+        names = _answered_names(root, tid, first.get("unit"))
+        asked = [q for q in p.get("questions") or [] if isinstance(q, Mapping)]
+        if asked:
+            out["questions"] = [{"name": _whole(q.get("name")), "kind": _whole(q.get("kind")),
+                                 "text": _whole(q.get("text")),
+                                 "choices": [_whole(c) for c in q.get("choices") or []],
+                                 "default": _whole(q.get("default")), "required": bool(q.get("required", True)),
+                                 "answered": bool(q.get("answered")) or str(q.get("name")) in names}
+                                for q in asked]
+        return out, int(p.get("blockers_left_out") or 0)
     open_questions = [q for q in p.get("questions") or [] if isinstance(q, Mapping) and not q.get("answered")]
     if open_questions:
         out["questions"] = [{"name": _text(q.get("name")), "text": _text(q.get("text")),
@@ -435,9 +467,50 @@ def _last_pause(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
             "reason": _text(answered.get("reason"))}
 
 
+def _answered_pause(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, unit: Any) -> dict[str, Any] | None:
+    """SDF-B6: the last answered pause of the unit, its blockers whole as the detail document's history holds them
+    (None when the payload cannot be read). The history is read once, only when the log shows an answered pause."""
+    if not unit or not fold.answered.get(str(unit)):
+        return None
+    _fill_answered(fold, root, spec, tid, split_thread(tid)[1], str(unit), whole=True)
+    held = fold.answered[str(unit)][-1]
+    blockers = held.get("blockers")
+    return {"unit": str(unit), "item": held.get("item"), "kind": _text(held.get("kind")),
+            "reason": held.get("reason"),
+            "blockers": None if blockers is None else
+            [_finding_line(n, b, whole=True) for n, b in enumerate(blockers, 1)]}
+
+
+def _statement(snap: Snapshot, unit: str | None, item: str | None, attempt: Mapping[str, Any] | None,
+               pause: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """SDF-B7, SDF-B11: the step's own words of the newest attempt that ended with a blocked line or a claim, from the
+    attempt record in the checkpoint (already scrubbed and cut at 8,000 characters); None for another stop."""
+    if not unit:
+        return None
+    child = "/" in unit
+    held = ((snap.values or {}).get("attempts") or {}).get(f"{unit}.{item}" if item else unit)
+    held = held if isinstance(held, Mapping) and not child else {}
+    claim = held.get("upstream")
+    blocked = str(held.get("blocked") or "")
+    reason = (pause or {}).get("reason")
+    if not (blocked or claim or reason in ("blocked", "upstream")):
+        return None
+    number = (attempt or {}).get("number")
+    mine = held.get("attempt") is not None and held.get("attempt") == number and (held.get("item") or None) == item
+    text = " ".join(str(held.get("text") or "").split()) if mine else ""
+    claimed = None
+    if isinstance(claim, list | tuple) and claim:
+        claimed = str(claim[0])
+    elif blocked.startswith("upstream claim on ") and ":" in blocked:
+        claimed = blocked[len("upstream claim on "):].split(":", 1)[0].strip() or None
+    return {"source": "step", "unit": unit, "attempt": number, "text": scrub(text) if text else None,
+            "claimed_unit": claimed}
+
+
 def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], snap: Snapshot,
-             recs: list[dict[str, Any]] | None, now: datetime) -> dict[str, Any]:
-    """The document model from the three sources taken as values; `recs` is None when the run log cannot be read."""
+             recs: list[dict[str, Any]] | None, now: datetime, *, full: bool = False) -> dict[str, Any]:
+    """The document model from the three sources taken as values; `recs` is None when the run log cannot be read.
+    With `full` (SDF-B1) the pause's blockers and questions are whole."""
     base = {"thread_id": tid, "workflow": spec.name, "state": row.get("state")}
     if row.get("state") == "running":  # STD-B2: no pause, check or judgement fact
         waits = row.get("turn_wait")  # STD-B24: a running thread that waits for the machine's turn says so
@@ -467,13 +540,23 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     left_out: dict[str, int] = {}
     gates = row.get("pending_gates") or []
     if row.get("state") == "paused":
-        pause, gate_left_out = _pause(gates[0] if gates else {}, snap, pause_rec)
+        pause, gate_left_out = _pause(gates[0] if gates else {}, snap, pause_rec, full=full, root=root, tid=tid)
         if gate_left_out:
             left_out["blockers"] = gate_left_out
+    last_pause = _last_pause(recs) if row.get("state") != "paused" else None
+    whole: dict[str, Any] = {}
+    if full and row.get("state") != "paused":  # SDF-B6: the newest answered pause of the unit the stop names
+        answered = _answered_pause(fold, root, spec, tid, unit or (last_pause or {}).get("unit"))
+        if answered is not None:
+            whole["answered_pause"] = answered
     raw_cost = row.get("cost")
     cost: Mapping[str, Any] = raw_cost if isinstance(raw_cost, Mapping) else {}
     code = ended.get("exit_code")
     attempt, older = _attempt(root, tid, recs, spec, unit, item) if unit else (None, 0)
+    if full:  # SDF-B7: the step's statement of a blocked or claimed attempt
+        said = _statement(snap, unit, item, attempt, pause)
+        if said is not None:
+            whole["statement"] = said
     if older:
         left_out["earlier"] = older
     units, more_units = _unit_costs(spec, fold) if readable else (None, 0)
@@ -492,7 +575,8 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
             "unit": unit, "item": item, "runner_lost": lost,
             "hand_over": _hand_over(root, recs, tid, now) if lost else None,
             "pause": pause,
-            "last_pause": _last_pause(recs) if row.get("state") != "paused" else None,
+            "last_pause": last_pause,
+            **whole,
             "attempt": attempt,
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated"),
                      "incomplete": cost.get("incomplete"),
@@ -557,6 +641,10 @@ def _item(name: str, item: Any) -> str:
     if name == "questions":
         choices = f" choices: {', '.join(str(c) for c in item['choices'])};" if item.get("choices") else ""
         default = f" default: {item['default']};" if item.get("default") is not None else ""
+        if "answered" in item:  # SDF-B8: the full form's question line
+            return (f"{item['name']} ({item.get('kind')}, {'answered' if item['answered'] else 'open'}, "
+                    f"{'required' if item.get('required') else 'optional'}): {_shown(item.get('text'))};"
+                    f"{choices}{default}")
         return (f"{item['name']}: {item['text']};{choices}{default} "
                 f"{'required' if item.get('required') else 'optional'}")
     return str(item)
@@ -671,6 +759,19 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         else:
             at = f"{_shown(held.get('unit'))}" + (f" item {held['item']}" if held.get("item") else "")
             out.append(f"last answered pause: {at}, {_shown(held.get('kind'))}, reason {_shown(held.get('reason'))}")
+    if model.get("answered_pause"):  # SDF-B6
+        held = model["answered_pause"]
+        at = f"{held['unit']}" + (f" item {held['item']}" if held.get("item") else "")
+        out.append(f"answered pause: {at}, {_shown(held.get('kind'))}, reason {_shown(held.get('reason'))}")
+        if held.get("blockers") is None:
+            out.append(f"  blockers: {NOT_RECORDED}")
+        else:
+            out += [f"  {b}" for b in held["blockers"]]
+    if model.get("statement"):  # SDF-B7, SDF-B11
+        said = model["statement"]
+        claims = f", claims a fault of {said['claimed_unit']}" if said.get("claimed_unit") else ""
+        out.append(f"statement (the step's own words), {said['unit']} attempt {_shown(said.get('attempt'))}{claims}:")
+        out.append(f"  {_shown(said.get('text'))}")
     if "budgets" in model:
         if model["budgets"]:
             out.append("budgets:")
@@ -741,7 +842,8 @@ def fit(model: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
-def build(root: Path, spec: WorkflowSpec, tid: str, *, now: datetime | None = None) -> dict[str, Any]:
+def build(root: Path, spec: WorkflowSpec, tid: str, *, now: datetime | None = None, full: bool = False
+          ) -> dict[str, Any]:
     """STD-B1: the stop document model of one thread; read-only (STD-B3)."""
     try:
         row = status_row(root, spec, tid)
@@ -754,5 +856,5 @@ def build(root: Path, spec: WorkflowSpec, tid: str, *, now: datetime | None = No
         recs = records(log) if log.exists() else []
     except Exception:  # noqa: BLE001 - STD-B19, SDR-B2: an unreadable log leaves its facts not recorded
         recs = None
-    return assemble(root, spec, tid, row, snap, recs, now or datetime.now(UTC))
+    return assemble(root, spec, tid, row, snap, recs, now or datetime.now(UTC), full=full)
 

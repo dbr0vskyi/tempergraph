@@ -58,7 +58,7 @@ None
 
 ## Change
 
-- Files: `src/app.py`
+- Files: `src/app.py`, `src/tool/config.py`
 - Tests: `tests/test_count.py`
 - Verify: `{SLOW}`
 - Specs: None
@@ -79,6 +79,11 @@ QUICK_REPORT = """# Code report: R-1
 
 - None
 """
+
+
+WELL_FORMED_SPEC = ("# Alpha\n\n## Purpose\n\nA scratch spec.\n\n## Behaviours\n\n### AAA-B1 A thing\n\n"
+                    "WHEN a thing happens THE service SHALL answer.\n\n- GIVEN a state WHEN an event THEN a result\n\n"
+                    "## Acceptance criteria\n\n- AAA-AC1 (AAA-B1): A request is answered\n")
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -129,7 +134,7 @@ def _repo(tmp_path: Path, commands: list[str] | None = None, quick: bool = False
     base = _git(root, "rev-parse", "HEAD")
     for f in sorted(p for p in DONE.rglob("*") if p.is_file() and p.name != "phases.md"):
         _write(root, f.relative_to(DONE).as_posix(), f.read_text(encoding="utf-8"))
-    _write(root, "tests/test_count.py", "import time\nfrom pathlib import Path\n\n\ndef test_count() -> None:\n"
+    _write(root, "tests/test_count.py", "import time\nfrom pathlib import Path\n\n\ndef test_count() -> None:  # AC 1\n"
            f"    Path({str(counter)!r}).open('a').write('x')\n    time.sleep(0.2)\n    assert {not fail}\n")
     artifacts: dict[str, dict[str, str]] = {}
     if quick:
@@ -204,7 +209,11 @@ def test_vcg_ac2_ac3_a_source_a_test_a_spec_or_a_generated_file_changed_starts_t
     # VCG-AC2, VCG-AC3, VCG-AC1, AC 1
     env = _repo(tmp_path)
     code = _code(env)
-    _write(env.root, path, "# changed after the code gate\n")
+    if path.endswith(".spec.md"):  # a spec in its form whose criterion a test carries: no criterion fails, so VCG-B7 holds back nothing
+        _write(env.root, path, WELL_FORMED_SPEC)
+        _write(env.root, "tests/test_alpha.py", "def test_alpha() -> None:  # AAA-AC1\n    assert True\n")
+    else:
+        _write(env.root, path, "# changed after the code gate\n")
     _commit(env.root, "a change")
     res = _outcome(env, code)
     assert _starts(env) == 2, res.evidence
