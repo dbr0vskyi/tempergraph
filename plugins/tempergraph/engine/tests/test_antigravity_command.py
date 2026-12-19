@@ -112,6 +112,11 @@ def test_agc_ac2_arguments_are_constants_and_checked_values():  # AGC-AC2
         assert r.working_directory == "/work" and "/work" not in a
         assert not any(x.startswith("/") for x in a)
     assert n > 1000
+    # no canary planted in a shell prefix reaches the arguments
+    for in_wt, ro in itertools.product((False, True), (False, True)):
+        c = build(capabilities=("read", "shell"), shell_prefixes=("canary-prefix-9",), in_worktree=in_wt, read_only=ro)
+        assert not mod.is_refusal(c)
+        assert "canary-prefix-9" not in " ".join(c.arguments)
     r = build(model=None, effort="xhigh")
     assert "--model" not in r.arguments and "--effort" not in r.arguments
     # SEC-B5: checked values
