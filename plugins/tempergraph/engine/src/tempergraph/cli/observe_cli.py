@@ -216,9 +216,11 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
     from tempergraph.improve import calibration as cal
     from tempergraph.improve import loop_report as lr
     from tempergraph.improve import reliability as rel
+    from tempergraph.improve.loop_reads import Reads
 
     root = _root(env)
     specs = env.catalog.specs
+    reads = Reads(root)  # IMD-B32: one holder, so each record file of a thread is opened once in the call
     names = sorted(set(specs) | {p.name for p in (root / "runs").iterdir() if p.is_dir()}
                    if (root / "runs").is_dir() else set(specs))
 
@@ -228,11 +230,11 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
             return []
         try:
             return [g["grade"] for g in rel.report(root, w, cal.judged_gates(spec),
-                                                   lambda gate, binding: cal.passing(spec, gate))]
+                                                   lambda gate, binding: cal.passing(spec, gate), reads=reads)]
         except Exception:  # noqa: BLE001 - a gate that cannot be graded is left out of coverage
             return []
 
-    doc = lr.report(root, names, since, coverage, specs)
+    doc = lr.report(root, names, since, coverage, specs, reads)
     if a.json:
         _emit(env, doc)
     else:

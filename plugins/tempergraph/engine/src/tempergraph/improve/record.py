@@ -106,12 +106,21 @@ def read_evidence(root: Path, workflow: str, task_id: str) -> dict[str, Any]:
     return doc if isinstance(doc, dict) else {}
 
 
-def read_findings(root: Path, workflow: str, task_id: str) -> list[dict[str, Any]]:
+def parse_findings(text: str) -> list[dict[str, Any]]:
+    """The findings of a `findings.json` text; a bad document, or one that is no object, holds none."""
     try:
-        doc = json.loads(findings_path(root, workflow, task_id).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        doc = json.loads(text)
+    except ValueError:
         return []
     return [f for f in doc.get("findings") or [] if isinstance(f, dict)] if isinstance(doc, dict) else []
+
+
+def read_findings(root: Path, workflow: str, task_id: str) -> list[dict[str, Any]]:
+    try:
+        text = findings_path(root, workflow, task_id).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return parse_findings(text)
 
 
 def append_findings(root: Path, workflow: str, task_id: str, thread: str, lines: Sequence[Mapping[str, Any]]) -> None:

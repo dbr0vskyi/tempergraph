@@ -29,6 +29,7 @@ from tempergraph.contracts import Criterion, TextRef, WorkflowSpec
 from tempergraph.docs import read_json, write_json
 from tempergraph.improve import lessons as lessonsmod
 from tempergraph.improve import params
+from tempergraph.improve.loop_reads import Reads
 from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import now_iso, run_dir
 
@@ -114,8 +115,12 @@ def filing_level(spec: WorkflowSpec, machine: str | None = None, setting: str | 
 
 # -- clusters and backlog (PRP-B12) -------------------------------------------------------------------------
 
-def _findings(root: Path, workflow: str) -> list[dict[str, Any]]:
+def _findings(root: Path, workflow: str, reads: Reads | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
+    if reads is not None:
+        for task in reads.threads(workflow):
+            out += reads.findings(workflow, task)
+        return out
     base = root / "runs" / workflow
     if not base.is_dir():
         return out
@@ -151,20 +156,22 @@ def _session_cost(r: Mapping[str, Any]) -> float:
     return 0.0
 
 
-def _repeat_cost(root: Path, workflow: str, thread: str, unit: str) -> float:
+def _repeat_cost(root: Path, workflow: str, thread: str, unit: str, reads: Reads | None = None) -> float:
     """Sessions of `unit` after its first attempt: the repeats whose cost the cluster's cause explains."""
     task = thread.partition("/")[2]
     total = 0.0
-    for r in _jsonl(run_dir(root, workflow, task) / "run.jsonl"):
+    for r in (reads.run_lines(workflow, task) if reads is not None else _jsonl(run_dir(root, workflow, task) / "run.jsonl")):
         if r.get("kind") == "agent_run" and r.get("unit") == unit and int(r.get("attempt") or 1) > 1:
             total += _session_cost(r)
     return total
 
 
-def _issues(root: Path, workflow: str, threads: Iterable[str], fps: set[str]) -> list[str]:
+def _issues(root: Path, workflow: str, threads: Iterable[str], fps: set[str], reads: Reads | None = None) -> list[str]:
     urls: list[str] = []
     for t in sorted(set(threads)):
-        for r in _jsonl(run_dir(root, workflow, t.partition("/")[2]) / "loop.jsonl"):
+        task = t.partition("/")[2]
+        for r in (reads.loop_records(workflow, task) if reads is not None
+                  else _jsonl(run_dir(root, workflow, task) / "loop.jsonl")):
             if r.get("kind") in ("issue_filed", "issue_commented") and r.get("fingerprint") in fps and r.get("url"):
                 url = str(r["url"]).split("#", 1)[0]
                 if url not in urls:
@@ -172,15 +179,17 @@ def _issues(root: Path, workflow: str, threads: Iterable[str], fps: set[str]) ->
     return urls
 
 
-def clusters(root: Path, workflow: str, now: datetime | None = None) -> list[dict[str, Any]]:
+def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: Reads | None = None
+             ) -> list[dict[str, Any]]:
     """Fault findings grouped and ranked by `repeat_cost_usd + label_value × label_weight`, twins folded
-    under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2."""
+    under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2. With a holder
+    the record files are taken from it, each opened once for the call (IMD-B32)."""
     from tempergraph.improve.reliability import read_labels
 
     now = now or datetime.now(UTC)
     since = now - timedelta(days=int(params.value("cost.window_days")))
     groups: dict[str, list[dict[str, Any]]] = {}
-    for f in _findings(root, workflow):
+    for f in _findings(root, workflow, reads):
         if f.get("class") != "fault":
             continue
         groups.setdefault(cluster_key(f), []).append(f)
@@ -192,12 +201,12 @@ def clusters(root: Path, workflow: str, now: datetime | None = None) -> list[dic
         unit = str(first.get("unit") or "")
         threads = {str(f.get("thread")) for f in members}
         recent = {str(f.get("thread")) for f in members if (_ts(f.get("at")) or now) >= since}
-        cost = round(sum(_repeat_cost(root, workflow, t, unit) for t in recent), 6) if unit else 0.0
+        cost = round(sum(_repeat_cost(root, workflow, t, unit, reads) for t in recent), 6) if unit else 0.0
         weight = sum(1 for lab in labels if lab.get("unit") == unit)
         fps = {str(f.get("fingerprint")) for f in members}
         out.append({"cluster_id": cid, "workflow": workflow, "side": first.get("side"), "unit": unit or None,
                     "cause": first.get("cause"), "first_at": first.get("at"),
-                    "findings": sorted(fps), "threads": sorted(threads), "issues": _issues(root, workflow, threads, fps),
+                    "findings": sorted(fps), "threads": sorted(threads), "issues": _issues(root, workflow, threads, fps, reads),
                     "runs": len(threads), "distinct_requests": len({f.get("request_digest") for f in members
                                                                      if f.get("request_digest")}),
                     "machines": len({f.get("machine") for f in members if f.get("machine")}),

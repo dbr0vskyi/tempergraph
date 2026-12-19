@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import params
+from tempergraph.improve.loop_reads import Reads
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
@@ -64,14 +65,14 @@ NOT_ENOUGH = "not enough runs"
 NO_FIX = "no fix recorded yet"
 
 
-def _fix_figures(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]:
+def _fix_figures(root: Path, workflow: str, since: datetime | None, reads: Reads | None = None) -> dict[str, Any]:
     """IMD-B3, IMD-B25, IMD-B26: issue precision, the effect of fixes and time to fix, from the filed-finding view."""
     import statistics
 
     from tempergraph.improve import fixes
     from tempergraph.improve.held import _when
 
-    rows = [r for r in fixes.filed(root) if r["workflow"] == workflow
+    rows = [r for r in fixes.filed(root, reads=reads) if r["workflow"] == workflow
             and (since is None or ((t := _when(r["first_filed"])) is not None and t >= since))]
     fixed = [r for r in rows if r["fix"] is not None]
     precision: dict[str, Any] = {"value": round(len(fixed) / len(rows), 3) if fixed else None,
@@ -85,9 +86,9 @@ def _fix_figures(root: Path, workflow: str, since: datetime | None) -> dict[str,
     ttf = {"value": round(statistics.median(days), 1) if days else None, "fixes": len(days),
            "not_derived": None if days else NOT_ENOUGH}
     n = int(params.value("effect.window_runs"))
-    ends = fixes._ended(root, workflow) if fixed else {}
+    ends = fixes._ended(root, workflow, reads) if fixed else {}
     sightings: dict[str, list[tuple[str, datetime]]] = {}
-    for folder, task, f in fixes._findings(root) if fixed else []:
+    for folder, task, f in fixes._findings(root, reads) if fixed else []:
         t = _when(f.get("at"))
         if f.get("class") != "designed" and t is not None and str(f.get("workflow") or folder) == workflow:
             sightings.setdefault(str(f.get("fingerprint")), []).append((task, t))
@@ -107,16 +108,21 @@ def _fix_figures(root: Path, workflow: str, since: datetime | None) -> dict[str,
     return {"issue_precision": precision, "fix_effect": effect, "time_to_fix_days": ttf}
 
 
-def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]:
+def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: Reads | None = None) -> dict[str, Any]:
     from tempergraph.improve import proposals as prp
     from tempergraph.improve.record import read_findings
 
     base = root / "runs" / workflow
     findings: list[dict[str, Any]] = []
     loop: list[dict[str, Any]] = []
-    for d in sorted(base.iterdir()) if base.is_dir() else ():
-        findings += [f for f in read_findings(root, workflow, d.name) if _in(f.get("at"), since)]
-        loop += [r for r in _jsonl(d / "loop.jsonl") if _in(r.get("ts"), since)]
+    if reads is not None:
+        for task in reads.threads(workflow):
+            findings += [f for f in reads.findings(workflow, task) if _in(f.get("at"), since)]
+            loop += [r for r in reads.loop_records(workflow, task) if _in(r.get("ts"), since)]
+    else:
+        for d in sorted(base.iterdir()) if base.is_dir() else ():
+            findings += [f for f in read_findings(root, workflow, d.name) if _in(f.get("at"), since)]
+            loop += [r for r in _jsonl(d / "loop.jsonl") if _in(r.get("ts"), since)]
     props = [p for p in _docs(root / "improve" / "proposals") if p.get("workflow") == workflow and _in(p.get("at"), since)]
     trials = [t for t in _docs(root / "improve" / "trials") if t.get("workflow") == workflow and _in(t.get("at"), since)]
     rows = [r for r in _jsonl(root / "ledger.jsonl") if r.get("kind") == "loop" and r.get("workflow") == workflow
@@ -134,7 +140,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
             spend[key]["estimated"] += est
     for v in spend.values():
         v["reported"], v["estimated"] = round(v["reported"], 4), round(v["estimated"], 4)
-    funnel = {"findings": len(findings), "clusters": len(prp.clusters(root, workflow)),
+    funnel = {"findings": len(findings), "clusters": len(prp.clusters(root, workflow, reads=reads)),
               "issues_filed": sum(1 for r in loop if r.get("kind") == "issue_filed"),
               "issues_commented": sum(1 for r in loop if r.get("kind") == "issue_commented"),
               "proposals": len(props), "by_loop": sum(1 for p in props if p.get("author") == "loop"),
@@ -154,7 +160,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
                                                  "figures": dict(f.get("figures") or {})}
     return {"workflow": workflow, "funnel": funnel,
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
-            **_fix_figures(root, workflow, since),
+            **_fix_figures(root, workflow, since, reads),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": NOT_DERIVED},
             "loop_spend": spend,
@@ -163,27 +169,30 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
                                      and r.get("reason") == "daily_cap")}
 
 
-def cluster_rows(root: Path, workflow: str, spec: Any) -> list[dict[str, Any]]:
+def cluster_rows(root: Path, workflow: str, spec: Any, reads: Reads | None = None) -> list[dict[str, Any]]:
     """CRV-B16: every cluster of the workflow's backlog, in its order and whatever the window, with the current
     version's row (null for a workflow with no spec, a cluster with no unit)."""
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import rates
 
-    cs = prp.clusters(root, workflow)
-    now = rates.current_rates(root, workflow, spec, cs)
+    cs = prp.clusters(root, workflow, reads=reads)
+    now = rates.current_rates(root, workflow, spec, cs, reads)
     return [{"cluster_id": c["cluster_id"], "side": c["side"], "unit": c["unit"], "cause": c["cause"],
              "runs": c["runs"], "current_rate": now[str(c["cluster_id"])]} for c in cs]
 
 
 def report(root: Path, workflows: Sequence[str], since: datetime | None,
            coverage: Callable[[str], Sequence[str]] | None = None,
-           specs: Mapping[str, Any] | None = None) -> dict[str, Any]:
+           specs: Mapping[str, Any] | None = None, reads: Reads | None = None) -> dict[str, Any]:
     """Every figure of IMD-B22 per workflow; `coverage(workflow)` gives each judged gate's reliability grade, and
-    `specs` the catalog's workflows by name, which give each cluster's current version (CRV-B16)."""
+    `specs` the catalog's workflows by name, which give each cluster's current version (CRV-B16). One holder serves
+    every reader, so each record file of a thread is opened once (IMD-B32); the caller may pass the one its
+    `coverage` shares."""
+    reads = reads or Reads(root)
     out = []
     for w in workflows:
-        fig = workflow_figures(root, w, since)
-        fig["clusters"] = cluster_rows(root, w, (specs or {}).get(w))
+        fig = workflow_figures(root, w, since, reads)
+        fig["clusters"] = cluster_rows(root, w, (specs or {}).get(w), reads)
         grades = list(coverage(w)) if coverage is not None else []
         fig["label_coverage"] = {g: round(grades.count(g) / len(grades), 3) for g in
                                  ("reliable", "unmeasured", "unreliable")} if grades else None

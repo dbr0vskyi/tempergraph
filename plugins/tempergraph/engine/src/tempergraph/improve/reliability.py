@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import params
+from tempergraph.improve.loop_reads import Reads
 from tempergraph.observe.labels import binding as binding_of
 from tempergraph.run.events import records
 from tempergraph.store.layout import now_iso, run_dir
@@ -292,7 +293,8 @@ def grade(fig: Figures, live_score_passing: bool, now: datetime | None = None) -
     return ("unmeasured", why) if why else ("reliable", [])
 
 
-def judgements(root: Path, workflow: str, child: str | None = None) -> list[dict[str, Any]]:
+def judgements(root: Path, workflow: str, child: str | None = None, reads: Reads | None = None
+               ) -> list[dict[str, Any]]:
     """Every gate judgement of a workflow's threads, oldest first: unit, verdict, binding, ts and the counts
     the binding-shift watch compares. `child` is the sub-workflow unit path whose gates are read (SWF-B9); none reads the
     workflow's own, so a child's gate and a parent's gate of one name are never mixed."""
@@ -301,8 +303,9 @@ def judgements(root: Path, workflow: str, child: str | None = None) -> list[dict
     if not base.is_dir():
         return out
     for task in sorted(p.name for p in base.iterdir() if p.is_dir()):
-        recs = records(run_dir(root, workflow, task) / "run.jsonl")
-        mine = [r for r in recs if r.get("child") == child]
+        recs = reads.run_records(workflow, task) if reads is not None \
+            else records(run_dir(root, workflow, task) / "run.jsonl")
+        mine =[r for r in recs if r.get("child") == child]
         for g in (x for x in _gates(recs) if x.rec.get("child") == child):
             judge: Mapping[str, Any] = next((r for r in reversed(mine) if r.get("kind") == "agent_run"
                                              and r.get("unit") == g.rec["unit"]
@@ -319,13 +322,13 @@ def judgements(root: Path, workflow: str, child: str | None = None) -> list[dict
 
 
 def report(root: Path, workflow: str, gates: Sequence[str], live: Callable[[str, Mapping[str, Any]], bool],
-           now: datetime | None = None, child: str | None = None) -> list[dict[str, Any]]:
+           now: datetime | None = None, child: str | None = None, reads: Reads | None = None) -> list[dict[str, Any]]:
     """Each gate's current binding (its latest judgement's), its grade and figures, and earlier bindings'
     grades as history, never inherited (FBK-B4). ``live(gate, binding)`` answers whether the binding has a
     passing live score (JCL `accepted` or `provisional`). `child` names the sub-workflow unit path whose gates
     are read (SWF-B9); none reads the workflow's own."""
     labs = read_labels(root, workflow)
-    js = judgements(root, workflow, child)
+    js = judgements(root, workflow, child, reads)
     out = []
     for gate in gates:
         mine = [j for j in js if j["unit"] == gate]
