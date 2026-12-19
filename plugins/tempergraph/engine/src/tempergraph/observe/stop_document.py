@@ -21,7 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
-from tempergraph.observe.detail import _Fold, _sessions_of, _snapshot, _unit_cost, map_list
+from tempergraph.observe.detail import _fill_answered, _Fold, _sessions_of, _snapshot, _unit_cost, map_list
 from tempergraph.ruling_words import RULING_WORDS, continuation_command
 from tempergraph.run.events import NARRATED, narrate, records
 from tempergraph.security.scrub import clip, scrub
@@ -467,6 +467,20 @@ def _last_pause(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
             "reason": _text(answered.get("reason"))}
 
 
+def _answered_pause(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, unit: Any) -> dict[str, Any] | None:
+    """SDF-B6: the last answered pause of the unit, its blockers whole as the detail document's history holds them
+    (None when the payload cannot be read). The history is read once, only when the log shows an answered pause."""
+    if not unit or not fold.answered.get(str(unit)):
+        return None
+    _fill_answered(fold, root, spec, tid, split_thread(tid)[1], str(unit), whole=True)
+    held = fold.answered[str(unit)][-1]
+    blockers = held.get("blockers")
+    return {"unit": str(unit), "item": held.get("item"), "kind": _text(held.get("kind")),
+            "reason": held.get("reason"),
+            "blockers": None if blockers is None else
+            [_finding_line(n, b, whole=True) for n, b in enumerate(blockers, 1)]}
+
+
 def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], snap: Snapshot,
              recs: list[dict[str, Any]] | None, now: datetime, *, full: bool = False) -> dict[str, Any]:
     """The document model from the three sources taken as values; `recs` is None when the run log cannot be read.
@@ -503,6 +517,12 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
         pause, gate_left_out = _pause(gates[0] if gates else {}, snap, pause_rec, full=full, root=root, tid=tid)
         if gate_left_out:
             left_out["blockers"] = gate_left_out
+    last_pause = _last_pause(recs) if row.get("state") != "paused" else None
+    extra: dict[str, Any] = {}
+    if full and row.get("state") != "paused":  # SDF-B6: the newest answered pause of the unit the stop names
+        answered = _answered_pause(fold, root, spec, tid, unit or (last_pause or {}).get("unit"))
+        if answered is not None:
+            extra["answered_pause"] = answered
     raw_cost = row.get("cost")
     cost: Mapping[str, Any] = raw_cost if isinstance(raw_cost, Mapping) else {}
     code = ended.get("exit_code")
@@ -525,7 +545,8 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
             "unit": unit, "item": item, "runner_lost": lost,
             "hand_over": _hand_over(root, recs, tid, now) if lost else None,
             "pause": pause,
-            "last_pause": _last_pause(recs) if row.get("state") != "paused" else None,
+            "last_pause": last_pause,
+            **extra,
             "attempt": attempt,
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated"),
                      "incomplete": cost.get("incomplete"),
@@ -708,6 +729,14 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         else:
             at = f"{_shown(held.get('unit'))}" + (f" item {held['item']}" if held.get("item") else "")
             out.append(f"last answered pause: {at}, {_shown(held.get('kind'))}, reason {_shown(held.get('reason'))}")
+    if model.get("answered_pause"):  # SDF-B6
+        held = model["answered_pause"]
+        at = f"{held['unit']}" + (f" item {held['item']}" if held.get("item") else "")
+        out.append(f"answered pause: {at}, {_shown(held.get('kind'))}, reason {_shown(held.get('reason'))}")
+        if held.get("blockers") is None:
+            out.append(f"  blockers: {NOT_RECORDED}")
+        else:
+            out += [f"  {b}" for b in held["blockers"]]
     if "budgets" in model:
         if model["budgets"]:
             out.append("budgets:")

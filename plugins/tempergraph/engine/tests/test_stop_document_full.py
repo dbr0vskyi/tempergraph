@@ -50,8 +50,8 @@ def pause_with(monkeypatch: pytest.MonkeyPatch, repo: Path) -> Any:
     return use
 
 
-def doc(repo: Path, *argv: str) -> Any:
-    code, out, err = cli(repo, None, "why", "demo/T-1", *argv)
+def doc(repo: Path, *argv: str, catalog: Any = None) -> Any:
+    code, out, err = cli(repo, None, "why", "demo/T-1", *argv, **({"catalog": catalog} if catalog else {}))
     assert code == 0, err
     return out
 
@@ -174,9 +174,9 @@ def test_sdf_ac8_the_json_form_holds_every_fact_of_the_text_form_with_the_same_c
     check_parity(repo)
 
 
-def check_parity(repo: Path) -> None:
-    text = doc(repo, "--full")
-    js = doc(repo, "--full", "--json")
+def check_parity(repo: Path, catalog: Any = None) -> None:
+    text = doc(repo, "--full", catalog=catalog)
+    js = doc(repo, "--full", "--json", catalog=catalog)
     assert list(js)[0] == "schema_version" and js["schema_version"] == SCHEMA["stop"]
     body = {k: v for k, v in js.items() if k != "schema_version"}
     leaves: list[Any] = []
@@ -258,6 +258,136 @@ def test_sdf_ac9_the_full_read_changes_no_file_and_starts_no_session(repo: Path,
         assert cli(repo, ex, "why", "demo/T-1", "--full")[0] == 0
     assert (hash_tree(root), hash_tree(home_path())) == before
     assert ex.calls == []
+
+
+ROUNDS: list[int] = []
+
+
+def failing_check(ctx: Any) -> Any:
+    from tempergraph.api import CheckFinding, CheckResult
+
+    ROUNDS.append(1)
+    return CheckResult(result="FAIL", evidence="e", findings=[CheckFinding(
+        status="fail", criterion="c1", place="a.py:1", message=f"round{len(ROUNDS)} {KEY} " + "y" * 300,
+        fix="z" * 300)])
+
+
+def long_blocked() -> Any:
+    """A one-step workflow whose check fails with a long, canary-bearing finding that names its round."""
+    from tempergraph.api import Gate, Judge, Routing, Step, Workflow
+
+    from .fixtures.workflows import crit, named
+
+    ROUNDS.clear()
+    check = failing_check
+
+    units = {"work": Step(prompt="Do {request}", tools=["read"], gate=Gate(
+        check=check, judge=Judge(stance="V."), criteria=[crit("c1")], retry_budget=0))}
+    return named(Workflow(order=["work"], units=units, issue_repository="acme/x", routing=Routing(description="Work")))
+
+
+def widen(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A check clips its findings to 200 characters at source: give each stored pause of the real history blockers of
+    600 and 300 characters that name the pause's round, so that a clip on the reading side shows."""
+    from tempergraph.observe import detail
+
+    real = detail.pause_history
+
+    def history(*a: Any, **k: Any) -> Any:
+        got = real(*a, **k)
+        for n, e in enumerate(got or [], 1):
+            e["payload"] = {**e["payload"], "blockers": [
+                {"criterion": "c1", "place": "a.py:1", "problem": f"round{n} {KEY} " + "y" * 600, "fix": "z" * 300}]}
+        return got
+
+    monkeypatch.setattr(detail, "pause_history", history)
+
+
+def answered(repo: Path, *words: str) -> Any:
+    """Start the long-blocked workflow and answer each pause with the word; returns its spec."""
+    from tempergraph.constants import ExitCode
+    from tempergraph.executors.standins import answer
+    from tempergraph.run.runner import start
+
+    from .test_agent_reason import PERSON, decide
+    from .test_run import NO_SLEEP, judge, registry
+
+    spec = long_blocked()
+    ex = standin("claude", steps=[answer("Done.", session_id="s")] * 4, judges=[judge()] * 4)
+    assert start(spec, "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP).exit_code is ExitCode.PAUSED
+    for word in words:
+        out = decide(repo, ex, word, PERSON, spec=spec, operator_reason="other")
+        assert out.exit_code in (ExitCode.PAUSED, ExitCode.FINISHED, ExitCode.STOPPED), out.message
+    return spec
+
+
+def test_sdf_ac5_a_stopped_thread_gives_the_blockers_of_its_newest_answered_pause_whole(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SDF-AC5, SDF-AC8: two escalations answered `retry` then `stop`
+    from tempergraph.catalog import Catalog
+
+    widen(monkeypatch)
+    spec = answered(repo, "retry", "stop")
+    cat = Catalog(specs={"demo": spec})
+    js = doc(repo, "--full", "--json", catalog=cat)
+    code, detail, err = cli(repo, None, "status", "demo/T-1", "--detail", "--json", catalog=cat)
+    assert code == 0, err
+    (unit,) = [u for u in detail["units"] if u["name"] == "work"]
+    assert len(unit["answered_pauses"]) == 2
+    last = unit["answered_pauses"][-1]
+    got = js["answered_pause"]
+    assert {k: got[k] for k in ("unit", "item", "kind", "reason")} == {
+        "unit": "work", "item": last["item"], "kind": last["kind"], "reason": last["reason"]}
+    assert got["blockers"] and all("y" * 600 in b and "z" * 300 in b for b in got["blockers"])
+    assert "round2" in got["blockers"][0] and "round1" not in got["blockers"][0]
+    assert KEY not in json.dumps(js) and KEY[:12] not in json.dumps(js)
+    text = doc(repo, "--full", catalog=cat)
+    assert f"answered pause: work, {last['kind']}, reason {last['reason']}" in text
+    assert got["blockers"][0] in text
+    check_parity(repo, cat)
+
+
+def test_sdf_ac5_a_finished_thread_answered_proceed_gives_its_pause(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SDF-AC5
+    from tempergraph.catalog import Catalog
+
+    widen(monkeypatch)
+    cat = Catalog(specs={"demo": answered(repo, "proceed")})
+    js = doc(repo, "--full", "--json", catalog=cat)
+    assert js["state"] == "finished" and js["answered_pause"]["unit"] == "work"
+    assert js["answered_pause"]["blockers"] and "y" * 600 in js["answered_pause"]["blockers"][0]
+    assert js["last_pause"]["unit"] == "work"
+
+
+def test_sdf_ac5_a_thread_with_no_answered_pause_has_no_answered_pause(repo: Path, pause_with: Any) -> None:
+    # SDF-AC5: a paused thread (its pause is the pause block) and a finished thread that never paused
+    from .test_cli import happy
+
+    pause_with(payload(blockers=blockers(1)))
+    assert "answered_pause" not in doc(repo, "--full", "--json")
+    assert cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-9")[0] == 0
+    code, out, err = cli(repo, None, "why", "demo/T-9", "--full", "--json")
+    assert code == 0, err
+    assert out["state"] == "finished" and "answered_pause" not in out
+    assert not [ln for ln in cli(repo, None, "why", "demo/T-9", "--full")[1].splitlines()
+                if ln.startswith("answered pause")]
+
+
+def test_sdf_ac5_a_history_that_cannot_be_read_gives_null_blockers_and_not_recorded(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SDF-AC5, SDF-AC8
+    from tempergraph.catalog import Catalog
+
+    cat = Catalog(specs={"demo": answered(repo, "proceed")})
+    monkeypatch.setattr("tempergraph.observe.detail.pause_history", lambda *a, **k: None)
+    js = doc(repo, "--full", "--json", catalog=cat)
+    assert js["answered_pause"]["unit"] == "work" and js["answered_pause"]["blockers"] is None
+    text = doc(repo, "--full", catalog=cat)
+    lines = text.splitlines()
+    at = next(i for i, ln in enumerate(lines) if ln.startswith("answered pause: work"))
+    assert "not recorded" in "\n".join(lines[at:at + 2])
+    check_parity(repo, cat)
 
 
 def test_sdf_ac4_the_model_built_without_the_option_keeps_the_clip_for_a_caller_that_passes_nothing() -> None:
