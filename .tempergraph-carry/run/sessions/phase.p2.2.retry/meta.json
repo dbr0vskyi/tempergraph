@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.2.retry",
+  "kind": "retry",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/ag3/sessions/phase.p2.2.retry/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-19T07:13:25.797Z",
+  "ended_at": "2026-12-19T07:13:46.470Z",
+  "session_id": "e8853a57-5bd8-48c5-8fd7-60cdf5818c19",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1117598,
+  "cli_version": "2.1.332"
+}

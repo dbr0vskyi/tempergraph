@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Rows 1.1-1.3 and 1.5-1.12 have their change in their files (e.g. capabilities.py:72 `step_allow_rules=False,`; antigravity_command.py:104 `return CommandRefusal(REFUSAL_CODE, REFUSAL_REASON)`; test_antigravity_command.py:183 golden compare). Row 1.4 asks for 'no canary planted in a prefix or the facts', but test_agc_ac2 (lines 98-123) plants no canary and the only canary (lines 245-247) …",
+      "fix": "Add a canary shell prefix to the AGC-AC2 combinations and assert it is absent from the arguments.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_antigravity_command.py lines 98-123 (row 1.4)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
