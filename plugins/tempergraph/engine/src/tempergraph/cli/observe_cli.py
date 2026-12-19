@@ -476,7 +476,7 @@ def cmd_label(env: Any, a: argparse.Namespace) -> int:
 def cmd_attention(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli import schedule_cli
     from tempergraph.cli.main import _emit
-    from tempergraph.observe.attention import attention, line, loop_line, stale_line
+    from tempergraph.observe.attention import attention, hold_line, line, loop_line, shows, stale_line
 
     where = roots(env, a.all_roots)
     doc = attention(where, env.catalog.specs, schedule_cli.CLOCK().timestamp())
@@ -498,7 +498,10 @@ def cmd_attention(env: Any, a: argparse.Namespace) -> int:
     if "trigger_stale" in doc:  # TCK-B7
         env.out.write(stale_line(doc["trigger_stale"]) + "\n")
     for s in doc["loop"]:  # CLI-B20: the loop's summaries after the items, never among them
-        env.out.write(loop_line(s) + "\n")
+        if shows(s):
+            env.out.write(loop_line(s) + "\n")
+        if s.get("hold_unavailable"):
+            env.out.write(hold_line(s) + "\n")
     return 0
 
 
