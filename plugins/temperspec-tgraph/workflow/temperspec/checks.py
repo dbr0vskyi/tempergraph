@@ -706,6 +706,7 @@ def _place_lines(ctx: Any, plan: fmt.Plan, links: list[str]) -> list[str]:
     places.mark(found, size)
     statements = [ln for ln in _related_lines(ctx, related, "code") if ln.startswith("Statement of ")]
     places.write_document(Path(ctx.workdir), places.document(found, size, why, statements) if found else None)
+    places.write_readers(Path(ctx.workdir), found)  # the list of the gate's readers, written at each attempt
     return places.evidence_lines(found, size, why)
 
 

@@ -7,10 +7,12 @@ and the cap of the related-specs list with the count of specs left out."""
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from . import specfmt as fmt
 
@@ -285,6 +287,50 @@ def document(found: list[Place], size: int, why: str, statement_lines: list[str]
     if statement_lines:
         out += ["## Statements of the related specs", "", *[f"- {s}" for s in statement_lines], ""]
     return "\n".join(out)
+
+
+MAX_ITEMS = MAX_READERS  # the readers' list: the declaration, the marking and the callable all read this number
+READERS_FILE = f"{DIRECTORY}/readers.json"
+ITEM_CHARS = 4000
+FILE_BYTES = 400_000
+READER_INSTRUCTION = (
+    "Open the file named in the item at the lines given and report briefly what you read there: what the code or the "
+    "text says at those lines, with the line numbers of what you read, and what to compare, as the item says. For a "
+    "test, report the call it starts at and the code that call reaches. Give no grade and no verdict: the "
+    "report is evidence for a judge, which decides.")
+
+
+def reader_text(place: Place) -> str:
+    """The item of one reader: the place's path and lines and what to compare there (JPL-B5), cut to 4,000 characters."""
+    text = f"Kind: {place.kind}\nPath: {place.path}\nLines: {place.lines}\nCompare: {place.compare or 'the place as a whole'}"
+    return text[:ITEM_CHARS]
+
+
+def write_readers(workdir: Path, found: list[Place]) -> None:
+    """Write the places marked for a reader as the readers' list; remove the file when the check lists no place."""
+    target = workdir / READERS_FILE
+    if not found:
+        target.unlink(missing_ok=True)
+        return
+    items = [{"id": p.name, "text": reader_text(p)} for p in found if p.mark == READER]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    target.write_text(json.dumps(items), encoding="utf-8")
+
+
+def reader_items(ctx: Any) -> list[dict[str, str]]:
+    """The gate's list of readers (a callable of the package): the places the check marked for a reader. It returns
+    `[]` and never raises when the file is missing, unreadable, not a list of items or longer than `MAX_ITEMS`."""
+    try:
+        path = Path(ctx.workdir) / READERS_FILE
+        if not path.is_file() or path.stat().st_size > FILE_BYTES:
+            return []
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, list) or len(raw) > MAX_ITEMS:
+            return []
+        return [{"id": str(x["id"]), "text": str(x["text"])[:ITEM_CHARS]} for x in raw]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
 
 
 def write_document(workdir: Path, text: str | None) -> None:

@@ -257,6 +257,26 @@
         "OGT-AC27"
       ],
       "note": "The code gate and the outcome gate decide the criteria that need no verification command first. While one of them fails, no command and no base run starts, each command is named not run with one line naming the failing criteria, and the verification criterion gets a finding that fails nothing. The next attempt, with those criteria passing, starts the commands once. A plan that lists no command, or a refused one, still fails the verification criterion."
+    },
+    {
+      "id": "E0.9.1-11",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the gate of the code unit declares readers for the places over the judge's budget",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread in flight at code follows the engine's rule for a changed workflow"
+      },
+      "line": "The code gate declares readers: one read-only session for each place over the judge's budget, before the judge.",
+      "group": "Setup",
+      "proof": [
+        "JPL-AC4",
+        "JPL-AC5"
+      ],
+      "note": "The gate of code declares readers whose list the package computes from the file the check wrote. Each related spec that names touched code and each file of a row, test or spec beyond the judge's budget gets a read-only session before the judge's, and the judge is given each result under the place's name."
     }
   ],
   "release": {

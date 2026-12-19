@@ -59,6 +59,7 @@ from tempergraph.api import (
     Judge,
     Map,
     Measure,
+    Readers,
     Route,
     Routing,
     Script,
@@ -86,6 +87,7 @@ from .checks import (
     setup_check,
     triage_check,
 )
+from .places import MAX_ITEMS, READER_INSTRUCTION, reader_items
 from .regeneration import regenerate, regenerate_before_gate, regeneration_check
 from .removal import remove_marked
 from .routing import (
@@ -329,6 +331,9 @@ def workflow() -> Any:
                 # The limit is for the whole check, every verification command together. The engine's own
                 # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
                 gate=Gate(check=code_check, check_timeout_s=3600,
+                          # JPL-B4: one read-only session for each place the check marked for a reader, before the judge
+                          readers=Readers(items_from=("triage", "triage_note"), instruction=READER_INSTRUCTION,
+                                          extract=reader_items, max_items=MAX_ITEMS, timeout_s=300),
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
