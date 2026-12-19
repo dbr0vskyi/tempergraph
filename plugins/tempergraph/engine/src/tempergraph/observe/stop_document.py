@@ -544,11 +544,11 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
         if gate_left_out:
             left_out["blockers"] = gate_left_out
     last_pause = _last_pause(recs) if row.get("state") != "paused" else None
-    extra: dict[str, Any] = {}
+    whole: dict[str, Any] = {}
     if full and row.get("state") != "paused":  # SDF-B6: the newest answered pause of the unit the stop names
         answered = _answered_pause(fold, root, spec, tid, unit or (last_pause or {}).get("unit"))
         if answered is not None:
-            extra["answered_pause"] = answered
+            whole["answered_pause"] = answered
     raw_cost = row.get("cost")
     cost: Mapping[str, Any] = raw_cost if isinstance(raw_cost, Mapping) else {}
     code = ended.get("exit_code")
@@ -556,7 +556,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     if full:  # SDF-B7: the step's statement of a blocked or claimed attempt
         said = _statement(snap, unit, item, attempt, pause)
         if said is not None:
-            extra["statement"] = said
+            whole["statement"] = said
     if older:
         left_out["earlier"] = older
     units, more_units = _unit_costs(spec, fold) if readable else (None, 0)
@@ -576,7 +576,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
             "hand_over": _hand_over(root, recs, tid, now) if lost else None,
             "pause": pause,
             "last_pause": last_pause,
-            **extra,
+            **whole,
             "attempt": attempt,
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated"),
                      "incomplete": cost.get("incomplete"),

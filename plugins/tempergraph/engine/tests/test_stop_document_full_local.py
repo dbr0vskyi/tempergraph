@@ -19,7 +19,7 @@ from tempergraph.store.layout import home_path, run_dir, state_root_path
 
 from .test_cli import cli
 from .test_detail_pause_block import payload
-from .test_run import go, judge, MET
+from .test_run import MET, go, judge
 from .test_stop_document_full import doc
 from .test_stop_document_full_statement import full, one_step, say
 
