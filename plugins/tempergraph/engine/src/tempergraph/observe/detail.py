@@ -670,7 +670,19 @@ def _clipped(v: Any) -> Any:
     return v
 
 
-def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: str, only: str | None) -> None:
+def _scrubbed(v: Any) -> Any:
+    """SDF-B6: the twin of `_clipped` that scrubs and does not clip."""
+    if isinstance(v, str):
+        return scrub(v)
+    if isinstance(v, Mapping):
+        return {str(k): _scrubbed(x) for k, x in v.items()}
+    if isinstance(v, list | tuple):
+        return [_scrubbed(x) for x in v]
+    return v
+
+
+def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: str, only: str | None,
+                   *, whole: bool = False) -> None:
     """RDD-B27, RDD-B29: the blockers, refused tool access, guard and questions of each answered pause, from the checkpoint
     history (read once, and only when the run log shows an answered pause of a unit that is returned). Each pause takes the
     payload that came in the same order for its unit. Null when the history cannot be read or holds none for it."""
@@ -681,6 +693,7 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
     if history is None:
         return
     seen: dict[tuple[str, Any], int] = {}
+    cut = _scrubbed if whole else _clipped
     for held in wanted.values():
         for p in held:
             key = p["_key"]
@@ -692,10 +705,10 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
             if n >= len(mine):
                 continue
             payload = mine[n]
-            p["blockers"] = [_clipped(b) for b in payload.get("blockers") or [] if isinstance(b, Mapping)]
-            p["tool_access"] = [_clipped(t) for t in payload.get("tool_access") or [] if isinstance(t, Mapping)]
-            p["guard"] = _clipped(payload["guard"]) if payload.get("guard") else None
-            p["questions"] = [_clipped(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
+            p["blockers"] = [cut(b) for b in payload.get("blockers") or [] if isinstance(b, Mapping)]
+            p["tool_access"] = [cut(t) for t in payload.get("tool_access") or [] if isinstance(t, Mapping)]
+            p["guard"] = cut(payload["guard"]) if payload.get("guard") else None
+            p["questions"] = [cut(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
 
 
 def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None) -> None:

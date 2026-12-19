@@ -370,6 +370,36 @@
       "line": "`improve fix` records a fix, `improve filed` says per filed finding whether a fix was recorded and seen again, and `report --loop` gives three figures.",
       "group": "Improvement loop",
       "note": "improve fix <fingerprint> --commit/--version appends one record without text to improve/fixes.jsonl; improve filed lists every filed fingerprint with its issue, sightings, threads and state (no_fix_recorded, fix_recorded, seen_again_after_fix), runs since and sightings since. Both read only the state root and use no code host; the loop files as before. report --loop now gives issue precision, the effect of fixes (effect.window_runs, 10 by default) and time to fix, and says not enough runs where a figure has nothing to state; held after release and estimated saving stay not derived."
+    },
+    {
+      "id": "E0.12.1-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`why <thread> --full` prints the whole texts of a stop: every blocker, the newest answered pause's blockers, the step's statement and every question.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the option is new and the default forms of `why`, `wait`, `attention`, the run exit and the `stop` key are unchanged"
+      },
+      "proof": [
+        "SDF-AC1",
+        "SDF-AC2",
+        "SDF-AC3",
+        "SDF-AC4",
+        "SDF-AC5",
+        "SDF-AC6",
+        "SDF-AC7",
+        "SDF-AC8",
+        "SDF-AC9",
+        "SDF-AC10",
+        "SDF-AC11",
+        "SDF-AC12"
+      ],
+      "line": "`why <thread> --full` prints every blocker, the newest answered pause's blockers, the step's statement and every question whole, in text and JSON; the default forms are unchanged.",
+      "group": "Run state",
+      "note": "The full form reads the same checkpoint as `why` and writes nothing, opens no session log and adds no bound of its own. Its whole texts stay local: no published row, report, filed issue or journal holds them."
     }
   ],
   "release": {

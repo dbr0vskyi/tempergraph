@@ -253,6 +253,9 @@ def _parser() -> _Parser:
     wy = sub.add_parser("why", help="why a thread that is not running stopped, and what answers it; read-only")
     wy.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     wy.add_argument("--json", action="store_true", help="the stop document as one JSON document")
+    wy.add_argument("--full", action="store_true",
+                    help="print every blocker of the pause and of the newest answered pause, the step's statement and "
+                         "every question whole, with no clip and no size bound")
     gr = sub.add_parser("graph", help="the workflow diagram")
     gr.add_argument("workflow", help="the workflow to draw")
     gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
@@ -1281,7 +1284,10 @@ def cmd_why(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.observe import stop_document
 
     spec, tid = _one(env, a.selector)
-    model = stop_document.fit(stop_document.build(_root(env), spec, tid))
+    full = bool(getattr(a, "full", False))
+    model = stop_document.build(_root(env), spec, tid, full=full)
+    if not full:
+        model = stop_document.fit(model)  # SDF-B1: the full form is not bounded
     if model.get("state") == "none":
         raise UsageError(_no_thread(env, a.selector))
     text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
