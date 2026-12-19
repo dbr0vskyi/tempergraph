@@ -397,7 +397,7 @@
         "SDF-AC11",
         "SDF-AC12"
       ],
-      "line": "`why <thread> --full` prints every blocker, the newest answered pause's blockers, the step's statement and every question whole, in text and JSON; the default forms are unchanged.",
+      "line": "`why <thread> --full` prints every blocker, the step's statement and every question whole, in text and JSON; default forms are unchanged.",
       "group": "Run state",
       "note": "The full form reads the same checkpoint as `why` and writes nothing, opens no session log and adds no bound of its own. Its whole texts stay local: no published row, report, filed issue or journal holds them."
     }
