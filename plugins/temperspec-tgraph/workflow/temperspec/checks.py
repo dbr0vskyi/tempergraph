@@ -535,7 +535,11 @@ def _source_lines(ctx: Any, sources: list[str]) -> dict[str, int] | None:
     """Lines added plus removed since the run's base, per changed source file; None with no base or when git fails."""
     if not ctx.git.base:
         return None
-    run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+    run = getattr(ctx, "_ts_numstat", None)  # one diff for the check, so the gate's own runs hold it once
+    if run is None:
+        run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+        with contextlib.suppress(AttributeError):
+            ctx._ts_numstat = run
     if run.not_started or run.exit_code != 0:
         return None
     try:
@@ -576,14 +580,30 @@ def _changed_sources(ctx: Any) -> list[str]:
 
 def _touched(ctx: Any) -> places.Touched:
     """What the run touched, for the statement of each related spec (FSI-B11): the changed source files, their module
-    names and the identifiers whose definition the run added or removed (a removed file's, read at the base)."""
+    names and the identifiers whose definition the run added or removed (a removed file's, read at the base). Computed
+    once for a check and kept on the context."""
+    held = getattr(ctx, "_ts_touched", None)
+    if held is not None:
+        return held  # type: ignore[no-any-return]
+    result = _touched_now(ctx)
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute computes again
+        ctx._ts_touched = result
+    return result
+
+
+def _touched_now(ctx: Any) -> places.Touched:
     sources = _changed_sources(ctx)
     names: list[str] = []
+    own = routing.own_base(ctx.git)
+    created: set[str] = set()
+    if own and sources:  # one listing, so a file the run created is not asked of the base (a failed read)
+        listed = _git_lines(ctx, f"git diff --name-only --diff-filter=A {own}", reuse=True)
+        created = set(listed or [])
     for p in sources[:200]:
         if not p.endswith(places.IDENTIFIER_SUFFIXES):
             continue
         now = _read_path(ctx, p)
-        base = _at_base(ctx, p) if routing.own_base(ctx.git) else None
+        base = _at_base(ctx, p) if own and p not in created and not _untracked(ctx, p, True) else None
         added = [n for n, _ in _added_lines(ctx, p, reuse=True)] if now is not None else []
         names += places.touched_identifiers(now, base, added)
     return places.touched(sources, names)
@@ -1781,6 +1801,20 @@ def _untracked_paths(ctx: Any, reuse: bool = False) -> frozenset[str]:
 def _added_lines(ctx: Any, path: str, reuse: bool = False) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare.
     With `reuse` the diff is asked for with reuse, so a second gate run on the same tree starts nothing (CHK-B13)."""
+    held = getattr(ctx, "_ts_added", None) if reuse else None
+    if isinstance(held, dict) and path in held:
+        return list(held[path])  # one diff of the file for the check, so the gate's own runs hold no repeated command
+    got_lines = _added_lines_read(ctx, path, reuse)
+    if reuse:
+        if not isinstance(held, dict):
+            held = {}
+            with contextlib.suppress(AttributeError):
+                ctx._ts_added = held
+        held[path] = got_lines
+    return list(got_lines)
+
+
+def _added_lines_read(ctx: Any, path: str, reuse: bool) -> list[tuple[int, str]]:
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
     if base and not _untracked(ctx, path, reuse):
         got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
