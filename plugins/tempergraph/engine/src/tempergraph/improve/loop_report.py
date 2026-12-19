@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import params
+from tempergraph.improve import loop_summary, params
 from tempergraph.improve.loop_reads import Reads
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
@@ -193,6 +193,10 @@ def report(root: Path, workflows: Sequence[str], since: datetime | None,
     for w in workflows:
         fig = workflow_figures(root, w, since, reads)
         fig["clusters"] = cluster_rows(root, w, (specs or {}).get(w), reads)
+        passes, since_ts = loop_summary.hold_streak(loop_summary.ordered_passes(
+            {t: reads.loop_records(w, t) for t in reads.threads(w)}))  # HLF-B17: whatever the window
+        if passes >= loop_summary.HOLD_STREAK_FROM:
+            fig["hold_unavailable"] = {"passes": passes, "since": since_ts}
         grades = list(coverage(w)) if coverage is not None else []
         fig["label_coverage"] = {g: round(grades.count(g) / len(grades), 3) for g in
                                  ("reliable", "unmeasured", "unreliable")} if grades else None
@@ -226,6 +230,9 @@ def text(doc: Mapping[str, Any]) -> str:
                                              f" with the runs since)") + f", waiting {e['waiting']}")
         lines.append("  time to fix: " + (f"median {t['value']} days over {t['fixes']} fixes"
                                           if t["value"] is not None else f"{NOT_ENOUGH} ({t['fixes']} fixes)"))
+        h = w.get("hold_unavailable")
+        if isinstance(h, dict):
+            lines.append(f"  hold  {w['workflow']}: unavailable for {h['passes']} consecutive passes since {h['since']}")
         for r in w.get("rules") or ():
             figs = ", ".join(f"{k} {v}" for k, v in sorted(r["figures"].items()))
             lines.append(f"  rule {r['rule']} {r['unit'] or '-'}: {figs or 'no figures'}"
