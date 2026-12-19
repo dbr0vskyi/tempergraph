@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The outcome of one `agy` session, named from the session's events and its unread lines, the process's exit code, the first line the process wrote to its error output and, when the engine stopped the process, why: whether the session succeeded, which counter a failure spends ([BUD-B1](budgets-and-failures.spec.md)) and one class word of a closed list. The outcome depends on those facts alone. A shape of output that a probe of `agy` observed is a rule here; a shape no probe observed is marked assumed. A `result` line is the stream's `result` line or the plain output of one call ([EAG-B23](executor-antigravity.spec.md)), and an error result is a `result` line of the status ERROR and the finished reason `error` that comes with exit code 1. Split from [executor-antigravity](executor-antigravity.spec.md) by capability, keeping the ids of EAG-B6, EAG-B14 and EAG-AC9.
+The outcome of one `agy` session, named from the session's events and its unread lines, the process's exit code, the first line the process wrote to its error output and, when the engine stopped the process, why: whether the session succeeded, which counter a failure spends ([BUD-B1](budgets-and-failures.spec.md)) and one class word of a closed list. The outcome depends on those facts alone. A shape of output that a probe of `agy` observed is a rule here; a shape no probe observed is marked assumed. A `result` line is the stream's `result` line or the plain output of one call ([EAG-B23](executor-antigravity.spec.md)), and an error result is a `result` line of the status ERROR and the finished reason `error` that comes with exit code 1. A tool step's DONE state shows only that the tool reported no error, not that the action ran: whether a write happened is read from the workspace, never from a step's state. Split from [executor-antigravity](executor-antigravity.spec.md) by capability, keeping the ids of EAG-B6 and EAG-B14.
 
 ## Depends on
 
@@ -10,6 +10,7 @@ The outcome of one `agy` session, named from the session's events and its unread
 - `executor-interface.spec.md`: a cause read from structured facts and listed exact text (EXI-B7)
 - `session-contract.spec.md`: the fields of a session result (SSN-B5) and a spent usage allowance (SSN-B11)
 - `budgets-and-failures.spec.md`: what each cause and kind spends (BUD-B1, BUD-B8), what escalates at once (BUD-B11) and a usage limit (BUD-B17)
+- `run-settings-and-overrides.spec.md`: the escalation for tool access (RST-B29)
 - Outside: the `agy` command-line tool, whose output and exit codes are the facts read
 
 ## Does not own
@@ -36,7 +37,7 @@ WHEN an outcome is given THE executor SHALL carry in it the exit code, the statu
 
 ### AGO-B3 The class words
 
-WHEN an outcome is given THE executor SHALL give it the class word that the behaviours of this spec give for its shape, one of `success`, `tool_failed`, `soft_denial`, `unknown_conversation`, `unknown_model`, `unlisted_error`, `sign_in_expired`, `allowance_spent`, `invalid_invocation`, `not_stream_output`, `no_result`, `no_output`, `engine_stop`, `tool_stop`, `tool_timeout` and `unrecognised`, and no other word.
+WHEN an outcome is given THE executor SHALL give it the class word that the behaviours of this spec give for its shape, one of `success`, `tool_failed`, `rule_denied`, `soft_denial`, `unknown_conversation`, `unknown_model`, `unlisted_error`, `sign_in_expired`, `allowance_spent`, `invalid_invocation`, `not_stream_output`, `no_result`, `no_output`, `engine_stop`, `tool_stop`, `tool_timeout` and `unrecognised`, and no other word.
 
 - GIVEN a SUCCESS `result` line, exit code 0 and a `denied` event WHEN the outcome is given THEN its class word is `soft_denial` and not `success`
 - GIVEN an exit code and a status that no behaviour of this spec names together WHEN the outcome is given THEN its class word is `unrecognised`
@@ -72,10 +73,11 @@ WHEN a session exits 0 with the status SUCCESS and its events include `denied` e
 
 ### AGO-B7 A failed tool call does not fail a session that succeeded
 
-WHEN the exit code is 0, the `result` line has the status SUCCESS, the events include no `denied` event and a tool call ended in ERROR THE executor SHALL give `ok` true and the class `tool_failed`, with the tool name and the error type of each failed call as the tool reported them and no text of any message read ([EAG-B20](executor-antigravity.spec.md)).
+WHEN the exit code is 0, the `result` line has the status SUCCESS, the events include no `denied` event and a tool call ended in ERROR THE executor SHALL give `ok` true and the class `tool_failed`, with the tool name and the error type of each failed call as the tool reported them and no text of any message read ([EAG-B20](executor-antigravity.spec.md)), except as AGO-B20 says.
 
 - GIVEN exit code 0, a SUCCESS `result` line and a write call that ended in ERROR with the error type `TOOL_ERROR` WHEN the outcome is given THEN `ok` is true, the class is `tool_failed` and the outcome holds the call's tool name and the type `TOOL_ERROR`
 - GIVEN the same stream with another message in the call's error WHEN the outcome is given THEN the outcome is the same
+- GIVEN the same stream with a message that names a deny rule and declared capabilities that hold `write` WHEN the outcome is given THEN the class is `tool_failed`
 
 ### EAG-B14 Failure classification
 
@@ -171,6 +173,14 @@ WHEN the class of an outcome is `tool_timeout`, `tool_stop`, `sign_in_expired` o
 - GIVEN a result of status `TIMEOUT` WHEN the outcome is given THEN the outcome is marked assumed
 - GIVEN a SUCCESS `result` line and exit code 0 WHEN the outcome is given THEN the outcome is not marked assumed
 
+### AGO-B20 A failed call of an undeclared tool
+
+WHEN the capabilities a session declared are given, the exit code is 0, the `result` line has the status SUCCESS, the events include no `denied` event and a tool call of a capability outside the declared ones ended in ERROR THE executor SHALL give `ok` true and the class `rule_denied`, with the tool name of EAG-B19 of each such call as a denied name, the tool name and error type of each failed call as the tool reported them and no text of any message read.
+
+- GIVEN exit code 0, a SUCCESS `result` line with no `denied` event, a write call that ended in ERROR with the error type `TOOL_ERROR` and the declared capabilities `read` and `shell` WHEN the outcome is given THEN `ok` is true, the class is `rule_denied` and the denied names hold the tool name of the write call
+- GIVEN the same stream and declared capabilities that hold `write` WHEN the outcome is given THEN the class is `tool_failed` and no denied name is given
+- GIVEN the same stream and no declared capabilities given WHEN the outcome is given THEN the class is `tool_failed`
+
 ## Acceptance criteria
 
 - AGO-AC1 (AGO-B1, AGO-B2, AGO-B3): Every observed fixture stream, read by the executor and given with its recorded exit code and first error line, gets one outcome that holds the fields of AGO-B1 and AGO-B2 and one class word of AGO-B3
@@ -189,3 +199,5 @@ WHEN the class of an outcome is `tool_timeout`, `tool_stop`, `sign_in_expired` o
 - AGO-AC14 (AGO-B17, AGO-B18): A session result built from the `sign_in_expired` outcome and given to the gate's decision escalates at once and spends no counter (BUD-B11), and one built from the `allowance_spent` outcome spends no retry and no infra try and is not rerun (BUD-B17)
 - AGO-AC15 (AGO-B3, AGO-B19): The table of `agy` shapes kept with the fixtures names every exit code and first error line that a fixture file holds, names a fixture line for each row marked observed, marks a row assumed only for a shape that no observed fixture shows, and holds a row for each class word of AGO-B3
 - AGO-AC16 (EAG-B6): The observed soft denial and a hand-written one whose tool step ended DONE are each named `soft_denial` with `ok` false, `error_kind` `denied` and one denied name, and the notice on the error line is carried scrubbed and clipped
+- AGO-AC17 (AGO-B20, AGO-B7): The observed session whose write call ended in ERROR, given declared capabilities without `write`, and a hand-written one with another message are each named `rule_denied` with `ok` true, the tool name of the write in the denied names and the error type kept, and the two outcomes are the same; the same session given capabilities that hold `write`, given none, or whose failed call stands for no capability is named `tool_failed`
+- AGO-AC18 (AGO-B20): A session result built from the `rule_denied` outcome and given to the gate's decision is not paused while it is ok and unblocked, and pauses the attempt with cause `tool_access`, offering the grant of `write`, when it is blocked or not ok, spending no retry and no infra try (RST-B29, BUD-B11, BUD-B1)
