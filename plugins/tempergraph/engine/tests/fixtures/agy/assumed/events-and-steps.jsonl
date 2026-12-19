@@ -1,0 +1,8 @@
+{"event":"hook","hook":{"conversation_id":"<conversation-id>","name":"<text>"}}
+{"event":"retry","retry":{"conversation_id":"<conversation-id>","attempt":1}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":4,"state":"DONE","step_type":"subagent","duration_seconds":1.0}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":5,"state":"DONE","step_type":"system_message","duration_seconds":0.1}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":6,"state":"PAUSED","step_type":"tool","tool_name":"read_file","tool_info":{"name":"read_file","parameters":{"Path":"/work/toy/README.md"}}}}
+{"event":"mystery","mystery":{"conversation_id":"<conversation-id>"}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":7,"state":"ACTIVE","step_type":"tool","tool_name":"teleport_file","tool_info":{"name":"teleport_file","parameters":{"Path":"/work/toy/README.md"}}}}
+{"event":"step_update","step_update":{"conversation_id":"<conversation-id>","step_index":8,"state":"ACTIVE","step_type":"agent_response","text_delta":7}}

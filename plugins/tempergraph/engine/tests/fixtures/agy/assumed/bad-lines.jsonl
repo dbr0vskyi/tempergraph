@@ -1,0 +1,5 @@
+
+this line is not json
+[1, 2, 3]
+{"note":"an object with no event name"}
+{"unread_field":"CANARY-PLANTED-IN-A-FIELD-NOBODY-READS"}
