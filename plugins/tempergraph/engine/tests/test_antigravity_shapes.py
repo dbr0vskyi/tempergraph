@@ -528,6 +528,7 @@ def test_no_assumed_row_for_a_shape_an_observed_row_shows_AGO_AC15():
 
 
 def test_the_rule_denied_row_is_observed_with_no_wording_AGO_AC17():
+    # AGO-AC17
     from tempergraph.executors import antigravity as agy
 
     (row,) = [r for r in exit_table() if r["key"] == "exit_rule_denied"]
