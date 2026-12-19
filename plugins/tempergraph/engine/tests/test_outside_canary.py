@@ -52,8 +52,11 @@ def test_ocr_ac12_a_key_in_an_answer_reaches_no_kept_or_published_place(repo: Re
     repo.mode(answer={"tail": f"FAILED x {CANARY}", "output": f"line one\nFAILED y {CANARY}"})
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
     out = start(_flow(), "T-1", {"request": "r"}, repo.root, registry(ex),
-                dataclasses.replace(NO_SLEEP, flags={"run.outside_results": True}))
+                dataclasses.replace(NO_SLEEP, flags={"run.outside_results": True, "run.workspace": "worktree"}))
     assert out.exit_code is ExitCode.FINISHED, out.message
+    # the fixture now commits the declaration at the base: the run's worktree is made at the fixture's HEAD
+    workspaces = [r for r in records(repo.root) if r["kind"] == "workspace"]
+    assert workspaces and Path(workspaces[0]["path"]).resolve() != repo.root.resolve()
     folder = run_dir(state_root_path(repo.root), "demo", "T-1")
     rows = [json.loads(ln) for ln in (folder / "command_runs.jsonl").read_text(encoding="utf-8").splitlines() if ln]
     answered = [r for r in rows if r["run"].get("outside_result") == "answered"]
