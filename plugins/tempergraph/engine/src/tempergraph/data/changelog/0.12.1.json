@@ -437,14 +437,22 @@
     }
   ],
   "release": {
-    "title": "Readable notes, complete published files and a lost-runner hand-over verb",
-    "intro": "This version rewrites the wording of the notes of 0.12.0 so that a reader finds a summary, the steps to take and the changed behaviour. It also puts the change notes into the engine's published files, and it moves the hand-over of a lost runner to the loop from the read verbs to `handover`.",
-    "summary": "The release notes of 0.12.0 gain a readable summary, upgrade steps and the behaviour changes. The engine's wheel and source archive now hold every data file the engine reads, so an engine installed from them reports change notes as the staged engine does. A lost runner is now handed to the loop by `handover`, not by `status`, `attention` or `stop`.",
+    "title": "Gates that choose where to go back, a quieter improvement loop and a lost-runner verb",
+    "intro": "A gate's check can now choose the step a run goes back to and say that a criterion cannot be met, and a gate can read each item before its judge. The improvement loop files less and records fixes. Read verbs no longer write. Several additions are listed here as they are, though this is a patch version.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from; the **loop** is the self-improvement loop that files issues about runs.",
+    "summary": "New capabilities arrive in a patch version: a gate's check chooses the step a run goes back to and can state that a criterion cannot be met, gates can declare readers before the judge, and `handover` hands a lost runner to the loop, since read verbs now write nothing. The improvement loop files less, holds the rest and records fixes. A package can state its lowest engine, and a blueprint may hold 30 units.",
     "highlights": [
-      "The notes of 0.12.0 carry a summary, highlights and an upgrade step.",
-      "The published wheel and source archive hold the change notes of every release.",
-      "`handover` hands a lost runner to the improvement loop; `status`, `attention` and `stop` write nothing and name it.",
-      "A gate's readers declaration puts one session on each item; the judge sees the results under Reader results."
+      "A command run at the base gets a cleaned environment: `PYTHONPATH` entries into the workspace are repointed to the base checkout or left out.",
+      "A gate with no judge can list several back targets; its check's result names the one to go to with `back_to` and may state `cannot_be_met`, which pauses the gate.",
+      "A gate's `readers` declaration starts one session for each item before the judge, which sees the results under Reader results.",
+      "`status`, `attention`, `stop` and `why` write nothing; `handover` hands a lost runner to the improvement loop.",
+      "`why <thread> --full` prints every blocker, the step's statement and every question of a stopped thread whole.",
+      "The loop holds a finding until a second run sees it (`improve held` lists them), files nothing when its hold fails, and edits only the comment it recorded.",
+      "`improve fix` and `improve filed` record fixes and seen-again sightings; `report --loop` gives precision, the effect of fixes and time to fix.",
+      "A package may state `min_engine`; an older engine refuses it as `engine_too_old`, and `resume` refuses it too before any session.",
+      "The wheel and source archive now hold the change notes and every other data file the engine reads; a blueprint may hold 30 units.",
+      "A refused check result keeps its command records, so a killed command or a spent wait pauses the gate.",
+      "Groundwork only, not usable: the engine can read Antigravity (`agy`) output lines and name a session's outcome in tests. No executor is registered and no verb starts a process."
     ],
     "upgrade": [
       {
@@ -452,6 +460,33 @@
           "E0.12.1-3"
         ],
         "text": "**`status`, `attention` and `stop` no longer hand a lost runner to the improvement loop, and nothing calls the new verb `handover` for you.** `status` shows `hand_over` and `attention` lists an item of kind `lost_runner` with the command for each lost runner that awaits it. A script or agent that relied on a read verb for the hand-over runs `tempergraph handover` instead, and a person who wants it done without asking sets a job of the operating system's scheduler to run it."
+      },
+      {
+        "ids": [
+          "E0.12.1-8",
+          "E0.12.1-14"
+        ],
+        "text": "Update the plugin and the engine together (`tempergraph update`). A package that states `min_engine` above your engine is refused by `run` and `resume` before any session, with both versions named; a paused thread stays unchanged and can be resumed after the update."
+      },
+      {
+        "ids": [
+          "E0.12.1-10",
+          "E0.12.1-13"
+        ],
+        "text": "Check authors: a result that names an unlisted back target, or none among several, is refused like a check that raises, and spends a retry. A result that holds `cannot_be_met` pauses the gate whatever the grades, with no retry spent."
+      },
+      {
+        "ids": [
+          "E0.12.1-9",
+          "E0.12.1-12"
+        ],
+        "text": "Improvement loop: a finding that would file may now be held; `improve held` lists them. Nothing is filed while the hold is unavailable. A comment the loop did not record is left alone and the loop adds one of its own."
+      },
+      {
+        "ids": [
+          "E0.12.1-7"
+        ],
+        "text": "Known limit: the engine does not check whether a ruling narrows a criterion. The help says a ruling only clarifies; leaving out or changing a criterion is done with a continued thread."
       }
     ]
   }

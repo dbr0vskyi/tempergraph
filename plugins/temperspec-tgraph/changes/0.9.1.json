@@ -116,7 +116,7 @@
         "action": "none",
         "reason": "an engine from 0.12.0 on runs the package as before; a newer engine than the package's own refuses nothing"
       },
-      "line": "The package states the lowest engine it works with, 0.12.0, and an engine that knows the field refuses the package below it.",
+      "line": "The package states the lowest engine it works with, and an engine that knows the field refuses the package below it.",
       "group": "Setup",
       "proof": [],
       "note": "The engine manifest states min_engine 0.12.0, the first engine release that holds the overlay of a check's run and the continued thread's adjustment."
@@ -260,10 +260,48 @@
     }
   ],
   "release": {
-    "summary": "The base proof of a plan counts a test file only when it ran a test and a test failed. A run that ran no test, or ended at an import error, is not verified.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; the **base** is the commit a run's change is measured from; a **continued thread** is a new thread started with `--continues` from an adjusted request.",
+    "summary": "New capabilities arrive in a patch version. A base run counts as proof only when a test ran and failed; otherwise the test is not verified. A failure is environmental only when the same tests fail at the base, and a missing test runner pauses at once. Review blockers are decided by a program check. This version needs engine 0.12.1.",
     "highlights": [
-      "A base run counts as proof only when a test ran and failed; a plan cannot switch that off.",
-      "The code check gives one `Base proof:` line with the counts."
+      "A base run of a new proving test counts as proof only when it ran a test and a test failed; otherwise the file reads `not verified`, and the code check gives one `Base proof:` line.",
+      "A failing command is environmental only when the same tests fail at the base, for a repository that declares how failing names are read.",
+      "A command whose program or module is missing pauses the gate on the first attempt, naming what is missing.",
+      "The plan and expand checks skip a criterion a continued thread leaves out, and its judges are told what was left out or changed.",
+      "Review blockers are decided by a program check in a new unit, so a blocking finding sends the run back whatever a judge grades.",
+      "The review judge now grades one criterion, that the review examined each acceptance criterion; that judge is unscored until a person labels cases.",
+      "A reading step's findings (cited files, ranges, ids, unread places) are checked by a program before the judge.",
+      "The code and outcome gates decide the cheap criteria first and start no test suite while one fails.",
+      "The package's own tests run on up to four workers.",
+      "The package needs engine 0.12.1 and states it as `min_engine`."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.9.1-5",
+          "E0.9.1-8"
+        ],
+        "text": "**Update the engine to 0.12.1 or later with `tempergraph update`.** The package states `min_engine` 0.12.1, and an older engine refuses it with a message naming both versions. A thread paused in the review or the reading step follows the engine's rule for a changed workflow."
+      },
+      {
+        "ids": [
+          "E0.9.1-1",
+          "E0.9.1-3"
+        ],
+        "text": "Plans: a proving test file counts only if a test ran and failed at the base; a plan command with an argument that is not the file starts no base run. A repository that wants failing names compared declares `names` on a `test_file_failures` entry."
+      },
+      {
+        "ids": [
+          "E0.9.1-6"
+        ],
+        "text": "A repository that names test paths a run never runs lists them in `tests_never_run` in `tempergraph.commands.json`; the plan checks then ask no command for them."
+      },
+      {
+        "ids": [
+          "E0.9.1-8",
+          "E0.9.1-9"
+        ],
+        "text": "Known limits: the review judge's new criterion is unscored until a person labels cases, so its grade is not yet calibrated. A reading item that runs out of retries still ends a run. The engine does not check a ruling for narrowing a criterion."
+      }
     ]
   }
 }
