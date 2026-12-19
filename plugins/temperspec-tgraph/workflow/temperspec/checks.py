@@ -621,10 +621,98 @@ def _related_lines(ctx: Any, related: list[str], step: str | None) -> list[str]:
     return out
 
 
+def _related_list(ctx: Any, plan: fmt.Plan | None) -> list[str]:
+    """The related specs of the change: those of the edited specs, or the plan's specs when none was edited."""
+    specs, _ = _edited_specs(ctx)
+    if specs:
+        return _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
+    return list(plan.specs) if plan is not None and plan.specs else []
+
+
+TEST_LINK = re.compile(r"^(.+?) -> (.+?)::(.*?)( \(only proof\))?( \(lead: .*\))?$")
+
+
+def _test_range(text: str | None, name: str) -> str:
+    """The lines of one test: from the comment and decorator lines above its head to the line before the next test's."""
+    lines = (text or "").splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    for k, (_, head) in enumerate(heads):
+        if head == name:
+            end = starts[k + 1] if k + 1 < len(heads) else len(lines)
+            while end > starts[k] + 1 and not lines[end - 1].strip():
+                end -= 1
+            return places.span(starts[k] + 1, end)
+    return places.span(1, max(1, len(lines)))
+
+
+def _place_rows(ctx: Any, plan: fmt.Plan) -> list[tuple[str, str]]:
+    """(file, what the rows say about it) for each existing file a task row names, once; a removal row's file is absent
+    and a test row's file is a place of the tests. The quick lane's rows are the note's `Files:` line."""
+    note = _quick(ctx)
+    if note is not None:
+        raw = [(f, "the file the triage note's Change section names") for f in note.change_files]
+    else:
+        raw = [(r.file.strip("`"), r.change) for r in plan.rows if r.kind not in ("test", "remove") and r.file]
+    said: dict[str, list[str]] = {}
+    for file, change in raw:
+        if _read_path(ctx, file) is not None:
+            said.setdefault(file, [])
+            if change and change not in said[file]:
+                said[file].append(change)
+    return [(f, "; ".join(c)[:600]) for f, c in said.items()]
+
+
+def _place_lines(ctx: Any, plan: fmt.Plan, links: list[str]) -> list[str]:
+    """The evidence lines of the places the judge's grades rest on (JPL-B1 to JPL-B3): related specs that name touched
+    code, files of rows and tests, each with name, path and lines, the budget of each kind and the mark of each place.
+    The full list goes to a document the lines name; a change with no place has none."""
+    used: set[str] = set()
+    related, _ = places.cap_related(_related_list(ctx, plan))
+    spec_places = places.related_places(related, lambda p: _read_path(ctx, p), _touched(ctx), used)
+    wanted = _place_rows(ctx, plan)
+    sources = _changed_sources(ctx)
+    counts = _source_lines(ctx, list(dict.fromkeys(sources + [f for f, _ in wanted])))
+    size, why = places.budget(None if counts is None else sum(counts.get(p, 0) for p in sources))
+    order = sorted(range(len(wanted)), key=lambda i: (
+        (0, -counts[wanted[i][0]], i) if counts is not None and wanted[i][0] in counts else (1, 0, i)))
+    row_places: list[places.Place] = []
+    for i in order:
+        file, said = wanted[i]
+        numbers = [n for n, _ in _added_lines(ctx, file, reuse=True)]
+        total = len((_read_path(ctx, file) or "").splitlines())
+        lines = places.span(min(numbers), max(numbers)) if numbers else places.span(1, max(1, total))
+        row_places.append(places.Place(places.named(f"file-{file.rsplit('/', 1)[-1]}", used), places.ROWS, file, lines,
+                                      said or "the file as a whole"))
+    tests: dict[tuple[str, str], list[Any]] = {}
+    for link in links:
+        m = TEST_LINK.match(link)
+        if m:
+            entry = tests.setdefault((m.group(2), m.group(3)), [[], False, False])
+            entry[0].append(m.group(1))
+            entry[1] = entry[1] or bool(m.group(4))
+            entry[2] = entry[2] or bool(m.group(5))
+    ranked = sorted(enumerate(tests.items()), key=lambda e: (0 if e[1][1][1] else 1 if e[1][1][2] else 2, e[0]))
+    test_places = [places.Place(places.named(f"test-{name.replace('test_', '', 1)}", used), places.TESTS, file,
+                                _test_range(_read_path(ctx, file), name),
+                                "the test's call and the code it calls, for " + ", ".join(entry[0]))
+                   for _, ((file, name), entry) in ranked]
+    found = spec_places + row_places + test_places
+    places.mark(found, size)
+    statements = [ln for ln in _related_lines(ctx, related, "code") if ln.startswith("Statement of ")]
+    places.write_document(Path(ctx.workdir), places.document(found, size, why, statements) if found else None)
+    return places.evidence_lines(found, size, why)
+
+
 def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
             links: list[str] | None = None, reading: list[str] | None = None,
             facts: list[str] | None = None, *, commands: list[str] | None = None, step: str | None = None,
-            pause: bool = False, matrix: list[str] | None = None) -> Any:
+            pause: bool = False, matrix: list[str] | None = None, placed: list[str] | None = None) -> Any:
     """The result, with the facts a read-only judge cannot get by itself as its evidence. A command judged
     environmental leads the evidence, and the result is marked environmental when no other finding fails, or with
     `pause` (the outcome check) when any environmental finding fails, beside others. `reading` is the lines a
@@ -675,6 +763,7 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     elif plan is not None and plan.specs:
         lines += _related_lines(ctx, list(plan.specs), step)
     lines += matrix or []
+    lines += placed or []
     if links:
         lines.append("Criterion tests: " + "; ".join(links[:40]))
     res = checks.result(found, evidence="\n".join(lines))
@@ -3668,7 +3757,8 @@ def code_check(ctx: Any) -> Any:
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines,
+                  placed=_place_lines(ctx, plan, links))
     res.evidence = _with_adjustment(res.evidence, ctx, "code")
     res.facts = _base_facts(ctx, res, found)
     if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed

@@ -1,6 +1,7 @@
 """What a program can decide about the places the code judge grades from (specs file-spec-index FSI-B11, FSI-B12).
 
-The module is pure: the check hands it texts and numbers and takes lines back. It holds the statement of each related
+The module reads no repository: the check hands it texts and numbers and takes lines back (and the one document of the
+places is written here). It holds the statement of each related
 spec (which behaviours name a file, module or identifier the run touched, or that none does, with what was searched)
 and the cap of the related-specs list with the count of specs left out."""
 
@@ -9,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from . import specfmt as fmt
 
@@ -99,19 +100,27 @@ def _matches(spec_path: str, line: str, touch: Touched) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+def _hits(spec_path: str, text: str,
+          touch: Touched) -> list[tuple[str, tuple[int, int], list[tuple[int, list[str]]]]]:
+    """For each behaviour of a spec that names something the run touched: its id, its span of lines and the lines
+    that name something with the touched names they hold."""
+    out: list[tuple[str, tuple[int, int], list[tuple[int, list[str]]]]] = []
+    for bid, lines in _blocks(text):
+        got = [(n, m) for n, line in lines if (m := _matches(spec_path, line, touch))]
+        if got:
+            filled = [n for n, line in lines if line.strip()]
+            out.append((bid, (lines[0][0], filled[-1] if filled else lines[0][0]), got))
+    return out
+
+
 def statement(spec_path: str, text: str, touch: Touched) -> str:
     """The statement of one related spec: the ids and lines of the behaviours that name something the run touched,
     or that it names none with the numbers searched. A statement over 4,000 characters keeps the ids and the lines
     and says how many names it found instead of listing them."""
-    blocks = _blocks(text)
-    hits: list[tuple[str, list[tuple[int, list[str]]]]] = []
-    for bid, lines in blocks:
-        got = [(n, m) for n, line in lines if (m := _matches(spec_path, line, touch))]
-        if got:
-            hits.append((bid, got))
+    hits = [(bid, got) for bid, _, got in _hits(spec_path, text, touch)]
     if not hits:
         return (f"Statement of {spec_path}: names none (searched {len(touch.files)} files, {len(touch.modules)} "
-                f"modules, {len(touch.names)} identifiers; {len(blocks)} behaviours)")
+                f"modules, {len(touch.names)} identifiers; {len(_blocks(text))} behaviours)")
     full = "; ".join(f"{bid} ({_lines(got)}: {', '.join(dict.fromkeys(x for _, m in got for x in m))})"
                      for bid, got in hits)
     line = f"Statement of {spec_path}: names touched code in {full}"
@@ -139,3 +148,151 @@ def left_out_line(left: int, total: int) -> str:
 def statements(specs: list[str], read: Callable[[str], str | None], touch: Touched) -> list[str]:
     """One statement line for each spec; a spec that cannot be read is stated as naming none with 0 behaviours."""
     return [statement(p, read(p) or "", touch) for p in specs]
+
+
+# -- the places of the code judge (judge-places JPL-B1 to JPL-B3) ---------------------------------------------------
+
+UNIT_LINES = 100  # one place of each kind for every 100 changed source lines, rounded up
+FLOOR = 8
+CEILING = 30
+MAX_READERS = 20  # the places the gate's readers take
+NAME_CHARS = 40
+DIRECTORY = ".tempergraph/places"
+DOCUMENT = f"{DIRECTORY}/code.md"
+SPECS, ROWS, TESTS = "related specs", "files of rows", "tests"
+KINDS = (SPECS, ROWS, TESTS)
+ORDERS = {SPECS: "the spec with the most behaviours that name touched code first",
+          ROWS: "most changed lines first, files with no count after them in plan order",
+          TESTS: "the only proof of a criterion first, then leads, then the rest in the order of the `Criterion tests` line"}
+JUDGE, READER, NOBODY = "the judge", "a reader", "nobody"
+
+
+@dataclass
+class Place:
+    """One place the judge's grade can rest on: its name, path and lines to open, what a reader compares there, and who
+    reads it."""
+
+    name: str
+    kind: str
+    path: str
+    lines: str
+    compare: str = ""
+    mark: str = JUDGE
+    reason: str = ""
+
+
+def slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def named(base: str, used: set[str]) -> str:
+    """A slug of at most 40 characters that no place of the change has yet."""
+    stem = slug(base)[:NAME_CHARS].strip("-") or "place"
+    name, n = stem, 1
+    while name in used:
+        n += 1
+        tail = f"-{n}"
+        name = stem[:NAME_CHARS - len(tail)].rstrip("-") + tail
+    used.add(name)
+    return name
+
+
+def span(start: int, end: int) -> str:
+    return str(start) if start == end else f"{start}-{end}"
+
+
+def budget(total: int | None) -> tuple[int, str]:
+    """The budget of each kind and the rule with its reason: one place per 100 changed source lines, rounded up, within
+    the floor and the ceiling; the floor when the lines are not counted."""
+    if total is None:
+        return FLOOR, ("the floor; changed source lines not counted: no base commit to compare with, or git diff "
+                       "failed")
+    raw = -(-total // UNIT_LINES)
+    note = f", raised to the floor {FLOOR}" if raw < FLOOR else f", cut to the ceiling {CEILING}" if raw > CEILING else ""
+    return min(CEILING, max(FLOOR, raw)), (f"one per {UNIT_LINES} changed source lines, rounded up, floor {FLOOR}, "
+                                           f"ceiling {CEILING}; {total} changed source lines give {raw}{note}")
+
+
+def related_places(specs: list[str], read: Callable[[str], str | None], touch: Touched, used: set[str]) -> list[Place]:
+    """A place for each related spec that names touched code, the spec with the most such behaviours first."""
+    found: list[tuple[int, int, Place]] = []
+    for index, path in enumerate(specs):
+        hits = _hits(path, read(path) or "", touch)
+        if not hits:
+            continue
+        compare = "; ".join(f"{bid} (line{'s' if len(got) > 1 else ''} {', '.join(str(n) for n, _ in got)}): "
+                            f"{', '.join(dict.fromkeys(x for _, m in got for x in m))}" for bid, _, got in hits)
+        stem = path.rsplit("/", 1)[-1].removesuffix(".md").removesuffix(".spec")
+        found.append((-len(hits), index, Place(named(f"spec-{stem}", used), SPECS, path,
+                                               ", ".join(span(a, b) for _, (a, b), _ in hits), compare)))
+    return [p for _, _, p in sorted(found, key=lambda f: f[:2])]
+
+
+def mark(found: list[Place], size: int) -> None:
+    """Mark each place (JPL-B3): for a reader each related spec and each place beyond the budget of its kind, in the
+    order of the evidence, up to the places the readers take; for nobody each other place beyond the budget; for the
+    judge every other place."""
+    taken = 0
+    seen: dict[str, int] = {}
+    for place in found:
+        seen[place.kind] = seen.get(place.kind, 0) + 1
+        beyond = seen[place.kind] > size
+        if not (beyond or place.kind == SPECS):
+            place.mark, place.reason = JUDGE, ""
+        elif taken < MAX_READERS:
+            taken += 1
+            place.mark, place.reason = READER, ""
+        else:
+            place.mark = NOBODY
+            place.reason = f"beyond the budget of {place.kind} ({size}) and the {MAX_READERS} places of the readers are taken"
+
+
+def _line(place: Place) -> str:
+    single = re.fullmatch(r"\d+", place.lines) is not None
+    where = f"{place.path} line{'' if single else 's'} {place.lines}"
+    return f"- {place.name}: {where}; for {place.mark}" + (f": {place.reason}" if place.reason else "")
+
+
+def evidence_lines(found: list[Place], size: int, why: str) -> list[str]:
+    """The lines the judge reads: the budget, the readers' share, the places by kind with their marks and the document
+    that holds the full list."""
+    out = [f"Places budget: {size} places of each kind ({why})"]
+    if not found:
+        return out + ["Places: none, the change has no place"]
+    out.append(f"Places read by a reader: at most {MAX_READERS}, each related spec that names touched code and each "
+               "place beyond the budget of its kind, in the order below")
+    for kind in KINDS:
+        mine = [p for p in found if p.kind == kind]
+        if not mine:
+            out.append(f"Places, {kind}: none")
+            continue
+        out.append(f"Places, {kind} ({len(mine)} place{'' if len(mine) == 1 else 's'}, {ORDERS[kind]}; budget {size}):")
+        out += [_line(p) for p in mine]
+    out.append(f"Places document (the full list): {DOCUMENT}")
+    return out
+
+
+def document(found: list[Place], size: int, why: str, statement_lines: list[str]) -> str:
+    """The full list: every place with what a reader compares there, and the statement of each related spec."""
+    out = ["# Places of the code judge", "", f"Budget: {size} places of each kind ({why})", ""]
+    for kind in KINDS:
+        out += [f"## {kind[0].upper() + kind[1:]}", ""]
+        mine = [p for p in found if p.kind == kind]
+        for p in mine:
+            out += [_line(p), f"  - compare: {p.compare or 'the place as a whole'}"]
+        out += ["- none"] if not mine else []
+        out.append("")
+    if statement_lines:
+        out += ["## Statements of the related specs", "", *[f"- {s}" for s in statement_lines], ""]
+    return "\n".join(out)
+
+
+def write_document(workdir: Path, text: str | None) -> None:
+    """Write the full list beside the check's other state, with a `.gitignore` of its own; remove it when `text` is None."""
+    target = workdir / DOCUMENT
+    if text is None:
+        target.unlink(missing_ok=True)
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    target.write_text(text, encoding="utf-8")
