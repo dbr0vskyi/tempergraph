@@ -2,13 +2,13 @@
 
 ## Task
 
-`batch-queue/tasks/ag2b-the-engine-names-the-outcome-class-of-an-agy-session-from-its-events-exit-code-and-first-stderr-line.md` (issue #338), continued from run ag2b. The caller changed criterion 3: the pause offers the feedback fix; a grant needs the capability mapping of this executor, which belongs to the permission slice (issue 340). Run ag2b built the function, fixtures, table, specs and tests and stopped at criterion 3 (its code report, `docs/tasks/ag2b.report.md`).
+`batch-queue/tasks/ag2b-the-engine-names-the-outcome-class-of-an-agy-session-from-its-events-exit-code-and-first-stderr-line.md` (issue #338), continued from run ag2b. The caller adjusted criterion 3 for this thread (see A2). Run ag2b built the function, fixtures, table, specs and tests and stopped at criterion 3 (its code report, `docs/tasks/ag2b.report.md`).
 
 ## Acceptance criteria
 
 1. A pure function takes the parser's reading of one session's lines (events and unknown-line counts), the exit code (or none) and the first stderr line (or none), and returns an outcome with `ok`, `infra_cause`, `error_kind`, `partial`, `usage_limit`, the denied names and a class word from one closed list written in one place, each word with its reason. It starts no process, reads no environment, clock or file, and raises for no input (a non-integer exit code, a very long or non-UTF-8 stderr line, no events). It uses the engine's existing `InfraCause` and `ErrorKind` words where one fits; where none fits the run stops (C). Proven on every landed observed fixture, through the parser and `summarize`, and the hand-written ones below. Must-fail: the function does not exist on trunk.
 2. A clean success (exit 0, SUCCESS, no denied events, no unknown record) is `ok` true with no infra cause, error kind or usage limit (`s01` to `s04`, `s10`).
-3. A soft denial (exit 0, SUCCESS, one or more denied events, the fixed notice as stderr first line) is NOT a clean success: `ok` false and the class word names it, whatever state the tool step ended in. The run states which existing word carries it (`error_kind` `denied`, unused so far, is the candidate) and shows, by calling the existing gate decision on a stand-in result built from the outcome, that the attempt pauses with cause `tool_access` offering the feedback fix (a grant needs the capability mapping of this executor, which belongs to the permission slice, issue 340), spends no retry and no infra try, and is not rerun after a backoff; if the gate would not, the run stops per the conflict paragraph. Proven with `s05` and a hand-written fixture whose tool step ends DONE before the denied action (row marked derived from the probe findings). The stderr line is carried scrubbed, clipped, and never decides the class.
+3. A soft denial (exit 0, SUCCESS, one or more denied events, the fixed notice as stderr first line) is NOT a clean success: `ok` false and the class word names it, whatever state the tool step ended in. The run states which existing word carries it (`error_kind` `denied`, unused so far, is the candidate) and shows, by calling the existing gate decision on a stand-in result built from the outcome, that the attempt pauses with cause `tool_access` offering the grants, spends no retry and no infra try, and is not rerun after a backoff; if the gate would not, the run stops per the conflict paragraph. Proven with `s05` and a hand-written fixture whose tool step ends DONE before the denied action (row marked derived from the probe findings). The stderr line is carried scrubbed, clipped, and never decides the class.
 4. A deny rule (tool ERROR with a typed error, SUCCESS, no `denied_actions`, exit 0) is classed by typed fields only, with a class word naming it and the failed call kept with its error type; nothing is read from the message text to decide a counter. The run states the class and why, and the report says a workflow cannot tell a deny rule from another failed tool call without reading text. Proven with `s06` and a hand-written tool ERROR with a different message, which must classify the same.
 5. An error result (status ERROR, `finished_reason`, plain `error` string, exit 1, usually no `init` before it) gives `ok` false; the engine's counter follows the typed fields (status, `finished_reason`, exit code) and no text. Unknown model (`s08`) and unknown conversation (`s07`), each with its stderr first line, get the same `error_kind` and different class words, the word taken from the tool's fixed wording as a label only; a string matching neither wording gets the same `error_kind` and a class word for an unlisted error; a planted credential is scrubbed in every field. The run states the `error_kind` (EAG-B14 gives `model`, which spends the retry budget by BUD-B1; the report names that). An error result with no `init` is not `no_output` (difference A): the run reads EAG-B14's clause as covering a stream with no line at all and stops per the conflict paragraph if it cannot. Proven with `s07`, `s08`, a hand-written plain-form error (from capture `err_unknown_conversation`) and an unmatched string.
 6. Exit code 2 with a usage line as stderr first line is an engine-side defect: no infra cause, never a retry of the step by the engine's counters, `ok` false, a class word for an invalid invocation, the first line carried scrubbed and clipped, and it wins over the `no_output` of the empty stdout (difference D). Proven with a hand-written fixture: no stdout lines, exit 2, "flags provided but not defined: -<flag>" (table row: exit code and wording observed in capture `err_invalid_flag`). If the closed lists have no word for it (C) the run stops and asks.
@@ -22,21 +22,22 @@
 
 ## Intent
 
-- Goal: the engine can say, in a test and with no process, what happened in an Antigravity session, in terms the existing gate treats correctly. The one open point from run ag2b is the soft denial's pause: it is accepted as offering the `--feedback` fix, with grants left to the permission slice (#340), so the run can close.
-- In scope: close criterion 3 as the caller changed it (the pause is `tool_access`, offers the feedback fix, spends no retry and no infra try, no backoff rerun); state in the spec that the pause for an `antigravity` denied name offers the feedback fix and no grant until that mapping exists; mark plan row 2.2 and complete the plan; keep every other criterion as ag2b built it.
-- Out of scope: the capability mapping of the executor and any grant for an `antigravity` denied name (#340); carrying the tool's own name for a denied action (it would change EAG-B26); argv, framing, preflight, probe (#339); registration, verbs, settings, messages; live probes; changes to `claude.py`, `launcher.py`, `session.py`, `contracts.py`.
+- Goal: the engine can say, in a test and with no process, what happened in an Antigravity session, in terms the existing gate treats correctly. The one open point from run ag2b is the soft denial's pause, which this thread closes.
+- In scope: close criterion 3 under the caller's adjustment (A2): the pause is `tool_access`, offers the feedback fix, spends no retry and no infra try, no backoff rerun; check that every other criterion, as ag2b built it, still passes.
+- Out of scope: the capability mapping of the executor and any grant for an `antigravity` denied name (#340); carrying the tool's own name for a denied action (it would change EAG-B26); argv, framing, preflight, probe (#339); registration, verbs, settings, messages; live probes; changes to `claude.py`, `launcher.py`, `session.py`, `contracts.py`; any spec edit beyond what a check shows false.
 - Assumptions:
   - A1: criteria 1, 2 and 4 to 13 are built and proven by ag2b (its report shows them `done`) and need no new work beyond a check that they still pass. If wrong: a later step rebuilds a part that stands.
-  - A2: criterion 3 is read as the caller changed it; the first sentence of its gate clause is the only word that differs from the task file. If wrong: the pause must offer grants and the run needs the mapping of #340 first.
+  - A2: the caller's adjustment of criterion 3 governs: the words "offering the grants" in the criterion above are read as "offering the feedback fix", because a grant needs the capability mapping of this executor, which belongs to the permission slice (#340). The criterion is kept as the task file states it. If wrong: the pause must offer grants and the run needs the mapping of #340 first.
   - A3: the architectural spec `plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md` stays met: nothing here names a workflow. If wrong: the suite fails on a name.
   - A4: the soft denial's carrier stays `error_kind` `denied` with class `soft_denial` as ag2b decided. If wrong: EAG-B26 and the stream test change.
 
 ## Existing documents
 
-- `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`: owns the outcome (AGO-B1 to AGO-B19); EAG-B6 and AGO-AC5 state that a soft denial pauses with `tool_access` and spends nothing; none states that the pause offers the feedback fix and no grant.
+- `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`: owns the outcome (AGO-B1 to AGO-B19); EAG-B6 and AGO-AC5 state that a soft denial pauses with `tool_access` and spends nothing.
+- `plugins/tempergraph/docs/specs/run-settings-and-overrides.spec.md`: RST-B29 states the pause payload for `tool_access`: grants for the classes that have one, and for every other class no grant, `retry` with feedback or `stop` (RST-AC8).
 - `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`: the events, the denied events (EAG-B26) and the parser.
-- `plugins/tempergraph/docs/specs/budgets-and-failures.spec.md`: BUD-B11 pauses a denied name with `tool_access` and lists the grants.
-- `plugins/tempergraph/docs/specs/gate-and-human.spec.md`: the `tool_access` entry and its class for a refused name (near line 220).
+- `plugins/tempergraph/docs/specs/budgets-and-failures.spec.md`: BUD-B11 pauses a denied name with `tool_access`.
+- `plugins/tempergraph/docs/specs/gate-and-human.spec.md`: the `tool_access` entry and its class for a refused name.
 - `docs/tasks/ag2b.report.md`: the entry for the denied name `Bash` has no capability, class `unclassified`, fix "retry with --feedback naming the permitted way, or stop".
 
 ## Architectural behaviours
@@ -47,11 +48,11 @@
 
 ## Uncertainties
 
-- U1 existing behaviour: how the gate words the pause for a refused name of an executor with no capability mapping, and which spec should state it (the outcome spec or the gate spec). Shapes which behaviours are written. Route: code
+None
 
 ## Gaps
 
-- G1 spec update: the pause for a soft denial of an `antigravity` session offers the feedback fix and no grant while no capability mapping exists. Owner: `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`, whose AGO-AC5 states only the cause and the counters; `budgets-and-failures.spec.md` states the grants for a name that has a capability. Searched `docs/specs/` for "feedback", "tool_access", "grants": no row for a name with no mapping. Findable
+- G1 existing behaviour: the pause for a refused name with no capability mapping offers the feedback fix and no grant. Searched `docs/specs/` for "feedback", "tool_access", "grants": RST-B29 states it for every class other than the grantable ones. Covered by RST-B29 and RST-AC8
 
 ## Owner decisions
 
