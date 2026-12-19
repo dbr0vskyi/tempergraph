@@ -48,11 +48,20 @@ def test_ocr_ac1_the_longest_matching_prefix_is_the_source(tmp_path: Path) -> No
 @pytest.mark.parametrize("bad", [
     _entry(bound_s=0), _entry(bound_s="600"), _entry(bound_s=True), _entry(bound_s=86_401), _entry(name="Elsewhere"),
     _entry(name="else where"), _entry(name=""), _entry(name="x" * 41), _entry(command="make outside; rm x"),
-    _entry(command="/bin/outside"), _entry(prefix="make ../x"), _entry(prefix=""), _entry(command=7)])
+    _entry(prefix="make ../x"), _entry(prefix=""), _entry(command=7)])
 def test_ocr_ac1_an_entry_that_is_not_a_source_declares_none(tmp_path: Path, bad: dict[str, Any]) -> None:
     # OCR-AC1 (OCR-B1)
     _declare(tmp_path, [bad])
     assert outside_source(tmp_path, ("make", "test")) is None
+
+
+def test_oso_ac5_an_absolute_first_word_is_a_declared_command(tmp_path: Path) -> None:  # OSO-AC5 (OSO-B5)
+    _declare(tmp_path, [_entry(command="/opt/outside/ask-source")])
+    got = outside_source(tmp_path, ("make", "test"))
+    assert got is not None and got.command == "/opt/outside/ask-source"
+    for bad in ("/opt/../bin/x", "make /opt/x", "/opt/x; rm y"):
+        _declare(tmp_path, [_entry(command=bad)])
+        assert outside_source(tmp_path, ("make", "test")) is None, bad
 
 
 def test_ocr_ac1_an_entry_without_a_command_declares_none(tmp_path: Path) -> None:  # OCR-AC1 (OCR-B1)
