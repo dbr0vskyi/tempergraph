@@ -1,5 +1,5 @@
 """The outcome of one `agy` session, named from its events, exit code, first error line and stop reason
-(AGO-B1 to AGO-B19, EAG-B6, EAG-B14; AGO-AC1 to AGO-AC15, EAG-AC9).
+(AGO-B1 to AGO-B19, EAG-B6, EAG-B14; AGO-AC1 to AGO-AC16).
 
 Each test names the criteria it proves in its first comment: the spec's id and `AC <n>` of the task. Every fixture is
 read with the reader below (the `EXIT=` and `STDERR first line:` lines of a file are its exit code and error line), parsed
@@ -142,7 +142,7 @@ def test_the_error_line_alone_changes_no_mark_AGO_AC3_AC1():
     assert clean_with_notice.ok is True and clean_with_notice.class_word == "success"
 
 
-# -- AGO-AC4, EAG-AC9, AGO-AC6: a session that ended SUCCESS ----------------------------------------------------
+# -- AGO-AC4, AGO-AC16, AGO-AC6: a session that ended SUCCESS ----------------------------------------------------
 
 
 @pytest.mark.parametrize("rel", ["observed/s01-init-text.jsonl", "observed/s02-read-file.jsonl",
@@ -173,8 +173,8 @@ def soft_denial_variants() -> dict[str, tuple[list[bytes], int | None, str | Non
 
 
 @pytest.mark.parametrize("variant", ["observed", "tool step ended DONE"])
-def test_a_soft_denial_is_not_a_success_EAG_AC9_AC3(variant: str):
-    # EAG-AC9, EAG-B6, AGO-B5; AC 3
+def test_a_soft_denial_is_not_a_success_AGO_AC16_AC3(variant: str):
+    # AGO-AC16, EAG-B6, AGO-B5; AC 3
     lines, code, notice = soft_denial_variants()[variant]
     o = outcome_of_lines(lines, code, notice)
     assert (o.ok, o.error_kind, o.class_word, o.infra_cause) == (False, "denied", "soft_denial", None)
@@ -184,8 +184,8 @@ def test_a_soft_denial_is_not_a_success_EAG_AC9_AC3(variant: str):
     assert marks(without) == marks(o) and without.class_word == "soft_denial"
 
 
-def test_a_soft_denial_carries_the_notice_scrubbed_EAG_AC9_AC3():
-    # EAG-AC9; AC 3
+def test_a_soft_denial_carries_the_notice_scrubbed_AGO_AC16_AC3():
+    # AGO-AC16; AC 3
     lines, code, _ = soft_denial_variants()["observed"]
     o = outcome_of_lines(lines, code, f"jetski: no output produced {SECRET} " + "x" * 400)
     assert o.error_line is not None and SECRET not in o.error_line and len(o.error_line) <= 200

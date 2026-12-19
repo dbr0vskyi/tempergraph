@@ -61,7 +61,7 @@ def steps_started(ex: ScriptedExecutor) -> int:
 
 @pytest.mark.parametrize("variant", ["observed", "tool step ended DONE"])
 def test_a_soft_denial_pauses_for_tool_access_and_spends_nothing_AGO_AC5(repo: Path, variant: str):
-    # AGO-AC5, EAG-B6, EAG-AC9, BUD-B1, BUD-B11; AC 3
+    # AGO-AC5, EAG-B6, AGO-AC16, BUD-B1, BUD-B11; AC 3
     lines, code, notice = soft_denial_variants()[variant]
     res = result_of(lines, code, notice)
     assert (res.ok, res.error_kind, res.denied, res.infra_cause) == (False, "denied", ("Bash",), None)
