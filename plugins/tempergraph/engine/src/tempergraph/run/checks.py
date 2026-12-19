@@ -323,7 +323,11 @@ class CheckContext:
             key is not None and not self.preview and self.outside_results) else None
         marks: dict[str, Any] = {}
         if source is not None:  # OCR-B4, OCR-B5: before any turn, so a source's call takes none (OCR-B14)
-            out_dir.mkdir(parents=True, exist_ok=True)
+            try:
+                out_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:  # a source never raises the check: the command runs on the machine
+                source = None
+        if source is not None:
             got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
                               recorded_s=self.recorded_s(cmd),
                               out_dir=out_dir, number=len(self.runs) + 1, resolve=self.resolve, python_path=pp)

@@ -179,8 +179,11 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
             output_path=str(out_dir / f"{number}.out"), tail=head_tail(_keep(tail, scrubber), TAIL_CHARS),
             python_path=list(python_path), outcome="finished", prefix=cmd.prefix, cwd=cmd.cwd, source=source.name,
             outside_result="answered", commit_asked=commit, reported_s=float(doc["seconds"]), left_out=named)
-        Path(answer.output_path).write_text(_keep(str(doc["output"]), scrubber), encoding="utf-8")
-        Path(answer.output_path).chmod(0o600)
+        try:
+            Path(answer.output_path).write_text(_keep(str(doc["output"]), scrubber), encoding="utf-8")
+            Path(answer.output_path).chmod(0o600)
+        except OSError:  # a source never raises the check (OCR-B13): the command runs on the machine
+            return Asked("unavailable", commit, seconds_used=used)
         return Asked("answered", commit, answer, used)
     finally:
         own.unlink(missing_ok=True)  # it holds the answer unscrubbed (OCR-B18)

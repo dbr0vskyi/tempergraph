@@ -291,8 +291,11 @@ def workspace_clean(workdir: Path) -> bool:
     here = prefix(workdir)
     skip = False
     for entry in raw.split("\0"):
-        if skip:  # the old path of a rename or copy
+        if skip:  # the old path of a rename or copy: a tracked file that left its place is not clean
             skip = False
+            old = entry[len(here) + 1:] if here and entry.startswith(here + "/") else entry
+            if not old.startswith(".tempergraph"):
+                return False
             continue
         if len(entry) < 4:
             continue
