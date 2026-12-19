@@ -280,7 +280,7 @@
           "E0.9.1-5",
           "E0.9.1-8"
         ],
-        "text": "**Update the engine to 0.12.1 or later with `tempergraph update`.** The package states `min_engine` 0.12.1, and an older engine refuses it with a message naming both versions. A thread paused in the review or the reading step follows the engine's rule for a changed workflow."
+        "text": "**Update the engine to 0.12.1 or later by updating the plugin and the engine.** The package states `min_engine` 0.12.1, and an older engine refuses it with a message naming both versions. A thread paused in the review or the reading step follows the engine's rule for a changed workflow."
       },
       {
         "ids": [

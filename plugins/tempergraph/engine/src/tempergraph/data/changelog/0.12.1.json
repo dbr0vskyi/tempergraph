@@ -437,7 +437,7 @@
     }
   ],
   "release": {
-    "title": "Gates that choose where to go back, a quieter improvement loop and a lost-runner verb",
+    "title": "Gates choose where to go back, a quieter improvement loop, lost-runner hand-over",
     "intro": "A gate's check can now choose the step a run goes back to and say that a criterion cannot be met, and a gate can read each item before its judge. The improvement loop files less and records fixes. Read verbs no longer write. Several additions are listed here as they are, though this is a patch version.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from; the **loop** is the self-improvement loop that files issues about runs.",
     "summary": "New capabilities arrive in a patch version: a gate's check chooses the step a run goes back to and can state that a criterion cannot be met, gates can declare readers before the judge, and `handover` hands a lost runner to the loop, since read verbs now write nothing. The improvement loop files less, holds the rest and records fixes. A package can state its lowest engine, and a blueprint may hold 30 units.",
