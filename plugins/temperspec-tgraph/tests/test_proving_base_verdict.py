@@ -22,9 +22,12 @@ PYTEST = "python -m pytest"
 
 def _gate(tmp_path: Path, runs: dict[str, Any], declared: dict[str, Any], prefix: str = "pytest") -> Any:
     files = [f"tests/test_{name}.py" for name in runs]
-    root, base = build(tmp_path, base={"src/util.py": "VALUE = 1\n"}, head={f: PASSING for f in files},
+    # the code row's file is one the change adds: a marked row whose file did not change fails `ts-code-changed`, and no
+    # base run starts while a criterion that needs no command fails (VCG-B6)
+    root, base = build(tmp_path, base={"src/util.py": "VALUE = 1\n"},
+                       head={**{f: PASSING for f in files}, "src/added.py": "X = 1\n"},
                        rows=[(f"1.{n}", "test", f, "AC 1", "") for n, f in enumerate(files, 1)]
-                       + [("9.9", "code", "src/util.py", "", "")],
+                       + [("9.9", "code", "src/added.py", "", "")],
                        proof=[("AC 1", f, f"{prefix} {f}") for f in files], declared=declared)
     res, _ = gate(root, base, script={f"{prefix} tests/test_{n}.py": run for n, run in runs.items()})
     return res

@@ -3478,6 +3478,45 @@ def _with_adjustment(evidence: str, ctx: Any, gate: str) -> str:
     return f"{evidence}\n{block}" if block and evidence else (block or evidence)
 
 
+# VCG-B6: the criteria of `code_check` that read only the plan, the report, the session's record, the git state and
+# files, and start no process but read-only git, so they are decided before any verification command starts.
+# `ts-code-rows` and `ts-code-changed` come first in `code_check`, then the rest in the block before `_run_commands`.
+# `ts-code-proof` (the collection command), `ts-code-without` (the base runs) and `ts-code-covered` (kept after the
+# commands) are decided after them.
+NEEDS_NO_COMMAND = ("ts-code-rows", "ts-code-changed", "ts-code-named", "ts-code-order", "ts-code-lane",
+                    "ts-code-ruleread", "ts-code-commit", "ts-code-leads")
+# VCG-B7: the criteria of `outcome_check` decided before `ts-verify`; a failure of one keeps every command from starting.
+OUTCOME_NEEDS_NO_COMMAND = ("ts-committed", "ts-spec-form", "ts-spec-cap", "ts-spec-links", "ts-spec-fresh",
+                            "ts-traced")
+NOT_STARTED = ("The verification commands were not started because a criterion that needs no verification command "
+               "failed: ")
+
+
+def _withheld(ctx: Any, plan: fmt.Plan, head: list[CheckFinding], lead_found: list[CheckFinding],
+              order_found: list[CheckFinding], named_found: list[CheckFinding], lane_found: list[CheckFinding],
+              ruleread_found: list[CheckFinding], commit_found: list[CheckFinding], *, read: bool = True) -> Any:
+    """VCG-B6 to VCG-B11: the result of a code check that started no verification command because a criterion that
+    needs none failed: each command `not run`, one line naming the failing criteria, the verification criterion and
+    the three decided after the commands left undecided, no list of passed commands and no `Base proof:` line."""
+    decided = head + lead_found + order_found + named_found + lane_found + ruleread_found + commit_found
+    failing = list(dict.fromkeys(str(f.criterion) for f in decided if f.status == "fail"))
+    lines = [f"`{cmd}`: not run" for cmd in plan.commands] + [NOT_STARTED + ", ".join(failing)]
+    left = "not decided on this attempt: no verification command was started"
+    found = (head + [_find("maybe", "ts-code-verify", message="the verification commands were not run on this attempt")]
+             + lead_found + order_found + named_found + [_find("n_a", "ts-code-proof", message=left)] + lane_found
+             + [_find("n_a", "ts-code-without", message=left), _find("n_a", "ts-code-covered", message=left)]
+             + ruleread_found + commit_found)
+    verification.clear_base_proof(Path(ctx.workdir))
+    if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
+        found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
+    # an unfinished plan reads nothing and runs nothing (PHC-B13): its early return passes `read=False`
+    res = _result(ctx, found, plan, reading=_reading_lines(ctx) if read else None, commands=lines,
+                  step="code" if read else None)
+    res.evidence = _with_adjustment(res.evidence, ctx, "code")
+    res.facts = _base_facts(ctx, res, found)
+    return res
+
+
 def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-proof, ts-code-lane, ts-code-commit,
     ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads, ts-code-covered, ts-code-without.
@@ -3542,8 +3581,11 @@ def code_check(ctx: Any) -> Any:
                   for r in plan.rows if status.get(r.id) != "done" and not ctx.preview][:10]
     else:
         found += _marks(plan, "ts-code-rows", path, done=True)
-    if any(f.status == "fail" for f in found):  # the cheap return: nothing is run on an unfinished plan
-        return _result(ctx, found + ([] if ctx.preview else [_committed(ctx, "ts-code-commit")]), plan)
+    if any(f.status == "fail" for f in found):  # an unfinished plan: nothing is run on it (VCG-B6)
+        tail = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]
+        if _commands(ctx, plan, "ts-code-verify"):  # a refused list stays first (VCG-B3, VCG-B12)
+            return _result(ctx, found + tail, plan)
+        return _withheld(ctx, plan, found, [], [], [], [], [], tail, read=False)
     found.append(_ok("ts-code-rows", report_path if quick else path))
     if quick or not routing.own_base(ctx.git):
         found.append(_find("n_a", "ts-code-changed", message="the quick lane has no plan to mark" if quick else
@@ -3559,6 +3601,19 @@ def code_check(ctx: Any) -> Any:
                               "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in plan.rows if r.file and r.file not in changed and r.id not in skip
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
+    # VCG-B6: the criteria that need no verification command are decided before any command starts (NEEDS_NO_COMMAND)
+    leads = _leads(ctx)  # its git runs are asked for with reuse
+    lead_found = _lead_findings(leads, "ts-code-leads")
+    order_found = _test_first(ctx, plan, "ts-code-order")
+    named_found = (_named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
+                   if report is not None and not ctx.preview else [])
+    lane_found = _lane(ctx, "ts-code-lane")
+    ruleread_found = _ruleread(ctx, "code", "ts-code-ruleread")
+    commit_found = [] if ctx.preview else [_committed(ctx, "ts-code-commit")]
+    decided = found + lead_found + order_found + named_found + lane_found + ruleread_found + commit_found
+    if any(f.status == "fail" for f in decided) and not _commands(ctx, plan, "ts-code-verify"):
+        return _withheld(ctx, plan, found, lead_found, order_found, named_found, lane_found, ruleread_found,
+                         commit_found)
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
     base_found, base_lines = _base_runs(ctx, plan, quick, any(f.status == "fail" for f in verified))
@@ -3570,18 +3625,12 @@ def code_check(ctx: Any) -> Any:
     else:
         verification.clear_base_proof(Path(ctx.workdir))
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
-    leads = _leads(ctx)  # its git runs are asked for with reuse
     matrix_lines: list[str] = []
     proof, links = _proof(ctx, plan, "ts-code-proof", leads, check="code", lines=matrix_lines)
-    found += _lead_findings(leads, "ts-code-leads")
-    found += _test_first(ctx, plan, "ts-code-order")
-    if report is not None and not ctx.preview:
-        found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
-    found += proof + _lane(ctx, "ts-code-lane")
+    found += lead_found + order_found + named_found
+    found += proof + lane_found
     found += _covered_lead(ctx, plan, "ts-code-covered")
-    found += _ruleread(ctx, "code", "ts-code-ruleread")
-    if not ctx.preview:
-        found.append(_committed(ctx, "ts-code-commit"))
+    found += ruleread_found + commit_found
     if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
@@ -3842,6 +3891,11 @@ def outcome_check(ctx: Any) -> Any:
             found.append(_find("fail", "ts-verify", path, "the plan cannot be read"))
         elif differing := _list_findings(ctx, plan, "ts-verify"):
             found += differing  # a fact no step can change: the run pauses and no command starts for the refused list
+        elif failing := list(dict.fromkeys(str(f.criterion) for f in found
+                                           if f.status == "fail" and f.criterion in OUTCOME_NEEDS_NO_COMMAND)):
+            # VCG-B7: a criterion that needs no verification command failed; start none
+            command_lines += [f"`{cmd}`: not run" for cmd in plan.commands] + [NOT_STARTED + ", ".join(failing)]
+            found.append(_find("maybe", "ts-verify", message="the verification commands were not run on this attempt"))
         else:
             verified, got_lines = _run_commands(ctx, plan, "ts-verify", compare=True)
             found += verified
