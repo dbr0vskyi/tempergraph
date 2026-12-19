@@ -342,6 +342,39 @@
       "line": "The engine reads Antigravity output lines into session events in a test only; no user-visible behaviour changes.",
       "group": "Runs",
       "note": "A new module of the executors folder turns the lines of an Antigravity run into the session events, keeps a record of reason and length for each line it cannot read, and scrubs every text it carries. No executor registers it and no verb calls it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.12.1-16",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine names the outcome of an Antigravity `agy` session from its events, exit code, first error line and stop reason in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the function is reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGO-AC1",
+        "AGO-AC2",
+        "AGO-AC3",
+        "AGO-AC4",
+        "AGO-AC5",
+        "AGO-AC6",
+        "AGO-AC7",
+        "AGO-AC8",
+        "AGO-AC9",
+        "AGO-AC10",
+        "AGO-AC11",
+        "AGO-AC12",
+        "AGO-AC13",
+        "AGO-AC14",
+        "AGO-AC15"
+      ],
+      "line": "The engine can name an Antigravity session's outcome in a test only; no user-visible behaviour changes.",
+      "group": "Runs",
+      "note": "A pure function in the Antigravity module of the executors folder gives the outcome of one session from the lines the reader parsed, the exit code, the first line of error output and the reason the engine stopped the process: whether it succeeded, which marks a session result takes and one word of a closed list of classes. No executor registers it and no verb calls it, so no run, setting or document changes."
     }
   ],
   "release": {
