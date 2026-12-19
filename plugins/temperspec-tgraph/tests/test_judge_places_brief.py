@@ -6,6 +6,7 @@ place, while one that marks a listed place it did not open is read again once an
 from __future__ import annotations
 
 import dataclasses
+import importlib
 import json
 import re
 import subprocess
@@ -30,10 +31,14 @@ NOTE = ("# Triage: O-4\n\n## Task\n\nA task.\n\n## Acceptance criteria\n\n1. A t
 FIXTURE = ROOT / "evals" / "checks" / "discovery" / "must-pass" / "2-new-spec"
 HAND = f"docs/tasks/{TASK}.handoff.md"
 STATEMENT = "Statement of docs/specs/cli.spec.md: names none (searched 2 files, 1 modules, 3 identifiers; 4 behaviours)"
-LISTED = "stand-in-evidence.json"
+LISTED = "stand-in-places.json"  # the places the stand-in check lists, committed to the repository by the test
+places = importlib.import_module("tgwf_temperspec.places")  # loading the package makes its modules importable
 
 
 def passes(ctx: Any) -> CheckResult:
+    path = Path(ctx.workdir) / LISTED
+    listed = [places.Place(**d) for d in json.loads(path.read_text(encoding="utf-8"))] if path.is_file() else []
+    places.write_readers(Path(ctx.workdir), listed)
     return CheckResult(result="PASS", evidence="stand-in\n" + STATEMENT + "\nPlaces, tests (1 place): - t1")
 
 
@@ -139,7 +144,11 @@ def repo(tmp_path: Path) -> Path:
     return root
 
 
-def _go(repo: Path, stand: Stand) -> Any:
+def _go(repo: Path, stand: Stand, listed: list[Any] | None = None) -> Any:
+    if listed:
+        (repo / LISTED).write_text(json.dumps([dataclasses.asdict(p) for p in listed]), encoding="utf-8")
+        for args in (("add", "-A"), ("commit", "-q", "--allow-empty", "-m", "places")):
+            subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
     registry = Registry()
     registry.register(stand)
     return start(_spec(False), TASK, {"request": "x", "task_id": TASK}, repo, registry,
@@ -204,9 +213,12 @@ def test_jpl_ac9_a_place_nobody_read_is_unverifiable_and_a_timed_out_reader_is_n
     # JPL-AC9, AC 5: the brief grades UNVERIFIABLE what rests on a place nobody read, and the judge's input names the
     # place whose reader timed out
     stand = Stand("settled")
-    out = _go(repo, stand)
+    listed = [places.Place("beta", places.ROWS, "src/tool/b.py", "1-40", "Add the b module", places.READER)]
+    out = _go(repo, stand, listed)
     assert out.exit_code == 0, out.message
+    assert "reader" in _code_kinds(stand)
     prompt = stand.prompts[0]
+    assert "### beta\nNot read: timed_out" in prompt
     assert "unverifiable" in prompt.lower() and "left out" in prompt
     # the brief keeps the file rules and names no document of another repository
     for held in ("beyond the reading budget", "is never marked unread", "quote the line"):
