@@ -70,7 +70,7 @@ WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to gra
 
 ### JRD-B8 A file a row names is opened before the row is graded
 
-WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to open with the read tool the file that a row or a criterion names before it grades that row or criterion, except a place that the code gate's evidence gives as settled by the check or as read by a reader ([JPL-B8](judge-places.spec.md), [JPL-B9](judge-places.spec.md)), and that lines a search printed are not a reading of the file.
+WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to open with the read tool the file that a row or a criterion names before it grades that row or criterion, unless the code gate's evidence gives the place as settled by the check or as read by a reader ([JPL-B8](judge-places.spec.md), [JPL-B9](judge-places.spec.md)), and that lines a search printed are not a reading of the file.
 
 - GIVEN the brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge WHEN each text is read THEN each tells the judge to open with the read tool the file a row or a criterion names before grading it, and says that lines a search printed are not a reading of that file
 

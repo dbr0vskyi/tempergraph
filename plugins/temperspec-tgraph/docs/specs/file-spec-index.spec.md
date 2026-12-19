@@ -65,7 +65,7 @@ WHEN a spec names an owner of a file under its `## Depends on` (CAPL-B4) THE ind
 
 ### FSI-B7 The related specs of a gate include the specs that depend on an edited spec
 
-WHEN a gate's evidence lists the related specs of the specs a run edited THE check SHALL list each spec that names an edited spec under `## Depends on`, beside the specs an edited spec links and the specs the plan names, all of them or, when it lists fewer, all but the number that FSI-B12 says it left out.
+WHEN a gate's evidence lists the related specs of the specs a run edited THE check SHALL list each spec that names an edited spec under `## Depends on`, beside the specs an edited spec links and the specs the plan names, except the specs that FSI-B12 counts as left out.
 
 - GIVEN an edited `a.spec.md` and an unedited `b.spec.md` whose Depends on names it WHEN the code check runs THEN its evidence lists `b.spec.md` among the related specs
 - GIVEN an unedited spec whose Depends on names no edited spec and that no edited spec links WHEN the code check runs THEN it is not among the related specs
@@ -93,7 +93,7 @@ WHEN the outcome check runs THE check SHALL record the number of specs it report
 
 ### FSI-B11 Each related spec has a statement of what it names
 
-WHEN the code check lists a related spec in its evidence THE check SHALL give a statement for that spec: the ids of the behaviours, and the lines of the spec, that name a file, a module or an identifier the run touched, or that no behaviour or scenario of the spec names one, with the numbers of touched files, modules and identifiers and of behaviours it searched.
+WHEN the code check lists a related spec in its evidence THE check SHALL give a statement for that spec: either the ids of the behaviours, and the lines of the spec, that name a file, a module or an identifier the run touched, or, when no behaviour or scenario of the spec names one, that the spec names none, with the numbers of touched files, modules and identifiers and of behaviours it searched.
 
 - GIVEN a related spec whose behaviour `X-B3` holds, on its line 41, the path of a changed source file ([JRD-B1](judge-reading.spec.md)) WHEN the code check lists the spec THEN its statement gives `X-B3` and line 41
 - GIVEN a related spec whose behaviour holds in a code span the name of a function that a changed source file defines, with a line of the definition that the run added WHEN the code check lists the spec THEN its statement gives the id of that behaviour and the line
@@ -103,9 +103,9 @@ WHEN the code check lists a related spec in its evidence THE check SHALL give a 
 
 WHEN the evidence of the code check lists fewer related specs than the check found for the change THE check SHALL say in the evidence how many related specs it left out.
 
-- GIVEN a change with 45 related specs and evidence that lists 40 WHEN the code check runs THEN the evidence says that 5 were left out
-- GIVEN a change with 45 related specs and evidence that lists all 45 WHEN the code check runs THEN the evidence says nothing of related specs left out
-- GIVEN a run that edited no spec and a plan that names 45 specs, of which the evidence lists 40 WHEN the code check runs THEN the evidence says that 5 were left out
+- GIVEN a change with 9 related specs and evidence that lists 6 WHEN the code check runs THEN the evidence says that 3 were left out
+- GIVEN a change with 9 related specs and evidence that lists all 9 WHEN the code check runs THEN the evidence says nothing of related specs left out
+- GIVEN a run that edited no spec and a plan that names 8 specs, of which the evidence lists 5 WHEN the code check runs THEN the evidence says that 3 were left out
 
 ## Acceptance criteria
 
@@ -119,5 +119,5 @@ WHEN the evidence of the code check lists fewer related specs than the check fou
 - FSI-AC8 (FSI-B8): The plan check's evidence holds the index entry of a file the plan's rows name and none of a file they do not name
 - FSI-AC9 (FSI-B9): The code check reports a `maybe` finding of `ts-code-covered` naming the spec, the file and the test for a changed file that a test of an untouched spec reads, fails nothing for it, reports at most 8 for a run and none when the plan names the spec or no test reads the file
 - FSI-AC10 (FSI-B10): The outcome check's fact `collateral-edits` holds the number of specs reported under `ts-collateral`, and `0` for a run that edited no spec
-- FSI-AC11 (FSI-B11): In a fixture run of the package through its public run entry, a change with 12 related specs of which 2 name a changed source file gives the judge's input a statement for each of the 12: for the 2, the ids of the behaviours and the lines of the spec that name the file, and for the other 10, that they name none, with the numbers of touched files, modules and identifiers and of behaviours searched
-- FSI-AC12 (FSI-B12): The evidence of the code check for a change with 45 related specs says that 5 were left out when it lists 40, says nothing of related specs left out when it lists all 45, and says the same of the specs the plan names when the run edited no spec
+- FSI-AC11 (FSI-B11): In a fixture run of the package through its public run entry, a change whose related specs include one that names a changed source file and one that names none gives the judge's input a statement for each: for the first, the ids of the behaviours and the lines of the spec that name the file, and for the second, that it names none, with the numbers of touched files, modules and identifiers and of behaviours searched
+- FSI-AC12 (FSI-B12): The evidence of the code check of a fixture change says how many related specs it left out when it lists fewer than the check found, says nothing of related specs left out when it lists all it found, and says the same of the specs the plan names when the run edited no spec
