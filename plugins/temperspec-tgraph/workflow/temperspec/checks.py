@@ -22,6 +22,7 @@ from tempergraph.api import CheckFinding, checks
 from . import (
     continued,
     fileindex,
+    places,
     regeneration,
     removal,
     review,
@@ -563,15 +564,35 @@ def _regenerated(ctx: Any) -> list[str]:
             if all(_step_of(subject) == "regeneration" for _, subject, paths in history if p in paths)]
 
 
-def _reading_lines(ctx: Any) -> list[str]:
-    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
-    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+def _changed_sources(ctx: Any) -> list[str]:
+    """The changed source files of the run (JRD-B1)."""
     sources = [p for p in ctx.git.changed_paths
                if not p.startswith((".claude/rules/", traceability.DIRECTORY)) and not p.endswith(".md")]
     if _prepared_commands(ctx):
         sources = [p for p in sources if p != routing.COMMANDS_FILE]
     written = _regenerated(ctx)
-    sources = [p for p in sources if p not in written]
+    return [p for p in sources if p not in written]
+
+
+def _touched(ctx: Any) -> places.Touched:
+    """What the run touched, for the statement of each related spec (FSI-B11): the changed source files, their module
+    names and the identifiers whose definition the run added or removed (a removed file's, read at the base)."""
+    sources = _changed_sources(ctx)
+    names: list[str] = []
+    for p in sources[:200]:
+        if not p.endswith(places.IDENTIFIER_SUFFIXES):
+            continue
+        now = _read_path(ctx, p)
+        base = _at_base(ctx, p) if routing.own_base(ctx.git) else None
+        added = [n for n, _ in _added_lines(ctx, p, reuse=True)] if now is not None else []
+        names += places.touched_identifiers(now, base, added)
+    return places.touched(sources, names)
+
+
+def _reading_lines(ctx: Any) -> list[str]:
+    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
+    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+    sources = _changed_sources(ctx)
     counts = _source_lines(ctx, sources)
     rule = f"one per {LINES_PER_FILE} lines, floor {READING_FLOOR}, ceiling {READING_CEILING}"
     if counts is None:
@@ -586,6 +607,18 @@ def _reading_lines(ctx: Any) -> list[str]:
 
 
 SOURCE_FILES = "Changed source files"
+
+
+def _related_lines(ctx: Any, related: list[str], step: str | None) -> list[str]:
+    """The `Related specs:` line (up to the cap), the count of specs left out beyond it (FSI-B12) and, at the code
+    check, the statement of each listed spec (FSI-B11)."""
+    kept, left = places.cap_related(related)
+    out = ["Related specs: " + (", ".join(kept) or "none")]
+    if left:
+        out.append(places.left_out_line(left, len(related)))
+    if step == "code" and kept and ctx.git is not None:
+        out += places.statements(kept, lambda p: _read_path(ctx, p), _touched(ctx))
+    return out
 
 
 def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
@@ -638,9 +671,9 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     if specs:
         lines.append("Edited specs: " + ", ".join(specs))
         related = _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
-        lines.append("Related specs: " + (", ".join(related[:40]) or "none"))
+        lines += _related_lines(ctx, related, step)
     elif plan is not None and plan.specs:
-        lines.append("Related specs: " + ", ".join(plan.specs[:40]))
+        lines += _related_lines(ctx, list(plan.specs), step)
     lines += matrix or []
     if links:
         lines.append("Criterion tests: " + "; ".join(links[:40]))
