@@ -440,7 +440,7 @@
     "title": "Fewer false stops, clearer stops, and a quieter improvement loop",
     "intro": "A gate's check can send a run back to the right step or say that a criterion cannot be met. One command shows a stop in full, and the improvement loop files fewer issues. This patch version also adds capabilities; the project's convention would make it a minor version, and it is released as a patch for timing.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; the **base** is the commit a run's change is measured from; the **loop** is the self-improvement loop that files issues about runs.",
-    "summary": "Runs stop less for reasons that are not your change's fault: a gate's check can name the step to go back to or state that a criterion cannot be met, and a killed command pauses the run without spending a retry. `why <thread> --full` shows a stop whole. The improvement loop files a finding only after a second run sees it, and records fixes. A package that needs a newer engine is refused, with both versions named.",
+    "summary": "Runs stop less for reasons that are not your change's fault: a gate's check can name the step to go back to or state that a criterion cannot be met, and a killed command pauses the run without spending a retry. `why <thread> --full` shows a stop whole. The improvement loop holds most findings until a second run sees them, and records fixes. A package that needs a newer engine is refused, with both versions named.",
     "highlights": [
       "Fewer wasted retries: a gate's check can pick the step a run goes back to, and can state that a criterion cannot be met, which pauses the run for you and spends no retry.",
       "A killed command or a spent wait pauses the gate and spends no retry, also when the check's result was refused as malformed.",
@@ -450,7 +450,7 @@
       "The loop can tell you whether a fix worked: `improve fix` records one, `improve filed` shows each filed finding's state, and `report --loop` gives issue precision, the effect of fixes and time to fix, or says there are not enough runs.",
       "Clear refusal when a package needs a newer engine: `run` and `resume` refuse it before any session, name both versions and `tempergraph update`, and `resume` leaves the thread unchanged.",
       "A gate can read each item of a set in its own session before its judge; the judge sees the results, ended reads are kept when an attempt reruns, and their cost counts against the run's cap.",
-      "Read commands never change anything: `status`, `attention`, `stop` and `why` only read, and `handover` hands a lost runner to the improvement loop.",
+      "Reading never changes a run: `status`, `attention` and `why` only read, and a lost runner is handed to the improvement loop only by `handover`.",
       "The help for a ruling now says it only clarifies a criterion; leaving one out or changing it is done with a continued thread, and the stop document shows that command.",
       "A blueprint may hold up to 30 units, where it held 20. An engine installed from the published wheel or source archive now answers about change notes as the staged engine does.",
       "A grader trial that loses a case is marked not comparable and opens no pull request.",
