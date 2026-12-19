@@ -120,6 +120,15 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repo:
     return r
 
 
+def test_ocr_ac1_the_source_is_the_one_the_base_declares_not_the_workspace(repo: Repo) -> None:
+    # OCR-AC1 (OCR-B1, OSO-B1), AC 1, AC 4: a declaration removed in the workspace after the base changes nothing
+    base = gitmod.git(["rev-parse", "HEAD"], repo.root).strip()
+    repo.commit({"tempergraph.commands.json": json.dumps({"schema_version": 1, "outside_sources": []})}, "undeclare")
+    run = repo.ctx(git=checkmod.GitFacts(base=base)).run(COMMAND, reuse=True)
+    assert repo.starts() == 1 and repo.machine_runs() == 0
+    assert run.source == "elsewhere"
+
+
 def test_ocr_ac4_a_source_answers_the_call_and_no_process_of_the_command_starts(repo: Repo) -> None:
     # OCR-AC4, OCR-AC7, AC 2
     run = repo.ctx().run(COMMAND, reuse=True)
