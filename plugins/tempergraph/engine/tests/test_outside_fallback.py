@@ -19,7 +19,7 @@ from .test_outside_calls import COMMAND, Repo
 
 repo = shared.repo  # the fixture, shared by name
 
-WORDS = {"answered", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
+WORDS = {"answered", "no base commit", "source program changed", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
          "tree differs", "other commit", "changed while asked"}
 
 
@@ -153,7 +153,7 @@ def test_ocr_ac3_no_seconds_above_the_need_is_not_asked(repo: Repo, monkeypatch:
 
 
 def test_ocr_ac3_no_git_and_no_commit_are_not_asked(repo: Repo, tmp_path: Path) -> None:
-    # OCR-AC3 (OCR-B5)
+    # OCR-AC3 (OCR-B5), AC 6: a run with no base commit asks no source and says `no base commit`
     for name, init in (("nogit", False), ("nocommit", True)):
         root = tmp_path / name
         root.mkdir()
@@ -161,10 +161,10 @@ def test_ocr_ac3_no_git_and_no_commit_are_not_asked(repo: Repo, tmp_path: Path) 
             gitmod.git(["init", "--quiet"], root)
         for f in ("fake.py", "cmd.py", "tempergraph.commands.json"):
             (root / f).write_text((repo.root / f).read_text(encoding="utf-8"), encoding="utf-8")
-        ctx = repo.ctx()
+        ctx = repo.ctx(git=None if not init else checkmod.GitFacts())
         ctx.workdir, ctx.reuse_store = root, tmp_path / f"{name}.jsonl"  # one store each: the files are the same
         run = ctx.run(COMMAND, reuse=True)
-        assert run.outside_result == "not asked" and run.exit_code == 1 and "commit_asked" not in run.to_json()
+        assert run.outside_result == "no base commit" and run.exit_code == 1 and "commit_asked" not in run.to_json()
     assert repo.starts() == 0
 
 

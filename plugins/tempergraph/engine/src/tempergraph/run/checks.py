@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn, outside, recorded
+from tempergraph.run import command_turn, outside, outside_origin, recorded
 from tempergraph.run.commands import (
     BaseView,
     CommandRefusal,
@@ -30,7 +30,6 @@ from tempergraph.run.commands import (
     declared_long,
     environment_loops,
     long_commands,
-    outside_source,
     python_path_outside,
     resolve_command,
     run_command,
@@ -311,39 +310,46 @@ class CheckContext:
         asked = reuse and self.reuse_store is not None
         named = sorted(set(leave_out)) if asked else []  # CRR-B4: only a call that asked for reuse records its paths
         key = reuse_key(cmd, self.workdir, pp, named) if asked else None
+        org: outside_origin.Origin | None = None
+        if key is not None and self.outside_results:  # OSO-B1 to OSO-B4: the base commit's declaration, read once
+            org = outside_origin.origin(self.workdir, self.git.base if self.git is not None else "", cmd.argv,
+                                        self.outside_program_folders, self.main_checkout)
+        differs = org is not None and org.declaration_differs
         if key is not None:
-            hit = _stored(self.reuse_store, key,
-                          outside=self.outside_results and outside_source(self.workdir, cmd.argv) is not None)
+            hit = _stored(self.reuse_store, key, outside=org is not None and org.source is not None)
             if hit is not None:
                 hit.python_path = pp
                 hit.left_out = named
+                hit.declaration_differs = False  # OCR-B4: a stored run carries no mark of this call
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        source = outside_source(self.workdir, cmd.argv) if (
-            key is not None and not self.preview and self.outside_results) else None
+        source = org.source if (org is not None and not self.preview) else None
         marks: dict[str, Any] = {}
+        if org is not None and not self.preview and org.word and org.declared is not None:
+            marks = {"source": org.declared.name, "outside_result": org.word, "commit_asked": ""}  # OSO-B2, OSO-B4
         if source is not None:  # OCR-B4, OCR-B5: before any turn, so a source's call takes none (OCR-B14)
             try:
                 out_dir.mkdir(parents=True, exist_ok=True)
             except OSError:  # a source never raises the check: the command runs on the machine
                 source = None
-        if source is not None:
+        if source is not None and org is not None:
             got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
                               recorded_s=self.recorded_s(cmd),
-                              out_dir=out_dir, number=len(self.runs) + 1, resolve=self.resolve, python_path=pp)
+                              out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp)
             if got.run is not None:
                 answer = got.run
                 self.runs.append(answer)
                 if answer.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()) and key is not None:
                     _store(self.reuse_store, key, answer, unit=self._unit())
+                answer.declaration_differs = differs
                 return answer
             marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked}
             if got.seconds_used:  # OCR-B13: the source's seconds count against the check's limit
                 left = self.deadline_s
                 if left < min_start_s or left <= 0:
                     r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp, prefix=cmd.prefix,
-                                   cwd=cmd.cwd or None, reason="no time left", **marks)
+                                   cwd=cmd.cwd or None, reason="no time left", declaration_differs=differs, **marks)
                     self.runs.append(r)
                     return r
                 seconds = min(seconds, left) if read_from is None else seconds
@@ -365,6 +371,7 @@ class CheckContext:
             if marks:
                 spent.source, spent.outside_result, spent.commit_asked = (
                     str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
+            spent.declaration_differs = differs
             return spent
         over = self._other_holds()
         try:
@@ -386,6 +393,7 @@ class CheckContext:
                              unit=self._unit())
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
             self._row(key, cmd, r, False)
+        r.declaration_differs = differs  # after the row: a stored run carries no mark (OCR-B4)
         return r
 
     def _unit(self) -> str | None:
@@ -949,7 +957,7 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         left_out=[str(p) for p in doc.get("left_out") or []],
         overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""),
         source=str(doc["source"]) if doc.get("source") else None, outside_result=str(doc.get("outside_result") or ""),
-        commit_asked=str(doc.get("commit_asked") or ""),
+        commit_asked=str(doc.get("commit_asked") or ""), declaration_differs=bool(doc.get("declaration_differs")),
         reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None)
 
 
@@ -1135,6 +1143,8 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
                 entry["commit_asked"] = str(r["commit_asked"])
             if r.get("reported_s") is not None:
                 entry["reported_s"] = r["reported_s"]
+        if r.get("declaration_differs"):  # OSO-B3: its own gate, a call with no source shows it too
+            entry["declaration_differs"] = True
         entries.append(entry)
     if not runs:
         return [], 0, None

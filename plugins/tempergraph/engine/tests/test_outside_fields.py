@@ -7,12 +7,13 @@ import time
 from pathlib import Path
 from typing import Any
 
+from tempergraph import git as gitmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import recorded
 from tempergraph.run.commands import CommandRun, ResolvedCommand
 
 ARGV = ("make", "check")
-WORDS = {"answered", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
+WORDS = {"answered", "no base commit", "source program changed", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
          "tree differs", "other commit", "changed while asked"}
 
 
@@ -55,15 +56,38 @@ def test_ocr_ac11_the_check_entry_holds_the_fields_of_a_call_left_to_a_source() 
     assert "tail" not in json.dumps(entries) and "output" not in json.dumps(entries)
 
 
+def test_oso_ac3_declaration_differs_is_written_only_when_true_and_read_back() -> None:  # OSO-AC3 (OSO-B3)
+    marked = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="answered",
+                        declaration_differs=True).to_json()
+    assert marked["declaration_differs"] is True
+    assert checkmod.command_run_from(json.loads(json.dumps(marked))).declaration_differs is True
+    plain = CommandRun(argv=ARGV, exit_code=1, finished=True).to_json()
+    assert "declaration_differs" not in plain
+    assert checkmod.command_run_from(plain).declaration_differs is False
+    # a call with no source still shows the mark: the entry's own gate, not the `source` gate
+    bare = CommandRun(argv=ARGV, exit_code=1, finished=True, declaration_differs=True).to_json()
+    a, b, c = checkmod.command_entries([marked, bare, plain])[0]
+    assert a["declaration_differs"] is True and b["declaration_differs"] is True
+    assert "declaration_differs" not in c
+
+
 def _declare(repo: Path) -> None:
     (repo / "tempergraph.commands.json").write_text(json.dumps({"schema_version": 1, "outside_sources": [
         {"prefix": "git --version", "command": "make outside", "name": "elsewhere", "bound_s": 60}]}),
         encoding="utf-8")
+    _commit_declaration(repo)  # the fixture now commits the declaration at the base
+
+
+def _commit_declaration(repo: Path) -> None:
+    gitmod.git(["add", "-A", "--", "tempergraph.commands.json"], repo, check=False)  # absent and untracked: nothing
+    gitmod.git(["commit", "--quiet", "--allow-empty", "-m", "declaration"], repo)
 
 
 def _context(repo: Path, store: Path, outside: bool) -> checkmod.CheckContext:
+    base = gitmod.git(["rev-parse", "HEAD"], repo).strip()
     ctx = checkmod.CheckContext(unit="draft", workdir=repo, request={}, out_dir=repo / ".tempergraph" / "out",
-                                allow=("git --version",), reuse_store=store, outside_results=outside)
+                                allow=("git --version",), reuse_store=store, outside_results=outside,
+                                git=checkmod.GitFacts(base=base))
     ctx.deadline_at = time.monotonic() + 60
     return ctx
 
@@ -92,6 +116,7 @@ def test_ocr_ac13_a_run_the_machine_made_after_a_fallback_is_reused_whatever_the
                     _declare(repo)
                 else:
                     (repo / "tempergraph.commands.json").unlink(missing_ok=True)
+                    _commit_declaration(repo)
                 store = _seeded(repo, f"{word}-{declared}-{outside}", result=word)
                 got = _context(repo, store, outside).run("git --version", reuse=True)
                 where = (word, declared, outside)
