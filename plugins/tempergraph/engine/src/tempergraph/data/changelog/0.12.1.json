@@ -434,6 +434,36 @@
       "line": "The engine can name an Antigravity session's outcome in a test only; no user-visible behaviour changes.",
       "group": "Runs",
       "note": "A pure function in the Antigravity module of the executors folder gives the outcome of one session from the lines the reader parsed, the exit code, the first line of error output and the reason the engine stopped the process: whether it succeeded, which marks a session result takes and one word of a closed list of classes. No executor registers it and no verb calls it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.12.1-19",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine states what it would give Antigravity `agy` for a step and a read-only session, and names a soft denial's tool and a deny-rule failure, in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the builder and the class are reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGC-AC1",
+        "AGC-AC2",
+        "AGC-AC3",
+        "AGC-AC4",
+        "AGC-AC5",
+        "AGC-AC6",
+        "AGC-AC7",
+        "AGC-AC8",
+        "EAG-AC17",
+        "EAG-AC18",
+        "AGO-AC17",
+        "AGO-AC18"
+      ],
+      "line": "The engine can state what it would give Antigravity for a step and a read-only session in a test only; no user-visible behaviour changes.",
+      "group": "Runs",
+      "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
     }
   ],
   "release": {

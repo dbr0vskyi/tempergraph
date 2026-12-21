@@ -381,6 +381,8 @@ def _all_texts() -> list[tuple[str, str]]:
     for folder in ("observed", "assumed"):
         for p in _files(folder):
             out.append((f"{folder}/{p.name}", p.read_text(encoding="utf-8")))
+    for p in _files("command"):
+        out.append((f"command/{p.name}", p.read_text(encoding="utf-8")))
     return out
 
 
@@ -549,3 +551,85 @@ def test_every_class_word_has_a_row_and_each_row_is_one_constant_AGO_AC15():
         c = constants[r["key"]]
         assert (c.exit_code, c.wording, c.class_word) == (r["exit"], r["wording"], r["class"]), r["key"]
         assert c.observed == r["status"].startswith("observed"), r["key"]
+
+
+# --- the third table: spellings the engine emits (AGC-AC8) -------------------------------------------------
+
+CAPTURES = {"05_c_readonly_run1", "07_c_readonly_run2", "08_c_readonly_run3_push", "09_c_readonly_edit_existing",
+            "26_minimal_argv_ws"}
+NOT_DETERMINED = ("hook", "single-command allow", "path boundary", "`ask`", "default model", "sandbox")
+
+
+def spelling_table() -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
+    for ln in README.read_text(encoding="utf-8").splitlines():
+        if not ln.startswith("|"):
+            continue
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) != 5 or not cells[0].startswith("`"):
+            continue
+        spelling, kind, where, status, captures = cells
+        rows.append({
+            "spelling": spelling.strip("`"), "kind": kind, "where": where, "status": status,
+            "captures": [c.strip("` ") for c in captures.split(",") if c.strip("` -")],
+        })
+    return rows
+
+
+def _given_spellings() -> set[str]:
+    from tempergraph.executors import antigravity_command as cmd
+
+    spec = cmd.antigravity_command(
+        capabilities=["read", "write"], shell_prefixes=(), in_worktree=True, read_only=False,
+        requires_confinement=False, workspace="/work", model="model-a", effort="low", print_timeout=90)
+    assert not cmd.is_refusal(spec)
+    given = {a for a in spec.arguments if a.startswith("--")}
+    given |= {f"{cmd.SETTINGS_KEY}.{cmd.DENY_KEY}", *cmd.READ_ONLY_DENY}
+    return given
+
+
+def test_every_observed_spelling_row_names_a_capture_AGC_AC8():
+    rows = spelling_table()
+    assert rows
+    for r in rows:
+        if r["status"] == "observed":
+            assert r["captures"], f"{r['spelling']}: an observed row names no capture"
+            assert set(r["captures"]) <= CAPTURES, r["spelling"]
+        else:
+            assert r["status"].startswith("not determined"), r["spelling"]
+
+
+def test_every_spelling_the_builder_gives_has_an_observed_row_AGC_AC8():
+    rows = {r["spelling"]: r for r in spelling_table()}
+    given = _given_spellings()
+    assert {"--model", "--effort", "--settings", "--print-timeout", "permissions.deny", "write_file(*)",
+            "edit_file(*)", "command(*)"} <= given
+    for spelling in given:
+        assert spelling in rows, f"{spelling} has no row"
+        assert rows[spelling]["status"] == "observed", spelling
+
+
+def test_the_not_determined_list_is_stated_and_the_builder_gives_none_of_it_AGC_AC8():
+    from tempergraph.executors import antigravity_command as cmd
+
+    text = README.read_text(encoding="utf-8")
+    _, _, tail = text.partition("Not determined")
+    assert tail, "no not-determined list"
+    for item in NOT_DETERMINED:
+        assert item in tail, item
+    for read_only in (True, False):
+        spec = cmd.antigravity_command(
+            capabilities=["read", "shell", "write"], shell_prefixes=["make"], in_worktree=True,
+            read_only=read_only, requires_confinement=False, workspace="/work", model=None, effort=None,
+            print_timeout=90)
+        assert not cmd.is_refusal(spec)
+        joined = " ".join(spec.arguments).lower()
+        for banned in ("hook", "allow", "ask", "--sandbox", "--add-dir"):
+            assert banned not in joined, banned
+
+
+def test_the_privacy_scan_reads_the_command_goldens_AGC_AC8_AC13():
+    # AC 13
+    names = {n for n, _ in _all_texts()}
+    assert (AGY / "command").is_dir()
+    assert {"command/readonly-session.golden.json", "command/step-worktree.golden.json"} <= names

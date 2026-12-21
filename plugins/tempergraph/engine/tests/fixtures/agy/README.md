@@ -79,3 +79,20 @@ The second table holds the exit codes and first error lines; its key, exit code,
 | `exit_sign_in` | 1 | `authentication required: not signed in` | `sign_in_expired` | `error_auth` | assumed/results.jsonl | assumed, not observed (research note antigravity-cli-headless, error classes) |
 | `exit_quota` | 1 | `quota exceeded` | `allowance_spent` | `error_quota` | assumed/results.jsonl | assumed, not observed (research note antigravity-cli-headless, error classes) |
 | `exit_unrecognised` | - | - | `unrecognised` | `unrecognised_combination` | hand-written | assumed, not observed (hand-written: a combination no row names) |
+
+The third table holds the spellings the engine emits for a step and a read-only session (`executors/antigravity_command.py`): each flag, the settings key and each deny rule. A row is "observed" only with the names of the captures of the probe log (`commands.log`) that show it; the goldens of what the builder gives for a read-only session and for a step in a worktree are in `command/` (paths `/work`, model `<model>`).
+
+| Spelling | Kind | Emitted where | Status | Capture names |
+|---|---|---|---|---|
+| `--input-format` | flag | every line, value `stream-json` | observed | `26_minimal_argv_ws` |
+| `--output-format` | flag | every line, value `stream-json` | observed | `26_minimal_argv_ws` |
+| `--print-timeout` | flag | every line, value `<n>s` | observed | `26_minimal_argv_ws` |
+| `--settings` | flag | every line, value the inline settings text | observed | `26_minimal_argv_ws` |
+| `--model` | flag | when a model is bound | observed | `26_minimal_argv_ws` |
+| `--effort` | flag | when an effort is set and listed | observed | `26_minimal_argv_ws` |
+| `permissions.deny` | settings key | every line, a list of deny rules | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
+| `write_file(*)` | rule spelling | read-only session; step that may not write | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
+| `edit_file(*)` | rule spelling | read-only session; step that may not write | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
+| `command(*)` | rule spelling | read-only session; step with no `shell` | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
+
+Not determined (the engine emits none of these and claims none): a hook's deny, a single-command allow, any path boundary, `ask` rules, the default model and whether the sandbox is active.
