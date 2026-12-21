@@ -19,7 +19,7 @@ def entry(repo: Path, window: str) -> dict[str, object]:
     return w
 
 
-def test_hlf_ac18_the_line_and_member_appear_whatever_the_window(repo: Path) -> None:  # HLF-AC18
+def test_hlf_ac18_the_line_and_member_appear_whatever_the_window(repo: Path) -> None:  # HLF-AC18; AC 3
     root = threads(repo, "P-1", "P-2")
     write_pass(root, "P-1", "2020-01-01T10:00:00.000Z", 0, FAIL)  # older than any window
     write_pass(root, "P-2", "2020-01-01T11:00:00.000Z", 0, FAIL)
@@ -43,7 +43,7 @@ def test_hlf_ac18_nothing_new_without_a_failing_streak(repo: Path) -> None:  # H
     assert hold_lines(cli(repo, None, "report", "--loop", "all")[1]) == []
 
 
-def test_hlf_ac19_a_good_pass_removes_the_line_and_nothing_is_written(repo: Path) -> None:  # HLF-AC19
+def test_hlf_ac19_a_good_pass_removes_the_line_and_nothing_is_written(repo: Path) -> None:  # HLF-AC19; AC 4
     root = threads(repo, "G-1")
     write_pass(root, "G-1", "2026-11-22T10:00:00.000Z", 0, FAIL)
     write_pass(root, "G-1", "2026-11-22T11:00:00.000Z", 0, FAIL)

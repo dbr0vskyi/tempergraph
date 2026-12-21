@@ -33,7 +33,7 @@ def hold_lines(text: str) -> list[str]:
     return [ln for ln in text.splitlines() if ln.startswith("  hold  ")]
 
 
-def test_hlf_ac16_three_failing_passes_over_threads_give_one_line_and_a_member(repo: Path) -> None:  # HLF-AC16
+def test_hlf_ac16_three_failing_passes_over_threads_give_one_line_and_a_member(repo: Path) -> None:  # HLF-AC16; AC 1
     root = threads(repo, "H-1", "H-2")
     write_pass(root, "H-1", "2026-11-22T10:00:00.000Z", 0, FAIL)
     write_pass(root, "H-2", "2026-11-22T11:00:00.000Z", 0, FAIL)
@@ -49,7 +49,7 @@ def test_hlf_ac16_three_failing_passes_over_threads_give_one_line_and_a_member(r
     assert hash_tree(root) == before
 
 
-def test_hlf_ac17_the_rules_of_the_streak(repo: Path) -> None:  # HLF-AC17
+def test_hlf_ac17_the_rules_of_the_streak(repo: Path) -> None:  # HLF-AC17; AC 2
     root = threads(repo, "R-1", "R-2")
     # a failing pass then a good pass: no word
     write_pass(root, "R-1", "2026-11-22T10:00:00.000Z", 0, FAIL)

@@ -104,7 +104,7 @@ def precision_line(repo: Path) -> str:
     return line
 
 
-def test_imd_ac9_filed_and_no_fix_says_no_fix_recorded_yet(repo: Path) -> None:  # IMD-AC9
+def test_imd_ac9_filed_and_no_fix_says_no_fix_recorded_yet(repo: Path) -> None:  # IMD-AC9; AC 6
     assert precision_line(repo) == "precision: not enough runs (0 filed)"
     filed_fp(repo, 1, 9)
     filed_fp(repo, 2, 9)

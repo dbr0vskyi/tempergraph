@@ -28,4 +28,5 @@ Specs outside the plan's front matter that were read for step 7 (searched for `i
 - Phase 4: the hold line is formatted inline in `loop_report.text` with the wording of `attention.hold_line`, without an import from `observe`, to keep `improve` independent of `observe`.
 - Phases 1 and 4: tests were written before the code, but not run in a failing state first (phase 2 and the golden of phase 3 were).
 - The phase 2 test of HLF-AC19 for `attention` is checked inside the HLF-AC16 and HLF-AC17 tests, without that id in a comment; `test_loop_report_hold.py` carries HLF-AC19 for `report --loop`.
+- After the gate's first refusal: the `line` of change note `E0.12.1-17` had more than 25 words and failed `tests/test_version_places.py::test_the_engine_change_notes_hold_their_release_content`; it is shortened. The tests of AC 1, 2, 3, 4 and 6 now carry `AC <n>` in their comments beside the spec id. `tests/test_version_places.py`, `tests/test_released_change_notes.py` and the three test files above pass as plain runs.
 - No row is left unmarked. No file outside the plan's rows was changed.
