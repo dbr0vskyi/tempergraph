@@ -1,0 +1,31 @@
+# Code report: ag3
+
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone` |
+| AC 2 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac2_arguments_are_constants_and_checked_values` |
+| AC 3 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts` |
+| AC 4 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac4_denies_and_unenforced_per_capability` |
+| AC 5 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac5_confinement_refused_or_reach_listed` |
+| AC 6 | done | `plugins/tempergraph/engine/tests/test_antigravity_shapes.py::test_every_observed_spelling_row_names_a_capture_AGC_AC8` |
+| AC 7 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_eag_ac17_declared_capability_fields` |
+| AC 8 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac7_no_credential_handling` |
+| AC 9 | done | `plugins/tempergraph/engine/tests/test_antigravity_gate.py::test_the_pause_of_a_soft_denial_offers_the_feedback_fix_and_no_grant_RST_AC8_AC3` |
+| AC 10 | done | `plugins/tempergraph/engine/tests/test_antigravity_gate.py::test_a_blocked_rule_denied_session_pauses_for_tool_access_and_spends_nothing_AGO_AC18` |
+| AC 11 | done | `plugins/tempergraph/engine/tests/test_antigravity_command.py::test_agc_ac4_denies_and_unenforced_per_capability` |
+| AC 12 | done | `plugins/tempergraph/engine/tests/test_antigravity_containment.py::test_command_module_is_reachable_from_nothing_outside_executors_AGC_AC1` |
+| AC 13 | done | `plugins/tempergraph/engine/tests/test_antigravity_shapes.py::test_the_privacy_scan_reads_the_command_goldens_AGC_AC8_AC13` |
+
+## Verification
+
+- Phase test runs, as the phase notes gave them: phase 1 `tests/test_antigravity_command.py` (8 passed); phase 2 `test_antigravity_stream.py`, `_classify.py`, `_gate.py` and `_shapes.py` (98 passed on the earlier visit, and `test_antigravity_shapes.py` alone 18 passed on the later one); phase 3 `tests/test_antigravity_containment.py`, `tests/test_source_rules.py` and `tests/test_antigravity_shapes.py`, all passed.
+- The plan's full pytest command, `ruff check src tests` and `mypy`: run once through the preview of this step. The result is the gate's evidence, and the gate runs them itself.
+
+## Deviations
+
+- The command tests build with the slug `model-x` (and phase 3 tests with `model-a`) and compare to the goldens after swapping in the `<model>` placeholder, because the builder rightly refuses `<model>` as a model slug (SEC-B5). The README and the goldens keep `<model>`.
+- Operator's ruling G7 = b and U1 = b: `step_allow_rules` is false for `ANTIGRAVITY` in `capabilities.py` (line 72) and a test pins that field and the four others false (`test_eag_ac17_declared_capability_fields`). Criterion 12's "the fields do not change" holds for every other field.
+- Specs read beyond the plan's front matter (step 7): `executor-agent-sdk.spec.md`, `executor-claude-code.spec.md`, `executor-messages-api.spec.md` and `session-contract.spec.md` (each states the declared capability set of another executor or the field's meaning, which this change does not touch), and the research notes `executor-capability-matrix.rsrch.md` and `rationale-carried-from-the-engine-specs.rsrch.md` (P-AG-8 stays "not run"). No behaviour of those became false.
+- No row is left unmarked; the plan's status is `completed`.

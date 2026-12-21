@@ -1,7 +1,7 @@
 ---
 task: ag3
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md, plugins/tempergraph/docs/specs/executor-antigravity.spec.md, plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md, plugins/tempergraph/docs/specs/worktree-mode.spec.md, plugins/tempergraph/docs/specs/security.spec.md, plugins/tempergraph/docs/specs/gate-and-human.spec.md, plugins/tempergraph/docs/specs/run-settings-and-overrides.spec.md]
 ---
 
