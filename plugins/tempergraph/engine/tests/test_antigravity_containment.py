@@ -53,7 +53,7 @@ COMMAND_IMPORT = re.compile(r"^\s*(?:from\s+tempergraph(?:\.executors)?(?:\.anti
 
 
 def test_command_module_is_reachable_from_nothing_outside_executors_AGC_AC1() -> None:
-    # AGC-AC1
+    # AGC-AC1; AC 12
     assert COMMAND_MODULE.is_file()
     offenders = []
     for path in SRC.rglob("*.py"):
@@ -65,13 +65,13 @@ def test_command_module_is_reachable_from_nothing_outside_executors_AGC_AC1() ->
 
 
 def test_command_module_starts_no_process_and_reads_no_environment_AGC_AC1() -> None:
-    # AGC-AC1
+    # AGC-AC1; AC 12
     text = COMMAND_MODULE.read_text(encoding="utf-8")
     assert not re.search(r"\bsubprocess\b|\bos\.environ\b|\bgetenv\b|\bPATH\b|\bos\.system\b|expanduser|Path\.home", text)
 
 
 def test_the_command_builder_registers_nothing_AGC_AC1() -> None:
-    # AGC-AC1
+    # AGC-AC1; AC 12
     assert default_registry().available() == ["claude"]
     assert "antigravity" not in SHIPPED_EXECUTORS
     assert EXECUTOR_NAMES == ("claude", "agent-sdk", "messages-api", "antigravity")

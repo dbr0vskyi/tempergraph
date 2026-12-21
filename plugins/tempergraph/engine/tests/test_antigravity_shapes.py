@@ -589,6 +589,7 @@ def _given_spellings() -> set[str]:
 
 
 def test_every_observed_spelling_row_names_a_capture_AGC_AC8():
+    # AGC-AC8; AC 6
     rows = spelling_table()
     assert rows
     for r in rows:
@@ -600,6 +601,7 @@ def test_every_observed_spelling_row_names_a_capture_AGC_AC8():
 
 
 def test_every_spelling_the_builder_gives_has_an_observed_row_AGC_AC8():
+    # AGC-AC8; AC 6
     rows = {r["spelling"]: r for r in spelling_table()}
     given = _given_spellings()
     assert {"--model", "--effort", "--settings", "--print-timeout", "permissions.deny", "write_file(*)",

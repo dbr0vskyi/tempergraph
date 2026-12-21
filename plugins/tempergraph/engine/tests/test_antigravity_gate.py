@@ -88,7 +88,7 @@ def test_a_soft_denial_pauses_for_tool_access_and_spends_nothing_AGO_AC5(repo: P
 
 @pytest.mark.parametrize("variant", ["observed", "tool step ended DONE"])
 def test_the_pause_of_a_soft_denial_offers_the_feedback_fix_and_no_grant_RST_AC8_AC3(repo: Path, variant: str):
-    # RST-AC8, RST-B29, AGO-AC5; AC 3
+    # RST-AC8, RST-B29, AGO-AC5, EAG-AC18; AC 3; AC 9
     lines, code, notice = soft_denial_variants()[variant]
     out, ex, sleeps = run_gate(repo, result_of(lines, code, notice))
     assert out.exit_code is ExitCode.PAUSED, out.message
@@ -105,7 +105,7 @@ def test_the_pause_of_a_soft_denial_offers_the_feedback_fix_and_no_grant_RST_AC8
 
 
 def test_an_unmapped_denied_display_name_keeps_no_capability_EAG_AC18(repo: Path):
-    # EAG-AC18, EAG-B32: no display name is invented
+    # EAG-AC18, EAG-B32: no display name is invented; AC 9
     lines, code, notice = soft_denial_variants()["observed"]
     changed = [ln.replace(b'"display_name":"Bash"', b'"display_name":"Other"') for ln in lines]
     assert changed != lines
@@ -138,7 +138,7 @@ def test_an_ok_rule_denied_session_is_not_paused_AGO_AC18(repo: Path):
 
 
 def test_a_blocked_rule_denied_session_pauses_for_tool_access_and_spends_nothing_AGO_AC18(repo: Path):
-    # AGO-AC18, RST-B29, BUD-B1, BUD-B11: the output holds a BLOCKED line
+    # AGO-AC18, RST-B29, BUD-B1, BUD-B11: the output holds a BLOCKED line; AC 10
     res = result_of(rule_denied_lines("BLOCKED: could not write the file"), 0, None, NO_WRITE)
     assert res.ok is True and res.denied == ("write_to_file",)
     spec = two_step(default_executor="antigravity")

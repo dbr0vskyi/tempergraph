@@ -128,7 +128,7 @@ def test_agc_ac2_arguments_are_constants_and_checked_values():  # AGC-AC2
             build(print_timeout=bad)
 
 
-def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():  # AGC-AC3
+def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():  # AGC-AC3; AC 11 (read-only golden)
     g = golden("readonly-session.golden.json")
     ro = build(read_only=True, capabilities=("read", "search", "list"))
     assert as_json(ro) == g
@@ -146,7 +146,7 @@ def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():  # AG
             assert word not in text
 
 
-def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4
+def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4; AC 11 (both goldens)
     def deny(**o):
         return build(**o).settings["permissions"]["deny"]
 
@@ -186,6 +186,7 @@ def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4
     # a golden step
     step = build(capabilities=("read", "shell", "write"), shell_prefixes=("make",), in_worktree=True)
     assert as_json(step) == golden("step-worktree.golden.json")
+    assert as_json(build(read_only=True, capabilities=("read", "search", "list"))) == golden("readonly-session.golden.json")
 
 
 def test_agc_ac5_confinement_refused_or_reach_listed():  # AGC-AC5
@@ -222,7 +223,7 @@ def test_agc_ac6_skills_and_mcp_are_unmapped_not_unenforced():  # AGC-AC6
     assert build(capabilities=("skill:a", "skill:a")).unmapped == ("skill:a",)
 
 
-def test_eag_ac17_declared_capability_fields():  # EAG-AC17
+def test_eag_ac17_declared_capability_fields():  # EAG-AC17; AC 7
     c = ANTIGRAVITY
     for flag in ("step_allow_rules", "restricts_judge_tools", "enforces_step_tools", "isolates_user_config", "judge_mcp"):
         assert getattr(c, flag) is False, flag
@@ -238,7 +239,7 @@ def test_eag_ac17_declared_capability_fields():  # EAG-AC17
     assert c.tool_map["mcp:*"] == ("mcp({server}/{tool})",)
 
 
-def test_agc_ac7_no_credential_handling():  # AGC-AC7
+def test_agc_ac7_no_credential_handling():  # AGC-AC7; AC 8
     src = Path(mod.__file__).read_text()
     for pattern in (r"\bHOME\b", r"environ", r"getenv", r"subprocess", r"open\(", r"read_text", r"auth", r"token",
                     r"credential", r"oauth", r"\.json\b", r"expanduser"):
