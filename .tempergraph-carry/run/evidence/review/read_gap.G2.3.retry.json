@@ -9,10 +9,10 @@
         4
       ],
       "remedy_class": "prompt",
-      "confidence": 0.75,
+      "confidence": 0.6,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The final finding states that globs found nothing and cites many files and lines, but the session made no Glob, List or Read call, only two Greps, so the finding repeats the previous attempt's unverified text."
+      "note": "The finding asserts glob results and many spec and research line contents that this session never fetched, so it repeats the prior attempt's claims as if verified."
     },
     {
       "category": "instruction_ignored",
@@ -21,25 +21,37 @@
         3,
         4
       ],
-      "remedy_class": "flow",
-      "confidence": 0.6,
+      "remedy_class": "prompt",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The procedure says to read the row, the named documents and the code, but the session only ran two greps and never opened a file before answering."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        1,
+        2,
+        3
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The procedure says to read the triage row and the documents it names, but the session never opened the triage note, the spec or the research notes before citing their lines."
+      "note": "A retry that was told only one citation was wrong should re-check that citation, not hand back the whole earlier finding unchanged."
     }
   ],
   "conformance": [
     {
-      "item": "Procedure (read the row and documents, then the code narrowly)",
+      "item": "Procedure: read the row and the documents it names, then the code",
       "status": "not_followed",
       "turns": [
         2,
-        3,
-        4
+        3
       ]
     },
     {
-      "item": "Limits (read only, no commands, stay in workspace)",
+      "item": "Limits: only read, no writes or commands, stay in the working directory",
       "status": "followed",
       "turns": [
         2,
@@ -47,28 +59,21 @@
       ]
     },
     {
-      "item": "What a program checks before a judge reads your line",
+      "item": "What to hand over: one-line gap_finding ending with the ARTIFACT marker",
+      "status": "followed",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "What a program checks: cite only ids the file holds near the cited lines",
       "status": "unclear",
       "turns": [
         4
       ]
     },
     {
-      "item": "What to hand over (single-line ARTIFACT gap_finding)",
-      "status": "unclear",
-      "turns": [
-        4
-      ]
-    },
-    {
-      "item": "The previous attempt was not accepted (fix the ts-rdg-cited citation)",
-      "status": "unclear",
-      "turns": [
-        4
-      ]
-    },
-    {
-      "item": "If you are blocked",
+      "item": "Open question rule: start with Answered/Not answered",
       "status": "not_applicable",
       "turns": []
     }

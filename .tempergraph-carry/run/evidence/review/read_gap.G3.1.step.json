@@ -3,6 +3,68 @@
   "session_key": "read_gap.G3.1.step",
   "view_chars": 9028,
   "observations": [],
-  "conformance": [],
+  "conformance": [
+    {
+      "item": "Procedure: read the triage row and the owner spec first",
+      "status": "followed",
+      "turns": [
+        1,
+        3
+      ]
+    },
+    {
+      "item": "Procedure: search ids and names, then read narrow code ranges",
+      "status": "followed",
+      "turns": [
+        2,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Limits: read only, no writes, no commands",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Limits: stay inside the working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Procedure: web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure: end with Reach: for uncited related code",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding ending with the ARTIFACT marker",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    }
+  ],
   "none_found": true
 }

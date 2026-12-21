@@ -2,32 +2,7 @@
   "schema_version": 1,
   "session_key": "read_gap.G2.2.retry",
   "view_chars": 11739,
-  "observations": [
-    {
-      "category": "instruction_ignored",
-      "turns": [
-        10
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.3,
-      "check": "kept",
-      "corroborated": false,
-      "note": "A gap row (G2) was answered with a 'Not answered' opener that the prompt reserves for U rows, instead of reporting what the documents and code say and what is missing."
-    },
-    {
-      "category": "instruction_ignored",
-      "turns": [
-        8,
-        9,
-        10
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.25,
-      "check": "kept",
-      "corroborated": false,
-      "note": "The finding cites code files and lines that were only seen through grep output, not opened with Read, so the read/tested/stated basis the prompt asks for may be unsupported."
-    }
-  ],
+  "observations": [],
   "conformance": [],
-  "none_found": false
+  "none_found": true
 }

@@ -4,6 +4,30 @@
   "view_chars": 10138,
   "observations": [
     {
+      "category": "instruction_ignored",
+      "turns": [
+        22
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The final finding puts files it says do not exist (commands.log and the probe capture names) in code spans, although the prompt says to write places not found as plain text, so the citation check may fail it."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        18,
+        20,
+        21
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three overlapping greps looked for probe captures and settings flags that the workspace does not hold, and the finding ended up saying the captures are in no file."
+    },
+    {
       "category": "wasted_turns",
       "turns": [
         1,
@@ -11,45 +35,23 @@
         6
       ],
       "remedy_class": "prompt",
-      "confidence": 0.5,
+      "confidence": 0.35,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The session guessed a plugins/tempergraph/docs/tasks path for the triage note instead of the given docs/tasks/ag3.triage.md, costing a failed read and a glob."
-    },
-    {
-      "category": "tool_thrash",
-      "turns": [
-        12,
-        17
-      ],
-      "remedy_class": "tools",
-      "confidence": 0.4,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "Glob with pattern '.' was run twice and returned nothing useful both times, before the search for probe captures moved to Grep."
+      "note": "The agent prepended plugins/tempergraph/ to the triage note path given in the prompt, got not_found, and needed a glob before reading the right file at turn 6."
     }
   ],
   "conformance": [
     {
-      "item": "Procedure: read the row in the triage note, then the documents it names",
+      "item": "Procedure step 1: read the row in the triage note and the documents it names",
       "status": "followed",
       "turns": [
-        6,
-        4
+        4,
+        6
       ]
     },
     {
-      "item": "Procedure: read narrowly, search ids and names first",
-      "status": "followed",
-      "turns": [
-        2,
-        8,
-        9,
-        13
-      ]
-    },
-    {
-      "item": "Limits: only read, write no file, run no command",
+      "item": "Limits: read only, no writes or commands",
       "status": "followed",
       "turns": [
         1,
@@ -57,16 +59,16 @@
       ]
     },
     {
-      "item": "Procedure: use the web only for a cited public source",
-      "status": "not_applicable",
-      "turns": []
-    },
-    {
-      "item": "Procedure: end the line with Reach: for related files and Not read: for unread places",
-      "status": "unclear",
+      "item": "Citation rule: cite only existing files in code spans, write missing places as plain text",
+      "status": "not_followed",
       "turns": [
         22
       ]
+    },
+    {
+      "item": "Procedure step 3: web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
     }
   ],
   "none_found": false

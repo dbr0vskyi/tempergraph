@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.2.judge",
+  "view_chars": 8869,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        4,
+        8,
+        16
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The line numbers quoted for row 2.1 (test_antigravity_stream.py:276 and :285) look like they came from the turn 4 search output, since the turn 8 read returned only 3493 characters, so the MET for 2.1 may rest on search-printed lines rather than a full read."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -6,13 +6,14 @@
     {
       "category": "judge_unread",
       "turns": [
+        5,
         6
       ],
       "remedy_class": "brief",
-      "confidence": 0.65,
+      "confidence": 0.6,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge says it did not open the test files, fixture or README that the finding cites, although it could have, so claims resting on them were not checked and should be graded PARTIAL with unread set."
+      "note": "The judge said the finding answers the gap while admitting it never opened the test files, fixture or README the finding cites, so it should have graded those parts PARTIAL with unread set and the paths to open."
     }
   ],
   "conformance": [],

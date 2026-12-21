@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.4.judge",
+  "view_chars": 5870,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        6,
+        7
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge confirmed names like classify_outcome, 05_c_readonly and deny_rule only through search output and never opened those files, yet the verdict says every checked claim is in its file."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.1.step",
+  "view_chars": 23290,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        27,
+        36,
+        47,
+        55
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The same `step_allow_rules` search ran four times and the `BLOCKED` search three times (turns 43, 84, 85); the hand-off's reach list could settle each once."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        48,
+        77,
+        81,
+        82
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Several late searches hit a nonexistent test path or returned almost nothing, which suggests guessed file names instead of a glob first."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        18,
+        31,
+        32,
+        29,
+        88
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "About 155k tokens of reading came before the single write at turn 88, with two specs read twice, so a complex plan that needs only phases cost a full reading of code and tests."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow: open plan.rule.md and documents.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure: read triage note, hand-off, task and named specs first",
+      "status": "followed",
+      "turns": [
+        5,
+        7,
+        8,
+        10,
+        13,
+        15
+      ]
+    },
+    {
+      "item": "Limits: no shell, no git, write only the plan",
+      "status": "followed",
+      "turns": [
+        88
+      ]
+    },
+    {
+      "item": "Procedure step 9: write the plan in parts, one edit per phase",
+      "status": "unclear",
+      "turns": [
+        88
+      ]
+    },
+    {
+      "item": "Rulings from a person: step_allow_rules false, criterion 7 read as one field changing",
+      "status": "unclear",
+      "turns": [
+        87,
+        88
+      ]
+    }
+  ],
+  "none_found": false
+}

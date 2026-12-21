@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.step",
+  "view_chars": 68440,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        16,
+        18,
+        20,
+        42,
+        143,
+        145
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "About 310k tokens of whole-file reads came before the first write, with 125 turns over 200k context, although the findings already gave line ranges."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        113,
+        199,
+        207,
+        211
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "One of the three allowed check previews was spent on the unchanged workspace at turn 113, so the final hand-off mend at turn 210 could not be rechecked."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        210,
+        211,
+        217
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The closing text says every gap is closed while the last check failed and no recheck ran, although it does admit the limit was reached."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        199,
+        204,
+        205,
+        206
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Three behaviour sentences over the 500-character limit were recorded in the hand-off rather than shortened."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        12
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The capability list named in procedure step 1 was only globbed, never read or searched, before rules were placed."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

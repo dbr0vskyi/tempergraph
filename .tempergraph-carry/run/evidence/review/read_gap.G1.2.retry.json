@@ -2,96 +2,22 @@
   "schema_version": 1,
   "session_key": "read_gap.G1.2.retry",
   "view_chars": 13762,
-  "observations": [],
-  "conformance": [
+  "observations": [
     {
-      "item": "Limits: read only, no file written, no command run",
-      "status": "followed",
+      "category": "instruction_ignored",
       "turns": [
-        3,
         4,
-        5,
-        6,
-        7,
-        8,
-        10,
-        11,
-        12,
         14,
-        15
-      ]
-    },
-    {
-      "item": "Limits: read inside the working directory only",
-      "status": "followed",
-      "turns": [
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        10,
-        11,
-        12,
-        14,
-        15
-      ]
-    },
-    {
-      "item": "Procedure: search for ids and names first, then read narrow ranges",
-      "status": "followed",
-      "turns": [
-        3,
-        4,
-        5,
-        7,
-        10,
-        11,
-        14,
-        15
-      ]
-    },
-    {
-      "item": "Procedure: use the web only for a cited public source",
-      "status": "not_applicable",
-      "turns": []
-    },
-    {
-      "item": "What a program checks: list no existing file as not read",
-      "status": "unclear",
-      "turns": [
+        15,
         16
-      ]
-    },
-    {
-      "item": "What a program checks: cite only files that exist in the workspace",
-      "status": "unclear",
-      "turns": [
-        16
-      ]
-    },
-    {
-      "item": "What to hand over: one-line gap_finding as an ARTIFACT line",
-      "status": "unclear",
-      "turns": [
-        16
-      ]
-    },
-    {
-      "item": "What is yours: report what the files show with file and lines, and say plainly when they do not show it",
-      "status": "followed",
-      "turns": [
-        16
-      ]
-    },
-    {
-      "item": "Procedure: Reach line for code that uses or is used by the row",
-      "status": "unclear",
-      "turns": [
-        16
-      ]
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The retry feedback said to read the research note antigravity-cli-headless.rsrch.md, but the visible turns show only greps that could have touched it and no Read of it, so whether the final finding rests on it or still lists it as not read cannot be confirmed."
     }
   ],
-  "none_found": true
+  "conformance": [],
+  "none_found": false
 }

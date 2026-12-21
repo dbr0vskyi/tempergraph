@@ -11,26 +11,10 @@
         3
       ],
       "remedy_class": "prompt",
-      "confidence": 0.4,
+      "confidence": 0.35,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The session guessed a path under plugins/tempergraph for the triage note instead of using the given docs/tasks/ag3.triage.md, and needed two Globs to recover."
-    },
-    {
-      "category": "false_completion",
-      "turns": [
-        7,
-        9,
-        10,
-        11,
-        13,
-        15
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.3,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "The closing status says the engine code and fixtures were read, but only Grep was used on them, so any rule labelled as read from code rests on search snippets."
+      "note": "The first search used a guessed path under plugins/tempergraph/docs/tasks instead of the docs/tasks/ag3.triage.md path the intent gave, costing about three turns locating files."
     }
   ],
   "conformance": [],

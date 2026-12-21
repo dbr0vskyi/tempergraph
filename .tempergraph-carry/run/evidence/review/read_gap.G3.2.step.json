@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.2.step",
+  "view_chars": 9534,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure: read the row in the triage note, then the documents it names",
+      "status": "followed",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure: search for ids and names first, read narrow ranges",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        5
+      ]
+    },
+    {
+      "item": "Procedure: read the code the row concerns",
+      "status": "not_applicable",
+      "turns": [
+        1,
+        7
+      ]
+    },
+    {
+      "item": "Procedure: use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Limits: only read, no writes or commands",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "item": "Rework reason: cite each behaviour/criterion id with its own lines",
+      "status": "followed",
+      "turns": [
+        7
+      ]
+    },
+    {
+      "item": "Rework reason: keep each finding to one line of at most 2,000 characters",
+      "status": "unclear",
+      "turns": [
+        7
+      ]
+    },
+    {
+      "item": "What to hand over: end with one ARTIFACT gap_finding line",
+      "status": "unclear",
+      "turns": [
+        7
+      ]
+    }
+  ],
+  "none_found": true
+}

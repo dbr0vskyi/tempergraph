@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.3.judge",
+  "view_chars": 8326,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-phs-change MET and said it read capabilities.py, but only a Grep printed lines from it (turn 5) and one changed file was never opened, so the grade should have been PARTIAL with unread set and the path and lines to open."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

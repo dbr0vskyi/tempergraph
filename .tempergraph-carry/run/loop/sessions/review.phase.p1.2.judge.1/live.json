@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.phase.p1.2.judge.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 1109,
+  "turns_so_far": 1,
+  "pgid": 1134866,
+  "last_event_at": "2026-12-19T07:16:35.961Z",
+  "updated_at": "2026-12-19T07:16:35.961Z",
+  "pid": 1126266,
+  "ended": false
+}

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.4.step",
+  "view_chars": 10465,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        4,
+        5,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three overlapping greps for the same permission and settings terms ran before the code directory was listed; one combined search would have done."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        11,
+        14
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The finding says antigravity.py holds only parsing, classify_outcome and tool_name, but the turns show only a grep of definitions and no read of that file, so 'only' is an inference."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

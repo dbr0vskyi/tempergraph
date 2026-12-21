@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.2.retry",
+  "view_chars": 20212,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Open plan.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Read the plan first",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "Verification commands run every test file that pins what the plan edits (ts-exp-pins fix)",
+      "status": "followed",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Edit only task tables and the Verification section",
+      "status": "followed",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "No shell or git use",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        5
+      ]
+    },
+    {
+      "item": "Report without claiming the rows are correct",
+      "status": "followed",
+      "turns": [
+        6
+      ]
+    },
+    {
+      "item": "Open each file a task row names before writing the row",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "End with ARTIFACT phases line",
+      "status": "unclear",
+      "turns": [
+        6
+      ]
+    }
+  ],
+  "none_found": true
+}

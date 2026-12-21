@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.3.retry",
+  "view_chars": 13704,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure: search ids first, then read narrow ranges",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "item": "Limits: read-only, no commands, stay in working directory",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "item": "Retry reason: cite each id with its own heading and text lines, read from the file as it is now",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "item": "Previous attempt not accepted: read validate.py and surface.py instead of listing them as not read",
+      "status": "followed",
+      "turns": [
+        5,
+        6
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding of at most 2,000 characters ending with the ARTIFACT marker",
+      "status": "unclear",
+      "turns": [
+        13
+      ]
+    },
+    {
+      "item": "Use of the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

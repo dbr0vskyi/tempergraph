@@ -349,3 +349,197 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/ag3 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "stopped_by_request",
+  "thread_id": "temperspec/ag3",
+  "message": "temperspec/ag3 stopped at a boundary (stopped_by_request); resume continues it",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/ag3",
+    "workflow": "temperspec",
+    "state": "unfinished",
+    "workflow_version": "0.9.1+d755c183bf82",
+    "registered_version": "0.9.1+d755c183bf82",
+    "exit_code": 4,
+    "exit_reason": "stopped_by_request",
+    "unit": "phase",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": {
+      "unit": "ask_owner",
+      "item": null,
+      "kind": "input",
+      "reason": "input"
+    },
+    "attempt": {
+      "number": 2,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": "5 checked 5 checked Changed since the phase step was entered: docs/plans/ag3.plan.md, plugins/tempergraph/engine/src/tempergraph/executors/antigravity.py, plugins/tempergraph/engine/src/tempergraph/e\u2026",
+        "output": null,
+        "commands": {
+          "count": 2,
+          "run": 2,
+          "reused": 0,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": {
+        "met": 7,
+        "total": 7,
+        "not_applicable": 0,
+        "unmet": []
+      },
+      "gate": {
+        "verdict": "PROCEED",
+        "route_target": "phase"
+      },
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-phs-proof"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 15.758823,
+      "estimated": 12.484648,
+      "incomplete": false,
+      "sessions": 48
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 5.380437,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 4.643108,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 2.549039,
+        "completeness": "complete"
+      },
+      {
+        "name": "plan",
+        "figure": 1.55886,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.12.1",
+      "segment": 2,
+      "last_seq": 315
+    },
+    "events": [
+      "312 2026-12-19T07:14:24.025Z stop requested (drain)",
+      "311 2026-12-19T07:14:24.019Z gate phase[p2]: PROCEED -> phase",
+      "306 2026-12-19T07:13:52.734Z check phase[p2]#2: PASS",
+      "300 2026-12-19T07:13:25.661Z budget retries: 1/2 (check_fail)",
+      "299 2026-12-19T07:13:25.659Z gate phase[p2]: RETRY -> phase",
+      "298 2026-12-19T07:13:25.658Z check phase[p2]#1: FAIL"
+    ],
+    "events_command": "tempergraph events temperspec/ag3 --since 297",
+    "resume": [
+      "tempergraph resume temperspec ag3"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {
+      "units": 2
+    }
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/ag3: temperspec/ag3 stopped at a boundary (stopped_by_request); resume continues it
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/ag3 (temperspec)
+state: unfinished
+version: 0.9.1+d755c183bf82 registered: 0.9.1+d755c183bf82
+exit: 4 reason: stopped_by_request
+stopped at: phase
+attempt: 2
+check: PASS, environmental False
+commands: 2 (2 run)
+evidence: 5 checked 5 checked Changed since the phase step was entered: docs/plans/ag3.plan.md, plugins/tempergraph/engine/src/tempergraph/executors/antigravity.py, plugins/tempergraph/engine/src/tempergraph/e…
+judged: 7 of 7 met, 0 not applicable
+gate: PROCEED -> phase
+earlier attempts:
+  attempt 1: check FAIL, failed ts-phs-proof, judged not recorded, gate RETRY
+last answered pause: ask_owner, input, reason input
+budgets:
+  read_gap.retries: used 2 of 2, cause check_fail
+  plan.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+units by cost:
+  discovery: 5.380437 (complete)
+  read_gap: 4.643108 (complete)
+  phase: 2.549039 (complete)
+  plan: 1.55886 (complete)
+cost: reported 15.758823, estimated 12.484648, incomplete False, sessions 48
+run: engine 0.12.1, segment 2, last seq 315
+last records:
+  312 2026-12-19T07:14:24.025Z stop requested (drain)
+  311 2026-12-19T07:14:24.019Z gate phase[p2]: PROCEED -> phase
+  306 2026-12-19T07:13:52.734Z check phase[p2]#2: PASS
+  300 2026-12-19T07:13:25.661Z budget retries: 1/2 (check_fail)
+  299 2026-12-19T07:13:25.659Z gate phase[p2]: RETRY -> phase
+  298 2026-12-19T07:13:25.658Z check phase[p2]#1: FAIL
+read on with: tempergraph events temperspec/ag3 --since 297
+resume:
+  tempergraph resume temperspec ag3
+continue with: tempergraph run temperspec <request> --continues temperspec/ag3 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2

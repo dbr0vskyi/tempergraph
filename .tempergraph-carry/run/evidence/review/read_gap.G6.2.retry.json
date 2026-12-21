@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.2.retry",
+  "view_chars": 13334,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        4,
+        5,
+        7
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session cited EXI and EAG ids from grep hits alone, without opening the interface spec or the code, although the retry reason said to read each id's own heading and text from the file."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G5.1.step",
+  "view_chars": 10164,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        13
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.2,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The ARTIFACT marker appears on the same line as the preceding sentence instead of starting its own line, though the view may have flattened the line breaks."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

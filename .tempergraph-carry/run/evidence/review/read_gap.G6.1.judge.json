@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.1.judge",
+  "view_chars": 6435,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        6,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The verdict says the research-file citation holds, but no read opened that file and only the turn 6 grep could have shown its line, so that evidence should have been graded PARTIAL."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

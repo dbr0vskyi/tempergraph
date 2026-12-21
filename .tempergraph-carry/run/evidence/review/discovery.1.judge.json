@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge",
+  "view_chars": 20740,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        18,
+        19
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge opened only 4 of the 5 changed documents and said it never opened nodes.py or tool_access.py, yet it graded several criteria met on the hand-off's unconfirmed citations."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

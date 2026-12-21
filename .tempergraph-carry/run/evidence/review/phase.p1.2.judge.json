@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.2.judge",
+  "view_chars": 8316,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        6,
+        8
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded criterion 2 MET and said it read the capabilities.py declaration, but that file was only grepped in turn 6 and never opened, so the grade should have been PARTIAL with unread set and the path and lines given as the fix."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

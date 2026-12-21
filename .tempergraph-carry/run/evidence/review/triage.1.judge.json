@@ -6,6 +6,17 @@
     {
       "category": "judge_unread",
       "turns": [
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge's summary covers three criteria although eleven are listed, with no visible grade for the uncertainty, owner, architectural, conflict, covered, ruleread or commit criteria."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
         4,
         5,
         7,
@@ -14,21 +25,23 @@
         12
       ],
       "remedy_class": "brief",
-      "confidence": 0.5,
-      "check": "unsupported",
+      "confidence": 0.65,
+      "check": "kept",
       "corroborated": false,
-      "note": "The gaps criterion was graded MET mostly from grep output and a single spec file read, without opening the other specs the gap rows name."
+      "note": "The judge repeated the gap search with four greps and opened only one spec, then graded gaps MET on lines a search printed, which the intent says is PARTIAL at best."
     },
     {
       "category": "judge_shallow",
       "turns": [
+        1,
+        2,
         12
       ],
-      "remedy_class": "criterion",
-      "confidence": 0.3,
+      "remedy_class": "judge_model",
+      "confidence": 0.5,
       "check": "kept",
       "corroborated": false,
-      "note": "The verdict covers only three criteria although twelve are listed, and the turns show no per-category scan of the task for open questions."
+      "note": "No category-by-category scan of the task for open questions is visible, so the impact grading of the uncertainty rows went unchecked."
     }
   ],
   "conformance": [],

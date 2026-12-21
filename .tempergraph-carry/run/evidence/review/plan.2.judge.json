@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.2.judge",
+  "view_chars": 11927,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        6,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The AGO spec ids were only grepped and the file never opened, and no decision record or Does-not-own source was opened for ts-plan-arch, yet the verdict relies on them."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        12
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The verdict addresses only two numbered criteria out of twelve, gives no path:line quotes, and mentions a Phase 2 weight edit that no turn shows."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

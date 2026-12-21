@@ -2,14 +2,89 @@
   "schema_version": 1,
   "thread": "temperspec/ag3",
   "base_commit": "881f6e4dbe89acff677f04be797f25b8f9a51ba0",
-  "end_commit": "8d98ecd5284b2d15198a66d79eda4703b2cdf953",
-  "view_chars": 121538,
+  "end_commit": "fbbeb6534441576105348a382f29b6a14c368aca",
+  "view_chars": 236001,
   "left_out": {
-    "diff": [],
+    "diff": [
+      "docs/plans/ag3.plan.md"
+    ],
     "prompts": [],
     "prompts_cut": [],
     "standards": []
   },
-  "none_found": true,
-  "observations": []
+  "none_found": false,
+  "observations": [
+    {
+      "category": "output_below_standard",
+      "remedy_class": "lessons",
+      "confidence": 0.55,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md",
+          "line": 161
+        },
+        {
+          "file": "plugins/tempergraph/engine/tests/fixtures/agy/README.md",
+          "line": 68
+        }
+      ],
+      "standard": {
+        "file": "rules/spec.rule.md",
+        "line": 90
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "AGC-AC8 and task criterion 6 (README rows for each emitted spelling, the not-determined list, and a table test) are not in the diff, so the criterion has no test carrying its id."
+    },
+    {
+      "category": "output_below_standard",
+      "remedy_class": "lessons",
+      "confidence": 0.45,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/executor-antigravity.spec.md",
+          "line": 46
+        },
+        {
+          "file": "plugins/tempergraph/docs/specs/executor-antigravity.spec.md",
+          "line": 39
+        }
+      ],
+      "standard": {
+        "file": "rules/spec.rule.md",
+        "line": 66
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "The run edited EAG-B9 and EAG-B10 and left both WHEN/SHALL sentences well over 500 characters instead of splitting them."
+    },
+    {
+      "category": "output_below_standard",
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md",
+          "line": 46
+        },
+        {
+          "file": "plugins/tempergraph/engine/src/tempergraph/executors/capabilities.py",
+          "line": 72
+        }
+      ],
+      "standard": {
+        "file": "rules/decision.rule.md",
+        "line": 82
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "The engine now declines agy flags and allow rules, which decision.rule.md says is a decision with its own record, but no record was written and the discovery prompt says to write none for owner decisions."
+    }
+  ]
 }

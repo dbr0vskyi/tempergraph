@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G7.1.step",
+  "view_chars": 9716,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Open question finding starts with Answered:/Not answered:",
+      "status": "followed",
+      "turns": [
+        11
+      ]
+    },
+    {
+      "item": "Read narrowly: search ids/names first, then read needed ranges",
+      "status": "followed",
+      "turns": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "item": "Do not write files or run commands (read-only tools)",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11
+      ]
+    },
+    {
+      "item": "Do not choose an answer to an owner decision; report the files leave it open",
+      "status": "followed",
+      "turns": [
+        11
+      ]
+    },
+    {
+      "item": "Rerun: cite each behaviour/criterion id with its own heading line range",
+      "status": "unclear",
+      "turns": [
+        5,
+        7,
+        11
+      ]
+    },
+    {
+      "item": "Finding on one line of at most 2,000 characters",
+      "status": "unclear",
+      "turns": [
+        11
+      ]
+    },
+    {
+      "item": "End with Reach: for code that uses or is used by the row's subject",
+      "status": "unclear",
+      "turns": [
+        8,
+        9,
+        11
+      ]
+    },
+    {
+      "item": "Use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

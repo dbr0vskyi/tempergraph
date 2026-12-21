@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.3.retry",
+  "view_chars": 16875,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure: run only the test files the rows name, as plain commands",
+      "status": "followed",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "Procedure: write tests first and see them fail",
+      "status": "unclear",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure: write completed marks in one edit of the plan",
+      "status": "not_applicable",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Limits: change no file that no row of the phase names",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "Limits: no git commit, push or gh",
+      "status": "followed",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "Limits: UPSTREAM lines only for upstream faults",
+      "status": "not_applicable",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "What to hand over: end with ARTIFACT phase_note",
+      "status": "unclear",
+      "turns": [
+        5
+      ]
+    }
+  ],
+  "none_found": true
+}

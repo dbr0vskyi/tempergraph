@@ -2,7 +2,20 @@
   "schema_version": 1,
   "session_key": "read_gap.G1.3.judge",
   "view_chars": 6243,
-  "observations": [],
+  "observations": [
+    {
+      "category": "judge_trusts_report",
+      "turns": [
+        11,
+        6
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge accepted the triage row's and the finding's 'nothing found in docs/specs' search result without running a matching search of its own, since its greps used other terms."
+    }
+  ],
   "conformance": [],
-  "none_found": true
+  "none_found": false
 }
