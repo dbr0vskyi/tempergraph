@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn, recorded
+from tempergraph.run import command_turn, outside, outside_origin, recorded
 from tempergraph.run.commands import (
     BaseView,
     CommandRefusal,
@@ -116,6 +116,8 @@ class CheckContext:
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
     short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
+    outside_results: bool = False  # OCR-B2: `run.outside_results`
+    outside_program_folders: tuple[str, ...] = ()  # OSO-B7: `run.outside_program_folders`
     ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`, the most a command's seconds pass its limit, times it
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`
@@ -308,14 +310,51 @@ class CheckContext:
         asked = reuse and self.reuse_store is not None
         named = sorted(set(leave_out)) if asked else []  # CRR-B4: only a call that asked for reuse records its paths
         key = reuse_key(cmd, self.workdir, pp, named) if asked else None
+        org: outside_origin.Origin | None = None
+        if key is not None and self.outside_results:  # OSO-B1 to OSO-B4: the base commit's declaration, read once
+            org = outside_origin.origin(self.workdir, self.git.base if self.git is not None else "", cmd.argv,
+                                        self.outside_program_folders, self.main_checkout)
+        differs = org is not None and org.declaration_differs
         if key is not None:
-            hit = _stored(self.reuse_store, key)
+            hit = _stored(self.reuse_store, key, outside=org is not None and org.source is not None)
             if hit is not None:
                 hit.python_path = pp
                 hit.left_out = named
+                hit.declaration_differs = False  # OCR-B4: a stored run carries no mark of this call
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
+        source = org.source if (org is not None and not self.preview) else None
+        marks: dict[str, Any] = {}
+        if org is not None and not self.preview and org.word and org.declared is not None:
+            marks = {"source": org.declared.name, "outside_result": org.word, "commit_asked": ""}  # OSO-B2, OSO-B4
+        if source is not None:  # OCR-B4, OCR-B5: before any turn, so a source's call takes none (OCR-B14)
+            try:
+                out_dir.mkdir(parents=True, exist_ok=True)
+            except OSError:  # a source never raises the check: the command runs on the machine
+                source = None
+        if source is not None and org is not None:
+            got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
+                              recorded_s=self.recorded_s(cmd),
+                              out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp)
+            if got.run is not None:
+                answer = got.run
+                self.runs.append(answer)
+                if answer.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()) and key is not None:
+                    _store(self.reuse_store, key, answer, unit=self._unit())
+                answer.declaration_differs = differs
+                return answer
+            marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked}
+            if got.seconds_used:  # OCR-B13: the source's seconds count against the check's limit
+                left = self.deadline_s
+                if left < min_start_s or left <= 0:
+                    r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp, prefix=cmd.prefix,
+                                   cwd=cmd.cwd or None, reason="no time left", declaration_differs=differs, **marks)
+                    self.runs.append(r)
+                    return r
+                seconds = min(seconds, left) if read_from is None else seconds
+                base = min(base, left)
+            key = reuse_key(cmd, self.workdir, pp, named)  # the tree the command runs on (OCR-B10)
         limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
             recorded = self._recorded_heavy(cmd, base)
@@ -329,6 +368,10 @@ class CheckContext:
             if read_from is None or waited:
                 limit = taken
         if spent is not None:
+            if marks:
+                spent.source, spent.outside_result, spent.commit_asked = (
+                    str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
+            spent.declaration_differs = differs
             return spent
         over = self._other_holds()
         try:
@@ -340,6 +383,9 @@ class CheckContext:
             self._free(token)
         self._stamp(r, read_from)
         r.left_out = named
+        if marks:  # OCR-B17: the machine's run says what came of the source
+            r.source, r.outside_result, r.commit_asked = (
+                str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
@@ -347,6 +393,7 @@ class CheckContext:
                              unit=self._unit())
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
             self._row(key, cmd, r, False)
+        r.declaration_differs = differs  # after the row: a stored run carries no mark (OCR-B4)
         return r
 
     def _unit(self) -> str | None:
@@ -468,7 +515,7 @@ class CheckContext:
     def _recorded_heavy(self, cmd: ResolvedCommand, limit: float) -> tuple[float] | None:
         """LTG-B2, LTG-B3: (seconds of the recorded run,) when the visit's kill or the latest record makes the command
         heavy for the preview (`defer_share`); "heavy" is the preview's word, "long" is the turn's (`_long`)."""
-        rows = store_rows(self.reuse_store)
+        rows = [row for row in store_rows(self.reuse_store) if not recorded.answered_by_source(row["run"])]  # OCR-B15
         argv = tuple(scrub(a) for a in cmd.argv)
         killed = visit_kill(rows, argv, cmd.cwd, self.unit, self.item, self.visit)
         if killed is not None:
@@ -486,7 +533,7 @@ class CheckContext:
         if declared_long(long_commands(self.workdir), cmd.argv):
             return True
         argv = tuple(scrub(a) for a in cmd.argv)
-        rows = store_rows(self.reuse_store)
+        rows = [row for row in store_rows(self.reuse_store) if not recorded.answered_by_source(row["run"])]  # OCR-B15
         return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
                                                                               self.short_share)
 
@@ -752,7 +799,8 @@ def _tree_files(workdir: Path) -> list[str]:
     return [p for p in paths if not p.startswith(".tempergraph")]  # not the state root
 
 
-def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun | None:
+def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool = False) -> CommandRun | None:
+    """The stored run of the key; a row that names an outside source is returned only when `outside` (OCR-B3)."""
     if store is None:
         return None
     try:
@@ -772,8 +820,16 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
                 continue
             if r.get("finished") is False:  # CHK-B13: a run that did not finish is never returned
                 continue
+            answered = recorded.answered_by_source(r)
+            if answered and not outside:  # OCR-B3, OCR-B19: only a stored answer needs the setting and a source
+                continue
             limit = r.get("limit_s")  # a row with no `outcome` is a finished run (KIL-B3)
-            return CommandRun(argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
+            answer: dict[str, Any] = {}
+            if answered:  # OCR-B17: only an answered row carries them
+                answer = {"source": str(r["source"]), "outside_result": "answered",
+                          "commit_asked": str(r.get("commit_asked") or ""),
+                          "reported_s": float(r["reported_s"]) if r.get("reported_s") is not None else None}
+            return CommandRun(**answer,argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
                               exit_code=r.get("exit_code"), finished=True, reused=True, at_base=at_base,
                               duration_s=float(r.get("duration_s") or 0), output_path=str(r.get("output_path") or ""),
                               tail=str(r.get("tail") or ""), python_path=list(r.get("python_path") or []),
@@ -899,7 +955,10 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
         limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
         left_out=[str(p) for p in doc.get("left_out") or []],
-        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""))
+        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""),
+        source=str(doc["source"]) if doc.get("source") else None, outside_result=str(doc.get("outside_result") or ""),
+        commit_asked=str(doc.get("commit_asked") or ""), declaration_differs=bool(doc.get("declaration_differs")),
+        reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None)
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -1077,6 +1136,15 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
             entry["left_out"] = [str(p) for p in r["left_out"]]
         if r.get("overlay"):
             entry["overlay"] = [str(p) for p in r["overlay"]]
+        if r.get("source"):  # OCR-B17: a call left to a source; never a line of an answer
+            entry["source"] = str(r["source"])
+            entry["outside_result"] = str(r.get("outside_result") or "")
+            if r.get("commit_asked"):
+                entry["commit_asked"] = str(r["commit_asked"])
+            if r.get("reported_s") is not None:
+                entry["reported_s"] = r["reported_s"]
+        if r.get("declaration_differs"):  # OSO-B3: its own gate, a call with no source shows it too
+            entry["declaration_differs"] = True
         entries.append(entry)
     if not runs:
         return [], 0, None

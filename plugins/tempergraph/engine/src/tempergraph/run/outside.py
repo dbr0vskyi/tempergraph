@@ -1,0 +1,189 @@
+"""Asking a declared outside source for a command's result and tying its answer to the tree (OCR-B5 to OCR-B11,
+OCR-B16, OCR-B18).
+
+This module starts no process of its own: the source starts through `run_command` (SEC-B7). It reads git only and
+writes nothing in the repository.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from tempergraph import git as gitmod
+from tempergraph.run.commands import (
+    TAIL_CHARS,
+    TAIL_LINES,
+    CommandRefusal,
+    CommandRun,
+    OutsideSource,
+    ResolvedCommand,
+    run_command,
+)
+from tempergraph.security.scrub import DROPPED, head_tail, scrub
+
+READ_BYTES = 4_194_304  # the last bytes of the source's output the engine reads
+WORDS = ("not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown", "tree differs",
+         "other commit", "changed while asked", "answered", "no base commit", "source program changed")  # OCR-B16: the closed list
+
+
+@dataclass
+class Asked:
+    """What came of a source: a word of the closed list, the commit it was asked about (empty when it was not
+    started) and, for `answered`, the command's run."""
+    word: str
+    commit_asked: str = ""
+    run: CommandRun | None = None
+    seconds_used: float = 0.0  # the seconds the source's process took, to count against the check's limit
+
+
+def command_text(cmd: ResolvedCommand) -> str:
+    """OCR-B8: the command's words, led by `cd` into its folder if it has one."""
+    words = " ".join(cmd.argv)
+    return f"cd {cmd.cwd} && {words}" if cmd.cwd else words
+
+
+def _bound(source: OutsideSource, left_s: float, min_start_s: float, recorded_s: float | None) -> float:
+    """OCR-B7: the smaller of the declaration's bound and the seconds left less the larger of the minimum start and
+    the need of the recorded duration."""
+    need = max(min_start_s, 1.25 * recorded_s if recorded_s is not None else 0.0)
+    return min(float(source.bound_s), left_s - need)
+
+
+def _last_line(path: Path) -> str | None:
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(0, 2)
+            size = fh.tell()
+            fh.seek(max(0, size - READ_BYTES))
+            data = fh.read()
+    except OSError:
+        return None
+    for line in reversed(data.decode("utf-8", errors="replace").splitlines()):
+        if line.strip():
+            return line
+    return None
+
+
+def _number(value: object) -> bool:
+    return isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _parse(line: str | None) -> dict[str, Any] | None:
+    """OCR-B9: the answer object, or None when the line is not one the engine can read."""
+    if line is None:
+        return None
+    try:
+        doc = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(doc, dict):
+        return None
+    commit, exit_code, seconds = doc.get("commit"), doc.get("exit_code", "missing"), doc.get("seconds")
+    if not (isinstance(commit, str) and gitmod.is_commit_id(commit) and isinstance(doc.get("command"), str)
+            and isinstance(doc.get("finished"), bool) and isinstance(doc.get("tail"), str)
+            and isinstance(doc.get("output"), str)):
+        return None
+    if exit_code == "missing" or not (exit_code is None or (isinstance(exit_code, int)
+                                                            and not isinstance(exit_code, bool))):
+        return None
+    if seconds is None or not _number(seconds) or seconds < 0:
+        return None
+    return doc
+
+
+def _tie(doc: dict[str, Any], text: str, workdir: Path, leave_out: Sequence[str], asked: str) -> str:
+    """OCR-B10: the word for an answer that is not used, or `answered` when it is tied to the tree and names the
+    commit `asked` (the change while the source worked is read by the caller)."""
+    from tempergraph.run.checks import _left_out_of  # checks calls this module; the import waits for the call
+
+    if doc["command"] != text:
+        return "other command"
+    if not doc["finished"] or doc["exit_code"] is None:
+        return "not finished"
+    commit = str(doc["commit"])
+    try:
+        if not gitmod.commit_exists(workdir, commit):
+            return "commit unknown"
+        paths = gitmod.paths_differing(workdir, commit)
+    except gitmod.GitError:
+        return "commit unknown"
+    for path in paths:
+        if path.startswith(".tempergraph") or _left_out_of(path, list(leave_out)):
+            continue
+        return "tree differs"
+    if commit != asked:
+        return "other commit"
+    return "answered"
+
+
+def _keep(text: str, scrubber: Callable[[str], str]) -> str:
+    try:
+        return scrubber(text)
+    except Exception:
+        return DROPPED
+
+
+def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out: Sequence[str] = (),
+        left_s: float, min_start_s: float, recorded_s: float | None, out_dir: Path, number: int,
+        resolve: Callable[[str], ResolvedCommand | CommandRefusal], python_path: Sequence[str] = (),
+        scrubber: Callable[[str], str] = scrub) -> Asked:
+    """Ask `source` for the result of `cmd` on the workspace's head commit (OCR-B5, OCR-B8) and tie the answer to the
+    tree (OCR-B10). Never raises for a source's failure: the word says what came of it (OCR-B16)."""
+    from tempergraph.run.checks import reuse_key  # see `_tie`
+
+    bound = _bound(source, left_s, min_start_s, recorded_s)
+    if bound <= 0:
+        return Asked("not asked")
+    try:
+        commit = gitmod.head_commit(workdir)
+        if not gitmod.workspace_clean(workdir):
+            return Asked("not asked")
+        tree = gitmod.tree_id(workdir, commit)
+    except (gitmod.GitError, OSError):
+        return Asked("not asked")
+    text = command_text(cmd)
+    started = time.monotonic()
+    resolved = resolve(source.command)
+    if isinstance(resolved, CommandRefusal):
+        return Asked("unavailable", commit)
+    named = sorted(set(leave_out))
+    before = reuse_key(cmd, workdir, python_path, named)
+    own = out_dir / f"{number}.outside.out"
+    try:
+        run = run_command(resolved, workdir, own, bound, env_extra={
+            "TEMPERGRAPH_OUTSIDE_COMMAND": text, "TEMPERGRAPH_OUTSIDE_COMMIT": commit,
+            "TEMPERGRAPH_OUTSIDE_TREE": tree, "TEMPERGRAPH_OUTSIDE_SECONDS": str(int(bound))})
+        used = time.monotonic() - started
+        if run.not_started or run.timed_out or run.exit_code != 0:
+            return Asked("unavailable", commit, seconds_used=used)
+        line = _last_line(own)
+        if line is None:
+            return Asked("unavailable", commit, seconds_used=used)
+        doc = _parse(line)
+        if doc is None:
+            return Asked("unreadable", commit, seconds_used=used)
+        word = _tie(doc, text, workdir, named, commit)
+        if word == "answered" and reuse_key(cmd, workdir, python_path, named) != before:
+            word = "changed while asked"
+        if word != "answered":
+            return Asked(word, commit, seconds_used=used)
+        tail = "\n".join(str(doc["tail"]).splitlines()[-TAIL_LINES:])
+        answer = CommandRun(
+            argv=cmd.argv, exit_code=int(doc["exit_code"]), finished=True, reused=True, duration_s=float(doc["seconds"]),
+            output_path=str(out_dir / f"{number}.out"), tail=head_tail(_keep(tail, scrubber), TAIL_CHARS),
+            python_path=list(python_path), outcome="finished", prefix=cmd.prefix, cwd=cmd.cwd, source=source.name,
+            outside_result="answered", commit_asked=commit, reported_s=float(doc["seconds"]), left_out=named)
+        try:
+            Path(answer.output_path).write_text(_keep(str(doc["output"]), scrubber), encoding="utf-8")
+            Path(answer.output_path).chmod(0o600)
+        except OSError:  # a source never raises the check (OCR-B13): the command runs on the machine
+            return Asked("unavailable", commit, seconds_used=used)
+        return Asked("answered", commit, answer, used)
+    finally:
+        own.unlink(missing_ok=True)  # it holds the answer unscrubbed (OCR-B18)

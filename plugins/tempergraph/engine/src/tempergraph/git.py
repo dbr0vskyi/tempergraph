@@ -56,6 +56,43 @@ def git_bytes(args: list[str], cwd: Path) -> bytes:
     return proc.stdout
 
 
+def file_at_commit(workdir: Path, commit: str, path: str, *, limit: int = 1_048_576, timeout_s: float = 30) -> bytes | None:
+    """OSO-B1, OSO-B4: the bytes of the regular file `path` (relative to `workdir`) in the full commit id `commit`, no
+    conversion. None for an absent path or one that is no regular file (a link, a folder). Raises GitError for a commit
+    git cannot read, any other git failure or a file over `limit` bytes."""
+    if not is_commit_id(commit):
+        raise GitError("git ls-tree: not a full commit id")
+    if not path or path.startswith(("/", "-")) or ".." in path.split("/") or "\0" in path or "\n" in path:
+        return None
+    try:
+        proc = subprocess.run(["git", "ls-tree", "-z", "-l", commit, "--", path], cwd=workdir, capture_output=True,
+                              env=_env(), timeout=timeout_s)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GitError(f"git ls-tree: {type(exc).__name__}") from None
+    if proc.returncode != 0:
+        raise GitError(f"git ls-tree exited {proc.returncode}")
+    rows = [r for r in proc.stdout.split(b"\0") if r]
+    if len(rows) != 1:
+        return None
+    meta, _, _name = rows[0].partition(b"\t")
+    fields = meta.split()
+    if len(fields) != 4 or fields[1] != b"blob" or fields[0] not in (b"100644", b"100755"):
+        return None
+    sha = fields[2].decode("ascii", errors="replace")
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha) or not fields[3].isdigit():
+        raise GitError("git ls-tree: unreadable row")
+    if int(fields[3]) > limit:
+        raise GitError("git cat-file: file over the limit")
+    try:
+        blob = subprocess.run(["git", "cat-file", "blob", sha], cwd=workdir, capture_output=True, env=_env(),
+                              timeout=timeout_s)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GitError(f"git cat-file: {type(exc).__name__}") from None
+    if blob.returncode != 0:
+        raise GitError(f"git cat-file exited {blob.returncode}")
+    return blob.stdout
+
+
 def toplevel(start: Path) -> Path | None:
     try:
         return Path(git(["rev-parse", "--show-toplevel"], start).strip())
@@ -250,6 +287,63 @@ def readable_commit(workdir: Path, commit: str) -> bool:
         return bool(git(["rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"], workdir, check=False).strip())
     except (GitError, OSError):
         return False
+
+
+def head_commit(workdir: Path) -> str:
+    """OCR-B5: the full id `HEAD` names in `workdir`. Raises GitError outside a repository or at no commit."""
+    out = git(["rev-parse", "--verify", "--quiet", "HEAD"], workdir, check=False).strip()
+    if not is_commit_id(out):
+        raise GitError("git rev-parse: no commit")
+    return out
+
+
+def tree_id(workdir: Path, commit: str) -> str:
+    """OCR-B8: the id of the tree of a full commit id. Raises GitError when git cannot read it."""
+    if not is_commit_id(commit):
+        raise GitError("git rev-parse: not a full commit id")
+    out = git(["rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}"], workdir, check=False).strip()
+    if not out:
+        raise GitError("git rev-parse: no tree")
+    return out
+
+
+def commit_exists(workdir: Path, commit: str) -> bool:
+    """OCR-B10: whether the repository of `workdir` holds `commit`, a full commit id, as a commit."""
+    return readable_commit(workdir, commit)
+
+
+def paths_differing(workdir: Path, commit: str) -> list[str]:
+    """OCR-B10: the paths, relative to `workdir`, that differ between `commit` and `HEAD`, with no rename detection.
+    Raises GitError when git fails."""
+    if not is_commit_id(commit):
+        raise GitError("git diff-tree: not a full commit id")
+    raw = git(["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--relative", commit, "HEAD"], workdir)
+    return [p for p in raw.split("\0") if p]
+
+
+def workspace_clean(workdir: Path) -> bool:
+    """OCR-B6: whether `workdir` holds no tracked change, no staged file and no untracked file git does not ignore,
+    outside the state root. Raises GitError when git fails."""
+    raw = git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", "."], workdir)
+    here = prefix(workdir)
+    skip = False
+    for entry in raw.split("\0"):
+        if skip:  # the old path of a rename or copy: a tracked file that left its place is not clean
+            skip = False
+            old = entry[len(here) + 1:] if here and entry.startswith(here + "/") else entry
+            if not old.startswith(".tempergraph"):
+                return False
+            continue
+        if len(entry) < 4:
+            continue
+        if entry[0] in "RC" or entry[1] in "RC":
+            skip = True
+        path = entry[3:]
+        if here and path.startswith(here + "/"):
+            path = path[len(here) + 1:]
+        if not path.startswith(".tempergraph"):
+            return False
+    return True
 
 
 def prefix(workdir: Path) -> str:
