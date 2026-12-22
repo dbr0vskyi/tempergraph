@@ -244,7 +244,7 @@ def test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge(
 FIX_UNREAD = "read it and answer from it, or say what stops you from reading it"
 
 
-def test_gfc_ac6_an_existing_file_listed_as_not_read_fails_with_the_fix(tmp_path: Path) -> None:  # GFC-AC6, AC 2
+def test_gfc_ac6_an_existing_file_listed_as_not_read_fails_with_the_fix(tmp_path: Path) -> None:  # GFC-AC6, AC 2, AC 3
     work = _repo(tmp_path)
     found = _fails(_check(work, "Searched. Not read: `src/a.py:10-40`"))
     assert found and "src/a.py" in _says(found) and FIX_UNREAD in _says(found)
@@ -392,7 +392,7 @@ def _noted(work: Path) -> dict[str, Any]:
 
 
 def test_gfc_ac11_a_path_the_gap_names_as_to_be_created_is_not_checked_and_is_in_the_evidence(tmp_path: Path) -> None:
-    work = _repo(tmp_path)  # GFC-AC11
+    work = _repo(tmp_path)  # GFC-AC11, AC 3
     arts = _noted(work)
     for finding in ("`docs/new.spec.md:1-9` will hold it.", "`src/b.py` (lines 1-3) is added, see `src/a.py:1-4`"):
         res = _result(work, finding, artifacts=arts, item="G1")
@@ -465,7 +465,7 @@ def test_gfc_ac15_a_short_path_that_ends_no_usable_file_fails_naming_the_cited_p
     assert "cli/run.py" in _says(_check(plain, "`cli/run.py` holds it."))
 
 
-def test_gfc_ac15_the_old_failing_forms_fail_in_both_workspaces(tmp_path: Path) -> None:  # GFC-AC15, AC 6
+def test_gfc_ac15_the_old_failing_forms_fail_in_both_workspaces(tmp_path: Path) -> None:  # GFC-AC15, AC 3, AC 6
     # also GFC-AC2, GFC-AC3, GFC-AC4, GFC-AC6, GFC-AC11: each old failing form fails as before
     tracked = _tracked(tmp_path / "t", {"src/a.py": 40, "docs/a.spec.md": 45})
     plain = _repo(tmp_path / "p")
