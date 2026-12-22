@@ -1,5 +1,7 @@
 # Steps and the gates that grade them change apart; weakening a gate is a person's act
 
+Stands beside [`step-level-trials-run-beside-whole-run-trials`](step-level-trials-run-beside-whole-run-trials.adr.md), which decides that the trial runs of a producer proposal may be runs of one step, and keeps this record's rule that a trial measures the producer against an unchanged gate.
+
 | | |
 |---|---|
 | Status | proposed |

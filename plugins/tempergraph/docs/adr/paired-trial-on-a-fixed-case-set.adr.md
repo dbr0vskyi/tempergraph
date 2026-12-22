@@ -1,5 +1,7 @@
 # Compare workflow versions by a paired trial on a fixed case set, decided by a sign test
 
+Stands beside [`step-level-trials-run-beside-whole-run-trials`](step-level-trials-run-beside-whole-run-trials.adr.md), which decides that a proposal that changes one step with a deterministic check may also be compared at that step, taking this record's pairs, sign test and minimum of pairs unchanged.
+
 | | |
 |---|---|
 | Status | proposed |
