@@ -305,7 +305,7 @@ def judgements(root: Path, workflow: str, child: str | None = None, reads: Reads
     for task in sorted(p.name for p in base.iterdir() if p.is_dir()):
         recs = reads.run_records(workflow, task) if reads is not None \
             else records(run_dir(root, workflow, task) / "run.jsonl")
-        mine =[r for r in recs if r.get("child") == child]
+        mine = [r for r in recs if r.get("child") == child]
         for g in (x for x in _gates(recs) if x.rec.get("child") == child):
             judge: Mapping[str, Any] = next((r for r in reversed(mine) if r.get("kind") == "agent_run"
                                              and r.get("unit") == g.rec["unit"]
