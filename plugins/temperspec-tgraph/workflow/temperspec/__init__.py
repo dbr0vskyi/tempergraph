@@ -119,7 +119,7 @@ READ = ["read", "search", "list"]
 # copy a command from a repository's CLAUDE.md as written.
 READ_ONLY_GIT = ["git --version", "git status", "git diff", "git log", "git show"]
 VERIFY = [*READ_ONLY_GIT, "@repository"]
-ALLOW = [*VERIFY, "git remote", "git push -u origin", "git add", "git rev-parse",
+ALLOW = [*VERIFY, "git remote", "git push -u origin", "git add", "git rev-parse", "git ls-files",
          "git -c user.name=temperspec -c user.email=temperspec@localhost commit", "git commit",
          "gh pr list", "gh pr create", "gh pr edit"]
 

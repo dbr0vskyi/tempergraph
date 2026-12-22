@@ -1838,6 +1838,24 @@ def _untracked_paths(ctx: Any, reuse: bool = False) -> frozenset[str]:
     return paths
 
 
+def _tracked_paths(ctx: Any) -> tuple[str, ...]:
+    """Every path `git ls-files` lists in the workspace, sorted; asked once for a check, empty when the run fails."""
+    held = getattr(ctx, "_ts_tracked", None)
+    if isinstance(held, tuple):
+        return held
+    paths: tuple[str, ...] = ()
+    run = ctx.run("git ls-files -z")
+    if not run.not_started and run.exit_code == 0:
+        try:
+            out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            out = ""
+        paths = tuple(sorted(p for p in out.split("\0") if p))
+    with contextlib.suppress(AttributeError):
+        ctx._ts_tracked = paths
+    return paths
+
+
 def _added_lines(ctx: Any, path: str, reuse: bool = False) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare.
     With `reuse` the diff is asked for with reuse, so a second gate run on the same tree starts nothing (CHK-B13)."""
@@ -4341,6 +4359,7 @@ _PATTERN_CHARS = frozenset("*?{}<>[]$")  # a glob or a placeholder names no one 
 _NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
 GAP_PLACES = 6
 NEAR_ID = 10
+MAX_CANDIDATES = 5
 _PATHISH = re.compile(r"[^\s`'\"(),]*/[^\s`'\"(),]*")
 _CLAUSE_END = re.compile(r"(?<=[.;!?])\s+|\s\|\s|\n")
 _TO_BE_MADE = re.compile(r"\b(?:creat(?:e|es|ed|ing)|writ(?:e|es|ten|ing)|add(?:s|ed|ing)?|new)\b", re.IGNORECASE)
@@ -4406,6 +4425,7 @@ def read_gap_check(ctx: Any) -> Any:
     unread = _unread_region(text)
     failed: list[CheckFinding] = []
     to_make: list[str] = []
+    read_as: list[str] = []
 
     def refuse(place: str, message: str, fix: str) -> None:
         if not any(f.place == place and f.message == message for f in failed):
@@ -4425,9 +4445,20 @@ def read_gap_check(ctx: Any) -> Any:
                 if rel not in to_make:
                     to_make.append(rel)
                 continue
-            refuse(rel, "the finding cites this file but it does not exist in the workspace",
-                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span; write a file the task will create as plain text too")
-            continue
+            ends = ([] if ".." in rel.split("/") else
+                    [p for p in _tracked_paths(ctx) if p.endswith("/" + rel) and (root / p).is_file()])
+            if len(ends) == 1:  # GFC-B15: the ending of the path of one tracked file is that file
+                read_as.append(f"{rel} as {ends[0]}")
+                rel, target = ends[0], (root / ends[0]).resolve()
+            elif len(ends) > 1:  # GFC-B17
+                refuse(rel, f"the finding cites this path but it ends the paths of {len(ends)} tracked files: "
+                            f"{', '.join(ends[:MAX_CANDIDATES])}",
+                       "cite the full path from the root of the workspace of the file you read")
+                continue
+            else:
+                refuse(rel, "the finding cites this file but it does not exist in the workspace",
+                       "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span; write a file the task will create as plain text too")
+                continue
         try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
             body: str | None = target.read_bytes().decode("utf-8")
         except (OSError, ValueError):
@@ -4464,7 +4495,10 @@ def read_gap_check(ctx: Any) -> Any:
             if (root == target or root in target.parents) and target.exists():
                 refuse(rel, "the finding lists this file as not read but it exists in the workspace",
                        "read it and answer from it, or say what stops you from reading it")
-    note = f"named as to be created: not checked: {', '.join(to_make)}" if to_make else ""
+    parts = [f"named as to be created: not checked: {', '.join(to_make)}"] if to_make else []
+    if read_as:
+        parts.append(f"short path read as the full path: {', '.join(read_as)}")
+    note = "; ".join(parts)
     if failed:
         shown = failed[:GAP_PLACES]
         evidence = "; ".join(f"{f.criterion}: {f.message}" for f in shown)
