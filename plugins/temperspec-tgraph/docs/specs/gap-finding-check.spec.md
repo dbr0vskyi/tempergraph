@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the gate of the reading of one gap decides with a program before its judge, and what the reading step and its judge are told of it. The check fails a finding that cites a file the workspace does not hold, lines past the end of their file or an id its file does not hold, and a finding that lists as not read a file that exists; the judge decides what no program can, whether the lines a finding cites say what it claims and whether it answers the gap. A *gap's reading* is the reading session of the discovery step for one row of the triage note, a gap or an open question. A *finding* is the one line that session ends with ([PRL-B9](parallel-reading.spec.md)), *the check* is the check of the gate of that reading, and the *workspace* is the working directory the run reads, a path being read from its root. The owner who waits for a run and the maintainers of the reading step and its judge depend on it. Part of the [overview](overview.spec.md).
+What the gate of the reading of one gap decides with a program before its judge, and what the reading step and its judge are told of it. The check fails a finding that cites a file the workspace does not hold, lines past the end of their file or an id its file does not hold, and a finding that lists as not read a file that exists; the judge decides what no program can, whether the lines a finding cites say what it claims and whether it answers the gap. A *gap's reading* is the reading session of the discovery step for one row of the triage note, a gap or an open question. A *finding* is the one line that session ends with ([PRL-B9](parallel-reading.spec.md)), *the check* is the check of the gate of that reading, and the *workspace* is the working directory the run reads, a path being read from its root or, when it names no file from there, as the ending of the path of one tracked file (GFC-B15), a *tracked file* being a file that git lists for the workspace and the workspace holds. The owner who waits for a run and the maintainers of the reading step and its judge depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -13,9 +13,12 @@ What the gate of the reading of one gap decides with a program before its judge,
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the findings of a failed check reach the retry's brief (CHK-B1), and the finding of a criterion the check decided is the judge's evidence (CHK-B2)
 - `../../../tempergraph/docs/specs/prompt-rendering.spec.md`: how the engine reads the end of a reply (PRM-B11)
 - `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a required value with no line is missing (VAL-B6)
+- Outside: git, which lists the files the workspace tracks (GFC-B15)
 
 ## Does not own
 
+- How many lines the brief's rule of citations takes, the worked examples it shows and that it lists no file of the workspace: `gap-reading-brief.spec.md`
+- How many readings pass this check at their first attempt, counted for a thread: `reading-first-attempt-count.spec.md`
 - The reading sessions, their tools, the size of a finding, the judge session of each reading and the brief of the writing session: `parallel-reading.spec.md`
 - What every judge, the judge of a gap's reading included, is told to read, to quote and to mark: `judge-reading.spec.md`
 - The words the finding of an uncertainty row opens with and the question the owner is asked: `owner-questions.spec.md`
@@ -35,17 +38,17 @@ WHEN the check of a gap's reading reads a finding THE check SHALL read as a cita
 
 ### GFC-B2 A cited file must be in the workspace
 
-WHEN a finding cites a file that is not in the workspace, because it does not exist there or its path leads outside the workspace, THE check SHALL fail the finding, naming the file, unless the gap's own text names the file as one to be created (GFC-B12).
+WHEN a finding cites a file that is not in the workspace, because it does not exist there or its path leads outside the workspace, THE check SHALL fail the finding, naming the file, unless the gap's own text names the file as one to be created (GFC-B12) or the path is the ending of the path of one tracked file (GFC-B15).
 
-- GIVEN a finding that cites `` `docs/gone.spec.md:3-9` `` and no such file WHEN the check runs THEN it fails the finding and names `docs/gone.spec.md`
+- GIVEN a finding that cites `` `docs/gone.spec.md:3-9` `` and no file of the workspace whose path is or ends with it WHEN the check runs THEN it fails the finding and names `docs/gone.spec.md`
 - GIVEN a finding that cites `` `../other/a.md` (lines 1-2) ``, a path that leads outside the workspace, WHEN the check runs THEN it fails the finding and names `../other/a.md`
 - GIVEN a finding that cites a file that exists WHEN the check runs THEN the check does not fail the finding for that file
 
 ### GFC-B3 A cited range must end inside its file
 
-WHEN a finding cites lines of a file and the last cited line comes after the last line of the file THE check SHALL fail the finding, naming the file and the cited lines.
+WHEN a finding cites lines of a file and the last cited line comes after the last line of the file THE check SHALL fail the finding, naming the file, the cited lines and the number of lines the file has.
 
-- GIVEN a file of 40 lines and a finding that cites `` `src/a.py:30-45` `` WHEN the check runs THEN it fails the finding and names `src/a.py` and lines 30-45
+- GIVEN a file of 40 lines and a finding that cites `` `src/a.py:30-45` `` WHEN the check runs THEN it fails the finding and names `src/a.py`, lines 30-45 and the 40 lines of the file
 - GIVEN the same file and a finding that cites `` `src/a.py:30-40` `` WHEN the check runs THEN the check does not fail the finding
 - GIVEN the same file and a finding that cites `` `src/a.py` (line 41) `` WHEN the check runs THEN it fails the finding and names `src/a.py` and line 41
 
@@ -88,9 +91,9 @@ WHEN a reading session of a gap is briefed THE workflow SHALL state in its brief
 
 ### GFC-B9 The step is told how to write a citation
 
-WHEN a reading session of a gap is briefed THE workflow SHALL tell it to write each citation as a file path from the root of the workspace in a code span, with its lines after a colon inside the span or with its lines and ids in round brackets after the span.
+WHEN a reading session of a gap is briefed THE workflow SHALL tell it to write each citation as a file path in a code span, from the root of the workspace or as the ending of the path of one file, with its lines after a colon inside the span or with its lines and ids in round brackets after the span.
 
-- GIVEN the brief of a reading session of a gap WHEN it is read THEN it shows a citation with lines after a colon inside the code span, shows a citation with lines and ids in round brackets after the code span, and says that the path starts at the root of the workspace
+- GIVEN the brief of a reading session of a gap WHEN it is read THEN it shows a citation with lines after a colon inside the code span, shows a citation with lines and ids in round brackets after the code span, and says that the path starts at the root of the workspace or is the ending of the path of one file
 
 ### GFC-B10 The step is told how to list the places it did not read
 
@@ -126,21 +129,47 @@ WHEN a reading session of a gap is briefed for a retry THE workflow SHALL tell i
 
 - GIVEN a first reply that cites an id its file does not hold WHEN its retry is briefed THEN the brief names the file, the id and the fix "cite an id the file holds, or cite its lines without an id" in the section of the previous attempt, and the brief's first part tells the step to read that section first and act on each line
 
+### GFC-B15 A path that ends the path of one tracked file is read as that file
+
+WHEN a finding cites a path of two or more names that is no path of a file from the root of the workspace and whose names are the last names of the path of exactly one tracked file THE check SHALL read the citation as a citation of that file, so that GFC-B3 to GFC-B5 decide its lines and ids on that file.
+
+- GIVEN a tracked file `lib/cli/run.py` of 20 lines and no other tracked file whose path ends with `cli/run.py` WHEN a finding cites `` `cli/run.py:3-9` `` THEN the check does not fail the finding
+- GIVEN the same file WHEN a finding cites `` `cli/run.py:15-25` `` THEN it fails the finding, naming `lib/cli/run.py`, lines 15-25 and the 20 lines of the file
+- GIVEN the file of the first scenario, `lib/cli/gone.py`, which git tracks and the workspace lacks, and `lib/cli/new.py`, which git does not track WHEN a finding cites `` `cli/gone.py` ``, `` `cli/new.py` `` or `` `ib/cli/run.py` `` THEN it fails the finding, naming the cited path
+
+### GFC-B16 The result names the full path of a file read by its ending
+
+WHEN the check reads a citation as one of a file by the ending of its path THE check SHALL name that file by its full path in the evidence of its result, whether it passes or fails the finding.
+
+- GIVEN the file and the first citation of GFC-B15 WHEN the check passes the finding THEN the evidence of its result holds `lib/cli/run.py`
+- GIVEN the same file and a finding that cites `` `cli/run.py:15-25` `` WHEN the check fails it THEN the evidence of its result holds `lib/cli/run.py`
+
+### GFC-B17 A path that ends the paths of several tracked files fails naming them
+
+WHEN a finding cites a path of two or more names that is no path of a file from the root of the workspace and whose names are the last names of the paths of more than one tracked file THE check SHALL fail the finding, naming the path and at most five of those files by their full paths, sorted by path.
+
+- GIVEN tracked files `a/cli/run.py` and `b/cli/run.py` WHEN a finding cites `` `cli/run.py` `` THEN it fails the finding, naming `cli/run.py`, `a/cli/run.py` and `b/cli/run.py`
+- GIVEN seven tracked files whose paths end with `cli/run.py` WHEN a finding cites `` `cli/run.py` `` THEN it names the first five of them sorted by path and no other
+- GIVEN tracked files `src/a.py` and `lib/src/a.py` WHEN a finding cites `` `src/a.py` `` THEN the check does not fail the finding, the path being a path of a file from the root
+
 ## Acceptance criteria
 
 - GFC-AC1 (GFC-B1): The check reads `` `src/a.py:30-45` `` and `` `docs/a.spec.md` (lines 3-9, GFC-B2) `` as citations of their files with their lines and ids, reads a path outside a code span, a file name with no folder and a web address as no citation, and passes a finding that cites nothing
 - GFC-AC2 (GFC-B2): In a fixture run of the package whose scripted reply to a gap cites a file that does not exist, the check fails naming the file, the run holds no judge session for that attempt ([JDG-B1](../../../tempergraph/docs/specs/judge-and-verdict.spec.md)), the retry's brief names the file ([CHK-B1](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)) and the scripted retry that cites a file that exists passes to its judge ([PRL-B13](parallel-reading.spec.md)); a cited path that leads outside the workspace fails in the same way
-- GFC-AC3 (GFC-B3): In a fixture run whose scripted reply cites lines past the end of a file, the check fails naming the file and the lines, the run holds no judge session for that attempt, the retry's brief names them and the scripted retry that cites lines inside the file passes to its judge; a citation that ends on the last line of the file passes and one that ends on the next line fails
+- GFC-AC3 (GFC-B3): In a fixture run whose scripted reply cites lines past the end of a file, the check fails naming the file, the lines and the number of lines the file has, the run holds no judge session for that attempt, the retry's brief names them and the scripted retry that cites lines inside the file passes to its judge; a citation that ends on the last line of the file passes and one that ends on the next line fails
 - GFC-AC4 (GFC-B4): In a fixture run whose scripted reply cites an id its file does not hold, the check fails naming the file and the id, the run holds no judge session for that attempt, the retry's brief names them and the scripted retry that cites an id the file holds passes to its judge; an id that the file holds only as the start of a longer id fails
 - GFC-AC5 (GFC-B5): A finding that cites an id with lines is passed when the id occurs ten lines from the nearest cited line and fails, naming the file, the id and the lines, when the nearest occurrence is eleven lines away, and a finding that cites an id with no lines is passed wherever the file holds the id
 - GFC-AC6 (GFC-B6): In fixture runs with scripted findings, one that lists an existing file after `Not read:` fails the check naming the file with the fix "read it and answer from it, or say what stops you from reading it", one that lists a file that does not exist passes, one that says what it searched passes, and one for an uncertainty row that opens `Not answered:` and lists no place passes the check and reaches the judge ([OWQ-B11](owner-questions.spec.md)); a file named after `Reach:` is not read as a place not read
 - GFC-AC7 (GFC-B7): The outcome's record of `ts-rdg-cited` names the check as its verifier and that of `ts-rdg-answers` names the judge; in a fixture run the judge's input for a finding that passes the check holds the check's result as evidence ([CHK-B2](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)), and a scripted judge that blocks `ts-rdg-answers` for a claim the cited lines do not hold has the item's retry run once and pass
 - GFC-AC8 (GFC-B8): The prompt of the first attempt of a reading session of a gap, read in a fixture run of an item and not of a retry, names a cited file the workspace does not hold, cited lines past the end of their file, a cited id its file does not hold and an existing file listed as not read as what the check fails
-- GFC-AC9 (GFC-B9, GFC-B10): The same prompt shows a citation with lines after a colon inside the code span and one with lines and ids in round brackets after it, says that a path starts at the root of the workspace, shows `Not read:` followed by places in code spans, says that the finding of an uncertainty row opens with `Answered:` or `Not answered:`, and keeps the one line of at most 2,400 characters that [PRL-B9](parallel-reading.spec.md) asks for
+- GFC-AC9 (GFC-B9, GFC-B10): The same prompt shows a citation with lines after a colon inside the code span and one with lines and ids in round brackets after it, says that a path starts at the root of the workspace or is the ending of the path of one file, shows `Not read:` followed by places in code spans, says that the finding of an uncertainty row opens with `Answered:` or `Not answered:`, and keeps the one line of at most 2,400 characters that [PRL-B9](parallel-reading.spec.md) asks for
 - GFC-AC10 (GFC-B11): The same prompt says that the reply ends with the marker line `ARTIFACT gap_finding:`, which starts its line with no markup around it and holds the whole finding with no line break ([PRM-B11](../../../tempergraph/docs/specs/prompt-rendering.spec.md)), and in a fixture run whose scripted first reply obeys it the item passes on its first attempt with no value missing ([VAL-B6](../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md))
 - GFC-AC11 (GFC-B2, GFC-B12): In a fixture check on a triage note whose row says the task creates a file, a citation of that missing file passes with the evidence "named as to be created: not checked" and the path; the same citation for a row that does not name it so, with no item and with no note fails naming it; a path outside the workspace, a range past the end, a missing id and an existing file listed as not read fail beside it
 - GFC-AC12 (GFC-B13): In a fixture run whose first gap fails the check three times the run pauses with exit 3 and not 5, the second gap has been read once and no judge session started for the first; a `retry` runs only the first gap again and the run finishes, and `rewind:read_gap` after the pause runs both gaps as a new visit
 - GFC-AC13 (GFC-B14): In a fixture run whose first reply cites an id its file does not hold, the retry's brief holds the section of the previous attempt with the line naming the file, the id and the fix, and its first part tells the step to read that section first and act on each line
+- GFC-AC14 (GFC-B15, GFC-B16): In a fixture check on a workspace that git tracks with `lib/cli/run.py` of 20 lines, a citation `` `cli/run.py:3-9` `` passes and the evidence of the result holds `lib/cli/run.py`, and `` `cli/run.py:15-25` `` fails naming `lib/cli/run.py`, lines 15-25 and the 20 lines
+- GFC-AC15 (GFC-B15): In that workspace a citation of `` `ib/cli/run.py` ``, of a file git tracks and the workspace lacks, of a file git does not track and of `` `../run.py` `` fails naming the cited path; in a workspace that git does not track a citation of `` `cli/run.py` `` fails naming it; and each failing form of GFC-AC2, GFC-AC3, GFC-AC4, GFC-AC6 and GFC-AC11 still fails in both workspaces as those criteria say
+- GFC-AC16 (GFC-B17): With two tracked files ending with `cli/run.py` a citation of `` `cli/run.py` `` fails naming both by their full paths, with seven it names the first five sorted by path, and with `src/a.py` and `lib/src/a.py` tracked a citation of `` `src/a.py` `` passes
 
 ## Open questions
 

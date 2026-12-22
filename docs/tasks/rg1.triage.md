@@ -28,7 +28,7 @@
 
 ## Existing documents
 
-- `plugins/temperspec-tgraph/docs/specs/gap-finding-check.spec.md`: GFC-B1 to GFC-B14 state citation reading, existence (B2), range end (B3), ids, not-read (B6), created files (B12), the brief (B8-B11, B14). B2 and B9 say a path starts at the workspace root and a missing file fails, so a unique-ending acceptance contradicts them as written. No behaviour states a first-attempt measure.
+- `plugins/temperspec-tgraph/docs/specs/gap-finding-check.spec.md`: GFC-B1 to GFC-B14 state citation reading, existence (B2), range end (B3), ids, not-read (B6), created files (B12), the brief (GFC-B8 to GFC-B11, GFC-B14). B2 and B9 say a path starts at the workspace root and a missing file fails, so a unique-ending acceptance contradicts them as written. No behaviour states a first-attempt measure.
 - `plugins/temperspec-tgraph/docs/specs/read-gap.spec.md`: earlier-layout spec holding the criterion `ts-rdg-cited` (findings name each file with ranges or ids and list no existing file as not read).
 - `plugins/temperspec-tgraph/docs/specs/parallel-reading.spec.md`: the finding as one line and the one-line brief limit (PRL-B9, PRL-B13).
 - `plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md`: architectural; the task must not need the engine to name a workflow.
