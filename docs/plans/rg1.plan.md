@@ -45,20 +45,57 @@ specs: [plugins/temperspec-tgraph/docs/specs/gap-finding-check.spec.md, plugins/
 Goal: a citation whose path is the ending of the path of exactly one tracked file is decided on that file and named by its full path in the evidence, a path that ends none or several fails naming the candidates, and every old failing form still fails.
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R2, R7 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | GFC-AC14 | Add a helper that builds a throwaway git repository in `tmp_path` (`git init`, `git add` of `lib/cli/run.py` of 20 lines) and a test named `test_gfc_ac14_...`: `` `cli/run.py:3-9` `` passes and the result's evidence holds `lib/cli/run.py`; `` `cli/run.py:15-25` `` fails naming `lib/cli/run.py`, lines 15-25 and the 20 lines | | |
+| 1.2 | test | R1, R3, R6, R7 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | GFC-AC15 | Add `test_gfc_ac15_...`: in the tracked workspace `` `ib/cli/run.py` ``, a tracked file the workspace lacks (added to the index, then deleted), an untracked file and `` `../run.py` `` each fail naming the cited path; in a workspace git does not track `` `cli/run.py` `` fails naming it | | |
+| 1.3 | test | R1, R6, R7 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | GFC-AC15 | Add `test_gfc_ac15_the_old_failing_forms_fail_in_both_workspaces`: in a git-tracked and in an untracked workspace each failing form of GFC-AC2, GFC-AC3, GFC-AC4, GFC-AC6 and GFC-AC11 (missing file, path outside the workspace, range past the end, id the file lacks, existing file after `Not read:`, missing file the row does not say is created) still fails as before | | the old failing forms must still fail, so this test also passes at the base |
+| 1.4 | test | R1, R7 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | GFC-AC16 | Add `test_gfc_ac16_...`: two tracked files ending with `cli/run.py` fail naming both full paths; seven name the first five sorted by path; with `src/a.py` and `lib/src/a.py` tracked `` `src/a.py` `` passes (a path from the root wins) | | |
+| 1.5 | code | R1, R7 | `plugins/temperspec-tgraph/workflow/temperspec/__init__.py` | | Add `git ls-files` to `ALLOW` so the check's context may run it (no test pins the list; `test_temperspec.py` only resolves the last stage's commands against it) | | |
+| 1.6 | code | R1, R2, R3, R6 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Add `_tracked_paths(ctx)` beside `_untracked_paths` (`git ls-files -z` once per check, cached on the context, empty when the run fails). In `read_gap_check`, for a path of two or more names that names no file from the root and has no `..`, resolve it to the one tracked file whose path ends with it on whole names and that the workspace holds, decide lines and ids on the full path, and name the full path in the evidence of a pass and in a failing message; none or several fail naming the cited path, several naming at most 5 candidates sorted by path. A path from the root, patterns, `Not read:` places, created files and the line and id rules stay as they are | | |
+
 ### Phase 2: The brief states the rule once with four worked examples
 
 Goal: the first-attempt brief of a reading session carries the rule of citations in at most 20 non-blank lines with one worked example of each of the four forms, says a path may be the ending of one file's path, and is the same in every workspace.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R4, R7 | `plugins/temperspec-tgraph/tests/test_gap_reading_brief.py` | GRB-AC1 | New file (imports the fixture-run helpers of `test_gap_finding_check.py` and `test_parallel_reading.py`): `test_grb_ac1_...` reads the first attempt's prompt of an item and finds a path that ends one file with lines after a colon in a code span, lines inside their file, a cited file beside a `Not read:` list of places not found, and a place not found written without a code span | | |
+| 2.2 | test | R4, R7 | `plugins/temperspec-tgraph/tests/test_gap_reading_brief.py` | GRB-AC2 | Add `test_grb_ac2_...`: the section of the first prompt that states the rule of citations holds at most 20 non-blank lines, and a fixture section of 21 non-blank lines fails the same count | | |
+| 2.3 | test | R4, R7 | `plugins/temperspec-tgraph/tests/test_gap_reading_brief.py` | GRB-AC3 | Add `test_grb_ac3_...`: the first attempt's prompt of the same task and row, rendered in two fixture workspaces that hold different files, is equal | | the brief lists no file of the workspace; it is the same at the base |
+| 2.4 | test | R4 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | GFC-AC9 | In `test_gfc_ac9_the_first_prompt_shows_the_citation_and_the_unread_list` add the phrase that a path starts at the root of the workspace or is the ending of the path of one file (lower-cased `ending of the path of one file`), keeping the strings already read; the other tests of the file that read the prompt (lines 305-325 and 463-476) keep their strings | | |
+| 2.5 | code | R4 | `plugins/temperspec-tgraph/prompts/read_gap.md` | | Rewrite the one section that holds the rule of citations (now "What a program checks before a judge reads your line", lines 39-50) to at most 20 non-blank lines with one worked example for each of the four forms (a path that ends one file, lines inside their file, a cited file beside a `Not read:` list of places not found, a place not found or a file to be created written without a code span), say a path starts at the root or is the ending of one file's path, keep the strings `test_intent_and_uncertainties.py` (line 154-155) and `test_gap_finding_check.py` read, and list no file of the workspace | | |
 
 ### Phase 3: The first-attempt count and the change note
 
 Goal: a documented command line over `events` prints a thread's first-attempt and every-attempt counts of the gap readings' checks with no model call, the README documents it, and one change note records the change for a user.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R5, R7 | `plugins/temperspec-tgraph/tests/test_reading_first_attempt_count.py` | RFA-AC1 | New file: a fixture run with stand-in executors (the `Script` of `test_gap_finding_check.py`) in which G1's reading fails its check and passes at the second attempt, G2 passes at its first, and after a `rewind:read_gap` G1 fails once more; `test_rfa_ac1_...` reads the run log's records with the counting function and finds three first attempts, one passed and two failed, no retry among them | | |
+| 3.2 | test | R5, R7 | `plugins/temperspec-tgraph/tests/test_reading_first_attempt_count.py` | RFA-AC2 | Add `test_rfa_ac2_...`: the documented command line (run as a subprocess on the records of the same fixture thread, read from its `run.jsonl`) prints 1 passed and 2 failed at the first attempt and 2 passed and 2 failed over every attempt, starts no model session (the executor's session count is unchanged) and leaves the state root's files unchanged; on a log with no check of a gap's reading it prints 0 for each of the four counts | | |
+| 3.3 | code | R5 | `plugins/temperspec-tgraph/workflow/temperspec/first_attempt.py` | | New stdlib-only module and script: reads the JSON records `tempergraph events <thread> --json` prints (a file argument or standard input), counts the first check of each reading item after each `unit_entered` of the reading step as its first attempt (a later check before the next entry being a retry, a pause answered with a retry no new entry) and every check of the reading step, prints the four counts (first attempt passed and failed, every attempt passed and failed), reads only, writes nothing, starts no session | | |
+| 3.4 | chore | R7 | `plugins/temperspec-tgraph/changes/0.10.0.json` | | Add one entry `E0.10.0-4` (audience `operator`, kind `behaviour`, surface `document`, proof `GFC-AC14`, `GFC-AC15`, `GFC-AC16`, `GRB-AC1`, `GRB-AC2`, `RFA-AC2`) saying in user words that a reading cites a short path that ends one tracked file, the brief shows four worked examples, and the first-attempt count is printed; the `release` block stays | | |
+| 3.5 | docs | R5 | `plugins/temperspec-tgraph/README.md` | | Add a short section (before "Running it on this repository") that documents the command line `tempergraph events <thread> --json` piped to `python plugins/temperspec-tgraph/workflow/temperspec/first_attempt.py`, the counting rule (first check after each entry into the reading step), the four printed counts, and that it makes no model call and no write | | |
+
 ## 3. Verification
 
 - `cd plugins/temperspec-tgraph && python -m pytest`
 - `cd plugins/temperspec-tgraph && ruff check .`
+
+The first command runs every test file of the package, among them each file that carries a GFC, GRB or RFA id, the spec-form tests, the tests that glob the package's spec folder and `tests/test_package_neutrality.py`, which names `workflow/temperspec/checks.py`. `plugins/tempergraph/engine/tests/test_workflow_packages.py` names no edited file by its path and runs only the package's own tests, which the first command runs, so it is not run again.
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 2 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 3 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 4 | `plugins/temperspec-tgraph/tests/test_gap_reading_brief.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 5 | `plugins/temperspec-tgraph/tests/test_reading_first_attempt_count.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 6 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 7 | `plugins/temperspec-tgraph/tests/test_gap_finding_check.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
 
 ## 4. Docs to update
 
