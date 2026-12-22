@@ -12,6 +12,8 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 - `improvement-proposals.spec.md`: the paired trial's decision rule (PRP-B19)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `lifecycle-and-evals.spec.md`: stamp only when clean (LIF-B2); executor conformance in the eval set (LIF-B4)
+- `map-unit.spec.md`: the item of a mapped step (MAP-B9)
+- `trial-case-intake-and-review.spec.md`: the review of a case (TCR-B1)
 - `observability-and-cost.spec.md`: observability and cost
 - `security.spec.md`: what a result row may hold (SEC-B9)
 - `run-settings-and-overrides.spec.md`: setting keys, values and profiles of a bench setup (RST-B8, RST-B17)
@@ -47,9 +49,33 @@ WHEN a workflow whose check has only must-pass cases is validated THE engine SHA
 
 ### EVS-B10 Step cases and trials
 
-WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` (`role`, `inputs`, `expect`, `covered`, `trials` with `k` 3 by default, and an optional `workspace/`) THE engine SHALL run each trial as the one step as its own workflow in a fresh repository made from the case's workspace, with what earlier units would have produced taken from `inputs`, the step's real prompt and executor, then its check and judge exactly as in a run, and pass it when the gate's derived verdict is PROCEED within the step's retry budget and every `expect` assertion holds.
+WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every unit that has a step, whether or not its gate has a judge, `role`, `inputs` (earlier units' values by key; a file one wrote is in `workspace/`, its path the value), `item` (of a mapped step), `expect` (assertions that hold once the step's check passes), `covered`, `trials` (`k` 3 by default), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
+
+- GIVEN a case of a mapped step that holds an `item` WHEN a step trial runs THEN the step is rendered with that item as a map renders one ([MAP-B9](map-unit.spec.md))
+- GIVEN a case of a unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
+- GIVEN a case whose `inputs` give the path of a file an earlier unit wrote and whose `workspace/` holds that file WHEN a step trial runs THEN the file is in the step's repository at that path
+
+### EVS-B30 A step trial runs the one step alone
+
+WHEN a step trial runs THE engine SHALL run the one step as its own workflow in a fresh repository made from the case's `workspace/` (empty without one) and committed as its base, with the case's `inputs` as the values of earlier units, the step's real prompt, executor, tools, check and budgets (and its judge in a suite run), its gate's back targets and fallback removed, and pass it when the gate's verdict is PROCEED within the step's retry budget and every `expect` assertion holds.
 
 - GIVEN a step trial whose gate proceeds on attempt 2 within budget WHEN graded THEN it passes
+- GIVEN a step whose gate declares a back target WHEN its check fails in a step trial THEN the step retries within its budget, no other unit runs and a spent budget stops the trial
+
+### EVS-B31 A step trial that reaches no verdict is counted in no rate
+
+WHEN a step trial is refused at its start, stops at a pause that is not a spent budget, or ends with its run failed for infrastructure ([BUD-B8](budgets-and-failures.spec.md)) THE engine SHALL record it `invalid`, `paused` or `infra_failed`, counted in no rate and no figure.
+
+- GIVEN a step trial whose run fails for infrastructure WHEN it ends THEN its row is `infra_failed`, not `failed`
+- GIVEN a step trial that stops at a pause for a person WHEN it ends THEN its row is `paused` and counts in no rate
+- GIVEN a step trial that spends its retry budget WHEN it ends THEN its row is graded
+
+### EVS-B32 A unit with no judge is graded by code
+
+WHEN a step trial of a unit whose gate has no judge ends THE engine SHALL grade it by code alone, `passed` when the gate's verdict is PROCEED and every `expect` assertion holds and `failed` otherwise, reading no judge state (EVS-B16).
+
+- GIVEN a unit whose gate has no judge and a step trial whose check passes and whose assertions hold WHEN graded THEN it is `passed`
+- GIVEN the same unit and a step trial whose check never passes within the budget WHEN graded THEN it is `failed`, not `needs_person`
 
 ### EVS-B11 Assertions
 
@@ -215,6 +241,8 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC12 (EVS-B22, EVS-B18): No bench row holds the case's request, by a canary test, and `evals report` lists no bench row as a suite
 - EVS-AC13 (EVS-B27, EVS-B29): On an engine fixture suite of three setups run by `evals bench run`, `evals bench report` prints each figure of EVS-B27 per setup, lists the `infra_failed` cells apart from every rate, calls no executor and prints the same text and JSON when run twice
 - EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
+- EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades a step trial of the first by code alone with no judge state read
+- EVS-AC16 (EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's back targets and fallback removed, and one that is refused, stops at a pause for a person or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate
 
 ## Open questions
 
