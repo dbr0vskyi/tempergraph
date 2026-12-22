@@ -272,12 +272,17 @@ def test_eag_ac16_a_result_with_usage_that_is_not_an_object_gives_null_figures_a
 def test_eag_ac16_denied_actions_give_one_denied_event_each_and_the_result_stays_ok() -> None:
     r = read("observed/s05-soft-denial.jsonl")
     den = [e.data for e in r.events if e.kind == "denied"]
-    assert den == [{"action": "command", "display_name": "Bash", "name": "Bash"}]
+    # EAG-AC18: the mapped pair names the engine's tool, the display name stays in its own field
+    assert den == [{"action": "command", "display_name": "Bash", "name": "run_command"}]
     assert kinds(r.events)[-2:] == ["denied", "result"] and r.events[-1].data["ok"] is True
     assert "denied" not in kinds(read("observed/s02-read-file.jsonl").events)
     two = result(denied_actions=[{"action": "a", "display_name": "A"}, {"action": "b", "display_name": "B"}])
-    assert kinds(agy.read_stream([two]).events) == ["denied", "denied", "result"]
-    assert summarize(r.events, 1.0).denied == ("Bash",)
+    two_read = agy.read_stream([two])
+    assert kinds(two_read.events) == ["denied", "denied", "result"]
+    assert [e.data["name"] for e in two_read.events if e.kind == "denied"] == ["A", "B"]  # unmapped: unchanged
+    other = agy.read_stream([result(denied_actions=[{"action": "edit", "display_name": "Bash"}])])
+    assert [e.data["name"] for e in other.events if e.kind == "denied"] == ["Bash"]  # same name, another action
+    assert summarize(r.events, 1.0).denied == ("run_command",)
 
 
 # -- EAG-AC15: usage is the CLI's own and cumulative ---------------------------------------------

@@ -18,7 +18,7 @@ from .conftest import SRC, workflow_names
 
 LANGGRAPH_ALLOWED = ("tempergraph.compiler", "tempergraph.durability")
 CONCRETE_EXECUTORS = ("tempergraph.executors.claude", "tempergraph.executors.standins",
-                      "tempergraph.executors.antigravity")
+                      "tempergraph.executors.antigravity", "tempergraph.executors.antigravity_command")
 EXECUTOR_PACKAGE = "tempergraph.executors"
 SHIPPED_WORKFLOW_NAMES = tuple(workflow_names())  # found in the repository, never typed here
 LAUNCH_CALLS = {("os", "system"), ("os", "popen"), ("os", "execv"), ("os", "execve"), ("os", "execvp"),

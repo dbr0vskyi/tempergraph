@@ -45,6 +45,69 @@ def test_registry_and_constants_hold_no_antigravity() -> None:
     assert EXECUTOR_NAMES == ("claude", "agent-sdk", "messages-api", "antigravity")
 
 
+COMMAND_MODULE = SRC / "executors" / "antigravity_command.py"
+COMMAND_IMPORT = re.compile(r"^\s*(?:from\s+tempergraph(?:\.executors)?(?:\.antigravity_command)?\s+import\s+[^\n]*\bantigravity_command\b"
+                            r"|from\s+tempergraph\.executors\.antigravity_command\s+import"
+                            r"|import\s+tempergraph\.executors\.antigravity_command"
+                            r"|from\s+\.antigravity_command\s+import|from\s+\.\s+import\s+[^\n]*\bantigravity_command\b)", re.M)
+
+
+def test_command_module_is_reachable_from_nothing_outside_executors_AGC_AC1() -> None:
+    # AGC-AC1; AC 12
+    assert COMMAND_MODULE.is_file()
+    offenders = []
+    for path in SRC.rglob("*.py"):
+        if path == COMMAND_MODULE or "executors" in path.relative_to(SRC).parts[:1]:
+            continue
+        if COMMAND_IMPORT.search(path.read_text(encoding="utf-8")):
+            offenders.append(path.relative_to(SRC).as_posix())
+    assert offenders == []
+
+
+def test_command_module_starts_no_process_and_reads_no_environment_AGC_AC1() -> None:
+    # AGC-AC1; AC 12
+    text = COMMAND_MODULE.read_text(encoding="utf-8")
+    assert not re.search(r"\bsubprocess\b|\bos\.environ\b|\bgetenv\b|\bPATH\b|\bos\.system\b|expanduser|Path\.home", text)
+
+
+def test_the_command_builder_registers_nothing_AGC_AC1() -> None:
+    # AGC-AC1; AC 12
+    assert default_registry().available() == ["claude"]
+    assert "antigravity" not in SHIPPED_EXECUTORS
+    assert EXECUTOR_NAMES == ("claude", "agent-sdk", "messages-api", "antigravity")
+
+
+def test_one_change_note_says_the_builder_changes_nothing_a_user_sees_AGC_AC1() -> None:
+    # AGC-AC1
+    notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))
+    (entry,) = [e for e in notes["entries"] if "AGC-AC1" in e["proof"]]
+    assert (entry["kind"], entry["audience"], entry["surface"], entry["breaking"]) == (
+        "behaviour", "integration", "capability", False)
+    assert len(entry["line"].split()) <= 25
+    assert "no user-visible" in entry["line"]
+    assert entry["migrate"]["action"] == "none"
+    assert "no registered executor" in entry["migrate"]["reason"]
+
+
+def test_rule_denied_is_a_class_of_the_executor_only_and_five_fields_stay_false_AC12() -> None:
+    # EAG-AC17; AC 7; AC 12
+    from typing import Literal, get_args, get_origin
+
+    from tempergraph import contracts
+    from tempergraph.executors import antigravity as agy
+    from tempergraph.executors.capabilities import ANTIGRAVITY
+
+    assert "rule_denied" in agy.CLASSES
+    error_kinds = set(get_args(contracts.ErrorKind))
+    assert error_kinds and "rule_denied" not in error_kinds
+    closed = [v for v in vars(contracts).values() if get_origin(v) is Literal]
+    assert contracts.ErrorKind in closed
+    for literal in closed:
+        assert "rule_denied" not in get_args(literal)
+    for flag in ("step_allow_rules", "restricts_judge_tools", "enforces_step_tools", "isolates_user_config", "judge_mcp"):
+        assert getattr(ANTIGRAVITY, flag) is False, flag
+
+
 def test_change_note_says_no_user_visible_change() -> None:
     # AC 5, SSN-AC5
     notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))

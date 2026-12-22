@@ -68,7 +68,9 @@ ANTIGRAVITY = Capabilities(
     families={"small": "google", "medium": "google", "large": "google", "inherit": "google"},
     prompt_off_argv=True, streams_events=True, reports_actions=True, reports_tokens=True, reports_cost=False,
     fresh_session=True, isolates_user_config=False, enforces_step_tools=False, judge_mcp=False,
-    restricts_judge_tools=False, step_allow_rules=True, hosts_authoring_surface=True,
+    restricts_judge_tools=False,
+    step_allow_rules=False,  # allow rules were observed not to work under the strict setting; the engine emits none
+    hosts_authoring_surface=True,
     efforts=frozenset({"low", "medium", "high"}),
     session_options=frozenset({"effort"}),
     tool_map={
