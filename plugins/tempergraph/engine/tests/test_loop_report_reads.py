@@ -1,8 +1,9 @@
 """`report --loop` opens each record file of a thread once and prints what it printed before (IMD-AC10; task lr2 AC 5).
 
 The fixture is files only: 3 workflows of 60 threads, each thread with a `run.jsonl`, a `findings.json` of 10 findings
-and a `loop.jsonl`; 8 clusters whose threads overlap; 4 fix records. The golden files hold the text and the JSON that
-the code printed before the reads were shared.
+and a `loop.jsonl`; 8 clusters whose threads overlap; 4 fix records. The golden files are committed files that the test
+only reads; a second test builds the text and the document they hold from the fixture's own numbers (never from the
+report's output) and compares them.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ import pytest
 from tempergraph.catalog import Catalog
 from tempergraph.cli.main import main
 from tempergraph.executors.registry import Registry
+from tempergraph.improve.proposals import cluster_key
 from tempergraph.store.layout import state_root_path
 
 from .fixtures.workflows import two_step
@@ -112,12 +114,81 @@ class Counter:
 
 
 def _golden(name: str, got: str) -> None:
-    path = GOLDEN / name
-    if not path.exists():  # first build of the file, from the code as it stood before the reads were shared
-        GOLDEN.mkdir(exist_ok=True)
-        path.write_text(got, encoding="utf-8")
-        pytest.fail(f"{name} did not exist and was written; run again")
-    assert got == path.read_text(encoding="utf-8")
+    """The golden file is a committed file this test only reads; it is never written from the report's output."""
+    assert got == (GOLDEN / name).read_text(encoding="utf-8")
+
+
+# -- what the fixture says the report holds, written out from the fixture's own numbers ------------------------------
+
+FIXES = {"alpha": 1, "beta": 1, "demo": 2}  # the fix records `build` writes, by workflow
+PARAMS = [("cost.window_days", 30, "release 1 default"), ("proposals.label_value", 5, "PRP-B12"),
+          ("stable.daily_cap_usd", 50, "SIL-B19, SIL-B20"), ("trial.cap_usd", 200, "PRP-B7"),
+          ("trial.monthly_cap_usd", 500, "PRP-B11, release 1 default"), ("reliability.min_labels", 20, "FBK-B11, FBK-B12"),
+          ("rate.min_runs", 10, "CRV-B7"), ("effect.window_runs", 10, "IMD-B25")]
+HELD_NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
+
+
+def _cluster_ids(w: str) -> list[tuple[str, int]]:
+    """The cluster of each cause of a workflow, ordered as the report orders equal clusters: by id."""
+    return sorted((cluster_key({"side": "workflow", "workflow": w, "unit": "draft", "cause": f"cause-{k}"}), k)
+                  for k in range(CLUSTERS))
+
+
+def _rate(w: str) -> dict[str, Any] | None:
+    if w != "demo":  # only a workflow of the catalog has a current version to give a rate for
+        return None
+    return {"version": "0.1.0", "current": True, "per": "runs", "runs": THREADS, "occurrences": THREADS,
+            "denominator": THREADS, "rate": 1.0,
+            "first_run": {"thread": "demo/T-00", "ended_at": START.isoformat()},
+            "last_run": {"thread": f"demo/T-{THREADS - 1:02d}", "ended_at": (START + timedelta(days=THREADS - 1)).isoformat()},
+            "too_few_runs": False, "engine_versions": []}
+
+
+def expected_document() -> dict[str, Any]:
+    spend = {"reported": 0.0, "estimated": 0.0}
+    workflows = []
+    for w in WORKFLOWS:
+        fx = FIXES[w]
+        workflows.append({
+            "workflow": w,
+            "funnel": {"findings": THREADS * 10, "clusters": CLUSTERS, "issues_filed": 2, "issues_commented": THREADS,
+                       "proposals": 0, "by_loop": 0, "trials": 0, "shown_better": 0, "shown_better_unscorable": 0,
+                       "not_comparable": 0, "not_comparable_unscorable": 0, "opened": 0, "merged": None,
+                       "held_after_release": None},
+            "rules": [],
+            "issue_precision": {"value": fx / 2, "with_fix": fx, "filed": 2, "not_derived": None},
+            "fix_effect": {"value": 0.0, "fixes": fx, "not_seen_again": 0, "waiting": 0, "not_derived": None},
+            "time_to_fix_days": {"value": 30.0, "fixes": fx, "not_derived": None},
+            "held_after_release": {"value": None, "not_derived": HELD_NOT_DERIVED},
+            "estimated_saving": {"value": None, "not_derived": HELD_NOT_DERIVED},
+            "loop_spend": {"children": spend, "proposer": spend, "trials": spend},
+            "reviews": 0, "skipped_daily_cap": 0,
+            "clusters": [{"cluster_id": cid, "side": "workflow", "unit": "draft", "cause": f"cause-{k}", "runs": THREADS,
+                          "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
+            "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})
+    return {"schema_version": 1, "since": None, "workflows": workflows,
+            "params": [{"name": n, "value": v, "provenance": "default_no_data", "source": s} for n, v, s in PARAMS]}
+
+
+def expected_text() -> str:
+    usd = "$0.00 reported, $0.00 estimated"
+    lines = ["loop report since the start"]
+    for w in WORKFLOWS:
+        fx = FIXES[w]
+        lines += [
+            f"{w}: findings {THREADS * 10} → clusters {CLUSTERS} → issues 2 (+{THREADS} comments) → proposals 0 (0 by the loop)"
+            " → trials 0 → shown better 0 (0 cases unscorable) → not comparable 0 (0 cases unscorable) → opened 0 → merged n/a",
+            f"  spend: children {usd}, proposer {usd}, trials {usd}",
+            "  label coverage: reliable 0%, unmeasured 100%, unreliable 0%" if w == "demo" else "  label coverage: no gates",
+            f"  reviews 0, days capped 0; held after release, saving: not derived ({HELD_NOT_DERIVED})",
+            f"  precision: {fx * 50}% ({fx} with a fix of 2 filed)",
+            f"  effect of fixes: 0% not seen again (0 of {fx} fixes), waiting 0",
+            f"  time to fix: median 30.0 days over {fx} fixes"]
+        for cid, k in _cluster_ids(w):
+            rate = (f"current 0.1.0: {THREADS} of {THREADS} runs, 100.0%" if w == "demo" else "no current rate")
+            lines.append(f"  cluster {cid} workflow draft cause-{k}: {THREADS} runs, {rate}")
+    lines += [f"  param {n} = {v} (default_no_data, {s})" for n, v, s in PARAMS]
+    return "\n".join(lines) + "\n"
 
 
 def test_imd_ac10_each_record_file_is_opened_once(repo: Path) -> None:  # IMD-AC10; AC 5
@@ -139,6 +210,11 @@ def test_imd_ac10_each_record_file_is_opened_once(repo: Path) -> None:  # IMD-AC
         twice = {p: n for p, n in seen.items() if n > 1}
         assert not twice, f"opened more than once with {key}: {sorted(twice.items())[:3]}"
         assert seen, "the wrap saw no record file"
+
+
+def test_imd_ac10_the_golden_files_are_what_the_fixture_holds() -> None:  # IMD-AC10: golden built from the fixture
+    assert (GOLDEN / "loop_report_reads.txt").read_text(encoding="utf-8") == expected_text()
+    assert json.loads((GOLDEN / "loop_report_reads.json").read_text(encoding="utf-8")) == expected_document()
 
 
 def test_imd_ac10_an_unreadable_or_torn_record_reads_as_empty_and_the_report_prints(repo: Path) -> None:  # IMD-AC10

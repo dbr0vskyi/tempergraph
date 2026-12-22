@@ -172,7 +172,9 @@ def loop_summaries(state_root: Path) -> list[dict[str, Any]]:
         if not (holds or s.get("recorded") or s.get("top") or failed or sent or waiting or withheld or notice):
             continue
         thread = str(s.get("thread") or "")
-        out.append({**({"hold_unavailable": {"passes": passes, "since": since}} if holds else {}),"workflow": wdir.name, "thread": thread, "at": s.get("ts"), "recorded": int(s.get("recorded") or 0),
+        hold = {"hold_unavailable": {"passes": passes, "since": since}} if holds else {}
+        out.append({**hold, "workflow": wdir.name, "thread": thread, "at": s.get("ts"),
+                    "recorded": int(s.get("recorded") or 0),
                     "filed": int(s.get("filed") or 0), "top": list(s.get("top") or []), "review_failed": failed,
                     "sent": sent, "waiting": waiting, "withheld": withheld,
                     **({"notice": notice} if notice else {}),
