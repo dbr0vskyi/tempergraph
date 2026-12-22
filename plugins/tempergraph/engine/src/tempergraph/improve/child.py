@@ -574,7 +574,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     log = loop_log(root, wf, task)
     judged_fps = {*(t.get("fingerprints") or ()), *(t.get("pause_fingerprints") or ())}  # SIL-B28
     mine = _latest(read_findings(root, wf, task), judged_fps)
-    faults = [f for f in mine if f.get("class") == "fault" and f.get("lens") not in ("outcome", "review")]
+    faults = [f for f in mine if f.get("class") == "fault" and f.get("lens") not in ("outcome", "review", "defect")]
     append_jsonl(log, {"ts": now_iso(), "kind": "loop_started", "ticket": t.get("ticket_id"),
                        "lenses": t.get("lenses"), "findings": len(mine), "trigger": t.get("trigger"),
                        "fingerprints": sorted(judged_fps),

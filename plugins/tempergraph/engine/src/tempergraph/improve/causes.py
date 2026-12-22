@@ -121,6 +121,9 @@ _ENTRIES: dict[str, Cause] = {
     "outcome_escape": Cause(klass="fault", side="workflow",
                             remedy="A gate let a run through that a person sent back after review: "
                                    "tighten the gate that serves this unit"),
+    "defect": Cause(klass="fault", side="workflow",
+                    remedy="A review found a defect after the run passed: tighten the gate criterion or check "
+                           "that should have caught it"),
     "review_repeat": Cause(klass="fault", side="workflow",
                            remedy="A review category was kept in several sessions or runs of this unit: fix what it names"),
     "artifact_observation": Cause(klass="fault", side="workflow",

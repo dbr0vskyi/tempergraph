@@ -146,8 +146,50 @@ def _note_line(record_id: str, note: str, now: datetime) -> dict[str, Any]:
             "recorded_at": _stamp(now)}
 
 
+def _task_of(thread: str) -> str:
+    return thread.split("/", 1)[1] if "/" in thread else thread
+
+
+def finding(rec: Mapping[str, Any], thread: str, workflow: str) -> dict[str, Any]:
+    """PPD-B15 to PPD-B17: the one fault finding of a record. The fingerprint reads workflow, kind and criterion alone
+    (the unit slot is fixed empty); the time is the record's, so a record written after a fix is a sighting since it."""
+    from tempergraph.improve import causes
+    from tempergraph.improve.record import fingerprint
+
+    cause = f"defect:{rec.get('defect_kind')}:{rec.get('criterion') or 'none'}"
+    c = causes.cause_of(cause)
+    return {"kind": "finding", "thread": thread, "unit": rec.get("unit"), "cause": cause, "class": c.klass,
+            "side": c.side, "count": 1, "remedy": c.remedy, "fingerprint": fingerprint("workflow", workflow, cause, ""),
+            "at": rec.get("recorded_at"), "lens": "defect", "writer": rec.get("writer"), "defect_id": rec.get("id"),
+            "workflow": workflow, "workflow_version": rec.get("workflow_version")}
+
+
+def _keep_findings(root: Path, rows: Sequence[Mapping[str, Any]]) -> None:
+    from tempergraph.improve.record import append_findings
+
+    for row in rows:
+        thread = str(row["thread"])
+        workflow = str(row.get("workflow") or thread.split("/", 1)[0])
+        append_findings(root, workflow, _task_of(thread), thread, [finding(row, thread, workflow)])
+
+
+def _drop_finding(root: Path, rec: Mapping[str, Any]) -> None:
+    from tempergraph.improve.record import findings_path, read_findings, write_findings
+
+    thread = str(rec["thread"])
+    workflow = str(rec.get("workflow") or thread.split("/", 1)[0])
+    task = _task_of(thread)
+    if not findings_path(root, workflow, task).is_file():
+        return
+    held = read_findings(root, workflow, task)
+    kept = [f for f in held if f.get("defect_id") != rec.get("id")]
+    if len(kept) != len(held):
+        write_findings(root, workflow, task, thread, kept)
+
+
 def _write(root: Path, made: Sequence[tuple[dict[str, Any], str | None]], now: datetime) -> None:
     _append(root / STORE, [row for row, _ in made])
+    _keep_findings(root, [row for row, _ in made])
     notes = [_note_line(row["id"], note, now) for row, note in made if note]
     if notes:
         _append(root / NOTES, notes, 0o600)
@@ -223,12 +265,14 @@ def withdraw(root: Path, record_id: str, now: datetime) -> dict[str, Any]:
 
     with exclusive(root / LOCK):
         rows = _store(root)
-        if not any(r.get("kind") == KIND and r.get("id") == record_id for r in rows):
+        held = [r for r in rows if r.get("kind") == KIND and r.get("id") == record_id]
+        if not held:
             raise DefectRefused("no record holds that id")
         if any(r.get("kind") == WITHDRAWN and r.get("record") == record_id for r in rows):
             raise DefectRefused("that record is already withdrawn")
         row = {"kind": WITHDRAWN, "schema_version": 1, "record": record_id, "recorded_at": _stamp(now)}
         _append(root / STORE, [row])
+        _drop_finding(root, held[0])
     return row
 
 
