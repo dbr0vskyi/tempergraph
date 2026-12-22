@@ -2,6 +2,8 @@
 
 Stands beside [`step-level-trials-run-beside-whole-run-trials`](step-level-trials-run-beside-whole-run-trials.adr.md), which decides that a proposal that changes one step with a deterministic check may also be compared at that step, taking this record's pairs, sign test and minimum of pairs unchanged.
 
+Stands beside [`step-level-trials-run-beside-whole-run-trials-with-a-stated-strength`](step-level-trials-run-beside-whole-run-trials-with-a-stated-strength.adr.md), which states that decision with the corrected targets, guards and evidence of a step trial and takes this record's pairs, sign test and minimum of pairs unchanged.
+
 | | |
 |---|---|
 | Status | proposed |

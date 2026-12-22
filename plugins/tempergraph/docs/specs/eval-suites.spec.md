@@ -49,7 +49,7 @@ WHEN a workflow whose check has only must-pass cases is validated THE engine SHA
 
 ### EVS-B10 Step cases and trials
 
-WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every unit that has a step, whether or not its gate has a judge, `role`, `inputs` (earlier units' values by key; a file one wrote is in `workspace/`, its path the value), `item` (of a mapped step), `expect` (assertions that hold once the step's check passes), `covered`, `trials` (`k` 3 by default), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
+WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every unit with a step, with a judge or none, `role`, `inputs` (earlier units' values by key; a file one wrote is in `workspace/`, its path the value), `item` (of a mapped step), `expect` (assertions that hold once the step's check passes), `covered`, `trials` (`k` 3 by default, unused by `improve trial`), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
 
 - GIVEN a case of a mapped step that holds an `item` WHEN a step trial runs THEN the step is rendered with that item as a map renders one ([MAP-B9](map-unit.spec.md))
 - GIVEN a case of a unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
@@ -62,12 +62,12 @@ WHEN a step trial runs THE engine SHALL run the one step as its own workflow in 
 - GIVEN a step trial whose gate proceeds on attempt 2 within budget WHEN graded THEN it passes
 - GIVEN a step whose gate declares a back target WHEN its check fails in a step trial THEN the step retries within its budget, no other unit runs and a spent budget stops the trial
 
-### EVS-B31 A step trial that reaches no verdict is counted in no rate
+### EVS-B31 A step trial that reaches no verdict is counted in no rate of a suite run
 
-WHEN a step trial is refused at its start, stops at a pause that is not a spent budget, or ends with its run failed for infrastructure ([BUD-B8](budgets-and-failures.spec.md)) THE engine SHALL record it `invalid`, `paused` or `infra_failed`, counted in no rate and no figure.
+WHEN a step trial is refused at its start, stops at a pause that is not a spent budget, or ends with its run failed for infrastructure ([BUD-B8](budgets-and-failures.spec.md)) THE engine SHALL record it `invalid`, `paused` or `infra_failed`, counted in no rate and no figure of a suite run.
 
 - GIVEN a step trial whose run fails for infrastructure WHEN it ends THEN its row is `infra_failed`, not `failed`
-- GIVEN a step trial that stops at a pause for a person WHEN it ends THEN its row is `paused` and counts in no rate
+- GIVEN a step trial that stops at a pause for a person WHEN it ends THEN its row is `paused` and counts in no rate of the suite run
 - GIVEN a step trial that spends its retry budget WHEN it ends THEN its row is graded
 
 ### EVS-B32 A unit with no judge is graded by code
@@ -242,7 +242,7 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC13 (EVS-B27, EVS-B29): On an engine fixture suite of three setups run by `evals bench run`, `evals bench report` prints each figure of EVS-B27 per setup, lists the `infra_failed` cells apart from every rate, calls no executor and prints the same text and JSON when run twice
 - EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
 - EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades a step trial of the first by code alone with no judge state read
-- EVS-AC16 (EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's back targets and fallback removed, and one that is refused, stops at a pause for a person or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate
+- EVS-AC16 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's back targets and fallback removed, and one that is refused, stops at a pause for a person or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
 
 ## Open questions
 

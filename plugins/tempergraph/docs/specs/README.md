@@ -39,7 +39,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [trial-targets.spec.md](trial-targets.spec.md) TGT: the target a trial measures, the targets that wait for a judge graded `reliable` and `accepted`, and the target a trial takes when it is given none.
 - [trial-comparability.spec.md](trial-comparability.spec.md) TCO: the verdict of a grader trial whose patch left a case unscorable, or whose arms were graded by different graders, no draft pull request from it, and a new trial of its proposal.
-- [step-level-trials.spec.md](step-level-trials.spec.md) STT: a trial that runs one step and its check on step cases, the three targets graded by the check alone, its guards, estimate and cap, and what a win at one step does and does not show.
+- [step-level-trials.spec.md](step-level-trials.spec.md) STT: a trial that runs one step and its check on step cases, the two targets graded by the check alone, its guards, estimate and cap, and what a win at one step does and does not show.
+- [step-trial-evidence.spec.md](step-trial-evidence.spec.md) STE: the noise run, the cases that can differ and the cases that count, the refusals before spend that rest on them, and the chance that a trial shows a true improvement.
 - [trial-case-intake-and-review.spec.md](trial-case-intake-and-review.spec.md) TCR: the review that makes a case count in a trial, and how a step case is drawn from a real thread.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
 - [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, which words of a changed file are judged, where a refusal says it hit.

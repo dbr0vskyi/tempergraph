@@ -1,5 +1,7 @@
 # Run step-level trials beside whole-run trials
 
+Replaced by [`step-level-trials-run-beside-whole-run-trials-with-a-stated-strength`](step-level-trials-run-beside-whole-run-trials-with-a-stated-strength.adr.md), which restates this decision with the corrected targets, guards and evidence of a step trial.
+
 Stands beside [`paired-trial-on-a-fixed-case-set`](paired-trial-on-a-fixed-case-set.adr.md), which decides the paired trial and its sign test; this record decides that a proposal that changes one step may also be compared at that step, with that record's pairs, sign test and minimum of pairs unchanged.
 
 Stands beside [`steps-and-their-graders-change-apart`](steps-and-their-graders-change-apart.adr.md), which decides that a trial measures a producer proposal against an unchanged gate; this record decides that its trial runs may be runs of one step, and keeps that rule.
