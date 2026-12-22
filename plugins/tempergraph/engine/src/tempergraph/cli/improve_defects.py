@@ -35,6 +35,38 @@ def add_defect_parsers(isub: Any) -> None:
     dw.add_argument("id", help="the id of the record")
     dw.add_argument("--json", action="store_true", help="print the withdrawal as JSON")
     _caller_options(dw)
+    ds = isub.add_parser("defects", help="read the defect records of a thread, or the table of criteria of a "
+                                         "workflow with --workflow; read-only, no model or code host")
+    ds.add_argument("thread", nargs="?", default=None, help="the thread whose records are listed")
+    ds.add_argument("--workflow", default=None, help="the workflow whose criteria are tabled")
+    ds.add_argument("--json", action="store_true", help="print the reading as JSON")
+
+
+def cmd_defects(env: Any, a: argparse.Namespace) -> int:
+    """PPD-B10, PPD-B11, PPD-B13: reads the state root only."""
+    from tempergraph.cli.main import UsageError, _emit, _one, _root
+    from tempergraph.improve import defect_figures as fig
+
+    if (a.thread is None) == (a.workflow is None):
+        raise UsageError("give a thread, or --workflow, and not both")
+    root = _root(env)
+    if a.workflow is not None:
+        doc = fig.table(root, str(a.workflow))
+        text = fig.table_text(doc)
+    else:
+        from tempergraph.durability.status import split_thread
+        from tempergraph.store.layout import run_dir
+
+        _spec, thread = _one(env, str(a.thread))
+        if not (run_dir(root, *split_thread(thread)) / "run.jsonl").is_file():
+            raise UsageError(f"{thread!r} is not a thread of the state root")
+        doc = fig.listing(root, thread)
+        text = fig.listing_text(doc)
+    if a.json:
+        _emit(env, doc)
+    else:
+        env.out.write(text)
+    return 0
 
 
 def cmd_defect(env: Any, a: argparse.Namespace) -> int:

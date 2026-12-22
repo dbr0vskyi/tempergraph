@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import params
+from tempergraph.improve import defect_figures, params
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
@@ -155,6 +155,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
     return {"workflow": workflow, "funnel": funnel,
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
             **_fix_figures(root, workflow, since),
+            "defect_records": defect_figures.per_run(root, workflow, since),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": NOT_DERIVED},
             "loop_spend": spend,
@@ -216,6 +217,8 @@ def text(doc: Mapping[str, Any]) -> str:
                                              f" with the runs since)") + f", waiting {e['waiting']}")
         lines.append("  time to fix: " + (f"median {t['value']} days over {t['fixes']} fixes"
                                           if t["value"] is not None else f"{NOT_ENOUGH} ({t['fixes']} fixes)"))
+        if w.get("defect_records") is not None:
+            lines.append("  defect records: " + defect_figures.per_run_text(w["defect_records"]))
         for r in w.get("rules") or ():
             figs = ", ".join(f"{k} {v}" for k, v in sorted(r["figures"].items()))
             lines.append(f"  rule {r['rule']} {r['unit'] or '-'}: {figs or 'no figures'}"

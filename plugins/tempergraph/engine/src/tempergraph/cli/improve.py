@@ -639,10 +639,10 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
         from tempergraph.cli.improve_filed import cmd_filed, cmd_fix
 
         return (cmd_filed if a.action == "filed" else cmd_fix)(env, a)
-    if a.action in ("defect", "defect-withdraw"):  # PPD-B1, PPD-B6: two writes, no code host, no model
-        from tempergraph.cli.improve_defects import cmd_defect, cmd_defect_withdraw
+    if a.action in ("defect", "defect-withdraw", "defects"):  # PPD-B1, PPD-B6, PPD-B10: no code host, no model
+        from tempergraph.cli.improve_defects import cmd_defect, cmd_defect_withdraw, cmd_defects
 
-        return (cmd_defect if a.action == "defect" else cmd_defect_withdraw)(env, a)
+        return {"defect": cmd_defect, "defect-withdraw": cmd_defect_withdraw, "defects": cmd_defects}[a.action](env, a)
     from tempergraph.cli.main import _emit, _root, _spec
     from tempergraph.improve import analysis as ana
     from tempergraph.improve import proposals as prp
