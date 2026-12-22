@@ -62,3 +62,18 @@ def test_oso_ac1_to_ac7_the_change_note_and_the_guide_state_the_base_commit_rule
     text = "\n".join(paragraphs)
     assert all(w in text for w in ("no base commit", "source program changed", "run.outside_program_folders"))
     assert not [w for w in WORDS if w in (text + json.dumps(entries)).lower()]
+
+
+def test_oso_ac8_to_ac15_the_note_and_the_guide_say_what_a_source_can_and_cannot_rely_on() -> None:
+    # OSO-AC8, OSO-AC12, OSO-AC13: the layout words and the proof ids, in plain words
+    changelog = Path(tempergraph.__file__).parent / "data" / "changelog" / "0.13.0.json"
+    entries = [e for e in json.loads(changelog.read_text(encoding="utf-8"))["entries"] if "OCR-AC1" in e["proof"]]
+    assert len(entries) == 1
+    assert {f"OSO-AC{n}" for n in range(8, 16)} <= set(entries[0]["proof"])
+    guide = Path(__file__).resolve().parents[2] / "docs" / "guides" / "running-workflows.guide.md"
+    paragraphs = [p for p in guide.read_text(encoding="utf-8").splitlines() if "`outside_sources`" in p]
+    for text in ("\n".join(paragraphs), entries[0]["note"]):
+        low = text.lower()
+        assert "no base layout" in text
+        assert "can rely on" in low and "cannot" in low
+        assert not [w for w in WORDS if w in low]
