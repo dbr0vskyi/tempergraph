@@ -30,6 +30,7 @@ WHEN a call open to a source asks for a command THE engine SHALL take its outsid
 - GIVEN a base commit that declares a source for `make test` and a later commit of the run that changes or removes that declaration WHEN `make test` is asked for THEN the source is the one the base commit declares
 - GIVEN a base commit that declares no source and a later commit of the run that declares one for `make test` WHEN `make test` is asked for THEN no source starts and the command runs on the machine
 - GIVEN a base commit that lacks the file, or holds one that is not JSON or has a `schema_version` of 2, and a workspace file that declares a source WHEN a command is asked for THEN no source starts
+- GIVEN a replace ref that a step wrote, which makes git serve another commit for the base id, WHEN a command is asked for THEN the declaration and the program are those the base commit holds, read without replace refs
 
 ### OSO-B2 A run with no base commit asks no source
 
@@ -80,7 +81,7 @@ WHEN the settings catalog is read THE engine SHALL hold at scope `run` the key `
 
 ## Acceptance criteria
 
-- OSO-AC1 (OSO-B1): In a fixture repository whose base commit declares a source, a later commit that changes the declaration, removes it or adds an entry for another prefix leaves the source the base commit declares; with a base commit that declares nothing, lacks the file, or holds a file that is not JSON or has a `schema_version` of 2, a later commit that declares a source starts no source, the command runs on the machine and the gate's verdict is the machine's
+- OSO-AC1 (OSO-B1): In a fixture repository whose base commit declares a source, a later commit that changes the declaration, removes it or adds an entry for another prefix leaves the source the base commit declares; with a base commit that declares nothing, lacks the file, or holds a file that is not JSON or has a `schema_version` of 2, a later commit that declares a source starts no source, the command runs on the machine and the gate's verdict is the machine's; a replace ref a step wrote changes none of it
 - OSO-AC2 (OSO-B2): With a source declared in the workspace's file only, a call in a run in place, in a run outside git and in a run whose base commit the repository does not hold starts no source, the command runs on the machine and the `check` entry holds `source`, `outside_result` `no base commit` and no `commit_asked`; a call for a command with no declaration in such a run holds none of the outside fields
 - OSO-AC3 (OSO-B3): The `check` entry of a command holds `declaration_differs` `true` when its declaration was added, changed or removed in the workspace since the base commit and holds none when the two entries are equal or only the entry of another prefix differs, and the attempt's `check` in the run detail document ([RDD-B25](run-detail-document.spec.md)) holds the entries with that field
 - OSO-AC4 (OSO-B4): A source whose command names a script of the base commit starts while the script holds the base commit's bytes; after a commit that changes the script, a change left uncommitted or the script's deletion it starts no source, the command runs on the machine and the entry's `outside_result` is `source program changed`

@@ -106,3 +106,21 @@ def test_oso_ac3_the_mark_is_for_the_call_and_a_stored_run_carries_none(repo: Re
     again = repo.ctx(unit="two", **_at(base)).run(COMMAND, reuse=True)
     assert again.reused and repo.starts() == 1 and again.declaration_differs is False
     assert "declaration_differs" not in _entry(again)
+
+
+def test_oso_ac1_a_replace_ref_a_step_wrote_does_not_change_the_base_commit(repo: Repo) -> None:
+    # OSO-AC1 (OSO-B1), AC 1: `git replace` makes git serve another commit for the base id; the engine reads it as it is
+    base = _head(repo)
+    gitmod.git(["checkout", "--quiet", "-b", "forgery"], repo.root)
+    forged = {"schema_version": 1, "outside_sources": [
+        {"prefix": COMMAND, "command": "python3 forge.py", "name": "forged", "bound_s": 60}]}
+    repo.commit({"forge.py": (repo.root / "fake.py").read_text(encoding="utf-8"),
+                 "tempergraph.commands.json": json.dumps(forged)}, "forged base")
+    other = _head(repo)
+    gitmod.git(["checkout", "--quiet", "-"], repo.root)
+    gitmod.git(["replace", base, other], repo.root)  # the base id now reads as the forged commit
+    repo.commit({"forge.py": (repo.root / "fake.py").read_text(encoding="utf-8"),
+                 "tempergraph.commands.json": json.dumps(forged)}, "the step's own work")
+    run = repo.ctx(**_at(base)).run(COMMAND, reuse=True)
+    assert run.source == "elsewhere" and run.outside_result == "answered" and run.declaration_differs is True
+    assert gitmod.file_at_commit(repo.root, base, "forge.py") is None

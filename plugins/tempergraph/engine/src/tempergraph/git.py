@@ -56,6 +56,9 @@ def git_bytes(args: list[str], cwd: Path) -> bytes:
     return proc.stdout
 
 
+_PURE = ["--no-replace-objects"]  # OSO-B1: a replace ref a step wrote (`git replace`) never changes what a commit holds
+
+
 def file_at_commit(workdir: Path, commit: str, path: str, *, limit: int = 1_048_576, timeout_s: float = 30) -> bytes | None:
     """OSO-B1, OSO-B4: the bytes of the regular file `path` (relative to `workdir`) in the full commit id `commit`, no
     conversion. None for an absent path or one that is no regular file (a link, a folder). Raises GitError for a commit
@@ -65,7 +68,7 @@ def file_at_commit(workdir: Path, commit: str, path: str, *, limit: int = 1_048_
     if not path or path.startswith(("/", "-")) or ".." in path.split("/") or "\0" in path or "\n" in path:
         return None
     try:
-        proc = subprocess.run(["git", "ls-tree", "-z", "-l", commit, "--", path], cwd=workdir, capture_output=True,
+        proc = subprocess.run(["git", *_PURE, "ls-tree", "-z", "-l", commit, "--", path], cwd=workdir, capture_output=True,
                               env=_env(), timeout=timeout_s)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise GitError(f"git ls-tree: {type(exc).__name__}") from None
@@ -84,7 +87,7 @@ def file_at_commit(workdir: Path, commit: str, path: str, *, limit: int = 1_048_
     if int(fields[3]) > limit:
         raise GitError("git cat-file: file over the limit")
     try:
-        blob = subprocess.run(["git", "cat-file", "blob", sha], cwd=workdir, capture_output=True, env=_env(),
+        blob = subprocess.run(["git", *_PURE, "cat-file", "blob", sha], cwd=workdir, capture_output=True, env=_env(),
                               timeout=timeout_s)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise GitError(f"git cat-file: {type(exc).__name__}") from None
@@ -301,7 +304,7 @@ def tree_id(workdir: Path, commit: str) -> str:
     """OCR-B8: the id of the tree of a full commit id. Raises GitError when git cannot read it."""
     if not is_commit_id(commit):
         raise GitError("git rev-parse: not a full commit id")
-    out = git(["rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}"], workdir, check=False).strip()
+    out = git([*_PURE, "rev-parse", "--verify", "--quiet", f"{commit}^{{tree}}"], workdir, check=False).strip()
     if not out:
         raise GitError("git rev-parse: no tree")
     return out
@@ -317,14 +320,14 @@ def paths_differing(workdir: Path, commit: str) -> list[str]:
     Raises GitError when git fails."""
     if not is_commit_id(commit):
         raise GitError("git diff-tree: not a full commit id")
-    raw = git(["diff-tree", "-r", "-z", "--name-only", "--no-renames", "--relative", commit, "HEAD"], workdir)
+    raw = git([*_PURE, "diff-tree", "-r", "-z", "--name-only", "--no-renames", "--relative", commit, "HEAD"], workdir)
     return [p for p in raw.split("\0") if p]
 
 
 def workspace_clean(workdir: Path) -> bool:
     """OCR-B6: whether `workdir` holds no tracked change, no staged file and no untracked file git does not ignore,
     outside the state root. Raises GitError when git fails."""
-    raw = git(["status", "--porcelain=v1", "--untracked-files=all", "-z", "--", "."], workdir)
+    raw = git([*_PURE, "status", "--porcelain=v1", "--untracked-files=all", "-z", "--", "."], workdir)
     here = prefix(workdir)
     skip = False
     for entry in raw.split("\0"):
