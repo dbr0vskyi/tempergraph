@@ -56,8 +56,13 @@ def base(repo: Path) -> tuple[Path, str]:
     return repo, commit
 
 
+def _state(repo: Path) -> Path:
+    """A state root away from the workspace, as a run in a worktree has (a layout in the workspace is refused)."""
+    return repo.parent / "state"
+
+
 def _run_folder(repo: Path) -> Path:
-    return layout.run_folder(state_root_path(repo), "demo", "T-1")
+    return layout.run_folder(_state(repo), "demo", "T-1")
 
 
 # -- the layout (OSO-AC9, OSO-AC10) ----------------------------------------------------------------------
@@ -76,7 +81,7 @@ def test_osoac9_the_layout_is_the_base_commits_files_made_once_in_the_state_root
     assert (start_dir / "lib.py").read_text(encoding="utf-8") == "X = 'base'\n"
     assert not (start_dir / "extra.py").exists()
     assert not (start_dir / ".git").exists()
-    assert state_root_path(repo) in folder.parents and folder.parents[1].name == "outside"
+    assert _state(repo) in folder.parents and folder.parents[1].name == "outside"
     (start_dir / "own.txt").write_text("a source's own file\n", encoding="utf-8")
     assert layout.lay_out(folder, repo, commit) == start_dir  # once for the run and the commit
     assert (start_dir / "own.txt").exists()
@@ -148,6 +153,20 @@ def test_osoac10_a_file_where_the_folder_belongs_gives_no_layout(base: tuple[Pat
     assert layout.lay_out(folder, repo, "not-a-commit-id") is None
 
 
+def test_osoac8_a_folder_a_step_can_write_in_gives_no_layout_and_none_is_reused(base: tuple[Path, str]) -> None:
+    # OSO-AC8, AC 1: a run in the main checkout keeps its state root inside the workspace; a step may pre-create the
+    # layout's folder there or edit a layout, so the source starts in none of it
+    repo, commit = base
+    inside = layout.run_folder(state_root_path(repo), "demo", "T-1")
+    planted = inside / commit
+    planted.mkdir(parents=True)
+    (planted / "lib.py").write_text("X = 'planted by a step'\n", encoding="utf-8")
+    assert layout.lay_out(inside, repo, commit) is None
+    assert layout.lay_out(inside, repo / "sub", commit) is None  # the repository's top folder counts, not only the workspace
+    assert (planted / "lib.py").read_text(encoding="utf-8") == "X = 'planted by a step'\n"
+    assert layout.lay_out(_run_folder(repo), repo, commit) is not None  # a folder away from the workspace is fine
+
+
 def test_osoac10_the_seconds_end_a_slow_git(base: tuple[Path, str]) -> None:
     # OSO-AC10, AC 6
     repo, commit = base
@@ -169,7 +188,7 @@ def test_osoac10_a_replace_ref_a_step_wrote_reaches_neither_the_clone_nor_the_ch
 def test_osoac11_the_removal_takes_the_runs_whole_folder_and_no_other(base: tuple[Path, str]) -> None:
     # OSO-AC11, AC 6
     repo, commit = base
-    root = state_root_path(repo)
+    root = _state(repo)
     second = _commit(repo, {"lib.py": "X = 2\n"})
     other = layout.run_folder(root, "demo", "T-2")
     assert layout.lay_out(_run_folder(repo), repo, commit) and layout.lay_out(_run_folder(repo), repo, second)
@@ -231,9 +250,19 @@ def _go(repo: Path, spec: Any, ex: Any, **kw: Any) -> RunOutcome:
     return start(spec, "T-1", {"request": "x"}, repo, registry(ex), dataclasses.replace(NO_SLEEP, **kw))
 
 
+def _real(repo: Path) -> Path:
+    """The folder a run in `repo` keeps its layouts in: its real state root."""
+    return layout.run_folder(state_root_path(repo), "demo", "T-1")
+
+
 def _made(repo: Path) -> Path:
+    """A layout in the run's real folder, made from a clone of `repo` (the real folder lies in `repo`, which a layout of
+    `repo` itself refuses), as the layout of an earlier segment of the run is there."""
+    clone = repo.parent / "clone"
+    if not clone.exists():
+        _git(repo.parent, "clone", "--quiet", str(repo), str(clone))
     commit = _git(repo, "rev-parse", "HEAD").strip()
-    start_dir = layout.lay_out(_run_folder(repo), repo, commit)
+    start_dir = layout.lay_out(_real(repo), clone, commit)
     assert start_dir is not None
     return start_dir
 
@@ -244,7 +273,7 @@ def test_osoac11_a_finished_run_removes_its_layout(base: tuple[Path, str]) -> No
     kept = _made(repo)
     out = _go(repo, _wf(), standin("claude", steps=[WORK] * 2, judges=[PASS] * 2))
     assert out.exit_code is ExitCode.FINISHED, out.message
-    assert not kept.exists() and not _run_folder(repo).exists()
+    assert not kept.exists() and not _real(repo).exists()
 
 
 def test_osoac11_a_stopped_run_removes_its_layout(base: tuple[Path, str]) -> None:
@@ -253,7 +282,7 @@ def test_osoac11_a_stopped_run_removes_its_layout(base: tuple[Path, str]) -> Non
     kept = _made(repo)
     out = _go(repo, _wf(on_fail="stop"), standin("claude", steps=[WORK], judges=[FAIL]))
     assert out.exit_code is ExitCode.STOPPED, out.message
-    assert not kept.exists() and not _run_folder(repo).exists()
+    assert not kept.exists() and not _real(repo).exists()
 
 
 def test_osoac11_a_failed_run_removes_its_layout(base: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -267,7 +296,7 @@ def test_osoac11_a_failed_run_removes_its_layout(base: tuple[Path, str], monkeyp
     monkeypatch.setattr(runner, "_settle", boom)
     with pytest.raises(RuntimeError):
         _go(repo, _wf(), standin("claude", steps=[WORK] * 2, judges=[PASS] * 2))
-    assert not kept.exists() and not _run_folder(repo).exists()
+    assert not kept.exists() and not _real(repo).exists()
 
 
 def test_osoac11_a_spent_budget_removes_its_layout(base: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -278,7 +307,7 @@ def test_osoac11_a_spent_budget_removes_its_layout(base: tuple[Path, str], monke
                                                                       thread_id="demo/T-1", message="spent"))
     out = _go(repo, _wf(), standin("claude", steps=[WORK] * 2, judges=[PASS] * 2))
     assert out.exit_code is ExitCode.BUDGET_OR_INFRA
-    assert not kept.exists() and not _run_folder(repo).exists()
+    assert not kept.exists() and not _real(repo).exists()
 
 
 def test_osoac11_a_pause_keeps_the_layout_and_the_resumed_run_uses_and_removes_it(base: tuple[Path, str]) -> None:
@@ -291,21 +320,21 @@ def test_osoac11_a_pause_keeps_the_layout_and_the_resumed_run_uses_and_removes_i
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert (kept / "own.txt").is_file()  # a pause keeps it
     commit = _git(repo, "rev-parse", "HEAD").strip()
-    assert layout.lay_out(_run_folder(repo), repo, commit) == kept  # the resumed run finds it by its path
+    assert layout.lay_out(_real(repo), repo.parent / "clone", commit) == kept  # the resumed run finds it by its path
     done = resume(_wf(), "T-1", repo, registry(ex), decision="proceed", settings=NO_SLEEP)
     assert done.exit_code is ExitCode.FINISHED, done.message
-    assert not kept.exists() and not _run_folder(repo).exists()
+    assert not kept.exists() and not _real(repo).exists()
 
 
 def test_osoac11_a_folder_left_by_a_killed_process_is_used_only_when_complete(base: tuple[Path, str]) -> None:
     # OSO-AC11, AC 6
     repo, commit = base
-    folder = _run_folder(repo)
+    folder = _real(repo)
     killed = folder / f"{commit}.partial-killed"
     killed.mkdir(parents=True)
     (killed / "half.txt").write_text("half\n", encoding="utf-8")
-    start_dir = layout.lay_out(folder, repo, commit)
-    assert start_dir is not None and not (start_dir / "half.txt").exists()
+    _made(repo)  # a complete layout beside the partial
+    assert not (folder / commit / "half.txt").exists()
     ex = standin("claude", steps=[WORK] * 2, judges=[PASS] * 2)
     out = _go(repo, _wf(), ex)
     assert out.exit_code is ExitCode.FINISHED, out.message

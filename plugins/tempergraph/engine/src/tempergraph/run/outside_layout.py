@@ -30,14 +30,28 @@ def _private(folder: Path) -> None:
     os.chmod(folder, 0o700)
 
 
+def _inside_workspace(folder: Path, workdir: Path) -> bool:
+    """True when `folder`, links followed, lies in the workspace or in the repository's top folder: a step may write
+    there, so a layout kept there is not a tree the base commit alone fills."""
+    places = {workdir.resolve()}
+    top = git.toplevel(workdir)
+    if top is not None:
+        places.add(top.resolve())
+    here = folder.resolve()
+    return any(here == p or here.is_relative_to(p) for p in places)
+
+
 def lay_out(folder: Path, workdir: Path, commit: str, *, timeout_s: float = 120) -> Path | None:
     """OSO-B8, OSO-B9: the start folder in the layout of the full commit id `commit` of the repository that holds
     `workdir`, made in `folder` under the commit's id when no finished one is there. None when it cannot be made (no
-    folder, a file where the folder belongs, git failing or taking longer than `timeout_s`)."""
+    folder, a folder inside the workspace or its repository, a file where the folder belongs, git failing or taking
+    longer than `timeout_s`)."""
     final = folder / commit
     partial = folder / f"{commit}.partial-{uuid.uuid4().hex[:12]}"
     try:
         inside = git.prefix(workdir)
+        if _inside_workspace(folder, workdir):  # a step could write there: no tree outside the workspace (OSO-B8)
+            return None
         for level in (folder.parent.parent, folder.parent, folder):
             _private(level)
         if not final.is_dir():
