@@ -74,7 +74,7 @@ Weight: medium
 | 2.5 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/report_sets.py` | | Add the word `defect` to `LENSES` (line 33), the closed list of the loop report's `lens` field; no test pins the set's members (searched `tests/`) | | |
 | 2.6 | code | R6, R2 | `plugins/tempergraph/engine/src/tempergraph/improve/defects.py` | | `finding(record, thread, workflow)` builds one finding line: kind `finding`, thread, unit, `cause` `defect:<kind>:<criterion or none>`, class and side of `cause_of`, `count` 1, `remedy`, `fingerprint` = `record.fingerprint("workflow", workflow, cause, "")` (the unit slot fixed empty), `at` = the record's time, `lens` `defect`, `writer`, `defect_id`, `workflow`, `workflow_version` and no `segment_exit` and no text; `record` appends it to the thread's `findings.json` with `record.append_findings` and `withdraw` removes the line of that `defect_id` with `record.write_findings`, leaving every other finding as it was; a rerun is a thread of its own and a record names the workflow of the thread's folder | | |
 | 2.7 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | In `process`, line 577: add `"defect"` to the lenses that the friction `faults` list leaves out, so that no finding of a record reaches a judge prompt; `proposals.clusters`, `fixes.filed` and `fixes.workflow_of` read it as any finding with no change | | |
-: The loop decides it
+### Phase 3: The loop decides it
 
 Goal: a stored record is handed to the loop in a pass of its own, decided by the rules of any fault finding, with an agent's record recorded `agent_record` unless `defects.agent_may_file` is 1.
 Weight: medium
@@ -90,7 +90,7 @@ Weight: medium
 | 3.7 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/defects.py` | | `hand_to_loop(root, spec, task_id, thread, fingerprints, ...)` after a write (one pass for a whole import): returns when `child.mode()` is `off` or the spec is built in, else calls `child.hand_off(..., {"fingerprints": [...]}, defect=True)` as `runner.hand_to_loop` does for the dry-run, autonomy and cap values it can read, then `child.drain` when the mode is `inline` or `child.launch` otherwise; a failure of the pass is swallowed (the loop never stops a verb) and the record stays written; no session starts here, the child makes none for this lens | | |
 | 3.9 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/cli/improve_defects.py` | | After a record or an import is written (never after a withdrawal), `cmd_defect` loads the thread's spec as `cli.main._one` does and calls `defects.hand_to_loop` once with the fingerprints of the findings it wrote; the verb's exit code and output do not depend on the pass | | |
 | 3.8 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | Add `"defects.agent_may_file"` to `FIGURE_PARAMS` (line 20) so that `report --loop` prints the parameter with its provenance and reason; the assertions of `test_autonomy.py` lines 327-349 hold unchanged | | |
-: The reading verb and the figures
+### Phase 4: The reading verb and the figures
 
 Goal: a person reads a thread's records, the table of criteria and the per-run figure on the loop report, within the time bound and with the two writers' counts apart.
 Weight: medium
@@ -103,7 +103,7 @@ Weight: medium
 | 4.4 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` adds the member `defect_records` from `defect_figures.per_run(root, workflow, since)` and `text` prints a line `  defect records: <value> per run (<n> records, <p> person, <a> agent, <r> runs)` or `not enough runs (<n> records, <p> person, <a> agent)`; the members of `funnel`, `issue_precision`, `fix_effect` and the others stay as they are | | |
 | 4.5 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/cli/improve_defects.py` | | `add_defect_parsers` adds the read-only verb `improve defects` with an optional thread (the listing) or `--workflow` (the table) and `--json`, no caller option; `cmd_defects` reads the state root only, resolves a thread as `cli.main._one` does (refusing an unknown one with exit 2) and prints the text or the document of `defect_figures` | | |
 | 4.6 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | `cmd_improve` routes the action `defects` to `cmd_defects` with the other two verbs, before any code host is built | | |
-: Skill, guides and change note
+### Phase 5: Skill, guides and change note
 
 Goal: the operator skill, the README, the guide and the 0.13.0 changelog tell a user when and how to record such a defect.
 Weight: light
@@ -114,15 +114,18 @@ Weight: light
 | 5.2 | docs | R12 | `plugins/tempergraph/skills/operate/SKILL.md` | | Step 4 (line 49) gains two sentences: when a review of a run that exited 0 finds a defect that its gates passed, record it with `tempergraph improve defect <thread> --unit <unit> --criterion <id\|none> --kind <kind> --severity <severity> --decidable <yes\|partly\|no> --as-agent` (the kind, severity and decidability words of PPD-B2), and that an agent's record is counted and clustered and files no issue unless `defects.agent_may_file` is 1 | | |
 | 5.3 | docs | R12 | `README.md` | | Line 107 lists `improve defect`, `improve defect-withdraw` and `improve defects` among the `improve` verbs | | |
 | 5.4 | docs | R12 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | After the `improve fix` paragraph (line 142) add one paragraph on the three verbs: what a record holds (ids, closed words, commit; the note stays local), `--file` imports, the withdrawal, the two writers' counts, the per-criterion table, `report --loop`'s per-run figure and the switch `defects.agent_may_file`; line 185's `report --loop` comment names the per-run figure | | |
-| 5.5 | chore | R12 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` | | Append one entry of kind `added` after the last one, its id the next free `E0.13.0-<n>` read at the run's base, written for an operator: a defect found after a run passed is recorded with `improve defect`, read with `improve defects`, and counted per run on `report --loop`; the other members as the neighbouring entries hold them; no test pins its id | | |
+| 5.5 | chore | R12 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` | | Append one entry of kind `added` after the last one, its id `E0.13.0-4` (the file holds entries 1 to 3), written for an operator: a defect found after a run passed is recorded with `improve defect`, read with `improve defects`, and counted per run on `report --loop`; the other members as the neighbouring entries hold them; no test pins its id | | |
 
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
+- `cd plugins/temperspec-tgraph && python -m pytest`
+- `cd plugins/doc-refresh-tgraph && python -m pytest`
+- `cd plugins/release-notes-tgraph && python -m pytest`
 
-The first command runs every test file of the engine: the five new files (`test_defect_records_write.py`, `test_defect_records_finding.py`, `test_defect_records_loop.py`, `test_defect_records_note.py`, `test_defect_records_read.py`), `test_shell_skills.py` (SHL-AC10 and the call check of every skill), `test_spec_form.py` (the form and index of the new spec and the edit of `plugin-shell.spec.md`), `test_autonomy.py` (the assertions on `report --loop` that hold unchanged), `test_improve_fix.py`, `test_improve_filed.py`, `test_proposals.py` and the loop report tests (`test_loop_report_*.py`) that read the files the rows change. The tests of the temperspec, doc-refresh and release-notes packages are not run: no row changes a file they name, and the engine's own suite loads each package through `tests/test_workflow_packages.py`.
+The first command runs every test file of the engine: the five new files (`test_defect_records_write.py`, `test_defect_records_finding.py`, `test_defect_records_loop.py`, `test_defect_records_note.py`, `test_defect_records_read.py`), `test_shell_skills.py` (SHL-AC10 and the call check of every skill), `test_spec_form.py` (the form and index of the new spec and the edit of `plugin-shell.spec.md`), `test_autonomy.py` (the assertions on `report --loop` that hold unchanged), `test_improve_fix.py`, `test_improve_filed.py`, `test_proposals.py` and the loop report tests (`test_loop_report_*.py`) that read the files the rows change. The three package commands run the tests of the temperspec, doc-refresh and release-notes packages, so every test that names an edited file by its path runs.
 
 | Criterion | Test | Command |
 |---|---|---|
