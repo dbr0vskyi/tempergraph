@@ -191,3 +191,17 @@ def test_oso_b6_the_resolver_reads_no_allow_list(repo: Path) -> None:  # OSO-B6
 
 def test_the_words_of_the_closed_list_hold_the_two_new_ones() -> None:
     assert outside.WORDS[-3:] == ("answered", "no base commit", "source program changed")
+
+
+@pytest.mark.parametrize("command", ["python3 later.py fake.py", "python3 fake.py later.py", "python3 later.py"])
+def test_oso_ac4_a_word_naming_a_path_the_base_lacks_and_a_step_made_is_not_started(repo: Path, command: str) -> None:
+    # OSO-AC4 (OSO-B4): the base declares a script that it does not hold and a later commit creates it
+    _declare(repo, [_entry(command=command)])
+    _commit(repo, "declare")
+    base = _head(repo)
+    assert origin(repo, base, ARGV, (), None).word == ""  # nothing of the workspace holds `later.py` yet
+    (repo / "later.py").write_text("print(3)\n", encoding="utf-8")
+    got = origin(repo, base, ARGV, (), None)
+    assert got.word == "source program changed" and got.source is None
+    _commit(repo, "the step's script")
+    assert origin(repo, base, ARGV, (), None).word == "source program changed"

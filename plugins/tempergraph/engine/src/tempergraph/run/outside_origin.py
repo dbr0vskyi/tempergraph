@@ -46,6 +46,20 @@ def _in_base(workdir: Path, base: str, word: str) -> bytes | None:
     return gitmod.file_at_commit(workdir, base, word)
 
 
+def _made_in_workspace(workdir: Path, base: str, word: str) -> bool:
+    """OSO-B4: whether `word` names a path of the workspace that the base commit does not hold at all (a file, link or
+    folder a step made); an option, an absolute path and a word that names nothing in the workspace are not."""
+    if not word or word.startswith(("/", "-")) or ".." in word.split("/") or "\0" in word or "\n" in word:
+        return False
+    if not (workdir / word).exists() and not (workdir / word).is_symlink():
+        return False
+    try:
+        listed = gitmod.git_bytes(["--no-replace-objects", "ls-tree", "-z", base, "--", word], workdir)
+    except gitmod.GitError:
+        return True
+    return not listed
+
+
 def _same_in_workspace(workdir: Path, word: str, data: bytes) -> bool:
     path = workdir / word
     try:
@@ -111,6 +125,8 @@ def origin(workdir: Path, base: str, argv: Sequence[str], folders: Sequence[str]
         except gitmod.GitError:
             return Origin(None, "source program changed", entry, differs, _refuse)
         if data is None:
+            if _made_in_workspace(workdir, base, word):  # a word that names a path the base lacks and the workspace holds
+                return Origin(None, "source program changed", entry, differs, _refuse)
             continue
         files = True
         if not _same_in_workspace(workdir, word, data):
