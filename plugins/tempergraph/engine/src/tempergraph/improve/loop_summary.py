@@ -115,15 +115,19 @@ def ordered_passes(per_thread: Mapping[str, Sequence[Mapping[str, Any]]]) -> lis
 def hold_streak(passes: Sequence[Mapping[str, Any]]) -> tuple[int, str | None]:
     """The failing passes in a row from the newest, and the `ts` of the oldest counted (HLF-B14, HLF-B15).
 
-    A pass whose `held_back` holds `hold_unavailable` above 0 counts; a pass with `filed` 0 and no `held_back` is
-    skipped; any other pass ends the walk."""
+    A pass whose `held_back` holds `hold_unavailable` above 0 counts; an idle pass (`filed` 0 and a `held_back`
+    that is missing, empty or counts no finding) is skipped; any other pass ends the walk."""
     count, since = 0, None
+
+    def positive(v: Any) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
     for p in reversed(passes):
         held = p.get("held_back")
         n = held.get("hold_unavailable") if isinstance(held, dict) else None
-        if isinstance(n, int) and not isinstance(n, bool) and n > 0:
+        if positive(n):
             count, since = count + 1, str(p.get("ts"))
-        elif (p.get("filed") or 0) == 0 and not held:
+        elif (p.get("filed") or 0) == 0 and not (isinstance(held, dict) and any(positive(v) for v in held.values())):
             continue
         else:
             break

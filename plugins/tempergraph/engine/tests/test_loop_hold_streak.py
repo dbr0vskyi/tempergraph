@@ -85,6 +85,21 @@ def test_hlf_ac17_equal_times_order_by_thread_and_a_summary_without_ts_is_no_pas
     assert entry["hold_unavailable"] == {"passes": 2, "since": "2026-11-22T10:00:01.000Z"}
 
 
+def test_hlf_ac17_idle_passes_between_and_after_failing_passes(repo: Path) -> None:  # HLF-AC17; AC 2
+    root = threads(repo, "I-1")
+    write_pass(root, "I-1", "2026-11-22T10:00:00.000Z", 0, FAIL)
+    write_pass(root, "I-1", "2026-11-22T11:00:00.000Z", 0, {"hold_unavailable": 0})  # idle: zero counts
+    write_pass(root, "I-1", "2026-11-22T12:00:00.000Z", 0, FAIL)
+    write_pass(root, "I-1", "2026-11-22T13:00:00.000Z", 0, {"one_run": 0})  # idle
+    write_pass(root, "I-1", "2026-11-22T14:00:00.000Z", 0, FAIL)
+    write_pass(root, "I-1", "2026-11-22T15:00:00.000Z", 0)  # idle, newest
+    (entry,) = cli(repo, None, "attention", "--json")[1]["loop"]
+    assert entry["hold_unavailable"] == {"passes": 3, "since": "2026-11-22T10:00:00.000Z"}
+    text = cli(repo, None, "attention")[1]
+    assert hold_lines(text) == ["  hold  demo: unavailable for 3 consecutive passes since 2026-11-22T10:00:00.000Z"]
+    assert "  loop  " not in text and "Nothing is waiting" not in text
+
+
 def test_hlf_ac17_a_workflow_with_no_summary_has_no_line(repo: Path) -> None:  # HLF-AC17
     threads(repo, "N-1")
     code, doc, _ = cli(repo, None, "attention", "--json")
