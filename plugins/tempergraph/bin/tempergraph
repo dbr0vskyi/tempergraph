@@ -1,11 +1,16 @@
 #!/bin/sh
 # The tempergraph plugin's launcher (UPD-B18, UPD-B19). Before the engine is installed there is no shim on PATH,
 # so this runs the staged engine's bootstrap with the first real Python 3.11+ it finds. It accepts only
-# `install` and `update`; every other verb exits 127 with the line to run.
+# `install` and `update`; every other verb goes to the installed engine's shim in the engine home when there is one,
+# and exits 127 with the line to run when there is not.
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 case "$1" in
   install|update) ;;
-  *) echo "tempergraph: the engine is not installed; run: $root/bin/tempergraph install" >&2; exit 127 ;;
+  *)
+    shim="${TEMPERGRAPH_HOME:-$HOME/.tempergraph}/bin/tempergraph"
+    if [ -x "$shim" ]; then exec "$shim" "$@"; fi
+    echo "tempergraph: the engine is not installed (no $shim); run: $root/bin/tempergraph install" >&2
+    exit 127 ;;
 esac
 for py in "$TEMPERGRAPH_PYTHON" python3.14 python3.13 python3.12 python3.11 python3; do
   [ -n "$py" ] || continue

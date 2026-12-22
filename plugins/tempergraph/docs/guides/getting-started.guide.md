@@ -47,7 +47,7 @@ The plugin does not put a `tempergraph` command on your terminal's `PATH` yet. I
 ```sh
 LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
 "$LAUNCHER" install --check --json       # look, change nothing
-"$LAUNCHER" install --add-to-path        # install; drop --add-to-path to edit PATH yourself
+"$LAUNCHER" install                      # install and add the shim to PATH; --no-add-to-path to edit PATH yourself
 ```
 
 (If you keep Claude Code's files elsewhere, replace `~/.claude` with your `CLAUDE_CONFIG_DIR`.) It builds the engine under `~/.tempergraph`, writes a `tempergraph` command there, and adds that folder to your shell's `PATH`. It never installs Claude Code or touches your credentials.
@@ -98,7 +98,7 @@ This is an alternative to steps 1 to 3 when you work in Claude Code and want one
 > Set up tempergraph on this machine from https://github.com/dbr0vskyi/tempergraph, with the temperspec workflow. Do these steps in order, run each command yourself, and stop and tell me if one fails:
 >
 > 1. `claude plugin marketplace add dbr0vskyi/tempergraph`, then `claude plugin install tempergraph@tempergraph` and `claude plugin install temperspec-tgraph@tempergraph`.
-> 2. Find the installer: `ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1`. Run it with `install --check --json`, show me what it would do (the Python it found, where the engine goes, the `PATH` line and the file it goes in), and ask me once. On my yes, run it with `install --add-to-path`.
+> 2. Find the installer: `ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1`. Run it with `install --check --json`, show me what it would do (the Python it found, where the engine goes, the `PATH` line and the file it goes in), and ask me once. On my yes, run it with `install` (or `install --no-add-to-path` if I decline the `PATH` line).
 > 3. Using the shim it wrote (`~/.tempergraph/bin/tempergraph`), run `list` and check that `temperspec` is registered, then `executors --probe` and tell me whether `claude` is ready.
 > 4. In the current repository, add `.tempergraph/` to `.gitignore` and show me the change without committing it.
 > 5. Tell me the command that starts my first run, and that a new terminal is needed before `tempergraph` is on its `PATH`.

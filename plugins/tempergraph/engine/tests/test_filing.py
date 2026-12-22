@@ -54,10 +54,10 @@ def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7, AC 1
 def test_pattern_rule() -> None:  # SIL-B3, IMD-B1 local scope
     out = Candidate(finding=finding(), lens="outcome", calibrated=True, request_digest="r1")
     hist = [finding(thread="demo/T-2", request_digest="r2"), finding(thread="demo/T-3", request_digest="r2")]
-    d = decide(out, hist, "team/notes")
+    d = decide(out, hist, "team/notes", now=NOW)
     assert d.action == "record" and d.reason == "pattern_not_met" and d.counts["requests"] == 2
     hist.append(finding(thread="demo/T-4", request_digest="r3"))
-    assert decide(out, hist, "team/notes").action == "file"
+    assert decide(out, hist, "team/notes", now=NOW).action == "file"
     old = [finding(thread=f"demo/O-{n}", request_digest=f"o{n}", at="2026-01-01T00:00:00+00:00") for n in range(5)]
     assert decide(out, old, "team/notes").reason == "pattern_not_met"  # outside 30 days
     eng = Candidate(finding=finding(side="engine", cause="engine_error"), lens="outcome", calibrated=True)

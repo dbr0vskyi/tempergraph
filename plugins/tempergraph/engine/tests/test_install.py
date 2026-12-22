@@ -159,12 +159,15 @@ def test_no_python_exits_2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert code == 2 and lines[0]["state"] == "no_python"
 
 
-def test_add_to_path_once(tmp_path: Path) -> None:
-    run_install(tmp_path, "--add-to-path")
+def test_path_block_added_by_default_once_and_declinable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PATH", "/usr/bin")
+    run_install(tmp_path, "--no-add-to-path")
+    assert not (tmp_path / "user" / ".zshrc").exists()  # declined: nothing written
+    run_install(tmp_path)
     rc = tmp_path / "user" / ".zshrc"
     first = rc.read_text()
     assert shim.MARKER in first and str(home(tmp_path) / "bin") in first
-    code, lines = run_install(tmp_path, "--add-to-path")
+    code, lines = run_install(tmp_path)
     assert rc.read_text() == first and next(ln for ln in lines if ln["kind"] == "shim")["path_state"] == "already_added"
 
 
@@ -191,9 +194,15 @@ def test_shim_runs_the_current_engine_or_exits_127(tmp_path: Path) -> None:
     assert json.loads(got.stdout)["schema_version"] == 1
 
 
-def test_launcher_accepts_only_install_and_update(tmp_path: Path) -> None:
-    got = subprocess.run(["sh", str(LAUNCHER), "run", "x"], capture_output=True, text=True)
-    assert got.returncode == 127 and "bin/tempergraph install" in got.stderr
+def test_launcher_passes_other_verbs_to_the_installed_shim(tmp_path: Path) -> None:
+    h = tmp_path / "other-home"
+    env = {**os.environ, "TEMPERGRAPH_HOME": str(h)}
+    got = subprocess.run(["sh", str(LAUNCHER), "run", "x"], capture_output=True, text=True, env=env)
+    assert got.returncode == 127 and "bin/tempergraph install" in got.stderr and str(h / "bin") in got.stderr
+    shim.write_shim(h)  # no shim on PATH: the launcher finds it in the engine home
+    (h / "bin" / "tempergraph").write_text("#!/bin/sh\necho shim:$*\nexit 7\n")
+    got = subprocess.run(["sh", str(LAUNCHER), "status", "x"], capture_output=True, text=True, env=env)
+    assert got.returncode == 7 and got.stdout.strip() == "shim:status x"
     got = subprocess.run(["sh", str(LAUNCHER), "update"], capture_output=True, text=True,
                          env={**os.environ, "TEMPERGRAPH_PYTHON": sys.executable})
     assert got.returncode == 2 and "no engine is installed" in got.stdout  # update needs a first install
