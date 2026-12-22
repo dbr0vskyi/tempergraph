@@ -79,8 +79,8 @@ def test_the_command_builder_registers_nothing_AGC_AC1() -> None:
 
 def test_one_change_note_says_the_builder_changes_nothing_a_user_sees_AGC_AC1() -> None:
     # AGC-AC1
-    notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))
-    (entry,) = [e for e in notes["entries"] if "AGC-AC1" in e["proof"]]
+    notes = [json.loads(f.read_text(encoding="utf-8")) for f in sorted((SRC / "data" / "changelog").glob("*.json"))]
+    (entry,) = [e for n in notes for e in n.get("entries", []) if "AGC-AC1" in e.get("proof", [])]
     assert (entry["kind"], entry["audience"], entry["surface"], entry["breaking"]) == (
         "behaviour", "integration", "capability", False)
     assert len(entry["line"].split()) <= 25
