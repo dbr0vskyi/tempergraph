@@ -276,6 +276,8 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
             return Decision(action="record", reason="pattern_not_met", candidate=c, repo=repo,
                             counts={**counts, "scope_local": 1})
         return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts)
+    if c.lens == "defect" and f.get("writer") == "agent" and not params.value("defects.agent_may_file"):
+        return Decision(action="record", reason="agent_record", candidate=c)  # PPD-B21: counted and clustered, not filed
     return Decision(action="file", reason="fault", candidate=c, repo=repo)
 
 

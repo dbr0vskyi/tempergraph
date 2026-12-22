@@ -18,7 +18,8 @@ from tempergraph.improve import params
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
-                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs")
+                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs",
+                 "defects.agent_may_file")
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:

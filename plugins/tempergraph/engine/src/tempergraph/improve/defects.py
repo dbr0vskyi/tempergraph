@@ -276,6 +276,33 @@ def withdraw(root: Path, record_id: str, now: datetime) -> dict[str, Any]:
     return row
 
 
+def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, thread: str, fingerprints: Sequence[str],
+                 host: Any = None) -> None:
+    """PPD-B20: a pass of the loop of its own for the findings a write made: a ticket with the lens `defect` and no
+    session. Nothing here stops a verb: a failed pass is swallowed and the record stays written."""
+    from tempergraph.improve import child
+
+    if child.mode() == "off" or spec.builtin or not fingerprints:
+        return
+    try:
+        from tempergraph import settings as rst
+        from tempergraph.run.log import legacy_dry_run
+        from tempergraph.store.layout import run_dir
+
+        dry = legacy_dry_run(run_dir(root, spec.name, task_id) / "run.jsonl")
+        ticket = child.hand_off(root, spec, task_id, thread, {"fingerprints": sorted(set(fingerprints))},
+                                dry_run=dry, judge_executor=spec.default_executor, dry_source="argument" if dry else
+                                "default", issue_cap=rst.package_cap(spec), defect=True)
+        if ticket is None:
+            return
+        if child.mode() == "inline":
+            child.drain(host=host or (lambda: child.GhCodeHost()))
+        else:
+            child.launch()
+    except Exception:  # noqa: BLE001 - the loop never stops a verb
+        return
+
+
 def read(root: Path) -> list[dict[str, Any]]:
     """The records in file order, each marked `withdrawn` when a withdrawal names it; a torn line is skipped."""
     rows = _store(root)

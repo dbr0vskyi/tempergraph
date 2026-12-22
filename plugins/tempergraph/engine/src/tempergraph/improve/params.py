@@ -110,6 +110,9 @@ PARAMS = {p.name: p for p in (
     Param(name="trial.after_release_runs", value=10, source="PRP-B9"),
     Param(name="rate.min_runs", value=10, source="CRV-B7"),
     Param(name="effect.window_runs", value=10, source="IMD-B25"),
+    Param(name="defects.agent_may_file", value=0,
+          source="PPD-B21: the owner decides whether an agent's review of a passed run may file an issue; 0 records it "
+                 "as agent_record, 1 lets it file by the rules of any fault finding"),
 )}
 
 

@@ -58,6 +58,7 @@ def cmd_defect(env: Any, a: argparse.Namespace) -> int:
             rows = [defects.record(root, fields, writer, now)]
     except defects.DefectRefused as exc:
         raise UsageError(str(exc)) from exc
+    _hand_over(env, root, rows)  # PPD-B20: the loop's pass; the exit code and the output do not depend on it
     if a.json:
         _emit(env, {"schema_version": 1, "added": len(rows), "records": rows, "caller": caller})
     else:
@@ -67,6 +68,23 @@ def cmd_defect(env: Any, a: argparse.Namespace) -> int:
         if not rows:
             env.out.write("nothing added\n")
     return 0
+
+
+def _hand_over(env: Any, root: Path, rows: list[dict[str, Any]]) -> None:
+    """One pass of the loop for each thread the written records belong to, never after a withdrawal."""
+    from tempergraph.improve import defects
+
+    by_thread: dict[str, list[str]] = {}
+    for r in rows:
+        try:
+            by_thread.setdefault(str(r["thread"]), []).append(
+                str(defects.finding(r, str(r["thread"]), str(r["workflow"]))["fingerprint"]))
+        except Exception:  # noqa: BLE001 - the loop never stops a verb
+            continue
+    for thread, fingerprints in by_thread.items():
+        spec = env.catalog.specs.get(thread.split("/", 1)[0])
+        if spec is not None:
+            defects.hand_to_loop(root, spec, thread.split("/", 1)[1], thread, fingerprints)
 
 
 def cmd_defect_withdraw(env: Any, a: argparse.Namespace) -> int:
