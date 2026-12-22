@@ -315,6 +315,7 @@ def test_gfc_ac9_the_first_prompt_shows_the_citation_and_the_unread_list(tmp_pat
     for shown in ("`src/a.py:30-45`", "`docs/a.spec.md` (lines 3-9, GFC-B2)", "root of the workspace",
                   "Not read: `", "`Answered:`", "`Not answered:`", "at most 2,400 characters", "one line"):
         assert shown in prompt, shown
+    assert "ending of the path of one file" in prompt.lower()  # GFC-AC9: a path may be a short ending
 
 
 def test_gfc_ac10_a_reply_that_obeys_the_marker_rule_passes_on_its_first_attempt(tmp_path: Path) -> None:
