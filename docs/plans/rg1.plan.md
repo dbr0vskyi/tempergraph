@@ -1,7 +1,7 @@
 ---
 task: rg1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/gap-finding-check.spec.md, plugins/temperspec-tgraph/docs/specs/gap-reading-brief.spec.md, plugins/temperspec-tgraph/docs/specs/reading-first-attempt-count.spec.md]
 ---
 
