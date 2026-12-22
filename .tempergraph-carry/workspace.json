@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "tg/temperspec/ag3",
-  "base_commit": "881f6e4dbe89acff677f04be797f25b8f9a51ba0",
+  "branch": "tg/temperspec/tm3",
+  "base_commit": null,
   "root_kind": "sibling"
 }

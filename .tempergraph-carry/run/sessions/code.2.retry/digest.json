@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "session_key": "code.2.retry",
+  "kind": "retry",
+  "unit": "code",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 49,
+  "peak_context": 90191,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 79348,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 9,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.427
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 5,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.624
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 16,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.473
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 66.406
+    }
+  },
+  "declared_unused": [
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Grep",
+      "target": "13215bde55fb1b93",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 12,
+      "last_turn": 14
+    },
+    {
+      "tool": "Edit",
+      "target": "14fdfe0344ec6362",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 24,
+      "last_turn": 28
+    },
+    {
+      "tool": "Edit",
+      "target": "ad5ee7d56a2f96d9",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 31,
+      "last_turn": 33
+    },
+    {
+      "tool": "Edit",
+      "target": "de697a2c11781b5d",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 34,
+      "last_turn": 36
+    },
+    {
+      "tool": "Edit",
+      "target": "46e1dd21679b8ea9",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 41,
+      "last_turn": 45
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "_commands": [
+    "eee5141014085bb8",
+    "fc145d71604300bd"
+  ],
+  "_wrote": [
+    "84932685e528e03c",
+    "8cde79dba7c35d4f",
+    "8f91a1428e0d1080",
+    "da94e1ba636311b0",
+    "e74c4eeb75fd8b63"
+  ],
+  "prior_overlap": 0.333
+}
