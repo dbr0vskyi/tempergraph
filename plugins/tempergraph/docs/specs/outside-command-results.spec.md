@@ -12,7 +12,7 @@ A command that a gate's check asks for with reuse in a clean workspace can take 
 - `command-limit-from-recorded-durations.spec.md`: the seconds a command needs and its recorded duration (CLRD-B1, CLRD-B2)
 - `commands-left-to-the-gate.spec.md`: a command is heavy for a preview (LTG-B8)
 - `killed-commands.spec.md`: a run alone that answers a call (KIL-B10)
-- `outside-source-origin.spec.md`: where a declaration is read from (OSO-B1), the checks of a source's program (OSO-B4, OSO-B5), the field and the words of a call with no base commit or a declaration that differs (OSO-B2, OSO-B3)
+- `outside-source-origin.spec.md`: where a declaration is read from (OSO-B1), the checks of a source's program (OSO-B4, OSO-B5), the field and words of a call with no base commit or a differing declaration (OSO-B2, OSO-B3), the base layout (OSO-B8, OSO-B12)
 - `overview.spec.md`: a re-run gate gives the same result (OVR-B7)
 - `run-events.spec.md`: the `check` record (EVT-B12)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22), refusals before spend (RST-B32)
@@ -29,7 +29,7 @@ A command that a gate's check asks for with reuse in a clean workspace can take 
 - The seconds a command is given from its recorded duration: `command-limit-from-recorded-durations.spec.md`
 - How a run setting is set, layered and refused: `run-settings-and-overrides.spec.md`
 - How text is scrubbed before it is kept: `security.spec.md`
-- Where a source's declaration is read from, what is checked of its program before it starts and the operator's folders for programs outside the repository: `outside-source-origin.spec.md`
+- Where a source's declaration is read from, what is checked of its program, the base layout it starts in and the operator's folders for programs outside the repository: `outside-source-origin.spec.md`
 
 ## Behaviours
 
@@ -66,7 +66,7 @@ WHEN a call is made by the check preview ([CHK-B17](check-contract-and-command-r
 
 ### OCR-B5 A clean workspace at a commit asks the source once
 
-WHEN a call that OCR-B3 and OCR-B4 leave to a source finds the workspace clean ([CHK-B10](check-contract-and-command-runs.spec.md)) at a head commit and a bound above 0 (OCR-B7), and a source that OSO-B4 and OSO-B5 admit, THE engine SHALL start the source once for the call.
+WHEN a call that OCR-B3 and OCR-B4 leave to a source finds the workspace clean ([CHK-B10](check-contract-and-command-runs.spec.md)) at a head commit and a bound above 0 (OCR-B7), and a source that OSO-B4, OSO-B5 and OSO-B12 admit, THE engine SHALL start the source once for the call.
 
 - GIVEN a clean workspace at a commit, a source and the setting on WHEN a check asks for the command with reuse THEN the source starts once
 - GIVEN the same call made by two units one after the other, the first answered by the source WHEN the second asks THEN the source has started once in all (OCR-B12)
@@ -88,7 +88,7 @@ WHEN a call is left to a source THE engine SHALL bound the source's seconds to t
 
 ### OCR-B8 The source is started with the command, the commit and the seconds
 
-WHEN the engine asks a source (OCR-B5) THE engine SHALL start the declaration's `command` as CHK-B12 starts a command, in the workspace, with `TEMPERGRAPH_OUTSIDE_COMMAND`, `TEMPERGRAPH_OUTSIDE_COMMIT`, `TEMPERGRAPH_OUTSIDE_TREE` and `TEMPERGRAPH_OUTSIDE_SECONDS` in its environment, holding the command's text (its words, led by `cd` into its folder if it has one), the full id of the head commit, the id of that commit's tree and the bound rounded down to whole seconds.
+WHEN the engine asks a source (OCR-B5) THE engine SHALL start the declaration's `command` as CHK-B12 starts a command, in the base layout (OSO-B8), with `TEMPERGRAPH_OUTSIDE_COMMAND`, `TEMPERGRAPH_OUTSIDE_COMMIT`, `TEMPERGRAPH_OUTSIDE_TREE` and `TEMPERGRAPH_OUTSIDE_SECONDS` in its environment, holding the command's text (its words, led by `cd` into its folder if it has one), the full id of the head commit, the id of that commit's tree and the bound rounded down to whole seconds.
 
 - GIVEN `cd sub && make test -j 4` asked for at commit C with tree T and a bound of 90.6 s WHEN the source starts THEN its environment holds that text, C, T and 90
 - GIVEN a source whose `command` OSO-B5 refuses or whose program the machine lacks WHEN the call asks THEN no process starts and the call is `unavailable` (OCR-B16)
@@ -150,7 +150,7 @@ WHEN the engine reads the thread's runs of a command to decide whether it is lon
 
 ### OCR-B16 What came of a source is one word of a closed list
 
-WHEN the engine names what came of a source for a call THE engine SHALL use the first that applies of `no base commit` (OSO-B2), `source program changed` (OSO-B4), `not asked` (OCR-B6), `unavailable` (the source did not start, was ended at its bound, ended with a code other than 0 or printed no line), `unreadable` (OCR-B9), `other command`, `not finished`, `commit unknown`, `tree differs`, `other commit` and `changed while asked` (OCR-B10's cases, in order), else `answered`, and no other word.
+WHEN the engine names what came of a source for a call THE engine SHALL use the first that applies of `no base commit` (OSO-B2), `source program changed` (OSO-B4), `not asked` (OCR-B6), `no base layout` (OSO-B12), `unavailable` (it did not start, ended at its bound, exited non-zero or printed no line), `unreadable` (OCR-B9), `other command`, `not finished`, `commit unknown`, `tree differs`, `other commit` and `changed while asked` (OCR-B10, in order), else `answered`, and no other word.
 
 - GIVEN an answer that names another command and a commit whose tree differs WHEN the word is chosen THEN it is `other command`
 - GIVEN answers that name the commit an amend replaced, whose tree is the head commit's, a commit the repository lacks and a commit whose tree differs WHEN the words are chosen THEN they are `other commit`, `commit unknown` and `tree differs`
@@ -190,7 +190,7 @@ WHEN a call asks for a command whose stored run the machine made for an earlier 
 - OCR-AC8 (OCR-B12): After a fake source answers, a call of the same thread for the same command on the same tree content from another unit, attempt or visit returns the run with `reused` true and `source` named while the fake's count of starts stays 1, a re-run gate gets the same result (OVR-B7), a call after a change that is committed to a tracked file or an added file that git does not ignore starts the source for the changed tree, and an answer whose exit code the prefix lists in `no_reuse_exit_codes` is returned and not stored
 - OCR-AC9 (OCR-B13): A fake source that is not installed, one that exits 1 after printing a passing answer, one that prints nothing, one that does not answer within its bound and one that ends at once with a non-zero code and prints nothing each leave the command to run on the machine, the check raises no error and the gate's verdict is the one the run on the machine gives, so that a source that says a pass for a tree that is not the workspace's passes no gate
 - OCR-AC10 (OCR-B14, OCR-B15): For a command the repository declares long with another run holding the turn, a call that a fake source answers returns with no wait and no `turn_wait` record, also when the source's own command begins with a prefix the repository declares long, and the check's record lists no entry for the source; a command that a source answered twice in turn, each time after more than `command_turn_short_share` and `self_check_defer_share` times the seconds it can be given, is neither long nor heavy when it is next started on the machine; a recorded duration is read from no run that a source answered; and a run the machine made after a source did not answer is read for the recorded duration, for whether the command is long and for whether it is heavy, as any run of the machine is
-- OCR-AC11 (OCR-B16, OCR-B17): The `check` entry of a command a fake source answered holds `source`, `commit_asked`, `outside_result` `answered` and `reported_s`; that of a command whose source did not answer holds `source`, `commit_asked` and the word of its case; that of a `not asked` call holds `source` and `outside_result` `not asked` and no `commit_asked`; no entry holds a word outside the list of OCR-B16 or a line of an answer; and the entry of a call with no source holds none of the four fields ([CRR-B6](command-run-reuse.spec.md))
+- OCR-AC11 (OCR-B16, OCR-B17): The `check` entry of a command a fake source answered holds `source`, `commit_asked`, `outside_result` `answered` and `reported_s`; that of a command whose source did not answer holds `source`, `commit_asked` and the word of its case; that of a `not asked` or `no base layout` call holds `source`, that word as `outside_result` and no `commit_asked`; no entry holds a word outside the list of OCR-B16 or a line of an answer; and the entry of a call with no source holds none of the four fields ([CRR-B6](command-run-reuse.spec.md))
 - OCR-AC12 (OCR-B18): A string shaped like an API key planted in the `tail` and in the `output` of a fake source's answer is, after the run, in none of the run's `tail`, the file at `output_path`, the thread's `command_runs.jsonl`, the run log with its `check` record and the text the run publishes ([SEC-B9](security.spec.md)), and an answer is kept with the fixed word of SEC-B8 in place of its text when the scrubber raises
 - OCR-AC13 (OCR-B19): After a fake source gave no answer and the machine ran the command, a call of the same thread for the same command on the same tree made with `run.outside_results` off, and one made with it on and the source declared, each return that run with `reused` true, start no process of the command and no source (the fake's count of starts stays 1), and name no source in the run or in its `check` entry
 

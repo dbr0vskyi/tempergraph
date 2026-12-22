@@ -2,22 +2,25 @@
 
 ## Purpose
 
-A gate never passes on a command that did not run on the tree it judges, so the source of a command's result is the base commit's declaration and program, not the step's: nothing the run's own steps write decides whether an outside source is asked, which source it is or which program answers. This spec owns where a source's declaration is read from, what is checked of its program before it starts, the operator's setting for the folders of programs outside the repository, and what a call's `check` entry says when the run has no base commit or the workspace declares another source than the base commit does. A call is open to a source when a check makes it in the workspace, not as the preview, with reuse, while outside results are switched on, and no run stored earlier in the thread answers it (OCR-B2, OCR-B4). The form of a declaration, what a source is asked and answers, the tie of an answer and the closed list of words are in `outside-command-results.spec.md`. Operators and the people who read what a check ran depend on it.
+A gate never passes on a command that did not run on the tree it judges, so the source of a command's result is the base commit's declaration and program, not the step's: nothing the run's own steps write decides whether an outside source is asked, which source it is, which program answers or what that program loads. This spec owns where a source's declaration is read from, what is checked of its program before it starts, the base layout (a folder of the base commit's files, outside the workspace, that a source starts in), what of the workspace a source is handed, the operator's setting for the folders of programs outside the repository, and what a call's `check` entry says when the run has no base commit, the base layout cannot be made or the workspace declares another source than the base commit does. A call is open to a source when a check makes it in the workspace, not as the preview, with reuse, while outside results are switched on, and no run stored earlier in the thread answers it (OCR-B2, OCR-B4). The form of a declaration, what a source is asked and answers, the tie of an answer and the closed list of words are in `outside-command-results.spec.md`. Operators and the people who read what a check ran depend on it.
 
 ## Depends on
 
-- `outside-command-results.spec.md`: the form of a declaration (OCR-B1), the setting for outside results (OCR-B2), the calls that ask no source (OCR-B4), the words of a call's record (OCR-B16)
+- `outside-command-results.spec.md`: the form of a declaration (OCR-B1), the setting for outside results (OCR-B2), the calls that ask no source (OCR-B4, OCR-B6), the variables a source is handed (OCR-B8), the words of a call's record (OCR-B16)
+- `check-contract-and-command-runs.spec.md`: the environment a command starts with (CHK-B12)
+- `workspace-and-concurrency.spec.md`: the state root (WSP-B8)
 - `command-run-reuse.spec.md`: the entry of a command in the `check` record (CRR-B6)
 - `run-detail-document.spec.md`: the commands of an attempt's check (RDD-B25)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22), refusals before spend (RST-B32)
 - `worktree-mode.spec.md`: a run's base commit (WTR-B24)
-- Outside: git, read only: whether a commit exists and the bytes of a file at a commit
+- Outside: git: whether a commit exists, the bytes of a file at a commit and a checkout of a commit into a new folder, which writes nothing in the repository
 - Outside: the programs an operator installs outside the repository
 
 ## Does not own
 
-- The form of a declaration, what a source is handed and answers, the tie of an answer and the closed list of words: `outside-command-results.spec.md`
-- How a command is resolved against an allow list: `check-contract-and-command-runs.spec.md`
+- The form of a declaration, the four variables a source is handed, what it answers, the tie of an answer and the closed list of words: `outside-command-results.spec.md`
+- How a command is resolved against an allow list, the checkout of the base commit that a check's command at the base runs in and its removal when the check ends: `check-contract-and-command-runs.spec.md`
+- How far a command run at the base is kept apart from the workspace: `command-run-overlay.spec.md`
 - How a run setting is layered and refused: `run-settings-and-overrides.spec.md`
 - How a run's base commit is chosen and recorded: `worktree-mode.spec.md`
 
@@ -80,6 +83,68 @@ WHEN the settings catalog is read THE engine SHALL hold at scope `run` the key `
 - GIVEN `--set` with a list that holds `/opt/outside` WHEN it is validated THEN it is accepted
 - GIVEN a value that holds `tools/bin`, a path with a `..` segment, or a number WHEN it is validated THEN it is refused `setting_value` before any spend (RST-B32)
 
+### OSO-B8 A source starts in a base layout
+
+WHEN the engine starts a source THE engine SHALL start it in a base layout, in the folder that the workspace's folder has in the repository: a tree outside the workspace that holds every file of the base commit as the base commit holds it, no file that only the workspace holds and no file the base commit lacks that names the workspace.
+
+- GIVEN a source `python3 fake.py` whose program imports a standard-library module and a step that made a file named like that module in the workspace, committed, staged, left unstaged or hidden by the repository's local exclude file, WHEN the command is asked for THEN the program imports the library's module and the call is answered as the base commit's program answers it
+- GIVEN a helper module or data file of the base commit that the program reads and the command does not name, changed by a step, and a compiled-cache file that a step left beside the program WHEN the command is asked for THEN the program reads the base commit's bytes and its start folder holds no cache file of the step
+- GIVEN `cd sub && make test` asked for WHEN the source starts THEN its start folder is the folder that the workspace's folder has in the repository, not `sub`
+
+### OSO-B9 A run makes its base layout once
+
+WHEN a source is about to start THE engine SHALL use for it the one base layout that the run's base commit has, making it when the run holds none, in the folder `outside` of the state root (WSP-B8), in subfolders named for the run's workflow, its task id and the base commit's id.
+
+- GIVEN a gate that asks for three commands that have sources, two of them from two units at once WHEN the sources start THEN one base layout has been made in all
+- GIVEN outside results switched off, a call that asks no source (OCR-B4) and a call that is `not asked` (OCR-B6) WHEN the run goes on THEN no base layout is made
+- GIVEN a check ended at its limit while the base layout was being made WHEN the next call starts a source THEN it starts in a base layout that holds every file of the base commit
+
+### OSO-B10 A base layout changes nothing in the workspace or the repository
+
+WHEN the engine makes a base layout THE engine SHALL write nothing in the workspace and leave in the repository no worktree entry, branch, ref or changed file for it.
+
+- GIVEN a workspace with a commit and an uncommitted edit since the base WHEN a base layout is made THEN the bytes of every file of the workspace and the repository's worktree list, branch list, refs and status are the same before and after
+- GIVEN a base layout that cannot be finished WHEN the attempt ends THEN the repository holds nothing of it
+
+### OSO-B11 A base layout is removed when its run ends
+
+WHEN a run finishes, is stopped or fails THE engine SHALL remove the base layout made for it.
+
+- GIVEN a run that made a base layout WHEN it finishes, is stopped or fails THEN the folder of the base layout is gone
+- GIVEN a paused run that made a base layout WHEN it is resumed THEN its next source starts in that base layout and no other is made
+- GIVEN a run whose engine process was killed after it made a base layout WHEN the run is resumed and ends THEN no base layout of the run is left
+
+### OSO-B12 A call whose base layout cannot be made asks no source
+
+WHEN a call that OSO-B4 and OSO-B5 admit finds that the base commit's files cannot be laid out THE engine SHALL leave the call `no base layout` (OCR-B16), starting no source.
+
+- GIVEN a file where the folder `outside` of the state root belongs and a source declared for `make test` WHEN `make test` is asked for THEN no source starts, the command runs on the machine and its entry holds `source`, `outside_result` `no base layout` and neither `commit_asked` nor `isolation`
+- GIVEN a run with no base commit, or outside git, and the same declaration WHEN `make test` is asked for THEN the word is `no base commit` (OSO-B2)
+- GIVEN a command that OSO-B5 refuses and the same file WHEN it is asked for THEN the word is `unavailable`
+
+### OSO-B13 A source is handed nothing of the workspace but the four variables and the base layout
+
+WHEN the engine starts a source THE engine SHALL hand it of the workspace and the run only the four variables of OCR-B8 and the base layout, its environment being the one CHK-B12 gives a command less every variable whose value, symbolic links followed, names the workspace or a place inside it and less every entry that names such a place in a variable that lists paths.
+
+- GIVEN an engine environment whose `PYTHONPATH` lists a folder of the workspace and then a folder outside it, and whose `PATH` begins with a folder of the workspace WHEN a source prints its environment THEN its `PYTHONPATH` lists only the outside folder and its `PATH` lists no folder of the workspace
+- GIVEN a variable whose whole value is the workspace's folder and a variable that names a folder beside it whose name begins with the workspace folder's name WHEN a source prints its environment THEN the first is absent and the second is as the engine holds it
+- GIVEN the four variables of OCR-B8 WHEN a source prints its environment THEN it holds them
+
+### OSO-B14 A program outside the repository is the operator's own and is not compared
+
+WHEN the command of a declared source begins with an absolute path that OSO-B5 admits THE engine SHALL start that program as the operator's own, comparing it with no file of the base commit or the workspace.
+
+- GIVEN an admitted program whose bytes differ from one call to the next WHEN each call asks for its command THEN each source starts, in a base layout
+- GIVEN the same command with a later word that names a file of the base commit that a step changed WHEN the command is asked for THEN the call is `source program changed` (OSO-B4), for that file alone
+
+### OSO-B15 The record says that a source started in a base layout
+
+WHEN a call returns THE engine SHALL give its run, its stored row and its `check` entry (CRR-B6) the field `isolation` with the word `base layout` when the source's process was started, and none when it was not, and never a path or a line of a file of the base layout.
+
+- GIVEN a source that answered WHEN the entry is read THEN it holds `isolation` `base layout` and no field holds a path or a line of a file
+- GIVEN a source that gave no answer and a command that then ran on the machine WHEN the entry is read THEN it holds `isolation` `base layout` and the state `run`
+- GIVEN a call left `no base layout`, `not asked`, `no base commit` or `source program changed` WHEN the entry is read THEN it holds no `isolation`
+
 ## Acceptance criteria
 
 - OSO-AC1 (OSO-B1): In a fixture repository whose base commit declares a source, a later commit that changes the declaration, removes it or adds an entry for another prefix leaves the source the base commit declares; with a base commit that declares nothing, lacks the file, or holds a file that is not JSON or has a `schema_version` of 2, a later commit that declares a source starts no source, the command runs on the machine and the gate's verdict is the machine's; a replace ref a step wrote changes none of it
@@ -89,3 +154,11 @@ WHEN the settings catalog is read THE engine SHALL hold at scope `run` the key `
 - OSO-AC5 (OSO-B5): A source whose command is the absolute path of a program under a folder that `run.outside_program_folders` names starts; with an empty setting, a setting that names another folder, a path whose symbolic links lead into the workspace or the main checkout, or a command that names no file of the base commit and begins with a word that is no absolute path, no source starts, the entry's `outside_result` is `unavailable` and the command runs on the machine
 - OSO-AC6 (OSO-B6): With an allow list that holds `@repository`, one that holds a bare `python3` and one that holds only the command asked, a commit of the run that declares a source and adds a script that prints a passing answer, on a base commit that declares none, starts no source, the machine runs the command and the gate's verdict is the machine's; with an allow list that holds only the command asked, a source that the base commit declares starts while its script is unchanged
 - OSO-AC7 (OSO-B7): `run.outside_program_folders` is the empty list when no layer sets it, `--set` accepts a list of absolute folders, and a relative path, a path with a `..` segment or a value that is no list is refused `setting_value` before any spend ([RST-B32](run-settings-and-overrides.spec.md))
+- OSO-AC8 (OSO-B8): With a fake source `python3 fake.py` in a scratch repository, a step's file named like a standard-library module that the program imports, committed, staged, unstaged or hidden by the local exclude file, leaves the answer as the base commit's program gives it; a helper or data file of the base commit that a step changed is read with the base commit's bytes; a compiled-cache file a step left beside the program is not in the start folder; no file under the start folder that the base commit lacks names the workspace; and a command led by `cd` starts in the folder that the workspace's folder has in the repository
+- OSO-AC9 (OSO-B9): With a fake source and a count of base layouts made, three commands asked in one run, two of them from two units at once, make one base layout; a run with outside results off, a call that asks no source and a call `not asked` make none; and a check ended while the base layout was being made leaves the next source a base layout that holds every file of the base commit
+- OSO-AC10 (OSO-B10): After a base layout is made in a scratch repository with an uncommitted edit, every file of the workspace holds the bytes it held and the repository's worktree list, branch list, refs and status are the same before and after, also after a base layout that could not be finished
+- OSO-AC11 (OSO-B11): After a fixture run finishes, is stopped or fails, and after a resumed run whose first process was killed ends, no folder of its base layout is left; after a pause the folder is there and the resumed run's next source starts in it with no other made
+- OSO-AC12 (OSO-B12): With a file where the folder `outside` of the state root belongs, a call whose source OSO-B4 and OSO-B5 admit starts no source, the command runs on the machine, the gate's verdict is the machine's and the entry holds `source`, `outside_result` `no base layout` and neither `commit_asked` nor `isolation`; with the same file a call in a run with no base commit holds `no base commit` and a call that OSO-B5 refuses holds `unavailable`
+- OSO-AC13 (OSO-B13): A fake source that prints its environment, started while the engine's `PYTHONPATH` lists a folder of the workspace and a folder outside it, its `PATH` begins with a folder of the workspace and a variable's whole value is the workspace's folder, prints the outside folder alone in `PYTHONPATH`, no folder of the workspace in `PATH`, no such variable, a variable that names a folder beside the workspace as the engine holds it and the four variables of OCR-B8
+- OSO-AC14 (OSO-B14): A fake source whose command is the absolute path of a program under a named folder, whose bytes differ from one call to the next, starts at each call in a base layout; the same command with a later word that names a changed file of the base commit leaves the call `source program changed`
+- OSO-AC15 (OSO-B15): The run, stored row and `check` entry of a call whose source's process started, answered or not, hold `isolation` `base layout`; those of a call left `no base layout`, `not asked`, `no base commit` or `source program changed` hold none; and no field of either holds a path or a line of a file
