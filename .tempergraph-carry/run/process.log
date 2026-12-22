@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/le1",
+  "message": "temperspec/le1 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "read_gap",
+    "item": "G6",
+    "reason": "retry_budget",
+    "artifacts": [
+      "gap_finding",
+      "gap_finding[G1]",
+      "gap_finding[G2]",
+      "gap_finding[G3]",
+      "gap_finding[G6]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rdg-answers",
+        "text": "The findings of a gap's reading answer the gap, or state what was searched",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rdg-cited",
+        "text": "The findings name each file they rest on with its line ranges or ids, and list no file that exists in the workspace as not read",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rdg-cited",
+        "place": "cli/audit.py",
+        "problem": "the finding cites this file but it does not exist in the workspace",
+        "fix": "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span; write a file the task will create as plain text too"
+      },
+      {
+        "criterion": "ts-rdg-cited",
+        "place": "cli/improve.py",
+        "problem": "the finding cites this file but it does not exist in the workspace",
+        "fix": "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span; write a file the task will create as plain text too"
+      },
+      {
+        "criterion": "ts-rdg-cited",
+        "place": "plugins/tempergraph/engine/src/tempergraph/improve/params.py",
+        "problem": "the finding lists this file as not read but it exists in the workspace",
+        "fix": "read it and answer from it, or say what stops you from reading it"
+      },
+      {
+        "criterion": "ts-rdg-cited",
+        "place": "plugins/tempergraph/docs/specs/caller-provenance.spec.md",
+        "problem": "the finding lists this file as not read but it exists in the workspace",
+        "fix": "read it and answer from it, or say what stops you from reading it"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--le1",
+    "resume": "tempergraph resume temperspec le1 --unit read_gap.G6 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "slot": "read_gap.G6"
+  },
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 1 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/le1 --detail --unit read_gap",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/le1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+e82ecf734b2d",
+    "registered_version": "0.10.0+e82ecf734b2d",
+    "exit_code": 3,
+    "exit_reason": "budget",
+    "unit": "read_gap",
+    "item": "G6",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "budget",
+      "reason": "retry_budget",
+      "decisions": [
+        "proceed",
+        "retry",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-rdg-cited] cli/audit.py: the finding cites this file but it does not exist in the workspace (fix: name only files that exist in the workspace, as a path from its root; write a place you searched \u2026",
+        "2. [ts-rdg-cited] cli/improve.py: the finding cites this file but it does not exist in the workspace (fix: name only files that exist in the workspace, as a path from its root; write a place you searche\u2026",
+        "3. [ts-rdg-cited] plugins/tempergraph/engine/src/tempergraph/improve/params.py: the finding lists this file as not read but it exists in the workspace (fix: read it and answer from it, or say what stops\u2026",
+        "4. [ts-rdg-cited] plugins/tempergraph/docs/specs/caller-provenance.spec.md: the finding lists this file as not read but it exists in the workspace (fix: read it and answer from it, or say what stops you\u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 3,
+      "check": {
+        "result": "FAIL",
+        "environmental": false,
+        "failed": [
+          "ts-rdg-cited"
+        ],
+        "evidence": "ts-rdg-cited: the finding cites this file but it does not exist in the workspace; ts-rdg-cited: the finding cites this file but it does not exist in the workspace; ts-rdg-cited: the finding lists thi\u2026",
+        "output": null
+      },
+      "judge": null,
+      "gate": {
+        "verdict": "RETRY",
+        "route_target": "human"
+      },
+      "repeat_cause": "check:FAIL",
+      "earlier": [
+        {
+          "number": 2,
+          "check": "FAIL",
+          "failed": [
+            "ts-rdg-cited"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        },
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-rdg-cited"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 5.87915,
+      "estimated": 4.24168,
+      "incomplete": false,
+      "sessions": 38
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 5.487696,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 0.391454,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 0,
+      "last_seq": 221
+    },
+    "events": [
+      "218 2026-12-22T13:38:15.014Z gate read_gap[U5]: PROCEED -> read_gap",
+      "217 2026-12-22T13:38:15.008Z gate read_gap[U8]: PROCEED -> read_gap",
+      "209 2026-12-22T13:37:49.781Z check read_gap[U8]#2: PASS",
+      "207 2026-12-22T13:37:49.455Z check read_gap[U5]#2: PASS",
+      "198 2026-12-22T13:37:22.561Z budget retries: 1/2 (check_fail)",
+      "197 2026-12-22T13:37:22.560Z gate read_gap[U5]: RETRY -> read_gap"
+    ],
+    "events_command": "tempergraph events temperspec/le1 --since 196",
+    "resume": [
+      "tempergraph resume temperspec le1 --unit read_gap.G6 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+      "tempergraph resume temperspec le1 --unit read_gap.G7 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/le1: temperspec/le1 is waiting for a person
+  tempergraph resume temperspec le1 --unit read_gap.G6 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/le1 (temperspec)
+state: paused
+version: 0.10.0+e82ecf734b2d registered: 0.10.0+e82ecf734b2d
+exit: 3 reason: budget
+stopped at: read_gap item G6
+pause: budget, reason retry_budget
+decisions: proceed, retry, stop
+blockers:
+  1. [ts-rdg-cited] cli/audit.py: the finding cites this file but it does not exist in the workspace (fix: name only files that exist in the workspace, as a path from its root; write a place you searched …
+  2. [ts-rdg-cited] cli/improve.py: the finding cites this file but it does not exist in the workspace (fix: name only files that exist in the workspace, as a path from its root; write a place you searche…
+  3. [ts-rdg-cited] plugins/tempergraph/engine/src/tempergraph/improve/params.py: the finding lists this file as not read but it exists in the workspace (fix: read it and answer from it, or say what stops…
+  4. [ts-rdg-cited] plugins/tempergraph/docs/specs/caller-provenance.spec.md: the finding lists this file as not read but it exists in the workspace (fix: read it and answer from it, or say what stops you…
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 3
+check: FAIL, environmental False
+failed criteria:
+  ts-rdg-cited
+evidence: ts-rdg-cited: the finding cites this file but it does not exist in the workspace; ts-rdg-cited: the finding cites this file but it does not exist in the workspace; ts-rdg-cited: the finding lists thi…
+nothing was judged
+gate: RETRY -> human
+repeat cause: check:FAIL
+earlier attempts:
+  attempt 2: check FAIL, failed ts-rdg-cited, judged not recorded, gate RETRY
+  attempt 1: check FAIL, failed ts-rdg-cited, judged not recorded, gate RETRY
+budgets:
+  read_gap.retries: used 1 of 2, cause check_fail
+units by cost:
+  read_gap: 5.487696 (complete)
+  triage: 0.391454 (complete)
+cost: reported 5.87915, estimated 4.24168, incomplete False, sessions 38
+run: engine 0.13.0, segment 0, last seq 221
+last records:
+  218 2026-12-22T13:38:15.014Z gate read_gap[U5]: PROCEED -> read_gap
+  217 2026-12-22T13:38:15.008Z gate read_gap[U8]: PROCEED -> read_gap
+  209 2026-12-22T13:37:49.781Z check read_gap[U8]#2: PASS
+  207 2026-12-22T13:37:49.455Z check read_gap[U5]#2: PASS
+  198 2026-12-22T13:37:22.561Z budget retries: 1/2 (check_fail)
+  197 2026-12-22T13:37:22.560Z gate read_gap[U5]: RETRY -> read_gap
+read on with: tempergraph events temperspec/le1 --since 196
+resume:
+  tempergraph resume temperspec le1 --unit read_gap.G6 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  tempergraph resume temperspec le1 --unit read_gap.G7 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/le1 --detail --unit read_gap
+        tempergraph attention
