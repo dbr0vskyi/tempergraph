@@ -564,3 +564,15 @@ def test_gfc_ac17_a_short_path_that_ends_a_link_leading_outside_the_workspace_fa
         res = _result(work, f"`{cited}` holds it.")
         assert res.result != "PASS" and cited.split(":")[0] in _says(res.findings), cited
 
+
+def test_gfc_ac18_the_words_not_read_in_a_code_span_or_in_prose_start_no_list(tmp_path: Path) -> None:  # GFC-AC18, AC 3
+    work = _repo(tmp_path)
+    for text in ("The brief names `Not read:` as the list. `src/a.py:1-3` holds it.",
+                 "`src/a.py:1-3` holds it, and the brief says Not read: lists places. `docs/a.spec.md` (lines 3-9)",
+                 'It says "Not read:" is a marker. `src/a.py:1-3` holds it.'):
+        assert _fails(_check(work, text)) == [], text
+    for text in ("The brief names `Not read:` as the list. Not read: `src/a.py`",
+                 "`src/a.py:1-3` holds it. Not read: `src/gone.py`, `docs/a.spec.md`",
+                 "Not read: `src/a.py`", "`docs/a.spec.md:1-2` Not read: `src/a.py`"):
+        said = _says(_check(work, text))
+        assert "src/a.py" in said or "docs/a.spec.md" in said, text

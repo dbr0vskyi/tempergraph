@@ -4356,7 +4356,8 @@ _WORKFLOW_ID = re.compile(r"(?<![\w-])ts-[a-z]+-[a-z0-9]+(?![\w-])")
 _NUMBERS = r"\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*[-–]\s*\d+)?)*"
 _LINES_AFTER_WORD = re.compile(rf"\blines?\s+({_NUMBERS})", re.IGNORECASE)
 _PATTERN_CHARS = frozenset("*?{}<>[]$")  # a glob or a placeholder names no one file
-_NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
+_NOT_READ = re.compile(r"Not read:")
+_REACH = re.compile(r"Reach:")
 GAP_PLACES = 6
 NEAR_ID = 10
 MAX_CANDIDATES = 5
@@ -4394,8 +4395,25 @@ def _held_at(text: str, ident: str) -> list[int]:
     return [n for n, line in enumerate(text.splitlines(), 1) if pattern.search(line)]
 
 
+_LIST_STARTS = ".;:!?,)|-*>`"  # a list of places not read starts at the beginning of a finding or of a sentence, line or clause
+
+
 def _unread_region(text: str) -> list[tuple[int, int]]:
-    return [m.span(1) for m in _NOT_READ.finditer(text)]
+    """The spans of the lists of places not read: `Not read:` where the finding begins a list, not inside a code
+    span or a quotation and not in the middle of a sentence that names the words (GFC-B19)."""
+    spans: list[tuple[int, int]] = []
+    for m in _NOT_READ.finditer(text):
+        if spans and m.start() < spans[-1][1]:
+            continue  # inside the list before it
+        before = text[:m.start()]
+        if before.count("`") % 2 or before.count('"') % 2:
+            continue
+        lead = before.rstrip(" \t")
+        if lead and not lead.endswith("\n") and lead[-1] not in _LIST_STARTS:
+            continue
+        reach = _REACH.search(text, m.end())
+        spans.append((m.end(), reach.start() if reach else len(text)))
+    return spans
 
 
 def _named_to_be_made(ctx: Any, rel: str) -> bool:
