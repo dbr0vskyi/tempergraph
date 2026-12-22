@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 from tempergraph.api import CheckResult
+from tempergraph.constants import ExitCode
 from tempergraph.contracts import CallableRef, SessionRequest, SessionResult, Usage
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import answer, standin
@@ -53,7 +54,7 @@ def _code_blockers() -> list[int]:
 
 class Stand:
     """The judge of `code` answers by `mode`: `settled` (every criterion MET, quoting what it was given), `unread` (the
-    first judge-verified blocker PARTIAL, marked `unread`, on the first session only)."""
+    first judge-verified blocker PARTIAL, marked `unread`, in every session of the code gate, the re-read included)."""
 
     def __init__(self, mode: str) -> None:
         self.inner = standin("claude")
@@ -102,12 +103,11 @@ class Stand:
             count = len(re.findall(r"^\d+\. \[", req.prompt, re.M))
         else:
             count = max(len(SPEC.units[unit].gate.criteria), 1)
-        first = unit == "code" and req.kind == "judge" and len(self.prompts) == 1
         rows = []
         for i in range(1, count + 1):
             row: dict[str, Any] = {"n": i, "status": "MET", "evidence": STATEMENT if unit == "code" else "stand-in",
                                    "defect_in": None, "no_change": False}
-            if self.mode == "unread" and first and i == _code_blockers()[0]:
+            if self.mode == "unread" and unit == "code" and i == _code_blockers()[0]:
                 row.update(status="PARTIAL", evidence="did not open the test", place="tests/test_t1.py",
                            unread=True, fix="open tests/test_t1.py, lines 1-9")
             rows.append(row)
@@ -204,8 +204,10 @@ def test_jpl_ac7_a_reader_result_is_the_reading_of_its_place(repo: Path) -> None
 def test_jpl_ac8_a_listed_place_the_judge_marked_and_did_not_open_is_read_again_once(repo: Path) -> None:
     # JPL-AC8, AC 5, AC 6: the brief has the judge open each place marked for it before a grade rests on it
     stand = Stand("unread")
-    _go(repo, stand)
+    out = _go(repo, stand)
     assert _code_kinds(stand)[:2] == ["judge", "judge_reread"], _code_kinds(stand)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["reason"] == "unread_place", out.payload
     assert "open it with the read tool before you end your answer with a grade that rests on it" in stand.prompts[0]
 
 

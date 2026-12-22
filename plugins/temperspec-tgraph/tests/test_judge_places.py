@@ -164,15 +164,18 @@ def test_jpl_ac1_a_change_with_no_place_says_so(tmp_path: Path) -> None:
     assert DOCUMENT not in res.evidence
 
 
-def _repo_check(tmp: Path, total: int | None) -> tuple[Any, Path]:
+def _repo_check(tmp: Path, total: int | None, files: dict[str, str] | None = None,
+                more_paths: tuple[str, ...] = ()) -> tuple[Any, Path]:
     """The check on a git repository whose change adds `total` changed source lines (2 of them in `config.py`, the
-    rest in a new `big.py`); `None` gives a workspace with no base commit."""
+    rest in a new `big.py`); `None` gives a workspace with no base commit. `files` are written before the base commit
+    and `more_paths` join the changed paths."""
     work = tmp / "w"
     shutil.copytree(CODE_CASE, work)
+    _write(work, files or {})
     rows = [("code", "src/tool/config.py", ""), ("code", "src/tool/big.py", "")]
     (work / "phases.md").write_text(_plan_text(rows), encoding="utf-8")
     config = work / "src/tool/config.py"
-    paths = ("src/tool/config.py", "src/tool/big.py", "tests/test_config.py")
+    paths = ("src/tool/config.py", "src/tool/big.py", "tests/test_config.py", *more_paths)
     git: GitFacts | None = None
     if total is not None:
         run = {"cwd": work, "check": True, "capture_output": True}
@@ -247,3 +250,20 @@ def test_jpl_ac3_the_first_20_places_over_the_budget_get_a_reader_the_others_nob
         assert "beyond the budget" in got[n]["rest"] and str(READERS) in got[n]["rest"], got[n]
     # a place for nobody has its reason in the judge's input; a place within the budget has none
     assert not got[tests[0]]["rest"].strip()
+
+
+def test_jpl_ac3_a_related_spec_within_the_budget_that_finds_no_free_reader_is_marked_for_the_judge(
+        tmp_path: Path) -> None:
+    # JPL-AC3 (JPL-B3): 2,100 changed source lines give a budget of 21, 22 related specs name touched code and the readers
+    # take 20: the 21st is within the budget, so it goes to the judge ("every other place"), the 22nd lies beyond it
+    files = {f"docs/specs/rel{i:02d}.spec.md": _spec(f"P{i:02d}", "It reads `src/tool/big.py`.") for i in range(22)}
+    files[MAIN] = _spec("MAIN", "It rests on " + " ".join(f"(P{i:02d}-B1)" for i in range(22)) + ".")
+    res, _ = _repo_check(tmp_path, 2100, files, (MAIN,))
+    assert _budget(res.evidence)[0] == 21, res.evidence
+    got = _places(res.evidence)
+    specs = _of(got, "related specs")
+    assert len(specs) == 22, res.evidence
+    marks = [got[n]["mark"] for n in specs]
+    assert marks == ["a reader"] * 20 + ["the judge", "nobody"], marks
+    assert not got[specs[20]]["rest"].strip(), got[specs[20]]
+    assert "beyond the budget" in got[specs[21]]["rest"], got[specs[21]]

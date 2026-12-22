@@ -244,9 +244,11 @@ def mark(found: list[Place], size: int) -> None:
         elif taken < MAX_READERS:
             taken += 1
             place.mark, place.reason = READER, ""
-        else:
+        elif beyond:
             place.mark = NOBODY
             place.reason = f"beyond the budget of {place.kind} ({size}) and the {MAX_READERS} places of the readers are taken"
+        else:
+            place.mark, place.reason = JUDGE, ""  # a related spec within the budget with no reader left: every other place
 
 
 def _line(place: Place) -> str:
