@@ -29,4 +29,5 @@
 - Fixture changes (rows 2.6 to 2.8): `go` passes `lay_out` in `test_outside_answer.py`; the closed set `WORDS` gains `no base layout` in `test_outside_answer.py`, `test_outside_fallback.py` and `test_outside_fields.py` (a membership set, widened, not weakened); `Repo.ctx` passes `outside_dir` in `test_outside_calls.py`.
 - The phase notes say the new tests were written before the source but not run against the unchanged source. Whether they fail at the base commit is left to the gate.
 - Specs outside the plan's front matter: the step-7 search was not done in the phases (the phase notes say so), and no behaviour found false while building. None is listed as read.
+- This visit (after the gate's finding that AC 6 had no test carrying it): the comments of the tests in `test_outside_layout.py` that prove OSO-AC9, OSO-AC10 and OSO-AC11 now also carry `AC 6`, as the tests of the other criteria carry their `AC <n>`. No assertion changed; the file's 16 tests passed with `-n 0`.
 - No row is left unmarked.

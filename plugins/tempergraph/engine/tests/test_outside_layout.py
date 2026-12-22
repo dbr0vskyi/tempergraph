@@ -64,7 +64,7 @@ def _run_folder(repo: Path) -> Path:
 
 
 def test_osoac9_the_layout_is_the_base_commits_files_made_once_in_the_state_root(base: tuple[Path, str]) -> None:
-    # OSO-AC9
+    # OSO-AC9, AC 6
     repo, commit = base
     (repo / "lib.py").write_text("X = 'changed by a step'\n", encoding="utf-8")  # a step's change, not committed
     (repo / "extra.py").write_text("untracked\n", encoding="utf-8")
@@ -87,7 +87,7 @@ def test_osoac9_the_layout_is_the_base_commits_files_made_once_in_the_state_root
 
 
 def test_osoac9_a_layout_names_nothing_of_the_workspace(base: tuple[Path, str]) -> None:
-    # OSO-AC9
+    # OSO-AC9, AC 6
     repo, commit = base
     start_dir = layout.lay_out(_run_folder(repo), repo, commit)
     assert start_dir is not None
@@ -97,7 +97,7 @@ def test_osoac9_a_layout_names_nothing_of_the_workspace(base: tuple[Path, str]) 
 
 
 def test_osoac9_a_workspace_folder_inside_the_repository_gets_its_own_folder_of_the_layout(base: tuple[Path, str]) -> None:
-    # OSO-AC9
+    # OSO-AC9, AC 6
     repo, _ = base
     commit = _commit(repo, {"pkg/mod.py": "Y = 1\n"})
     start_dir = layout.lay_out(_run_folder(repo), repo / "pkg", commit)
@@ -106,7 +106,7 @@ def test_osoac9_a_workspace_folder_inside_the_repository_gets_its_own_folder_of_
 
 
 def test_osoac10_two_makers_at_once_leave_one_layout(base: tuple[Path, str]) -> None:
-    # OSO-AC10
+    # OSO-AC10, AC 6
     repo, commit = base
     folder = _run_folder(repo)
     gate = threading.Barrier(2)
@@ -127,7 +127,7 @@ def test_osoac10_two_makers_at_once_leave_one_layout(base: tuple[Path, str]) -> 
 
 
 def test_osoac10_an_unfinished_make_is_never_used(base: tuple[Path, str]) -> None:
-    # OSO-AC10
+    # OSO-AC10, AC 6
     repo, commit = base
     folder = _run_folder(repo)
     partial = folder / f"{commit}.partial-left-by-a-killed-check"
@@ -139,7 +139,7 @@ def test_osoac10_an_unfinished_make_is_never_used(base: tuple[Path, str]) -> Non
 
 
 def test_osoac10_a_file_where_the_folder_belongs_gives_no_layout(base: tuple[Path, str]) -> None:
-    # OSO-AC10
+    # OSO-AC10, AC 6
     repo, commit = base
     folder = _run_folder(repo)
     folder.parent.mkdir(parents=True)
@@ -149,7 +149,7 @@ def test_osoac10_a_file_where_the_folder_belongs_gives_no_layout(base: tuple[Pat
 
 
 def test_osoac10_the_seconds_end_a_slow_git(base: tuple[Path, str]) -> None:
-    # OSO-AC10
+    # OSO-AC10, AC 6
     repo, commit = base
     folder = _run_folder(repo)
     assert layout.lay_out(folder, repo, commit, timeout_s=0.0001) is None
@@ -157,7 +157,7 @@ def test_osoac10_the_seconds_end_a_slow_git(base: tuple[Path, str]) -> None:
 
 
 def test_osoac10_a_replace_ref_a_step_wrote_reaches_neither_the_clone_nor_the_checkout(base: tuple[Path, str]) -> None:
-    # OSO-AC10
+    # OSO-AC10, AC 6
     repo, commit = base
     evil = _commit(repo, {"lib.py": "X = 'forged'\n"}, "forged")
     _git(repo, "replace", commit, evil)
@@ -167,7 +167,7 @@ def test_osoac10_a_replace_ref_a_step_wrote_reaches_neither_the_clone_nor_the_ch
 
 
 def test_osoac11_the_removal_takes_the_runs_whole_folder_and_no_other(base: tuple[Path, str]) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, commit = base
     root = state_root_path(repo)
     second = _commit(repo, {"lib.py": "X = 2\n"})
@@ -239,7 +239,7 @@ def _made(repo: Path) -> Path:
 
 
 def test_osoac11_a_finished_run_removes_its_layout(base: tuple[Path, str]) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, _ = base
     kept = _made(repo)
     out = _go(repo, _wf(), standin("claude", steps=[WORK] * 2, judges=[PASS] * 2))
@@ -248,7 +248,7 @@ def test_osoac11_a_finished_run_removes_its_layout(base: tuple[Path, str]) -> No
 
 
 def test_osoac11_a_stopped_run_removes_its_layout(base: tuple[Path, str]) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, _ = base
     kept = _made(repo)
     out = _go(repo, _wf(on_fail="stop"), standin("claude", steps=[WORK], judges=[FAIL]))
@@ -257,7 +257,7 @@ def test_osoac11_a_stopped_run_removes_its_layout(base: tuple[Path, str]) -> Non
 
 
 def test_osoac11_a_failed_run_removes_its_layout(base: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, _ = base
     kept = _made(repo)
 
@@ -271,7 +271,7 @@ def test_osoac11_a_failed_run_removes_its_layout(base: tuple[Path, str], monkeyp
 
 
 def test_osoac11_a_spent_budget_removes_its_layout(base: tuple[Path, str], monkeypatch: pytest.MonkeyPatch) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, _ = base
     kept = _made(repo)
     monkeypatch.setattr(runner, "_settle", lambda *a, **k: RunOutcome(exit_code=ExitCode.BUDGET_OR_INFRA, reason="cost_cap",
@@ -282,7 +282,7 @@ def test_osoac11_a_spent_budget_removes_its_layout(base: tuple[Path, str], monke
 
 
 def test_osoac11_a_pause_keeps_the_layout_and_the_resumed_run_uses_and_removes_it(base: tuple[Path, str]) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, _ = base
     kept = _made(repo)
     (kept / "own.txt").write_text("from the first segment\n", encoding="utf-8")
@@ -298,7 +298,7 @@ def test_osoac11_a_pause_keeps_the_layout_and_the_resumed_run_uses_and_removes_i
 
 
 def test_osoac11_a_folder_left_by_a_killed_process_is_used_only_when_complete(base: tuple[Path, str]) -> None:
-    # OSO-AC11
+    # OSO-AC11, AC 6
     repo, commit = base
     folder = _run_folder(repo)
     killed = folder / f"{commit}.partial-killed"
