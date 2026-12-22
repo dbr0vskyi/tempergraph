@@ -64,7 +64,7 @@ WHEN the executor gives settings THE executor SHALL give one object whose only k
 
 ### AGC-B7 A read-only session denies writes and commands
 
-WHEN the session is read-only THE executor SHALL give settings that deny exactly `write_file(*)`, `edit_file(*)` and `command(*)`, whatever else the facts hold, the command deny being what refuses a write made through a shell command, which the other two do not.
+WHEN the session is read-only THE executor SHALL give settings that deny exactly `write_file(*)`, `edit_file(*)` and `command(*)`, whatever else the facts hold; the command deny is what refuses a write made through a shell command, which a deny of the two write spellings alone does not stop (observed), the three denies held in 4 of 4 observed runs, and reads outside the workspace stay open.
 
 - GIVEN a read-only session WHEN its settings are given THEN they are `{"permissions":{"deny":["write_file(*)","edit_file(*)","command(*)"]}}`
 - GIVEN a read-only session whose facts say it runs in an engine worktree and declare `write` WHEN its settings are given THEN they are the same

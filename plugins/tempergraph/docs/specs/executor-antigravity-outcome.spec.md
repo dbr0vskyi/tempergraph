@@ -181,6 +181,13 @@ WHEN the capabilities a session declared are given, the exit code is 0, the `res
 - GIVEN the same stream and declared capabilities that hold `write` WHEN the outcome is given THEN the class is `tool_failed` and no denied name is given
 - GIVEN the same stream and no declared capabilities given WHEN the outcome is given THEN the class is `tool_failed`
 
+### AGO-B21 The class does not say whether an action ran
+
+WHEN an outcome is `rule_denied`, `tool_failed` or `soft_denial` THE executor SHALL give the class from the declared capabilities, the events and the error type alone, so that a call a deny rule refused and a call that failed for another cause look alike when no message text is read, and the state of a tool step stands for no claim that an action ran or did not; only the files of the workspace tell whether a write happened.
+
+- GIVEN two write calls that ended in ERROR with the same error type, one refused by a deny rule and one failed for another cause, and declared capabilities without `write` WHEN the outcomes are given THEN both are `rule_denied` and equal
+- GIVEN a soft denial whose tool step ended DONE and the same one that ended ERROR WHEN the outcomes are given THEN both are `soft_denial` with the same `ok`, error kind and denied names
+
 ## Acceptance criteria
 
 - AGO-AC1 (AGO-B1, AGO-B2, AGO-B3): Every observed fixture stream, read by the executor and given with its recorded exit code and first error line, gets one outcome that holds the fields of AGO-B1 and AGO-B2 and one class word of AGO-B3
@@ -201,3 +208,4 @@ WHEN the capabilities a session declared are given, the exit code is 0, the `res
 - AGO-AC16 (EAG-B6): The observed soft denial and a hand-written one whose tool step ended DONE are each named `soft_denial` with `ok` false, `error_kind` `denied` and one denied name, and the notice on the error line is carried scrubbed and clipped
 - AGO-AC17 (AGO-B20, AGO-B7): The observed session whose write call ended in ERROR, given declared capabilities without `write`, and a hand-written one with another message are each named `rule_denied` with `ok` true, the tool name of the write in the denied names and the error type kept, and the two outcomes are the same; the same session given capabilities that hold `write`, given none, or whose failed call stands for no capability is named `tool_failed`
 - AGO-AC18 (AGO-B20): A session result built from the `rule_denied` outcome and given to the gate's decision is not paused while it is ok and unblocked, and pauses the attempt with cause `tool_access`, offering the grant of `write`, when it is blocked or not ok, spending no retry and no infra try (RST-B29, BUD-B11, BUD-B1)
+- AGO-AC19 (AGO-B21): A write call refused by the observed deny rule and a hand-written one with the same error type and another message are given the same outcome, and the observed soft denial and one whose tool step ended DONE are each named `soft_denial` with the same `ok`, error kind and denied names

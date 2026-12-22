@@ -188,6 +188,9 @@ def test_a_soft_denial_is_not_a_success_AGO_AC16_AC3(variant: str):
     assert notice and o.error_line is not None and o.error_line.startswith(notice[:40]) and len(o.error_line) <= 200
     without = outcome_of_lines(lines, code, None)
     assert marks(without) == marks(o) and without.class_word == "soft_denial"
+    # AGO-AC19, AGO-B21: the state of the tool step decides nothing about the outcome's class and marks
+    seen = outcome_of_lines(*soft_denial_variants()["observed"])
+    assert (marks(o), o.class_word, o.denied) == (marks(seen), seen.class_word, seen.denied)
 
 
 def test_a_soft_denial_carries_the_notice_scrubbed_AGO_AC16_AC3():
@@ -209,9 +212,12 @@ def test_a_deny_rule_is_a_failed_tool_call_that_keeps_the_session_ok_AGO_AC6_AC4
 
 
 def test_a_failed_call_of_an_undeclared_capability_is_rule_denied_AGO_AC17_AC10():
-    # AGO-AC17, AGO-B20, AGO-B3; AC 10
+    # AGO-AC17, AGO-B20, AGO-B3; AC 10; AGO-AC19 (a deny rule and another failure look alike)
     lines, code, err = load_fixture("observed/s06-deny-rule.jsonl")
     seen = outcome_of_lines(lines, code, err, None, frozenset({"read", "shell"}))
+    genuine = [ln.replace(b"Matches user-configured deny rule", b"No space left on device") for ln in lines]
+    assert genuine != lines
+    assert outcome_of_lines(genuine, code, err, None, frozenset({"read", "shell"})) == seen
     assert (seen.ok, seen.class_word, seen.error_kind, seen.infra_cause) == (True, "rule_denied", None, None)
     assert seen.denied == ("write_to_file",)
     assert seen.failed_calls == (("write_to_file", "TOOL_ERROR"),)
