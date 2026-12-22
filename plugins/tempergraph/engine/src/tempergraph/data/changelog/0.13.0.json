@@ -18,6 +18,23 @@
       "line": "The engine version 0.13.0 is opened; its change notes start here.",
       "group": "Release notes",
       "note": "The version is raised from 0.12.1 to 0.13.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+    },
+    {
+      "id": "E0.13.0-2",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "A trial can be specified at one step: two new specifications describe it, and none of it is built yet.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documents only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "Specification only, not yet built: a trial may run one step and its check on reviewed step cases, beside the whole-run trial.",
+      "group": "Improvement loop",
+      "note": "Two new specifications, step-level trials and trial case intake and review, and one decision record describe a trial that runs one step and its check on reviewed step cases, graded by the check alone, with a noise floor, a guard against a changed grader and an outcome field that says what is not known. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and no trial runs at a step."
     }
   ],
   "release": {
