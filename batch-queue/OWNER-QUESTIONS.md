@@ -32,13 +32,15 @@ State on 2026-12-16 (holds over the lines of 2026-12-14 where they differ): the 
 
 State on 2026-12-18, evening (holds over the lines of 2026-12-16 where they differ): the owner answered in interactive sessions Q75 ("No: keep the judge, add a real criterion"; D139) and Q76 ("Raise the engine's limit"; D141); they are answered below. The owner's sentence of 2026-12-18 ("apply your best judgement and efforts to find answers and proceed in standalone recording the decisions made", D152) puts the operator in standalone mode: Q74 (release as 0.13.0 and 0.10.0), Q77 (exit code stays 1) and Q78 (usage across a resume, decided per slice) are the operator's decisions, each open to the owner's correction. The other decisions of the operator in this period are D131 to D164 in `HANDOVER.md`, "Decided 2026-12-16 to 2026-12-18". Still open for the owner: whether the HITL branch `tg/temperspec/sync-ids` (local commits only) is wanted; whether the CI jobs `site` and `monitor` become required checks of the ruleset; the stable machine id in the bodies of old loop issues (D108); engine faults in the loop (kept as built, D152); the 13 review-category loop issues (to close after `lr1`, D152) and #528; the carried Q61, Q52 and the g4b limit question; the sign-in and credentials of `agy` (owner-only, never an agent). No question holds a live run.
 
+State on 2026-12-22 (holds over the lines of 2026-12-18 where they differ): the operator's choice of the version on Q74 was reversed by the deadline of the release (D175): engine 0.12.1 and temperspec 0.9.1 were released on 2026-12-19 and the next versions 0.13.0 and 0.10.0 are open. Seven questions are new, Q79 to Q85, all from the loop closure analysis, the `tm2` landing review and the release: Q79 (autonomy `propose` or `trial`), Q80 (`stable` mode or an amendment of PRP-B23), Q81 (the caps), Q82 (bulk-confirmed labels as gold) and Q84 (twelve reviewed step cases, a person's act) are the owner's and hold no live run; Q83 (a pull request for a step win with outcome `unknown`) is the operator's decision, open to the owner's correction; Q85 is the approval of the PyPI publish of 0.12.1. The two other open items the notes name, whether the local branch of the HITL repository is wanted and whether the CI jobs `site` and `monitor` become required checks, are already in section B and were not given new numbers. The operator's decisions of this period are D165 to D186 in `HANDOVER.md`, "Decided 2026-12-18 to 2026-12-22". No question holds a live run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q79.
+- Ids are stable: a removed id is not reused. The next free id is Q86.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -273,6 +275,8 @@ The operator's notes give no recommendation. Meanwhile: b (as landed). The relea
 
 **Decided 2026-12-18 by the operator (D152), open to the owner's correction: a.** The content goes on trunk as engine 0.13.0 and temperspec 0.10.0 at the release preparation (added capabilities are on trunk: `readers` of `e2a`, the back target and `cannot_be_met` of `g7`, `improve held` of `f12`, the 30-unit blueprint of `g9`), to confirm with the owner; the merge of #586 is the owner's.
 
+Update of 2026-12-19 by the operator (D175), not an answer of the owner: the release went out as engine 0.12.1 and temperspec 0.9.1, not renamed to 0.13.0 and 0.10.0, because renumbering ids, version pins and the declared minimum engine safely did not fit the owner's deadline; the minor-version question moves to the next release, and the next versions 0.13.0 and 0.10.0 were opened on trunk on 2026-12-22 (D182).
+
 ### Q75. May a model step's gate hold no judge when a check verifies every criterion? (`v1b`, the engine's judge rule)
 
 The engine refuses a model step's gate with no judge (`validate.py` judge-missing; the rule is OVR-B6, WFM-B8, the opening of `judge-and-verdict.spec.md` and assumption B2 of an accepted record). `v1b` wanted the review blockers decided by a check, which left the reader's gate with no honest judged criterion. The operator first decided to land an engine request `g8` (a model step's gate may hold no judge when its check verifies every criterion) before `v1b` went on (D140), then asked the owner and corrected its own earlier statement that no spec states the rule.
@@ -307,6 +311,69 @@ CLI-B1 says a not-loaded workflow exits 1 by a stated spec rule; the exit table 
 
 **Decided by the operator (D151, D152), open to the owner's correction: a**, per slice (G4 and U2 of `ag1b`).
 
+### Q79. Is the improvement autonomy of temperspec set to `propose` or `trial`? (loop closure analysis, D180)
+
+The loop proposes nothing today: the proposing code is built (`improve/autonomy.py`) but returns at once unless autonomy is `propose` or `trial` and the improvement mode is `stable`. Here autonomy is the default `file` (a package test pins it). At `propose` or `trial` the loop pushes a branch and opens draft pull requests from this account without a person asking each time (PRP-B8, PRP-B23, SIL-B57 notices); a machine setting can only lower the level. The operator did not decide it: it is prepared for the owner (D180).
+
+- a. `propose`: the loop proposes, a person starts every trial. Trade-off: no automatic trial spend; the loop still opens pull requests.
+- b. `trial`: the loop proposes and runs trials by itself within the caps (Q81). Trade-off: spend without a person asking, and it needs Q80, Q81, Q82 and Q84 answered first.
+- c. Stay at `file`. Trade-off: no proposal by the loop; a person starts `improve propose` and `improve trial`.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: c (as it is). The first demonstration can run with a person-started proposal.
+
+### Q80. Is temperspec made `stable`, or is PRP-B23 amended so that the loop may propose in dev mode? (loop closure analysis, D180)
+
+PRP-B23 says: propose nothing in dev mode or at `record`. The package runs in mode `dev` (`contracts.py` defaults to it; no file of the package sets it). Mode `stable` has side effects (inference from SIL-B10, `definition.py` and `promotion-check.spec.md`): the friction lens narrows to named signals, so findings fall; the audit asks for a run cost cap; `docs_check` turns warnings into errors; the stage becomes `local-stable`.
+
+- a. Switch the whole workflow to `stable`. Trade-off: the side effects above for every run.
+- b. Amend PRP-B23 so that the loop may propose in dev mode (a spec change, the owner's). Trade-off: a rule written to keep dev mode quiet is loosened.
+- c. Keep both; a person starts proposals. Trade-off: the loop does not close by itself.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: c.
+
+### Q81. What are the trial, monthly and daily caps for improvement spend, and the cap of a step trial? (loop closure analysis, D180; `tm2` landing review, D183)
+
+The defaults are 200 USD per trial, 500 USD per month and 50 USD per day (the daily cap in stable mode only), with 5 USD of room needed (`autonomy.min_room_usd`); all are `default_no_data` parameters. A whole-run trial costs about 19 to 37 USD a run, about 520 USD for 14 cases, above the per-trial cap, so the cap prevents a verdict. The `tm2` landing review estimates one reading-step trial at about 60 USD plus about 60 for the A/A run (assumed 0.2 to 0.8 USD per step trial, not measured) and names a step-trial cap of about 100 USD and an A/A cap as things a person provides. The owner's rule of 2026-12-13 says caps are not a reason to cut verification (quality over cost).
+
+- a. Keep the defaults (200, 500, 50 USD) and add a step-trial cap of about 100 USD and an A/A cap. Trade-off: whole-run trials stay out of reach; step trials fit.
+- b. Raise the caps to what a whole-run trial needs. Trade-off: about 520 USD for one trial of 14 cases.
+- c. Another set of numbers by the owner.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: no trial runs.
+
+### Q82. Do labels that a person confirmed in bulk count as gold for accepting a judge? (loop closure analysis, D180)
+
+The 200 labels of `independent_review` (50 cases times 4 criteria) were recorded as proposals and bulk-confirmed (D41). No judge is accepted; `evals bar temperspec` shows 11 gates `unscored` and `independent_review` `stale`. Judge acceptance needs catch and clean rates on labelled gold with lower bounds (the decision record `judges-accepted-on-labelled-error-rates`).
+
+- a. Yes: the bulk confirmation is gold. Trade-off: a judge could be accepted on labels no one read one by one.
+- b. No: a sample or all must be read case by case first. Trade-off: no judge-graded trial target until then.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: b (no judge is accepted).
+
+### Q83. May the loop itself open a pull request for a step-level win whose outcome effect is unknown? (`tm2` landing review, D183)
+
+A step-level trial can say "better at the step, outcome effect unknown". The owner's question is whether the loop may open a pull request for such a win by itself.
+
+- a. No: the loop opens no pull request for a step win with outcome `unknown`; a person may. Trade-off: a person is the step between a step win and a change.
+- b. Yes, as a draft. Trade-off: a proxy win can reach a pull request without a person.
+
+**Decided 2026-12-22 by the operator (D183), open to the owner's correction: a.** Written into the request `tm3`.
+
+### Q84. Who provides at least twelve reviewed step cases for the reading step? (`tm2` landing review, D183)
+
+A first step-level demonstration on the reading-step problem (#647) needs at least 12 reviewed discriminating step cases; with 12 cases the power is 63 percent for 0.5 to 0.75 on alike cases, about 29 percent on a realistic mix and 13 percent for 0.5 to 0.6 (D183). The review of a case is a person's act (the request `tc1` builds `evals draft --step` and `evals add --step`, and a review by a person only; the operator and the agents do not confirm cases or write gold labels). The operator's decision in `tc1`: existing case sets are not repaired by the run (D185).
+
+- a. The owner reviews the cases (the operator prepares proposals). Trade-off: the owner's time.
+- b. Fewer cases and an honest lower power. Trade-off: a verdict is unlikely.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: no step trial runs.
+
+### Q85. Does the owner approve the PyPI publish of engine 0.12.1? (release of 2026-12-19, D177)
+
+The tag `tempergraph--v0.12.1` exists on `main` `2c5ba04e3`; the publish run waits for the owner's approval in the `pypi` environment; PyPI shows 0.12.0 (checked 2026-12-22). The approval is the owner's act.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: the publish run waits.
+
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
 Neither is landed. `q7` met its three criteria but the landing review found two defects (D48); `q7b` was stopped because its criterion needs an engine change: a unit cannot read the gate verdict of one item of a map (comment on #391; branch `tg/temperspec/q7b`). The hand-over of 2026-12-09 still lists Q52 as the owner's. The options and the recommendation are in D48 and the comment on #391; the operator's notes of this pass do not restate them.
@@ -329,6 +396,8 @@ Meanwhile: the limit behaves as the landed code says.
 - Q68 points for review (D136): a module the change was meant to create reads as missing at the base and pauses a person; module detection matches Python interpreters only.
 - The unscored judge `ts-rev-examined` needs labelled cases by a person (D143); the loop issue measures (precision, effect, latency) wait for `lr1` (D145).
 - Terms of a scripted consumer sign-in for `agy` (D150): not legal advice; the sign-in, the isolated config home probe P-AG-1 and any credential are the owner's.
+- Operator's decisions of 2026-12-18 to 2026-12-22 open to correction (D165 to D186): the design answers at pauses (D165, D166, D168, D169, D174, D184), the start notes of `ag2` and `ag3` and the probe-based decisions (D167, D172, D173), not landing `s3` (D171), the release as 0.12.1 and 0.9.1 (D175, reversing the choice on Q74), the streams (D178), the loop closure decisions (D179 to D183), the hand landing of the reading-step fix (D181), `tc1` (D185), and the no-pull-request rule for a step win with outcome unknown (Q83).
+- Known limits recorded at the landings of 2026-12-19 and 2026-12-22 (D186), among them: a deny-rule failed write is accepted as ok unless a check catches it, and quota detection rests on an assumed wording (`ag2c`); a step's reply is stored cut to 8,000 characters from the head (`o4`); a step trial's power with 12 cases is low (D183).
 - Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
 
 ## B. Actions only the owner can take
@@ -357,3 +426,5 @@ No answer is needed; each is done by the owner when the time comes.
 - Sign in to `agy` and run the owner-only probe P-AG-1 (an isolated config home needs its own interactive sign-in); no agent signs in or handles credentials (D150).
 - Decide whether the CI jobs `site` and `monitor` are required checks of the ruleset (the ruleset is the owner's setting; D135, D160).
 - Review the operator's decisions D131 to D164 (each marked open to correction); decide whether the local branch of the HITL repository is wanted (D154, D155).
+- PyPI publish approval for engine 0.12.1 (tag `tempergraph--v0.12.1`, `main` `2c5ba04e3`): in the `pypi` environment, as in the item above (Q85).
+- Review the operator's decisions D165 to D186 (each marked open to correction); the answers to Q79 to Q84 decide whether the loop can propose and be tried by itself.
