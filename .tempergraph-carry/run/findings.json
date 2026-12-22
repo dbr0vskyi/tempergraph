@@ -1,1 +1,825 @@
-{"schema_version": 1, "thread": "temperspec/le1", "findings": [{"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:27:53.834Z", "unit": "read_gap", "cause": "unknown_tool_name:ARTIFACT", "class": "fault", "side": "executor:claude", "count": 1, "remedy": "The executor reported a tool name outside the view catalog", "fingerprint": "cf02acc4ce2fe445", "at": "2026-12-22T13:39:05+00:00", "request_digest": "6ee469eb74a169da", "executor_version": "2.1.332"}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:27:53.834Z", "unit": "read_gap", "cause": "check_fail:read_gap", "class": "fault", "side": "workflow", "count": 11, "remedy": "The step's output fails the deterministic check; say what it checks in the prompt", "fingerprint": "190728073c0d01d4", "at": "2026-12-22T13:39:05+00:00", "request_digest": "6ee469eb74a169da", "repeat_class": "avoidable", "signals": {"paused": 2, "unchanged": 9}, "failed": ["ts-rdg-cited"]}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:27:53.834Z", "unit": "read_gap", "cause": "retry_burst", "class": "fault", "side": "workflow", "count": 1, "remedy": "Three or more retries in one visit: the prompt or check of the unit misses a rule", "fingerprint": "c85bc1c2503d4386", "at": "2026-12-22T13:39:05+00:00", "request_digest": "6ee469eb74a169da"}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:27:53.834Z", "unit": "read_gap", "cause": "retries_spent", "class": "fault", "side": "workflow", "count": 2, "remedy": "Tighten the prompt or the check named by the blockers; the retry budget ran out", "fingerprint": "c1a23feae4ef4d04", "at": "2026-12-22T13:39:05+00:00", "request_digest": "6ee469eb74a169da", "failed": ["ts-rdg-cited"]}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:27:53.834Z", "unit": "", "cause": "retries_spent", "class": "fault", "side": "workflow", "count": 1, "remedy": "Tighten the prompt or the check named by the blockers; the retry budget ran out", "fingerprint": "b670437cbaa2d1d0", "at": "2026-12-22T13:39:05+00:00", "request_digest": "6ee469eb74a169da"}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:27:53.834Z", "unit": "read_gap", "cause": "context_bloat", "class": "fault", "side": "workflow", "count": 2, "remedy": "The session's context grew past its usual size: split the step or trim inputs", "fingerprint": "ac373200fbfac9be", "at": "2026-12-22T13:39:05+00:00", "request_digest": "6ee469eb74a169da", "sessions": [{"session": "read_gap.U4.1.step"}, {"session": "read_gap.U3.1.step"}]}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "unit": "read_gap", "cause": "binding_shift", "class": "fault", "side": "executor:claude", "count": 1, "fingerprint": "771e7830f8d5f02f", "at": "2026-12-22T13:39:11.494Z", "remedy": "Re-score the judge on its calibration cases (JCL) and review the gate's criteria for the new binding", "binding": "28f42cee3df4", "changed": ["executor", "executor_version", "alias", "model_slug"], "pass_rate": [0.0, 0.6], "unverifiable_rate": [0.0, 0.0], "executor_version": [null, "2.1.332"]}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "code.check_timeout_s", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:40:04.765Z", "unit": "", "cause": "retries_spent", "class": "fault", "side": "workflow", "count": 1, "remedy": "Tighten the prompt or the check named by the blockers; the retry budget ran out", "fingerprint": "b670437cbaa2d1d0", "at": "2026-12-22T13:40:05+00:00", "request_digest": "6ee469eb74a169da"}, {"kind": "finding", "thread": "temperspec/le1", "workflow": "temperspec", "workflow_version": "0.10.0+e82ecf734b2d", "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082", "repo": "e14e5fd519e2802a", "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e", "overridden_keys": ["run.command_turn_wait_s", "run.attempt_cap", "run.workspace", "run.worktree.base", "code.check_timeout_s", "settings.delivery"], "segment_exit": 3, "segment_started": "2026-12-22T13:40:04.765Z", "unit": "read_gap.G6", "cause": "agent_decided:budget", "class": "designed", "side": "workflow", "count": 1, "remedy": "An agent answered this pause on its own: add a check or an environmental cause", "fingerprint": "ac25c083dda3a605", "at": "2026-12-22T13:40:05+00:00", "request_digest": "6ee469eb74a169da"}]}
+{
+  "schema_version": 1,
+  "thread": "temperspec/le1",
+  "findings": [
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:27:53.834Z",
+      "unit": "read_gap",
+      "cause": "unknown_tool_name:ARTIFACT",
+      "class": "fault",
+      "side": "executor:claude",
+      "count": 1,
+      "remedy": "The executor reported a tool name outside the view catalog",
+      "fingerprint": "cf02acc4ce2fe445",
+      "at": "2026-12-22T13:39:05+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "executor_version": "2.1.332"
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:27:53.834Z",
+      "unit": "read_gap",
+      "cause": "check_fail:read_gap",
+      "class": "fault",
+      "side": "workflow",
+      "count": 11,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "190728073c0d01d4",
+      "at": "2026-12-22T13:39:05+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "avoidable",
+      "signals": {
+        "paused": 2,
+        "unchanged": 9
+      },
+      "failed": [
+        "ts-rdg-cited"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:27:53.834Z",
+      "unit": "read_gap",
+      "cause": "retry_burst",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "Three or more retries in one visit: the prompt or check of the unit misses a rule",
+      "fingerprint": "c85bc1c2503d4386",
+      "at": "2026-12-22T13:39:05+00:00",
+      "request_digest": "6ee469eb74a169da"
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:27:53.834Z",
+      "unit": "read_gap",
+      "cause": "retries_spent",
+      "class": "fault",
+      "side": "workflow",
+      "count": 2,
+      "remedy": "Tighten the prompt or the check named by the blockers; the retry budget ran out",
+      "fingerprint": "c1a23feae4ef4d04",
+      "at": "2026-12-22T13:39:05+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "failed": [
+        "ts-rdg-cited"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:27:53.834Z",
+      "unit": "",
+      "cause": "retries_spent",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "Tighten the prompt or the check named by the blockers; the retry budget ran out",
+      "fingerprint": "b670437cbaa2d1d0",
+      "at": "2026-12-22T13:39:05+00:00",
+      "request_digest": "6ee469eb74a169da"
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "cf7ab8e0746d25a8aee6a0c45de7cfa4054de83b953e3d4110996e5d280de5db",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:27:53.834Z",
+      "unit": "read_gap",
+      "cause": "context_bloat",
+      "class": "fault",
+      "side": "workflow",
+      "count": 2,
+      "remedy": "The session's context grew past its usual size: split the step or trim inputs",
+      "fingerprint": "ac373200fbfac9be",
+      "at": "2026-12-22T13:39:05+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "sessions": [
+        {
+          "session": "read_gap.U4.1.step"
+        },
+        {
+          "session": "read_gap.U3.1.step"
+        }
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "unit": "read_gap",
+      "cause": "binding_shift",
+      "class": "fault",
+      "side": "executor:claude",
+      "count": 1,
+      "fingerprint": "771e7830f8d5f02f",
+      "at": "2026-12-22T13:39:11.494Z",
+      "remedy": "Re-score the judge on its calibration cases (JCL) and review the gate's criteria for the new binding",
+      "binding": "28f42cee3df4",
+      "changed": [
+        "executor",
+        "executor_version",
+        "alias",
+        "model_slug"
+      ],
+      "pass_rate": [
+        0.0,
+        0.6
+      ],
+      "unverifiable_rate": [
+        0.0,
+        0.0
+      ],
+      "executor_version": [
+        null,
+        "2.1.332"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:40:04.765Z",
+      "unit": "",
+      "cause": "retries_spent",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "Tighten the prompt or the check named by the blockers; the retry budget ran out",
+      "fingerprint": "b670437cbaa2d1d0",
+      "at": "2026-12-22T13:40:05+00:00",
+      "request_digest": "6ee469eb74a169da"
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:40:04.765Z",
+      "unit": "read_gap.G6",
+      "cause": "agent_decided:budget",
+      "class": "designed",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "An agent answered this pause on its own: add a check or an environmental cause",
+      "fingerprint": "ac25c083dda3a605",
+      "at": "2026-12-22T13:40:05+00:00",
+      "request_digest": "6ee469eb74a169da"
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "expand",
+      "cause": "check_fail:expand",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "6b87c9e63dab197e",
+      "check_id": "ts-exp-links",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "polish",
+      "signals": {
+        "repaired": 2
+      },
+      "failed": [
+        "ts-exp-links"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "expand",
+      "cause": "check_fail:expand",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "e1abe98aac063a61",
+      "check_id": "ts-exp-opened",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "polish",
+      "signals": {
+        "repaired": 2
+      },
+      "failed": [
+        "ts-exp-opened"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "expand",
+      "cause": "check_fail:expand",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "9526a2941cd42900",
+      "check_id": "ts-exp-pins",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "polish",
+      "signals": {
+        "repaired": 2
+      },
+      "failed": [
+        "ts-exp-pins"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "expand",
+      "cause": "check_fail:expand",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "2d82876d0ba88f5c",
+      "check_id": "ts-exp-rows",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "polish",
+      "signals": {
+        "repaired": 2
+      },
+      "failed": [
+        "ts-exp-rows"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "expand",
+      "cause": "check_fail:expand",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "21cba1dbeaef039b",
+      "check_id": "ts-exp-tests",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "polish",
+      "signals": {
+        "repaired": 2
+      },
+      "failed": [
+        "ts-exp-tests"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "phase",
+      "cause": "judge_blocked:ts-phs-change",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step keeps missing this criterion: state it in the prompt or add a check",
+      "fingerprint": "373ed3dc31f9e47e",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "avoidable",
+      "signals": {
+        "defect_elsewhere": 1
+      }
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "phase",
+      "cause": "check_fail:phase",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The step's output fails the deterministic check; say what it checks in the prompt",
+      "fingerprint": "54186e3baa20c2cc",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "polish",
+      "signals": {
+        "repaired": 1
+      },
+      "failed": [
+        "ts-phs-order"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "phase",
+      "cause": "loop_budget_spent",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "Tighten the gate criterion or check that kept sending the run back: its loop budget of trips back ran out",
+      "fingerprint": "de99dca3158f453d",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "avoidable",
+      "signals": {
+        "defect_elsewhere": 1
+      }
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "phase",
+      "cause": "trip_back:expand",
+      "class": "fault",
+      "side": "workflow",
+      "count": 10,
+      "remedy": "Tighten the gate criterion or check that sent the run back, so the earlier unit's output meets it the first time",
+      "fingerprint": "fb5c8475f177eb0e",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "repeat_class": "avoidable",
+      "signals": {
+        "defect_elsewhere": 1
+      },
+      "failed": [
+        "ts-phs-change"
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "read_gap.G7",
+      "cause": "agent_decided:budget",
+      "class": "designed",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "An agent answered this pause on its own: add a check or an environmental cause",
+      "fingerprint": "e7da0d02db33bff9",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da"
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "discovery",
+      "cause": "idle_burn",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "Tokens were spent for minutes with no workspace write: narrow the step or its context",
+      "fingerprint": "01b51df7b1750f42",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "sessions": [
+        {
+          "session": "discovery.1.step"
+        }
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "discovery",
+      "cause": "context_bloat",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The session's context grew past its usual size: split the step or trim inputs",
+      "fingerprint": "372c16b8a8126c20",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "sessions": [
+        {
+          "session": "discovery.1.step"
+        }
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "expand",
+      "cause": "retry_same_path",
+      "class": "fault",
+      "side": "workflow",
+      "count": 2,
+      "remedy": "The retry repeated the previous attempt: give the step what it needs to change",
+      "fingerprint": "f842941ce9bf207a",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "sessions": [
+        {
+          "session": "expand.2.retry",
+          "prior_overlap": 1.0
+        },
+        {
+          "session": "expand.4.retry",
+          "prior_overlap": 1.0
+        }
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "phase",
+      "cause": "unverified_end",
+      "class": "designed",
+      "side": "workflow",
+      "count": 2,
+      "remedy": "Recorded only: the session ended after a failed write, edit or shell call that nothing after it repaired; the session review reads its end",
+      "fingerprint": "eed12ea39f534664",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "sessions": [
+        {
+          "session": "phase.p1.1.step"
+        },
+        {
+          "session": "phase.p2.2.retry"
+        }
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "settings_digest": "ba2ace9efee2df8bd8a6a0f2709d3417e858f9969189ec832371f0ded762273e",
+      "overridden_keys": [
+        "run.command_turn_wait_s",
+        "run.attempt_cap",
+        "run.workspace",
+        "run.worktree.base",
+        "code.check_timeout_s",
+        "settings.delivery"
+      ],
+      "segment_exit": 3,
+      "segment_started": "2026-12-22T13:43:09.461Z",
+      "unit": "phase",
+      "cause": "judge_unread_pass",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "remedy": "The judge passed without opening a changed path: tell it what to read",
+      "fingerprint": "2db04c5a2f56a18b",
+      "at": "2026-12-22T14:31:28+00:00",
+      "request_digest": "6ee469eb74a169da",
+      "sessions": [
+        {
+          "session": "phase.p3.1.judge",
+          "changed_read": 0,
+          "changed_total": 8
+        }
+      ]
+    },
+    {
+      "kind": "finding",
+      "thread": "temperspec/le1",
+      "workflow": "temperspec",
+      "workflow_version": "0.10.0+e82ecf734b2d",
+      "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+      "repo": "e14e5fd519e2802a",
+      "unit": "phase",
+      "cause": "binding_shift",
+      "class": "fault",
+      "side": "workflow",
+      "count": 1,
+      "fingerprint": "43bceab9626891fa",
+      "at": "2026-12-22T14:31:37.870Z",
+      "remedy": "Re-score the judge on its calibration cases (JCL) and review the gate's criteria for the new binding",
+      "binding": "feadc8c887f4",
+      "changed": [
+        "brief_digest",
+        "criteria_digest"
+      ],
+      "pass_rate": [
+        0.0,
+        0.9
+      ],
+      "unverifiable_rate": [
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}
