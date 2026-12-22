@@ -30,7 +30,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="print each line of the report as JSON")
     p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS,
                    help="also install an optional executor's packages; repeatable")
-    p.add_argument("--add-to-path", action="store_true", help="also put the `tempergraph` command on your PATH")
+    p.add_argument("--add-to-path", action="store_true", help="put the `tempergraph` command on your PATH (the default)")
+    p.add_argument("--no-add-to-path", action="store_true",
+                   help="leave your shell file alone; the exact PATH line is printed instead")
     p.add_argument("--repair", action="store_true", help="rewrite the shim and current.json; install nothing")
     return p
 
@@ -96,7 +98,7 @@ def install(argv: Sequence[str], *, home: Path | None = None, builder: envmod.Bu
     wrote = shim.write_shim(home)  # step 4
     name, file = shim.shell_file(shell, user_home)
     path_state = "on_path" if shim.on_path(home) else "not_on_path"
-    if a.add_to_path:
+    if not a.no_add_to_path and path_state == "not_on_path":
         file, added = shim.add_to_path(home, shell, user_home)
         path_state = "added" if added else "already_added"
     lines.append({"kind": "shim", "says": f"{shim.shim_path(home)} {'written' if wrote else 'unchanged'}; PATH "
@@ -111,7 +113,7 @@ def install(argv: Sequence[str], *, home: Path | None = None, builder: envmod.Bu
     rec = b.reconcile(Path(str(cur["path"]))) if cur else {"error": "no current engine"}
     lines.append({"kind": "workflow", "says": rec.get("error") or f"{len(rec.get('workflows') or [])} workflow "
                   "plugin(s) registered from the plugin cache", "registry": rec})
-    lines.append({"kind": "summary", "says": "next: open a new terminal (or add the PATH block), run "
+    lines.append({"kind": "summary", "says": "next: open a new terminal (or add the PATH block shown above), run "
                   "`tempergraph executors --probe`, then bootstrap each repository"})
     _report(out, lines, a.json)
     return 0

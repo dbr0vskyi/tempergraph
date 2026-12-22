@@ -33,7 +33,7 @@ claude plugin install tempergraph@tempergraph
 claude plugin install temperspec-tgraph@tempergraph      # or release-notes-tgraph, doc-refresh-tgraph
 
 LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
-"$LAUNCHER" install --add-to-path
+"$LAUNCHER" install
 ```
 
 In a new terminal, `tempergraph list` shows the registered workflows and `tempergraph executors --probe` says whether `claude` is signed in. `claude plugin install` alone does not register a workflow: install the workflow plugins first, or run the installer again after adding one. Once the plugin is installed and Claude Code restarted, you can say it in plain words instead:
