@@ -5,7 +5,7 @@
     {
       "id": "E0.12.2-1",
       "audience": "operator",
-      "kind": "fixed",
+      "kind": "changed",
       "breaking": false,
       "surface": "cli",
       "subject": "The plugin's launcher runs the installed engine's shim for every verb, so it no longer says the engine is not installed when only PATH is missing.",
