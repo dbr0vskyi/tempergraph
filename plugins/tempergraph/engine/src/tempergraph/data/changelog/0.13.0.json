@@ -58,7 +58,7 @@
       "audience": "operator",
       "kind": "added",
       "breaking": false,
-      "surface": "verb",
+      "surface": "cli",
       "subject": "A defect found after a run passed can be recorded with improve defect, read with improve defects and counted per run on report --loop.",
       "detect": [],
       "migrate": {
