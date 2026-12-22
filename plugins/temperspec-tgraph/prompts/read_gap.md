@@ -38,16 +38,14 @@ You do not own:
 
 ## What a program checks before a judge reads your line
 
-A program opens every place your finding cites and fails the finding, with the place named, for any of these four things:
+A program opens every place your finding cites and fails it, with the place named, for a cited file the workspace does not hold, cited lines past the end of their file, a cited id its file does not hold (or holds far from your lines), or an existing file listed as not read. A path starts at the root of the workspace or is the ending of the path of one file (`cli/run.py` for `lib/cli/run.py`, if no other file ends so). Four forms, each written as shown:
 
-- a cited file the workspace does not hold (name only files that exist, as a path from the root of the workspace; write a place you searched and did not find, or a pattern such as a glob, as plain text without a code span; a file the task will create is not there yet, so write it as plain text too. Only a path that your row itself names as to be created, written or added, or as new, is left unchecked);
-- cited lines past the end of their file;
-- a cited id its file does not hold, or holds only far from the lines you cite;
-- an existing file listed as not read.
+1. A path that ends one file, with its lines after a colon in the code span: `` `cli/run.py:3-9` ``.
+2. Lines inside their file, with ids in round brackets after the span: `` `docs/a.spec.md` (lines 3-9, GFC-B2) `` and `` `src/a.py:30-45` `` when the file has at least 45 lines.
+3. A cited file beside the places you could not read, listed after `Not read:` as code spans before `Reach:`; a file that exists is never listed there, read it instead: `` `src/a.py:30-45` holds it. Not read: `src/gone.py` ``.
+4. A place you searched and did not find, a pattern such as a glob, or a file the task will create, as plain text with no code span: src/gone.py is not in the workspace; the task adds src/new.py.
 
-Write a citation as a path in a code span with its lines after a colon, `` `src/a.py:30-45` ``, or with its lines and ids in round brackets after the span, `` `docs/a.spec.md` (lines 3-9, GFC-B2) ``. A path starts at the root of the workspace.
-
-When you could not read a place, list it after `Not read:` as code spans, before `Reach:`, for example ``Not read: `src/gone.py` ``. A file that exists is never listed there: read it and answer from it, or say what stops you from reading it.
+Only a path that your row itself names as to be created, written, added or new is left unchecked.
 
 The finding of an uncertainty row (`U<n>`) opens `Answered:` or `Not answered:`.
 

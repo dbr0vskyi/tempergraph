@@ -244,7 +244,7 @@ def test_gfc_ac2_a_citation_the_workspace_does_not_hold_fails_before_the_judge(
 FIX_UNREAD = "read it and answer from it, or say what stops you from reading it"
 
 
-def test_gfc_ac6_an_existing_file_listed_as_not_read_fails_with_the_fix(tmp_path: Path) -> None:  # GFC-AC6, AC 2
+def test_gfc_ac6_an_existing_file_listed_as_not_read_fails_with_the_fix(tmp_path: Path) -> None:  # GFC-AC6, AC 2, AC 3
     work = _repo(tmp_path)
     found = _fails(_check(work, "Searched. Not read: `src/a.py:10-40`"))
     assert found and "src/a.py" in _says(found) and FIX_UNREAD in _says(found)
@@ -315,6 +315,7 @@ def test_gfc_ac9_the_first_prompt_shows_the_citation_and_the_unread_list(tmp_pat
     for shown in ("`src/a.py:30-45`", "`docs/a.spec.md` (lines 3-9, GFC-B2)", "root of the workspace",
                   "Not read: `", "`Answered:`", "`Not answered:`", "at most 2,400 characters", "one line"):
         assert shown in prompt, shown
+    assert "ending of the path of one file" in prompt.lower()  # GFC-AC9: a path may be a short ending
 
 
 def test_gfc_ac10_a_reply_that_obeys_the_marker_rule_passes_on_its_first_attempt(tmp_path: Path) -> None:
@@ -391,7 +392,7 @@ def _noted(work: Path) -> dict[str, Any]:
 
 
 def test_gfc_ac11_a_path_the_gap_names_as_to_be_created_is_not_checked_and_is_in_the_evidence(tmp_path: Path) -> None:
-    work = _repo(tmp_path)  # GFC-AC11
+    work = _repo(tmp_path)  # GFC-AC11, AC 3
     arts = _noted(work)
     for finding in ("`docs/new.spec.md:1-9` will hold it.", "`src/b.py` (lines 1-3) is added, see `src/a.py:1-4`"):
         res = _result(work, finding, artifacts=arts, item="G1")
@@ -419,6 +420,76 @@ def test_gfc_ac11_every_other_missing_path_and_every_other_refusal_still_fails(t
     said = _says(both)
     assert "30-45" in said and "GFC-B77" in said and FIX_UNREAD in said and "docs/new.spec.md" not in said
     assert len(_fails(both)) == 3
+
+
+# -- a short path that ends the path of one tracked file (GFC-B15 to GFC-B17) --------------------------------------------
+
+
+def _tracked(root: Path, files: dict[str, int], *, untracked: tuple[str, ...] = (), lacking: tuple[str, ...] = ()) -> Path:
+    """A throwaway repository: each file of `files` has that many lines and is added to the index; a file of
+    `untracked` is only in the workspace, a file of `lacking` is added and then deleted."""
+    import subprocess
+    root.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    for rel, n in {**files, **dict.fromkeys(lacking, 3)}.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("".join(f"line {i}\n" for i in range(1, n + 1)), encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    for rel in lacking:
+        (root / rel).unlink()
+    for rel in untracked:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text("one\ntwo\nthree\n", encoding="utf-8")
+    return root
+
+
+def test_gfc_ac14_a_short_path_that_ends_one_tracked_file_is_read_as_that_file(tmp_path: Path) -> None:  # GFC-AC14, AC 1
+    work = _tracked(tmp_path / "w", {"lib/cli/run.py": 20})
+    res = _result(work, "`cli/run.py:3-9` holds it.")
+    assert _fails(res.findings) == [] and res.result == "PASS"
+    assert "lib/cli/run.py" in res.evidence
+    late = _result(work, "`cli/run.py:15-25` holds it.")
+    said = _says(late.findings)
+    assert late.result != "PASS" and "lib/cli/run.py" in said and "15-25" in said and "20" in said
+    assert "lib/cli/run.py" in late.evidence
+
+
+def test_gfc_ac15_a_short_path_that_ends_no_usable_file_fails_naming_the_cited_path(tmp_path: Path) -> None:
+    work = _tracked(tmp_path / "w", {"lib/cli/run.py": 20}, untracked=("other/cli/new.py",),
+                    lacking=("gone/cli/old.py",))  # GFC-AC15, AC 1, AC 6
+    for cited in ("ib/cli/run.py", "gone/cli/old.py", "cli/new.py", "../run.py", "cli/old.py"):
+        assert cited in _says(_check(work, f"`{cited}` holds it.")), cited
+    plain = _repo(tmp_path / "plain")  # a workspace git does not track
+    (plain / "lib" / "cli").mkdir(parents=True)
+    (plain / "lib" / "cli" / "run.py").write_text("x\n", encoding="utf-8")
+    assert "cli/run.py" in _says(_check(plain, "`cli/run.py` holds it."))
+
+
+def test_gfc_ac15_the_old_failing_forms_fail_in_both_workspaces(tmp_path: Path) -> None:  # GFC-AC15, AC 3, AC 6
+    # also GFC-AC2, GFC-AC3, GFC-AC4, GFC-AC6, GFC-AC11: each old failing form fails as before
+    tracked = _tracked(tmp_path / "t", {"src/a.py": 40, "docs/a.spec.md": 45})
+    plain = _repo(tmp_path / "p")
+    for work in (tracked, plain):
+        assert "src/gone.py" in _says(_check(work, "`src/gone.py:1`"))
+        assert "../out/x.py" in _says(_check(work, "`../out/x.py`"))
+        assert "30-45" in _says(_check(work, "`src/a.py:30-45`"))
+        assert "GFC-B77" in _says(_check(work, "`docs/a.spec.md` (GFC-B77)"))
+        assert FIX_UNREAD in _says(_check(work, "Not read: `src/a.py`"))
+        assert "src/b.py" in _says(_check(work, "`src/b.py` (lines 1-3) holds it"))
+
+
+def test_gfc_ac16_several_files_ending_alike_fail_naming_at_most_five_sorted(tmp_path: Path) -> None:  # GFC-AC16, AC 1
+    two = _tracked(tmp_path / "two", {"a/cli/run.py": 5, "b/cli/run.py": 5})
+    said = _says(_check(two, "`cli/run.py` holds it."))
+    assert "a/cli/run.py" in said and "b/cli/run.py" in said
+    names = [f"{c}/cli/run.py" for c in "gfedcba"]
+    seven = _tracked(tmp_path / "seven", dict.fromkeys(names, 5))
+    said = _says(_check(seven, "`cli/run.py` holds it."))
+    for c in "abcde":
+        assert f"{c}/cli/run.py" in said
+    assert "f/cli/run.py" not in said and "g/cli/run.py" not in said
+    root_wins = _tracked(tmp_path / "root", {"src/a.py": 5, "lib/src/a.py": 5})
+    assert _fails(_check(root_wins, "`src/a.py` holds it.")) == []
 
 
 # -- a reading whose retries are spent asks a person (GFC-B13) and its retry shows the findings first (GFC-B14) ---------

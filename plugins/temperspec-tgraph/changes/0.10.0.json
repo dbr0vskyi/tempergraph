@@ -59,6 +59,30 @@
         "JPL-AC5"
       ],
       "note": "The gate of code declares readers whose list the package computes from the file the check wrote. Each related spec that names touched code and each file of a row, test or spec beyond the judge's budget gets a read-only session before the judge's, and the judge is given each result under the place's name."
+    },
+    {
+      "id": "E0.10.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a reading may cite a short path that ends one tracked file, its brief shows four worked examples, and the first-attempt count of a thread is printed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the check and the brief of one reading step and a read-only command line of the package; no setting or stored document of a run changes"
+      },
+      "line": "A reading may cite a path that ends one tracked file, and the first-attempt count of its checks can be printed.",
+      "group": "Reading a gap",
+      "proof": [
+        "GFC-AC14",
+        "GFC-AC15",
+        "GFC-AC16",
+        "GRB-AC1",
+        "GRB-AC2",
+        "RFA-AC2"
+      ],
+      "note": "A cited path of two or more names that is the ending of the path of exactly one tracked file is read as that file, and the finding's evidence names the full path; a path that ends no tracked file or several fails and names the cited path or up to five candidates. The reading brief holds its rule of citations in one short section with a worked example of each of the four forms. `tempergraph events <thread> --json` piped to the package's `first_attempt.py` prints how many readings passed and failed their check at the first attempt and over every attempt, with no model call."
     }
   ],
   "release": {
