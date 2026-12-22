@@ -455,3 +455,250 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/le1 --detail --unit read_gap
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/le1",
+  "message": "temperspec/le1 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "phase",
+    "item": "p3",
+    "reason": "loop_budget",
+    "artifacts": [
+      "phase_note",
+      "phase_note[p1]",
+      "phase_note[p2]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-phs-rows",
+        "text": "Every row of the phase is marked completed with its date",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-phs-changed",
+        "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-phs-proof",
+        "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-phs-order",
+        "text": "A source file of the phase is not changed before the phase's test files are first written (SRC-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-phs-commit",
+        "text": "Every file the phase changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-phs-change",
+        "text": "Each row of the phase has its change in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-phs-scope",
+        "text": "No file changed since the phase step was entered is a file that no row of the phase or of an earlier phase names, apart from the plan's marks and status (PHC-B9)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "upstream-claim",
+        "problem": "3.2, its listing clause needs `improve defects`, the verb of row 4.5 in phase 4"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:expand",
+      "back:plan",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--le1",
+    "resume": "tempergraph resume temperspec le1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/le1 --detail --unit phase",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/le1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+e82ecf734b2d",
+    "registered_version": "0.10.0+e82ecf734b2d",
+    "exit_code": 3,
+    "exit_reason": "budget",
+    "unit": "phase",
+    "item": "p3",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "budget",
+      "reason": "loop_budget",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:expand",
+        "back:plan",
+        "stop"
+      ],
+      "blockers": [
+        "1. [upstream-claim]: 3.2, its listing clause needs `improve defects`, the verb of row 4.5 in phase 4"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 1,
+      "check": null,
+      "judge": {
+        "met": 1,
+        "total": 1,
+        "not_applicable": 0,
+        "unmet": []
+      },
+      "gate": {
+        "verdict": "BACK",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 18.312664,
+      "estimated": 14.248705,
+      "incomplete": false,
+      "sessions": 62
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.loops.expand",
+        "used": 1,
+        "limit": 1,
+        "cause": "defect_in"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 6.332211,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 4.780972,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 3.584652,
+        "completeness": "complete"
+      },
+      {
+        "name": "expand",
+        "figure": 2.428572,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 2,
+      "last_seq": 388
+    },
+    "events": [
+      "385 2026-12-22T14:30:34.122Z paused at phase[p3] (budget): tempergraph resume temperspec le1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan\u2026",
+      "384 2026-12-22T14:30:34.119Z gate phase[p3]: BACK -> human",
+      "374 2026-12-22T14:26:25.495Z gate phase[p2]: PROCEED -> phase",
+      "369 2026-12-22T14:26:02.284Z check phase[p2]#2: PASS",
+      "363 2026-12-22T14:24:51.755Z budget retries: 1/2 (check_fail)",
+      "362 2026-12-22T14:24:51.751Z gate phase[p2]: RETRY -> phase"
+    ],
+    "events_command": "tempergraph events temperspec/le1 --since 361",
+    "resume": [
+      "tempergraph resume temperspec le1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 2
+    }
+  }
+}
+temperspec/le1: temperspec/le1 is waiting for a person
+  tempergraph resume temperspec le1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/le1 (temperspec)
+state: paused
+version: 0.10.0+e82ecf734b2d registered: 0.10.0+e82ecf734b2d
+exit: 3 reason: budget
+stopped at: phase item p3
+pause: budget, reason loop_budget
+decisions: proceed, retry, back:expand, back:plan, stop
+blockers:
+  1. [upstream-claim]: 3.2, its listing clause needs `improve defects`, the verb of row 4.5 in phase 4
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 1
+no check recorded
+judged: 1 of 1 met, 0 not applicable
+gate: BACK -> human
+budgets:
+  read_gap.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  phase.loops.expand: used 1 of 1, cause defect_in
+units by cost:
+  read_gap: 6.332211 (complete)
+  discovery: 4.780972 (complete)
+  phase: 3.584652 (complete)
+  expand: 2.428572 (complete)
+cost: reported 18.312664, estimated 14.248705, incomplete False, sessions 62
+run: engine 0.13.0, segment 2, last seq 388
+last records:
+  385 2026-12-22T14:30:34.122Z paused at phase[p3] (budget): tempergraph resume temperspec le1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan…
+  384 2026-12-22T14:30:34.119Z gate phase[p3]: BACK -> human
+  374 2026-12-22T14:26:25.495Z gate phase[p2]: PROCEED -> phase
+  369 2026-12-22T14:26:02.284Z check phase[p2]#2: PASS
+  363 2026-12-22T14:24:51.755Z budget retries: 1/2 (check_fail)
+  362 2026-12-22T14:24:51.751Z gate phase[p2]: RETRY -> phase
+read on with: tempergraph events temperspec/le1 --since 361
+resume:
+  tempergraph resume temperspec le1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2
+  next: tempergraph status temperspec/le1 --detail --unit phase
+        tempergraph attention
