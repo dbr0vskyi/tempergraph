@@ -28,7 +28,8 @@ from tempergraph.run.commands import (
 from tempergraph.security.scrub import DROPPED, head_tail, scrub
 
 READ_BYTES = 4_194_304  # the last bytes of the source's output the engine reads
-WORDS = ("not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown", "tree differs",
+ISOLATED = "base layout"  # OSO-B15: the closed word of the record's `isolation`
+WORDS = ("not asked", "no base layout", "unavailable", "unreadable", "other command", "not finished", "commit unknown", "tree differs",
          "other commit", "changed while asked", "answered", "no base commit", "source program changed")  # OCR-B16: the closed list
 
 
@@ -40,6 +41,7 @@ class Asked:
     commit_asked: str = ""
     run: CommandRun | None = None
     seconds_used: float = 0.0  # the seconds the source's process took, to count against the check's limit
+    isolation: str = ""  # `base layout` exactly when the source's process was started (OSO-B15)
 
 
 def command_text(cmd: ResolvedCommand) -> str:
@@ -132,7 +134,7 @@ def _keep(text: str, scrubber: Callable[[str], str]) -> str:
 def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out: Sequence[str] = (),
         left_s: float, min_start_s: float, recorded_s: float | None, out_dir: Path, number: int,
         resolve: Callable[[str], ResolvedCommand | CommandRefusal], python_path: Sequence[str] = (),
-        scrubber: Callable[[str], str] = scrub) -> Asked:
+        scrubber: Callable[[str], str] = scrub, lay_out: Callable[[float], Path | None] | None = None) -> Asked:
     """Ask `source` for the result of `cmd` on the workspace's head commit (OCR-B5, OCR-B8) and tie the answer to the
     tree (OCR-B10). Never raises for a source's failure: the word says what came of it (OCR-B16)."""
     from tempergraph.run.checks import reuse_key  # see `_tie`
@@ -152,38 +154,52 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
     resolved = resolve(source.command)
     if isinstance(resolved, CommandRefusal):
         return Asked("unavailable", commit)
+    if lay_out is None:  # OSO-B12: a source never starts in the workspace
+        return Asked("no base layout")
+    try:
+        start = lay_out(bound)  # OSO-B9: the layout's seconds are bounded by the first bound and counted
+    except Exception:
+        start = None
+    laid = time.monotonic() - started
+    if start is None:
+        return Asked("no base layout", seconds_used=laid)
+    bound = _bound(source, left_s - laid, min_start_s, recorded_s)
+    if bound <= 0:
+        return Asked("not asked", seconds_used=laid)
     named = sorted(set(leave_out))
     before = reuse_key(cmd, workdir, python_path, named)
     own = out_dir / f"{number}.outside.out"
     try:
-        run = run_command(resolved, workdir, own, bound, env_extra={
+        run = run_command(resolved, start, own, bound, confine=workdir, env_extra={
             "TEMPERGRAPH_OUTSIDE_COMMAND": text, "TEMPERGRAPH_OUTSIDE_COMMIT": commit,
             "TEMPERGRAPH_OUTSIDE_TREE": tree, "TEMPERGRAPH_OUTSIDE_SECONDS": str(int(bound))})
         used = time.monotonic() - started
+        iso = "" if run.not_started else ISOLATED  # OSO-B15: set when the source's process was started
         if run.not_started or run.timed_out or run.exit_code != 0:
-            return Asked("unavailable", commit, seconds_used=used)
+            return Asked("unavailable", commit, seconds_used=used, isolation=iso)
         line = _last_line(own)
         if line is None:
-            return Asked("unavailable", commit, seconds_used=used)
+            return Asked("unavailable", commit, seconds_used=used, isolation=iso)
         doc = _parse(line)
         if doc is None:
-            return Asked("unreadable", commit, seconds_used=used)
+            return Asked("unreadable", commit, seconds_used=used, isolation=iso)
         word = _tie(doc, text, workdir, named, commit)
         if word == "answered" and reuse_key(cmd, workdir, python_path, named) != before:
             word = "changed while asked"
         if word != "answered":
-            return Asked(word, commit, seconds_used=used)
+            return Asked(word, commit, seconds_used=used, isolation=iso)
         tail = "\n".join(str(doc["tail"]).splitlines()[-TAIL_LINES:])
         answer = CommandRun(
             argv=cmd.argv, exit_code=int(doc["exit_code"]), finished=True, reused=True, duration_s=float(doc["seconds"]),
             output_path=str(out_dir / f"{number}.out"), tail=head_tail(_keep(tail, scrubber), TAIL_CHARS),
             python_path=list(python_path), outcome="finished", prefix=cmd.prefix, cwd=cmd.cwd, source=source.name,
-            outside_result="answered", commit_asked=commit, reported_s=float(doc["seconds"]), left_out=named)
+            outside_result="answered", commit_asked=commit, reported_s=float(doc["seconds"]), left_out=named,
+            isolation=iso)
         try:
             Path(answer.output_path).write_text(_keep(str(doc["output"]), scrubber), encoding="utf-8")
             Path(answer.output_path).chmod(0o600)
         except OSError:  # a source never raises the check (OCR-B13): the command runs on the machine
-            return Asked("unavailable", commit, seconds_used=used)
-        return Asked("answered", commit, answer, used)
+            return Asked("unavailable", commit, seconds_used=used, isolation=iso)
+        return Asked("answered", commit, answer, used, iso)
     finally:
         own.unlink(missing_ok=True)  # it holds the answer unscrubbed (OCR-B18)

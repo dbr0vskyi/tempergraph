@@ -13,7 +13,7 @@ from tempergraph.run import recorded
 from tempergraph.run.commands import CommandRun, ResolvedCommand
 
 ARGV = ("make", "check")
-WORDS = {"answered", "no base commit", "source program changed", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
+WORDS = {"answered", "no base commit", "source program changed", "no base layout", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
          "tree differs", "other commit", "changed while asked"}
 
 
@@ -54,6 +54,25 @@ def test_ocr_ac11_the_check_entry_holds_the_fields_of_a_call_left_to_a_source() 
     assert not {"source", "outside_result", "commit_asked", "reported_s"} & n.keys()
     assert all(e["outside_result"] in WORDS for e in entries if "outside_result" in e)
     assert "tail" not in json.dumps(entries) and "output" not in json.dumps(entries)
+
+
+def test_osoac15_isolation_is_written_only_when_set_read_back_and_shown_by_the_entry() -> None:  # OSO-AC15, AC 7
+    started = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere", outside_result="unavailable",
+                         commit_asked="b" * 40, isolation="base layout").to_json()
+    assert started["isolation"] == "base layout"
+    assert checkmod.command_run_from(json.loads(json.dumps(started))).isolation == "base layout"
+    answered = CommandRun(**{**_answered().__dict__, "isolation": "base layout"}).to_json()
+    plain = CommandRun(argv=ARGV, exit_code=1, finished=True).to_json()
+    fell = CommandRun(argv=ARGV, exit_code=1, finished=True, source="elsewhere",
+                      outside_result="no base layout").to_json()
+    assert "isolation" not in plain and "isolation" not in fell
+    assert checkmod.command_run_from(plain).isolation == ""
+    a, s, p, f = checkmod.command_entries([answered, started, plain, fell])[0]
+    assert a["isolation"] == s["isolation"] == "base layout"
+    assert "isolation" not in p and "isolation" not in f and f["outside_result"] == "no base layout"
+    assert "commit_asked" not in f
+    assert all(e["isolation"] == "base layout" for e in (a, s))
+    assert "/" not in json.dumps([a, s, p, f])  # no path, no line of a file
 
 
 def test_oso_ac3_declaration_differs_is_written_only_when_true_and_read_back() -> None:  # OSO-AC3 (OSO-B3)

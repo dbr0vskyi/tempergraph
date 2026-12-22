@@ -96,6 +96,7 @@ class Repo:
     def ctx(self, *, unit: str = "gate", setting: bool = True, **kw: Any) -> checkmod.CheckContext:
         if "git" not in kw:  # the fixture commits the declaration at the base (OSO-B1)
             kw["git"] = checkmod.GitFacts(base=gitmod.git(["rev-parse", "HEAD"], self.root).strip())
+        kw.setdefault("outside_dir", self.tmp / "outside" / "wf" / "T-1")  # the run's folder of base layouts (OSO-B9)
         c = checkmod.CheckContext(unit=unit, workdir=self.root, request={}, out_dir=self.tmp / "out",
                                   allow=(COMMAND, "python3 fake.py"), reuse_store=self.store, outside_results=setting,
                                   base_dir=self.tmp / "bases", **kw)

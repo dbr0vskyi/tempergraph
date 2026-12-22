@@ -19,7 +19,7 @@ from .test_outside_calls import COMMAND, Repo
 
 repo = shared.repo  # the fixture, shared by name
 
-WORDS = {"answered", "no base commit", "source program changed", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
+WORDS = {"answered", "no base commit", "source program changed", "no base layout", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
          "tree differs", "other commit", "changed while asked"}
 
 

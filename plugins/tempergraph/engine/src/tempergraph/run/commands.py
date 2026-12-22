@@ -227,6 +227,7 @@ class CommandRun:
     commit_asked: str = ""  # OCR-B17: the commit the source was asked about, empty when it was not started
     reported_s: float | None = None  # OCR-B17: the seconds an answer used reports
     declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
+    isolation: str = ""  # OSO-B15: `base layout` when the source's process was started in a base layout, else empty
 
     @property
     def ran_and_failed(self) -> bool:
@@ -249,6 +250,7 @@ class CommandRun:
                 **({"source": self.source} if self.source else {}),
                 **({"outside_result": self.outside_result} if self.outside_result else {}),
                 **({"commit_asked": self.commit_asked} if self.commit_asked else {}),
+                **({"isolation": self.isolation} if self.isolation else {}),
                 **({"reported_s": self.reported_s} if self.reported_s is not None else {}),
                 **({"declaration_differs": True} if self.declaration_differs else {}),
                 **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
@@ -380,13 +382,18 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
                 env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
                 summary_pattern: str | None = None, on_start: Callable[[int], None] | None = None,
-                clean_for: BaseView | None = None) -> CommandRun:
+                clean_for: BaseView | None = None, confine: Path | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
     run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path),
                      python_path=list(python_path), limit_s=max(0.1, timeout_s), prefix=cmd.prefix, cwd=cmd.cwd)
-    env = {**command_env(), **(env_extra or {})}
+    if confine is not None:  # OSO-B13: nothing of the engine's environment names the workspace `confine`
+        from tempergraph.run.outside_layout import clean_environment
+
+        env = {**clean_environment(command_env(), confine), **(env_extra or {})}
+    else:
+        env = {**command_env(), **(env_extra or {})}
     if clean_for is not None and "PYTHONPATH" in env:  # CRO-B10: a call at the base, after `env_extra` is merged
         cleaned = clean_python_path(env["PYTHONPATH"], clean_for)
         if cleaned is None:

@@ -53,6 +53,7 @@ from tempergraph.run import (
     complexity,
     continuation,
     mapping,
+    outside_layout,
     reserve,
     scriptcache,
     selection,
@@ -2173,6 +2174,7 @@ class EngineNodes:
             "short_share": self.ctx.command_turn_short_share,  # TRN-B26
             "outside_results": self.ctx.outside_results,  # OCR-B2
             "outside_program_folders": list(self.ctx.outside_program_folders),  # OSO-B7
+            "outside_dir": outside_layout.run_folder(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id),  # OSO-B9
             "ceiling": self.ctx.check_timeout_ceiling,  # CLRD-B3
             "runs_root": self.ctx.state_root / "runs" / self.ctx.spec.name,  # CLRD-B2
             "turn_wait_s": float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6

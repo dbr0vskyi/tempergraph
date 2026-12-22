@@ -113,6 +113,14 @@ def test_ocr_ac1_the_setting_crosses_the_check_worker_document(value: bool) -> N
     assert checkmod.CheckContext(unit="gate", workdir=Path("/tmp"), request={}).outside_results is False
 
 
+@pytest.mark.parametrize("folder", [Path("/state/outside/wf/T-1"), None])
+def test_osoac9_the_runs_layout_folder_crosses_the_check_worker_document(folder: Path | None) -> None:
+    # OSO-AC9 (OSO-B9)
+    ctx = checkmod.CheckContext(unit="gate", workdir=Path("/tmp"), request={}, outside_dir=folder)
+    doc = json.loads(json.dumps(check_worker.context_doc(_gate(), ctx)))
+    assert check_worker._context_from(doc).outside_dir == folder
+
+
 def report_outside_results(ctx: Any) -> CheckResult:
     """A check that says, in its evidence, the value of the setting the engine handed it."""
     return CheckResult(result="PASS", evidence=f"outside_results={ctx.outside_results}")

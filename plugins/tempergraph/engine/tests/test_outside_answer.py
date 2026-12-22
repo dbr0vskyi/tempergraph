@@ -12,6 +12,7 @@ import pytest
 
 from tempergraph import git as gitmod
 from tempergraph.run import outside
+from tempergraph.run import outside_layout as layout
 from tempergraph.run.commands import OutsideSource, ResolvedCommand, resolve_command
 from tempergraph.security.scrub import DROPPED
 
@@ -46,7 +47,7 @@ sys.exit(mode.get("exit", 0))
 
 SECRET = "sk-" + "a1B2c3D4" * 4
 WORDS = {"answered", "not asked", "unavailable", "unreadable", "other command", "not finished", "commit unknown",
-         "tree differs", "other commit", "changed while asked"}
+         "tree differs", "other commit", "changed while asked", "no base layout"}
 
 
 @dataclass
@@ -109,6 +110,12 @@ def go(r: Repo, *, cmd: ResolvedCommand = CMD, source: OutsideSource | None = No
        min_start_s: float = 1.0, recorded_s: float | None = None, leave_out: tuple[str, ...] = (),
        workdir: Path | None = None, **extra: Any) -> outside.Asked:
     src = source or OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=60)
+    if "lay_out" not in extra:  # a layout of the fixture's last commit, which the workspace's files equal
+        top = workdir or r.root
+        folder = layout.run_folder(r.out.parent / "state", "wf", "T-1")
+        extra["lay_out"] = lambda seconds: layout.lay_out(folder, top, r.commits[-1], timeout_s=seconds)
+    elif extra["lay_out"] is None:
+        del extra["lay_out"]
     return outside.ask(src, cmd, workdir or r.root, leave_out=leave_out, left_s=left_s, min_start_s=min_start_s,
                        recorded_s=recorded_s, out_dir=r.out, number=7, resolve=_resolver(r.root), **extra)
 
@@ -125,6 +132,13 @@ def test_ocr_ac4_the_source_starts_once_with_the_command_commit_tree_and_whole_s
                          "TEMPERGRAPH_OUTSIDE_TREE": _git(repo.root, "rev-parse", "HEAD^{tree}"),
                          "TEMPERGRAPH_OUTSIDE_SECONDS": "90"}
     assert got.word == "answered" and got.commit_asked == repo.commits[-1]
+
+
+def test_ocr_ac11_with_no_layout_function_the_call_is_no_base_layout_and_nothing_starts(repo: Repo) -> None:
+    # OCR-AC11 (OCR-B16), AC 9
+    got = go(repo, lay_out=None)
+    assert got.word == "no base layout" and got.run is None and got.commit_asked == ""
+    assert repo.starts() == [] and "no base layout" in outside.WORDS
 
 
 def test_ocr_ac4_the_answer_is_the_last_non_blank_line_and_unknown_fields_are_ignored(repo: Repo) -> None:
@@ -188,9 +202,12 @@ def test_ocr_ac5_a_source_command_the_check_cannot_start_is_unavailable(repo: Re
 def test_ocr_ac5_the_bound_is_counted_against_the_seconds_left(repo: Repo) -> None:
     # OCR-AC5
     src = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=600)
-    go(repo, source=src, left_s=100, recorded_s=20, min_start_s=10)
-    go(repo, source=src, left_s=100, recorded_s=None, min_start_s=10)
-    go(repo, source=src, left_s=100, recorded_s=2, min_start_s=10)
+    folder = layout.run_folder(repo.out.parent / "state", "wf", "T-1")
+    laid = layout.lay_out(folder, repo.root, repo.commits[-1])  # made before the calls: the layout's seconds are small
+    kw: dict[str, Any] = {"source": src, "min_start_s": 10, "lay_out": lambda _s: laid}
+    go(repo, left_s=100.5, recorded_s=20, **kw)  # half a second more than the old case: the layout's seconds come off
+    go(repo, left_s=100.5, recorded_s=None, **kw)
+    go(repo, left_s=100.5, recorded_s=2, **kw)
     assert [s["TEMPERGRAPH_OUTSIDE_SECONDS"] for s in repo.starts()] == ["75", "90", "90"]
     small = OutsideSource(prefix="make test", command="python3 fake.py", name="elsewhere", bound_s=15)
     go(repo, source=small, left_s=90, min_start_s=1)

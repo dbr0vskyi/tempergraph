@@ -21,7 +21,7 @@ from typing import Any, Literal
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn, outside, outside_origin, recorded
+from tempergraph.run import command_turn, outside, outside_layout, outside_origin, recorded
 from tempergraph.run.commands import (
     BaseView,
     CommandRefusal,
@@ -133,6 +133,8 @@ class CheckContext:
     no_reuse_exit_codes: Mapping[str, tuple[int, ...]] = field(default_factory=dict)  # per allow-list prefix
     # per allow-list prefix: the workflow's `command_summary_patterns` (CHK-B12, KIL-B20)
     summary_patterns: Mapping[str, str] = field(default_factory=dict)
+    outside_dir: Path | None = None  # OSO-B9: the run's folder of base layouts in the state root; None: no layout can be made
+    _layout_failed: bool = field(default=False, init=False, repr=False)  # a failed layout is not retried by this context
     base_dir: Path | None = None  # where a run at the base makes its checkout (CHK-B18); a temporary folder when None
     alone: list[CommandRun] = field(default_factory=list)  # KIL-B9, KIL-B10: the runs alone a `retry` made, answered from
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
@@ -336,7 +338,8 @@ class CheckContext:
         if source is not None and org is not None:
             got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
                               recorded_s=self.recorded_s(cmd),
-                              out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp)
+                              out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp,
+                              lay_out=self._layout_for(self.git.base if self.git is not None else ""))
             if got.run is not None:
                 answer = got.run
                 self.runs.append(answer)
@@ -344,7 +347,8 @@ class CheckContext:
                     _store(self.reuse_store, key, answer, unit=self._unit())
                 answer.declaration_differs = differs
                 return answer
-            marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked}
+            marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked,
+                     "isolation": got.isolation}
             if got.seconds_used:  # OCR-B13: the source's seconds count against the check's limit
                 left = self.deadline_s
                 if left < min_start_s or left <= 0:
@@ -371,6 +375,7 @@ class CheckContext:
             if marks:
                 spent.source, spent.outside_result, spent.commit_asked = (
                     str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
+                spent.isolation = str(marks.get("isolation") or "")
             spent.declaration_differs = differs
             return spent
         over = self._other_holds()
@@ -386,6 +391,7 @@ class CheckContext:
         if marks:  # OCR-B17: the machine's run says what came of the source
             r.source, r.outside_result, r.commit_asked = (
                 str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
+            r.isolation = str(marks.get("isolation") or "")
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
@@ -395,6 +401,23 @@ class CheckContext:
             self._row(key, cmd, r, False)
         r.declaration_differs = differs  # after the row: a stored run carries no mark (OCR-B4)
         return r
+
+    def _layout_for(self, base: str) -> Callable[[float], Path | None] | None:
+        """OSO-B8, OSO-B12: the function that gives a source its start folder in the base layout, None when no layout can
+        be made (no folder of the run, no base commit); a failed attempt is remembered so later calls do not retry."""
+        folder = self.outside_dir
+        if folder is None or not base:
+            return None
+        if self._layout_failed:
+            return lambda _seconds: None
+
+        def lay(seconds: float) -> Path | None:
+            start = outside_layout.lay_out(folder, self.workdir, base, timeout_s=seconds)
+            if start is None:
+                self._layout_failed = True
+            return start
+
+        return lay
 
     def _unit(self) -> str | None:
         """CLRD-B6: the unit a row holds: the gate's, and None for a command with no gate (a script's)."""
@@ -828,6 +851,7 @@ def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool =
             if answered:  # OCR-B17: only an answered row carries them
                 answer = {"source": str(r["source"]), "outside_result": "answered",
                           "commit_asked": str(r.get("commit_asked") or ""),
+                          "isolation": str(r.get("isolation") or ""),
                           "reported_s": float(r["reported_s"]) if r.get("reported_s") is not None else None}
             return CommandRun(**answer,argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
                               exit_code=r.get("exit_code"), finished=True, reused=True, at_base=at_base,
@@ -958,6 +982,7 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""),
         source=str(doc["source"]) if doc.get("source") else None, outside_result=str(doc.get("outside_result") or ""),
         commit_asked=str(doc.get("commit_asked") or ""), declaration_differs=bool(doc.get("declaration_differs")),
+        isolation=str(doc.get("isolation") or ""),
         reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None)
 
 
@@ -1141,6 +1166,8 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
             entry["outside_result"] = str(r.get("outside_result") or "")
             if r.get("commit_asked"):
                 entry["commit_asked"] = str(r["commit_asked"])
+            if r.get("isolation"):  # OSO-B15: a closed word, no path
+                entry["isolation"] = str(r["isolation"])
             if r.get("reported_s") is not None:
                 entry["reported_s"] = r["reported_s"]
         if r.get("declaration_differs"):  # OSO-B3: its own gate, a call with no source shows it too
