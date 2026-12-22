@@ -549,3 +549,18 @@ def test_gfc_ac13_the_retry_shows_the_check_finding_with_its_place_and_fix_after
 
 def _said_prompt(text: str) -> str:
     return " ".join(text.split()).lower()
+
+
+def test_gfc_ac17_a_short_path_that_ends_a_link_leading_outside_the_workspace_fails(tmp_path: Path) -> None:  # GFC-AC17, AC 1
+    import os
+    outside = tmp_path / "outside.txt"
+    outside.write_text("a\nb\n", encoding="utf-8")
+    work = _tracked(tmp_path / "w", {"a/b.py": 3})
+    (work / "lib" / "lnk").mkdir(parents=True)
+    os.symlink(outside, work / "lib" / "lnk" / "esc.txt")
+    import subprocess
+    subprocess.run(["git", "add", "-A"], cwd=work, check=True)
+    for cited in ("lnk/esc.txt:1-2", "lib/lnk/esc.txt"):
+        res = _result(work, f"`{cited}` holds it.")
+        assert res.result != "PASS" and cited.split(":")[0] in _says(res.findings), cited
+

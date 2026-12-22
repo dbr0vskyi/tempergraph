@@ -4448,8 +4448,13 @@ def read_gap_check(ctx: Any) -> Any:
             ends = ([] if ".." in rel.split("/") or "/" not in rel.strip("/") else
                     [p for p in _tracked_paths(ctx) if p.endswith("/" + rel) and (root / p).is_file()])
             if len(ends) == 1:  # GFC-B15: the ending of the path of one tracked file is that file
+                found = (root / ends[0]).resolve()
+                if root != found and root not in found.parents:  # GFC-B18: a link out of the workspace is no file in it
+                    refuse(rel, "the finding cites this path but it ends a file whose path leads outside the workspace",
+                           "name only files that exist in the workspace, as a path from its root")
+                    continue
                 read_as.append(f"{rel} as {ends[0]}")
-                rel, target = ends[0], (root / ends[0]).resolve()
+                rel, target = ends[0], found
             elif len(ends) > 1:  # GFC-B17
                 refuse(rel, f"the finding cites this path but it ends the paths of {len(ends)} tracked files: "
                             f"{', '.join(ends[:MAX_CANDIDATES])}",

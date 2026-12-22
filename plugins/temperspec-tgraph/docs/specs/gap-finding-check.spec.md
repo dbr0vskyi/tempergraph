@@ -152,6 +152,13 @@ WHEN a finding cites a path of two or more names that is no path of a file from 
 - GIVEN seven tracked files whose paths end with `cli/run.py` WHEN a finding cites `` `cli/run.py` `` THEN it names the first five of them sorted by path and no other
 - GIVEN tracked files `src/a.py` and `lib/src/a.py` WHEN a finding cites `` `src/a.py` `` THEN the check does not fail the finding, the path being a path of a file from the root
 
+### GFC-B18 A path that ends a file leading outside the workspace fails
+
+WHEN a finding cites a path that GFC-B15 would read as the one tracked file whose path ends with it, and that file is a link whose target lies outside the workspace, THE check SHALL fail the finding, naming the cited path, as it fails a path from the root that leads outside.
+
+- GIVEN a tracked file `lib/lnk/esc.txt` that links to a file outside the workspace WHEN a finding cites `` `lnk/esc.txt:1-2` `` THEN it fails the finding and names `lnk/esc.txt`
+- GIVEN the same link WHEN a finding cites `` `lib/lnk/esc.txt` `` THEN it fails the finding as before
+
 ## Acceptance criteria
 
 - GFC-AC1 (GFC-B1): The check reads `` `src/a.py:30-45` `` and `` `docs/a.spec.md` (lines 3-9, GFC-B2) `` as citations of their files with their lines and ids, reads a path outside a code span, a file name with no folder and a web address as no citation, and passes a finding that cites nothing
@@ -170,6 +177,7 @@ WHEN a finding cites a path of two or more names that is no path of a file from 
 - GFC-AC14 (GFC-B15, GFC-B16): In a fixture check on a workspace that git tracks with `lib/cli/run.py` of 20 lines, a citation `` `cli/run.py:3-9` `` passes and the evidence of the result holds `lib/cli/run.py`, and `` `cli/run.py:15-25` `` fails naming `lib/cli/run.py`, lines 15-25 and the 20 lines
 - GFC-AC15 (GFC-B15): In that workspace a citation of `` `ib/cli/run.py` ``, of a file git tracks and the workspace lacks, of a file git does not track and of `` `../run.py` `` fails naming the cited path; in a workspace that git does not track a citation of `` `cli/run.py` `` fails naming it; and each failing form of GFC-AC2, GFC-AC3, GFC-AC4, GFC-AC6 and GFC-AC11 still fails in both workspaces as those criteria say
 - GFC-AC16 (GFC-B17): With two tracked files ending with `cli/run.py` a citation of `` `cli/run.py` `` fails naming both by their full paths, with seven it names the first five sorted by path, and with `src/a.py` and `lib/src/a.py` tracked a citation of `` `src/a.py` `` passes
+- GFC-AC17 (GFC-B18): In a fixture check on a workspace that git tracks with `lib/lnk/esc.txt` linking to a file outside it, a citation of `` `lnk/esc.txt:1-2` `` fails naming `lnk/esc.txt` and one of `` `lib/lnk/esc.txt` `` fails
 
 ## Open questions
 
