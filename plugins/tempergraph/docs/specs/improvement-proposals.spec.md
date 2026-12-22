@@ -95,9 +95,9 @@ WHEN `improve propose` is asked for a cluster on side `engine` or `executor:<nam
 
 ### PRP-B17 Case set
 
-WHEN a trial reads a workflow package's case set THE engine SHALL read `schema_version` and per case `case_id` (or `id`), `base` (a commit of the target repository or a fixture folder in the package), `request` (scrubbed), `expected_scope` (one line a person wrote), `origin` (`authored` or `harvested:<run id>`) and `reviewed_by`, use only a reviewed case, mark a case harvested from a run in the proposal's cluster in-sample, and refuse a trial before spend with exit 2 when none is reviewed.
+WHEN a trial reads a workflow package's case set THE engine SHALL read `schema_version` and per case `case_id` (or `id`), `base` (a commit of the target repository or a fixture folder), `request` (scrubbed), `expected_scope` (one line a person wrote), `origin` (`authored` or `harvested:<run id>`) and `reviewed_by`, use only a reviewed case, mark a case harvested from a thread the proposal's record lists in-sample, and refuse a trial before spend with exit 2 when none is reviewed.
 
-- GIVEN a case set with no reviewed case WHEN a trial is asked THEN it exits 2 and spends nothing
+- GIVEN no reviewed case WHEN a trial is asked THEN it exits 2 and spends nothing
 
 ### PRP-B18 Trial record and arms
 
@@ -146,7 +146,7 @@ WHEN `improve aa <workflow> [--cases <set>]` runs THE engine SHALL run the case 
 
 ### PRP-B8 Draft pull request, never a merge
 
-WHEN `improve open <proposal>` runs, or a trial ends `shown_better` at autonomy `trial` THE engine SHALL push only the proposal's branch and ask the code host (the person's `gh` sign-in) for a draft pull request with the trial report (pairs as counts, metrics, spend, noise floor, classes, the rule sentence) linked to the cluster's issues, labelled `weakens-gate` when it weakens, merge nothing, leave the issues open until a person merges, and keep the proposal `shown_better` so `open` can be rerun when the code host is unreachable.
+WHEN `improve open <proposal>` runs, or a trial ends `shown_better` at autonomy `trial` (not a step-level one with outcome `unknown`) THE engine SHALL push only the proposal's branch and ask the code host (the person's `gh`) for a draft pull request with the trial report (pairs as counts, metrics, spend, noise floor, classes, the rule sentence) linked to the cluster's issues, labelled `weakens-gate` when it weakens, merge nothing, leave the issues open until a person merges, and keep the proposal `shown_better` so `open` can be rerun if the host is unreachable.
 
 - GIVEN an unreachable code host WHEN `improve open` runs THEN the proposal stays `shown_better`
 
