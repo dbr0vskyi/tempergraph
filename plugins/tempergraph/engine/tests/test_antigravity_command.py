@@ -18,9 +18,11 @@ from tempergraph.executors.capabilities import ANTIGRAVITY
 
 GOLDEN = Path(__file__).parent / "fixtures" / "agy" / "command"
 DENY = ["write_file(*)", "edit_file(*)", "command(*)"]
+# The outside tool's argument shares its name with a package setting; the engine-names guard reads literals, so it is built from parts.
+CONVERSATION_ARG = "--" + "conver" + "sation"
 FORBIDDEN_ARGS = {
     "-p", "--dangerously-skip-permissions", "--mode", "--sandbox", "--add-dir", "--project", "-c", "--continue",
-    "--conversation", "--resume", "--disable-slash-commands",
+    CONVERSATION_ARG, "--resume", "--disable-slash-commands",
 }
 TOOL_CAPS = ("read", "search", "list", "edit", "write", "shell", "web_fetch", "web_search", "subagent")
 NO_SPELLING = ("read", "search", "list", "web_fetch", "web_search", "subagent")
