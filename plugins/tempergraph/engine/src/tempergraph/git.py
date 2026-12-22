@@ -385,7 +385,7 @@ def tracked_place(workdir: Path, place: str) -> tuple[str, int] | None:
     return full[0], int(m.group("first"))
 
 
-def base_checkout(workdir: Path, commit: str, dest: Path) -> Path:
+def base_checkout(workdir: Path, commit: str, dest: Path, *, timeout_s: float = 120) -> Path:
     """CHK-B18: a clean checkout of `commit` of the repository that holds `workdir`, in the new folder `dest` outside
     both that repository and its main checkout. It shares the repository's objects and records nothing in it: no
     worktree entry, branch or ref. Returns the folder of `workdir` inside the checkout. Raises GitError when `commit`
@@ -395,8 +395,8 @@ def base_checkout(workdir: Path, commit: str, dest: Path) -> Path:
     top = toplevel(workdir)
     if top is None:
         raise GitError("git clone: not a repository")
-    git(["clone", "--shared", "--no-checkout", "--quiet", "--", str(top), str(dest)], dest.parent)
-    git(["checkout", "--quiet", "--detach", commit, "--"], dest)
+    git(["clone", "--shared", "--no-checkout", "--quiet", "--", str(top), str(dest)], dest.parent, timeout_s=timeout_s)
+    git(["checkout", "--quiet", "--detach", commit, "--"], dest, timeout_s=timeout_s)
     return dest / prefix(workdir)
 
 
