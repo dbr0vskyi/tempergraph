@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.13.0",
+  "entries": [
+    {
+      "id": "E0.13.0-1",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The engine version 0.13.0 is opened for the next changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the version number and the notes file change; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The engine version 0.13.0 is opened; its change notes start here.",
+      "group": "Release notes",
+      "note": "The version is raised from 0.12.1 to 0.13.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+    }
+  ],
+  "release": {
+    "title": "Version 0.13.0 opened",
+    "intro": "This version is opened for the next changes; its notes start here.",
+    "summary": "The engine version 0.13.0 is opened. No behaviour of the engine changes yet.",
+    "highlights": [
+      "The change notes of 0.13.0 start here."
+    ]
+  }
+}
