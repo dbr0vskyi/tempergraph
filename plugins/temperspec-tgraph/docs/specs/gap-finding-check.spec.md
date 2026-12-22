@@ -9,6 +9,7 @@ What the gate of the reading of one gap decides with a program before its judge,
 - `parallel-reading.spec.md`: the finding as one line (PRL-B9) and the judge of a reading that the check goes before (PRL-B13)
 - `owner-questions.spec.md`: the opening words of the finding of an uncertainty row (OWQ-B11)
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: a failed check starts no judge session (JDG-B1)
+- `../../../tempergraph/docs/specs/map-unit.spec.md`: an item's own budget, and the pause of an item whose budget is spent (MAP-B10)
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the findings of a failed check reach the retry's brief (CHK-B1), and the finding of a criterion the check decided is the judge's evidence (CHK-B2)
 - `../../../tempergraph/docs/specs/prompt-rendering.spec.md`: how the engine reads the end of a reply (PRM-B11)
 - `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a required value with no line is missing (VAL-B6)
@@ -34,7 +35,7 @@ WHEN the check of a gap's reading reads a finding THE check SHALL read as a cita
 
 ### GFC-B2 A cited file must be in the workspace
 
-WHEN a finding cites a file that is not in the workspace, because it does not exist there or its path leads outside the workspace, THE check SHALL fail the finding, naming the file.
+WHEN a finding cites a file that is not in the workspace, because it does not exist there or its path leads outside the workspace, THE check SHALL fail the finding, naming the file, unless the gap's own text names the file as one to be created (GFC-B12).
 
 - GIVEN a finding that cites `` `docs/gone.spec.md:3-9` `` and no such file WHEN the check runs THEN it fails the finding and names `docs/gone.spec.md`
 - GIVEN a finding that cites `` `../other/a.md` (lines 1-2) ``, a path that leads outside the workspace, WHEN the check runs THEN it fails the finding and names `../other/a.md`
@@ -104,6 +105,27 @@ WHEN a reading session of a gap is briefed THE workflow SHALL tell it that its r
 
 - GIVEN the brief of the first attempt of a reading session of a gap WHEN it is read THEN it says that the marker line is the last line of the reply, starts its line with no markup around it and holds the whole finding with no line break
 
+### GFC-B12 A file the gap says the task creates is not checked
+
+WHEN a finding cites a file that does not exist in the workspace and the text of the gap's own row (the item the reading was given, read from the triage note) holds that path in a clause that says the task creates, writes or adds it or calls it new, THE check SHALL not fail the finding for that file and SHALL list it in its evidence as "named as to be created: not checked"; it SHALL still fail a path that leads outside the workspace, a missing path the row does not name so, every cited range and id of a file that exists, and a file that exists listed as not read, and where the row cannot be read it SHALL not guess and fail the path as in GFC-B2.
+
+- GIVEN a row that says the task creates `docs/new.spec.md`, no such file and a finding that cites `` `docs/new.spec.md:1-9` `` WHEN the check runs THEN the check does not fail the finding and its evidence says "named as to be created: not checked" with the path
+- GIVEN a row that names the path in one sentence and says the task adds a test in the next, and the same citation WHEN the check runs THEN it fails the finding and names the path
+- GIVEN no item or no triage note to read and the same citation WHEN the check runs THEN it fails the finding and names the path
+
+### GFC-B13 A reading whose retries are spent asks a person
+
+WHEN the gate of a gap's reading has spent the retries of one item THE run SHALL pause at that item with kind `budget` for a person ([MAP-B10](../../../tempergraph/docs/specs/map-unit.spec.md)) and not end, the other items keeping their findings; a `retry` runs that item alone again, and a `rewind:read_gap` runs the reading again as a new visit.
+
+- GIVEN two gaps where the first one's findings fail the check on every attempt WHEN its retries are spent THEN the run pauses (exit 3) at that item, the second gap's reading has run once, and no judge session started for the first
+- GIVEN that pause WHEN it is resumed with `retry` and the next attempt cites what exists THEN only that item runs again and the run goes on; with `rewind:read_gap` both items run as a new visit
+
+### GFC-B14 The retry is told to act on each finding of the check first
+
+WHEN a reading session of a gap is briefed for a retry THE workflow SHALL tell it, in the brief and before its rules, to read the section that lists the previous attempt's findings before anything else, each as the place, what is wrong and the fix, and to act on every one before it ends; the retry brief holds each failing finding of the check with its place, its message and its fix ([CHK-B1](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)).
+
+- GIVEN a first reply that cites an id its file does not hold WHEN its retry is briefed THEN the brief names the file, the id and the fix "cite an id the file holds, or cite its lines without an id" in the section of the previous attempt, and the brief's first part tells the step to read that section first and act on each line
+
 ## Acceptance criteria
 
 - GFC-AC1 (GFC-B1): The check reads `` `src/a.py:30-45` `` and `` `docs/a.spec.md` (lines 3-9, GFC-B2) `` as citations of their files with their lines and ids, reads a path outside a code span, a file name with no folder and a web address as no citation, and passes a finding that cites nothing
@@ -116,6 +138,9 @@ WHEN a reading session of a gap is briefed THE workflow SHALL tell it that its r
 - GFC-AC8 (GFC-B8): The prompt of the first attempt of a reading session of a gap, read in a fixture run of an item and not of a retry, names a cited file the workspace does not hold, cited lines past the end of their file, a cited id its file does not hold and an existing file listed as not read as what the check fails
 - GFC-AC9 (GFC-B9, GFC-B10): The same prompt shows a citation with lines after a colon inside the code span and one with lines and ids in round brackets after it, says that a path starts at the root of the workspace, shows `Not read:` followed by places in code spans, says that the finding of an uncertainty row opens with `Answered:` or `Not answered:`, and keeps the one line of at most 2,400 characters that [PRL-B9](parallel-reading.spec.md) asks for
 - GFC-AC10 (GFC-B11): The same prompt says that the reply ends with the marker line `ARTIFACT gap_finding:`, which starts its line with no markup around it and holds the whole finding with no line break ([PRM-B11](../../../tempergraph/docs/specs/prompt-rendering.spec.md)), and in a fixture run whose scripted first reply obeys it the item passes on its first attempt with no value missing ([VAL-B6](../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md))
+- GFC-AC11 (GFC-B2, GFC-B12): In a fixture check on a triage note whose row says the task creates a file, a citation of that missing file passes with the evidence "named as to be created: not checked" and the path; the same citation for a row that does not name it so, with no item and with no note fails naming it; a path outside the workspace, a range past the end, a missing id and an existing file listed as not read fail beside it
+- GFC-AC12 (GFC-B13): In a fixture run whose first gap fails the check three times the run pauses with exit 3 and not 5, the second gap has been read once and no judge session started for the first; a `retry` runs only the first gap again and the run finishes, and `rewind:read_gap` after the pause runs both gaps as a new visit
+- GFC-AC13 (GFC-B14): In a fixture run whose first reply cites an id its file does not hold, the retry's brief holds the section of the previous attempt with the line naming the file, the id and the fix, and its first part tells the step to read that section first and act on each line
 
 ## Open questions
 

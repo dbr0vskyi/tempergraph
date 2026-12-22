@@ -694,11 +694,12 @@ def _sizing(unit: str) -> dict[str, Any]:
     return entry
 
 
-def _check_unit_records(name: str, produces: list[str], judged: bool, checked: tuple[str, ...] = ()) -> None:
+def _check_unit_records(name: str, produces: list[str], judged: bool, checked: tuple[str, ...] = (),
+                        budget: str = "stop") -> None:
     """`checked` names the criteria of the unit that its gate's check verifies; the unit then declares a check."""
     entry = _sizing(name)
     assert entry["kind"] == "map" and entry["produces"] == produces
-    assert entry["gate"] == {"check": bool(checked), "judge": True} and entry["on_budget_spent"] == "stop"
+    assert entry["gate"] == {"check": bool(checked), "judge": True} and entry["on_budget_spent"] == budget
     step = SPEC.units[name].step
     judge = SPEC.units[name].gate.judge
     assert step is not None and judge is not None
@@ -718,7 +719,7 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
     assert compare(bp, SPEC, OUTCOME) == []
-    _check_unit_records("read_gap", ["gap_finding"], True, checked=("ts-rdg-cited",))
+    _check_unit_records("read_gap", ["gap_finding"], True, checked=("ts-rdg-cited",), budget="ask")
     flow = json.loads((ROOT / "blueprint.json").read_text())["flow"]
     assert flow["read_gap"] == {"map": {"over": "triage.triage_note"}}
     assert "read_gap" in flow["triage"]["route"] and "owner_questions" not in flow["triage"]["route"]

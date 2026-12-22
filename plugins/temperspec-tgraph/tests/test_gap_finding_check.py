@@ -18,7 +18,7 @@ from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import answer
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
-from tempergraph.run.runner import RunSettings, start
+from tempergraph.run.runner import RunSettings, resume, start
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
@@ -30,12 +30,18 @@ WIDE = ("The findings name each file they rest on with its line ranges or ids, a
 # -- the check on a hand-built context -----------------------------------------------------------------------------
 
 
-def _check(work: Path, finding: str | None = None, *, artifacts: dict[str, Any] | None = None) -> list[Any]:
+def _result(work: Path, finding: str | None = None, *, artifacts: dict[str, Any] | None = None,
+            item: str | None = None) -> Any:
     values = {} if finding is None else {"read_gap": {"gap_finding": finding}}
-    ctx = CheckContext(unit="read_gap", workdir=work, request={}, artifacts=artifacts or {}, values=values,
+    ctx = CheckContext(unit="read_gap", workdir=work, request={}, artifacts=artifacts or {}, values=values, item=item,
                        git=GitFacts(), allow=SPEC.allow_commands, out_dir=work.parent / f"{work.name}.out",
                        deadline_at=time.monotonic() + 60)
-    return list(run_check(SPEC.units["read_gap"].gate, ctx)[0].findings)
+    return run_check(SPEC.units["read_gap"].gate, ctx)[0]
+
+
+def _check(work: Path, finding: str | None = None, *, artifacts: dict[str, Any] | None = None,
+           item: str | None = None) -> list[Any]:
+    return list(_result(work, finding, artifacts=artifacts, item=item).findings)
 
 
 def _cited(found: list[Any]) -> list[Any]:
@@ -369,3 +375,106 @@ def test_gfc_ac7_the_check_verifies_cited_and_the_judge_answers(tmp_path: Path) 
     assert _criterion("ts-rdg-answers")["verified_by"] == "judge"
     page = (ROOT / "docs" / "specs" / "read-gap.spec.md").read_text(encoding="utf-8")
     assert f"ts-rdg-cited {WIDE}" in page
+
+
+# -- a file the gap's own text says the task creates (GFC-B12) --------------------------------------------------------
+
+NOTE = ("# Triage: I-1\n\n## Gaps\n\n"
+        "- G1 spec gap: the task creates `docs/new.spec.md` and adds `src/b.py`. Findable\n"
+        "- G2 spec gap: `docs/new.spec.md` is cited by the request. The task adds a test. Findable\n"
+        "- G3 spec gap: the new module `src/c.py`, a file `../out/x.py` is also written. Findable\n")
+
+
+def _noted(work: Path) -> dict[str, Any]:
+    (work / "note.md").write_text(NOTE, encoding="utf-8")
+    return {"triage": {"triage_note": "note.md"}}
+
+
+def test_gfc_ac11_a_path_the_gap_names_as_to_be_created_is_not_checked_and_is_in_the_evidence(tmp_path: Path) -> None:
+    work = _repo(tmp_path)  # GFC-AC11
+    arts = _noted(work)
+    for finding in ("`docs/new.spec.md:1-9` will hold it.", "`src/b.py` (lines 1-3) is added, see `src/a.py:1-4`"):
+        res = _result(work, finding, artifacts=arts, item="G1")
+        assert _fails(res.findings) == [] and res.result == "PASS", finding
+        assert "named as to be created: not checked" in res.evidence
+    assert "docs/new.spec.md" in _result(work, "`docs/new.spec.md:1-9`", artifacts=arts, item="G1").evidence
+    assert "src/c.py" in _result(work, "`src/c.py`", artifacts=arts, item="G3").evidence  # `new` names it
+
+
+def test_gfc_ac11_every_other_missing_path_and_every_other_refusal_still_fails(tmp_path: Path) -> None:
+    work = _repo(tmp_path)  # GFC-AC11
+    arts = _noted(work)
+    # the row of G2 names the path, but its creation words are in another sentence; G1 does not name `src/gone.py`
+    assert "docs/new.spec.md" in _says(_check(work, "`docs/new.spec.md:1-9`", artifacts=arts, item="G2"))
+    assert "src/gone.py" in _says(_check(work, "`src/gone.py:1`", artifacts=arts, item="G1"))
+    # no item, no note, an item the note lacks: nothing is guessed
+    assert "docs/new.spec.md" in _says(_check(work, "`docs/new.spec.md:1-9`", artifacts=arts))
+    assert "docs/new.spec.md" in _says(_check(work, "`docs/new.spec.md:1-9`", item="G1"))
+    assert "docs/new.spec.md" in _says(_check(work, "`docs/new.spec.md:1-9`", artifacts=arts, item="G9"))
+    # a path that leads outside the workspace, a range past the end, a missing id and a listed-unread file that
+    # exists fail even when a created file is cited beside them
+    assert "../out/x.py" in _says(_check(work, "`../out/x.py`", artifacts=arts, item="G3"))
+    both = _check(work, "`docs/new.spec.md` and `src/a.py:30-45`; `docs/a.spec.md` (GFC-B77). Not read: `src/a.py`",
+                  artifacts=arts, item="G1")
+    said = _says(both)
+    assert "30-45" in said and "GFC-B77" in said and FIX_UNREAD in said and "docs/new.spec.md" not in said
+    assert len(_fails(both)) == 3
+
+
+# -- a reading whose retries are spent asks a person (GFC-B13) and its retry shows the findings first (GFC-B14) ---------
+
+BAD_ID = "`docs/a.spec.md` (GFC-B7) holds it"  # the file holds GFC-B1 only
+GOOD = "`src/a.py:30-40` and `docs/a.spec.md` (GFC-B1) hold it"
+
+
+def _start(tmp_path: Path, ex: Script) -> tuple[Any, Path, Registry]:
+    repo = pr._repo(tmp_path / "repo", FILES)
+    reg = Registry()
+    reg.register(ex)
+    settings = RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"})
+    return start(_spec(), pr.TASK, {"request": "x"}, repo, reg, settings), repo, reg
+
+
+def _resume(repo: Path, reg: Registry, decision: str) -> Any:
+    return resume(_spec(), pr.TASK, repo, reg, decision=decision,
+                  settings=RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single"}))
+
+
+def test_gfc_ac12_an_item_with_its_retries_spent_pauses_the_run_and_a_decision_resumes_it(tmp_path: Path) -> None:
+    ex = Script({"G1": [BAD_ID, BAD_ID, BAD_ID, GOOD]}, gaps=2)  # GFC-AC12
+    out, repo, reg = _start(tmp_path, ex)
+    assert out.exit_code is ExitCode.PAUSED, getattr(out, "message", None)  # not 5: the run is not ended
+    assert ex.count("step", "read_gap", "G1") == 3 and ex.count("step", "read_gap", "G2") == 1
+    assert ex.count("judge", "read_gap", "G1") == 0  # the check failed each attempt before any judge
+    out = _resume(repo, reg, "retry")
+    assert out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert ex.count("step", "read_gap", "G1") == 4 and ex.count("step", "read_gap", "G2") == 1  # only G1 ran again
+
+
+def test_gfc_ac12_a_rewind_to_the_reading_works_after_the_pause(tmp_path: Path) -> None:
+    ex = Script({"G1": [BAD_ID, BAD_ID, BAD_ID, GOOD]}, gaps=2)  # GFC-AC12
+    out, repo, reg = _start(tmp_path, ex)
+    assert out.exit_code is ExitCode.PAUSED
+    out = _resume(repo, reg, "rewind:read_gap")
+    assert out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert ex.count("step", "read_gap", "G1") == 4 and ex.count("step", "read_gap", "G2") == 2  # a new visit of both
+
+
+def test_gfc_ac13_the_retry_shows_the_check_finding_with_its_place_and_fix_after_the_brief(tmp_path: Path) -> None:
+    ex = Script({"G1": [BAD_ID, GOOD]}, gaps=2)  # GFC-AC13
+    out, _, _ = _start(tmp_path, ex)
+    assert out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    first, retry = [str(s["prompt"]) for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("step", "read_gap", "G1")]
+    assert "## The previous attempt was not accepted" not in first
+    head, shown = retry.split("## The previous attempt was not accepted")
+    assert "- ts-rdg-cited \u2014 at docs/a.spec.md: the finding cites GFC-B7 but the file does not hold it" in shown
+    assert "Fix: cite an id the file holds, or cite its lines without an id" in shown
+    # the brief tells the step to read that section first and to act on each of its lines
+    assert head.index("When a previous attempt was not accepted") < head.index("## What is yours")
+    brief = _said_prompt(head)
+    assert "read it before anything else" in brief and "act on every line" in brief and "fix:" in brief
+    assert "plain text without a code span" in brief and "will create" in brief
+
+
+def _said_prompt(text: str) -> str:
+    return " ".join(text.split()).lower()

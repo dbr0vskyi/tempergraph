@@ -4143,6 +4143,9 @@ _PATTERN_CHARS = frozenset("*?{}<>[]$")  # a glob or a placeholder names no one 
 _NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
 GAP_PLACES = 6
 NEAR_ID = 10
+_PATHISH = re.compile(r"[^\s`'\"(),]*/[^\s`'\"(),]*")
+_CLAUSE_END = re.compile(r"(?<=[.;!?])\s+|\s\|\s|\n")
+_TO_BE_MADE = re.compile(r"\b(?:creat(?:e|es|ed|ing)|writ(?:e|es|ten|ing)|add(?:s|ed|ing)?|new)\b", re.IGNORECASE)
 
 
 def _cited_ids(text: str) -> list[str]:
@@ -4178,9 +4181,23 @@ def _unread_region(text: str) -> list[tuple[int, int]]:
     return [m.span(1) for m in _NOT_READ.finditer(text)]
 
 
+def _named_to_be_made(ctx: Any, rel: str) -> bool:
+    """GFC-B12: the text of the gap's item (its row of the triage note) names `rel` in a clause that says the task
+    creates, writes or adds it or calls it new. False when the item or the note cannot be read: nothing is guessed."""
+    if getattr(ctx, "item", None) is None:
+        return False
+    note, _ = _read(ctx, "triage_note")
+    item = routing.gap_item_texts(note).get(str(ctx.item)) if note else None
+    if not item:
+        return False
+    return any(rel in clause and _TO_BE_MADE.search(_PATHISH.sub(" ", clause))  # a word of a path says nothing
+               for clause in _CLAUSE_END.split(item))
+
+
 def read_gap_check(ctx: Any) -> Any:
-    """ts-rdg-cited: each file a finding cites is in the workspace, each cited range ends inside its file and each
-    cited id occurs in its file, near the lines cited with it."""
+    """ts-rdg-cited: each file a finding cites is in the workspace (one the gap's own text says the task creates
+    is not checked), each cited range ends inside its file and each cited id occurs in its file, near the lines
+    cited with it."""
     text, path = _value(ctx, "gap_finding"), "gap_finding"  # a value of the step, in a run
     if text is None:  # an artifact file, as the check's eval fixtures hold it
         text, path = _read(ctx, "gap_finding")
@@ -4190,6 +4207,7 @@ def read_gap_check(ctx: Any) -> Any:
     root = Path(ctx.workdir).resolve()
     unread = _unread_region(text)
     failed: list[CheckFinding] = []
+    to_make: list[str] = []
 
     def refuse(place: str, message: str, fix: str) -> None:
         if not any(f.place == place and f.message == message for f in failed):
@@ -4205,8 +4223,12 @@ def read_gap_check(ctx: Any) -> Any:
                    "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
             continue
         if not target.exists():
+            if _named_to_be_made(ctx, rel):  # GFC-B12: a file the task creates is not yet there
+                if rel not in to_make:
+                    to_make.append(rel)
+                continue
             refuse(rel, "the finding cites this file but it does not exist in the workspace",
-                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
+                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span; write a file the task will create as plain text too")
             continue
         try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
             body: str | None = target.read_bytes().decode("utf-8")
@@ -4244,9 +4266,12 @@ def read_gap_check(ctx: Any) -> Any:
             if (root == target or root in target.parents) and target.exists():
                 refuse(rel, "the finding lists this file as not read but it exists in the workspace",
                        "read it and answer from it, or say what stops you from reading it")
+    note = f"named as to be created: not checked: {', '.join(to_make)}" if to_make else ""
     if failed:
-        return checks.result(failed[:GAP_PLACES])
-    return checks.result([_ok("ts-rdg-cited", path)])
+        shown = failed[:GAP_PLACES]
+        evidence = "; ".join(f"{f.criterion}: {f.message}" for f in shown)
+        return checks.result(shown, evidence=f"{evidence}; {note}" if note else "")
+    return checks.result([_ok("ts-rdg-cited", path)], evidence=f"1 checked; {note}" if note else "")
 
 
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:

@@ -9,6 +9,10 @@ Your row, `{item_id}`:
 
 {item}
 
+## When a previous attempt was not accepted
+
+If the end of this brief holds a section "The previous attempt was not accepted", read it before anything else. Each of its lines names a criterion, the path or id after "at", what is wrong and, after "Fix:", how to write it. Act on every line, one by one, before you read further: a file that does not exist is written as plain text without a code span (or dropped), lines past the end of a file are replaced by lines inside it, an id the file does not hold is dropped or replaced by one it holds, and a file listed as not read that exists is read and cited. Do not write again any citation a line names in the way it names. Then check each citation of your new line against that section before you end.
+
 ## What is yours
 
 You own:
@@ -36,7 +40,7 @@ You do not own:
 
 A program opens every place your finding cites and fails the finding, with the place named, for any of these four things:
 
-- a cited file the workspace does not hold (name only files that exist, as a path from the root of the workspace; write a place you searched and did not find, or a pattern such as a glob, as plain text without a code span);
+- a cited file the workspace does not hold (name only files that exist, as a path from the root of the workspace; write a place you searched and did not find, or a pattern such as a glob, as plain text without a code span; a file the task will create is not there yet, so write it as plain text too. Only a path that your row itself names as to be created, written or added, or as new, is left unchecked);
 - cited lines past the end of their file;
 - a cited id its file does not hold, or holds only far from the lines you cite;
 - an existing file listed as not read.
