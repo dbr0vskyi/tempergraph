@@ -75,7 +75,7 @@ WHEN a call that OCR-B3 and OCR-B4 leave to a source finds the workspace clean (
 
 WHEN a call that OCR-B3 and OCR-B4 leave to a source finds the workspace not clean (CHK-B10) or finds no bound above 0 (OCR-B7) THE engine SHALL leave the call `not asked` (OCR-B16), starting no source for it.
 
-- GIVEN a tracked file changed, a file staged, or an untracked file that git does not ignore WHEN the command is asked for with reuse THEN no source starts and the command runs on the machine
+- GIVEN a tracked file changed, a file staged, a tracked file marked assume-unchanged or skip-worktree, or an untracked file that git does not ignore WHEN the command is asked for with reuse THEN no source starts and the command runs on the machine
 - GIVEN 100 s left of the check's limit and a recorded duration of 80 s, which shows a need of 100 s WHEN the command is asked for with reuse THEN no source starts and the entry holds `not asked`
 
 ### OCR-B7 The seconds a source may take are counted against the check's limit

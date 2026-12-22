@@ -325,8 +325,8 @@ def paths_differing(workdir: Path, commit: str) -> list[str]:
 
 
 def workspace_clean(workdir: Path) -> bool:
-    """OCR-B6: whether `workdir` holds no tracked change, no staged file and no untracked file git does not ignore,
-    outside the state root. Raises GitError when git fails."""
+    """OCR-B6: whether `workdir` holds no tracked change, no staged file, no tracked file marked assume-unchanged or
+    skip-worktree and no untracked file git does not ignore, outside the state root. Raises GitError when git fails."""
     raw = git([*_PURE, "status", "--porcelain=v1", "--untracked-files=all", "-z", "--", "."], workdir)
     here = prefix(workdir)
     skip = False
@@ -345,6 +345,10 @@ def workspace_clean(workdir: Path) -> bool:
         if here and path.startswith(here + "/"):
             path = path[len(here) + 1:]
         if not path.startswith(".tempergraph"):
+            return False
+    # a file marked assume-unchanged or skip-worktree hides an edit from `status`: never a clean workspace
+    for entry in git(["ls-files", "-v", "-z", "--", "."], workdir).split("\0"):
+        if len(entry) > 2 and entry[0] != "H" and not entry[2:].startswith(".tempergraph"):
             return False
     return True
 

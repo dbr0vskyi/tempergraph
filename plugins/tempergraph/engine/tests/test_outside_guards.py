@@ -37,3 +37,14 @@ def test_ocr_ac3_an_unwritable_answer_file_leaves_the_command_to_the_machine(
     monkeypatch.setattr(Path, "write_text", bad)
     run = repo.ctx().run(COMMAND, reuse=True)
     assert run.outside_result == "unavailable" and run.exit_code == 1
+
+
+@pytest.mark.parametrize("flag", ["--assume-unchanged", "--skip-worktree"])
+def test_ocr_ac6_a_tracked_edit_hidden_from_status_is_not_a_clean_workspace(repo: Repo, flag: str) -> None:
+    # OCR-AC6 (OCR-B6): an edit that `git status` is told to ignore must not let an answer for the head commit stand
+    gitmod.git(["update-index", flag, "a.txt"], repo.root)
+    (repo.root / "a.txt").write_text("edited, never committed\n", encoding="utf-8")
+    assert gitmod.git(["status", "--porcelain"], repo.root).strip() == ""
+    assert not gitmod.workspace_clean(repo.root)
+    run = repo.ctx().run(COMMAND, reuse=True)
+    assert run.outside_result != "answered" and repo.starts() == 0 and repo.machine_runs() == 1
