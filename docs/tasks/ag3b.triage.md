@@ -23,7 +23,7 @@
 ## Intent
 
 - Goal: the engine can state, offline and in tests, exactly what it would hand `agy` 1.6.0 for a step and for a read-only session, and never claims a confinement or enforcement the probes did not observe, so that later slices (#339 preflight, #340 gatekeeper, #89 isolation) build on observed facts.
-- In scope: a pure builder module with constant tables; the named refusal `confinement_unavailable`; `unenforced` and `unmapped` lists; README observation rows and their table test; the soft-denial display-name table, with a mapped shell name classed by the existing tool-access rules; the `rule_denied` class word and its gate decision on stand-ins; golden fixtures; a new spec (prefix AGC) and pointer or wording updates to the Antigravity specs; a changelog note.
+- In scope: a pure builder module with constant tables; the named refusal `confinement_unavailable`; `unenforced` and `unmapped` lists; README observation rows and their table test; the soft-denial display-name table, with a mapped shell name classed by the existing tool-access rules; the `rule_denied` class word and its gate decision on stand-ins; golden fixtures; the AGC spec and pointer or wording updates to the Antigravity specs; a changelog note.
 - Out of scope: starting a process, the launcher's use, environment, writing the prompt to stdin, resume (rest of #337); preflight, probe, version range, binding table (#339); registration or any user-visible change; hooks and the gatekeeper (#340); isolated home, copied sign-in, API-key placement, new record for #89; live probes (#87); the engine's deny list of secret paths and `.git`; narrowing the `restricts_judge_tools` promise; any change to HUM-B24 or `tool_access.py` (criterion 9 keeps both).
 - Assumptions:
   - A1: the record `isolated-config-home-for-antigravity` (held on trunk, not replaced) counts as accepted, and no criterion contradicts its decision, because the task builds no isolated home and sets no config home. If wrong: an owner decision on the record would be needed and the run would stop.
@@ -31,13 +31,13 @@
   - A3: the engine's tool names for the capability table are those of EAG-B9 (`run_command`, `write_file`/`edit_file`). If wrong: the table rows and goldens change.
   - A4: the new spec and the existing Antigravity specs stay within the 30,720-byte budget. If wrong: wording is moved into the new spec.
   - A5: a mapped shell denial with no call record is already classed `unclassified` by HUM-B24 and `tool_access.py` as they stand, so criterion 9 needs no gate or spec change beyond the Antigravity specs. If wrong: HUM-B24 or `tool_access.py` would change, which criterion 9 forbids, and the run stops for a changed request.
-  - A6: this thread continues work already on the branch (the AGC spec, `antigravity_command.py`, the goldens and tests exist); the run corrects what differs from the adjusted criterion 9 and verifies the rest. If wrong: more of the build is open than this note assumes.
+  - A6: this thread continues work already on the branch: `executor-antigravity-command.spec.md` (AGC-B1 to AGC-B18), the AGO-B20 and AGO-B21 behaviours of the outcome spec and EAG-B8 and EAG-AC17 already exist; the run corrects what differs from the adjusted criterion 9 and verifies the rest. If wrong: more of the build is open than this note assumes.
 
 ## Existing documents
 
-- `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`: EAG-B26 (soft denial) and EAG-B32 (a denied action names its tool) with EAG-AC18, which already states the mapped denial lists `run_command` with capability `shell`, the unmapped one the display name with no capability and class `unclassified`, given to the gate (HUM-B24). EAG-B9 to B12 cover the allow rules, isolated home and launch the probes contradict.
-- `plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md`: the AGC spec for the builder.
-- `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`: AGO-B3 class words, AGO-B7 `tool_failed`, `rule_denied`.
+- `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`: EAG-B26 (soft denial) and EAG-B32 (a denied action names its tool) with EAG-AC18, which states the mapped denial lists `run_command` with capability `shell`, the unmapped one the display name with no capability and class `unclassified`, given to the gate (HUM-B24). The launch behaviour links AGC-B3, AGC-B4 and AGC-B5; EAG-B8 and EAG-AC17 keep five capability fields false.
+- `plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md`: AGC-B1 to AGC-B18 (what a session is given, arguments, deny rules, `unenforced`, `unmapped`, `confinement_unavailable`, credentials never handled, observed shapes) with AGC-AC1 to AGC-AC8.
+- `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`: AGO-B3 class words (holds `rule_denied`), AGO-B7 `tool_failed`, AGO-B20 a failed call of an undeclared tool, AGO-B21 the class does not say whether an action ran, AGO-AC17 and AGO-AC18 (the gate's decision on stand-ins).
 - `plugins/tempergraph/docs/specs/gate-and-human.spec.md`: HUM-B24 classes a refused name from the call record, `unclassified` when the record holds none; HUM-B25 the path class or prefix; the `tool_access` pause.
 - `plugins/tempergraph/docs/specs/executor-interface.spec.md`: EXI-B10 and EXI-B24 define the `restricts_judge_tools` promise.
 - `plugins/tempergraph/docs/specs/security.spec.md`: SEC-B5, SEC-B12.
@@ -53,33 +53,28 @@
 
 ## Uncertainties
 
-- U1 existing behaviour: criterion 7 says `step_allow_rules` "becomes false" and then "stays as declared", and criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` are unchanged; the three statements cannot all hold. Shapes whether `capabilities.py` changes, which behaviours state the field and the pinning test. Route: owner
-- U2 terms: what "requires confinement" means as a request fact and who sets it; no declaration field exists and criterion 12 adds none. Shapes the refusal behaviour and the fact's definition. Route: code
+- U1 existing behaviour: criterion 7 says `step_allow_rules` "becomes false" and then "stays as declared", and criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` are unchanged; the three statements cannot all hold, and EAG-B8 on the branch keeps the field false while the task text names it true. Shapes whether `capabilities.py` changes and which behaviours state the field. Route: owner
+- U2 terms: what "requires confinement" means as a request fact and who sets it; no declaration field exists and criterion 12 adds none. AGC-B16 states the refusal on the fact. Shapes the fact's definition. Route: code
 - U3 existing behaviour: how `classify_outcome` and the gate's `tool_access` decision take the declared capabilities, and where `rule_denied` joins the closed sets without touching `contracts.py` (criterion 12). Shapes the outcome behaviours. Route: code
-- U4 existing behaviour: whether a mapped shell denial with no call record is classed `unclassified` with no grant by the code as it stands (criterion 9 as adjusted), so that no change to HUM-B24 or `tool_access.py` is needed. Shapes the soft-denial behaviour and the stand-in test. Route: code
+- U4 existing behaviour: whether a mapped shell denial with no call record is classed `unclassified` with no grant by the code as it stands (criterion 9 as adjusted), so that no change to HUM-B24 or `tool_access.py` is needed; EAG-AC18 may still state the unadjusted classes. Shapes the soft-denial behaviour and the stand-in test. Route: code
 - U5 limits: the listed efforts and the valid range of `--print-timeout` for "listed" and "checked values". Detail for the plan. Route: plan
 - U6 terms: "a step in an engine worktree" and the spellings for `edit` and `write` against EAG-B9. Detail for the plan. Route: plan
 
 ## Gaps
 
-- G1 spec gap: building the command line, working directory and session settings of an Antigravity session (deny rules, `unenforced`, `unmapped`, the refusal `confinement_unavailable`). Owner capability is `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`, with the AGC spec beside it. Searched `docs/specs/` for "permissions.deny", "--settings", "unenforced", "confinement_unavailable" in the base specs: nothing outside the AGC spec. Findable
-- G2 spec update: EAG-B12 launch, EAG-B9 and EAG-B10 allow-rule parts, which the probes contradict. Owner `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`. Findable
-- G3 spec update: the class `rule_denied`, the known limit of rule versus genuine failure, and the DONE-state caution. Owner `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md` (AGO-B3, AGO-B7). Findable
+- G1 spec gap: building the command line, working directory and session settings of an Antigravity session (deny rules, `unenforced`, `unmapped`, the refusal `confinement_unavailable`). Owner capability is `plugins/tempergraph/docs/specs/executor-antigravity-command.spec.md`. Covered by AGC-B1 and AGC-AC1
+- G2 spec update: EAG-B12 launch, EAG-B9 and EAG-B10 allow-rule parts, which the probes contradict. Owner `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`; the launch behaviour already links AGC, the allow-rule parts are not confirmed read. Findable
+- G3 spec update: the class `rule_denied`, the rule-versus-genuine-failure limit and the DONE-state caution. Owner `plugins/tempergraph/docs/specs/executor-antigravity-outcome.spec.md`. Covered by AGO-B20 and AGO-AC17
 - G4 spec update: naming the capability of a soft denial from display name and action word, with the class of a mapped shell name as HUM-B24 gives it. Owner `plugins/tempergraph/docs/specs/executor-antigravity.spec.md`. Covered by EAG-B32 and EAG-AC18
-- G5 existing behaviour: the gate's decision on an ok `rule_denied` outcome (not paused) against a blocked or not-ok one (pause `tool_access`, no retry spent). `run/nodes.py` near 835 to 851 does it for the first executor; searched `gate-and-human.spec.md` for the Antigravity case: nothing. Owner `plugins/tempergraph/docs/specs/gate-and-human.spec.md`. Findable
-- G6 spec update: which promise of `restricts_judge_tools` is unmet and the condition for turning it true. Owner `plugins/tempergraph/docs/specs/executor-interface.spec.md` (EXI-B10, EXI-B24). Findable
-- G7 decision needed: whether `step_allow_rules` changes (U1). Owner decision
+- G5 existing behaviour: the gate's decision on an ok `rule_denied` outcome (not paused) against a blocked or not-ok one (pause `tool_access`, no retry spent). AGO-AC18 states it on stand-ins but no behaviour of the outcome spec or `gate-and-human.spec.md` does. Owner `plugins/tempergraph/docs/specs/gate-and-human.spec.md`. Findable
+- G6 spec update: which promise of `restricts_judge_tools` is unmet and the condition for turning it true. Owner `plugins/tempergraph/docs/specs/executor-interface.spec.md` (EXI-B10, EXI-B24); EAG-B8 states only the false declaration. Findable
 
 ## Owner decisions
 
-- G7: Criterion 7 says `step_allow_rules` becomes false and also that it stays as declared, while criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` do not change. Which holds?
-  - Options: a) leave the field true and `capabilities.py` unchanged, naming the field as contradicted by the strict-mode allow result in the spec and the report; b) set `step_allow_rules` false in `capabilities.py` and drop the "unchanged fields" part of criterion 12 for it
+- U1: Criterion 7 says `step_allow_rules` becomes false and also that it stays as declared, while criterion 12 says the `ANTIGRAVITY` fields and `capabilities.py` do not change. Which holds?
+  - Options: a) leave the field as declared and `capabilities.py` unchanged, naming the field as contradicted by the strict-mode allow result in the spec and the report; b) set `step_allow_rules` false in `capabilities.py` and allow that one change against criterion 12
   - Default: a
-  - If wrong: with a, the field stays an unverified claim until a later slice; with b, `capabilities.py` changes and a test pinning it false is added, which the criterion-12 list must then allow
-- U1: Same question as G7, as the uncertainty row.
-  - Options: a) leave `step_allow_rules` true; b) set it false
-  - Default: a
-  - If wrong: as for G7
+  - If wrong: with a, the field stays an unverified claim until a later slice; with b, `capabilities.py` changes and a test pinning it false is added
 
 ## Route
 
