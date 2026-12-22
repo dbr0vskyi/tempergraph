@@ -4445,7 +4445,7 @@ def read_gap_check(ctx: Any) -> Any:
                 if rel not in to_make:
                     to_make.append(rel)
                 continue
-            ends = ([] if ".." in rel.split("/") else
+            ends = ([] if ".." in rel.split("/") or "/" not in rel.strip("/") else
                     [p for p in _tracked_paths(ctx) if p.endswith("/" + rel) and (root / p).is_file()])
             if len(ends) == 1:  # GFC-B15: the ending of the path of one tracked file is that file
                 read_as.append(f"{rel} as {ends[0]}")
