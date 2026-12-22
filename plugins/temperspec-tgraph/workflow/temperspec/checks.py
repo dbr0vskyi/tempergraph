@@ -594,6 +594,31 @@ def _touched(ctx: Any) -> places.Touched:
     return result
 
 
+def _changed_line_numbers(ctx: Any, path: str) -> tuple[set[int], set[int]] | None:
+    """The line numbers the run added (of the new file) and removed (of the old) in one tracked file, from the hunks
+    of one `git diff --unified=0` against the run's base; None when git did not give them."""
+    base = routing.own_base(ctx.git)
+    got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
+    run = ctx.run(replace(got, argv=("git", "diff", "--unified=0", base, "--", path))
+                  if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}", reuse=True)
+    if run.not_started or run.exit_code != 0:
+        return None
+    try:
+        diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    added: set[int] = set()
+    removed: set[int] = set()
+    for ln in diff.splitlines():
+        hunk = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", ln)
+        if hunk:
+            old_at, old_n, new_at, new_n = (int(hunk.group(1)), int(hunk.group(2) or 1),
+                                            int(hunk.group(3)), int(hunk.group(4) or 1))
+            removed.update(range(old_at, old_at + old_n))
+            added.update(range(new_at, new_at + new_n))
+    return added, removed
+
+
 def _touched_now(ctx: Any) -> places.Touched:
     sources = _changed_sources(ctx)
     names: list[str] = []
@@ -615,7 +640,8 @@ def _touched_now(ctx: Any) -> places.Touched:
         if not fresh and base is None:
             undecided.append(p)  # tracked at the base but not readable there: nothing to compare with
             continue
-        got = places.touched_identifiers(now, base)
+        lines = _changed_line_numbers(ctx, p) if now is not None and base is not None else (set(), set())
+        got = places.touched_identifiers(now, base, *lines) if lines is not None else None
         if got is None:
             undecided.append(p)  # a file that does not parse or is too long to compare
         else:

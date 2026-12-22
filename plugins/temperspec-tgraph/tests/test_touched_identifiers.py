@@ -4,6 +4,7 @@ none while a changed file is undecided. Cases run the package's code check on sc
 
 from __future__ import annotations
 
+import difflib
 import importlib
 import shutil
 import subprocess
@@ -107,15 +108,27 @@ def test_a_python_file_with_a_syntax_error_leaves_a_spec_undecided_and_a_place(t
     assert "- spec-rel02: docs/specs/rel02.spec.md" in evidence, evidence
 
 
-def test_the_functions_of_the_function_decide_each_case() -> None:
+def _ti(now: str | None, base: str | None) -> list[str] | None:
+    """touched_identifiers with the changed lines of a small pair of texts, as the check reads them from git."""
+    added: set[int] = set()
+    removed: set[int] = set()
+    if now is not None and base is not None:
+        for tag, a1, a2, b1, b2 in difflib.SequenceMatcher(None, base.splitlines(), now.splitlines()).get_opcodes():
+            if tag != "equal":
+                removed.update(range(a1 + 1, a2 + 1))
+                added.update(range(b1 + 1, b2 + 1))
+    return places.touched_identifiers(now, base, added, removed)
+
+
+def test_the_function_decides_each_case_without_a_repository() -> None:
     # FSI-B11: the same cases without a repository, and the cases of a text that does not parse
     base = LIB
-    assert places.touched_identifiers(base.replace("b = a + 1", "b = a + 2"), base) == ["compute"]
-    assert places.touched_identifiers(base.replace("self.x = x", "self.x = x * 2"), base) == ["Box", "put"]
-    assert places.touched_identifiers(base.replace("    b = a + 1\n    return b\n", "    return a\n"), base) == ["compute"]
-    assert places.touched_identifiers(base + "\n\ndef fresh():\n    return 3\n", base) == ["fresh"]
-    assert places.touched_identifiers(base + "\n# note\n", base) == []
-    assert places.touched_identifiers(None, base) == ["Box", "compute", "other", "put"]
-    assert places.touched_identifiers(base, None) == ["Box", "compute", "other", "put"]
-    assert places.touched_identifiers("def f(:\n", base) is None
-    assert places.touched_identifiers(base, "def f(:\n") is None
+    assert _ti(base.replace("b = a + 1", "b = a + 2"), base) == ["compute"]
+    assert _ti(base.replace("self.x = x", "self.x = x * 2"), base) == ["Box", "put"]
+    assert _ti(base.replace("    b = a + 1\n    return b\n", "    return a\n"), base) == ["compute"]
+    assert _ti(base + "\n\ndef fresh():\n    return 3\n", base) == ["fresh"]
+    assert _ti(base + "\n# note\n", base) == []
+    assert _ti(None, base) == ["Box", "compute", "other", "put"]
+    assert _ti(base, None) == ["Box", "compute", "other", "put"]
+    assert _ti("def f(:\n", base) is None
+    assert _ti(base, "def f(:\n") is None

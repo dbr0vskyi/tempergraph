@@ -8,7 +8,7 @@ and the cap of the related-specs list with the count of specs left out."""
 from __future__ import annotations
 
 import ast
-import difflib
+import bisect
 import json
 import re
 from collections.abc import Callable, Iterable
@@ -22,7 +22,6 @@ RELATED_CAP = 60
 STATEMENT_CHARS = 4000
 PARSED_SUFFIXES = (".py",)  # the files whose definitions the check can parse; any other changed source is undecided
 DATA_SUFFIXES = (".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".txt", ".csv", ".lock", ".svg", ".xml")  # no definitions
-MAX_DIFF_LINES = 20000  # a file longer than this is not compared line by line: undecided
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 HEADING_LINE = re.compile(r"^#{1,3}\s")
 
@@ -70,23 +69,13 @@ def definitions(text: str) -> list[tuple[str, int, int]] | None:
     return out
 
 
-def changed_lines(now: str, base: str) -> tuple[set[int], set[int]]:
-    """The 1-based lines of the new text the run added and of the old text it removed."""
-    new, old = now.splitlines(), base.splitlines()
-    added: set[int] = set()
-    removed: set[int] = set()
-    for tag, a1, a2, b1, b2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
-        if tag != "equal":
-            removed.update(range(a1 + 1, a2 + 1))
-            added.update(range(b1 + 1, b2 + 1))
-    return added, removed
-
-
-def touched_identifiers(now: str | None, base: str | None) -> list[str] | None:
+def touched_identifiers(now: str | None, base: str | None, added: Iterable[int] = (),
+                        removed: Iterable[int] = ()) -> list[str] | None:
     """The identifiers of one changed Python file that the run touched: each function, method or class with an added
-    line inside its range in the new text or a removed line inside its range in the old text, so a body-only edit, an
-    edit inside a method (the method and its class), a removed body line and a new definition all count; every
-    definition of a removed file. None when the program cannot decide: a text that does not parse or is too long."""
+    line (a line number of the new text) inside its range in the new text or a removed line (a line number of the old
+    text) inside its range in the old text, so a body-only edit, an edit inside a method (the method and its class), a
+    removed body line and a new definition all count; every definition of a removed or a created file. None when the
+    program cannot decide: a text that does not parse."""
     old = definitions(base) if base is not None else []
     new = definitions(now) if now is not None else []
     if old is None or new is None:
@@ -95,11 +84,9 @@ def touched_identifiers(now: str | None, base: str | None) -> list[str] | None:
         return sorted({n for n, _, _ in old})
     if base is None:
         return sorted({n for n, _, _ in new})
-    if max(len(now.splitlines()), len(base.splitlines())) > MAX_DIFF_LINES:
-        return None
-    added, removed = changed_lines(now, base)
-    hit = {n for n, a, b in new if any(a <= x <= b for x in added)}
-    hit |= {n for n, a, b in old if any(a <= x <= b for x in removed)}
+    plus, minus = sorted(set(added)), sorted(set(removed))
+    hit = {n for n, a, b in new if bisect.bisect_right(plus, b) > bisect.bisect_left(plus, a)}
+    hit |= {n for n, a, b in old if bisect.bisect_right(minus, b) > bisect.bisect_left(minus, a)}
     return sorted(hit)
 
 
