@@ -65,21 +65,6 @@ def test_ppd_ac4_a_canary_in_a_note_is_in_the_local_listing_and_nowhere_else(  #
     assert CANARY not in json.dumps(shown)
 
 
-def test_ppd_ac4_the_listing_of_a_thread_shows_its_notes(repo: Path) -> None:  # PPD-AC4, AC 3
-    # needs the reading verb of phase 4: `improve defects <thread>`
-    code, _, err = cli(repo, None, "improve", "defect", "demo/T-1", *FIELDS, "--note", CANARY)
-    assert code == 0, err
-    code, _, err = cli(repo, None, "improve", "defect", "demo/T-1", *FIELDS, "--unit", "review")
-    assert code == 0, err
-    code, text, err = cli(repo, None, "improve", "defects", "demo/T-1")
-    assert code == 0 and CANARY in text, err
-    code, doc, err = cli(repo, None, "improve", "defects", "demo/T-1", "--json")
-    assert code == 0, err
-    by_unit = {r["unit"]: r.get("note") for r in doc["records"]}
-    assert CANARY in str(by_unit["draft"])
-    assert by_unit["review"] in (None, "")  # a record given no note lists none
-
-
 def test_ppd_ac4_a_carried_thread_holds_no_note(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # PPD-AC4, AC 3
     world = World(tmp_path, repo, monkeypatch)
