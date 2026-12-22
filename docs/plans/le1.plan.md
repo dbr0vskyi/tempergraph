@@ -1,7 +1,7 @@
 ---
 task: le1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/post-pass-defect-records.spec.md, plugins/tempergraph/docs/specs/plugin-shell.spec.md, plugins/tempergraph/docs/specs/filed-finding-recurrence.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md, plugins/tempergraph/docs/specs/caller-provenance.spec.md]
 ---
 

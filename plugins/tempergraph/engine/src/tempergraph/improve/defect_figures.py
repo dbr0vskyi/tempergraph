@@ -59,7 +59,7 @@ def table(root: Path, workflow: str) -> dict[str, Any]:
     for r in defects.read(root):
         if not r.get("withdrawn") and _workflow(r) == workflow:
             by.setdefault(str(r.get("criterion")), []).append(r)
-    rows = [{"criterion": c, "count": len(rs),
+    rows: list[dict[str, Any]] = [{"criterion": c, "count": len(rs),
              "severity": dict(Counter(str(r.get("severity")) for r in rs)),
              "decidable": dict(Counter(str(r.get("decidable")) for r in rs)),
              "writer": {w: sum(1 for r in rs if r.get("writer") == w) for w in ("person", "agent")}}
