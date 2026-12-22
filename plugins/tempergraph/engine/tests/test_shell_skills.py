@@ -152,3 +152,17 @@ def test_operator_marks_its_answers_and_waits_once() -> None:
     grant = re.search(r"^allowed-tools: (.+)$",
                       (PLUGIN / "skills" / "troubleshoot" / "SKILL.md").read_text(encoding="utf-8"), re.M)
     assert grant and all(f"Bash(tempergraph {v}:*)" in grant.group(1) for v in ("events", "logs", "attention"))
+
+
+def test_operator_records_a_defect_found_after_a_pass() -> None:
+    """SHL-AC10, AC 9: the operator skill names `improve defect` with every option of a record, options the CLI
+    parser builds, as `--as-agent`, and says an agent's record files no issue by default."""
+    text = (PLUGIN / "skills" / "operate" / "SKILL.md").read_text(encoding="utf-8")
+    calls = [c for c in CALL.findall(text) if c.startswith("improve defect ")]
+    assert calls, "no `improve defect` call"
+    call = calls[0]
+    given = set(re.findall(r"--[a-z-]+", call))
+    assert {"--unit", "--criterion", "--kind", "--severity", "--decidable", "--as-agent"} <= given
+    assert "none" in call and "<thread>" in call
+    assert given <= _options(_parser(), call.split()[:2])
+    assert re.search(r"files no issue", text) and "defects.agent_may_file" in text

@@ -52,6 +52,23 @@
       "line": "Specification only, not yet built: step-level trials get rate guards with margins, a noise run before spend and a stated chance of showing an improvement.",
       "group": "Improvement loop",
       "note": "A design review found that the step-level trial specifications let a guard fire on noise, let a pause, a narrowed step or a lower cost win, spend before a noise run existed and leave the strength of a verdict unstated. The specifications and the decision record now state rate guards with margins, pauses counted against their arm, cost as a guard only, a noise run and a discriminating share before spend, the cases that count, the chance of a verdict and an outcome field that the loop does not turn into a pull request while it is unknown. They are a specification, not yet built: no verb, setting or behaviour of the engine changes."
+    },
+    {
+      "id": "E0.13.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "verb",
+      "subject": "A defect found after a run passed can be recorded with improve defect, read with improve defects and counted per run on report --loop.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs only; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "Record a defect found after a run passed with improve defect, read it with improve defects; report --loop counts defects per run.",
+      "group": "Improvement loop",
+      "note": "improve defect records a defect found after a run passed, against a thread, unit and criterion, with closed words for kind, severity and decidability; improve defect-withdraw withdraws a record and improve defects reads them. An agent's record is counted and files no issue unless defects.agent_may_file is 1. report --loop gives the defects per run."
     }
   ],
   "release": {
