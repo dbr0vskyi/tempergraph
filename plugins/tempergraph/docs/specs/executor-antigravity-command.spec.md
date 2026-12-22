@@ -41,6 +41,8 @@ WHEN the executor gives the arguments THE executor SHALL give exactly these, as 
 - GIVEN the alias `inherit` and no effort WHEN the arguments are given THEN they hold no `--model` and no `--effort`
 - GIVEN an effort that the executor does not list WHEN the arguments are given THEN they hold no `--effort`
 
+The `--print-timeout` flag was observed only beside `-p`, not beside a prompt on standard input, and an empty `deny` list was never given to the tool; neither is a protection.
+
 ### AGC-B4 Arguments the line never holds
 
 WHEN the executor gives the arguments THE executor SHALL give none of `-p`, `--dangerously-skip-permissions`, `--mode`, `--sandbox`, `--add-dir`, `--project`, `-c`, `--continue`, `--conversation`, `--resume` and `--disable-slash-commands`, and no prompt text, whatever the facts.
@@ -57,14 +59,14 @@ WHEN the executor gives the working directory THE executor SHALL give the worksp
 
 ### AGC-B6 The settings hold deny rules of observed spellings only
 
-WHEN the executor gives settings THE executor SHALL give one object whose only key is `permissions`, holding only a list `deny` of entries that are each `write_file(*)`, `edit_file(*)` or `command(*)`, and no `toolPermission`, hook, allow rule, bare tool name, path pattern or `regex:` pattern.
+WHEN the executor gives settings THE executor SHALL give one object whose only key is `permissions`, holding only a list `deny` of entries that are each `write_file(*)`, `edit_file(*)` or `command(*)`, and no `toolPermission`, hook, allow rule, bare tool name, path pattern or `regex:` pattern, because allow rules were observed not to work under the strict setting, a bare tool name denies nothing and no deny of a path or `regex:` pattern held.
 
 - GIVEN a step that declares `shell` with the prefix `make` WHEN its settings are given THEN they hold no allow rule for that prefix and no entry that is a path or a bare tool name
 - GIVEN a step that declares every capability that has a tool name WHEN its settings are given THEN they are the object with the one key `permissions` and a list `deny` that may be empty
 
 ### AGC-B7 A read-only session denies writes and commands
 
-WHEN the session is read-only THE executor SHALL give settings that deny exactly `write_file(*)`, `edit_file(*)` and `command(*)`, whatever else the facts hold; the command deny is what refuses a write made through a shell command, which a deny of the two write spellings alone does not stop (observed), the three denies held in 4 of 4 observed runs, and reads outside the workspace stay open.
+WHEN the session is read-only THE executor SHALL give settings that deny exactly `write_file(*)`, `edit_file(*)` and `command(*)`, whatever else the facts hold; the command deny is what refuses a write made through a shell command, which a deny of the two write spellings alone does not stop (observed), the three denies held in 4 of 4 observed runs, an observation and not a guarantee, made with the prompt on the command line and an extra allow entry for reads (the tool accepted the exact object with the prompt on standard input; whether the denies held there was not tried), and reads outside the workspace stay open.
 
 - GIVEN a read-only session WHEN its settings are given THEN they are `{"permissions":{"deny":["write_file(*)","edit_file(*)","command(*)"]}}`
 - GIVEN a read-only session whose facts say it runs in an engine worktree and declare `write` WHEN its settings are given THEN they are the same

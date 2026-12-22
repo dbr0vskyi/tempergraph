@@ -556,7 +556,7 @@ def test_every_class_word_has_a_row_and_each_row_is_one_constant_AGO_AC15():
 # --- the third table: spellings the engine emits (AGC-AC8) -------------------------------------------------
 
 CAPTURES = {"05_c_readonly_run1", "07_c_readonly_run2", "08_c_readonly_run3_push", "09_c_readonly_edit_existing",
-            "26_minimal_argv_ws"}
+            "26_minimal_argv_ws", "a1-nop", "a2-settings"}
 NOT_DETERMINED = ("hook", "single-command allow", "path boundary", "`ask`", "default model", "sandbox")
 
 

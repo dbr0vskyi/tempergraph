@@ -84,15 +84,17 @@ The third table holds the spellings the engine emits for a step and a read-only 
 
 | Spelling | Kind | Emitted where | Status | Capture names |
 |---|---|---|---|---|
-| `--input-format` | flag | every line, value `stream-json` | observed | `26_minimal_argv_ws` |
-| `--output-format` | flag | every line, value `stream-json` | observed | `26_minimal_argv_ws` |
-| `--print-timeout` | flag | every line, value `<n>s` | observed | `26_minimal_argv_ws` |
-| `--settings` | flag | every line, value the inline settings text | observed | `26_minimal_argv_ws` |
-| `--model` | flag | when a model is bound | observed | `26_minimal_argv_ws` |
-| `--effort` | flag | when an effort is set and listed | observed | `26_minimal_argv_ws` |
+| `--input-format` | flag | every line, value `stream-json`; the prompt is one line on standard input, no `-p` | observed | `a1-nop`, `a2-settings` |
+| `--output-format` | flag | every line, value `stream-json` | observed | `26_minimal_argv_ws`, `a1-nop` |
+| `--print-timeout` | flag | every line, value `<n>s`; seen only beside `-p`, never beside a prompt on standard input | observed | `05_c_readonly_run1` |
+| `--settings` | flag | every line, value the inline settings text; an empty `deny` list was never given to the tool | observed | `a2-settings`, `05_c_readonly_run1` |
+| `--model` | flag | when a model is bound | observed | `26_minimal_argv_ws`, `a1-nop` |
+| `--effort` | flag | when an effort is set and listed | observed | `26_minimal_argv_ws`, `a1-nop` |
 | `permissions.deny` | settings key | every line, a list of deny rules | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
 | `write_file(*)` | rule spelling | read-only session; step that may not write | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
 | `edit_file(*)` | rule spelling | read-only session; step that may not write | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
 | `command(*)` | rule spelling | read-only session; step with no `shell` | observed | `05_c_readonly_run1`, `07_c_readonly_run2`, `08_c_readonly_run3_push`, `09_c_readonly_edit_existing` |
+
+The captures `05_c_readonly_run1` to `09_c_readonly_edit_existing` ran with the prompt on the command line, `--add-dir` and an extra `allow` entry `read_file(*)`; the capture `a2-settings` (prompt on standard input, the three read-only denies, no `allow`) shows only that the tool accepts that form, not that the denies held there. The 4 of 4 is an observation, not a guarantee.
 
 Not determined (the engine emits none of these and claims none): a hook's deny, a single-command allow, any path boundary, `ask` rules, the default model and whether the sandbox is active.
