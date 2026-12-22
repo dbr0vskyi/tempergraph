@@ -76,4 +76,5 @@ def test_oso_ac8_to_ac15_the_note_and_the_guide_say_what_a_source_can_and_cannot
         low = text.lower()
         assert "no base layout" in text
         assert "can rely on" in low and "cannot" in low
+        assert "need a run in a worktree" in low  # a run in the main checkout gets `no base layout`
         assert not [w for w in WORDS if w in low]

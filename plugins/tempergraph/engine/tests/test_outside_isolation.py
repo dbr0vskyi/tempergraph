@@ -19,6 +19,7 @@ from tempergraph.run import checks as checkmod
 from tempergraph.run import outside
 from tempergraph.run import outside_layout as layout
 from tempergraph.run.commands import OutsideSource, ResolvedCommand, resolve_command
+from tempergraph.store.layout import state_root_path
 
 from . import test_outside_calls as shared
 from .test_outside_calls import COMMAND
@@ -243,6 +244,33 @@ def test_osoac12_no_base_commit_keeps_its_word_and_a_refused_command_keeps_unava
     gone = repo.ctx(unit="two", outside_program_folders=(str(tmp_path / "ops"),)).run(COMMAND, reuse=True)
     assert gone.outside_result == "unavailable" and gone.isolation == "" and repo.starts() == 0
     assert not (tmp_path / "outside").exists()
+
+
+def test_osoac12_a_run_in_place_gets_no_base_layout_and_a_run_in_a_worktree_gets_one(
+        repo: CallRepo, tmp_path: Path) -> None:
+    # OSO-AC12 (OSO-B8, OSO-B9, OSO-B12), OSO-AC9, AC 1, AC 5, AC 6: the state root lies in the main checkout. A run in
+    # place has the main checkout as its workspace, so its layout would lie in the workspace and none is made; a run in
+    # a worktree has its state root beside its workspace and gets the layout
+    state = state_root_path(repo.root)
+    in_place = layout.run_folder(state, "wf", "T-1")
+    ctx = repo.ctx(outside_dir=in_place)
+    run = ctx.run(COMMAND, reuse=True)
+    assert (run.source, run.outside_result, run.commit_asked, run.isolation) == ("elsewhere", "no base layout", "", "")
+    assert run.finished and repo.starts() == 0 and repo.machine_runs() == 1  # the machine ran the command
+    assert not state.exists() and not gitmod.git(["status", "--porcelain"], repo.root).strip()
+    entry = checkmod.command_entries([r.to_json() for r in ctx.runs])[0][0]
+    assert entry["outside_result"] == "no base layout" and "isolation" not in entry
+
+    repo.commit({"a.txt": "1\n"})  # another tree: the machine's stored run of the first call is not returned
+    worktree = tmp_path / "wt"
+    _git(repo.root, "worktree", "add", "--quiet", "--detach", str(worktree))
+    assert state_root_path(worktree) == state  # a worktree's state root is the main checkout's
+    wt_ctx = repo.ctx(unit="two", outside_dir=layout.run_folder(state, "wf", "T-1"))
+    wt_ctx.workdir = worktree
+    got = wt_ctx.run(COMMAND, reuse=True)
+    assert (got.outside_result, got.isolation) == ("answered", "base layout") and repo.starts() == 1
+    assert (in_place / _git(worktree, "rev-parse", "HEAD")).is_dir()  # made in the state root, away from the worktree
+    assert not in_place.resolve().is_relative_to(worktree.resolve())
 
 
 def test_osoac15_an_answered_call_and_a_started_one_that_fell_back_record_isolation(repo: CallRepo) -> None:
