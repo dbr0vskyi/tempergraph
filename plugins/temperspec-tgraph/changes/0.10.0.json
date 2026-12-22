@@ -39,6 +39,26 @@
         "GFC-AC13"
       ],
       "note": "A reading of one gap whose retries are spent pauses the run at that item with kind `budget` instead of ending it with exit 5; `retry` runs that item alone and `rewind:read_gap` runs the reading again. The retry's brief tells the step to read the check's findings first and act on each. A file the gap's own row says the task creates is no longer refused as missing; it is listed in the check's evidence as not checked."
+    },
+    {
+      "id": "E0.10.0-3",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the gate of the code unit declares readers for the places over the judge's budget",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread in flight at code follows the engine's rule for a changed workflow"
+      },
+      "line": "The code gate declares readers: one read-only session for each place over the judge's budget, before the judge.",
+      "group": "Setup",
+      "proof": [
+        "JPL-AC4",
+        "JPL-AC5"
+      ],
+      "note": "The gate of code declares readers whose list the package computes from the file the check wrote. Each related spec that names touched code and each file of a row, test or spec beyond the judge's budget gets a read-only session before the judge's, and the judge is given each result under the place's name."
     }
   ],
   "release": {

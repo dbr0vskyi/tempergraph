@@ -22,6 +22,7 @@ from tempergraph.api import CheckFinding, checks
 from . import (
     continued,
     fileindex,
+    places,
     regeneration,
     removal,
     review,
@@ -534,7 +535,11 @@ def _source_lines(ctx: Any, sources: list[str]) -> dict[str, int] | None:
     """Lines added plus removed since the run's base, per changed source file; None with no base or when git fails."""
     if not ctx.git.base:
         return None
-    run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+    run = getattr(ctx, "_ts_numstat", None)  # one diff for the check, so the gate's own runs hold it once
+    if run is None:
+        run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+        with contextlib.suppress(AttributeError):
+            ctx._ts_numstat = run
     if run.not_started or run.exit_code != 0:
         return None
     try:
@@ -563,15 +568,51 @@ def _regenerated(ctx: Any) -> list[str]:
             if all(_step_of(subject) == "regeneration" for _, subject, paths in history if p in paths)]
 
 
-def _reading_lines(ctx: Any) -> list[str]:
-    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
-    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+def _changed_sources(ctx: Any) -> list[str]:
+    """The changed source files of the run (JRD-B1)."""
     sources = [p for p in ctx.git.changed_paths
                if not p.startswith((".claude/rules/", traceability.DIRECTORY)) and not p.endswith(".md")]
     if _prepared_commands(ctx):
         sources = [p for p in sources if p != routing.COMMANDS_FILE]
     written = _regenerated(ctx)
-    sources = [p for p in sources if p not in written]
+    return [p for p in sources if p not in written]
+
+
+def _touched(ctx: Any) -> places.Touched:
+    """What the run touched, for the statement of each related spec (FSI-B11): the changed source files, their module
+    names and the identifiers whose definition the run added or removed (a removed file's, read at the base). Computed
+    once for a check and kept on the context."""
+    held = getattr(ctx, "_ts_touched", None)
+    if held is not None:
+        return held  # type: ignore[no-any-return]
+    result = _touched_now(ctx)
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute computes again
+        ctx._ts_touched = result
+    return result
+
+
+def _touched_now(ctx: Any) -> places.Touched:
+    sources = _changed_sources(ctx)
+    names: list[str] = []
+    own = routing.own_base(ctx.git)
+    created: set[str] = set()
+    if own and sources:  # one listing, so a file the run created is not asked of the base (a failed read)
+        listed = _git_lines(ctx, f"git diff --name-only --diff-filter=A {own}", reuse=True)
+        created = set(listed or [])
+    for p in sources[:200]:
+        if not p.endswith(places.IDENTIFIER_SUFFIXES):
+            continue
+        now = _read_path(ctx, p)
+        base = _at_base(ctx, p) if own and p not in created and not _untracked(ctx, p, True) else None
+        added = [n for n, _ in _added_lines(ctx, p, reuse=True)] if now is not None else []
+        names += places.touched_identifiers(now, base, added)
+    return places.touched(sources, names)
+
+
+def _reading_lines(ctx: Any) -> list[str]:
+    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
+    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+    sources = _changed_sources(ctx)
     counts = _source_lines(ctx, sources)
     rule = f"one per {LINES_PER_FILE} lines, floor {READING_FLOOR}, ceiling {READING_CEILING}"
     if counts is None:
@@ -588,10 +629,111 @@ def _reading_lines(ctx: Any) -> list[str]:
 SOURCE_FILES = "Changed source files"
 
 
+def _related_lines(ctx: Any, related: list[str], step: str | None) -> list[str]:
+    """The `Related specs:` line (up to the cap), the count of specs left out beyond it (FSI-B12) and, at the code
+    check, the statement of each listed spec (FSI-B11)."""
+    kept, left = places.cap_related(related)
+    out = ["Related specs: " + (", ".join(kept) or "none")]
+    if left:
+        out.append(places.left_out_line(left, len(related)))
+    if step == "code" and kept and ctx.git is not None:
+        out += places.statements(kept, lambda p: _read_path(ctx, p), _touched(ctx))
+    return out
+
+
+def _related_list(ctx: Any, plan: fmt.Plan | None) -> list[str]:
+    """The related specs of the change: those of the edited specs, or the plan's specs when none was edited."""
+    specs, _ = _edited_specs(ctx)
+    if specs:
+        return _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
+    return list(plan.specs) if plan is not None and plan.specs else []
+
+
+TEST_LINK = re.compile(r"^(.+?) -> (.+?)::(.*?)( \(only proof\))?( \(lead: .*\))?$")
+
+
+def _test_range(text: str | None, name: str) -> str:
+    """The lines of one test: from the comment and decorator lines above its head to the line before the next test's."""
+    lines = (text or "").splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    for k, (_, head) in enumerate(heads):
+        if head == name:
+            end = starts[k + 1] if k + 1 < len(heads) else len(lines)
+            while end > starts[k] + 1 and not lines[end - 1].strip():
+                end -= 1
+            return places.span(starts[k] + 1, end)
+    return places.span(1, max(1, len(lines)))
+
+
+def _place_rows(ctx: Any, plan: fmt.Plan) -> list[tuple[str, str]]:
+    """(file, what the rows say about it) for each existing file a task row names, once; a removal row's file is absent
+    and a test row's file is a place of the tests. The quick lane's rows are the note's `Files:` line."""
+    note = _quick(ctx)
+    if note is not None:
+        raw = [(f, "the file the triage note's Change section names") for f in note.change_files]
+    else:
+        raw = [(r.file.strip("`"), r.change) for r in plan.rows if r.kind not in ("test", "remove") and r.file]
+    said: dict[str, list[str]] = {}
+    for file, change in raw:
+        if _read_path(ctx, file) is not None:
+            said.setdefault(file, [])
+            if change and change not in said[file]:
+                said[file].append(change)
+    return [(f, "; ".join(c)[:600]) for f, c in said.items()]
+
+
+def _place_lines(ctx: Any, plan: fmt.Plan, links: list[str]) -> list[str]:
+    """The evidence lines of the places the judge's grades rest on (JPL-B1 to JPL-B3): related specs that name touched
+    code, files of rows and tests, each with name, path and lines, the budget of each kind and the mark of each place.
+    The full list goes to a document the lines name; a change with no place has none."""
+    used: set[str] = set()
+    related, _ = places.cap_related(_related_list(ctx, plan))
+    spec_places = places.related_places(related, lambda p: _read_path(ctx, p), _touched(ctx), used)
+    wanted = _place_rows(ctx, plan)
+    sources = _changed_sources(ctx)
+    counts = _source_lines(ctx, list(dict.fromkeys(sources + [f for f, _ in wanted])))
+    size, why = places.budget(None if counts is None else sum(counts.get(p, 0) for p in sources))
+    order = sorted(range(len(wanted)), key=lambda i: (
+        (0, -counts[wanted[i][0]], i) if counts is not None and wanted[i][0] in counts else (1, 0, i)))
+    row_places: list[places.Place] = []
+    for i in order:
+        file, said = wanted[i]
+        numbers = [n for n, _ in _added_lines(ctx, file, reuse=True)]
+        total = len((_read_path(ctx, file) or "").splitlines())
+        lines = places.span(min(numbers), max(numbers)) if numbers else places.span(1, max(1, total))
+        row_places.append(places.Place(places.named(f"file-{file.rsplit('/', 1)[-1]}", used), places.ROWS, file, lines,
+                                      said or "the file as a whole"))
+    tests: dict[tuple[str, str], list[Any]] = {}
+    for link in links:
+        m = TEST_LINK.match(link)
+        if m:
+            entry = tests.setdefault((m.group(2), m.group(3)), [[], False, False])
+            entry[0].append(m.group(1))
+            entry[1] = entry[1] or bool(m.group(4))
+            entry[2] = entry[2] or bool(m.group(5))
+    ranked = sorted(enumerate(tests.items()), key=lambda e: (0 if e[1][1][1] else 1 if e[1][1][2] else 2, e[0]))
+    test_places = [places.Place(places.named(f"test-{name.replace('test_', '', 1)}", used), places.TESTS, file,
+                                _test_range(_read_path(ctx, file), name),
+                                "the test's call and the code it calls, for " + ", ".join(entry[0]))
+                   for _, ((file, name), entry) in ranked]
+    found = spec_places + row_places + test_places
+    places.mark(found, size)
+    statements = [ln for ln in _related_lines(ctx, related, "code") if ln.startswith("Statement of ")]
+    places.write_document(Path(ctx.workdir), places.document(found, size, why, statements) if found else None)
+    places.write_readers(Path(ctx.workdir), found)  # the list of the gate's readers, written at each attempt
+    return places.evidence_lines(found, size, why)
+
+
 def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
             links: list[str] | None = None, reading: list[str] | None = None,
             facts: list[str] | None = None, *, commands: list[str] | None = None, step: str | None = None,
-            pause: bool = False, matrix: list[str] | None = None) -> Any:
+            pause: bool = False, matrix: list[str] | None = None, placed: list[str] | None = None) -> Any:
     """The result, with the facts a read-only judge cannot get by itself as its evidence. A command judged
     environmental leads the evidence, and the result is marked environmental when no other finding fails, or with
     `pause` (the outcome check) when any environmental finding fails, beside others. `reading` is the lines a
@@ -638,10 +780,11 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     if specs:
         lines.append("Edited specs: " + ", ".join(specs))
         related = _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
-        lines.append("Related specs: " + (", ".join(related[:40]) or "none"))
+        lines += _related_lines(ctx, related, step)
     elif plan is not None and plan.specs:
-        lines.append("Related specs: " + ", ".join(plan.specs[:40]))
+        lines += _related_lines(ctx, list(plan.specs), step)
     lines += matrix or []
+    lines += placed or []
     if links:
         lines.append("Criterion tests: " + "; ".join(links[:40]))
     res = checks.result(found, evidence="\n".join(lines))
@@ -1658,6 +1801,20 @@ def _untracked_paths(ctx: Any, reuse: bool = False) -> frozenset[str]:
 def _added_lines(ctx: Any, path: str, reuse: bool = False) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare.
     With `reuse` the diff is asked for with reuse, so a second gate run on the same tree starts nothing (CHK-B13)."""
+    held = getattr(ctx, "_ts_added", None) if reuse else None
+    if isinstance(held, dict) and path in held:
+        return list(held[path])  # one diff of the file for the check, so the gate's own runs hold no repeated command
+    got_lines = _added_lines_read(ctx, path, reuse)
+    if reuse:
+        if not isinstance(held, dict):
+            held = {}
+            with contextlib.suppress(AttributeError):
+                ctx._ts_added = held
+        held[path] = got_lines
+    return list(got_lines)
+
+
+def _added_lines_read(ctx: Any, path: str, reuse: bool) -> list[tuple[int, str]]:
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
     if base and not _untracked(ctx, path, reuse):
         got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
@@ -3635,7 +3792,8 @@ def code_check(ctx: Any) -> Any:
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines,
+                  placed=_place_lines(ctx, plan, links))
     res.evidence = _with_adjustment(res.evidence, ctx, "code")
     res.facts = _base_facts(ctx, res, found)
     if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed
