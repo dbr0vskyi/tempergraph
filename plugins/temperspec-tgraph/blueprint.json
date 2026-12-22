@@ -147,7 +147,7 @@
         "check": true,
         "judge": true
       },
-      "on_budget_spent": "stop",
+      "on_budget_spent": "ask",
       "sizing": {
         "model": "medium",
         "effort": "medium",

@@ -263,7 +263,7 @@ def workflow() -> Any:
                     prompt=text("prompts/read_gap.md"), summary="Read one gap's documents and code; report findings",
                     **_sized("read_gap"), tools=[*READ, "web_search", "web_fetch"], timeout_s=1200,
                     produces={"gap_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
-                    gate=Gate(check=read_gap_check, judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
+                    gate=Gate(check=read_gap_check, judge=_judge("read_gap", ["triage_note"]), on_budget_spent="ask"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
             # takes the defaults at its deadline.

@@ -79,15 +79,21 @@ def gap_items(ctx: Any) -> list[dict[str, str]]:
     blocks or shapes the change and is routed to the code, the documents or a public source, with the id `G<n>` or
     `U<n>` and the row as its text, in the order of the rows. A later row with an id already seen is dropped. Fewer
     than two rows give no item, so no reading session starts (PRL-B2)."""
-    text = Path(ctx.artifact).read_text(encoding="utf-8", errors="replace")
+    items = gap_item_texts(Path(ctx.artifact).read_text(encoding="utf-8", errors="replace"))
+    return [{"id": gid, "text": text} for gid, text in items.items()] if len(items) >= 2 else []
+
+
+def gap_item_texts(note: str) -> dict[str, str]:
+    """The text of each reading item of a triage note by its id, in the order of the rows: what `gap_items` hands each
+    reading session, before the rule of two rows."""
     items: dict[str, str] = {}
-    for row in specfmt.gap_rows(text):
+    for row in specfmt.gap_rows(note):
         number = re.search(r"G\d+", row)
         if number is not None and number.group(0) not in items:
             items[number.group(0)] = row.strip()
-    for question in specfmt.parse_triage(text).readable:
+    for question in specfmt.parse_triage(note).readable:
         items.setdefault(question.id, question.text)
-    return [{"id": gid, "text": text} for gid, text in items.items()] if len(items) >= 2 else []
+    return items
 
 
 @dataclass(frozen=True)
