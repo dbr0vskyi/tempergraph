@@ -159,13 +159,15 @@ WHEN a finding cites a path that GFC-B15 would read as the one tracked file whos
 - GIVEN a tracked file `lib/lnk/esc.txt` that links to a file outside the workspace WHEN a finding cites `` `lnk/esc.txt:1-2` `` THEN it fails the finding and names `lnk/esc.txt`
 - GIVEN the same link WHEN a finding cites `` `lib/lnk/esc.txt` `` THEN it fails the finding as before
 
-### GFC-B19 A list of places not read starts where the finding begins it
+### GFC-B19 A list of places not read starts at each marker outside a code span and quotation marks
 
-WHEN the words `Not read:` stand inside a code span, inside a quotation or in the middle of a sentence, that is, after a word with no sentence, line or clause ending before them, THE check SHALL not read them as the start of a list of places not read, so that the places the finding cites after them are checked as citations; the words that begin the finding, a sentence, a line or a clause start a list as GFC-B6 says.
+WHEN the words `Not read:` stand anywhere in a finding except inside a code span or inside double quotes, whatever stands before them, THE check SHALL read them as the start of a list of places not read that ends at the next `Reach:` or the end of the finding, as GFC-B6 says; WHEN they stand inside a code span or inside double quotes THE check SHALL read no list from them, so that the places cited after them are checked as citations, and they SHALL NOT end or swallow a later list.
 
-- GIVEN a finding that quotes `` `Not read:` `` in a sentence and cites an existing file after it WHEN the check runs THEN the check does not fail the finding
-- GIVEN a finding that writes "the brief says Not read: lists places" in prose and cites an existing file WHEN the check runs THEN the check does not fail the finding
-- GIVEN a finding that quotes `` `Not read:` `` and then writes a sentence ending, `` Not read: `src/a.py` `` and a file `src/a.py` WHEN the check runs THEN it fails the finding as GFC-B6 says
+- GIVEN a finding that writes `` `Not read:` `` in a code span and then cites an existing file WHEN the check runs THEN the check does not fail the finding
+- GIVEN a finding that writes "Not read:" inside double quotes and then cites an existing file WHEN the check runs THEN the check does not fail the finding
+- GIVEN a finding that writes `` holds it Not read: `src/a.py` `` with no punctuation before the words and a file `src/a.py` WHEN the check runs THEN it fails the finding as GFC-B6 says
+- GIVEN a finding that quotes `` `Not read:` `` and later writes `` Not read: `src/a.py` `` and a file `src/a.py` WHEN the check runs THEN it fails the finding as GFC-B6 says
+- GIVEN a finding with `` Not read: `src/a.py` `` at the start of a line WHEN the check runs THEN it fails the finding as GFC-B6 says
 
 ## Acceptance criteria
 
@@ -186,7 +188,7 @@ WHEN the words `Not read:` stand inside a code span, inside a quotation or in th
 - GFC-AC15 (GFC-B15): In that workspace a citation of `` `ib/cli/run.py` ``, of a file git tracks and the workspace lacks, of a file git does not track and of `` `../run.py` `` fails naming the cited path; in a workspace that git does not track a citation of `` `cli/run.py` `` fails naming it; and each failing form of GFC-AC2, GFC-AC3, GFC-AC4, GFC-AC6 and GFC-AC11 still fails in both workspaces as those criteria say
 - GFC-AC16 (GFC-B17): With two tracked files ending with `cli/run.py` a citation of `` `cli/run.py` `` fails naming both by their full paths, with seven it names the first five sorted by path, and with `src/a.py` and `lib/src/a.py` tracked a citation of `` `src/a.py` `` passes
 - GFC-AC17 (GFC-B18): In a fixture check on a workspace that git tracks with `lib/lnk/esc.txt` linking to a file outside it, a citation of `` `lnk/esc.txt:1-2` `` fails naming `lnk/esc.txt` and one of `` `lib/lnk/esc.txt` `` fails
-- GFC-AC18 (GFC-B19): A finding that quotes `` `Not read:` `` in prose and cites an existing file passes, a finding that names the words in the middle of a sentence passes, and one that quotes them and then lists an existing file after a sentence ending fails as GFC-AC6 says
+- GFC-AC18 (GFC-B19): A marker inside a code span or inside double quotes starts no list and the existing files cited after it pass as citations; a marker anywhere else, glued after a word or at the start of a line, starts a list and an existing file listed in it fails as GFC-AC6 says, also when a quoted marker comes before it
 
 ## Open questions
 

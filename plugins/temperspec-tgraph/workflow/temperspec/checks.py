@@ -4395,21 +4395,15 @@ def _held_at(text: str, ident: str) -> list[int]:
     return [n for n, line in enumerate(text.splitlines(), 1) if pattern.search(line)]
 
 
-_LIST_STARTS = ".;:!?,)|-*>`"  # a list of places not read starts at the beginning of a finding or of a sentence, line or clause
-
-
 def _unread_region(text: str) -> list[tuple[int, int]]:
-    """The spans of the lists of places not read: `Not read:` where the finding begins a list, not inside a code
-    span or a quotation and not in the middle of a sentence that names the words (GFC-B19)."""
+    """The spans of the lists of places not read: each `Not read:` anywhere in the finding except inside a code span
+    or inside double quotes, up to the next `Reach:` (GFC-B19); a marker glued after a word is a list."""
     spans: list[tuple[int, int]] = []
     for m in _NOT_READ.finditer(text):
         if spans and m.start() < spans[-1][1]:
             continue  # inside the list before it
         before = text[:m.start()]
         if before.count("`") % 2 or before.count('"') % 2:
-            continue
-        lead = before.rstrip(" \t")
-        if lead and not lead.endswith("\n") and lead[-1] not in _LIST_STARTS:
             continue
         reach = _REACH.search(text, m.end())
         spans.append((m.end(), reach.start() if reach else len(text)))
