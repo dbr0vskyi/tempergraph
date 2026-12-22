@@ -1,0 +1,240 @@
+"""The record store of a defect found after a run passed (PPD-B1 to PPD-B9).
+
+A record is one line of `improve/defects.jsonl` in the state root: ids, closed words, a commit, a writer and a time,
+never a text. A withdrawal is a second line that names the record; nothing is edited. A free-text note is kept apart,
+in `improve/defect-notes.jsonl`, owner-only, and read only by the listing of a thread's records. Writing starts no model
+session.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import uuid
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from tempergraph.contracts import WorkflowSpec
+from tempergraph.improve.fixes import _COMMIT
+from tempergraph.improve.held import _lines, _when
+
+STORE = "improve/defects.jsonl"
+LOCK = "improve/defects.lock"
+NOTES = "improve/defect-notes.jsonl"
+KIND = "defect_recorded"
+WITHDRAWN = "defect_withdrawn"
+KINDS = ("built_defect", "trust_boundary", "test_not_proving", "assertion_weakened", "document_gap", "check_not_run",
+         "stray_file", "task_text_fault")
+SEVERITIES = ("blocked_merge", "fixed_before_merge", "noted")
+DECIDABLE = ("yes", "partly", "no")
+MEMBERS = ("thread", "unit", "criterion", "kind", "severity", "decidable", "fix_commit", "note")
+REQUIRED = ("thread", "unit", "criterion", "kind", "severity", "decidable")
+NOTE_CAP = 2_000
+MAX_LINES = 5_000
+MAX_BYTES = 1 << 20
+PAUSED = 3
+
+
+class DefectRefused(ValueError):
+    """A refusal that names an option or a line and never prints a value; the verb turns it into exit 2."""
+
+
+def _finished(root: Path, workflow: str, task: str) -> bool:
+    """A thread of the state root whose last `run_exit` is not a pause."""
+    from tempergraph.run.events import records
+    from tempergraph.store.layout import run_dir
+
+    log = run_dir(root, workflow, task) / "run.jsonl"
+    try:
+        exits = [r for r in records(log) if r.get("kind") == "run_exit"]
+    except OSError:
+        return False
+    return bool(exits) and exits[-1].get("exit_code") != PAUSED
+
+
+class _Names:
+    """What each workflow version declares, read once for a call."""
+
+    def __init__(self) -> None:
+        self._seen: dict[str, tuple[set[str], set[str]]] = {}
+
+    def of(self, spec: WorkflowSpec) -> tuple[set[str], set[str]]:
+        if spec.name not in self._seen:
+            from tempergraph.improve import child
+
+            try:
+                names = child.declared_names(spec)
+            except Exception as exc:  # noqa: BLE001 - a version that cannot be read refuses, it never writes
+                raise DefectRefused("--thread names a workflow version that cannot be read") from exc
+            self._seen[spec.name] = (set(map(str, names["units"])), set(map(str, names["criteria"])))
+        return self._seen[spec.name]
+
+
+def validate(root: Path, specs: Mapping[str, WorkflowSpec], row: Mapping[str, Any], names: _Names | None = None
+             ) -> dict[str, Any]:
+    """PPD-B2, PPD-B3: the checks in order (words, thread, version, unit, criterion, commit); returns the fields of the
+    record with the canonical thread, or raises a refusal that names the option and never the value."""
+    from tempergraph.durability.status import Selector, select, split_thread
+
+    names = names or _Names()
+    for member, option, allowed in (("kind", "--kind", KINDS), ("severity", "--severity", SEVERITIES),
+                                    ("decidable", "--decidable", DECIDABLE)):
+        value = row.get(member)
+        if value is None:
+            raise DefectRefused(f"{option} is missing")
+        if value not in allowed:
+            raise DefectRefused(f"{option} is not one of {', '.join(allowed)}")
+    for member, option in (("thread", "--thread"), ("unit", "--unit"), ("criterion", "--criterion")):
+        if not isinstance(row.get(member), str) or not row.get(member):
+            raise DefectRefused(f"{option} is missing")
+    found = select(root, specs, Selector(value=str(row["thread"])))
+    if len(found) != 1:
+        raise DefectRefused("--thread is not a finished thread of the state root")
+    spec, thread = found[0]
+    workflow, task = split_thread(thread)
+    if not _finished(root, workflow, task):
+        raise DefectRefused("--thread is not a finished thread of the state root")
+    units, criteria = names.of(spec)
+    if row["unit"] not in units:
+        raise DefectRefused("--unit is not a unit of the thread's workflow version")
+    if row["criterion"] != "none" and row["criterion"] not in criteria:
+        raise DefectRefused("--criterion is neither none nor a criterion of the thread's workflow version")
+    commit = row.get("fix_commit")
+    if commit is not None and (not isinstance(commit, str) or not _COMMIT.fullmatch(commit)):
+        raise DefectRefused("--fix-commit is not a full commit id (40 or 64 lowercase hexadecimal digits)")
+    note = row.get("note")
+    if note is not None and not isinstance(note, str):
+        raise DefectRefused("--note is not text")
+    return {"thread": thread, "workflow": workflow, "unit": row["unit"], "criterion": row["criterion"],
+            "defect_kind": row["kind"], "severity": row["severity"], "decidable": row["decidable"],
+            "fix_commit": commit, "note": note}
+
+
+def _stamp(now: datetime) -> str:
+    return now.astimezone(UTC).isoformat(timespec="seconds")
+
+
+def _append(path: Path, rows: Sequence[Mapping[str, Any]], mode: int | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torn = path.is_file() and path.stat().st_size > 0 and not path.read_bytes().endswith(b"\n")
+    text = ("\n" if torn else "") + "".join(json.dumps(r) + "\n" for r in rows)
+    if mode is None:
+        with path.open("a", encoding="utf-8") as fh:  # a torn last line must not swallow this one
+            fh.write(text)
+        return
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, mode)
+    with os.fdopen(fd, "a", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def _store(root: Path) -> list[dict[str, Any]]:
+    return [r for r in _lines(root / STORE) if r.get("id") or r.get("record")]
+
+
+def _make(fields: Mapping[str, Any], writer: str, now: datetime) -> tuple[dict[str, Any], str | None]:
+    row = {"kind": KIND, "schema_version": 1, "id": uuid.uuid4().hex[:12],
+           **{k: v for k, v in fields.items() if k != "note"}, "writer": writer, "recorded_at": _stamp(now)}
+    return row, fields.get("note")
+
+
+def _note_line(record_id: str, note: str, now: datetime) -> dict[str, Any]:
+    from tempergraph.security.scrub import scrub
+
+    return {"kind": "defect_note", "schema_version": 1, "id": record_id, "note": scrub(note)[:NOTE_CAP],
+            "recorded_at": _stamp(now)}
+
+
+def _write(root: Path, made: Sequence[tuple[dict[str, Any], str | None]], now: datetime) -> None:
+    _append(root / STORE, [row for row, _ in made])
+    notes = [_note_line(row["id"], note, now) for row, note in made if note]
+    if notes:
+        _append(root / NOTES, notes, 0o600)
+
+
+def record(root: Path, fields: Mapping[str, Any], writer: str, now: datetime) -> dict[str, Any]:
+    """PPD-B1, PPD-B5, PPD-B7: appends one record (and its note, scrubbed and cut) under the store's lock."""
+    from tempergraph.durability.lock import exclusive
+
+    made = _make(fields, writer, now)
+    with exclusive(root / LOCK):
+        _write(root, [made], now)
+    return made[0]
+
+
+def _key(r: Mapping[str, Any]) -> tuple[Any, ...]:
+    return (r.get("thread"), r.get("unit"), r.get("criterion"), r.get("defect_kind"), r.get("severity"),
+            r.get("decidable"), r.get("fix_commit"))
+
+
+def import_lines(root: Path, specs: Mapping[str, WorkflowSpec], path: Path, writer: str, now: datetime
+                 ) -> list[dict[str, Any]]:
+    """PPD-B8, PPD-B9: every line is checked before any is written; a bad line refuses the whole file. Adds only the
+    lines beyond the records of the store that match them (a withdrawn record counting); returns the records added."""
+    from tempergraph.durability.lock import exclusive
+
+    try:
+        if path.stat().st_size > MAX_BYTES:
+            raise DefectRefused("--file is larger than 1 MiB")
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise DefectRefused("--file cannot be read") from exc
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    if len(lines) > MAX_LINES:
+        raise DefectRefused("--file has more than 5,000 lines")
+    names = _Names()
+    checked: list[dict[str, Any]] = []
+    for number, ln in enumerate(lines, 1):
+        try:
+            obj = json.loads(ln) if ln.strip() else None
+        except ValueError:
+            obj = None
+        if not isinstance(obj, dict):
+            raise DefectRefused(f"line {number} is not a JSON object")
+        if any(k not in MEMBERS for k in obj) or any(k not in obj for k in REQUIRED):
+            raise DefectRefused(f"line {number} has a missing or unknown member")
+        try:
+            checked.append(validate(root, specs, obj, names))
+        except DefectRefused as exc:
+            raise DefectRefused(f"line {number}: {exc}") from exc
+    with exclusive(root / LOCK):
+        have: dict[tuple[Any, ...], int] = {}
+        for r in _store(root):
+            if r.get("kind") == KIND:
+                have[_key(r)] = have.get(_key(r), 0) + 1
+        seen: dict[tuple[Any, ...], int] = {}
+        made = []
+        for fields in checked:
+            k = _key({**fields})
+            seen[k] = seen.get(k, 0) + 1
+            if seen[k] > have.get(k, 0):
+                made.append(_make(fields, writer, now))
+        if made:
+            _write(root, made, now)
+    return [row for row, _ in made]
+
+
+def withdraw(root: Path, record_id: str, now: datetime) -> dict[str, Any]:
+    """PPD-B6: appends a withdrawal that names the record; an id no record holds, or a withdrawn record, is refused."""
+    from tempergraph.durability.lock import exclusive
+
+    with exclusive(root / LOCK):
+        rows = _store(root)
+        if not any(r.get("kind") == KIND and r.get("id") == record_id for r in rows):
+            raise DefectRefused("no record holds that id")
+        if any(r.get("kind") == WITHDRAWN and r.get("record") == record_id for r in rows):
+            raise DefectRefused("that record is already withdrawn")
+        row = {"kind": WITHDRAWN, "schema_version": 1, "record": record_id, "recorded_at": _stamp(now)}
+        _append(root / STORE, [row])
+    return row
+
+
+def read(root: Path) -> list[dict[str, Any]]:
+    """The records in file order, each marked `withdrawn` when a withdrawal names it; a torn line is skipped."""
+    rows = _store(root)
+    gone = {r["record"] for r in rows if r.get("kind") == WITHDRAWN}
+    return [{**r, "withdrawn": r["id"] in gone} for r in rows
+            if r.get("kind") == KIND and _when(r.get("recorded_at")) is not None]
