@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-code-entry",
+      "evidence": "PARTIAL: AC1, AC2: main(['evals','review',...]) via review_cli (test_case_review.py:168-181). AC4: cli(... 'evals','draft', ... '--step') at test_step_case_intake.py:204. AC5: cli(... 'evals','add' ... '--step') at :341. AC6: the _canary_path run() calls cli (:366). AC7: the test_shell_skills test; I did not read it, but the report names it. AC3: test_a_case_set_that_loses_every_case_is_refused (…",
+      "fix": "Add a test that runs `improve trial` and `improve aa` through main() on a case set with no reviewed case and asserts exit 2 and 'no reviewed case set'.",
+      "status": "PARTIAL",
+      "place": "test_case_review.py:76-87",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

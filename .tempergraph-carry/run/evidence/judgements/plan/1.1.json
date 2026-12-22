@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "PARTIAL: R1-R12 each trace to a behaviour (TCR-B1, B2, B3, B4, B6, B7, B9, EVS-B10, EVS-B33, SHL-B21/B22, CLI-B36/B37). Two points go beyond or strain the specs. (1) docs/plans/tc1.plan.md:25 keeps `evals run --kind step` reading every valid case, reviewed or not, while TCR-B3 says 'count a case that is not reviewed in no trial' and EVS-AC16 calls `evals run --kind step` a step trial. (2) R9's 'e…",
+      "fix": "Settle whether `evals run --kind step` is a 'trial' under TCR-B3 and make it read only reviewed cases if so. Otherwise tie the narrower reading to AC 3 explicitly, and tie R9's harvest hint to the task's AC 7.",
+      "status": "PARTIAL",
+      "place": "docs/plans/tc1.plan.md line 25 (section 0, step reader) and R9 in section 1 (line 43)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

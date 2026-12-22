@@ -1,0 +1,87 @@
+{"t": 5.25, "n": 1, "ev": "session_started", "session_id": "101631fd-f979-4e00-8922-8d4b5e433d88", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 7.326, "n": 2, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017hjR44Wu2TbMLzrUAgZAtg", "capability": "search", "subagent": false, "input_summary": "Phase 5|^\\| 5\\."}
+{"t": 7.519, "n": 3, "ev": "tool_finished", "call_id": "toolu_017hjR44Wu2TbMLzrUAgZAtg", "ok": true, "duration_s": 0.193}
+{"t": 8.839, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01AoAS1R9ewETS7jowNawsXG", "capability": "read", "subagent": false, "input_summary": "docs/plans/tc1.plan.md"}
+{"t": 9.272, "n": 5, "ev": "tool_finished", "call_id": "toolu_01AoAS1R9ewETS7jowNawsXG", "ok": true, "duration_s": 0.433}
+{"n": 7, "ev": "resources", "t": 2280848.525, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 216144}
+{"t": 11.4, "n": 7, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01PVDaRCaqouwVHUGgR4xZmy", "capability": "search", "subagent": false, "input_summary": "def report|def step_cases_with_review|def step_cases\\b|no result is recorded|def _suites"}
+{"t": 11.553, "n": 8, "ev": "tool_finished", "call_id": "toolu_01PVDaRCaqouwVHUGgR4xZmy", "ok": true, "duration_s": 0.153}
+{"t": 12.929, "n": 9, "ev": "tool_started", "name": "Read", "call_id": "toolu_016DaDnv2d4AaCE2JTnTbTqk", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 13.003, "n": 10, "ev": "tool_finished", "call_id": "toolu_016DaDnv2d4AaCE2JTnTbTqk", "ok": true, "duration_s": 0.074}
+{"t": 13.567, "n": 11, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CViVq13Y69tTJTHqq5RD32", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 13.641, "n": 12, "ev": "tool_finished", "call_id": "toolu_01CViVq13Y69tTJTHqq5RD32", "ok": true, "duration_s": 0.074}
+{"t": 14.16, "n": 13, "ev": "tool_started", "name": "Read", "call_id": "toolu_01UMPqFaG9pM89u1brSkrpG2", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/cli/improve.py"}
+{"t": 14.273, "n": 14, "ev": "tool_finished", "call_id": "toolu_01UMPqFaG9pM89u1brSkrpG2", "ok": true, "duration_s": 0.113}
+{"t": 16.235, "n": 15, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01BPyAF2qtbpfSYfcuZhTEdk", "capability": "search", "subagent": false, "input_summary": "^def |^import|^from|report"}
+{"t": 16.334, "n": 16, "ev": "tool_finished", "call_id": "toolu_01BPyAF2qtbpfSYfcuZhTEdk", "ok": true, "duration_s": 0.099}
+{"t": 17.542, "n": 17, "ev": "text", "last_line": "Reading the test helpers now so I can write the report tests first."}
+{"t": 18.188, "n": 18, "ev": "tool_started", "name": "Read", "call_id": "toolu_014qrpTSHcKBhw5rT12N2zin", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_eval_suites.py"}
+{"t": 18.286, "n": 19, "ev": "tool_finished", "call_id": "toolu_014qrpTSHcKBhw5rT12N2zin", "ok": true, "duration_s": 0.098}
+{"t": 18.853, "n": 20, "ev": "tool_started", "name": "Read", "call_id": "toolu_01TboFG7Ha6Y2M7p99cyNN8F", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_eval_suites.py"}
+{"t": 18.972, "n": 21, "ev": "tool_finished", "call_id": "toolu_01TboFG7Ha6Y2M7p99cyNN8F", "ok": true, "duration_s": 0.118}
+{"t": 19.288, "n": 22, "ev": "tool_started", "name": "Read", "call_id": "toolu_01FMZMY1T7NzpHo5NPLKvpqf", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/fixtures/reviewed_cases.py"}
+{"t": 19.374, "n": 23, "ev": "tool_finished", "call_id": "toolu_01FMZMY1T7NzpHo5NPLKvpqf", "ok": true, "duration_s": 0.086}
+{"n": 25, "ev": "resources", "t": 2280858.544, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 229248}
+{"t": 22.906, "n": 25, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01MCLpFGvzYhKqdXTNuXJVoA", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"t": 24.343, "n": 26, "ev": "tool_finished", "call_id": "toolu_01MCLpFGvzYhKqdXTNuXJVoA", "ok": true, "duration_s": 1.437}
+{"t": 25.259, "n": 27, "ev": "text", "last_line": "Now the test, appended to `test_eval_suites.py`."}
+{"n": 29, "ev": "resources", "t": 2280868.572, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 232848}
+{"t": 30.429, "n": 29, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01YZAPVTmJT1kie4L8Z8mavL", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_eval_suites.py"}
+{"t": 30.522, "n": 30, "ev": "tool_finished", "call_id": "toolu_01YZAPVTmJT1kie4L8Z8mavL", "ok": true, "duration_s": 0.092}
+{"t": 30.872, "n": 31, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01GGA3nWsFC27PUYNgs9EMBS", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_eval_suites.py -k counts_reviewed -n 0 -q"}
+{"t": 39.386, "n": 32, "ev": "tool_finished", "call_id": "toolu_01GGA3nWsFC27PUYNgs9EMBS", "ok": false, "duration_s": 8.514}
+{"n": 34, "ev": "resources", "t": 2280878.595, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 234624}
+{"t": 40.391, "n": 34, "ev": "text", "last_line": "Fails for the right reason. Now the code."}
+{"t": 42.509, "n": 35, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01AdnBtxjN1BBjReqbQe36F9", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 42.616, "n": 36, "ev": "tool_finished", "call_id": "toolu_01AdnBtxjN1BBjReqbQe36F9", "ok": true, "duration_s": 0.107}
+{"t": 43.75, "n": 37, "ev": "tool_started", "name": "Edit", "call_id": "toolu_019UMcLa8oVeebqNKcntvXbD", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/cli/improve.py"}
+{"t": 43.834, "n": 38, "ev": "tool_finished", "call_id": "toolu_019UMcLa8oVeebqNKcntvXbD", "ok": true, "duration_s": 0.083}
+{"t": 44.057, "n": 39, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01A34Dzsc4aq4pDktmhj9HLK", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_eval_suites.py -n 0 -q"}
+{"n": 41, "ev": "resources", "t": 2280888.619, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 236704}
+{"n": 42, "ev": "resources", "t": 2280898.64, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 236848}
+{"n": 43, "ev": "resources", "t": 2280908.666, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 238736}
+{"n": 44, "ev": "resources", "t": 2280918.693, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 288672}
+{"n": 45, "ev": "resources", "t": 2280928.718, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 46, "ev": "resources", "t": 2280938.747, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 47, "ev": "resources", "t": 2280948.775, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 48, "ev": "resources", "t": 2280958.795, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 49, "ev": "resources", "t": 2280968.816, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 50, "ev": "resources", "t": 2280978.837, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 51, "ev": "resources", "t": 2280988.875, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"n": 52, "ev": "resources", "t": 2280998.897, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 288752}
+{"t": 165.712, "n": 52, "ev": "tool_finished", "call_id": "toolu_01A34Dzsc4aq4pDktmhj9HLK", "ok": true, "duration_s": 121.655}
+{"t": 167.635, "n": 53, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Ts1AcKxX7s2E7CxSuKpvCU", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 167.853, "n": 54, "ev": "tool_finished", "call_id": "toolu_01Ts1AcKxX7s2E7CxSuKpvCU", "ok": true, "duration_s": 0.218}
+{"t": 169.452, "n": 55, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01FSB3FMALZ316fK6DqkNizb", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"n": 57, "ev": "resources", "t": 2281008.927, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 288752}
+{"t": 170.654, "n": 57, "ev": "tool_finished", "call_id": "toolu_01FSB3FMALZ316fK6DqkNizb", "ok": true, "duration_s": 1.202}
+{"t": 172.083, "n": 58, "ev": "tool_started", "name": "Read", "call_id": "toolu_01V5tTdMoyJKU5RpgEHgSpMy", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 172.192, "n": 59, "ev": "tool_finished", "call_id": "toolu_01V5tTdMoyJKU5RpgEHgSpMy", "ok": true, "duration_s": 0.109}
+{"t": 173.77, "n": 60, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Nc6baWPk9sYPMHM7poKumd", "capability": "shell", "subagent": false, "input_summary": "git diff --stat"}
+{"t": 174.952, "n": 61, "ev": "tool_finished", "call_id": "toolu_01Nc6baWPk9sYPMHM7poKumd", "ok": true, "duration_s": 1.182}
+{"t": 176.41, "n": 62, "ev": "tool_started", "name": "Read", "call_id": "toolu_01X3xapSSCwRSgibFhb15kqw", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 176.542, "n": 63, "ev": "tool_finished", "call_id": "toolu_01X3xapSSCwRSgibFhb15kqw", "ok": true, "duration_s": 0.132}
+{"t": 177.702, "n": 64, "ev": "text", "last_line": "Still waiting on the `test_eval_suites.py` run. It has passed 22 tests so far and is on a slow one. I'll check again."}
+{"t": 178.067, "n": 65, "ev": "tool_started", "name": "Bash", "call_id": "toolu_011XXcuUPjVD46Y5viuBXsmi", "capability": "shell", "subagent": false, "input_summary": "git log -1 --format=%h"}
+{"t": 178.727, "n": 66, "ev": "tool_started", "name": "Read", "call_id": "toolu_01FGiqNQwZdsb5LqWk7PY3YG", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 178.856, "n": 67, "ev": "tool_finished", "call_id": "toolu_01FGiqNQwZdsb5LqWk7PY3YG", "ok": true, "duration_s": 0.128}
+{"t": 178.9, "n": 68, "ev": "tool_finished", "call_id": "toolu_011XXcuUPjVD46Y5viuBXsmi", "ok": true, "duration_s": 0.834}
+{"n": 70, "ev": "resources", "t": 2281018.962, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 288752}
+{"t": 180.949, "n": 70, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0187kVFQn21S32KdPbcJdLK8", "capability": "search", "subagent": false, "input_summary": "^def test_|parametrize"}
+{"t": 181.05, "n": 71, "ev": "tool_finished", "call_id": "toolu_0187kVFQn21S32KdPbcJdLK8", "ok": true, "duration_s": 0.101}
+{"t": 181.651, "n": 72, "ev": "tool_started", "name": "Read", "call_id": "toolu_01YLEAEYmE31E16GgwNxhwta", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 181.719, "n": 73, "ev": "tool_finished", "call_id": "toolu_01YLEAEYmE31E16GgwNxhwta", "ok": true, "duration_s": 0.067}
+{"t": 183.988, "n": 74, "ev": "text", "last_line": "The file passes. Next I check the specs for statements the change makes false, then mark the rows."}
+{"t": 184.839, "n": 75, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01LCmRSpEWJn9HVrGXmDg3fu", "capability": "search", "subagent": false, "input_summary": "schema_version|never_passed"}
+{"t": 184.952, "n": 76, "ev": "tool_finished", "call_id": "toolu_01LCmRSpEWJn9HVrGXmDg3fu", "ok": true, "duration_s": 0.113}
+{"t": 185.933, "n": 77, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01JP9C3egQivBtCEYrmgSzgD", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"t": 186.669, "n": 78, "ev": "tool_finished", "call_id": "toolu_01JP9C3egQivBtCEYrmgSzgD", "ok": true, "duration_s": 0.736}
+{"t": 187.137, "n": 79, "ev": "tool_started", "name": "Edit", "call_id": "toolu_013fkPd7Hxy8QV9HknXL7tYV", "capability": "edit", "subagent": false, "input_summary": "docs/plans/tc1.plan.md"}
+{"t": 187.205, "n": 80, "ev": "tool_finished", "call_id": "toolu_013fkPd7Hxy8QV9HknXL7tYV", "ok": true, "duration_s": 0.069}
+{"t": 187.965, "n": 81, "ev": "tool_started", "name": "Edit", "call_id": "toolu_0137yeVaieb4jii8yuxz2ynv", "capability": "edit", "subagent": false, "input_summary": "docs/plans/tc1.plan.md"}
+{"t": 188.056, "n": 82, "ev": "tool_finished", "call_id": "toolu_0137yeVaieb4jii8yuxz2ynv", "ok": true, "duration_s": 0.091}
+{"t": 188.8, "n": 83, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Mzi2bmCuuANvXgp4UqaDPQ", "capability": "edit", "subagent": false, "input_summary": "docs/plans/tc1.plan.md"}
+{"t": 188.907, "n": 84, "ev": "tool_finished", "call_id": "toolu_01Mzi2bmCuuANvXgp4UqaDPQ", "ok": true, "duration_s": 0.106}
+{"n": 86, "ev": "resources", "t": 2281028.985, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 288752}
+{"t": 193.798, "n": 86, "ev": "text", "last_line": "ARTIFACT phase_note: Ran tests/test_eval_suites.py (24 passed, -n 0); new test for EVS-AC17 failed first with KeyError 'step_cases'. Rows 5.1-5.3 built and marked 2026-12-22: suites.report adds step_…"}
+{"t": 195.121, "n": 87, "ev": "result", "ok": true, "text": "I built rows 5.1 to 5.3. `evals report` now shows, for each unit that holds step cases, how many are reviewed and how many are not. I ran `tests/test_eval_suites.py`, the only file the phase's rows name, with `-n 0`. All 24 tests pass, and the new test failed before the code with `KeyError: 'step_cases'`. I did not run the whole suite.\n\n- **Test (5.1):** `test_report_counts_reviewed_and_unreviewed_step_cases` carries EVS-AC17. It checks four things:\n  - A workflow with no step case gets an empty `step_cases` list and `schema_version` stays 1.\n  - A reviewed case, a never-reviewed case and an edited-after-review case give `{unit: draft, reviewed: 1, not_reviewed: 2}`.\n  - A case of an undeclared unit, a bad role and a folder with no `case.json` are counted in neither number.\n  - The text line `step draft: 1 reviewed, 2 not reviewed` shows both with no recorded result and after a check run.\n- **Code (5.2):** in `suites.py`, `report` adds the `step_cases` key, built from `step_cases_with_review` with units sorted.\n- **Code (5.3):** in `cli/improve.py`, the text of `evals report` adds one line per `step_cases` entry, before the graduate lines and the \"no result\" fallback.\n\nI marked the three rows in the plan. No spec I read is made false: EVS-B33 and EVS-AC17 already describe the counts, and the spec's `never_passed` behaviour is unchanged.\n\nARTIFACT phase_note: Ran tests/test_eval_suites.py (24 passed, -n 0); new test for EVS-AC17 failed first with KeyError 'step_cases'. Rows 5.1-5.3 built and marked 2026-12-22: suites.report adds step_cases from step_cases_with_review (units sorted), evals report text adds \"step <unit>: n reviewed, m not reviewed\" lines before graduate/no-result lines. Deviations: none. No spec found false by the change.", "subtype": "success", "is_error": false, "session_id": "101631fd-f979-4e00-8922-8d4b5e433d88"}
