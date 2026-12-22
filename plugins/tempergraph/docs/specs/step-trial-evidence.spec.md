@@ -19,21 +19,6 @@ What a trial on a step target rests on before it spends, and how far its verdict
 
 ## Behaviours
 
-### STT-B7 An A/A step run records the noise floor
-
-WHEN `improve aa <workflow> --target <step target>` runs THE engine SHALL run each reviewed step case of the target's unit twice on the current version, as the two arms of [STT-B3](step-level-trials.spec.md), and record in a trial record the noise floor (the share of cases whose pair is a win or a loss), the digest of the case set, the version and the cost of each step trial ([PRP-B21](improvement-proposals.spec.md)).
-
-- GIVEN 12 cases of which 3 pair as a win or a loss in the A/A run WHEN it is recorded THEN the noise floor is 3/12 and the record holds the digest, the version and the cost of each step trial
-- GIVEN a case set of 12 cases WHEN a trial on a step target decides THEN it reads the noise floor of the latest A/A record whose case-set digest and version equal its own
-
-### STT-B8 A trial needs a noise run of the current version before it spends
-
-WHEN `improve trial` is given a step target and no A/A step record holds the digest of its case set and the current version of the package THE engine SHALL refuse it before spend with exit 2, writing no trial record and starting no step trial, and name `improve aa`.
-
-- GIVEN no A/A step record for the case set WHEN a trial on a step target is asked THEN it exits 2 naming `improve aa`, writes no trial record and starts no step trial
-- GIVEN an A/A step record whose case-set digest differs from the trial's WHEN a trial is asked THEN it exits 2 naming `improve aa`
-- GIVEN an A/A step record taken on an earlier version of the package WHEN a trial is asked THEN it exits 2 naming `improve aa`
-
 ### STE-B1 The cases that can differ are recorded
 
 WHEN an A/A step run records its trial record THE engine SHALL record the discriminating share, the share of the case set's cases whose step trials of the run are neither all at the target's best value (a pass at the first attempt, or one attempt) nor all at its worst (no pass at the first attempt, or no pass within the retry budget, [EVS-B30](eval-suites.spec.md)), and flag each case as discriminating or not.
@@ -88,7 +73,7 @@ WHEN a trial on a step target is decided with the default parameters (12 reviewe
 
 | Effect on the first-attempt pass rate | 12 cases alike | 12 cases, 3 of them never differ |
 |---|---|---|
-| none (0.5 and 0.5): a false win | 1.7 % | 1.0 % |
+| none (0.5 and 0.5): a false win | 1.9 % | 1.0 % |
 | 0.5 to 0.6 | 13 % | 6 % |
 | 0.5 to 0.75 | 63 % | 32 % |
 | 0.5 to 0.9 | 98 % | 77 % |
@@ -99,6 +84,21 @@ WHEN a trial on a step target ends `not_shown` THE engine SHALL word its result 
 
 - GIVEN a trial that ended `not_shown` with `too_few_pairs` WHEN `improve trial` ends THEN its output holds "not shown with these cases" and not "no effect"
 - GIVEN the record of that trial WHEN `improve show` runs THEN it prints the same words
+
+### STT-B7 An A/A step run records the noise floor
+
+WHEN `improve aa <workflow> --target <step target>` runs THE engine SHALL run each reviewed step case of the target's unit twice on the current version, as the two arms of [STT-B3](step-level-trials.spec.md), and record in a trial record the noise floor (the share of cases whose pair is a win or a loss), the digest of the case set, the version and the cost of each step trial ([PRP-B21](improvement-proposals.spec.md)).
+
+- GIVEN 12 cases of which 3 pair as a win or a loss in the A/A run WHEN it is recorded THEN the noise floor is 3/12 and the record holds the digest, the version and the cost of each step trial
+- GIVEN a case set of 12 cases WHEN a trial on a step target decides THEN it reads the noise floor of the latest A/A record whose case-set digest and version equal its own
+
+### STT-B8 A trial needs a noise run of the current version before it spends
+
+WHEN `improve trial` is given a step target and no A/A step record holds the digest of its case set and the current version of the package THE engine SHALL refuse it before spend with exit 2, writing no trial record and starting no step trial, and name `improve aa`.
+
+- GIVEN no A/A step record for the case set WHEN a trial on a step target is asked THEN it exits 2 naming `improve aa`, writes no trial record and starts no step trial
+- GIVEN an A/A step record whose case-set digest differs from the trial's WHEN a trial is asked THEN it exits 2 naming `improve aa`
+- GIVEN an A/A step record taken on an earlier version of the package WHEN a trial is asked THEN it exits 2 naming `improve aa`
 
 ## Acceptance criteria
 

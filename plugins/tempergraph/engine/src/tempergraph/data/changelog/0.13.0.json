@@ -35,6 +35,23 @@
       "line": "Specification only, not yet built: a trial may run one step and its check on reviewed step cases, beside the whole-run trial.",
       "group": "Improvement loop",
       "note": "Two new specifications, step-level trials and trial case intake and review, and one decision record describe a trial that runs one step and its check on reviewed step cases, graded by the check alone, with a noise floor, a guard against a changed grader and an outcome field that says what is not known. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and no trial runs at a step."
+    },
+    {
+      "id": "E0.13.0-3",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The specifications of step-level trials are corrected: rate guards, pauses counted against their arm, a noise run and a stated chance of showing a true improvement. None of it is built yet.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documents only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "Specification only, not yet built: step-level trials get rate guards with margins, a noise run before spend and a stated chance of showing an improvement.",
+      "group": "Improvement loop",
+      "note": "A design review found that the step-level trial specifications let a guard fire on noise, let a pause, a narrowed step or a lower cost win, spend before a noise run existed and leave the strength of a verdict unstated. The specifications and the decision record now state rate guards with margins, pauses counted against their arm, cost as a guard only, a noise run and a discriminating share before spend, the cases that count, the chance of a verdict and an outcome field that the loop does not turn into a pull request while it is unknown. They are a specification, not yet built: no verb, setting or behaviour of the engine changes."
     }
   ],
   "release": {
