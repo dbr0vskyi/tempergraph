@@ -578,6 +578,9 @@ def _changed_sources(ctx: Any) -> list[str]:
     return [p for p in sources if p not in written]
 
 
+MAX_PARSED_SOURCES = 200  # the changed Python files whose definitions are compared; the rest are undecided
+
+
 def _touched(ctx: Any) -> places.Touched:
     """What the run touched, for the statement of each related spec (FSI-B11): the changed source files, their module
     names and the identifiers whose definition the run added or removed (a removed file's, read at the base). Computed
@@ -594,19 +597,30 @@ def _touched(ctx: Any) -> places.Touched:
 def _touched_now(ctx: Any) -> places.Touched:
     sources = _changed_sources(ctx)
     names: list[str] = []
+    undecided: list[str] = []
     own = routing.own_base(ctx.git)
     created: set[str] = set()
     if own and sources:  # one listing, so a file the run created is not asked of the base (a failed read)
         listed = _git_lines(ctx, f"git diff --name-only --diff-filter=A {own}", reuse=True)
         created = set(listed or [])
-    for p in sources[:200]:
-        if not p.endswith(places.IDENTIFIER_SUFFIXES):
+    for index, p in enumerate(sources):
+        if places.can_parse(p) and not p.endswith(places.PARSED_SUFFIXES):
+            continue  # a data file defines no identifier
+        if not p.endswith(places.PARSED_SUFFIXES) or index >= MAX_PARSED_SOURCES:
+            undecided.append(p)  # a language the program does not parse, or a file beyond the number it parses
             continue
         now = _read_path(ctx, p)
-        base = _at_base(ctx, p) if own and p not in created and not _untracked(ctx, p, True) else None
-        added = [n for n, _ in _added_lines(ctx, p, reuse=True)] if now is not None else []
-        names += places.touched_identifiers(now, base, added)
-    return places.touched(sources, names)
+        fresh = not own or p in created or _untracked(ctx, p, True)
+        base = None if fresh else _at_base(ctx, p)
+        if not fresh and base is None:
+            undecided.append(p)  # tracked at the base but not readable there: nothing to compare with
+            continue
+        got = places.touched_identifiers(now, base)
+        if got is None:
+            undecided.append(p)  # a file that does not parse or is too long to compare
+        else:
+            names += got
+    return places.touched(sources, names, undecided)
 
 
 def _reading_lines(ctx: Any) -> list[str]:

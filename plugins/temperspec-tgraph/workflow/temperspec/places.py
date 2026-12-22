@@ -7,6 +7,8 @@ and the cap of the related-specs list with the count of specs left out."""
 
 from __future__ import annotations
 
+import ast
+import difflib
 import json
 import re
 from collections.abc import Callable, Iterable
@@ -18,20 +20,24 @@ from . import specfmt as fmt
 
 RELATED_CAP = 60
 STATEMENT_CHARS = 4000
-IDENTIFIER_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
-DEF_HEAD = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function)\s+(\w+)")
+PARSED_SUFFIXES = (".py",)  # the files whose definitions the check can parse; any other changed source is undecided
+DATA_SUFFIXES = (".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".txt", ".csv", ".lock", ".svg", ".xml")  # no definitions
+MAX_DIFF_LINES = 20000  # a file longer than this is not compared line by line: undecided
 CODE_SPAN = re.compile(r"`([^`\n]+)`")
 HEADING_LINE = re.compile(r"^#{1,3}\s")
 
 
 @dataclass(frozen=True)
 class Touched:
-    """What the run touched: changed source files, the module names of the Python ones and the identifiers whose
-    definition a changed source file has on a line the run added or removed."""
+    """What the run touched: changed source files, the module names of the Python ones and the identifiers of every
+    function, method or class that has a line the run added or removed inside its range. `undecided` lists the changed
+    files whose identifiers the program could not decide (a language it does not parse, a file that does not parse,
+    a file it could not compare): a spec that names none of the touched is not settled by that."""
 
     files: tuple[str, ...] = ()
     modules: tuple[str, ...] = ()
     names: tuple[str, ...] = field(default=())
+    undecided: tuple[str, ...] = field(default=())
 
 
 def module_names(path: str) -> list[str]:
@@ -44,31 +50,63 @@ def module_names(path: str) -> list[str]:
     return [".".join(parts[i:]) for i in range(len(parts) - 1)]
 
 
-def defined_names(text: str) -> dict[str, int]:
-    """Name -> the line (1-based) where a function or class of that name is defined."""
-    out: dict[str, int] = {}
-    for number, line in enumerate(text.splitlines(), 1):
-        m = DEF_HEAD.match(line)
-        if m:
-            out.setdefault(m.group(1), number)
+def can_parse(path: str) -> bool:
+    """Whether the program decides the identifiers of this changed file: a Python file, or a data file with none."""
+    return path.endswith(PARSED_SUFFIXES + DATA_SUFFIXES)
+
+
+def definitions(text: str) -> list[tuple[str, int, int]] | None:
+    """(name, first line, last line) of every function, method and class of a Python text, a decorator's line the
+    first, nested ones too; None when the text does not parse."""
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    out: list[tuple[str, int, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+            out.append((node.name, first, node.end_lineno or node.lineno))
     return out
 
 
-def touched_identifiers(now: str | None, base: str | None, added: Iterable[int]) -> list[str]:
-    """Identifiers of one changed source file that the run touched: a definition on an added line, a definition the
-    file no longer has, and every definition of a removed file (each of its lines counts as removed, FSI-B11)."""
-    old = defined_names(base) if base else {}
+def changed_lines(now: str, base: str) -> tuple[set[int], set[int]]:
+    """The 1-based lines of the new text the run added and of the old text it removed."""
+    new, old = now.splitlines(), base.splitlines()
+    added: set[int] = set()
+    removed: set[int] = set()
+    for tag, a1, a2, b1, b2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag != "equal":
+            removed.update(range(a1 + 1, a2 + 1))
+            added.update(range(b1 + 1, b2 + 1))
+    return added, removed
+
+
+def touched_identifiers(now: str | None, base: str | None) -> list[str] | None:
+    """The identifiers of one changed Python file that the run touched: each function, method or class with an added
+    line inside its range in the new text or a removed line inside its range in the old text, so a body-only edit, an
+    edit inside a method (the method and its class), a removed body line and a new definition all count; every
+    definition of a removed file. None when the program cannot decide: a text that does not parse or is too long."""
+    old = definitions(base) if base is not None else []
+    new = definitions(now) if now is not None else []
+    if old is None or new is None:
+        return None
     if now is None:
-        return sorted(old)
-    new = defined_names(now)
-    added_lines = set(added)
-    return sorted({n for n, line in new.items() if line in added_lines} | {n for n in old if n not in new})
+        return sorted({n for n, _, _ in old})
+    if base is None:
+        return sorted({n for n, _, _ in new})
+    if max(len(now.splitlines()), len(base.splitlines())) > MAX_DIFF_LINES:
+        return None
+    added, removed = changed_lines(now, base)
+    hit = {n for n, a, b in new if any(a <= x <= b for x in added)}
+    hit |= {n for n, a, b in old if any(a <= x <= b for x in removed)}
+    return sorted(hit)
 
 
-def touched(files: Iterable[str], names: Iterable[str]) -> Touched:
+def touched(files: Iterable[str], names: Iterable[str], undecided: Iterable[str] = ()) -> Touched:
     files = list(dict.fromkeys(files))
     modules = list(dict.fromkeys(m for f in files for m in module_names(f)))
-    return Touched(tuple(files), tuple(modules), tuple(dict.fromkeys(names)))
+    return Touched(tuple(files), tuple(modules), tuple(dict.fromkeys(names)), tuple(dict.fromkeys(undecided)))
 
 
 def _blocks(text: str) -> list[tuple[str, list[tuple[int, str]]]]:
@@ -115,22 +153,34 @@ def _hits(spec_path: str, text: str,
     return out
 
 
-def statement(spec_path: str, text: str, touch: Touched) -> str:
+def _undecided_note(touch: Touched) -> str:
+    shown = ", ".join(touch.undecided[:5]) + (f" and {len(touch.undecided) - 5} more" if len(touch.undecided) > 5 else "")
+    return f"the identifiers of {len(touch.undecided)} changed files were not decided ({shown})"
+
+
+def statement(spec_path: str, text: str | None, touch: Touched) -> str:
     """The statement of one related spec: the ids and lines of the behaviours that name something the run touched,
-    or that it names none with the numbers searched. A statement over 4,000 characters keeps the ids and the lines
-    and says how many names it found instead of listing them."""
+    or that it names none with the numbers searched, or that the program could not decide (a spec it could not read,
+    or changed files whose identifiers it did not decide, FSI-B11): never "names none" then. A statement over 4,000
+    characters keeps the ids and the lines and says how many names it found instead of listing them."""
+    if text is None:
+        return f"Statement of {spec_path}: could not decide, the spec could not be read"
     hits = [(bid, got) for bid, _, got in _hits(spec_path, text, touch)]
     if not hits:
+        if touch.undecided:
+            return (f"Statement of {spec_path}: could not decide, {_undecided_note(touch)}; it names no touched file, "
+                    f"module or decided identifier (searched {len(touch.files)} files, {len(touch.modules)} modules, "
+                    f"{len(touch.names)} identifiers; {len(_blocks(text))} behaviours)")
         return (f"Statement of {spec_path}: names none (searched {len(touch.files)} files, {len(touch.modules)} "
                 f"modules, {len(touch.names)} identifiers; {len(_blocks(text))} behaviours)")
     full = "; ".join(f"{bid} ({_lines(got)}: {', '.join(dict.fromkeys(x for _, m in got for x in m))})"
                      for bid, got in hits)
     line = f"Statement of {spec_path}: names touched code in {full}"
-    if len(line) <= STATEMENT_CHARS:
-        return line
-    count = len({x for _, got in hits for _, m in got for x in m})
-    short = "; ".join(f"{bid} ({_lines(got)})" for bid, got in hits)
-    return f"Statement of {spec_path}: names touched code in {short}; {count} names"
+    if len(line) > STATEMENT_CHARS:
+        count = len({x for _, got in hits for _, m in got for x in m})
+        short = "; ".join(f"{bid} ({_lines(got)})" for bid, got in hits)
+        line = f"Statement of {spec_path}: names touched code in {short}; {count} names"
+    return line + (f"; could not decide further, {_undecided_note(touch)}" if touch.undecided else "")
 
 
 def _lines(got: list[tuple[int, list[str]]]) -> str:
@@ -148,8 +198,8 @@ def left_out_line(left: int, total: int) -> str:
 
 
 def statements(specs: list[str], read: Callable[[str], str | None], touch: Touched) -> list[str]:
-    """One statement line for each spec; a spec that cannot be read is stated as naming none with 0 behaviours."""
-    return [statement(p, read(p) or "", touch) for p in specs]
+    """One statement line for each spec; a spec that cannot be read is stated as undecided."""
+    return [statement(p, read(p), touch) for p in specs]
 
 
 # -- the places of the code judge (judge-places JPL-B1 to JPL-B3) ---------------------------------------------------
@@ -216,11 +266,18 @@ def budget(total: int | None) -> tuple[int, str]:
 
 
 def related_places(specs: list[str], read: Callable[[str], str | None], touch: Touched, used: set[str]) -> list[Place]:
-    """A place for each related spec that names touched code, the spec with the most such behaviours first."""
+    """A place for each related spec that names touched code or that the program could not settle (a spec it could not
+    read, changed files whose identifiers it did not decide), the spec with the most naming behaviours first."""
     found: list[tuple[int, int, Place]] = []
     for index, path in enumerate(specs):
-        hits = _hits(path, read(path) or "", touch)
+        text = read(path)
+        hits = _hits(path, text or "", touch)
         if not hits:
+            if text is None or touch.undecided:
+                why = "the spec could not be read" if text is None else _undecided_note(touch)
+                found.append((0, index, Place(named(f"spec-{path.rsplit('/', 1)[-1].removesuffix('.md').removesuffix('.spec')}", used),
+                                              SPECS, path, "1-" + str(max(1, len((text or "").splitlines()))),
+                                              f"the whole spec, not decided by the check: {why}")))
             continue
         compare = "; ".join(f"{bid} (line{'s' if len(got) > 1 else ''} {', '.join(str(n) for n, _ in got)}): "
                             f"{', '.join(dict.fromkeys(x for _, m in got for x in m))}" for bid, _, got in hits)
