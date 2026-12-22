@@ -36,5 +36,14 @@
       "group": "Install",
       "note": "The PATH change was opt-in through `--add-to-path`, so most installs left the shim off PATH. It is now the default, written once between markers, and `--no-add-to-path` leaves the shell file alone and prints the exact line to add."
     }
-  ]
+  ],
+  "release": {
+    "title": "The launcher finds the installed engine",
+    "intro": "After an install without the PATH change, the plugin's launcher called an installed engine missing. It now runs it, and the install adds the PATH line by default.",
+    "summary": "The plugin's launcher passes every verb to the installed engine's shim, so a missing PATH entry no longer reads as a missing engine. `install` adds the PATH line to your shell file by default.",
+    "highlights": [
+      "The launcher runs the engine's shim for every verb and names the path it looked at when none exists.",
+      "install adds the PATH line once by default; --no-add-to-path declines it and prints the line."
+    ]
+  }
 }
