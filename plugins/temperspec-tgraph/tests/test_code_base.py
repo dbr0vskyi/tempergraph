@@ -76,7 +76,8 @@ class _Ctx(CheckContext):
 READING_DIFF = "git diff --numstat"
 HISTORY_READ = "git log --name-only"  # the two lists of changed paths (PHC-B16, PHC-B19)
 LEAD_READS = ("git status --porcelain", "git diff --unified=0")  # the lines a test added, read for the leads
-READ_ONLY = (READING_DIFF, HISTORY_READ, *LEAD_READS)
+CREATED_READ = "git diff --name-only --diff-filter=A"  # the one listing of the files the run created (JPL places)
+READ_ONLY = (READING_DIFF, HISTORY_READ, CREATED_READ, *LEAD_READS)
 
 
 def _plan_runs(res: Any) -> list[dict[str, Any]]:
