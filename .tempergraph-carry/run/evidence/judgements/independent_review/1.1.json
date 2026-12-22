@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-examined",
+      "evidence": "PARTIAL: Each of the 13 criteria has an Examined item (findings.md:13-25), and the primary source and spec lines hold: antigravity_command.py:59 'def antigravity_command(', :83 'deny = list(READ_ONLY_DENY)', :87 'may_write = ...', :103 'if requires_confinement and (read_only or writes_open)', :112 'args = [*FORMAT_FLAGS...', capabilities.py:72 'step_allow_rules=False', README.md:83, test_antigrav…",
+      "fix": "Correct the test line citations: use test_antigravity_command.py:76, 100, 133, 151, 194, 228, 244 and 190, test_antigravity_gate.py:107, and a line below 639 in test_antigravity_shapes.py for the privacy check (633-637).",
+      "status": "PARTIAL",
+      "place": ".tempergraph/review/findings.md Examined items 1, 2, 3, 4, 5, 7, 8, 9, 11, 13 (test line citations; item 13 cites the nonexistent test_antigravity_shapes.py:1504)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
