@@ -60,11 +60,12 @@ For: F1, F3. Against: F5 and F6, since two identical arms fail the check guard i
 We will run step-level trials beside whole-run trials, graded by the check alone ([STT-B1, STT-B9](../specs/step-level-trials.spec.md)). The targets are `check_first_try` and `check_attempts`; a first-attempt pass includes the case's `expect` assertions, a paused or ungraded trial counts against its arm, and an arm whose ungraded share exceeds the other's by a margin is `not_comparable` ([TCO-B5](../specs/trial-comparability.spec.md)). Cost is a guard and never a target, and the check and attempts guards compare rates with a margin ([STT-B13, STT-B27, STT-B28](../specs/step-level-trials.spec.md)). A trial is refused before spend without an A/A record of the current version, under a minimum discriminating share and with too few pairs that could be non-tied, and counts only out-of-sample cases ([STT-B8, STE-B4 to STE-B6](../specs/step-trial-evidence.spec.md)). The verdict states its chance and says `not_shown` means "not shown with these cases" ([STE-B7, STE-B8](../specs/step-trial-evidence.spec.md)); a step win of unknown outcome opens no pull request from the loop ([STT-B29](../specs/step-level-trials.spec.md)). The new parameters are guesses with provenance `default_no_data` ([IMD-B23](../specs/improvement-data.spec.md)):
 
 - `trial.step_guard_check` 0.10: ten points are about two standard errors between two arms of 60 graded trials at a pass share of 0.9.
+- `trial.step_guard_min_trials` 11: with margin 0.10, one failure in 11 graded trials (0.09) cannot exceed it, so a single failure never fails the check guard.
 - `trial.step_guard_attempts` 0.15: the cost guard's margin, since a retry adds attempts and cost together.
 - `trial.step_ungraded_margin` 0.10: six more ungraded trials of 60 change what an arm reaches, which is more than noise.
 - `trial.step_min_discriminating` 0.5: under half the cases able to differ, 8 non-tied pairs of 12 cases are out of reach.
 - `trial.step_aa_cap_usd`, the value of `trial.step_cap_usd` until the owner sets it: an A/A run costs what a trial costs.
-- `trial.step_min_cases` stays 12, its chance beside it in [STE-B7](../specs/step-trial-evidence.spec.md): 32 percent on a mixed set at an effect of 0.5 to 0.75.
+- `trial.step_min_cases` stays 12, its chance beside it in [STE-B7](../specs/step-trial-evidence.spec.md): 63 percent on 12 cases alike and 32 percent on a mixed set at an effect of 0.5 to 0.75, below 70 percent. 14 cases alike (75 percent) or 20 cases of the mix of 3 in 4 (80 percent) reach it; review of each case is the cost, so the default stays and the owner may raise it.
 
 ## Decision rationale
 

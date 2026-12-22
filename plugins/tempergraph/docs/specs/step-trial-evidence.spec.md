@@ -78,6 +78,8 @@ WHEN a trial on a step target is decided with the default parameters (12 reviewe
 | 0.5 to 0.75 | 63 % | 32 % |
 | 0.5 to 0.9 | 98 % | 77 % |
 
+The default of 12 cases does not reach a 70 % chance for the effect 0.5 to 0.75 (63 % alike, 32 % mixed). The smallest number that does is 14 cases alike (75 %; 13 give 70 % less a point, 69.6 %) and 20 cases of which 15 can differ and 5 never do, the mix of 3 in 4 (80 %; 16 cases of that mix give 63 %). The default stays 12, because a person reviews each case and review is the cost; the owner may raise it.
+
 ### STE-B8 A verdict that is not shown says so
 
 WHEN a trial on a step target ends `not_shown` THE engine SHALL word its result as "not shown with these cases", never as "no effect", and say that these cases did not show an improvement that may exist.
