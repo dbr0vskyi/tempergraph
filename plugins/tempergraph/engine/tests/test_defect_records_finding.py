@@ -1,5 +1,8 @@
 """The finding a defect record gives its thread: read by every reader, clustered by the backlog, followed by the fix
-verb (PPD-AC8, PPD-AC9, PPD-AC10; task le1 AC 5, AC 6, AC 8)."""
+verb (PPD-AC8, PPD-AC9, PPD-AC10; task le1 AC 5, AC 6, AC 8).
+
+Written before the source rows of phase 2 (cause `defect`, lens `defect`, the judge prompt's leave-out); the tests fail
+without those three changes."""
 
 from __future__ import annotations
 
