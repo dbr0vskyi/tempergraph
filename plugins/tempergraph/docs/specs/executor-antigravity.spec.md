@@ -9,6 +9,7 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 - `executor-antigravity-command.spec.md`: the arguments, the arguments never given and the working directory of a session (AGC-B3, AGC-B4, AGC-B5), its deny rules (AGC-B6, AGC-B7) and the tool's credentials never handled (AGC-B17)
 - `executor-interface.spec.md`: cross-executor judge (EXI-B10)
 - `gate-and-human.spec.md`: the class of a refused name (HUM-B24)
+- `run-settings-and-overrides.spec.md`: the fix offered for a refused name (RST-B29)
 - `session-contract.spec.md`: the normalized events (SSN-B7) and the mark on cumulative usage (SSN-B13)
 - `self-improvement.spec.md`: a tool name the view catalog does not map (SIL-B4)
 
@@ -253,7 +254,7 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 - EAG-AC15 (EAG-B23, EAG-B24, EAG-B25): The observed result lines give `ok`, the status, the response as `text`, the session id and the usage figures, with null for an absent figure and `usage_cumulative` true, an error result with no `init` before it gives `ok` false with the error string and the finished reason, and the plain output of a call reads as a result
 - EAG-AC16 (EAG-B26): The observed result with a denied action gives one `denied` event for it and a `result` event with `ok` true, and the observed result with none gives no `denied` event
 - EAG-AC17 (EAG-B8, EAG-B33): The declared capabilities of `antigravity` hold `step_allow_rules`, `restricts_judge_tools`, `enforces_step_tools`, `isolates_user_config` and `judge_mcp` false, and a test pins all five
-- EAG-AC18 (EAG-B32): The observed soft denial gives a `denied` event named `run_command`, a denial of a pair no row holds gives the display name unchanged, and a session result built from each and given to the gate lists `run_command` with the capability `shell` and the display name with no capability and the class `unclassified` ([HUM-B24](gate-and-human.spec.md))
+- EAG-AC18 (EAG-B32): The observed soft denial gives a `denied` event named `run_command`, a denial of a pair no row holds gives the display name unchanged, and, with no failed call of either name in the session's call record, a session result built from each and given to the gate lists `run_command` with the capability `shell` and the display name with no capability, each with the class `unclassified` ([HUM-B24](gate-and-human.spec.md)) and a fix that names feedback and offers no grant ([RST-B29](run-settings-and-overrides.spec.md))
 
 ## Open questions
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The command line, working directory and per-session settings that the `antigravity` executor gives `agy` for a step session and for a read-only session (a judge or a reader), as a result of the facts of a session request: its declared capabilities, its shell command prefixes, whether it runs in an engine worktree, whether it is read-only, whether its declaration requires confinement of its reach to the workspace, the workspace, the bound model name (none for `inherit`), the effort and the print timeout in seconds. Everything given is something a probe of `agy` 1.6.0 observed to take effect; what the tool was not observed to enforce is listed in the result and never claimed. The settings of a read-only session stop writes and commands and leave reads outside the workspace open, so they do not meet the promise of `restricts_judge_tools` that a judge holds its views only ([EXI-B26](executor-interface.spec.md)), and that field stays false unless the promise is narrowed to a judge that cannot write and cannot run commands.
+The command line, working directory and per-session settings that the `antigravity` executor gives `agy` for a step session and for a read-only session (a judge or a reader), as a result of the facts of a session request: its declared capabilities, its shell command prefixes, whether it runs in an engine worktree, whether it is read-only, whether its declaration requires confinement of its reach to the workspace, the workspace, the bound model name (none for `inherit`), the effort and the print timeout in seconds. Everything given is something a probe of `agy` 1.6.0 observed to take effect; what the tool was not observed to enforce is listed in the result and never claimed. The settings of a read-only session stop writes and commands and leave reads outside the workspace open, so they do not meet the promise that a judge holds its views only, which `restricts_judge_tools` makes and the judge executor of a gated step must declare ([EXI-B26](executor-interface.spec.md)); that field turns true on these settings only after the owner has narrowed the promise to a judge that cannot write and cannot run commands.
 
 ## Depends on
 
@@ -129,7 +129,7 @@ WHEN a session declares a capability for which no tool name was observed, a skil
 
 ### AGC-B16 Confinement the tool cannot give is refused
 
-WHEN the declaration requires confinement to the workspace of the writes of a step whose settings leave file writes or commands open, or of the reads of a read-only session, THE executor SHALL give the refusal `confinement_unavailable`, saying that no workspace boundary was observed in `agy` 1.6.0, and give no arguments, working directory or settings.
+WHEN the facts say the declaration requires confinement to the workspace of the writes of a step whose settings leave file writes or commands open, or of the reads of a read-only session, THE executor SHALL give the refusal `confinement_unavailable`, saying that no workspace boundary was observed in `agy` 1.6.0, and give no arguments, working directory or settings.
 
 - GIVEN a step that declares `write` and runs in an engine worktree and a declaration that requires confinement WHEN its result is given THEN the result is the refusal `confinement_unavailable` and holds no arguments and no settings
 - GIVEN a read-only session and a declaration that requires confinement WHEN its result is given THEN the result is the same refusal

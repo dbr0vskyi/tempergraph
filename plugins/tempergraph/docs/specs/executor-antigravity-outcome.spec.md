@@ -9,7 +9,7 @@ The outcome of one `agy` session, named from the session's events and its unread
 - `executor-antigravity.spec.md`: the events and unknown lines the stream gives (EAG-B26, EAG-B27, EAG-B28) and their scrubbing (EAG-B31)
 - `executor-interface.spec.md`: a cause read from structured facts and listed exact text (EXI-B7)
 - `session-contract.spec.md`: the fields of a session result (SSN-B5) and a spent usage allowance (SSN-B11)
-- `budgets-and-failures.spec.md`: what each cause and kind spends (BUD-B1, BUD-B8), what escalates at once (BUD-B11) and a usage limit (BUD-B17)
+- `budgets-and-failures.spec.md`: what each cause and kind spends (BUD-B1, BUD-B8), what escalates at once (BUD-B11), what does not (BUD-B18) and a usage limit (BUD-B17)
 - `run-settings-and-overrides.spec.md`: the escalation for tool access (RST-B29)
 - Outside: the `agy` command-line tool, whose output and exit codes are the facts read
 
@@ -207,5 +207,5 @@ WHEN an outcome is `rule_denied`, `tool_failed` or `soft_denial` THE executor SH
 - AGO-AC15 (AGO-B3, AGO-B19): The table of `agy` shapes kept with the fixtures names every exit code and first error line that a fixture file holds, names a fixture line for each row marked observed, marks a row assumed only for a shape that no observed fixture shows, and holds a row for each class word of AGO-B3
 - AGO-AC16 (EAG-B6): The observed soft denial and a hand-written one whose tool step ended DONE are each named `soft_denial` with `ok` false, `error_kind` `denied` and one denied name, and the notice on the error line is carried scrubbed and clipped
 - AGO-AC17 (AGO-B20, AGO-B7): The observed session whose write call ended in ERROR, given declared capabilities without `write`, and a hand-written one with another message are each named `rule_denied` with `ok` true, the tool name of the write in the denied names and the error type kept, and the two outcomes are the same; the same session given capabilities that hold `write`, given none, or whose failed call stands for no capability is named `tool_failed`
-- AGO-AC18 (AGO-B20): A session result built from the `rule_denied` outcome and given to the gate's decision is not paused while it is ok and unblocked, and pauses the attempt with cause `tool_access`, offering the grant of `write`, when it is blocked or not ok, spending no retry and no infra try (RST-B29, BUD-B11, BUD-B1)
+- AGO-AC18 (AGO-B20): A session result built from the `rule_denied` outcome and given to the gate's decision is not paused while it is ok and unblocked, and pauses the attempt with cause `tool_access`, offering the grant of `write`, when it is blocked or not ok, spending no retry and no infra try (RST-B29, BUD-B11, BUD-B18, BUD-B1)
 - AGO-AC19 (AGO-B21): A write call refused by the observed deny rule and a hand-written one with the same error type and another message are given the same outcome, and the observed soft denial and one whose tool step ended DONE are each named `soft_denial` with the same `ok`, error kind and denied names
