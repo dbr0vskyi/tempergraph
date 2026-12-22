@@ -52,6 +52,36 @@
       "line": "Specification only, not yet built: step-level trials get rate guards with margins, a noise run before spend and a stated chance of showing an improvement.",
       "group": "Improvement loop",
       "note": "A design review found that the step-level trial specifications let a guard fire on noise, let a pause, a narrowed step or a lower cost win, spend before a noise run existed and leave the strength of a verdict unstated. The specifications and the decision record now state rate guards with margins, pauses counted against their arm, cost as a guard only, a noise run and a discriminating share before spend, the cases that count, the chance of a verdict and an outcome field that the loop does not turn into a pull request while it is unknown. They are a specification, not yet built: no verb, setting or behaviour of the engine changes."
+    },
+    {
+      "id": "E0.13.0-4",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "The engine states what it would give Antigravity `agy` for a step and a read-only session, and names a soft denial's tool and a deny-rule failure, in a test; nothing a user runs changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the builder and the class are reachable from no registered executor and no verb; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "AGC-AC1",
+        "AGC-AC2",
+        "AGC-AC3",
+        "AGC-AC4",
+        "AGC-AC5",
+        "AGC-AC6",
+        "AGC-AC7",
+        "AGC-AC8",
+        "EAG-AC17",
+        "EAG-AC18",
+        "AGO-AC17",
+        "AGO-AC18"
+      ],
+      "line": "The engine can state what it would give Antigravity for a step and a read-only session in a test only; no user-visible behaviour changes.",
+      "group": "Runs",
+      "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
     }
   ],
   "release": {

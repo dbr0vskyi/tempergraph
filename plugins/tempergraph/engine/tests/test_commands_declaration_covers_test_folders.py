@@ -216,9 +216,9 @@ def test_ac1_each_command_names_the_exit_code_of_a_failed_test() -> None:  # AC 
         assert not re.search(pattern, "4 errors in 2.26s")
 
 
-def test_ac3_the_command_lists_stay_as_they_were() -> None:  # AC 3 (a guard: the base holds the same lists)
+def test_ac3_the_command_lists_stay_as_they_were() -> None:  # AC 3 (a guard: the base holds the same lists, plus the version check)
     doc = _own()
     assert doc["schema_version"] == 1
     assert doc["commands"] == ["pytest", "python -m pytest", "python3 -m pytest", "ruff check",
-                               "ruff format --check", "mypy", "claude plugin test"]
+                               "ruff format --check", "mypy", "claude plugin test", "python .github/check-versions.py"]
     assert doc["long_commands"] == ["pytest", "python -m pytest", "python3 -m pytest"]
