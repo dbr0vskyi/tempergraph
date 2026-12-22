@@ -71,7 +71,7 @@ def steps_started(ex: ScriptedExecutor) -> int:
 
 @pytest.mark.parametrize("variant", ["observed", "tool step ended DONE"])
 def test_a_soft_denial_pauses_for_tool_access_and_spends_nothing_AGO_AC5(repo: Path, variant: str):
-    # AGO-AC5, EAG-B6, AGO-AC16, BUD-B1, BUD-B11; AC 3
+    # AGO-AC5, EAG-B6, AGO-AC16, BUD-B1, BUD-B11; AC 3; AC 9
     lines, code, notice = soft_denial_variants()[variant]
     res = result_of(lines, code, notice)
     assert (res.ok, res.error_kind, res.denied, res.infra_cause) == (False, "denied", ("run_command",), None)
@@ -129,16 +129,16 @@ def rule_denied_lines(text: str | None = None) -> list[bytes]:
 
 
 def test_an_ok_rule_denied_session_is_not_paused_AGO_AC18(repo: Path):
-    # AGO-AC18, RST-B29: the session is ok and nothing in its output blocks
+    # AGO-AC18, BUD-AC16, RST-B29; AC 10: the session is ok and nothing in its output blocks
     res = result_of(rule_denied_lines(), 0, None, NO_WRITE)
-    assert (res.ok, res.denied) == (True, ("write_to_file",))
+    assert (res.ok, res.error_kind, res.denied) == (True, None, ("write_to_file",))
     out, ex, sleeps = run_gate(repo, res, judges=6)
     assert not (out.exit_code is ExitCode.PAUSED and out.payload.get("reason") == "tool_access"), out.message
     assert steps_started(ex) >= 1 and sleeps == []
 
 
 def test_a_blocked_rule_denied_session_pauses_for_tool_access_and_spends_nothing_AGO_AC18(repo: Path):
-    # AGO-AC18, RST-B29, BUD-B1, BUD-B11: the output holds a BLOCKED line; AC 10
+    # AGO-AC18, BUD-AC16, RST-B29, BUD-B1, BUD-B11: the output holds a BLOCKED line; AC 10
     res = result_of(rule_denied_lines("BLOCKED: could not write the file"), 0, None, NO_WRITE)
     assert res.ok is True and res.denied == ("write_to_file",)
     spec = two_step(default_executor="antigravity")
@@ -156,7 +156,7 @@ def test_a_blocked_rule_denied_session_pauses_for_tool_access_and_spends_nothing
 
 
 def test_a_rule_denied_session_that_is_not_ok_pauses_for_tool_access_AGO_AC18(repo: Path):
-    # AGO-AC18, RST-B29: the same names on a result that is not ok
+    # AGO-AC18, BUD-AC16, RST-B29; AC 10: the same names on a result that is not ok
     ok = result_of(rule_denied_lines(), 0, None, NO_WRITE)
     res = dataclasses.replace(ok, ok=False, error_kind="unknown")
     out, ex, sleeps = run_gate(repo, res)

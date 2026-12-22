@@ -89,6 +89,25 @@ def test_one_change_note_says_the_builder_changes_nothing_a_user_sees_AGC_AC1() 
     assert "no registered executor" in entry["migrate"]["reason"]
 
 
+def test_rule_denied_is_a_class_of_the_executor_only_and_five_fields_stay_false_AC12() -> None:
+    # EAG-AC17; AC 7; AC 12
+    from typing import Literal, get_args, get_origin
+
+    from tempergraph import contracts
+    from tempergraph.executors import antigravity as agy
+    from tempergraph.executors.capabilities import ANTIGRAVITY
+
+    assert "rule_denied" in agy.CLASSES
+    error_kinds = set(get_args(contracts.ErrorKind))
+    assert error_kinds and "rule_denied" not in error_kinds
+    closed = [v for v in vars(contracts).values() if get_origin(v) is Literal]
+    assert contracts.ErrorKind in closed
+    for literal in closed:
+        assert "rule_denied" not in get_args(literal)
+    for flag in ("step_allow_rules", "restricts_judge_tools", "enforces_step_tools", "isolates_user_config", "judge_mcp"):
+        assert getattr(ANTIGRAVITY, flag) is False, flag
+
+
 def test_change_note_says_no_user_visible_change() -> None:
     # AC 5, SSN-AC5
     notes = json.loads((SRC / "data" / "changelog" / "0.12.1.json").read_text(encoding="utf-8"))

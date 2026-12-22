@@ -73,7 +73,7 @@ def accepted():
     return [(f, r) for f in every_facts() if not mod.is_refusal(r := build(**f))]
 
 
-def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tmp_path):  # AGC-AC1
+def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tmp_path):  # AGC-AC1; AC 1
     step = build(capabilities=("read", "shell"), shell_prefixes=("make",), in_worktree=True)
     ro = build(read_only=True)
     for r in (step, ro):
@@ -97,7 +97,7 @@ def test_agc_ac1_result_has_all_parts_and_depends_on_facts_alone(monkeypatch, tm
     assert "PLANTED" not in repr(again) and str(tmp_path) not in repr(again)
 
 
-def test_agc_ac2_arguments_are_constants_and_checked_values():  # AGC-AC2
+def test_agc_ac2_arguments_are_constants_and_checked_values():  # AGC-AC2; AC 2
     n = 0
     for f, r in accepted():
         n += 1
@@ -130,7 +130,7 @@ def test_agc_ac2_arguments_are_constants_and_checked_values():  # AGC-AC2
             build(print_timeout=bad)
 
 
-def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():  # AGC-AC3; AC 11 (read-only golden)
+def test_agc_ac3_read_only_settings_equal_golden_and_ignore_other_facts():  # AGC-AC3; AC 3; AC 11 (read-only golden)
     g = golden("readonly-session.golden.json")
     ro = build(read_only=True, capabilities=("read", "search", "list"))
     assert as_json(ro) == g
@@ -191,7 +191,45 @@ def test_agc_ac4_denies_and_unenforced_per_capability():  # AGC-AC4; AC 11 (both
     assert as_json(build(read_only=True, capabilities=("read", "search", "list"))) == golden("readonly-session.golden.json")
 
 
-def test_agc_ac5_confinement_refused_or_reach_listed():  # AGC-AC5
+def test_agc_ac4_each_capability_alone_shapes_the_denies():  # AGC-AC4; AC 4
+    write_pair = ["write_file(*)", "edit_file(*)"]
+    for cap in TOOL_CAPS:
+        for prefixes in ((), ("make",)) if cap == "shell" else ((),):
+            r = build(capabilities=(cap,), shell_prefixes=prefixes, in_worktree=True)
+            deny = r.settings["permissions"]["deny"]
+            assert not mod.is_refusal(r)
+            writes = cap in ("edit", "write")
+            # the pair of write denies is present exactly when neither edit nor write is declared
+            assert (deny[:2] == write_pair) is (not writes), cap
+            if writes:
+                assert not set(write_pair) & set(deny), cap
+            # command(*) is denied exactly when shell is not declared
+            assert ("command(*)" in deny) is (cap != "shell"), cap
+            # a lone edit or lone write lists the other one, and only the other one
+            for have, other in (("edit", "write"), ("write", "edit")):
+                listed = [e for e in r.unenforced if e.startswith(f"{other}:")]
+                assert bool(listed) is (cap == have), (cap, other)
+                assert not any(e.startswith(f"{cap}:") and "not enforced" in e for e in r.unenforced)
+            # every undeclared capability with no observed spelling is listed with its reason
+            for name in NO_SPELLING:
+                reason = f"{name}: no observed rule spelling" in r.unenforced
+                assert reason is (name != cap), (cap, name)
+            # a declared tool appears in no deny rule
+            assert all(cap not in rule for rule in deny)
+    # outside a worktree the write denies hold even for a declared edit or write
+    for cap in ("edit", "write"):
+        assert build(capabilities=(cap,), in_worktree=False).settings["permissions"]["deny"][:2] == write_pair
+    # shell alone with a prefix leaves commands open and says so
+    sh = build(capabilities=("shell",), shell_prefixes=("make",), in_worktree=True)
+    assert "command(*)" not in sh.settings["permissions"]["deny"]
+    assert "shell prefix make: commands are not narrowed to it" in sh.unenforced
+    assert "shell: the session is wider than declared" in sh.unenforced
+    bare = build(capabilities=("shell",), in_worktree=True)
+    assert "shell: commands are not narrowed" in bare.unenforced
+    assert "shell: the session is wider than declared" in bare.unenforced
+
+
+def test_agc_ac5_confinement_refused_or_reach_listed():  # AGC-AC5; AC 5
     cases = [
         dict(capabilities=("read", "write"), in_worktree=True),
         dict(capabilities=("read",), read_only=True),

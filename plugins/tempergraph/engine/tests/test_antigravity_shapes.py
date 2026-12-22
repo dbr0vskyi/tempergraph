@@ -579,12 +579,20 @@ def spelling_table() -> list[dict[str, Any]]:
 def _given_spellings() -> set[str]:
     from tempergraph.executors import antigravity_command as cmd
 
-    spec = cmd.antigravity_command(
-        capabilities=["read", "write"], shell_prefixes=(), in_worktree=True, read_only=False,
-        requires_confinement=False, workspace="/work", model="model-a", effort="low", print_timeout=90)
-    assert not cmd.is_refusal(spec)
-    given = {a for a in spec.arguments if a.startswith("--")}
-    given |= {f"{cmd.SETTINGS_KEY}.{cmd.DENY_KEY}", *cmd.READ_ONLY_DENY}
+    # AGC-AC8; AC 6: every spelling is read from a built result, not from the module's constants
+    facts: dict[str, Any] = dict(
+        shell_prefixes=(), requires_confinement=False, workspace="/work", model="model-a", effort="low",
+        print_timeout=90)
+    step = cmd.antigravity_command(capabilities=["read", "write"], in_worktree=True, read_only=False, **facts)
+    read_only = cmd.antigravity_command(capabilities=["read"], in_worktree=False, read_only=True, **facts)
+    assert not cmd.is_refusal(step) and not cmd.is_refusal(read_only)
+    given: set[str] = set()
+    for built in (step, read_only):
+        given |= {a for a in built.arguments if a.startswith("--")}
+        for key, value in built.settings.items():
+            for deny_key, rules in value.items():
+                given.add(f"{key}.{deny_key}")
+                given |= set(rules)
     return given
 
 
