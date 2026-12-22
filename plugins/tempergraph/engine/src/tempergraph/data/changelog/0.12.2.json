@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.2",
+  "entries": [
+    {
+      "id": "E0.12.2-1",
+      "audience": "operator",
+      "kind": "fixed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The plugin's launcher runs the installed engine's shim for every verb, so it no longer says the engine is not installed when only PATH is missing.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the launcher's handling of a verb other than install and update changes; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The plugin's launcher runs the installed engine for every verb, not only install and update.",
+      "group": "Install",
+      "note": "With an engine installed and its shim missing from PATH, the launcher used to refuse every verb but install and update with exit 127 and say the engine was not installed. It now runs the shim in the engine home, and names the path it looked at when there is none."
+    },
+    {
+      "id": "E0.12.2-2",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`install` puts the PATH block in the shell file by default; `--no-add-to-path` declines it and prints the line.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a later install adds the PATH block once and `--no-add-to-path` keeps the earlier behaviour; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "install adds the PATH line to your shell file by default; --no-add-to-path declines it.",
+      "group": "Install",
+      "note": "The PATH change was opt-in through `--add-to-path`, so most installs left the shim off PATH. It is now the default, written once between markers, and `--no-add-to-path` leaves the shell file alone and prints the exact line to add."
+    }
+  ]
+}
