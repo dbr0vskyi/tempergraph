@@ -1,7 +1,7 @@
 ---
 task: s3c
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/outside-source-origin.spec.md, plugins/tempergraph/docs/specs/outside-command-results.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md]
 ---
 
