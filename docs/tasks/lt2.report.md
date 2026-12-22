@@ -23,7 +23,51 @@ Each phase ran its own test files as plain commands:
 
 The plan's commands are `cd plugins/temperspec-tgraph && python -m pytest`, `cd plugins/temperspec-tgraph && ruff check .` and `cd plugins/tempergraph/engine && python -m pytest tests/test_version_places.py`. This visit ran them once, through the `tempergraph self-check` preview, after the plan was marked completed. The gate runs them itself.
 
-Specs read for the search of step 7: none beyond the three the plan names. Earlier visits did not run that search either.
+## Related specs read against `checks.py:594-730`
+
+This visit opened the four related specs the check's `Related specs` line names, in full, and read `checks.py:594-730` and `places.py:200-345` (the code those lines call) against them. No code changed in this visit. The code in `checks.py:594-730` is `_touched_now`, `_reading_lines`, `_related_lines`, `_related_list`, `_test_range` and `_place_rows` and `_place_lines`; it writes evidence lines and two files under `.tempergraph/places/` and makes no finding.
+
+`plugins/temperspec-tgraph/docs/specs/criterion-tests.spec.md`:
+
+- CRT-B7 (line 66), the evidence lists the tests that prove each criterion, marking the only proof and a lead: kept. `_place_lines` (`checks.py:713-724`) only reads those lines through `TEST_LINK` (`checks.py:652`) and ranks only-proof tests first, then leads. It does not change the lines.
+- CRT-B5 and CRT-B6 (lines 50 and 58), the leads: kept. `_touched_now` (`checks.py:594-609`) reads changed sources and their definitions to find touched names. It makes no lead and no finding.
+- CRT-B9 (line 81), what the code report says of its tests decides no flag: kept. Places of tests come from the test files named by the criterion links and `_test_range` (`checks.py:655-671`), never from the report's wording.
+- CRT-B1, CRT-B3 and CRT-B4 (lines 19, 34 and 42), the failures about carrying an id and a named test: kept. Nothing at `checks.py:594-730` fails a criterion.
+- CRT-B2, CRT-B8, CRT-B13 and CRT-B16 (lines 27, 73, 110 and 125), the brief's words: kept. Row 4.5 added bullets to `judges/code.md` and moved them; the brief tests in the package (`test_judge_reading.py`, `test_judge_brief_base_proof.py`) pass, and no brief sentence of these behaviours was edited.
+- CRT-B10 to CRT-B12 and CRT-B14 (lines 88, 96, 103 and 117), flags and the verdict: kept. Nothing at `checks.py:594-730` touches a verdict.
+
+`plugins/temperspec-tgraph/docs/specs/plan-rows.spec.md`:
+
+- PRW-B1 and PRW-B2 (lines 21 and 29), the five kinds and a removal row: kept. `_place_rows` (`checks.py:681`) leaves out `test` and `remove` rows and takes the rest, so a removal row's absent file is no place.
+- PRW-B4 and PRW-B5 (lines 44 and 52), a removal row's file: kept. `_place_rows` takes a file only when `_read_path` finds it (`checks.py:684`), and the plan check that refuses the bad rows is not edited.
+- PRW-B3 (line 36), a row for a file under `.claude/` is refused: kept. Such a row never reaches `_place_rows`.
+- PRW-B9 (line 82), words that cut the work down: kept. `_place_rows` copies a row's Change cell into the place's `compare` text (`checks.py:681-688`) and reads no word of it.
+- PRW-B6 to PRW-B8 (lines 60, 67 and 74), the planning steps' briefs: not touched by this change.
+
+`plugins/tempergraph/docs/specs/gate-readers.spec.md`:
+
+- RDR-B1 (line 28), the declaration: kept. `places.MAX_ITEMS` is `MAX_READERS`, 20 (`places.py:160` and `292`); the declaration's `timeout_s` 300 is in `outcome.json` and is a valid value.
+- RDR-B3 (line 43), one reader for each item with a slug id and text of at most 4,000 characters: kept. Each place takes a unique name from `places.named(..., used)` with the `used` set shared across the three kinds (`checks.py:695-721`), and `reader_text` cuts at 4,000 (`places.py:303-306`).
+- RDR-B4 (line 50), a list over `max_items` stops the run: kept. `places.mark` (`places.py:233-249`) marks at most 20 places for a reader, and the callable returns `[]` for a longer list, a missing or an unreadable file instead of raising (`places.py:321-333`).
+- RDR-B5 and RDR-B6 (lines 58 and 66), the readers run between the check and the judge and a self-check starts none: kept. `_place_lines` only writes the list (`checks.py:728-729`); the engine starts the sessions.
+- RDR-B8 (line 80), what a reader is given: kept. The item holds the kind, the path, the lines and what to compare, and nothing of the check's evidence or criteria (`places.py:305`).
+- RDR-B13 (line 115), the verdict is the judge's alone: kept. `_place_lines` returns evidence lines and no finding (`checks.py:730`).
+- RDR-B17 and RDR-B19 (lines 143 and 155), a later attempt reads every item and a gate with no reader to run holds nothing of readers: kept. The list is written again at each attempt (`checks.py:729`), and the file and the document are removed when no place is listed (`places.py:310-313` and `336-340`).
+- RDR-B2, RDR-B7, RDR-B9 to RDR-B12 and RDR-B14 to RDR-B16 and RDR-B18 (the validation, the launch, the guard, the cut, the cost cap, the usage limit, the resume and the record): engine behaviours; `checks.py:594-730` takes no part in them.
+
+`plugins/tempergraph/docs/specs/judge-unopened-places.spec.md`:
+
+- JUO-B1 to JUO-B4 (lines 32 to 58), the files a finding cites and the files the judge session opened: kept. The check lists each place's path in the evidence (`checks.py:730`, `places.py:252-255`), which is the text a finding cites; the count is the engine's, from the judge's own tool calls, and `checks.py:594-730` does not change it. A file that a reader read and the judge did not open is still not "opened" by the judge session in JUO-B2's sense; the brief's words say so, and nothing here changes that.
+- JUO-B5 (line 64), a judgement that rests only on unopened places gives `unread_place` and no retry: kept. `test_judge_places_unchanged.py::test_jrd_ac10_an_unmet_grade_with_the_place_of_a_related_spec_gives_one_retry_and_no_pause` is the guard for the retry and the pause of a related spec's place beyond the budget.
+- JUO-B6 to JUO-B11 (lines 72 to 111), the question, `not_opened`, the record and the documents: engine behaviours; `checks.py:594-730` takes no part in them.
+
+I found no behaviour of these four specs that the change makes false. The three specs the plan names (`judge-places.spec.md`, `file-spec-index.spec.md`, `judge-reading.spec.md`) are the plan's own and were not read again in this visit.
+
+## `ts-code-lean`
+
+The change adds these tests: `test_related_statement.py` (7), `test_judge_places.py` (6), `test_judge_places_readers.py` (5), `test_judge_places_brief.py` (5) and `test_judge_places_unchanged.py` (4). Each is one behaviour or one class of input of a plan row, with the criterion ids its row names. The fourth case of `test_judge_places_unchanged.py` (`ts-code-covered` stays at most 8 leads and fails nothing) is the case row 5.1 asks for, and it carries `JRD-AC10` and `FSI-AC9`. This visit added no test. I did not compare each added test against the other tests of the repository for a duplicate in this visit, and I found no test I know to be a twin, a tautology or pinned to a private name, a call count or a document's wording.
+
+What was added that the task's criteria do not need: nothing in the code. Two edits were made only to make an existing test pass, and both are declared under Deviations: the `READ_ONLY` entry in `tests/test_code_base.py` (no plan row names that file) and the order of three bullets in `judges/code.md` (a file row 4.5 names, with their wording unchanged).
 
 ## Deviations
 
