@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G4",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: The finding says no spec says 'gave none', but grep finds it in proposal-judge.spec.md:75 ('empty when the judge gave none'), friction-causes.spec.md:131, command-run-environment.spec.md:52 and loop-issues.spec.md:194. The core claims check out: JUO-B7 (judge-unopened-places.spec.md:81) lists unopened files only; HUM-B22 (gate-and-human.spec.md:204) covers 'blockers'; GJF-B1 (gate-judgem…",
+      "fix": "Correct the search claim: 'gave none' occurs in proposal-judge.spec.md:75 and three other specs, none about a gate pause's non-met grade. Cite proposal-judge.spec.md:75 as a precedent when settling the scope of 'judge'.",
+      "status": "PARTIAL",
+      "place": "gap_finding G4, first sentence: the search claim that no spec says 'gave none'",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

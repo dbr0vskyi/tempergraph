@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-tri-gaps",
+      "evidence": "UNMET: Concepts are covered by gap rows, and my searches found no spec covering them. The only 'judge_error' behaviour is the reason word in decision-reasons.spec.md line 16, not a count from runs. G4 (note line 66), G6 (line 68) and G8 (line 70) name an owner spec and a cited behaviour ID, but no search that found nothing, which the criterion requires of each gap row.",
+      "fix": "Add to G4, G6 and G8 the search terms run against the spec folders and the result that found nothing.",
+      "status": "UNMET",
+      "place": "docs/tasks/jm1.triage.md G4, G6, G8 rows (lines 66, 68, 70)",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}
