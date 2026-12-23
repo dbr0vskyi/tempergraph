@@ -7,7 +7,7 @@ The trace export is designed in the specs and not built: an `otlp` entry in `sin
 ## Gaps closed
 
 - G1: `plugins/tempergraph/docs/specs/central-run-stats.spec.md` (CST-B10, CST-B28) and the Purpose of `plugins/tempergraph/docs/specs/telemetry-export.spec.md`
-- G2: `plugins/tempergraph/docs/specs/telemetry-export.spec.md` (TEL-B54, TEL-B6, TEL-B51, TEL-B50, TEL-B49, TEL-B5, TEL-B11, TEL-AC8, TEL-AC16)
+- G2: `plugins/tempergraph/docs/specs/telemetry-export.spec.md` (TEL-B54, TEL-B62, TEL-B51, TEL-B50, TEL-B49, TEL-B5, TEL-B11, TEL-AC8, TEL-AC16); TEL-B6 stays the local-receiver refusal, listed as not built, and TEL-B62 decides first
 - G3: `plugins/tempergraph/docs/specs/telemetry-export.spec.md` (TEL-B8, TEL-B58)
 - G4: `plugins/tempergraph/docs/specs/central-run-stats.spec.md` (CST-B27 to CST-B31)
 - G5: `plugins/tempergraph/docs/specs/telemetry-export.spec.md` (TEL-B36, TEL-B60); a size bound is an open question below
@@ -20,7 +20,7 @@ The trace export is designed in the specs and not built: an `otlp` entry in `sin
 
 ## Uncertainties closed
 
-- U1: Owner: b: an `otlp` sink is accepted only for an endpoint on the loopback address, and every other one is refused at preflight with `not_in_release` (TEL-B6, TEL-B55). Given by the operating agent while the owner is away; the owner reviews it at the landing.
+- U1: Owner: b: an `otlp` sink is accepted only for an endpoint on the loopback address, every other one is refused at preflight with `not_in_release` (TEL-B62), and the exporter connects to no other address (TEL-B55). Given by the operating agent while the owner is away; the owner reviews it at the landing.
 - U2: Assumed: a sink with no `signals` gets the spans and no metric (TEL-B11, TEL-B49), and one that lists `metrics` is refused `not_in_release` (TEL-B54). If wrong: such a sink is accepted with a warning and sent spans only, and TEL-B54 drops `signals`.
 - U3: Assumed: `stats export --since` sends the threads of the state root whose latest segment ended on or after the date (UTC) other than by a pause, so stopped and failed threads count as finished, as LOS-B16 counts them, and paused ones do not; naming a paused thread sends it (TEL-B47, TEL-B48). If wrong: TEL-B48 takes paused threads too.
 - U4: Assumed: spans a receiver does not take wait in the sink's outbox as a live run's do, the outbox being in the home folder and not in the thread, and the verb exits 0 as `stats flush` does, printing what it sent and queued (TEL-B36, TSX-B4, TSX-B5). If wrong: the verb exits non-zero or queues nothing.
@@ -36,14 +36,15 @@ The trace export is designed in the specs and not built: an `otlp` entry in `sin
 - `plugins/tempergraph/docs/specs/run-events.spec.md`: EVT-B23 no longer gives TEL and CST as examples of observers
 - `plugins/tempergraph/docs/specs/security.spec.md`: what of SEC-B14 is not built
 - `plugins/tempergraph/docs/specs/README.md`: the new spec's line
-- `plugins/tempergraph/docs/research/opentelemetry-genai-conventions.rsrch.md`: conclusion 6 matches TEL-B6
+- `plugins/tempergraph/docs/research/opentelemetry-genai-conventions.rsrch.md`: conclusion 6 names TEL-B6 as the refusal of a receiver that is not local
 
 ## Decisions
 
 - U1: answered b
 - The endpoint's scheme names the transport: `grpc` and `grpcs` for gRPC, `http` and `https` for HTTP/protobuf (TEL-B8)
 - An `otlp` sink has its own key on each machine (CST-B32), so hashes and ids are stable on one machine and differ between machines
-- A sink alone switches the export on (TEL-B56). The built-in exporter is not one of the observers that `observe.observers` loads from the entry-point group, so ADR `in-process-observers-and-wider-hook-events` stands and no record is written
+- The loopback limit of U1 is a rule of its own (TEL-B62, TEL-B55) and leaves the local-receiver rule (TEL-B6, TEL-B41 to TEL-B43, TEL-B52) as designed and not built; where both would refuse, the word is `not_in_release`
+- A sink alone switches the export on (TEL-B56), with no name in `observe.observers`, which goes on naming what is loaded from the entry-point group. Whether the exporter is built on that observer interface, as a consequence line of ADR `in-process-observers-and-wider-hook-events` foresees, is left to the plan; the record's decision stands either way, so no record is written
 - The header file of a profile is in `config/headers/` of the home folder only (TEL-B59), so no repository decides what secrets are sent
 - The `export` record is defined in TSX: `run-events.spec.md` has no room left under its size limit
 
@@ -62,7 +63,7 @@ The trace export is designed in the specs and not built: an `otlp` entry in `sin
 - CST-B31: the warning of CST-B12
 - CST-B32, TEL-B1 and TEL-B12 (`on one machine`): CST-B11 keeps a sink's key under its `path` (`observe/sinks.py` lines 126-147), which an `otlp` sink lacks
 - TEL-B46 (`of this machine`): `stats` reads this machine's data (CST-B14)
-- TEL-B55: the sending side of U1; a proxy or a redirect would take a trace off the loopback address
+- TEL-B55: the sending side of U1; without it a proxy, a redirect or a name that resolves anew could take a trace off the machine
 - TEL-B58: research note F10 and F18, and the Langfuse example of TEL-B8
 - TEL-B59: the folder is like that of credential profiles (SEC-B12); the line form is an HTTP header line
 - TEL-B60: CST-B12 removes a queued item only after the write returns
@@ -89,12 +90,15 @@ The trace export is designed in the specs and not built: an `otlp` entry in `sin
 - `resume` computes preflight warnings and does not attach them (`run/runner.py` lines 1213-1215 against 1443-1449), so TEL-B38 needs work there
 - The `segment` row's dropped count for a segment with no `export` record (TTM-B2), and `tool` spans where the activity journal was pruned
 - Whether `max_wait_s` bounds each of two `otlp` sinks or their sum (TEL-B44)
+- If the exporter is built on the observer interface, its queue of 1 000 items lies before the 2 048 waiting spans of TEL-B34, and what that first queue drops must still reach the counts of TEL-B45 (TEL-B57)
+- How addresses are compared at preflight and at send (every address of a name, an IPv4-mapped IPv6 address read as its IPv4 address), and which port an `endpoint` that names none connects to (TEL-B62, TEL-B55)
+- A flush keeps all that is not accepted or dropped (TEL-B60), so it hands spans to the sender without filling the queue of TEL-B34
 - `stats export --sink` naming a directory sink; a window with no thread; a thread of a window that cannot be read
 - gRPC carries header names in lower case
 - A managed install: `pip` adds the extra to the engine's environment, and an update builds a new one without it (`install/update.py` lines 395-408, `install/environment.py` lines 126-150)
 - CI installs `'.[dev]'` only (`.github/workflows/ci.yml` lines 36 and 71), and `tests/test_sinks.py` lines 184-195 assert that an `otlp` entry makes `stats` exit 2
 - The guide: a receiver on the same machine only, `grpc://localhost:4317` for gRPC, the install command of a managed install, the word `not_in_release` and the header file
-- The report names what is not built: metrics (TEL-B25 to TEL-B31), the text levels (TCL-B2 to TCL-B4, TCL-B6 to TCL-B8), the local-receiver rule and its sends (TEL-B41 to TEL-B43, TEL-B52), with TEL-B55 as the loopback part of the proxy and redirect rules
+- The report names what is not built: metrics (TEL-B25 to TEL-B31), the text levels (TCL-B2 to TCL-B4, TCL-B6 to TCL-B8), the local-receiver rule and its sends (TEL-B6, TEL-B41 to TEL-B43, TEL-B52), with TEL-B62 and TEL-B55 as the loopback limit that stands until then
 - One change note of kind `added` (`data/changelog/0.13.0.json`), and additions to `cli/observe_cli.py` in one place, as the task states
 
 ## Reach

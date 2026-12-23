@@ -50,13 +50,13 @@ WHEN a sink's `semconv` names a version other than the one the engine release pi
 - GIVEN an engine release pinned to semconv version V WHEN a sink sets a different version THEN the exporter refuses to start, records it and the run proceeds unexported
 - GIVEN the same release WHEN a sink sets V, or sets no `semconv`, THEN the exporter starts
 
-### TEL-B6 Loopback only
+### TEL-B6 Local only
 
-WHEN a run is preflighted with an `endpoint` whose host does not resolve only to loopback addresses (`127.0.0.0/8`, `::1`) THE engine SHALL refuse the sink, with a warning that names the host and the reason `not_in_release`, or `unresolved` when the host does not resolve, so the run starts and sends nothing to it.
+WHEN a run is preflighted with a sink whose `local_only` is `true` or whose `content` is above `none`, and whose `endpoint` is not a local receiver (TEL-B41), THE engine SHALL refuse the sink, with a warning that names the host and the reason `not_local`, or `unresolved` when the host does not resolve, so the run starts and sends nothing to it.
 
-- GIVEN an endpoint on `localhost` WHEN a run is preflighted THEN the sink is accepted
-- GIVEN an endpoint on `10.1.2.3` or on a public host WHEN a run is preflighted THEN the sink is refused with `not_in_release`, the run starts and no byte is sent to it
-- GIVEN a host that does not resolve WHEN a run is preflighted THEN the sink is refused with `unresolved`
+- GIVEN a sink that sets only an `endpoint` on a public host WHEN a run is preflighted THEN it is refused with `not_local` and the run starts
+- GIVEN `content` `messages`, `local_only` `false` and a public endpoint WHEN a run is preflighted THEN the sink is refused with `not_local`
+- GIVEN `local_only` `false`, `content` `none` and a public endpoint WHEN a run is preflighted THEN the sink is accepted
 
 ### TEL-B41 A local receiver
 
@@ -200,7 +200,7 @@ WHEN a run executes and ends THE exporter SHALL add to the run's wall time no mo
 
 ### TEL-B36 Unsent spans go to the outbox
 
-WHEN the spans of a segment or of a stored export could not be sent before the process exits THE exporter SHALL write them to the sink's outbox as OTLP JSON ([CST](central-run-stats.spec.md)).
+WHEN spans of a segment or of a stored export are neither sent nor dropped before the process exits THE exporter SHALL write them to the sink's outbox as OTLP JSON ([CST](central-run-stats.spec.md)).
 
 - GIVEN an endpoint that refuses connections WHEN a run ends THEN the segment's spans are in the sink's outbox as OTLP JSON
 - GIVEN the same endpoint WHEN `stats export` sends a stored thread THEN its spans are in the sink's outbox
@@ -261,12 +261,20 @@ WHEN an `otlp` sink sets `content` to `messages` or `tools`, sets `local_only` o
 - GIVEN `local_only` written out as `true` WHEN a run is preflighted THEN the sink is refused with `not_in_release`
 - GIVEN `content` written out as `none` WHEN a run is preflighted THEN the sink is accepted
 
+### TEL-B62 Only a loopback endpoint is accepted
+
+WHEN a run is preflighted with an `otlp` sink whose `endpoint` host does not resolve only to loopback addresses (`127.0.0.0/8`, `::1`) THE engine SHALL refuse the sink, whatever TEL-B6 decides, with a warning naming the host and the reason `not_in_release`, or `unresolved` when the host does not resolve, so the run starts and sends nothing to it.
+
+- GIVEN an endpoint on `localhost` WHEN a run is preflighted THEN the sink is accepted
+- GIVEN an endpoint on a public host, or on `10.1.2.3`, which TEL-B41 counts as local, WHEN a run is preflighted THEN the sink is refused with `not_in_release`, the run starts and no byte is sent to it
+- GIVEN a host that does not resolve WHEN a run is preflighted THEN the sink is refused with `unresolved`
+
 ### TEL-B55 Connections stay on loopback
 
-WHEN the exporter sends a request THE exporter SHALL connect only to a loopback address, through no proxy, whatever the environment names and wherever a redirect points.
+WHEN the exporter sends a request to a sink that TEL-B62 accepts THE exporter SHALL connect only to a loopback address of the endpoint's host, at the endpoint's port.
 
-- GIVEN `HTTPS_PROXY` naming a proxy WHEN the exporter sends THEN the proxy gets no byte
-- GIVEN a loopback receiver that answers with a redirect to a public address WHEN the exporter sends THEN nothing is sent to that address
+- GIVEN `HTTPS_PROXY` naming a proxy WHEN the exporter sends to `https://localhost:6006` THEN the connection goes to port 6006 on loopback and the proxy gets no byte
+- GIVEN a host that resolved to `127.0.0.1` at preflight and resolves to `10.0.0.5` when the next request is sent WHEN the exporter sends THEN no byte goes to `10.0.0.5`
 
 ### TEL-B56 A sink alone starts the export
 
@@ -297,7 +305,7 @@ WHEN a sink names a `headers_profile` THE engine SHALL read its header lines fro
 
 ### TEL-B60 A flush removes only what was accepted
 
-WHEN a flush of an `otlp` sink ends THE exporter SHALL keep in the sink's outbox every span the receiver did not accept, for a later flush.
+WHEN a flush of an `otlp` sink ends THE exporter SHALL keep in the sink's outbox, for a later flush, every span that the receiver did not accept, apart from the spans that TEL-B42 or TEL-B43 drops.
 
 - GIVEN 300 waiting spans and a receiver that accepts 100 of them before it stops answering WHEN `stats flush` ends THEN 200 spans still wait
 - GIVEN a receiver that answers every request with an error WHEN `stats flush` ends THEN all the spans still wait
@@ -317,7 +325,8 @@ WHEN `tempergraph[otel]` is not installed THE engine SHALL behave in every verb 
 - TEL-AC5 (TEL-B25, TEL-B26, TEL-B27, TEL-B28, TEL-B29, TEL-B30, TEL-B31): An in-memory metric reader over a fixture run holds each of the seven metrics with the instrument and attributes its behaviour names
 - TEL-AC6 (TEL-B7, TEL-B8, TEL-B11, TEL-B58): A stub receiver gets no request from a run with no `otlp` sink, and from a run with one gets its spans and no metric, over gRPC or HTTP/protobuf as the endpoint's scheme names, an HTTP request arriving at a path ending in `/v1/traces`
 - TEL-AC7 (TEL-B9, TEL-B10, TEL-B59): A stub receiver sees the header lines of the file in `config/headers/` on every request, and a header value planted there is in no log, record or error text, also when the receiver rejects the request
-- TEL-AC8 (TEL-B5, TEL-B6, TEL-B54): A preflight with a `semconv` other than the release's pin, a setting that TEL-B54 lists or an endpoint beyond loopback refuses the sink with its reason word, starts the run and sends nothing to it, while the pinned `semconv` and a loopback endpoint are accepted
+- TEL-AC8 (TEL-B5, TEL-B54, TEL-B62): A preflight with a `semconv` other than the release's pin, a setting that TEL-B54 lists or an endpoint beyond loopback refuses the sink with its reason word, starts the run and sends nothing to it, while the pinned `semconv` and a loopback endpoint are accepted
+- TEL-AC23 (TEL-B6): A preflight refuses with `not_local` a sink with a public endpoint whose `local_only` is `true` or whose `content` is above `none`, starts the run and sends nothing to it, and accepts a sink with a public endpoint, `local_only` `false` and `content` `none`
 - TEL-AC17 (TEL-B52, TEL-B53): With `HTTPS_PROXY` set, a stub proxy gets no byte of a request to a loopback receiver of a sink that requires a local receiver, and a package declaration or `--set content=tools` leaves a sink at the level its two files give
 - TEL-AC9 (TEL-B38, TEL-B39): A run with an `otlp` sink and no `tempergraph[otel]`, or with a `headers_profile` whose file is missing or unusable, starts, sends nothing to that sink and records why, the first warning holding the install command
 - TEL-AC10 (TEL-B34, TEL-B35, TEL-B44): Against a receiver that answers no request, a run that makes more than 2 048 spans drops the surplus with the reason `full`, the exporter gives up on a request after 10 seconds and the run's wall time grows by at most `max_wait_s`
@@ -334,4 +343,4 @@ WHEN `tempergraph[otel]` is not installed THE engine SHALL behave in every verb 
 ## Open questions
 
 - Not built yet: metrics (TEL-B25 to TEL-B31, TEL-AC5, and TEL-AC4 for the metric names); a `signals` that lists `metrics` is refused `not_in_release` meanwhile. Owner: engine owner.
-- Not built yet: the local-receiver rule and the rules for its sends (TEL-B41 to TEL-B43, TEL-B52, TEL-AC13, TEL-AC18); meanwhile only a loopback endpoint is accepted (TEL-B6) and nothing is sent beyond loopback (TEL-B55). Owner: engine owner.
+- Not built yet: the local-receiver rule and the rules for its sends (TEL-B6, TEL-B41 to TEL-B43, TEL-B52, TEL-AC13, TEL-AC18, TEL-AC23); meanwhile only a loopback endpoint is accepted (TEL-B62) and every connection stays on loopback (TEL-B55), and both rules go when it is built. Owner: engine owner.

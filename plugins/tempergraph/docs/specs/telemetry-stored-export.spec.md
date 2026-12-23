@@ -6,7 +6,7 @@ A person can send a stored thread, or the threads that finished since a date, to
 
 ## Depends on
 
-- `telemetry-export.spec.md`: the sink, its refusals (TEL-B6, TEL-B54), delivery and the outbox (TEL-B36)
+- `telemetry-export.spec.md`: the sink, its refusals (TEL-B6, TEL-B54, TEL-B62), delivery and the outbox (TEL-B36)
 - `telemetry-trace-mapping.spec.md`: the names of a trace (TTM-B1) and the values a record lacks (TTM-B10)
 - `telemetry-content-levels.spec.md`: the default carries no text (TEL-B3)
 - `local-observability-store.spec.md`: the records a stored thread is read from (LOS-B16)
@@ -43,7 +43,7 @@ WHEN `stats --drops [--since <date>] [--json]` runs THE engine SHALL print, from
 
 ### TEL-B47 A stored thread is exported on request
 
-WHEN `stats export <thread> [--sink <name>]` runs THE engine SHALL send the stored thread to the named `otlp` sink, or the only one, as [TTM-B1](telemetry-trace-mapping.spec.md), [TEL-B3](telemetry-content-levels.spec.md) and the sink's refusals ([TEL-B6, TEL-B54](telemetry-export.spec.md)) say, from the records the store still holds ([LOS-B16](local-observability-store.spec.md)), writing nothing to the state root and calling no model.
+WHEN `stats export <thread> [--sink <name>]` runs THE engine SHALL send the stored thread to the named `otlp` sink, or the only one, as [TTM-B1](telemetry-trace-mapping.spec.md), [TEL-B3](telemetry-content-levels.spec.md) and the sink's refusals ([TEL-B6, TEL-B54, TEL-B62](telemetry-export.spec.md)) say, from the records the store still holds ([LOS-B16](local-observability-store.spec.md)), writing nothing to the state root and calling no model.
 
 - GIVEN a thread that finished a week ago and a receiver started today WHEN `stats export` runs for it THEN the receiver shows the thread as one trace
 - GIVEN a paused thread WHEN `stats export` runs for it THEN the receiver shows its segments so far as one trace
@@ -65,7 +65,7 @@ WHEN a stored thread is exported THE exporter SHALL send the spans and values th
 
 ### TSX-B2 No sink to send to
 
-WHEN `stats export` has no `otlp` sink that it can send to THE engine SHALL exit 2, naming the cause, and send nothing.
+WHEN `stats export` has no `otlp` sink that it can send to, or two or more are configured and no `--sink` names one, THE engine SHALL exit 2, naming the cause, and send nothing.
 
 - GIVEN no `otlp` sink WHEN `stats export a/t` runs THEN it exits 2 and says that no `otlp` sink is configured
 - GIVEN two `otlp` sinks and no `--sink` WHEN `stats export` runs THEN it exits 2 and names the sinks
@@ -80,7 +80,7 @@ WHEN `stats export` ends THE engine SHALL print the number of spans it sent, the
 
 ### TSX-B5 A failing receiver does not fail the verb
 
-WHEN a receiver refuses, rejects or does not answer the requests of `stats export` THE engine SHALL exit 0, with the unsent spans waiting in the sink's outbox ([TEL-B36](telemetry-export.spec.md)).
+WHEN a receiver refuses, rejects or does not answer the requests of `stats export` THE engine SHALL exit 0, with the spans it neither sent nor dropped waiting in the sink's outbox ([TEL-B36](telemetry-export.spec.md)).
 
 - GIVEN a receiver that answers no request WHEN `stats export` runs THEN it exits 0 and a later `stats flush` sends the spans once the receiver is back
 
