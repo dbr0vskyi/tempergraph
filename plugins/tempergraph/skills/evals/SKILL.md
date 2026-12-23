@@ -18,7 +18,7 @@ workflow: read the catalog with `tempergraph list`.
   `partial`: say so and do not read its rates as final.
 - **Re-score a stale judge before a release.** After a change of a step prompt, a judge brief, criteria, or the
   model or tools of a judged step, read `tempergraph evals bar <workflow>` and re-score each gate it shows as
-  `stale` before the release, saying the cap first. `tempergraph evals bar` with no workflow shows every
+  `stale` before the release with `tempergraph evals score <workflow> <gate> --cap <usd>`, naming the cap to the person first. `tempergraph evals bar` with no workflow shows every
   registered workflow.
 - **Read the session before changing a prompt.** When a case or a trial fails, read what the session did
   (`tempergraph why <thread>`, `tempergraph status <thread> --detail`, `tempergraph logs <thread>`, and for a
