@@ -1,19 +1,28 @@
 """Stored reviews read back with no model call: the counts of `improve review summary` and the moves of
-`improve review recheck`."""
+`improve review recheck`.
+
+A record written by hand here has one of two shapes: a review stored with reason words and view turns, or one stored
+before them, after its `review_planned`."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import review
+import pytest
+
+from tempergraph.improve import params, review
 from tempergraph.store.layout import now_iso, run_dir, state_root_path
 
 from .test_cli import cli
-from .test_review_observations import WEB, graded, write_session
+from .test_review_observations import WEB, graded, obs, reviewed, write_session
+
+REMEDY = {"judge_unread": "brief", "judge_shallow": "brief", "judge_out_of_reach": "judge_view",
+          "tool_thrash": "prompt", "made_up": "brief"}
 
 
 def append(path: Path, *rows: dict[str, Any]) -> None:
@@ -26,34 +35,41 @@ def started(root: Path, task: str, version: str = "1.0.0") -> None:
     append(run_dir(root, "demo", task) / "run.jsonl", {"kind": "run_started", "workflow_version": version})
 
 
-def stored(category: str, check: str = "unsupported", why: str | None = None, *, remedy: str = "",
+def planned(root: Path, task: str, slices: dict[str, Any]) -> None:
+    append(review.loop_log(root, "demo", task), {"ts": now_iso(), "kind": "review_planned", "targets": [
+        {"session_key": key, "slices": held} for key, held in slices.items()]})
+
+
+def stored(category: str, check: str = "unsupported", why: str | None = None, *,
            turns: tuple[int, ...] = (1,)) -> dict[str, Any]:
-    return {"category": category, "turns": list(turns), "remedy_class": remedy, "check": check,
-            **({"reason": why} if why else {})}
+    return {"category": category, "turns": list(turns), "remedy_class": REMEDY[category], "confidence": None,
+            "check": check, "corroborated": False, **({"reason": why} if why else {})}
 
 
 def done(root: Path, task: str, key: str, *observations: dict[str, Any], ts: str | None = None,
-         view: bool = True) -> None:
+         old: bool = False) -> None:
+    """A `review_done`; `old` is one stored before reasons and view turns were, its turns those of its plan."""
     append(review.loop_log(root, "demo", task),
            {"ts": ts or now_iso(), "kind": "review_done", "session_key": key, "observations": list(observations),
-            **({"view_turns": [[1, 1]]} if view else {})})
+            "kept": sum(1 for o in observations if o["check"] == "kept"), "none_found": False,
+            **({} if old else {"view_turns": [[1, 1]]})})
 
 
 def test_srv_ac62_summary_counts_stored_reviews_of_a_window(repo: Path) -> None:  # SRV-AC62, AC 5
     root = state_root_path(repo)
     started(root, "S-1")
     started(root, "S-2", "2.0.0")
-    unread = ("judge_unread", "brief")
-    done(root, "S-1", "draft.1.judge", stored(unread[0], "kept"), stored(unread[0], why="fact_not_held"))
-    done(root, "S-1", "draft.2.judge", stored(unread[0]))  # stored before reasons were: no reason word
+    done(root, "S-1", "draft.1.judge", stored("judge_unread", "kept"), stored("judge_unread", why="fact_not_held"))
+    planned(root, "S-1", {"draft.2.judge": "all"})
+    done(root, "S-1", "draft.2.judge", stored("judge_unread"), old=True)  # no reason word
     done(root, "S-1", "draft.3.judge")
     done(root, "S-1", "draft.3.judge")
     done(root, "S-1", "draft.4.judge", stored("made_up", why="unknown_category"))
     done(root, "S-1", "draft.1.step")
     done(root, "S-1", "draft.1.step", stored("tool_thrash", "kept"))
-    done(root, "S-1", "draft.2.step", stored("tool_thrash", why="turn_not_in_view"))
-    old = (datetime.now(UTC) - timedelta(days=8)).isoformat()
-    done(root, "S-1", "draft.9.judge", stored(unread[0], "kept"), ts=old)
+    done(root, "S-1", "draft.2.step", stored("tool_thrash", why="turn_not_in_view", turns=(2,)))
+    before_window = (datetime.now(UTC) - timedelta(days=8)).isoformat()
+    done(root, "S-1", "draft.9.judge", stored("judge_unread", "kept"), ts=before_window)
     done(root, "S-2", "draft.1.judge", stored("judge_shallow", "kept"))
     (run_dir(root, "demo", "S-1") / "sessions" / "draft.1.judge").mkdir(parents=True)
 
@@ -90,33 +106,39 @@ def test_srv_ac62_summary_counts_stored_reviews_of_a_window(repo: Path) -> None:
     assert "3 of 4" in text
 
 
-def test_srv_ac63_recheck_prints_the_moves_and_writes_nothing(repo: Path) -> None:  # SRV-AC63, AC 6
+def test_srv_ac63_recheck_prints_the_moves_and_writes_nothing(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SRV-AC63, AC 6
     root = state_root_path(repo)
+    # a review the engine keeps today, under a read share that a later rule then lowers
+    changed = tuple(f"f{i}.py" for i in range(12))
+    write_session(root, "draft.1.judge", reads=changed[:1], changed=changed, task="R-2")
+    reviewed(root, {"draft.1.judge": [obs("judge_trusts_report", "brief")]}, task="R-2")
+    share = params.PARAMS["digest.judge_read_share"]
+    monkeypatch.setitem(params.PARAMS, share.name, dataclasses.replace(share, value=0.05))
+
     started(root, "R-1")
     said = graded("UNVERIFIABLE", evidence=f"the claim cites {WEB}")
-    dropped = (stored("judge_unread", why="fact_not_held", remedy="brief"),
-               stored("judge_out_of_reach", why="unknown_category", remedy="judge_view"))
-    for n in (1, 2, 3):
-        write_session(root, f"draft.{n}.judge", said=said, task="R-1")
-    done(root, "R-1", "draft.1.judge", *dropped)
-    done(root, "R-1", "draft.2.judge", *dropped)
-    # no `view_turns`: the turns are those of the slices the earlier plan read
-    append(review.loop_log(root, "demo", "R-1"), {"ts": now_iso(), "kind": "review_planned", "targets": [
-        {"session_key": "draft.3.judge", "slices": [[1, 1]]}, {"session_key": "draft.2.step", "slices": [[2, 2]]}]})
-    done(root, "R-1", "draft.3.judge", *dropped, view=False)
-    write_session(root, "draft.1.step", task="R-1")
-    done(root, "R-1", "draft.1.step", stored("tool_thrash", "kept", remedy="prompt"), stored("made_up"))
-    write_session(root, "draft.2.step", task="R-1")
-    done(root, "R-1", "draft.2.step", stored("instruction_ignored", remedy="prompt", turns=(1,)),
-         stored("instruction_ignored", remedy="prompt", turns=(2,)), view=False)
+    dropped = (stored("judge_unread"), stored("judge_out_of_reach"))
+    write_session(root, "draft.1.judge", said=said, task="R-1", later=1)
+    write_session(root, "draft.2.judge", said=said, task="R-1")
+    write_session(root, "draft.3.judge", said=said, task="R-1")
     write_session(root, "draft.4.judge", said=said, task="R-1")  # its logs are pruned, its digest stays
     for name in ("activity.jsonl", "raw.jsonl"):
         (run_dir(root, "demo", "R-1") / "sessions" / "draft.4.judge" / name).unlink()
-    done(root, "R-1", "draft.4.judge", dropped[1])
-    done(root, "R-1", "draft.5.judge", dropped[1])  # no stored digest
+    write_session(root, "draft.1.step", task="R-1")
+    planned(root, "R-1", {key: [[1, 1]] for key in (
+        "draft.1.judge", "draft.2.judge", "draft.3.judge", "draft.4.judge", "draft.5.judge", "draft.1.step")})
+    # turn 2 of the first judge is not in the slice its plan read, so that observation stays dropped
+    first = (*dropped, stored("judge_out_of_reach", turns=(2,)))
+    done(root, "R-1", "draft.1.judge", *first, old=True)
+    done(root, "R-1", "draft.2.judge", *dropped, old=True)
+    done(root, "R-1", "draft.3.judge", *dropped, old=True)
+    done(root, "R-1", "draft.4.judge", dropped[1], old=True)
+    done(root, "R-1", "draft.5.judge", dropped[1], old=True)  # no stored digest
+    done(root, "R-1", "draft.1.step", stored("made_up"), old=True)
     evidence = review.review_dir(root, "demo", "R-1") / "draft.1.judge.json"
     evidence.parent.mkdir(parents=True)
-    evidence.write_text(json.dumps({"session_key": "draft.1.judge", "observations": list(dropped)}), encoding="utf-8")
+    evidence.write_text(json.dumps({"session_key": "draft.1.judge", "observations": list(first)}), encoding="utf-8")
 
     def state() -> dict[str, bytes]:
         return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -126,14 +148,14 @@ def test_srv_ac63_recheck_prints_the_moves_and_writes_nothing(repo: Path) -> Non
     assert code == 0, err
     assert (doc["workflow"], doc["version"], doc["window"]) == ("demo", None, "all")
     moves = {m["category"]: (m["to_kept"], m["to_dropped"], m["not_checked"]) for m in doc["moves"]}
-    assert moves == {"judge_out_of_reach": (3, 0, 2), "judge_unread": (0, 0, 0), "tool_thrash": (0, 1, 0),
-                     "instruction_ignored": (1, 0, 0), "unknown": (0, 0, 0)}
+    assert moves == {"judge_out_of_reach": (3, 0, 2), "judge_unread": (0, 0, 0), "judge_trusts_report": (0, 1, 0),
+                     "unknown": (0, 0, 0)}
     code, text, _ = cli(repo, None, "improve", "review", "recheck", "demo")
     assert code == 0 and "plan:" not in text
     assert any("judge_out_of_reach" in ln and "3" in ln for ln in text.splitlines())
     assert state() == before
 
     code, shown, _ = cli(repo, None, "improve", "review", "show", "demo/R-1", "--json")
-    assert [d["reason"] for d in shown["sessions"][0]["dropped"]] == ["fact_not_held", "unknown_category"]
+    assert [d["reason"] for d in shown["sessions"][0]["dropped"]] == ["not_recorded"] * 3
     code, doc, _ = cli(repo, None, "improve", "review", "recheck", "demo", "--version", "9.9.9", "--json")
     assert code == 0 and doc["moves"] == []

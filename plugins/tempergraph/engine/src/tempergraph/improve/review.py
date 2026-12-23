@@ -984,7 +984,7 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
         except (OSError, ValueError):
             continue
         unit = digestmod.parse_key(str(doc.get("session_key")))[0]
-        kept =[{**o, "corroborated": True, "review_weight": weights[(unit, str(o.get("category")))]}
+        kept = [{**o, "corroborated": True, "review_weight": weights[(unit, str(o.get("category")))]}
                 if (unit, str(o.get("category"))) in weights else o
                 for o in doc.get("observations") or [] if o.get("check") == "kept"]
         sessions.append({"session_key": doc.get("session_key"),

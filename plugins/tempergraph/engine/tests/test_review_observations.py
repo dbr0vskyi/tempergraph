@@ -12,6 +12,7 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
+from tempergraph.executors.summary import input_summary
 from tempergraph.improve import digest, report_sets, review
 from tempergraph.improve.record import append_findings, read_findings
 from tempergraph.store.layout import run_dir, state_root_path
@@ -21,7 +22,7 @@ from .test_cli import cli
 from .test_run import DRAFT, REVIEW, go, judge, registry
 
 WEB = "https://example.org/the-source"
-OUTSIDE = "<outside workspace>/notes.txt"
+OUTSIDE = str(input_summary("read", "Read", {"file_path": "/elsewhere/notes.txt"}))  # what the writer gives
 CANARY = "CANARY-9f3a"
 FILE_TOOLS = ["Read", "Grep", "Glob"]
 
@@ -39,9 +40,9 @@ def graded(status: str = "MET", *, evidence: str = "", gap: bool = False, summar
 
 def write_session(root: Path, key: str, *, said: str | None = None, tools: list[str] = FILE_TOOLS,
                   reads: tuple[str, ...] = ("a.py",), changed: tuple[str, ...] = (), refused: int = 0,
-                  in_journal: bool = False, task: str = "T-1") -> dict[str, Any]:
+                  in_journal: bool = False, task: str = "T-1", later: int = 0) -> dict[str, Any]:
     """A written session of the run `demo/<task>` with its logs and digest; `said` is its final answer, held in the
-    raw stream or, with `in_journal`, in the journal only."""
+    raw stream or, with `in_journal`, in the journal only. Its reads are turn 1, and `later` text turns follow."""
     folder = run_dir(root, "demo", task)
     session = folder / "sessions" / key
     session.mkdir(parents=True)
@@ -53,6 +54,7 @@ def write_session(root: Path, key: str, *, said: str | None = None, tools: list[
         blocks.append({"type": "tool_use", "id": f"r{i}", "name": "Read", "input": {}})
     journal += [{"ev": "denied", "name": "Read"}] * refused
     raw: list[dict[str, Any]] = [{"type": "assistant", "message": {"content": blocks}}]
+    raw += [{"type": "assistant", "message": {"content": [{"type": "text", "text": "more"}]}}] * later
     if said is not None and in_journal:
         journal.append({"ev": "result", "text": said})
     elif said is not None:
@@ -171,7 +173,9 @@ def test_srv_ac61_show_lists_each_dropped_observation(repo: Path) -> None:  # SR
     assert [o["reason"] for o in done["observations"]] == [r for _, _, r in want]
     assert done["view_turns"] == [[1, 1]]
 
-    stored = {"category": "tool_thrash", "turns": [2], "check": "unsupported", "note": CANARY}
+    # a review stored before reason words were
+    stored = {"category": "tool_thrash", "turns": [2], "remedy_class": "prompt", "confidence": None,
+              "check": "unsupported", "corroborated": False, "note": CANARY}
     (review.review_dir(root, "demo", "V-1") / "review.1.step.json").write_text(
         json.dumps({"session_key": "review.1.step", "observations": [stored]}), encoding="utf-8")
     code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-1", "--json")
