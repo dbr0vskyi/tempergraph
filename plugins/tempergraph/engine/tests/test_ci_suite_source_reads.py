@@ -38,7 +38,8 @@ OTHER_JOBS = ["lint", "engine (3.11)", "engine (3.12)", "monitor"]
 ALL_JOBS = SUITE_JOBS + ["site"] + OTHER_JOBS
 ZEROS = "0" * 40
 REPOSITORY = "dbr0vskyi/tempergraph"
-PUSH_LINE = 'PUSH_URL = f"https://github.com/{REPOSITORY}.git"'
+PUSH_LINE = (
+    'PUSH_URLS = (f"https://github.com/{REPOSITORY}.git", f"git@github.com:{REPOSITORY}.git")')
 
 GH_SCRIPT = r'''#!__PYTHON__
 import json
@@ -205,7 +206,7 @@ class World:
         assert PUSH_LINE in text
         # the program pushes to its one pinned address: the tests give it a local bare repository instead
         (self.repo / ".github" / "ci-suite-source.py").write_text(
-            text.replace(PUSH_LINE, f"PUSH_URL = {str(self.remote)!r}"), encoding="utf-8")
+            text.replace(PUSH_LINE, f"PUSH_URLS = ({str(self.remote)!r},)"), encoding="utf-8")
         self.sha = self.commit("first")
         self.state: dict[str, Any] = {"runs": [], "calls": [], "changes": [], "refuse": [], "garble": [],
                                       "ask": None}
@@ -349,7 +350,7 @@ class World:
         import io
 
         program = load_program()
-        program.PUSH_URL = str(self.remote)  # never the real address
+        program.PUSH_URLS = (str(self.remote),)  # never the real addresses
         if poll is not None:
             program.POLL_S = poll
         out = io.StringIO()

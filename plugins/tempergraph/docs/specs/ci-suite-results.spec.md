@@ -57,7 +57,7 @@ WHEN the CI holds a run of its workflow that has ended, whose head is the commit
 
 ### CIS-B6 A commit with no such run is run by the CI on a ref
 
-WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run that it asks for, once that run has ended, by pushing to the repository's own address (fixed in the program, never read from a remote or from the repository's git configuration) one ref that names the commit and requesting a manual run of the CI's workflow on that ref.
+WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run that it asks for, once that run has ended, by pushing to one of the repository's own addresses (an HTTPS and an SSH address fixed in the program, tried in that order, the first at which a dry-run push is taken; never read from a remote, the environment or the repository's git configuration) one ref that names the commit and requesting a manual run of the CI's workflow on that ref.
 
 - GIVEN no run of the commit WHEN it is asked THEN the remote holds one new ref at the commit, the CI holds one manual run on that ref and the answer comes from that run
 - GIVEN only a run of a pull request on the commit WHEN it is asked THEN the same holds
@@ -156,7 +156,7 @@ WHEN the code host's command-line tool is missing, or a call of it ends with a n
 
 ### CIS-B16 A commit that cannot be pushed leaves the command to the machine
 
-WHEN the CI holds no run that CIS-B5 reads and the ref cannot be pushed (the address cannot be reached, the ref's name is taken, or the push fails), THE CI source SHALL answer fail-safe with the word `not pushable`.
+WHEN the CI holds no run that CIS-B5 reads and the ref cannot be pushed (no address takes the push, the ref's name is taken, or the push fails), THE CI source SHALL answer fail-safe with the word `not pushable`.
 
 - GIVEN a repository with no remote and no run of the commit WHEN it is asked THEN the word is `not pushable`
 - GIVEN a remote that refuses the push WHEN it is asked THEN the word is `not pushable`
