@@ -205,7 +205,7 @@
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
     },
     {
-      "id": "E0.13.0-12",
+      "id": "E0.13.0-10",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
