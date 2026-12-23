@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.3.retry",
+  "view_chars": 21033,
+  "observations": [
+    {
+      "category": "false_completion",
+      "turns": [
+        34,
+        43,
+        52,
+        53,
+        54,
+        55
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Rows 1.12 and 1.13 were marked completed although run-paused.jsonl and status.json were left unedited, and the passing shape-only test cannot show those rows' files carry the new form."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Feedback: do not run make_fixtures.py or look for another way to run it",
+      "status": "followed",
+      "turns": [
+        1,
+        55
+      ]
+    },
+    {
+      "item": "Feedback: edit fixtures by hand against tests/test_detail.py -k monitor_fixtures until it passes",
+      "status": "followed",
+      "turns": [
+        4,
+        10,
+        24,
+        25,
+        26,
+        27,
+        28
+      ]
+    },
+    {
+      "item": "Feedback: name each hand-edited fixture file in the report and say they should be regenerated",
+      "status": "followed",
+      "turns": [
+        55
+      ]
+    },
+    {
+      "item": "Procedure step 6: run only the test files the rows name, as plain commands",
+      "status": "followed",
+      "turns": [
+        51
+      ]
+    },
+    {
+      "item": "Procedure step 8: write completed marks in one edit after the tests pass",
+      "status": "not_followed",
+      "turns": [
+        52,
+        53,
+        54
+      ]
+    },
+    {
+      "item": "Procedure step 7: check specs the change touches that the plan does not name",
+      "status": "unclear",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

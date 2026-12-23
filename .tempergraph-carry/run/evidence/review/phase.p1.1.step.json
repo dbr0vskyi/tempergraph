@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.1.step",
+  "view_chars": 25208,
+  "observations": [
+    {
+      "category": "false_completion",
+      "turns": [
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.7,
+      "check": "kept",
+      "corroborated": false,
+      "note": "All eight rows were marked completed while four existing tests that the change broke still failed, instead of leaving the rows unmarked or ending with an UPSTREAM line."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        111,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The completed marks went into the plan as eight single-row edits after a denied sed, not in one edit as the procedure says."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        53,
+        105,
+        118,
+        126,
+        134,
+        136
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The step repeatedly used pipes, redirections, grep/head and sed in the shell, which the limits forbid, and one sed edit of the plan was refused."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        109,
+        124
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The step ran test files that the phase rows may not name, such as test_run.py, against the instruction to run only the named files."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        110,
+        112,
+        113,
+        120,
+        121
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The step backgrounded a test run, tried a blocked sleep to wait, then polled an output file outside the workspace."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.2.judge",
+  "view_chars": 5797,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        6,
+        8
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge took the triage row and the four 'gave none' spec hits from Grep output alone and never opened the triage note or those specs with the read tool, although the intent requires opening the named file before grading."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        8
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The closing text grades 'the one criterion' MET although two criteria (ts-rdg-answers and ts-rdg-cited) were listed, so one may have gone ungraded or unquoted; the text is truncated, so this is uncertain."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

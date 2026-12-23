@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.2.retry",
+  "view_chars": 12870,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "The previous attempt was not accepted: fix the CAN-B6 citation (ts-rdg-cited)",
+      "status": "followed",
+      "turns": [
+        2,
+        8,
+        9
+      ]
+    }
+  ],
+  "none_found": true
+}

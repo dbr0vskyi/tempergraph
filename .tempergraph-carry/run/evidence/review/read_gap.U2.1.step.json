@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U2.1.step",
+  "view_chars": 10075,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        10
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The finding opens with 'Answered: no.' where the brief requires 'Not answered:' when no file states the answer, so the opener contradicts its own body."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        5,
+        9,
+        10
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The finding claims a search of batch-queue/tasks/jm1* and the cli and help specs that no turn shows, so its stated search coverage is wider than the recorded calls."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "read-only: no write, no command",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        9
+      ]
+    },
+    {
+      "item": "open an uncertainty row finding with Answered:/Not answered:",
+      "status": "not_followed",
+      "turns": [
+        10
+      ]
+    },
+    {
+      "item": "cite file and lines for each claim",
+      "status": "unclear",
+      "turns": [
+        10
+      ]
+    },
+    {
+      "item": "end with Reach: files for code read that the row does not name",
+      "status": "unclear",
+      "turns": [
+        10
+      ]
+    }
+  ],
+  "none_found": false
+}

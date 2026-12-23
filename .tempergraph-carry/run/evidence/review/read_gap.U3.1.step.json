@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U3.1.step",
+  "view_chars": 10231,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        3,
+        5,
+        12,
+        13
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Two searches were re-run with overlapping patterns (flip|contradict, changed_total) that earlier searches had already covered."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        4,
+        11,
+        15
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session said it would check the calibration code but read only one spec before concluding, so the finding rests mostly on grep snippets rather than read code ranges."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read-only limits (no write, no command, stay in working directory)",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        5,
+        6,
+        8,
+        9,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "item": "Open question finding starts with Answered: or Not answered:",
+      "status": "followed",
+      "turns": [
+        15
+      ]
+    },
+    {
+      "item": "Procedure step 2: read the code the row concerns, narrowly",
+      "status": "unclear",
+      "turns": [
+        3,
+        5,
+        6,
+        9,
+        11
+      ]
+    },
+    {
+      "item": "Procedure step 6: end with Reach: for adjacent code",
+      "status": "unclear",
+      "turns": [
+        15
+      ]
+    },
+    {
+      "item": "Finding at most 2,400 characters on one line, ending with ARTIFACT gap_finding marker",
+      "status": "unclear",
+      "turns": [
+        15
+      ]
+    },
+    {
+      "item": "Use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

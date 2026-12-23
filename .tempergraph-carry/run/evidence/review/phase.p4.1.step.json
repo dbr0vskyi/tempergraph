@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p4.1.step",
+  "view_chars": 22088,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        19,
+        20,
+        21,
+        23,
+        32,
+        36,
+        38,
+        53,
+        54,
+        66
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.9,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Source files were changed before either test file was written, and the first test run passed, so no test was seen failing first as the test-first rule requires."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        92,
+        94,
+        95,
+        96,
+        97,
+        100,
+        101,
+        102,
+        104,
+        105
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The plan marks were meant to go in one edit but were written as about nine separate edits after a refused sed attempt."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        24,
+        25,
+        26,
+        27,
+        32,
+        33,
+        34,
+        35,
+        36,
+        98,
+        103
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "issue_context.py was read four times and edited five times in a row, and two plan edits failed (a nonexistent placeholder file and a not_found string)."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

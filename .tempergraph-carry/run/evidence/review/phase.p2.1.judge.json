@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.1.judge",
+  "view_chars": 8334,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        8,
+        9,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the test rows of 2.1 and 2.2 from grep-printed line numbers and did not open the test files or params.py, leaving 3 of 6 changed files unread, so those rows should have been PARTIAL with unread set."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        11
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The verdict speaks of 'both criteria' and its visible text gives no ts-phs-scope grade against the first changed-paths list, though that criterion was listed."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

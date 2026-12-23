@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G7.1.step",
+  "view_chars": 11015,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        19,
+        21
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.7,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session found hits for the row's own search terms in a spec and an ADR, left them unopened, and reported the rule as not found, although the brief says to read the documents and not to leave existing files unread."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        21
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The finding presents a negative result for a row marked findable while admitting that the candidate files were never opened, so the answer is incomplete."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        21
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The final message appears to be multi-line bullet markdown where the brief requires a single-line ARTIFACT gap_finding marker, but the view is truncated so this is unconfirmed."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        4,
+        5,
+        7,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.2,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Several overlapping fingerprint greps were run before the code was read, which a single targeted search could have covered."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

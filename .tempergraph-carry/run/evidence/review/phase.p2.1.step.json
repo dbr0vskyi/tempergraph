@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.1.step",
+  "view_chars": 19203,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        72,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The plan marks were meant to go in one edit, but the session tried a denied sed and then used seven separate Edit calls, one per row."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        15,
+        34
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "About 112k tokens were read through many greps and reads of record shapes before the first test was written."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Write tests first and see them fail for the right reason",
+      "status": "followed",
+      "turns": [
+        38,
+        48,
+        52
+      ]
+    },
+    {
+      "item": "Mark all rows in one edit of the plan",
+      "status": "not_followed",
+      "turns": [
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81
+      ]
+    },
+    {
+      "item": "Run only the commands the repository declares, one per call",
+      "status": "not_followed",
+      "turns": [
+        72
+      ]
+    },
+    {
+      "item": "Run only the test files the rows name",
+      "status": "followed",
+      "turns": [
+        52,
+        65,
+        68
+      ]
+    },
+    {
+      "item": "Check specs touched but not named by the plan",
+      "status": "followed",
+      "turns": [
+        70,
+        71
+      ]
+    },
+    {
+      "item": "End with an ARTIFACT phase_note line",
+      "status": "unclear",
+      "turns": [
+        82
+      ]
+    }
+  ],
+  "none_found": false
+}

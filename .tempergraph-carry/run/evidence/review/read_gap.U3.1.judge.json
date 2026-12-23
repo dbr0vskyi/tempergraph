@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U3.1.judge",
+  "view_chars": 6505,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        15
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge took the U3 triage row from a Grep result and never opened the triage note with Read, though the brief says to open the file a row names before grading."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        9,
+        13,
+        15
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge graded the 'Not answered' finding MET while admitting it did not re-run the 'fault share' search, so the claim that the term is undefined rests on the finding's own statement."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

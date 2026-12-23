@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.3.judge",
+  "view_chars": 9591,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        1,
+        2,
+        4
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded whether rows really implement their requirements without opening any file a row names, though read, search and list were available and the intent says to open them first."
+    },
+    {
+      "category": "judge_trusts_report",
+      "turns": [
+        4
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge took the design sections as unchanged on the step's claim and on internal consistency, with no earlier plan copy or code to check against."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

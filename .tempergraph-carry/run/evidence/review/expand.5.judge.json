@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.5.judge",
+  "view_chars": 9917,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        3,
+        4,
+        6,
+        7,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge claimed to spot-check three files but only grepped and globbed them, never opening one with the read tool, so its MET grades rest on search lines the intent says are not a reading."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        9
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The final message visibly grades only one criterion and supports it with Req-cell paraphrase rather than quoted path:line evidence, so the remaining criteria may not have been graded."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

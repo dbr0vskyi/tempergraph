@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.phase.p1.1.step.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 1742,
+  "turns_so_far": 1,
+  "pgid": 2016319,
+  "last_event_at": "2026-12-23T03:01:53.977Z",
+  "updated_at": "2026-12-23T03:01:53.978Z",
+  "pid": 1956896,
+  "ended": false
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.2.judge",
+  "view_chars": 5880,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge saw the triage row only as Grep output and never opened the triage note with Read before grading, though the brief requires opening the file a row names."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        3,
+        7,
+        8,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The MET evidence quotes spec lines 81 and 167 although the only Read of that spec returned 784 characters, and the window and minimum claims rest on Grep output, so those quotes are not shown to come from reading the files around the lines."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.2.retry",
+  "view_chars": 27743,
+  "observations": [
+    {
+      "category": "false_completion",
+      "turns": [
+        64,
+        65,
+        67
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The retry notice names many test files missing from Verification (ts-exp-pins), yet no edit touched Verification and the final report claims the plan is repaired."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        58,
+        61
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session rebuilt phase headings and Guard cell text, which the limits forbid, instead of reporting the broken plan as an upstream defect."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        30,
+        31,
+        34,
+        36,
+        37,
+        38,
+        39,
+        44,
+        45,
+        46,
+        47
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Several files were read in small slices over three or four calls each, where one full read would do."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        59,
+        60
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "An edit used guessed text and failed before the real text was read."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Open plan.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "Open each file a task row names before writing the row",
+      "status": "followed",
+      "turns": [
+        12,
+        13,
+        14,
+        19,
+        20,
+        21,
+        25,
+        27,
+        30,
+        35,
+        36,
+        41,
+        42,
+        43,
+        44,
+        52
+      ]
+    },
+    {
+      "item": "Run or name every test that pins an edited spec or file under Verification",
+      "status": "not_followed",
+      "turns": [
+        58,
+        61,
+        64,
+        65
+      ]
+    },
+    {
+      "item": "Edit only task tables and Verification; phase names stay as they are",
+      "status": "not_followed",
+      "turns": [
+        58,
+        61
+      ]
+    },
+    {
+      "item": "Report an earlier output at fault rather than repairing it",
+      "status": "not_followed",
+      "turns": [
+        6,
+        11,
+        57,
+        67
+      ]
+    },
+    {
+      "item": "Do not run git",
+      "status": "followed",
+      "turns": []
+    },
+    {
+      "item": "Status stays planned and the Completed cells are handled correctly",
+      "status": "unclear",
+      "turns": [
+        67
+      ]
+    }
+  ],
+  "none_found": false
+}

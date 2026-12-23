@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U6.1.judge",
+  "view_chars": 6152,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge took the U6 triage row from a Grep result (turn 2) and never opened the triage note with the read tool, although the brief says to read the row first."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

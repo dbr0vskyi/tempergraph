@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.3.retry",
+  "view_chars": 22733,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        28,
+        29
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The same README/guide search was issued twice in a row and returned the same near-empty result, so the second call added nothing."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.4.step",
+  "view_chars": 14227,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        10,
+        12,
+        20,
+        22,
+        23
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "A row for the existing fixture detail-paused.json was added without that file being opened with the read tool; only make_fixtures.py was read."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        25
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The closing report says four rows were added but lists rows 1.9 to 1.13, which is five, so the account of what was done does not match itself."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

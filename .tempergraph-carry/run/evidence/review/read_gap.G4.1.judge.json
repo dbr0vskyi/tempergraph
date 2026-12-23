@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.1.judge",
+  "view_chars": 6035,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        9,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge faulted the finding's 'no spec says gave none' claim using hits in proposal-judge.spec.md:75 and three other specs that it characterised from search output without opening those files."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        7,
+        9,
+        11
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge treated hits in unrelated specs as refuting the finding's search claim without checking whether the claim was scoped to gate pauses, so the PARTIAL rests on a thin comparison."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

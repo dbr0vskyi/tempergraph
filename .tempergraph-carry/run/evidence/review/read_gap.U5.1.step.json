@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U5.1.step",
+  "view_chars": 10261,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        2,
+        3,
+        4
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Three Grep calls for judge_error hit the same target in a row before the session moved on to operator_reason, so the brief could say to narrow by path or glob on the first search."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

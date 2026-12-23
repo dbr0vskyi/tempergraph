@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge",
+  "view_chars": 20199,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        3,
+        4,
+        6,
+        7,
+        8,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-dis-gaps MET citing GJF-B1/B10/B11/B12, SDF-B12 and JDG-B23 from grep output without opening gate-judgement-files.spec.md or the other changed documents (2 of 7 read)."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        10,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The same `.adr.md` search ran twice with identical results and the judge never listed or opened the changed documents to confirm which files the run touched."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

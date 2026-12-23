@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "thread": "temperspec/jm1",
+  "base_commit": "12e85b6479ed6f6c1a493d8779a6d6c15853c8c7",
+  "end_commit": "d79103b2bb222e548c1f1bc3d02f2ccdc3159e90",
+  "view_chars": 236216,
+  "left_out": {
+    "diff": [
+      "docs/plans/jm1.plan.md",
+      "docs/tasks/jm1.handoff.md",
+      "plugins/tempergraph/docs/specs/judge-behaviour-counts.spec.md",
+      "plugins/tempergraph/engine/src/tempergraph/improve/judge_counts.py"
+    ],
+    "prompts": [
+      "code",
+      "discovery",
+      "expand",
+      "phase",
+      "plan",
+      "triage"
+    ],
+    "prompts_cut": [],
+    "standards": []
+  },
+  "none_found": false,
+  "observations": [
+    {
+      "category": "output_below_standard",
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "docs/tasks/jm1.report.md",
+          "line": 9
+        },
+        {
+          "file": "docs/tasks/jm1.report.md",
+          "line": 11
+        },
+        {
+          "file": "docs/tasks/jm1.report.md",
+          "line": 12
+        }
+      ],
+      "standard": {
+        "file": "rules/task-notes.rule.md",
+        "line": 211
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "Report rows AC 3, 5 and 6 name tests that call internal readers directly (judge_counts.rows, causes.derive, proposals.clusters), with no one-sentence reason why no public-entry test exists."
+    },
+    {
+      "category": "criterion_met_goal_unmet",
+      "remedy_class": "criterion",
+      "confidence": 0.35,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "docs/tasks/jm1.report.md",
+          "line": 32
+        }
+      ],
+      "standard": null,
+      "prompt": null,
+      "request": null,
+      "criterion": "ts-phs-order",
+      "note": "ts-phs-order is recorded MET although the code report says Phase 4's source changes preceded its test files and that the new tests were never seen failing at the base commit."
+    }
+  ]
+}

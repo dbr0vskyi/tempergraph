@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.2.retry",
+  "view_chars": 14434,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Act on the 'previous attempt was not accepted' line (correct the 'gave none' search claim)",
+      "status": "followed",
+      "turns": [
+        2,
+        11
+      ]
+    },
+    {
+      "item": "Read the files the previous review said were unopened (gate.py, detail.py, stop_document.py, SDF-B5 spec)",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "item": "Read the documents and code the row concerns (JUO, GJF, nodes.py)",
+      "status": "followed",
+      "turns": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "item": "Read only: no write, no command, stay in working directory",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "item": "End with one-line ARTIFACT gap_finding",
+      "status": "followed",
+      "turns": [
+        11
+      ]
+    },
+    {
+      "item": "Reach: and Not read: lists with valid forms",
+      "status": "unclear",
+      "turns": [
+        11
+      ]
+    }
+  ],
+  "none_found": true
+}

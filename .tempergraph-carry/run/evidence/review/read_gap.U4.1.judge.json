@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U4.1.judge",
+  "view_chars": 5824,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        6,
+        7
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge's search for the gap's own terms (blockers only, catch-all) came back empty, yet it graded ts-rdg-answers MET on ADR lines about run flagging and retry without quoting a line that states the blockers-only or catch-all answer."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

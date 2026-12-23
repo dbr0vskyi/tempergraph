@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G8.1.step",
+  "view_chars": 10908,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        6,
+        7,
+        8,
+        11,
+        12
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The procedure asks the reader to read the code a row concerns, but the session read only specs and the triage note, so the finding has no code-side rules or Reach."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        1,
+        2,
+        4
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The first search guessed a triage path under plugins/tempergraph and failed, which cost a Glob to find docs/tasks/jm1.triage.md; giving the brief the note's workspace-relative path would avoid this."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

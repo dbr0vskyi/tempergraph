@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.2.retry",
+  "view_chars": 13141,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        10,
+        11
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "A search at a guessed path cli/report.py failed with 'Path does not exist'; a glob or list for the report code would have found the real file before the grep."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Act on the rejected citation line (CRV-AC6 cited at the wrong lines)",
+      "status": "followed",
+      "turns": [
+        2,
+        12
+      ]
+    },
+    {
+      "item": "Open the finding of an uncertainty row with Answered: or Not answered:",
+      "status": "followed",
+      "turns": [
+        12
+      ]
+    },
+    {
+      "item": "Read only, no writes or commands",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        10,
+        11
+      ]
+    },
+    {
+      "item": "End with Reach: and Not read: sections correctly formed",
+      "status": "unclear",
+      "turns": [
+        12
+      ]
+    }
+  ],
+  "none_found": false
+}

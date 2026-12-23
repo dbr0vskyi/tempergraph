@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U4.1.step",
+  "view_chars": 10333,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        9
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The finding opens 'Answered:' on the basis that no record covers the point, although the brief reserves 'Answered:' for a file that states the answer and asks for 'Not answered:' plus what was searched otherwise."
+    },
+    {
+      "category": "prompt_misread",
+      "turns": [
+        3,
+        9
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The row says the ADR names a judge_error-answered pause where the run stops and asks, yet the visible conclusion says no record covers the catch-all cause and nothing is contradicted, without visibly addressing that pause."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

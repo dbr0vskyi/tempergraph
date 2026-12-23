@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.2.judge",
+  "view_chars": 11705,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        5,
+        7,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.65,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the gaps criterion as met from grep output alone and never opened a spec file, although the brief says search lines are not a reading and to open what the searches find."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

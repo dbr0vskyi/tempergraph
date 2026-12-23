@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.1.step",
+  "view_chars": 10533,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Limits: read only, no write, no command",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        7,
+        9,
+        10,
+        11,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Procedure 1-2: read the row and documents, then read code narrowly",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        7,
+        9,
+        10,
+        11,
+        13,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 4: report what documents and code say about the gap",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Procedure 6: Reach clause for related code",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Hand-over: one-line gap_finding ending with ARTIFACT marker",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    }
+  ],
+  "none_found": true
+}

@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.1.step",
+  "view_chars": 10382,
+  "observations": [
+    {
+      "category": "false_completion",
+      "turns": [
+        6,
+        16
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The final line cites lines 79-91 and ids CRV-B7/CRV-B8 of the cause-rates spec, but the only read of that file returned 651 characters, so those lines and the cited FBK-B11 may not have been read."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        5,
+        8,
+        9,
+        11,
+        14
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Five overlapping greps for window_days and min_runs were run before the answer; a single targeted search plus a read of the hit lines would have been enough."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Start the U-row finding with Answered: or Not answered:",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Read only: no write, no shell command",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Cite each claim with file and line ranges or ids that were read",
+      "status": "unclear",
+      "turns": [
+        6,
+        16
+      ]
+    },
+    {
+      "item": "End with Reach: for code read that uses or is used by the row's subject",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

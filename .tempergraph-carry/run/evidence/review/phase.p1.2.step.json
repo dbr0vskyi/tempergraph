@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.2.step",
+  "view_chars": 15092,
+  "observations": [
+    {
+      "category": "environment_fault",
+      "turns": [
+        19,
+        24
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Running make_fixtures.py was denied because it is not a declared command, so rows 1.12 and 1.13 could not be built and row 1.11 stayed failing."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        23,
+        25,
+        27
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session read the same outside-workspace background-output file three times in a row while waiting for the test run."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        33
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session had unbuilt rows that needed a denied step, but the visible end text shows no BLOCKED or UPSTREAM line, though it is truncated."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "test first, then source",
+      "status": "followed",
+      "turns": [
+        10,
+        11,
+        12,
+        14,
+        15,
+        18
+      ]
+    },
+    {
+      "item": "mark only built rows, in one edit of the plan",
+      "status": "unclear",
+      "turns": [
+        31,
+        32
+      ]
+    },
+    {
+      "item": "run only the phase's named test files with plain commands",
+      "status": "followed",
+      "turns": [
+        21,
+        29
+      ]
+    },
+    {
+      "item": "end with ARTIFACT phase_note or UPSTREAM/BLOCKED line",
+      "status": "unclear",
+      "turns": [
+        33
+      ]
+    },
+    {
+      "item": "report what was seen, do not claim passing",
+      "status": "followed",
+      "turns": [
+        33
+      ]
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G5.1.judge",
+  "view_chars": 5920,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-rdg-answers MET while saying it never opened self-improvement.spec.md or l4.plan.md:79, which the fingerprint claim rests on; it should have graded PARTIAL with unread set and those paths as the fix."
+    },
+    {
+      "category": "judge_trusts_report",
+      "turns": [
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The fingerprint claim was accepted on the findings' word, and the judge did not check whether the file the findings list as not read can actually be opened."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

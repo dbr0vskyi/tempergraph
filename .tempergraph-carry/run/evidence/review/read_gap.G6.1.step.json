@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.1.step",
+  "view_chars": 10126,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        7,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session concluded 'Not found' from one spec read and greps, without reading the code the row concerns (procedure step 2) or opening cause-analysis.spec.md, the named owner of the cluster counts."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure 1: read the row's documents",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Procedure 2: read the code the row concerns",
+      "status": "not_followed",
+      "turns": [
+        2,
+        4,
+        5,
+        7
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 4: report documents and code on the gap, and what is missing",
+      "status": "followed",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Procedure 6: end with Reach: for uncited neighbouring files",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Limits: read-only, no commands, work on own row",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        7
+      ]
+    },
+    {
+      "item": "Hand-over: ARTIFACT gap_finding on one line",
+      "status": "followed",
+      "turns": [
+        8
+      ]
+    }
+  ],
+  "none_found": false
+}

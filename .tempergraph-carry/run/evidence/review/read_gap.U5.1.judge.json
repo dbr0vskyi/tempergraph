@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U5.1.judge",
+  "view_chars": 6066,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge saw the U5 triage row only as Grep output and never opened the triage note with the read tool before grading."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        8,
+        9,
+        11
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.65,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge graded MET while admitting it had not opened the report_sets.py:49 and child.py:443 entries or the changelog claim, and the operator_reason Grep results were never followed by a read."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

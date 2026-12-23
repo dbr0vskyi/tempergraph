@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U2.1.judge",
+  "view_chars": 5966,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        10,
+        4
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-rdg-answers MET while stating it never opened two spec files and observe_cli.py:571-572 that the findings cite, where the intent says to grade PARTIAL and set unread."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

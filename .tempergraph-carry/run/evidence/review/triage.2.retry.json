@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.2.retry",
+  "view_chars": 27007,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        9,
+        13
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.8,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The step allows no shell except the self-check, yet the session tried a python heredoc and then sed -i through Bash to edit the note, and both were denied."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        9,
+        13
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "After the denial at turn 9 the session tried another shell-based file edit at turn 13 instead of using the declared Write tool straight away, and only reached Write at turn 15."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow (task-notes.rule.md and documents.rule.md opened with read)",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Limits: no shell except the check preview",
+      "status": "not_followed",
+      "turns": [
+        9,
+        13
+      ]
+    },
+    {
+      "item": "Check your work before you end (run the preview)",
+      "status": "followed",
+      "turns": [
+        10,
+        16
+      ]
+    },
+    {
+      "item": "Skills and subagents",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

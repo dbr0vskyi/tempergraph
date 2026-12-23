@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.1.step",
+  "view_chars": 24516,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        21,
+        118,
+        119
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session read about 100 turns of code and reached 204k tokens before its first write, then produced a complex plan with no rows, so the prompt could tell a plan that will be complex to stop reading code once the size signs are clear."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        33,
+        34,
+        35,
+        37,
+        38,
+        60,
+        61,
+        62,
+        63
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "causes.py was read in five consecutive calls and filing.py in four, which looks like paging through whole files that a single read or a targeted search would have covered."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow (plan.rule.md and documents.rule.md opened with read)",
+      "status": "followed",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure: read triage note, hand-off, specs and code",
+      "status": "followed",
+      "turns": [
+        6,
+        7,
+        8,
+        11,
+        12,
+        14,
+        18,
+        21
+      ]
+    },
+    {
+      "item": "Procedure: write the plan in parts (sections first, then one edit per phase)",
+      "status": "followed",
+      "turns": [
+        119,
+        121,
+        122
+      ]
+    },
+    {
+      "item": "Procedure: settle Detail uncertainty rows and Left to the plan lines",
+      "status": "unclear",
+      "turns": [
+        123
+      ]
+    },
+    {
+      "item": "Limits: no shell, no git, write the plan only",
+      "status": "followed",
+      "turns": [
+        119,
+        121,
+        122
+      ]
+    },
+    {
+      "item": "Limits: read inside the working directory only",
+      "status": "followed",
+      "turns": []
+    },
+    {
+      "item": "What to end with: ARTIFACT lines",
+      "status": "unclear",
+      "turns": [
+        123
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

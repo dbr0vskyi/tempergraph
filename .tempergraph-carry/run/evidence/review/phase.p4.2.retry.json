@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p4.2.retry",
+  "view_chars": 15483,
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        2,
+        6,
+        7,
+        10
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The retry was sent to fix a test-before-source ordering failure that is already in committed history, so the session could only re-verify the tests and report it could not undo the earlier commits."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        4,
+        6,
+        10
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The step 7 search of unnamed specs was skipped by the prior attempt and not done in this retry either, and no spec search appears in the turns."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure step 1: read the plan rows of the phase",
+      "status": "followed",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure step 6: run only the test files the rows name, as plain commands",
+      "status": "followed",
+      "turns": [
+        6
+      ]
+    },
+    {
+      "item": "Procedure step 7: check specs the change touches that the plan does not name",
+      "status": "not_followed",
+      "turns": [
+        4,
+        6,
+        10
+      ]
+    },
+    {
+      "item": "Limits: no git commit, push or gh",
+      "status": "followed",
+      "turns": [
+        2,
+        7
+      ]
+    },
+    {
+      "item": "Retry fix: write the phase's tests first, see them fail, then change the source",
+      "status": "not_applicable",
+      "turns": [
+        10
+      ]
+    },
+    {
+      "item": "What to hand over: end with ARTIFACT phase_note",
+      "status": "unclear",
+      "turns": [
+        10
+      ]
+    }
+  ],
+  "none_found": false
+}

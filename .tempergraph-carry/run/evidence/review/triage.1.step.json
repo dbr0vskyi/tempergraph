@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.step",
+  "view_chars": 24027,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "task-notes.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "documents.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "check preview run after writing the note",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "no git and no other shell use",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "skills and subagents",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

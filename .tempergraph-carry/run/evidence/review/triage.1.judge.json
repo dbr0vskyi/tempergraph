@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.judge",
+  "view_chars": 11963,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        5,
+        7,
+        8,
+        10,
+        11,
+        13
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the gap criterion unmet from grep output and never opened a spec file, although the intent requires opening what a search finds and grading PARTIAL with unread set when it did not."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        13
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge's reason for failing criterion 2 is that three gap rows name no search, which concerns the note's reporting and not whether a spec covers the concept."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        4,
+        5,
+        7
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three near-identical greps for 'judge error|judge_error' were run without opening any of the files they found."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

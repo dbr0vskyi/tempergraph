@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p3.1.judge",
+  "view_chars": 8792,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        6,
+        7,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-phs-change as holding for all nine rows after opening only three of the nine changed files, using grep-printed lines for judge_counts.py and a glob listing for two test files instead of reading them."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

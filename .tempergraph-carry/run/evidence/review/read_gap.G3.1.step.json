@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.step",
+  "view_chars": 10654,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        18
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The final turn puts a 'Status:' sentence before the ARTIFACT marker on what looks like the same line, although the brief requires the marker to start its own line with no markup before it."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

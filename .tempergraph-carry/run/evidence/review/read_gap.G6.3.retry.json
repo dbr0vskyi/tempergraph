@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.3.retry",
+  "view_chars": 13722,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Previous attempt not accepted: read the two files listed as not read and answer from them",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        13
+      ]
+    },
+    {
+      "item": "Previous attempt not accepted: correct the cluster id citation (CAN-B7)",
+      "status": "followed",
+      "turns": [
+        5,
+        8
+      ]
+    },
+    {
+      "item": "Procedure 1: read the row's owner documents",
+      "status": "followed",
+      "turns": [
+        7,
+        8
+      ]
+    },
+    {
+      "item": "Procedure 2: read the code the row concerns, narrowly",
+      "status": "unclear",
+      "turns": [
+        4,
+        12
+      ]
+    },
+    {
+      "item": "Limits: read only, no write, no command, inside the working directory",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        12
+      ]
+    },
+    {
+      "item": "Procedure 6: end with Reach: for files that use or are used by the row",
+      "status": "unclear",
+      "turns": [
+        13
+      ]
+    },
+    {
+      "item": "What to hand over: end with one-line ARTIFACT gap_finding",
+      "status": "unclear",
+      "turns": [
+        13
+      ]
+    },
+    {
+      "item": "Procedure 3: web used only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Skills",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Subagents",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Lessons",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

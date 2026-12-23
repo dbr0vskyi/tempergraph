@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.5.retry",
+  "view_chars": 19654,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session opened about fourteen full files for Phases 2 to 4 before its first write, taking context to about 110k, though the sent-back reason concerned only Phase 1 rows; this was needed to satisfy the file-opened check."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        30,
+        32
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.2,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Two edits of identical size were made to the plan while the final report describes only one changed row, so the second edit may have been redundant or unreported."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

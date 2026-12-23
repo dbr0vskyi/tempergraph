@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G5.1.step",
+  "view_chars": 10717,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        14
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The final finding appears to use markdown bullets instead of the single line with no line break that the brief requires, but the recorded turn is truncated so this is unconfirmed."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read only; no write and no command",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        13
+      ]
+    },
+    {
+      "item": "Read narrowly: search for ids and names first, then read line ranges",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        7,
+        9,
+        13
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Section 'The previous attempt was not accepted'",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Finding as one line ending with the ARTIFACT gap_finding marker",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Read the owner spec friction-causes.spec.md",
+      "status": "unclear",
+      "turns": [
+        3,
+        14
+      ]
+    }
+  ],
+  "none_found": false
+}

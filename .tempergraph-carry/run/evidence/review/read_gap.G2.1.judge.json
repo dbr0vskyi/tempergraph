@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.1.judge",
+  "view_chars": 5807,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        1,
+        5,
+        7
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge saw the triage row and the findings line only through a search and graded MET on quotes from it, rather than opening the triage note with the read tool as the intent requires."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
