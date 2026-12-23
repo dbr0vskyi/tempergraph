@@ -102,7 +102,7 @@ def test_the_table_maps_the_engines_the_sites_and_each_packages_suite_to_their_o
 
 
 def test_the_evidence_for_the_engines_and_the_sites_rows_is_in_the_repository() -> None:
-    # CIS-AC1, AC 2: a green set of jobs is the command's own run only where these hold
+    # A green set of jobs is the command's own run only where these hold
     text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "- run: python -m pytest --shard ${{ matrix.shard }}/3 --durations=20" in text  # engine: same command, share K of 3
     assert 'shard: [1, 2, 3]' in text and 'python: ["3.11", "3.12"]' in text
@@ -157,7 +157,7 @@ def suite_jobs(text: str) -> list[str]:
     out: list[str] = []
     for n, i in enumerate(keys):
         block = lines[i + 1:keys[n + 1] if n + 1 < len(keys) else len(lines)]
-        if any(re.search(r"\brun: .*python -m pytest", b) for b in block):
+        if any("python -m pytest" in b and not b.lstrip().startswith("#") for b in block):  # `run: |` lines too
             out.extend(names[lines[i].strip()[:-1]])
     return out
 
@@ -196,10 +196,11 @@ def test_the_ci_file_as_held_agrees_with_the_table() -> None:
 
 def test_a_job_that_runs_the_suite_and_no_row_reads_fails_the_check() -> None:
     # CIS-AC15, AC 2
-    extra = CI_TEXT.replace("  monitor:\n", "  extra:\n    runs-on: ubuntu-latest\n    steps:\n"
-                            "      - run: python -m pytest -q\n  monitor:\n")
-    assert extra != CI_TEXT
-    assert drift(extra) == ["unread: extra"]
+    for step in ("      - run: python -m pytest -q\n", "      - run: |\n          python -m pytest -q\n"):
+        extra = CI_TEXT.replace("  monitor:\n", "  extra:\n    runs-on: ubuntu-latest\n    steps:\n"
+                                + step + "  monitor:\n")
+        assert extra != CI_TEXT
+        assert drift(extra) == ["unread: extra"], step
 
 
 def test_a_matrix_value_that_adds_jobs_fails_the_check() -> None:

@@ -777,6 +777,7 @@ def test_a_pass_and_a_fail_hold_only_job_names_and_conclusions(world: World) -> 
     assert failing.answer["output"] == failing.answer["tail"]
     passing = world.ask(SITE)
     assert lines_of(passing) == ["site: success"]
+    assert passing.answer is not None and passing.answer["output"] == passing.answer["tail"]
     for res in (failing, passing):
         for text in (res.out, res.err):
             assert secret not in text and "alice" not in text and "/home/" not in text
