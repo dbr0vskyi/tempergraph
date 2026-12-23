@@ -445,6 +445,41 @@ def test_lop_ac8_attention_lists_the_loops_waiting_proposals(repo: Path, pkg: Pa
     assert doc["proposals"] == [] and "improve open" not in text
 
 
+# -- the report counts why nothing was proposed -----------------------------------------------------------------
+
+def test_imd_ac11_the_report_counts_why_the_loop_proposed_nothing(repo: Path, pkg: Path) -> None:
+    # IMD-AC11 (IMD-B22, IMD-B33), AC 5
+    root = state_root_path(repo)
+    catalog = Catalog(specs={WF: load(pkg)})
+    old = "2020-01-01T00:00:00+00:00"
+
+    def report() -> tuple[dict[str, Any], str]:
+        code, doc, err = cli(repo, None, "report", "--loop", "30d", "--json", catalog=catalog)
+        assert code == 0, err
+        code, text, err = cli(repo, None, "report", "--loop", "30d", catalog=catalog)
+        assert code == 0, err
+        (entry,) = [w for w in doc["workflows"] if w["workflow"] == WF]
+        return entry, str(text)
+
+    log = child.loop_log(root, WF, "T-1")
+    log.parent.mkdir(parents=True)
+    log.write_text("")
+    entry, text = report()
+    assert entry["proposal_skips"] == {} and "proposals skipped" not in text
+    lines = [("propose", "one_per_day"), ("propose", "one_per_day"), ("propose", "level"), ("trial", "refused"),
+             ("judges", "daily_cap"), ("trial_comment", "error"), ("pull_request_read", "error")]
+    recs = [{"ts": now_iso(), "kind": "loop_skipped", "step": step, "reason": reason} for step, reason in lines]
+    recs.append({"ts": old, "kind": "loop_skipped", "step": "propose", "reason": "no_cluster"})
+    log.write_text("".join(json.dumps(r) + "\n" for r in recs))
+    for pid, author in (("p1", "loop"), ("p2", "person")):
+        prp.save(root, waiting(pid, now_iso(), author=author))
+    entry, text = report()
+    assert entry["proposal_skips"] == {"level": 1, "one_per_day": 2, "refused": 1}
+    assert entry["funnel"]["proposals"] == 2 and entry["funnel"]["by_loop"] == 1
+    assert "proposals 2 (1 by the loop)" in text
+    assert "  proposals skipped: level 1, one_per_day 2, refused 1\n" in text
+
+
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------
 
 def test_lop_ac1_the_spec_is_within_budget_and_each_behaviour_has_a_criterion() -> None:

@@ -162,7 +162,7 @@ def expected_document() -> dict[str, Any]:
             "held_after_release": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "loop_spend": {"children": spend, "proposer": spend, "trials": spend},
-            "reviews": 0, "skipped_daily_cap": 0,
+            "reviews": 0, "skipped_daily_cap": 0, "proposal_skips": {},  # IMD-AC11
             "clusters": [{"cluster_id": cid, "side": "workflow", "unit": "draft", "cause": f"cause-{k}", "runs": THREADS,
                           "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
             "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})

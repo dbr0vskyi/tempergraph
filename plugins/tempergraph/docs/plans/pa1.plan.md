@@ -1,7 +1,7 @@
 ---
 task: pa1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/loop-own-proposals.spec.md, plugins/tempergraph/docs/specs/improvement-proposals.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md, plugins/tempergraph/docs/specs/improvement-data.spec.md]
 ---
 
@@ -115,13 +115,13 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 3.1 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_loop_own_proposals.py` | IMD-AC11 | Over a fixture state root, `report --loop` shows the proposals and how many the loop made, and `proposal_skips` counts each reason of the `loop_skipped` records of steps `propose` and `trial` inside the window, in text and in `--json`, counting no judges' record and no record before the window | | |
-| 3.2 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | IMD-AC11 | `expected_document` holds `"proposal_skips": {}` after each `skipped_daily_cap`; a comment carries IMD-AC11. The text golden is unchanged | | |
-| 3.3 | chore | R7 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | | Add `"proposal_skips": {}` after each `skipped_daily_cap` | | |
-| 3.4 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | Each workflow entry holds `proposal_skips` (reason to count, `loop_skipped` rows of steps `propose` and `trial` in the window) right after `skipped_daily_cap`; the text prints `  proposals skipped: <reason> <n>, …` only when there is one; `days capped` is unchanged | | |
-| 3.5 | docs | R1, R2, R3, R4, R5, R7 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | Replace the sentence that `dev` mode has no daily limit: the limit (`daily_cap_usd`, 50 USD by default) bounds the loop's proposals and trials in every mode and skips judges in `stable` mode only. Say that the loop proposes by itself: the default level `propose`, one proposal a day for a workflow, no start with under 5 USD left, `loop_autonomy` `file` to stop it, the draft pull request that says nothing measured the change, the waiting proposal in `attention` and the reason counts in `report --loop` | | |
-| 3.6 | docs | R10 | `plugins/tempergraph/docs/adr/README.md` | | Add the row of `the-loop-proposes-in-every-mode-under-a-daily-limit` with its title and status as the record states them | | |
-| 3.7 | docs | R2, R3 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` | | One entry under the next free id read at the edit, `audience` `operator`, `kind` `behaviour`, `breaking` true, `surface` `capability`, `migrate` action `owner`: the loop now drafts a change after a run in any mode, at most one a day per workflow; no proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number); `{"schema_version": 1, "defaults": {"run.loop_autonomy": "file"}}` in a settings file restores filing without proposals | | |
+| 3.1 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_loop_own_proposals.py` | IMD-AC11 | Over a fixture state root, `report --loop` shows the proposals and how many the loop made, and `proposal_skips` counts each reason of the `loop_skipped` records of steps `propose` and `trial` inside the window, in text and in `--json`, counting no judges' record and no record before the window | ✓ 2026-12-23 | |
+| 3.2 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | IMD-AC11 | `expected_document` holds `"proposal_skips": {}` after each `skipped_daily_cap`; a comment carries IMD-AC11. The text golden is unchanged | ✓ 2026-12-23 | |
+| 3.3 | chore | R7 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | | Add `"proposal_skips": {}` after each `skipped_daily_cap` | ✓ 2026-12-23 | |
+| 3.4 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | Each workflow entry holds `proposal_skips` (reason to count, `loop_skipped` rows of steps `propose` and `trial` in the window) right after `skipped_daily_cap`; the text prints `  proposals skipped: <reason> <n>, …` only when there is one; `days capped` is unchanged | ✓ 2026-12-23 | |
+| 3.5 | docs | R1, R2, R3, R4, R5, R7 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | Replace the sentence that `dev` mode has no daily limit: the limit (`daily_cap_usd`, 50 USD by default) bounds the loop's proposals and trials in every mode and skips judges in `stable` mode only. Say that the loop proposes by itself: the default level `propose`, one proposal a day for a workflow, no start with under 5 USD left, `loop_autonomy` `file` to stop it, the draft pull request that says nothing measured the change, the waiting proposal in `attention` and the reason counts in `report --loop` | ✓ 2026-12-23 | |
+| 3.6 | docs | R10 | `plugins/tempergraph/docs/adr/README.md` | | Add the row of `the-loop-proposes-in-every-mode-under-a-daily-limit` with its title and status as the record states them | ✓ 2026-12-23 | |
+| 3.7 | docs | R2, R3 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` | | One entry under the next free id read at the edit, `audience` `operator`, `kind` `behaviour`, `breaking` true, `surface` `capability`, `migrate` action `owner`: the loop now drafts a change after a run in any mode, at most one a day per workflow; no proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number); `{"schema_version": 1, "defaults": {"run.loop_autonomy": "file"}}` in a settings file restores filing without proposals | ✓ 2026-12-23 | |
 
 ## 3. Verification
 
