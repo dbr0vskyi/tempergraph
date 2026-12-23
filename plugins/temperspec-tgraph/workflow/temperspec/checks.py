@@ -1005,8 +1005,18 @@ def _setup_evidence(ctx: Any, note: str, note_path: str, specs: list[str]) -> li
 # triage
 
 
+def reading_limit() -> int:
+    """How many rows to read the reading step takes: the number declared for the list of `read_gap`, or the engine's
+    default when its declaration gives none."""
+    from . import workflow  # the package imports this module
+
+    return workflow().units["read_gap"].map.max_items
+
+
 def triage_check(ctx: Any) -> Any:
     """ts-tri-form, ts-tri-route, ts-tri-covered, ts-tri-ruleread, ts-tri-owner, ts-tri-commit.
+
+    ts-tri-form fails a note with more rows to read than `reading_limit()`, on every route.
 
     In a preview (the session's own call, before it hands the note over and before the commit that follows it) the
     note is read from `<task id>.triage.md` in the tasks folder and the commit is left out."""
@@ -1027,6 +1037,13 @@ def triage_check(ctx: Any) -> Any:
         found.append(_find("fail", "ts-tri-form", path, "the Route section has no `Deliver: code` or `Deliver: docs`",
                            "state what the run delivers"))
     found += [_find("fail", "ts-tri-form", place, message, fix) for place, message, fix in fmt.intent_problems(note)]
+    rows, limit = len(routing.gap_item_texts(text)), reading_limit()
+    if rows > limit:
+        found.append(_find("fail", "ts-tri-form", path,
+                           f"the note lists {rows} rows to read and the reading step takes {limit}",
+                           "merge rows that one reading of the same place answers into one row with one number; mark "
+                           "a row already answered as covered with its place (a covered row still counts, so the mark "
+                           "alone does not shorten the list); never drop an open question"))
     if not any(f.status == "fail" for f in found):
         found.append(_ok("ts-tri-form", path))
 
