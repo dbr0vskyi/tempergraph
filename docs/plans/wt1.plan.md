@@ -93,15 +93,43 @@ specs: [plugins/temperspec-tgraph/docs/specs/parallel-reading.spec.md, plugins/t
 Goal: the triage gate's check and its preview fail a note with more rows to read than the reading step's declared number, with both numbers and the remedy, the outcome record says so, and the new tests of the check, the fixture workflow, the preview, the guards and the specs' budget pass (R1, R2, R3, R5, R6, R7).
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R2, R3, R6, R7 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | PRL-AC18, PRL-AC19, PRL-AC20, PRL-AC21, PRL-AC22, PRL-AC23 | New file, built as the Tests section says, with notes from `_note` of `test_intent_and_uncertainties.py` and the triage gate's check run as `_check` of `test_triage_preview.py` does; every number comes from `checks.reading_limit()`. Tests: one row over fails `ts-tri-form` with both numbers and a fix that says to merge into one row with one number, to mark covered with its place, that a covered row still counts and never to drop an open question, also when every gap row says `Covered by`, and the count equals `len(routing.gap_items(...))` (`AC 1`, `AC 6`, PRL-AC18, PRL-AC21, PRL-AC23); exactly the limit passes the form finding (`AC 5`, `AC 6`, PRL-AC19); the workflow with `read_gap`'s `map.max_items` replaced by 3 through `dataclasses.replace` and set with `monkeypatch` as `workflow` on `tgwf_temperspec` fails 4 rows and passes 3 (`AC 2`, `AC 6`, PRL-AC20); the preview lists the same failing `ts-tri-form` findings as the gate (`AC 3`, `AC 6`, PRL-AC22, `ts-tri-previewed`); both edited specs are within 400 lines and 30,720 bytes and `PRL-B16` to `PRL-B20` are each defined once and named by a criterion (`AC 7`). Each test carries the ids given here in a comment | | |
+| 1.2 | test | R5 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | PRL-AC16, PRL-AC17 | Add the two guards, each commented with its id and `AC 5`: the declaration of `read_gap` takes 20 and a stand-in run on 21 gap rows, with `Stand` and `_run` of `test_parallel_reading.py`, ends unfinished with no `read_gap` session; `gap_items` gives the expected rows for a note with covered, routed, owner and repeated-number rows | | The number the reading step takes, the refusal of a longer list before any reading session, and the rows the step reads with their ids and order |
+| 1.3 | code | R1, R2, R3, R5 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Add the public function `reading_limit()`, which imports `workflow` from the package inside its body (`from . import workflow`) and returns `workflow().units["read_gap"].map.max_items`, with no constant holding the number. In `triage_check`, on every route and before the line that adds the `ts-tri-form` pass, count `len(routing.gap_item_texts(text))` and, over `reading_limit()`, add a `fail` finding of `ts-tri-form` at the note's path with the message `the note lists <n> rows to read and the reading step takes <limit>` and the fix of the Design section, which says in addition that a covered row still counts; the preview shows it through `_preview_note` with no further code. Name the limit in the function's docstring. No signature changes, so no test pins one | | |
+| 1.4 | code | R1, R7 | `plugins/temperspec-tgraph/outcome.json` | | Set the text of the `ts-tri-form` record to the row of `triage.spec.md` word for word, add to its `check_method` that the rows to read are counted as the reading step extracts them and compared with the number declared for its list, raise `revision` to 47 and add the history entry of origin `authored`, `at` `2026-12-23T12:00:00.000Z`, with a note that names task wt1; no criterion is added and no severity changes | | |
+
 ### Phase 2: The triage step is told
 
 Goal: the triage prompt states the number and how to stay within it, the triage note's rule allows the merged row, the change note is written, the prompt test joins the new test file and the count of package facts is 35 (R1, R4, R6, R7).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R4, R6, R7 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | PRL-AC24 | Add the prompt test, commented with `AC 4`, `AC 6`, `PRL-AC24` and `ts-tri-told`: exactly one sentence of `prompts/triage.md` says `rows to read`, its integer equals `checks.reading_limit()`, and the same sentence says to merge rows that one reading answers into one row with one number and `never drop an open question` | | |
+| 2.2 | test | R7 | `plugins/temperspec-tgraph/tests/test_gate_criteria.py` | AC 7 | In `test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact` raise the count of package facts from 34 to 35 and extend its comment to name the added row `ts-tri-told` | | |
+| 2.3 | code | R4 | `plugins/temperspec-tgraph/prompts/triage.md` | | Add to step 6 of the procedure the one sentence of the Design section, which states 20, how to merge rows into one row with one number and never to drop an open question, with `Blocks`, `Shapes`, `code`, `docs` and `source` in code spans | | |
+| 2.4 | docs | R4 | `plugins/temperspec-tgraph/rules/task-notes.rule.md` | | Add after the Gaps bullets of the triage note one bullet that states no number: a note with more rows to read than the reading step takes merges rows that one reading of the same place answers into one row with one number (`U2`, never `U2, U3`); the merged row holds each of their questions and takes the highest impact among them; no open question is dropped; this is the one case where a row holds more than one gap or question | | |
+| 2.5 | chore | R1 | `plugins/temperspec-tgraph/changes/0.10.0.json` | | Append the entry under the next free id read from the file (`E0.10.0-6` at this plan) with `audience` `operator`, `kind` `behaviour`, `breaking` false, `surface` `document`, a `subject`, `group` and `note` that describe the refusal inside triage, empty `detect`, `migrate` action `none` with its reason, `proof` `PRL-AC18`, `PRL-AC21`, `PRL-AC22`, and the `line` `A triage note that lists more items than the reading step takes is now corrected inside triage and no longer stops the run.` | | |
+
 ## 3. Verification
 
 - `cd plugins/temperspec-tgraph && python -m pytest`
 - `python .github/check-versions.py --base origin/main --head HEAD`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_version_places.py tests/test_spec_form.py`
+
+The third command runs the two engine tests that read what this run edits: one reads the package's `changes/0.10.0.json` and one scans every plugin's documents, specs included. The repository documents `ruff check src tests` and `mypy` for the engine only, whose source this run does not change, so no lint or type command is listed.
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 2 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 3 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 4 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 5 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 6 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 7 | `plugins/temperspec-tgraph/tests/test_reading_limit.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
 
 ## 4. Docs to update
 
