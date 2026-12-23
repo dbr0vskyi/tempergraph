@@ -2,11 +2,13 @@
 
 ## Purpose
 
-A person, a test and a reader of a log have only the report of `author verify` to go on when a rung of the ladder did not run. This spec owns what the report says about such a rung: which rung stopped the ladder and the codes of its findings, in the `--json` document and in the person's text, so that a skipped rung is understood from the report alone.
+A person, a test and a reader of a log have only the report of `author verify` to go on when a rung of the ladder did not run. This spec owns what the report says about such a rung: which rung stopped the ladder and the codes of its findings, in the `--json` document and in the person's text, so that a skipped rung is understood from the report alone. It also owns which records the ladder leaves untouched when nothing in them changed.
 
 ## Depends on
 
-- `blueprint-and-scaffold.spec.md`: the ladder, its rungs, their states and findings (SCF-B18)
+- `blueprint-and-scaffold.spec.md`: the ladder, its rungs, their states and findings (SCF-B18), the stamp and the `verify` record of rung 10 (SCF-B21)
+- `version-metadata.spec.md`: the stamp and its `stamped_at` (VER-B16)
+- `command-run-reuse.spec.md`: a command's earlier result is reused only on a tree of the same content (CRR-B1)
 
 ## Does not own
 
@@ -30,9 +32,19 @@ WHEN `author verify` prints its text for a ladder that stopped at a failed rung 
 - GIVEN a package whose units are in another order than its blueprint's WHEN `author verify` runs without `--json` THEN the line of each of rungs 3 to 10 names rung 2, its name and the code of its finding
 - GIVEN a failed rung whose findings carry the codes `a` and `b` WHEN `author verify` runs without `--json` THEN the line of each later rung names both codes
 
+### AVR-B3 A verification that finds nothing changed writes nothing
+
+WHEN `author verify` reaches the point where it would write `stamp.json` (rung 10) or the `verify` record of `authoring.json`, and the record already on disk holds the same content as the one it would write, its time field (`stamped_at`, `verify.at`) apart, THE engine SHALL leave that file as it is, byte for byte and untouched, and name it in `unchanged` in the `--json` report. WHEN the content differs (a digest, a version, a list, a rung's state, a trial or seed record) THE engine SHALL write the file with the time of that write. The time of a record therefore says when its current content was first recorded, not when it was last verified; no reader treats the time as a freshness window, so a record verified again and again with the same content keeps its first time. The same holds for the stamp that `upgrade-check --stamp` writes ([VER-B16](version-metadata.spec.md)).
+
+- GIVEN a package verified once WHEN `author verify --json` runs again with no change THEN `stamp.json` and `authoring.json` keep their bytes and modification times, both keep their first time, and `unchanged` lists `stamp.json` and `authoring.json`
+- GIVEN a verified package whose shape then changes WHEN `author verify` runs THEN `stamp.json` is rewritten with a new `stamped_at`, and `authoring.json`, whose `verify` content (`ok`, `rungs`) is as it was, keeps its bytes and its `verify.at`, and `unchanged` lists `authoring.json` only
+- GIVEN a verified package whose `verify` record holds another state for one rung WHEN `author verify` runs and the stamp's content is as it was THEN `authoring.json` is rewritten with a new `verify.at`, `stamp.json` keeps its bytes and `unchanged` lists only `stamp.json`
+
 ## Acceptance criteria
 
 - AVR-AC1 (AVR-B1): An engine fixture package whose units are in another order than its blueprint's, verified with `--json`, fails at rung 2, holds on each of rungs 3 to 10 a `stopped_by` object with `rung` 2, the `name` of rung 2's row and the code of rung 2's finding in `codes`, and holds none on rungs 1 and 2
 - AVR-AC2 (AVR-B1): An engine fixture whose failed rung reports findings with the codes `a`, `b` and `a` in that order gives each later row the `codes` `["a", "b"]`
 - AVR-AC3 (AVR-B1): An engine fixture package that passes rungs 1 to 7 and 10 and is verified with `--json` without `--judge-seeds` or `--trial` holds no `stopped_by` object on any row
 - AVR-AC4 (AVR-B2): An engine fixture package whose units are in another order than its blueprint's, verified without `--json`, prints on the line of each of rungs 3 to 10 the number 2, the name of rung 2 and the code of its finding
+- AVR-AC5 (AVR-B3): An engine fixture package verified twice with no change in between keeps the bytes and modification times of `stamp.json`, `authoring.json` and both diagram files, keeps the first `stamped_at` and `verify.at`, and the second `--json` report lists `stamp.json` and `authoring.json` in `unchanged` and the first lists none
+- AVR-AC6 (AVR-B3): An engine fixture package whose shape changes after a verification has its `stamp.json` rewritten by the next one with a new `stamped_at` and `authoring.json` kept with its `verify.at`, and one whose `verify` record alone holds another rung state has `authoring.json` rewritten with a new `verify.at` while `stamp.json` keeps its bytes

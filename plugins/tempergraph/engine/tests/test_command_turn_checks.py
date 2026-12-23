@@ -351,14 +351,14 @@ def test_trn_ac1_a_command_with_no_record_and_no_declaration_starts_at_once(
         ctx.cleanup()
 
 
-def test_trn_ac14_a_declared_command_with_a_one_second_row_still_waits(
+def test_trn_ac14_a_declared_command_that_is_the_prefix_alone_with_a_one_second_row_still_waits(
         base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
-    # TRN-AC14 (TRN-B27), AC 1
+    # TRN-AC14 (TRN-B27), AC 1; a command with words after the prefix is short by a one-second row (TRS-B1)
     repo, base = base_repo
     _declare(repo)
-    ctx, calls, held = _ctx(repo, tmp_path, base, store=_long_store(tmp_path, seconds=1), holder=True, wait_s=2,
-                            fake=Fake())
-    r = ctx.run("sleep 0.2", timeout_s=100)
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=_long_store(tmp_path, argv=("sleep",), seconds=1), holder=True,
+                            wait_s=2, fake=Fake())
+    r = ctx.run("sleep", timeout_s=100)
     assert r.turn_spent and [c["state"] for c in calls] == ["waiting", "spent"]
     assert held is not None
     held[0].release()
@@ -393,7 +393,7 @@ def test_trn_ac10_a_preview_starts_an_undeclared_command_and_leaves_a_declared_o
     r = ctx.run("sleep 0.2", timeout_s=100)
     assert r.finished and not r.left_to_gate and calls == []
     _declare(repo)
-    left = ctx.run("sleep 0.2", timeout_s=100)
+    left = ctx.run("sleep 0.3", timeout_s=100)  # (`sleep 0.2` has a short row now, so it is short, TRS-B1)
     assert left.left_to_gate and left.not_started and calls == []
     assert held is not None
     held[0].release()

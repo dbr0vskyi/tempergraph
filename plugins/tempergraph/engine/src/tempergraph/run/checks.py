@@ -30,9 +30,12 @@ from tempergraph.run.commands import (
     declared_long,
     environment_loops,
     long_commands,
+    names_a_path,
+    names_only_files,
     python_path_outside,
     resolve_command,
     run_command,
+    test_file_forms,
 )
 from tempergraph.security.scrub import DROPPED, REDACTED, clip, scrub
 
@@ -116,6 +119,8 @@ class CheckContext:
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
     short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
+    short_files: int = 40  # TRS-B8: `run.command_turn_short_files`
+    short_slots: int = 2  # TRS-B8: `run.command_turn_short_slots`
     ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`, the most a command's seconds pass its limit, times it
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`
@@ -126,6 +131,7 @@ class CheckContext:
     turn_record: Callable[[dict[str, Any]], None] | None = None  # TRN-B15: gets `{state, prefix, cwd, at_base, waited_s}`
     turn_clock: Callable[[], float] = time.monotonic
     turn_sleep: Callable[[float], None] = time.sleep
+    turn_why: str = ""  # TRS-B6: the closed word of the command asked for last (`_turn_word`)
     turn_off: bool = False  # TRN-B8: a wait was spent; later long commands of the context are not started
     waited_s: float = 0.0  # TRN-B5: the seconds waited, left out of every limit
     no_reuse_exit_codes: Mapping[str, tuple[int, ...]] = field(default_factory=dict)  # per allow-list prefix
@@ -330,6 +336,14 @@ class CheckContext:
                 limit = taken
         if spent is not None:
             return spent
+        moved = False
+        if asked and waited and not self.preview:  # TRS-B7: the key names the tree at the start, after any wait
+            try:
+                fresh = reuse_key(cmd, self.workdir, pp, named)
+            except BaseException:
+                self._free(token)
+                raise
+            moved, key = fresh != key, fresh
         over = self._other_holds()
         try:
             r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
@@ -338,6 +352,7 @@ class CheckContext:
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
+        r.turn, r.tree_moved = self.turn_why, moved
         self._stamp(r, read_from)
         r.left_out = named
         self.runs.append(r)
@@ -429,6 +444,7 @@ class CheckContext:
         finally:
             self._free(token)
         r.at_base = True
+        r.turn = self.turn_why
         r.overlay = list(ov or [])
         self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
@@ -476,27 +492,43 @@ class CheckContext:
         seconds = is_long(rows, argv, cmd.cwd, limit, self.defer_share)
         return None if seconds is None else (seconds,)
 
-    def _long(self, cmd: ResolvedCommand, limit: float) -> bool:
-        """TRN-B25, TRN-B27: whether the command is long for the machine's turn: the workspace's `long_commands` begin
-        it, or the thread's records show it killed or over `short_share` of `limit`; a command with no record and no
-        declaration is not long, and none is when the context has no turn. ("Heavy" is the preview's own word,
-        `_recorded_heavy`, decided by `defer_share`.)"""
+    def _turn_word(self, cmd: ResolvedCommand, limit: float) -> str:
+        """TRN-B25, TRN-B27, TRS-B1, TRS-B2: why the command does or does not take the machine's turn, a word of the closed
+        set `declared`, `recorded_long`, `recorded_short`, `listed_files`, or "" for a command that nothing declares or
+        records. The thread's records decide when it has a run of the command; with none, a declared command is long
+        unless it names only declared test files. A command that is a declared prefix with options alone, which names no
+        path, is always `declared`: it is the whole suite."""
         if self.turn_home is None or self.turn_lock is None:
-            return False
-        if declared_long(long_commands(self.workdir), cmd.argv):
-            return True
+            return ""
+        prefixes = long_commands(self.workdir)
+        declared = declared_long(prefixes, cmd.argv)
         argv = tuple(scrub(a) for a in cmd.argv)
         rows = store_rows(self.reuse_store)
-        return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
-                                                                              self.short_share)
+        if declared and not names_a_path(prefixes, cmd.argv, cmd.cwd, self.workdir):
+            return "declared"  # TRS-B1: a prefix alone or with options alone is the whole suite, whatever its records say
+        if latest_record(rows, argv, cmd.cwd) is not None:
+            if not is_short(rows, argv, cmd.cwd, limit, self.short_share):
+                return "recorded_long"
+            return "recorded_short" if declared else ""
+        if not declared:
+            return ""
+        forms = test_file_forms(self.workdir)
+        return "listed_files" if names_only_files(forms, cmd.argv, cmd.cwd, self.workdir, self.short_files) else "declared"
+
+    def _long(self, cmd: ResolvedCommand, limit: float) -> bool:
+        """TRN-B25, TRN-B27: whether the command is long for the machine's turn (`_turn_word`). ("Heavy" is the preview's
+        own word, `_recorded_heavy`, decided by `defer_share`.)"""
+        return self._turn_word(cmd, limit) in ("declared", "recorded_long")
 
     def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float,
-              where: tuple[int, int, str | None, str | None] | None = None) -> None:
+              where: tuple[int, int, str | None, str | None] | None = None, why: str = "") -> None:
         """TRN-B15, TRQ-B3: a wait record; `where` (place, ahead, holder, holder prefix) is given on `waiting` and
         `moved` only, and holds ids and numbers, never argument text."""
         if self.turn_record is not None:
             rec: dict[str, Any] = {"state": state, "prefix": cmd.prefix, "cwd": cmd.cwd or None, "at_base": at_base,
                                    "waited_s": round(waited, 3)}
+            if why:
+                rec["why"] = why  # TRS-B6: the closed word that says why the command asked for the turn or a slot
             if where is not None:
                 rec["place"], rec["ahead"] = where[0], where[1]
                 if where[2] is not None:
@@ -516,7 +548,10 @@ class CheckContext:
         """TRN-B1, TRN-B2, TRN-B7, TRN-B8: take the turn for a long command, waiting as long as `turn_wait_s` allows.
         Returns the token to release, the run to return when the wait was spent (nothing is started), and the limit
         the command has now; the seconds waited move the check's deadline, so the wait counts against no limit."""
-        if not self._long(cmd, limit):
+        word = self.turn_why = self._turn_word(cmd, limit)
+        if word in ("recorded_short", "listed_files"):
+            return self._take_short(cmd, limit, timeout_s, pp, at_base, word)
+        if word not in ("declared", "recorded_long"):
             return None, None, limit, 0.0
         assert self.turn_home is not None and self.turn_lock is not None
         if self.turn_off:
@@ -529,11 +564,11 @@ class CheckContext:
         def on_place(place: int, ahead: int, holder: str | None, holder_prefix: str | None) -> None:
             here[:] = [(place, ahead, holder, holder_prefix)]
             if announced[0]:  # TRQ-B4: a change of place writes `moved`, which never ends the wait
-                self._note("moved", cmd, at_base, clock() - began, here[0])
+                self._note("moved", cmd, at_base, clock() - began, here[0], why=word)
 
         def on_wait(state: str) -> None:
             announced[0] = True
-            self._note(state, cmd, at_base, 0.0, here[0] if here else None)
+            self._note(state, cmd, at_base, 0.0, here[0] if here else None, why=word)
 
         got = command_turn.acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix, self.turn_wait_s,
                                    on_wait=on_wait, on_place=on_place, clock=clock,
@@ -541,7 +576,30 @@ class CheckContext:
         if got.waited_s > 0:
             self.waited_s += got.waited_s
             self.deadline_at += got.waited_s  # TRN-B5: the wait is left out of the command's and the check's seconds
-            self._note(got.state, cmd, at_base, got.waited_s)
+            self._note(got.state, cmd, at_base, got.waited_s, why=word)
+        if got.state == "spent":
+            self.turn_off = True
+            return None, self._spent(cmd, limit, pp, at_base), limit, got.waited_s
+        if got.waited_s > 0:
+            limit = min(timeout_s, self.deadline_s) if timeout_s else self.deadline_s
+        return got.token, None, limit, got.waited_s
+
+    def _take_short(self, cmd: ResolvedCommand, limit: float, timeout_s: float | None, pp: list[str], at_base: bool,
+                    word: str) -> tuple[str | None, CommandRun | None, float, float]:
+        """TRS-B3, TRS-B4: a short command takes a slot beside the turn, never the turn, and waits only while `short_slots`
+        short commands of other runs run; a spent wait is a spent turn (TRN-B7, TRN-B8) for the same pause."""
+        assert self.turn_home is not None and self.turn_lock is not None
+        if self.turn_off:
+            return None, self._spent(cmd, limit, pp, at_base), limit, 0.0
+        clock = self.turn_clock
+        got = command_turn.acquire_short(
+            self.turn_home, self.turn_thread, self.turn_lock, self.short_slots, self.turn_wait_s,
+            on_wait=lambda state: self._note(state, cmd, at_base, 0.0, why=word), clock=clock, sleep=self.turn_sleep,
+            token=self.turn_token or None)
+        if got.waited_s > 0:
+            self.waited_s += got.waited_s
+            self.deadline_at += got.waited_s  # TRN-B5: the wait is left out of the command's and the check's seconds
+            self._note(got.state, cmd, at_base, got.waited_s, why=word)
         if got.state == "spent":
             self.turn_off = True
             return None, self._spent(cmd, limit, pp, at_base), limit, got.waited_s
@@ -552,7 +610,7 @@ class CheckContext:
     def _spent(self, cmd: ResolvedCommand, limit: float, pp: list[str], at_base: bool) -> CommandRun:
         return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=pp,
                                       prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, turn_spent=True,
-                                      reason="no turn"))
+                                      reason="no turn", turn=self.turn_why))
 
     def _on_start(self, token: str | None) -> Callable[[int], None] | None:
         """TRH-B2: the callback that names the command's process in the hold of `token`; None with no token or turn."""
@@ -567,9 +625,18 @@ class CheckContext:
 
     def _preview_take(self, cmd: ResolvedCommand, limit: float, pp: list[str], at_base: bool, timeout_s: float | None,
                       left: float) -> tuple[str | None, CommandRun | None]:
-        """TRN-B16: a preview takes the turn for a command that is long for the turn (`_long`, declared or recorded)
-        only if it is free, else leaves it to the gate, never waiting; any other command starts."""
-        if not self._long(cmd, limit):
+        """TRN-B16, TRS-B5: a preview takes the turn for a command that is long for the turn (`_long`, declared or recorded)
+        only if it is free, and a slot for a short one only if one is free, else leaves it to the gate, never waiting;
+        any other command starts."""
+        word = self.turn_why = self._turn_word(cmd, limit)
+        if word in ("recorded_short", "listed_files"):
+            assert self.turn_home is not None and self.turn_lock is not None
+            slot = command_turn.try_short(self.turn_home, self.turn_thread, self.turn_lock, self.short_slots,
+                                          self.turn_token or None)
+            if slot is None:
+                return None, self._added(self._left(cmd, timeout_s, left, pp, at_base))
+            return slot.token, None
+        if word not in ("declared", "recorded_long"):
             return None, None
         assert self.turn_home is not None and self.turn_lock is not None
         got = command_turn.try_acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix,
@@ -899,7 +966,8 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
         limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
         left_out=[str(p) for p in doc.get("left_out") or []],
-        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""))
+        overlay=[str(p) for p in doc.get("overlay") or []], reason=str(doc.get("reason") or ""),
+        turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")))
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -951,6 +1019,10 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
+    if ov:  # TRS-B7: the key names the tree the command starts on, after any wait
+        key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files)
+    else:
+        key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
     over = ctx._other_holds()
     try:
         r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
@@ -967,10 +1039,7 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
-    if ov:
-        key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files)
-    else:
-        key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
+    r.turn = ctx.turn_why
     _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
            no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
@@ -1077,6 +1146,12 @@ def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
             entry["left_out"] = [str(p) for p in r["left_out"]]
         if r.get("overlay"):
             entry["overlay"] = [str(p) for p in r["overlay"]]
+        if r.get("turn"):  # TRS-B6: why the command took or did not take the turn, and what it waited
+            entry["turn"] = str(r["turn"])
+            if r.get("waited_s"):
+                entry["waited_s"] = round(float(r["waited_s"]), 1)
+        if r.get("tree_moved"):  # TRS-B7
+            entry["tree_moved"] = True
         entries.append(entry)
     if not runs:
         return [], 0, None

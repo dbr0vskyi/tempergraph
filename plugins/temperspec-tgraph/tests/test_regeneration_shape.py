@@ -133,6 +133,8 @@ def test_g3_a_shape_change_passes_the_regeneration_unit_with_no_pause(repo: Path
     sha = irv._git_out(work, "log", "--format=%H", f"--grep=regeneration for {TASK}", "-n", "1").strip()
     files = {f for f in irv._git_out(work, "show", "--name-only", "--format=", sha).split()
              if f.startswith(f"{PACKAGE}/") and "__pycache__" not in f}  # the package's files among the commit's
-    assert files == set(OUTPUTS)
+    # the verify record of `authoring.json` holds the ladder's result, which a shape change leaves as it was, so its file
+    # keeps its bytes and is not in the commit (AVR-B3)
+    assert files == set(OUTPUTS) - {f"{PACKAGE}/authoring.json"}
     after = json.loads((work / PACKAGE / "diagram" / "model.json").read_text(encoding="utf-8"))["digest"]
     assert after != before

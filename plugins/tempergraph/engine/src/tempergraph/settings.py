@@ -207,6 +207,10 @@ CATALOG: dict[str, Entry] = {
     "command_turn_wait_s": Entry(RUN, _int(1, 86_400), 3600),
     # the share of the seconds a command can be given within which its recorded runs leave it short (TRN-B25, TRN-B26)
     "command_turn_short_share": Entry(RUN, _float(0, 1), 0.25),
+    # the most test files one command may name and still be short (TRS-B2, TRS-B8)
+    "command_turn_short_files": Entry(RUN, _int(1, 1000), 40),
+    # the most short commands of other runs that run at once, beside any long command (TRS-B3, TRS-B8)
+    "command_turn_short_slots": Entry(RUN, _int(1, 16), 2),
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),
