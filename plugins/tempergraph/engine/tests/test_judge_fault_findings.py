@@ -33,7 +33,7 @@ def named(found: list[dict[str, Any]], base: str) -> dict[tuple[str, str], dict[
 
 
 def test_jff_ac1_a_pause_names_the_criteria_it_pauses_for() -> None:
-    """JFF-AC1: unread place on two criteria, UNVERIFIABLE beside UNMET, a repeat beside a first block."""
+    """AC 5, JFF-AC1: unread place on two criteria, UNVERIFIABLE beside UNMET, a repeat beside a first block."""
     recs = [
         judged("a", {"c1": "PARTIAL", "c2": "UNMET"}, ("c1", "c2")), paused("a", "unread_place"),
         judged("b", {"c1": "UNVERIFIABLE", "c2": "UNMET"}, ("c1", "c2")), paused("b", "unresolved_gap"),

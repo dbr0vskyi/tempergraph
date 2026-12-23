@@ -48,7 +48,7 @@ def detail(repo: Path, spec: Any, *argv: str) -> Any:
     return doc
 
 
-def test_gjf_ac7_a_paused_thread_shows_each_grade_not_met(repo: Path) -> None:  # GJF-AC7
+def test_gjf_ac7_a_paused_thread_shows_each_grade_not_met(repo: Path) -> None:  # GJF-AC7, AC 1
     doc = detail(repo, paused(repo))
     grades = {g["criterion"]: g for g in doc["pause"]["grades"]}
     assert set(grades) == {"c-file", "w1", "w2"}

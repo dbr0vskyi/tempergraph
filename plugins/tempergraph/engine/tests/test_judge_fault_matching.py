@@ -76,7 +76,7 @@ def test_jff_ac6_the_catch_all_finding_of_each_pause_reason_sits_beside_the_name
 
 @pytest.mark.parametrize("base", sorted(CATCH_ALL))
 def test_jff_ac6_a_named_finding_comments_on_the_open_issue_of_its_catch_all(repo: Path, base: str) -> None:
-    """JFF-AC6: no second issue opens."""
+    """AC 7, JFF-AC6: no second issue opens."""
     host = seeded(base)
     run_loop(repo, host, base)
     assert len(host.issues) == 1

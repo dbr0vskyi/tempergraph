@@ -21,7 +21,7 @@ LABEL = "count from runs, not a calibration"
 
 
 def test_report_judges_is_labelled_and_states_its_window_jbc_ac6(repo: Path) -> None:
-    """JBC-AC6: text and JSON hold the label, the window and `judge_counts.min_cases` with its provenance; the
+    """AC 4, JBC-AC6:text and JSON hold the label, the window and `judge_counts.min_cases` with its provenance; the
     window word is kept; a window after every judgement gives no row."""
     root = state_root_path(repo)
     grade_many(root, "gate", "c1", 4, 12)

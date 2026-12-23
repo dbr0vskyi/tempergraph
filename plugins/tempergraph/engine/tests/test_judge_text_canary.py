@@ -36,7 +36,7 @@ def paused_run(repo: Path) -> list[dict[str, Any]]:
 
 
 def test_jff_ac7_no_canary_reaches_a_finding_an_issue_a_comment_or_a_report(repo: Path) -> None:
-    """JFF-AC7: a pause for an unread place and a repeat that cites a file named by the canary."""
+    """AC 8, JFF-AC7: a pause for an unread place and a repeat that cites a file named by the canary."""
     records = paused_run(repo)
     found = causes.derive(records)
     assert found

@@ -54,7 +54,7 @@ def run_loop(repo: Path, runs: int, crits: tuple[str, ...], cap: int | None = No
 
 
 def test_jff_ac3_three_runs_under_three_requests_file_one_issue_with_no_judge_asked(repo: Path) -> None:
-    """JFF-AC3: three runs file one issue and the friction judge is asked nothing."""
+    """AC 9, JFF-AC3: three runs file one issue and the friction judge is asked nothing."""
     results, host, asked = run_loop(repo, 3, ("c1",))
     assert len(host.issues) == 1
     assert asked == []  # no friction judge session, so its prompt lists none of these findings

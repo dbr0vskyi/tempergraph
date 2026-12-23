@@ -20,7 +20,7 @@ def finding(task: str, cause: str, facts: dict[str, Any] | None) -> dict[str, An
 
 
 def test_jff_ac5_a_cluster_holds_the_sums_of_its_findings_facts_and_another_cause_holds_none(tmp_path: Path) -> None:
-    """JFF-AC5: two findings of one cluster sum their counts; a cluster of another cause holds no `repeat_facts`."""
+    """AC 6, JFF-AC5: two findings of one cluster sum their counts; a cluster of another cause holds no `repeat_facts`."""
     block = "judge_repeated_block:c1"
     write_findings(tmp_path, WF, "R-1", f"{WF}/R-1", [
         finding("R-1", block, {"text": {"same": 2}, "files": {"changed": 1}, "answers": {"request": 2}}),

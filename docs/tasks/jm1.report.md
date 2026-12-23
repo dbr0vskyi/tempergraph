@@ -16,7 +16,7 @@
 
 ## Verification
 
-Each phase ran only the test files its rows name, as the phase notes say. This visit is the join: it changed no source or test file, only the plan's status and this report.
+Each phase ran only the test files its rows name, as the phase notes say. This visit is the join: it changed no source file. After the previous review (`ts-code-named`: the tests named for AC 1, 2 and 4 to 9 did not carry the task's id), it added the id `AC <n>` to the comment or docstring of the one test each of those rows names, in the eight test files of the proof table; no assertion changed. The eight files passed afterwards (32 tests).
 
 - Phase 1: `tests/test_detail.py`, `tests/test_judge_reread.py`, `tests/test_stop_document_full_local.py` passed, including `test_monitor_fixtures_match_the_engine`.
 - Phase 2: `tests/test_judge_counts.py`, `tests/test_report_judges.py` passed (10 tests, `-n 0`); both failed first on the missing `judge_counts` module.
@@ -31,4 +31,5 @@ Each phase ran only the test files its rows name, as the phase notes say. This v
 - Phase 3: `causes.derive` gained an optional `history` keyword (not in row 3.5) so a repeated block can read earlier visits and the answering `human` record, and `record_exit` passes the thread log. The row 3.1 tests call `causes.derive` directly for pauses and `record_exit` for flips and fingerprints. A pause not yet answered at segment exit reads `not answered`. The backlog test calls `proposals.clusters`, not the `improve backlog` command.
 - Phase 4: the phase's source changes (`filing.py`, `prebinding.py`, `issue_context.py`) were made before the two test files were written (SRC-B6 may flag this). It cannot be undone now. The two new tests were never run against the base commit, so I have not seen them fail there.
 - Phase 4, step 7: a search of the specs for "catch-all" and "companion" found only `judge-fault-findings.spec.md` and the specs README. No spec is made false.
+- Join visit: the `AC <n>` ids were added in comments and docstrings of tests that rows 1.1, 1.3, 2.2, 3.1 to 3.3, 4.1 and 4.2 already name; no other file changed.
 - Specs read for step 7 outside the plan's front matter: none beyond the phase notes above; no plan fault found.

@@ -80,7 +80,7 @@ def test_gjf_ac1_every_grade_not_met_is_kept(repo: Path) -> None:  # GJF-AC1
     assert kept(repo, 1, 2) is None  # the passing attempt keeps nothing
 
 
-def test_gjf_ac6_a_reread_keeps_the_first_grades_it_replaced(repo: Path) -> None:  # GJF-AC6, JDG-AC15
+def test_gjf_ac6_a_reread_keeps_the_first_grades_it_replaced(repo: Path) -> None:  # GJF-AC6, JDG-AC15, AC 2
     unread = {"status": "PARTIAL", "unread": True, "evidence": "not opened", "place": "notes.md", "fix": "open notes.md"}
     # (1) the re-read grades the criterion MET: the first grade is kept, replaced, and nothing for the MET one
     out, _ = drive(repo, [block([unread, met(), met()]), CLEAN], steps=2)
