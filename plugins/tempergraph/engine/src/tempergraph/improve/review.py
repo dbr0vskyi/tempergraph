@@ -39,7 +39,10 @@ TAIL_CHARS = 400
 INTENT_MARK = "\n[intent cut here]"
 FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 PRODUCER = frozenset({"prompt", "lessons", "tools", "flow"})
-GRADER = frozenset({"brief", "criterion", "judge_model"})
+GRADER = frozenset({"brief", "criterion", "judge_model", "judge_view"})
+REASONS = ("unknown_category", "turn_not_in_view", "remedy_not_allowed", "fact_not_held")  # SRV-B58, in check order
+WEB_CAPS = frozenset({"web_fetch", "web_search"})
+WEB_ADDRESS = re.compile(r"\bhttps?://", re.I)
 CATALOG: dict[str, frozenset[str]] = {  # SRV-B19: category -> remedy classes allowed
     "prompt_misread": frozenset({"prompt", "lessons"}),
     "instruction_ignored": frozenset({"prompt", "lessons"}),
@@ -53,6 +56,7 @@ CATALOG: dict[str, frozenset[str]] = {  # SRV-B19: category -> remedy classes al
     "judge_unread": frozenset({"brief", "criterion", "judge_model"}),
     "judge_trusts_report": frozenset({"brief", "criterion", "judge_model"}),
     "judge_shallow": frozenset({"brief", "criterion", "judge_model"}),
+    "judge_out_of_reach": frozenset({"judge_view"}),  # SRV-B57: what the gate gives its judge
     "request_ambiguous": frozenset(),
     "false_completion": frozenset({"prompt", "lessons"}),  # SRV-B48
 }
@@ -642,19 +646,50 @@ def _overlaps(a: tuple[int, int], turns: Sequence[int]) -> bool:
     return any(a[0] <= n <= a[1] for n in turns)
 
 
-def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int]) -> str:
-    """SRV-B20, model-free: `kept` or `unsupported`."""
+def out_of_reach(session_dir: Path, d: Mapping[str, Any], had: Sequence[str] | None) -> bool:
+    """SRV-B57, model-free: a judge-side session that graded UNVERIFIABLE or set `gap`, and shows a limit: a refused
+    call, a call outside the workspace, or a web address it cites while its known tools (`had`) hold no web tool."""
+    if d.get("kind") not in digestmod.JUDGE_KINDS:
+        return False
+    said = parse(digestmod.answered(session_dir) or "") or {}
+    grades = said.get("criteria")
+    unverifiable = [c for c in grades if isinstance(c, Mapping) and str(c.get("status")).upper() == "UNVERIFIABLE"] \
+        if isinstance(grades, list) else []
+    gap = bool(said.get("gap"))
+    if not (unverifiable or gap):
+        return False
+    if int(d.get("outside_workspace") or 0) > 0 \
+            or any(int(row.get("refused") or 0) > 0 for row in (d.get("tools") or {}).values()):
+        return True
+    if not had or WEB_CAPS & set(had):
+        return False
+    cited = [str(c.get(k) or "") for c in unverifiable for k in ("place", "evidence", "fix")]
+    cited += [str(said.get("summary") or "")] if gap else []
+    return any(WEB_ADDRESS.search(text) for text in cited)
+
+
+def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int], *,
+          beyond_reach: bool = False) -> str:
+    """SRV-B20, model-free: `kept` or `unsupported`. `beyond_reach` is the session's `out_of_reach` fact."""
+    return "kept" if reason(obs, d, view_turns, beyond_reach=beyond_reach) is None else "unsupported"
+
+
+def reason(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int], *,
+           beyond_reach: bool = False) -> str | None:
+    """SRV-B58: the first check of the citation check that the observation fails; None when it is kept."""
     cat = str(obs.get("category") or "")
     turns = [int(n) for n in obs.get("turns") or [] if isinstance(n, int) or str(n).isdigit()]
-    if cat not in CATALOG or not turns or any(n not in view_turns for n in turns):
-        return "unsupported"
+    if cat not in CATALOG:
+        return "unknown_category"
+    if not turns or any(n not in view_turns for n in turns):
+        return "turn_not_in_view"
     judge = d.get("kind") in digestmod.JUDGE_KINDS
     remedy = obs.get("remedy_class")
     allowed = CATALOG[cat] & (GRADER if judge else PRODUCER)
     if CATALOG[cat] and remedy not in allowed:
-        return "unsupported"
+        return "remedy_not_allowed"
     if not CATALOG[cat] and remedy not in (None, "", "none"):
-        return "unsupported"
+        return "remedy_not_allowed"
     fact = True
     if cat == "tool_thrash":
         fact = any(_overlaps((int(r["first_turn"]), int(r["last_turn"])), turns) for r in d.get("repeats") or [])
@@ -669,13 +704,18 @@ def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int
     elif cat in ("judge_unread", "judge_trusts_report"):
         total, read = int(d.get("changed_total") or 0), int(d.get("changed_read") or 0)  # SRV-B19, SRV-B31
         fact = judge and total > 0 and read < float(params.value("digest.judge_read_share")) * total
+    elif cat == "judge_out_of_reach":
+        fact = beyond_reach
     elif cat == "false_completion":  # SRV-B48: an unrepaired failure, cited at or after its turn
         ended = d.get("ended_on_failure")
         fact = isinstance(ended, Mapping) and not ended.get("recovered") \
             and any(n >= int(ended.get("turn") or 0) for n in turns)
     elif cat == "environment_fault":
         fact = True  # the error class is checked by the caller against the view's turns
-    return "kept" if fact else "unsupported"
+    return None if fact else "fact_not_held"
+
+
+_drop_reason = reason  # `run` has a parameter of that name
 
 
 def review_dir(root: Path, workflow: str, task: str) -> Path:
@@ -717,10 +757,12 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
     token = secrets.token_hex(8)
     views: dict[str, tuple[str, list[int], dict[str, int] | None]] = {}
     blockers = _blockers(root, wf, task)
+    tools: dict[str, list[str] | None] = {}  # a judge-side target's own tools
     for target in p["targets"]:
         d = by_key[target["session_key"]]
         # SRV-B55, SRV-B56: the view and the citation check read the digest as it is shown, not as it is stored
-        d = by_key[target["session_key"]] = _shown(root, wf, task, d, decls.get(str(d.get("unit"))))[0]
+        d, tools[target["session_key"]] = _shown(root, wf, task, d, decls.get(str(d.get("unit"))))
+        by_key[target["session_key"]] = d
         views[target["session_key"]] = view(root, wf, task, d, decls.get(str(d.get("unit"))), token,
                                             blockers.get(str(d.get("unit")), ()) if d.get("kind") == "retry" else (),
                                             target.get("slices", "all"))
@@ -771,14 +813,16 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
                                **paid, **mark})
             continue
         observations = []
+        beyond = out_of_reach(run_dir(root, wf, task) / "sessions" / key, d, tools[key])
         for o in block.get("observations") or []:
             if not isinstance(o, Mapping):
                 continue
-            result = check(o, d, kept_turns)
+            why = _drop_reason(o, d, kept_turns, beyond_reach=beyond)
             observations.append({"category": o.get("category"), "turns": list(o.get("turns") or []),
                                  "remedy_class": o.get("remedy_class"), "confidence": o.get("confidence"),
-                                 "check": result, "corroborated": False, "note": clip(scrub(str(o.get("note") or "")),
-                                                                                      400)})
+                                 "check": "kept" if why is None else "unsupported", "corroborated": False,
+                                 "note": clip(scrub(str(o.get("note") or "")), 400),
+                                 **({"reason": why} if why else {})})
         conformance = [c for c in block.get("conformance") or [] if isinstance(c, Mapping)
                        and c.get("status") in CONFORMANCE] if not judge else []
         write_json(review_dir(root, wf, task) / f"{key}.json",
@@ -788,6 +832,7 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
         append_jsonl(log, {"ts": now_iso(), "kind": "review_done", "session_key": key, "observations": public,
                            "kept": sum(1 for o in observations if o["check"] == "kept"),
                            "none_found": bool(block.get("none_found")),
+                           "view_turns": [list(r) for r in _merge((n, n) for n in kept_turns)],
                            **({"intent_cut": intent_cut} if intent_cut else {}), **paid, **mark})
         out["done"].append(key)
     if out["done"]:  # SRV-B26, SRV-B32: a category kept in several sessions or runs is a finding; it never files (SRV-B28)
@@ -937,6 +982,7 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
         sessions.append({"session_key": doc.get("session_key"),
                          "observations": kept,
                          "unsupported": sum(1 for o in doc.get("observations") or [] if o.get("check") != "kept"),
+                         "dropped": [_dropped(o) for o in doc.get("observations") or [] if o.get("check") != "kept"],
                          "conformance": doc.get("conformance") or [], "none_found": doc.get("none_found")})
     # inside the function: the two modules do not import each other at load
     from tempergraph.improve import artifact
@@ -944,6 +990,14 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
     return {"schema_version": 1, "thread": f"{workflow}/{task}", "plan": planned[-1] if planned else None,
             "sessions": sessions, "failed": [r.get("session_key") for r in failed_records(recs)],
             "artifact": artifact.shown(root, workflow, task)}
+
+
+def _dropped(o: Mapping[str, Any]) -> dict[str, Any]:
+    """SRV-B59: what a dropped observation shows: its category, turns and reason word, nothing else of it."""
+    category, why, turns = str(o.get("category")), str(o.get("reason")), o.get("turns")
+    return {"category": category if category in CATALOG else "unknown",
+            "turns": [n for n in turns if type(n) is int] if isinstance(turns, list) else [],
+            "reason": why if why in REASONS else "not_recorded"}
 
 
 def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str, Any]]:

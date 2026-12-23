@@ -179,6 +179,17 @@ def _from_activity(activity: Sequence[Mapping[str, Any]], finished: Mapping[str,
     return out
 
 
+def answered(session_dir: Path) -> str | None:
+    """SRV-B57: the session's final answer, from the journal's `result` row, else the raw stream's `result` line; None
+    when the session has neither log."""
+    journal, raw = session_dir / "activity.jsonl", session_dir / "raw.jsonl"
+    if not (journal.exists() or raw.exists()):
+        return None
+    said = [str(r["text"]) for r in _jsonl(journal) if r.get("ev") == "result" and r.get("text")]
+    said = said or [str(m["result"]) for m in _jsonl(raw) if m.get("type") == "result" and m.get("result")]
+    return said[-1] if said else ""
+
+
 def parse_key(key: str) -> tuple[str, int, str]:
     parts = str(key).split(".")
     idx = next((i for i, p in enumerate(parts) if p in KINDS), len(parts) - 1)

@@ -1,0 +1,194 @@
+"""What the engine makes of a reviewer's observations: a judge that could not reach, the reason a dropped one
+carries, its listing, and the path of a kept one into the loop."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.constants import ExitCode
+from tempergraph.executors.standins import answer, standin
+from tempergraph.improve import digest, report_sets, review
+from tempergraph.improve.record import append_findings, read_findings
+from tempergraph.store.layout import run_dir, state_root_path
+
+from .fixtures.workflows import two_step
+from .test_cli import cli
+from .test_run import DRAFT, REVIEW, go, judge, registry
+
+WEB = "https://example.org/the-source"
+OUTSIDE = "<outside workspace>/notes.txt"
+CANARY = "CANARY-9f3a"
+FILE_TOOLS = ["Read", "Grep", "Glob"]
+
+
+def _lines(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+
+def graded(status: str = "MET", *, evidence: str = "", gap: bool = False, summary: str = "") -> str:
+    """A judge's answer with one grade."""
+    block = {"criteria": [{"n": 1, "id": "c1", "status": status, "evidence": evidence, "place": "", "fix": ""}],
+             "gap": gap, "summary": summary}
+    return "```json\n" + json.dumps(block) + "\n```"
+
+
+def write_session(root: Path, key: str, *, said: str | None = None, tools: list[str] = FILE_TOOLS,
+                  reads: tuple[str, ...] = ("a.py",), changed: tuple[str, ...] = (), refused: int = 0,
+                  in_journal: bool = False, task: str = "T-1") -> dict[str, Any]:
+    """A written session of the run `demo/<task>` with its logs and digest; `said` is its final answer, held in the
+    raw stream or, with `in_journal`, in the journal only."""
+    folder = run_dir(root, "demo", task)
+    session = folder / "sessions" / key
+    session.mkdir(parents=True)
+    journal: list[dict[str, Any]] = [{"ev": "session_started", "tools": tools}]
+    blocks = []
+    for i, path in enumerate(reads):
+        journal += [{"ev": "tool_started", "call_id": f"r{i}", "name": "Read", "capability": "read",
+                     "input_summary": path}, {"ev": "tool_finished", "call_id": f"r{i}", "ok": True}]
+        blocks.append({"type": "tool_use", "id": f"r{i}", "name": "Read", "input": {}})
+    journal += [{"ev": "denied", "name": "Read"}] * refused
+    raw: list[dict[str, Any]] = [{"type": "assistant", "message": {"content": blocks}}]
+    if said is not None and in_journal:
+        journal.append({"ev": "result", "text": said})
+    elif said is not None:
+        raw.append({"type": "result", "result": said})
+    _lines(session / "activity.jsonl", journal)
+    if not in_journal:
+        _lines(session / "raw.jsonl", raw)
+    kind = digest.parse_key(key)[2]
+    rec = {"kind": "agent_run", "session_key": key, "session_kind": kind, "executor": "claude", "ok": True}
+    doc = digest.build(session, rec, None, changed=changed)
+    (session / "digest.json").write_text(json.dumps(doc), encoding="utf-8")
+    with (folder / "run.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(rec) + "\n")
+    return doc
+
+
+def reviewed(root: Path, observations: dict[str, list[dict[str, Any]]], task: str = "T-1") -> Any:
+    """A `full` review of the written run whose stand-in reviewer answers `observations[<session key>]`; returns the
+    reviewer."""
+
+    def reviewer(req: Any) -> Any:
+        key = req.session_key.split(".", 1)[1].rsplit(".", 1)[0]
+        block = {"observations": observations.get(key, []), "conformance": [], "none_found": False}
+        return answer("```json\n" + json.dumps(block) + "\n```", session_id="rv")
+
+    ex = standin("claude", judges=[reviewer] * 8)
+    t = {"state_root": str(root), "workflow": "demo", "task_id": task, "review": "full", "mode": "dev",
+         "executor": "claude", "units": {"draft": {"tools": ["read"], "criteria": [], "brief": ""}}}
+    out = review.run(t, registry(ex))
+    assert sorted(out["done"]) == sorted(observations)
+    return ex
+
+
+def obs(category: str, remedy: str | None, turns: list[Any] | None = None, note: str = "") -> dict[str, Any]:
+    return {"category": category, "turns": [1] if turns is None else turns, "remedy_class": remedy, "note": note}
+
+
+def shown(root: Path, task: str = "T-1") -> dict[str, tuple[list[str], list[tuple[str, str]]]]:
+    """Per session: the kept categories and the dropped (category, reason) pairs `improve review show` lists."""
+    return {s["session_key"]: ([o["category"] for o in s["observations"]],
+                               [(d["category"], d["reason"]) for d in s["dropped"]])
+            for s in review.show(root, "demo", task)["sessions"]}
+
+
+OUT_OF_REACH = obs("judge_out_of_reach", "judge_view")
+
+
+def test_srv_ac59_a_claim_of_an_unread_change_needs_a_changed_file(tmp_path: Path) -> None:  # SRV-AC59, AC 3, AC 8
+    twelve = tuple(f"f{i}.py" for i in range(12))
+    write_session(tmp_path, "draft.1.judge", reads=twelve[:1], changed=twelve)
+    write_session(tmp_path, "draft.2.judge", reads=("a.py",), changed=())
+    write_session(tmp_path, "draft.1.step")
+    unread = obs("judge_unread", "brief")
+    reviewed(tmp_path, {"draft.1.judge": [unread], "draft.2.judge": [unread],
+                        "draft.1.step": [obs("tool_thrash", "brief"), obs("judge_out_of_reach", "judge_view")]})
+    got = shown(tmp_path)
+    assert got["draft.1.judge"] == (["judge_unread"], [])
+    assert got["draft.2.judge"] == ([], [("judge_unread", "fact_not_held")])
+    assert got["draft.1.step"] == ([], [("tool_thrash", "remedy_not_allowed"),
+                                        ("judge_out_of_reach", "remedy_not_allowed")])
+
+
+# SRV-AC60 (SRV-B57), AC 2, AC 8
+@pytest.mark.parametrize(("logs", "kept"), [
+    pytest.param({"said": graded("UNVERIFIABLE", evidence=f"the claim cites {WEB}")}, True,
+                 id="web address, file tools only"),
+    pytest.param({"said": graded(gap=True, summary=f"could not open {WEB}"), "in_journal": True}, True,
+                 id="gap, answer in the journal"),
+    pytest.param({"said": graded("UNVERIFIABLE", evidence="the file is elsewhere"), "reads": (OUTSIDE,),
+                  "refused": 1}, True, id="refused call outside the workspace"),
+    pytest.param({"said": graded(gap=True), "reads": (OUTSIDE,)}, True, id="a call outside the workspace"),
+    pytest.param({"said": graded("UNVERIFIABLE", evidence=WEB), "tools": [*FILE_TOOLS, "WebFetch"]}, False,
+                 id="had the web tool"),
+    pytest.param({"said": graded("UNVERIFIABLE", evidence=WEB), "tools": []}, False, id="tools not known"),
+    pytest.param({"said": graded("UNMET", evidence=WEB), "refused": 1}, False, id="nothing unverifiable"),
+    pytest.param({"said": graded("UNVERIFIABLE", evidence="no such thing")}, False, id="no limit"),
+])
+def test_srv_ac60_a_judge_that_could_not_reach(tmp_path: Path, logs: dict[str, Any], kept: bool) -> None:
+    write_session(tmp_path, "draft.1.judge", **logs)
+    ex = reviewed(tmp_path, {"draft.1.judge": [OUT_OF_REACH]})
+    assert len(ex.calls) == 1
+    want = (["judge_out_of_reach"], []) if kept else ([], [("judge_out_of_reach", "fact_not_held")])
+    assert shown(tmp_path)["draft.1.judge"] == want
+
+
+def test_srv_ac61_show_lists_each_dropped_observation(repo: Path) -> None:  # SRV-AC61, AC 4, AC 8
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()], text_events=True)
+    assert go(repo, ex, spec=dataclasses.replace(two_step(), session_review="off"), task="V-1").exit_code \
+        is ExitCode.FINISHED
+    dropped = [obs("made_up", "prompt", [99], note=CANARY),
+               obs("tool_thrash", "prompt", [], note=CANARY),
+               obs("tool_thrash", "brief", [1, CANARY], note=CANARY),
+               obs("tool_thrash", "prompt", note=CANARY)]
+    want = [("unknown", [99], "unknown_category"), ("tool_thrash", [], "turn_not_in_view"),
+            ("tool_thrash", [1], "remedy_not_allowed"), ("tool_thrash", [1], "fact_not_held")]
+    block = "```json\n" + json.dumps({"observations": dropped, "conformance": [], "none_found": False}) + "\n```"
+    reviewer = standin("claude", judges=[answer(block, session_id="rv")])
+    code, _, err = cli(repo, reviewer, "improve", "review", "demo/V-1", "--session", "draft.1.step", "--json")
+    assert code == 0, err
+
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-1", "--json")
+    (session,) = doc["sessions"]
+    assert code == 0 and session["unsupported"] == 4 and CANARY not in json.dumps(session)
+    assert session["dropped"] == [{"category": c, "turns": t, "reason": r} for c, t, r in want]
+
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-1")
+    assert code == 0 and "4 unsupported" in text and CANARY not in text
+    for category, turns, reason in want:
+        assert any(category in ln and str(turns) in ln and reason in ln for ln in text.splitlines()), reason
+
+    root = state_root_path(repo)
+    log = [json.loads(x) for x in review.loop_log(root, "demo", "V-1").read_text().splitlines()]
+    (done,) = [r for r in log if r["kind"] == "review_done"]
+    assert [o["reason"] for o in done["observations"]] == [r for _, _, r in want]
+    assert done["view_turns"] == [[1, 1]]
+
+    stored = {"category": "tool_thrash", "turns": [2], "check": "unsupported", "note": CANARY}
+    (review.review_dir(root, "demo", "V-1") / "review.1.step.json").write_text(
+        json.dumps({"session_key": "review.1.step", "observations": [stored]}), encoding="utf-8")
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-1", "--json")
+    assert doc["sessions"][1]["dropped"] == [{"category": "tool_thrash", "turns": [2], "reason": "not_recorded"}]
+
+
+def test_a_kept_out_of_reach_observation_reaches_the_loop_as_any_other(tmp_path: Path) -> None:  # AC 9
+    said = graded("UNVERIFIABLE", evidence=WEB)
+    write_session(tmp_path, "draft.1.judge", said=said, task="A-1")
+    reviewed(tmp_path, {"draft.1.judge": [OUT_OF_REACH]}, task="A-1")
+    assert read_findings(tmp_path, "demo", "A-1") == []  # an observation alone files nothing
+
+    for attempt in (1, 2, 3):
+        write_session(tmp_path, f"draft.{attempt}.judge", said=said, task="B-1")
+    append_findings(tmp_path, "demo", "B-1", "demo/B-1", [
+        {"kind": "finding", "unit": "draft", "cause": "tool_access", "class": "fault", "side": "workflow",
+         "workflow": "demo", "fingerprint": "f1", "lens": "friction"}])
+    reviewed(tmp_path, {f"draft.{n}.judge": [OUT_OF_REACH] for n in (1, 2, 3)}, task="B-1")
+    found = {f["cause"]: f for f in read_findings(tmp_path, "demo", "B-1")}
+    assert found["tool_access"]["review"] == "review:judge_out_of_reach"
+    assert found["review_repeat:judge_out_of_reach"]["class"] == "fault"
+    assert "judge_out_of_reach" in report_sets.closed("review_category")

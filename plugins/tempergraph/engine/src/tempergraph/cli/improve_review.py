@@ -49,7 +49,9 @@ def _text(doc: dict[str, Any]) -> str:
         for o in s.get("observations") or []:
             lines.append(f"  {o.get('category')} turns {o.get('turns')} remedy {o.get('remedy_class')}: "
                          f"{o.get('note') or ''}")
-    art = doc.get("artifact")
+        for o in s.get("dropped") or []:  # SRV-B59
+            lines.append(f"  dropped {o.get('category')} turns {o.get('turns')}: {o.get('reason')}")
+    art =doc.get("artifact")
     if isinstance(art, dict):
         kind = str(art.get("kind"))
         if kind == "artifact_review_skipped":
