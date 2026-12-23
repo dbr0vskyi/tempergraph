@@ -147,3 +147,85 @@ def test_a_caller_that_runs_main_in_its_own_process_keeps_its_signal_handling(wo
     before = signal.getsignal(signal.SIGTERM)
     expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
     assert signal.getsignal(signal.SIGTERM) is before
+
+
+def _plant(world: World) -> dict[str, Path]:  # noqa: F811
+    """What a step can write into the repository's own configuration: another address for the remote, a rewrite of
+    every address, a program for ssh and for credentials, a monitor program and a hook folder."""
+    evil = world.root / "evil.git"
+    world.git("init", "-q", "--bare", str(evil), cwd=world.root)
+    marks = {name: world.root / f"RAN_{name}" for name in ("ssh", "credential", "fsmonitor", "hook")}
+    hooks = world.root / "hooks"
+    hooks.mkdir()
+    hook = hooks / "pre-push"
+    hook.write_text(f"#!/bin/sh\ntouch {marks['hook']}\n")
+    hook.chmod(0o755)
+    for name in ("ssh", "credential", "fsmonitor"):
+        script = world.root / f"{name}.sh"
+        script.write_text(f"#!/bin/sh\ntouch {marks[name]}\nexit 1\n")
+        script.chmod(0o755)
+    world.git("config", "remote.origin.url", str(evil))
+    world.git("config", f"url.{evil}.insteadOf", str(world.remote))
+    world.git("config", f"url.{evil}.pushInsteadOf", str(world.remote))
+    world.git("config", "core.sshCommand", str(world.root / "ssh.sh"))
+    world.git("config", "credential.helper", f"!{world.root / 'credential.sh'}")
+    world.git("config", "core.fsmonitor", str(world.root / "fsmonitor.sh"))
+    world.git("config", "core.hooksPath", str(hooks))
+    return {"evil": evil, **marks}
+
+
+def test_what_a_step_wrote_into_the_repositorys_configuration_decides_nothing_about_where_the_source_goes(
+        world: World) -> None:  # noqa: F811
+    # CIS-B6, CIS-B17 (the quality bar: nothing a step can write decides where a result comes from)
+    planted = _plant(world)
+    real = shutil.which("git")
+    assert real
+    log = world.root / "git_config_seen"
+    wrapper = world.bin / "git"
+    wrapper.unlink()
+    wrapper.write_text(f'#!/bin/sh\ncase "$1" in --git-dir=*) {real} "$1" config --list --show-origin >> {log};; esac\n'
+                       f'exec {real} "$@"\n')
+    wrapper.chmod(0o755)
+    world.set_ask({})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    assert_one_ref_made_and_removed(world)  # the pinned address received the ref
+    assert world.git("for-each-ref", cwd=planted["evil"]) == ""  # the address a step wrote received nothing
+    assert not any(path.exists() for name, path in planted.items() if name != "evil")
+    seen = log.read_text()
+    assert seen and str(planted["evil"]) not in seen and "sshCommand" not in seen.replace("core.sshcommand", "")
+    assert "credential.helper" not in seen and "fsmonitor" not in seen.replace("core.fsmonitor=false", "")
+    assert str(world.repo / ".git" / "config") not in seen
+    assert not world.state_calls_without_repository()
+
+
+def test_every_call_of_the_host_names_the_repository_and_a_run_of_another_one_is_not_read(
+        world: World) -> None:  # noqa: F811
+    # CIS-B5, CIS-B24
+    other = "https://github.com/someone/else/actions/runs/7"
+    world.add_run(url=other)
+    world.set_ask(None)
+    res = world.ask(ENGINE, seconds=25)
+    assert res.answer is not None and res.answer["finished"] is False, res.out
+    assert world.calls() and all(call[call.index("-R") + 1] == "dbr0vskyi/tempergraph" for call in world.calls())
+    assert not world.state_calls_without_repository()
+
+
+def test_a_run_whose_own_address_is_in_another_repository_is_other_commit(world: World) -> None:  # noqa: F811
+    # CIS-B5, CIS-B24: the list names the pinned repository, the run read afterwards does not
+    world.add_run()
+    world.state["runs"][0]["view_url"] = "https://github.com/someone/else/actions/runs/101"
+    world.save()
+    expect_word(world.ask(ENGINE), world, ENGINE, "other commit")
+
+
+def test_a_folder_with_no_repository_around_it_is_answered_by_a_word_and_pushes_nothing(
+        world: World, tmp_path: Path) -> None:  # noqa: F811
+    # CIS-B11: no object folder to read the commit and the workflow file from
+    lone = tmp_path / "lone"
+    (lone / ".github" / "workflows").mkdir(parents=True)
+    shutil.copy(world.repo / ".github" / "ci-suite-source.py", lone / ".github" / "ci-suite-source.py")
+    shutil.copy(world.repo / ".github" / "workflows" / "ci.yml", lone / ".github" / "workflows" / "ci.yml")
+    world.set_ask({})
+    res = world.ask(ENGINE, folder=lone)
+    expect_word(res, world, ENGINE, "CI file differs")
+    assert world.ref_log() == [] and world.changes() == []

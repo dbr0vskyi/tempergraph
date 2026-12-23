@@ -37,6 +37,8 @@ SUITE_JOBS = [f"suite ({py}, {n}/3)" for py in ("3.11", "3.12") for n in (1, 2, 
 OTHER_JOBS = ["lint", "engine (3.11)", "engine (3.12)", "monitor"]
 ALL_JOBS = SUITE_JOBS + ["site"] + OTHER_JOBS
 ZEROS = "0" * 40
+REPOSITORY = "dbr0vskyi/tempergraph"
+PUSH_LINE = 'PUSH_URL = f"https://github.com/{REPOSITORY}.git"'
 
 GH_SCRIPT = r'''#!__PYTHON__
 import json
@@ -45,7 +47,8 @@ import sys
 
 STATE = "__STATE__"
 REMOTE = "__REMOTE__"
-FIELDS = ("databaseId", "headSha", "event", "status", "conclusion", "createdAt")
+FIELDS = ("databaseId", "headSha", "event", "status", "conclusion", "createdAt", "url")
+REPO = "__REPO__"
 state = json.load(open(STATE))
 args = sys.argv[1:]
 state["calls"].append(args)
@@ -60,6 +63,11 @@ def opt(name):
 
 
 verb = " ".join(args[:2])
+if opt("-R") != REPO:  # the program names its repository on every call and never leaves it to a remote
+    state.setdefault("no_repo", []).append(args)
+    save()
+    sys.stderr.write("no repository\n")
+    sys.exit(1)
 if "*" in state.get("refuse", []) or verb in state.get("refuse", []):
     save()
     sys.stderr.write("refused\n")
@@ -70,8 +78,12 @@ if verb in state.get("garble", []):
     sys.exit(0)
 if verb == "run list":
     commit, branch = opt("--commit"), opt("--branch")
-    out = [{k: r[k] for k in FIELDS} for r in state["runs"]
-           if (commit and r["headSha"] == commit) or (branch and r.get("branch") == branch)]
+    out = []
+    for r in state["runs"]:
+        if (commit and r["headSha"] == commit) or (branch and r.get("branch") == branch):
+            row = {k: r[k] for k in FIELDS if k != "url"}
+            row["url"] = r.get("url") or "https://github.com/" + REPO + "/actions/runs/" + str(r["databaseId"])
+            out.append(row)
     save()
     print(json.dumps(out))
 elif verb == "run view":
@@ -82,6 +94,7 @@ elif verb == "run view":
         status, conclusion = "in_progress", None
     save()
     print(json.dumps({"status": status, "conclusion": conclusion, "headSha": run["headSha"],
+                      "url": run.get("view_url") or run.get("url") or "https://github.com/" + REPO + "/actions/runs/" + str(run["databaseId"]),
                       "jobs": run["jobs"]}))
 elif verb == "workflow run":
     ref = opt("--ref")
@@ -179,7 +192,11 @@ class World:
         self.git("init", "-q", "-b", "main", cwd=self.repo)
         self.put(".github/workflows/ci.yml", CI_TEXT)
         self.put("README.md", "scratch\n")
-        shutil.copy(PROGRAM, self.repo / ".github" / "ci-suite-source.py")
+        text = PROGRAM.read_text(encoding="utf-8")
+        assert PUSH_LINE in text
+        # the program pushes to its one pinned address: the tests give it a local bare repository instead
+        (self.repo / ".github" / "ci-suite-source.py").write_text(
+            text.replace(PUSH_LINE, f"PUSH_URL = {str(self.remote)!r}"), encoding="utf-8")
         self.sha = self.commit("first")
         self.state: dict[str, Any] = {"runs": [], "calls": [], "changes": [], "refuse": [], "garble": [],
                                       "ask": None}
@@ -190,7 +207,8 @@ class World:
         if gh:
             script = self.bin / "gh"
             script.write_text(GH_SCRIPT.replace("__PYTHON__", sys.executable).replace("__STATE__", str(self.state_file))
-                              .replace("__REMOTE__", str(self.remote)))
+                              .replace("__REMOTE__", str(self.remote))
+                              .replace("__REPO__", REPOSITORY))
             script.chmod(0o755)
         if remote:
             self.git("init", "-q", "--bare", str(self.remote), cwd=root)
@@ -244,13 +262,14 @@ class World:
 
     def add_run(self, *, sha: str | None = None, event: str = "push", status: str = "completed",
                 conclusion: str | None = "success", jobs: list[dict[str, Any]] | None = None,
-                branch: str | None = None) -> int:
+                branch: str | None = None, url: str | None = None) -> int:
         self.n += 1
         rid = 100 + self.n
         self.state["runs"].append({
             "databaseId": rid, "headSha": sha or self.sha, "event": event, "status": status,
             "conclusion": conclusion, "createdAt": f"2026-01-01T00:00:{self.n:02d}Z",
-            "jobs": all_jobs() if jobs is None else jobs, "branch": branch})
+            "jobs": all_jobs() if jobs is None else jobs, "branch": branch,
+            **({"url": url} if url else {})})
         self.save()
         return rid
 
@@ -268,6 +287,10 @@ class World:
     def garble(self, *verbs: str) -> None:
         self.state["garble"] = list(verbs)
         self.save()
+
+    def state_calls_without_repository(self) -> list[list[str]]:
+        """Calls that the stand-in refused because they named no repository or another one."""
+        return list(self.load().get("no_repo", []))
 
     def calls(self) -> list[list[str]]:
         return list(self.load()["calls"])
@@ -317,6 +340,7 @@ class World:
         import io
 
         program = load_program()
+        program.PUSH_URL = str(self.remote)  # never the real address
         if poll is not None:
             program.POLL_S = poll
         out = io.StringIO()

@@ -8,7 +8,7 @@ A command that runs a whole test suite (the engine's or the site's, as the repos
 
 - `outside-command-results.spec.md`: the declaration of a source (OCR-B1), what a source is started with (OCR-B8), the answer form (OCR-B9), the fallback to the machine (OCR-B13), what came of a source (OCR-B16)
 - `outside-source-origin.spec.md`: the base layout a source starts in (OSO-B8)
-- Outside: git, which holds the commit, its files and the remote, and takes the push
+- Outside: git, which holds the commit and its files, and takes the push at the repository's own address
 - Outside: the code host's command-line tool, which lists and starts runs of the CI and reads their jobs
 - Outside: the repository's CI workflow file and the code host's CI service, which runs it on a push, a pull request or a manual dispatch
 
@@ -57,7 +57,7 @@ WHEN the CI holds a run of its workflow that has ended, whose head is the commit
 
 ### CIS-B6 A commit with no such run is run by the CI on a ref
 
-WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run that it asks for, once that run has ended, by pushing to the remote one ref that names the commit and requesting a manual run of the CI's workflow on that ref.
+WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run that it asks for, once that run has ended, by pushing to the repository's own address (fixed in the program, never read from a remote or from the repository's git configuration) one ref that names the commit and requesting a manual run of the CI's workflow on that ref.
 
 - GIVEN no run of the commit WHEN it is asked THEN the remote holds one new ref at the commit, the CI holds one manual run on that ref and the answer comes from that run
 - GIVEN only a run of a pull request on the commit WHEN it is asked THEN the same holds
@@ -155,7 +155,7 @@ WHEN the code host's command-line tool is missing, or a call of it ends with a n
 
 ### CIS-B16 A commit that cannot be pushed leaves the command to the machine
 
-WHEN the CI holds no run that CIS-B5 reads and the repository has no remote to push to, or the push of the ref fails, THE CI source SHALL answer fail-safe with the word `not pushable`.
+WHEN the CI holds no run that CIS-B5 reads and the ref cannot be pushed (the address cannot be reached, the ref's name is taken, or the push fails), THE CI source SHALL answer fail-safe with the word `not pushable`.
 
 - GIVEN a repository with no remote and no run of the commit WHEN it is asked THEN the word is `not pushable`
 - GIVEN a remote that refuses the push WHEN it is asked THEN the word is `not pushable`
@@ -176,9 +176,11 @@ WHEN the CI source ends THE CI source SHALL have made on the code host no change
 
 ### CIS-B19 It holds no credentials of its own
 
-WHEN the CI source reaches the code host or the remote THE CI source SHALL do so only through the code host's command-line tool and git's remote as the machine holds them, read no file of credentials and print no token.
+WHEN the CI source reaches the code host or the remote THE CI source SHALL do so only through the code host's command-line tool, naming the repository on every call, and through git run in a repository of its own that holds no configuration a step can write, with the machine's own sign-in, reading no file of credentials and printing no token; it SHALL read a run only when the run's address is in that repository.
 
-- GIVEN a tool and a remote that hold the sign-in WHEN a commit is asked THEN the CI is reached with no credential handed to the CI source
+- GIVEN a tool and a machine that hold the sign-in WHEN a commit is asked THEN the CI is reached with no credential handed to the CI source
+- GIVEN a remote, an address rewrite, an ssh command, a credential helper, a monitor program and a hook folder written into the repository's configuration WHEN a commit is asked THEN none of them is read or run and the push goes to the repository's own address
+- GIVEN a run whose address is in another repository WHEN it is read THEN it is not used
 - GIVEN a token written to files named like credential stores in the home folder WHEN a commit is asked THEN the token is in none of the CI source's output
 
 ### CIS-B20 The text of an answer holds job names and conclusions only

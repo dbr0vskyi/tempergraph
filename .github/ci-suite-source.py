@@ -30,9 +30,11 @@ import json
 import os
 import re
 import secrets
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -40,7 +42,12 @@ from pathlib import Path
 
 WORKFLOW_PATH = ".github/workflows/ci.yml"
 WORKFLOW = "ci.yml"
-RUN_FIELDS = "databaseId,headSha,event,status,conclusion,createdAt"
+# The repository whose CI is asked, fixed here: nothing the machine's git configuration holds (a remote, a rewritten
+# address) says where the push or the questions go, and a step can write that configuration.
+REPOSITORY = "dbr0vskyi/tempergraph"
+PUSH_URL = f"https://github.com/{REPOSITORY}.git"
+RUN_URL_START = f"https://github.com/{REPOSITORY}/actions/runs/"
+RUN_FIELDS = "databaseId,headSha,event,status,conclusion,createdAt,url"
 READ_EVENTS = ("push", "workflow_dispatch")
 
 NOT_A_SUITE = "not a suite command"
@@ -58,6 +65,9 @@ WORDS = (NOT_A_SUITE, FILE_DIFFERS, NOT_PUSHABLE, HOST, NO_ANSWER, STILL_RUNNING
          OTHER_COMMIT, NOT_ATTRIBUTABLE)
 
 FULL_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")  # the only text taken as a commit: no name, no abbreviation, no option
+
+GIT_PLACE_VARS = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+                  "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")
 
 POLL_S = 20.0  # seconds between two looks at the run that was asked for
 MIN_POLL_S = 3.0  # less time than this to the end of the wait leaves no time to ask for a run
@@ -117,6 +127,7 @@ class Run:
     status: str
     conclusion: str
     created: str
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -125,6 +136,7 @@ class View:
     conclusion: str
     head: str
     jobs: dict[str, str]
+    url: str = ""
 
 
 @dataclass(frozen=True)
@@ -144,6 +156,8 @@ class Context:
     start: float
     seconds: float
     made: list[tuple[str, str]] = field(default_factory=list)
+    scratch: Path | None = None  # a folder of the program's own: the start folder of every call and the git directory
+    gitdir: Path | None = None  # an empty bare repository that reads the commit's objects by path, with no configuration of its own
 
     @property
     def reserve(self) -> float:
@@ -160,7 +174,7 @@ class Context:
         """One call of git or of the code host's tool: its output, or `host unavailable` when it is missing, takes
         too long or ends with a non-zero exit code."""
         try:
-            done = subprocess.run(list(argv), cwd=self.top, env=self.env, stdin=subprocess.DEVNULL,
+            done = subprocess.run(list(argv), cwd=self.scratch or self.top, env=self.env, stdin=subprocess.DEVNULL,
                                   capture_output=True, timeout=limit or self.call_limit(), check=False)
         except (OSError, subprocess.SubprocessError):
             raise Fail(HOST) from None
@@ -168,11 +182,60 @@ class Context:
             raise Fail(HOST)
         return done.stdout
 
+    def host(self, verb: str, noun: str, *rest: str) -> list[str]:
+        """The code host's tool for the pinned repository, named on every call, never taken from a remote."""
+        return ["gh", verb, noun, *rest, "-R", REPOSITORY]
+
+    def git(self, *args: str) -> list[str]:
+        """Git in the program's own bare repository: the repository's configuration (which a step can write) is not
+        read, and no hook runs. What stays in play is the operator's own global and system configuration."""
+        assert self.gitdir is not None
+        return ["git", f"--git-dir={self.gitdir}", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
+                *args]
+
+    def open_scratch(self) -> None:
+        """Make the folder and the bare repository that reads the objects of the repository around `top`."""
+        objects = _objects_of(self.top)
+        try:
+            if objects is None:
+                raise Fail(FILE_DIFFERS)
+            self.scratch = Path(tempfile.mkdtemp(prefix="ci-suite-source-"))
+            self.gitdir = self.scratch / "g"
+            subprocess.run(["git", "init", "--quiet", "--bare", str(self.gitdir)], cwd=self.scratch, env=self.env,
+                           stdin=subprocess.DEVNULL, capture_output=True, timeout=self.call_limit(), check=True)
+            (self.gitdir / "objects" / "info").mkdir(parents=True, exist_ok=True)
+            (self.gitdir / "objects" / "info" / "alternates").write_text(f"{objects}\n", encoding="utf-8")
+        except (OSError, subprocess.SubprocessError):
+            raise Fail(FILE_DIFFERS) from None
+
+    def close_scratch(self) -> None:
+        if self.scratch is not None:
+            shutil.rmtree(self.scratch, ignore_errors=True)
+
     def reply(self, argv: Sequence[str]) -> object:
         try:
             return json.loads(self.run(argv).decode("utf-8"))
         except ValueError:
             raise Fail(HOST) from None
+
+
+def _objects_of(top: Path) -> Path | None:
+    """The object folder of the repository that holds `top` (the main checkout, for a base layout under its state
+    root), found by looking for its `.git` upward: no git command and no configuration is read to find it."""
+    for folder in (top.resolve(), *top.resolve().parents):
+        marker = folder / ".git"
+        if marker.is_dir():
+            return marker / "objects"
+        if marker.is_file():
+            try:
+                line = marker.read_text(encoding="utf-8").strip()
+                gitdir = (folder / line.removeprefix("gitdir:").strip()).resolve()
+                common = gitdir / "commondir"
+                base = (gitdir / common.read_text(encoding="utf-8").strip()).resolve() if common.is_file() else gitdir
+            except OSError:
+                return None
+            return base / "objects"
+    return None
 
 
 def _text(item: object, key: str) -> str:
@@ -189,7 +252,7 @@ def read_runs(reply: object) -> list[Run]:
                 or not isinstance(item.get("databaseId"), int):
             raise Fail(HOST)
         runs.append(Run(item["databaseId"], _text(item, "headSha"), _text(item, "event"), _text(item, "status"),
-                        _text(item, "conclusion"), _text(item, "createdAt")))
+                        _text(item, "conclusion"), _text(item, "createdAt"), _text(item, "url")))
     return runs
 
 
@@ -202,14 +265,14 @@ def read_view(reply: object) -> View:
         if not name:
             raise Fail(HOST)
         jobs[name] = _text(item, "conclusion")
-    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs)
+    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs, _text(reply, "url"))
 
 
 def check_workflow_file(ctx: Context) -> None:
     """CIS-B11: the workflow file at the commit is, byte for byte, the file of the layout this program starts in."""
     try:
         held = (ctx.top / WORKFLOW_PATH).read_bytes()
-        done = subprocess.run(["git", "show", f"{ctx.commit}:{WORKFLOW_PATH}"], cwd=ctx.top, env=ctx.env,
+        done = subprocess.run(ctx.git("show", f"{ctx.commit}:{WORKFLOW_PATH}"), cwd=ctx.scratch, env=ctx.env,
                               stdin=subprocess.DEVNULL, capture_output=True, timeout=ctx.call_limit(), check=False)
     except (OSError, subprocess.SubprocessError):
         raise Fail(FILE_DIFFERS) from None
@@ -218,7 +281,10 @@ def check_workflow_file(ctx: Context) -> None:
 
 
 def view_of(ctx: Context, run_id: int) -> View:
-    return read_view(ctx.reply(["gh", "run", "view", str(run_id), "--json", "status,conclusion,headSha,jobs"]))
+    view = read_view(ctx.reply(ctx.host("run", "view", str(run_id), "--json", "status,conclusion,headSha,url,jobs")))
+    if not view.url.startswith(RUN_URL_START):  # a run of another repository is no run of this one
+        raise Fail(OTHER_COMMIT)
+    return view
 
 
 def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
@@ -242,45 +308,37 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
 
 
 def find_ended_run(ctx: Context) -> Run | None:
-    runs = read_runs(ctx.reply(["gh", "run", "list", "--workflow", WORKFLOW, "--commit", ctx.commit,
-                                "--json", RUN_FIELDS, "--limit", "50"]))
-    ended = [r for r in runs if r.status == "completed" and r.event in READ_EVENTS and r.head == ctx.commit]
+    runs = read_runs(ctx.reply(ctx.host("run", "list", "--workflow", WORKFLOW, "--commit", ctx.commit,
+                                        "--json", RUN_FIELDS, "--limit", "50")))
+    ended = [r for r in runs if r.status == "completed" and r.event in READ_EVENTS and r.head == ctx.commit
+             and r.url.startswith(RUN_URL_START)]
     return max(ended, key=lambda r: r.created) if ended else None
-
-
-def remote_name(ctx: Context) -> str:
-    names = ctx.run(["git", "remote"]).decode("utf-8").split()
-    if "origin" in names:
-        return "origin"
-    if len(names) == 1:
-        return names[0]
-    raise Fail(NOT_PUSHABLE)
 
 
 def ask(ctx: Context, suite: Suite) -> Verdict:
     """CIS-B6: push one ref that names the commit, ask for one manual run on it and wait for that run."""
-    remote = remote_name(ctx)
+    remote = PUSH_URL
     if ctx.wait_ends - ctx.now() < MIN_POLL_S:
         raise Fail(NO_ANSWER)
     ref = f"tg-ask/{ctx.commit[:12]}-{secrets.token_hex(4)}"
     try:
-        held = ctx.run(["git", "ls-remote", "--heads", remote, f"refs/heads/{ref}"])
+        held = ctx.run(ctx.git("ls-remote", "--heads", remote, f"refs/heads/{ref}"))
     except Fail:
         raise Fail(NOT_PUSHABLE) from None
     if held.strip():  # a ref of that name is not this program's: it is neither pushed over nor removed
         raise Fail(NOT_PUSHABLE)
     ctx.made.append((remote, ref))  # before the push: a push that fails after the remote holds the ref leaves none
     try:
-        subprocess.run(["git", "push", "--quiet", "--no-verify", remote, f"{ctx.commit}:refs/heads/{ref}"], cwd=ctx.top,
-                       env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=ctx.call_limit(),
-                       check=True)
+        subprocess.run(ctx.git("push", "--quiet", "--no-verify", remote, f"{ctx.commit}:refs/heads/{ref}"),
+                       cwd=ctx.scratch, env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True,
+                       timeout=ctx.call_limit(), check=True)
     except (OSError, subprocess.SubprocessError):
         raise Fail(NOT_PUSHABLE) from None
-    ctx.run(["gh", "workflow", "run", WORKFLOW, "--ref", ref])
+    ctx.run(ctx.host("workflow", "run", WORKFLOW, "--ref", ref))
     listed = False
     while True:
-        runs = read_runs(ctx.reply(["gh", "run", "list", "--workflow", WORKFLOW, "--branch", ref,
-                                    "--json", RUN_FIELDS]))
+        runs = [r for r in read_runs(ctx.reply(ctx.host("run", "list", "--workflow", WORKFLOW, "--branch", ref,
+                                                        "--json", RUN_FIELDS))) if r.url.startswith(RUN_URL_START)]
         if runs:
             listed = True
             view = view_of(ctx, max(runs, key=lambda r: r.created).id)
@@ -297,8 +355,8 @@ def remove_refs(ctx: Context) -> None:
     for remote, ref in list(ctx.made):
         for _ in range(2):
             try:
-                subprocess.run(["git", "push", "--quiet", "--no-verify", remote, "--delete", f"refs/heads/{ref}"], cwd=ctx.top,
-                               env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True,
+                subprocess.run(ctx.git("push", "--quiet", "--no-verify", remote, "--delete", f"refs/heads/{ref}"),
+                               cwd=ctx.scratch, env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True,
                                timeout=max(2.0, ctx.reserve / 2), check=True)
             except (OSError, subprocess.SubprocessError):
                 continue
@@ -312,6 +370,7 @@ def decide(ctx: Context) -> Verdict:
         raise Fail(NOT_A_SUITE)
     if FULL_ID.fullmatch(ctx.commit) is None:
         raise Fail(OTHER_COMMIT)
+    ctx.open_scratch()
     check_workflow_file(ctx)
     run = find_ended_run(ctx)
     if run is not None:
@@ -345,7 +404,7 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     start = now()
     ctx = Context(
         commit=given.get("TEMPERGRAPH_OUTSIDE_COMMIT", ""), command=given.get("TEMPERGRAPH_OUTSIDE_COMMAND", ""),
-        top=top or Path(__file__).resolve().parent.parent, env={**given, "GIT_TERMINAL_PROMPT": "0"},
+        top=top or Path(__file__).resolve().parent.parent, env={**{k: v for k, v in given.items() if k not in GIT_PLACE_VARS}, "GIT_TERMINAL_PROMPT": "0"},
         now=now, sleep=sleep, start=start, seconds=seconds_of(given.get("TEMPERGRAPH_OUTSIDE_SECONDS", "0")))
     verdict: Verdict | None = None
     word = ""
@@ -356,7 +415,10 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
             word = failed.word
         finally:
             _ignore_term()
-            remove_refs(ctx)
+            try:
+                remove_refs(ctx)
+            finally:
+                ctx.close_scratch()
     except Exception:
         return 2
     except Terminated:
