@@ -1,0 +1,253 @@
+"""The export of a run while it executes (TEL-B4, TEL-B34, TEL-B44, TEL-B45, TEL-B56, TEL-B57, TSX-B3).
+
+Runs use stand-in executors and replaced transports: no optional package, no session, no host but loopback.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.constants import ExitCode
+from tempergraph.executors.standins import ScriptedCall, ScriptedExecutor, answer, standin
+from tempergraph.observe.telemetry import delivery, names, spans, wire
+from tempergraph.run.runner import RunSettings, resume
+from tempergraph.store.layout import home_path, run_dir, state_root_path
+
+from .fixtures.workflows import two_step
+from .test_cli import cli
+from .test_run import DRAFT, NO_SLEEP, REVIEW, go, judge, records, registry, verdict_block
+from .test_telemetry_delivery import Fake, hanging, recording, refusing, spans_of
+
+CANARY = "canary-live-5"
+INSTALL = "-m pip install 'tempergraph[otel]'"
+
+
+def configure(*entries: dict[str, Any]) -> None:
+    """The `otlp` sinks of the home folder's `sinks.json`; each entry is a loopback sink named `obs` unless it says."""
+    folder = home_path() / "config"
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [{"name": "obs", "kind": "otlp", "endpoint": "http://127.0.0.1:6006", **e} for e in entries]
+    (folder / "sinks.json").write_text(json.dumps({"sinks": rows}), encoding="utf-8")
+
+
+def happy(draft: Any = DRAFT) -> ScriptedExecutor:
+    return standin("claude", steps=[draft, REVIEW], judges=[judge(), judge()])
+
+
+def exports(repo: Path, task: str = "T-1") -> list[dict[str, Any]]:
+    return [r for r in records(repo, task) if r["kind"] == "export"]
+
+
+def verdicts(repo: Path, task: str) -> list[Any]:
+    return [(r["unit"], r.get("verdict"), r.get("token")) for r in records(repo, task) if r["kind"] == "gate"]
+
+
+def outbox_spans(sink: str = "obs") -> int:
+    return sum(len(spans_of(json.loads(p.read_text(encoding="utf-8"))))
+               for p in delivery.outbox(home_path(), sink).glob("*.json"))
+
+
+def sent_spans(fake: Fake) -> list[dict[str, Any]]:
+    return [s for document in fake.sent for s in spans_of(document)]
+
+
+# -- a failure never changes the run, and every span is accounted for (TEL-AC3, TEL-AC10, TEL-AC21, AC 5) --------
+
+
+class Raising:
+    def send(self, document: dict[str, Any], timeout_s: float | None = None) -> None:
+        raise RuntimeError("boom")
+
+
+@pytest.mark.parametrize("broken", ["transport", "span", "build"])
+def test_an_exporter_that_raises_changes_nothing(monkeypatch: pytest.MonkeyPatch, repo: Path,
+                                                 broken: str) -> None:  # TEL-AC3, TEL-AC21, AC 5
+    base = go(repo, happy(), task="T-0")
+    configure({})
+    fake = recording(monkeypatch)
+    failing = names.ROWS["gate"].name.format(unit="draft")
+
+    def raise_on_one(span: spans.Span, real: Any = wire.span_json) -> Any:
+        if span.name == failing:
+            raise ValueError("boom")
+        return real(span)
+
+    def raise_always(*args: object, **kwargs: object) -> None:
+        raise ValueError("boom")
+
+    if broken == "transport":
+        monkeypatch.setattr(wire, "transport", lambda sink: Raising())
+    elif broken == "span":
+        monkeypatch.setattr(wire, "span_json", raise_on_one)
+    else:
+        monkeypatch.setattr(spans, "build", raise_always)
+    out = go(repo, happy())
+    assert base.exit_code is ExitCode.FINISHED
+    assert (out.exit_code, out.reason) == (base.exit_code, base.reason)
+    assert verdicts(repo, "T-1") == verdicts(repo, "T-0") != []
+    [row] = exports(repo)
+    if broken == "transport":
+        assert (row["sent"], row["outbox"]) == (0, outbox_spans()) and row["outbox"] > 0
+    elif broken == "span":
+        assert row["dropped"] == {"failed": 1} and row["sent"] == len(sent_spans(fake)) > 0
+        assert failing not in [s["name"] for s in sent_spans(fake)]
+    else:
+        assert (row["sent"], row["outbox"], row["reason"]) == (0, 0, "failed")
+
+
+@pytest.mark.parametrize("sink_names", [("obs",), ("obs", "second")])
+def test_a_silent_receiver_costs_at_most_max_wait_and_the_surplus_is_counted(
+        monkeypatch: pytest.MonkeyPatch, repo: Path, sink_names: tuple[str, ...]) -> None:
+    # TEL-AC10, TEL-AC21, AC 5
+    many = answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s-draft", tools=("Read",) * 2500)
+    began = time.monotonic()
+    assert go(repo, happy(many), task="T-0").exit_code is ExitCode.FINISHED
+    bare = time.monotonic() - began
+    configure(*({"name": name, "max_wait_s": 4} for name in sink_names))
+    fake = hanging(monkeypatch)
+    try:
+        began = time.monotonic()
+        out = go(repo, happy(many))
+        took = time.monotonic() - began
+    finally:
+        fake.release.set()
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert took - bare < 4 + 3, (took, bare)  # one bound for all sinks, not the sum; 3 s of slack for a slow machine
+    rows = {r["sink"]: r for r in exports(repo)}
+    assert set(rows) == set(sink_names)
+    for name, row in rows.items():
+        assert row["sent"] == 0 and row["dropped"]["full"] > 0
+        assert row["outbox"] == outbox_spans(name) <= 2048
+        assert row["outbox"] + sum(row["dropped"].values()) > 2500
+    assert len({r["outbox"] + sum(r["dropped"].values()) for r in rows.values()}) == 1
+
+
+# -- what starts an export and what it records (TEL-AC20, TEL-AC6, TSX-AC1, TEL-AC9, AC 5) ----------------------
+
+
+def test_no_otlp_sink_sends_nothing(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-AC6, AC 5
+    fake = recording(monkeypatch)
+    assert go(repo, happy()).exit_code is ExitCode.FINISHED
+    assert fake.sent == [] and fake.schemes == [] and exports(repo) == []
+
+
+def test_a_sink_alone_sends_the_trace(monkeypatch: pytest.MonkeyPatch,
+                                      repo: Path) -> None:  # TEL-AC20, TEL-AC6, AC 5
+    fake = recording(monkeypatch)
+    configure({})
+    out = go(repo, happy())
+    assert out.exit_code is ExitCode.FINISHED and out.warnings == []
+    assert all(set(d) == {"resourceSpans"} for d in fake.sent)  # spans and no metric
+    got = sent_spans(fake)
+    folder = run_dir(state_root_path(repo), "demo", "T-1")
+    sink_key = delivery.sink_key(home_path(), "obs")
+    from tempergraph.observe.telemetry import config
+
+    sink = config.read({"name": "obs", "kind": "otlp", "endpoint": "http://127.0.0.1:6006"}, home_path())
+    whole = spans.build(folder, key=sink_key, sink=sink, home=home_path()).spans
+    assert sorted(s["spanId"] for s in got) == sorted(s.span_id for s in whole)  # each once, the whole trace
+    [row] = exports(repo)
+    assert row | {"sent": len(got), "dropped": {}, "outbox": 0, "reason": None, "sink": "obs"} == row
+
+
+def test_each_segment_records_each_sink_once(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TSX-AC1, AC 5
+    fake = recording(monkeypatch)
+    configure({}, {"name": "later", "content": "messages"})
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    first = go(repo, ex)
+    assert first.exit_code is ExitCode.PAUSED
+    ex.steps, ex.judges = [REVIEW], [judge()]
+    second = resume(two_step(), "T-1", repo, registry(ex), decision="proceed", settings=NO_SLEEP)
+    assert second.exit_code is ExitCode.FINISHED
+    for out in (first, second):
+        assert out.warnings[0].startswith("not_in_release: sink 'later':"), out.warnings
+    rows = exports(repo)
+    assert sorted((r["segment"], r["sink"]) for r in rows) == [(0, "later"), (0, "obs"), (1, "later"), (1, "obs")]
+    for row in rows:
+        if row["sink"] == "obs":
+            assert row["sent"] > 0 and row["reason"] is None and row["dropped"] == {}
+        else:
+            assert (row["sent"], row["outbox"], row["reason"]) == (0, 0, "not_in_release")
+    assert sum(r["sent"] for r in rows) == len(sent_spans(fake))
+    ids = [s["spanId"] for s in sent_spans(fake)]
+    assert len({s["traceId"] for s in sent_spans(fake)}) == 1
+    assert len(ids) == len(set(ids)) + 1  # the thread's span goes again at the end of the second segment
+
+
+@pytest.mark.parametrize("word", ["no_extra", "no_headers"])
+def test_a_disabled_sink_says_why_and_the_run_goes_on(monkeypatch: pytest.MonkeyPatch, repo: Path,
+                                                      word: str) -> None:  # TEL-AC9, AC 5
+    fake = recording(monkeypatch)
+    if word == "no_extra":
+        monkeypatch.setattr(wire, "missing_extra", lambda: True)
+    configure({"headers_profile": "absent"} if word == "no_headers" else {})
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    first = go(repo, ex)
+    ex.steps, ex.judges = [REVIEW], [judge()]
+    second = resume(two_step(), "T-1", repo, registry(ex), decision="proceed", settings=NO_SLEEP)
+    assert (first.exit_code, second.exit_code) == (ExitCode.PAUSED, ExitCode.FINISHED)
+    for out in (first, second):
+        assert out.warnings[0].startswith(f"{word}: sink 'obs':"), out.warnings
+        assert out.warnings[0].endswith(INSTALL) == (word == "no_extra")
+    assert fake.sent == []
+    assert [(r["reason"], r["sent"], r["outbox"]) for r in exports(repo)] == [(word, 0, 0)] * 2
+
+
+# -- no text, loopback only, and what was refused waits (TCL-AC1, CST-AC19, TEL-AC8, TEL-AC11, AC 4) -------------
+
+
+def with_canary() -> ScriptedExecutor:
+    draft = answer(f"Wrote notes.md {CANARY}\nARTIFACT notes: notes.md", session_id="s-draft",
+                   calls=[ScriptedCall(name="Bash", ok=True, call_id="c1", capability="exec", target=CANARY)])
+    said = verdict_block("MET").replace("notes.md:1 shows it", CANARY)
+    return standin("claude", steps=[draft, REVIEW], judges=[judge(said), judge(said)])
+
+
+@pytest.mark.parametrize("accepts", [True, False])
+def test_no_text_and_no_key_leaves_a_run(monkeypatch: pytest.MonkeyPatch, repo: Path,
+                                         caplog: pytest.LogCaptureFixture, accepts: bool) -> None:
+    # TCL-AC1, CST-AC19, AC 4
+    caplog.set_level(logging.DEBUG)
+    fake = recording(monkeypatch, *([] if accepts else [wire.Rejected("http_500")] * 100))
+    configure({})
+    from tempergraph.run.runner import start
+
+    ex = with_canary()
+    out = start(two_step(), "T-1", {"request": f"Release notes {CANARY}"}, repo, registry(ex),
+                RunSettings(sleep=lambda s: None))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert CANARY in ex.calls[0].request.prompt  # it was there to leak
+    waiting = [p.read_text(encoding="utf-8") for p in delivery.outbox(home_path(), "obs").glob("*.json")]
+    exported = json.dumps(fake.sent) + "".join(waiting)
+    assert exported != "[]" and bool(waiting) is not accepts
+    said = exported + json.dumps(exports(repo)) + json.dumps(out.warnings) + caplog.text
+    key = (home_path() / "outbox" / "obs.key").read_text(encoding="ascii")
+    assert CANARY not in said and key not in said
+
+
+def test_a_host_beyond_loopback_is_refused_and_the_run_starts(monkeypatch: pytest.MonkeyPatch,
+                                                             repo: Path) -> None:  # TEL-AC8, AC 4
+    fake = recording(monkeypatch)
+    configure({"endpoint": "http://10.1.2.3:6006"})
+    out = go(repo, happy())
+    assert out.exit_code is ExitCode.FINISHED and out.warnings[0].startswith("not_in_release: sink 'obs': 10.1.2.3")
+    assert fake.sent == [] and [r["reason"] for r in exports(repo)] == ["not_in_release"]
+
+
+def test_spans_of_a_refusing_receiver_wait_for_a_flush(monkeypatch: pytest.MonkeyPatch,
+                                                      repo: Path) -> None:  # TEL-AC11, AC 4
+    refusing(monkeypatch)
+    configure({})
+    assert go(repo, happy()).exit_code is ExitCode.FINISHED
+    [row] = exports(repo)
+    assert row["sent"] == 0 and row["outbox"] == outbox_spans() > 0
+    fake = recording(monkeypatch)
+    code, doc, err = cli(repo, None, "stats", "flush")
+    assert code == 0, err
+    assert len(sent_spans(fake)) == row["outbox"] and outbox_spans() == 0
