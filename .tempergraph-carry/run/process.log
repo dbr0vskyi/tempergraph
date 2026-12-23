@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/st2",
+  "message": "temperspec/st2 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--st2",
+    "resume": "tempergraph resume temperspec st2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "u1",
+        "text": "U1: A step case that expects no stop, and the step stops: how is the trial recorded? a) `paused`, counted in no rate, as today b) `failed` and counted in the rates",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u2",
+        "text": "U2: Which endings meet an expected stop? a) \"stop and ask\" is met by the step saying it is blocked, \"send back\" by the gate deciding to send the work to the named unit (a confirmed claim or a check's send-back) b) both are met by the step's own last line, confirmed or not c) \"stop and ask\" is met by any pause that is not a spent budget, \"send back\" as in a)",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u3",
+        "text": "U3: An expected send-back that was decided by a judge that is not accepted: who grades the trial? a) code, `passed` or `failed` by how the step ended and the assertions, as criterion 3 says b) `needs_person` until the judge is accepted",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u4",
+        "text": "U4: Which assertions may read a value the step returned? a) it exists, it is absent, it matches a pattern b) those and an exact equality",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u5",
+        "text": "U5: What does `--unit` do on a suite kind other than `step`? a) refused with exit 2 b) filters `check` and `judge` suites by unit too",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-24T21:55:33+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "executor-version-untested: claude 2.1.357 is outside the versions its facts were recorded for (>=2.1.329,<=2.1.332); capabilities are projected"
+  ],
+  "next": [
+    "tempergraph status temperspec/st2 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/st2",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "u1",
+          "text": "U1: A step case that expects no stop, and the step stops: how is the trial recorded? a) `paused`, counted in no rate, as today b) `failed` and counted in the rates",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u2",
+          "text": "U2: Which endings meet an expected stop? a) \"stop and ask\" is met by the step saying it is blocked, \"send back\" by the gate deciding to send the work to the named unit (a confirmed claim or a check's\u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u3",
+          "text": "U3: An expected send-back that was decided by a judge that is not accepted: who grades the trial? a) code, `passed` or `failed` by how the step ended and the assertions, as criterion 3 says b) `needs\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u4",
+          "text": "U4: Which assertions may read a value the step returned? a) it exists, it is absent, it matches a pattern b) those and an exact equality",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u5",
+          "text": "U5: What does `--unit` do on a suite kind other than `step`? a) refused with exit 2 b) filters `check` and `judge` suites by unit too",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 13.321577,
+      "estimated": 9.56123,
+      "incomplete": false,
+      "sessions": 38
+    },
+    "budgets": [],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 12.033626,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 1.287951,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 0,
+      "last_seq": 200
+    },
+    "events": [
+      "197 2026-12-23T21:55:33.428Z paused at ask_owner (input): tempergraph resume temperspec st2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge\u2026",
+      "196 2026-12-23T21:55:33.428Z gate ask_owner: ESCALATE -> human",
+      "195 2026-12-23T21:55:33.410Z entered ask_owner (visit 1, from proceed)",
+      "194 2026-12-23T21:55:33.212Z route ask_route -> ask_owner",
+      "193 2026-12-23T21:55:33.209Z gate ask_route: PROCEED -> ask_owner",
+      "192 2026-12-23T21:55:33.207Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/st2 --since 191",
+    "resume": [
+      "tempergraph resume temperspec st2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/st2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/st2: temperspec/st2 is waiting for a person
+  tempergraph resume temperspec st2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/st2 (temperspec)
+state: paused
+version: 0.10.0+b961d125b632 registered: 0.10.0+b961d125b632
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  u1: U1: A step case that expects no stop, and the step stops: how is the trial recorded? a) `paused`, counted in no rate, as today b) `failed` and counted in the rates; choices: a, b; default: a; required
+  u2: U2: Which endings meet an expected stop? a) "stop and ask" is met by the step saying it is blocked, "send back" by the gate deciding to send the work to the named unit (a confirmed claim or a check's…; choices: a, b, c; default: a; required
+  u3: U3: An expected send-back that was decided by a judge that is not accepted: who grades the trial? a) code, `passed` or `failed` by how the step ended and the assertions, as criterion 3 says b) `needs…; choices: a, b; default: a; required
+  u4: U4: Which assertions may read a value the step returned? a) it exists, it is absent, it matches a pattern b) those and an exact equality; choices: a, b; default: a; required
+  u5: U5: What does `--unit` do on a suite kind other than `step`? a) refused with exit 2 b) filters `check` and `judge` suites by unit too; choices: a, b; default: a; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets: none charged
+units by cost:
+  read_gap: 12.033626 (complete)
+  triage: 1.287951 (complete)
+cost: reported 13.321577, estimated 9.56123, incomplete False, sessions 38
+run: engine 0.13.0, segment 0, last seq 200
+last records:
+  197 2026-12-23T21:55:33.428Z paused at ask_owner (input): tempergraph resume temperspec st2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge…
+  196 2026-12-23T21:55:33.428Z gate ask_owner: ESCALATE -> human
+  195 2026-12-23T21:55:33.410Z entered ask_owner (visit 1, from proceed)
+  194 2026-12-23T21:55:33.212Z route ask_route -> ask_owner
+  193 2026-12-23T21:55:33.209Z gate ask_route: PROCEED -> ask_owner
+  192 2026-12-23T21:55:33.207Z check ask_route: PASS
+read on with: tempergraph events temperspec/st2 --since 191
+resume:
+  tempergraph resume temperspec st2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/st2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/st2 --detail --unit ask_owner
+        tempergraph attention
