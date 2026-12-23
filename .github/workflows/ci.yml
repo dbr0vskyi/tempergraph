@@ -3,6 +3,7 @@
 # The monitor plugin's model tests run as the `monitor` job.
 # The suite also runs every workflow package's own tests (tests/test_workflow_packages.py). It runs in three shares on
 # three machines per Python version; the `engine` jobs gather the results under the names the ruleset requires.
+# The `package` jobs run each workflow package's whole-suite command as a run on the machine does.
 # The file also runs the repository's version check on pull requests into main and on pushes to main and, on a push to
 # main, creates the annotated tag of each plugin version (.github/tag-versions.py), the release of each tag and the
 # publish of a new engine tag (.github/release-versions.py). A run for a pull request is
@@ -88,6 +89,41 @@ jobs:
         run: |
           echo "lint: $LINT, suite: $SUITE"
           test "$LINT" = success && test "$SUITE" = success
+  # Each workflow package's whole-suite command, as a run on the machine runs it: `python -m pytest` in the package's
+  # folder, with the `python_path` folders of `tempergraph.commands.json` first on the Python path and the engine
+  # installed with its `dev` extra. The CI source (.github/ci-suite-source.py) answers that command from these jobs, and
+  # the engine's tests hold them to the file of commands.
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [temperspec-tgraph, doc-refresh-tgraph, release-notes-tgraph]
+        python: ["3.11", "3.12"]
+    name: package (${{ matrix.package }}, ${{ matrix.python }})
+    defaults:
+      run:
+        working-directory: plugins/${{ matrix.package }}
+    env:
+      PYTHONPATH: ${{ github.workspace }}/plugins/tempergraph/engine/src:${{ github.workspace }}/plugins/doc-refresh-tgraph/workflow:${{ github.workspace }}/plugins/release-notes-tgraph/workflow:${{ github.workspace }}/plugins/temperspec-tgraph/workflow
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: plugins/tempergraph/engine/pyproject.toml
+      # The same identity and settings as in the `suite` job: the tests make scratch git repositories.
+      - run: |
+          git config --global user.name "tempergraph CI"
+          git config --global user.email "ci@users.noreply.github.com"
+          git config --global commit.gpgsign false
+          git config --global init.defaultBranch main
+          git config --global maintenance.auto false
+          git config --global gc.auto 0
+      - run: python -m pip install -e '../tempergraph/engine[dev]'
+      - run: python -m pytest
   # The site's own tests (site/tests): the blog's release posts, the stats page, the analytics tag. They need only pytest
   # (the site build uses the standard library), so they run once, on one Python, without the engine installed.
   site:

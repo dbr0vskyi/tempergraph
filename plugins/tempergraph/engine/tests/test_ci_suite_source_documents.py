@@ -36,6 +36,15 @@ def test_the_guide_has_a_section_that_says_how_to_switch_the_source_on_and_what_
     assert "`outside_sources`" not in section
 
 
+def test_the_guide_and_the_contributing_notes_say_which_suites_the_ci_answers() -> None:
+    # AC 7
+    section = guide_section()
+    for text in (section, read(REPO_ROOT / "CONTRIBUTING.md")):
+        assert "answers the whole-suite commands of the engine, the site and each workflow package" in text
+        assert "the machine runs every other command" in text
+    assert "only the engine's and the site's suites are read" not in section
+
+
 def test_the_contributing_notes_say_the_same_in_one_item_that_points_to_the_guide() -> None:
     # AC 8
     text = read(REPO_ROOT / "CONTRIBUTING.md")
