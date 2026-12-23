@@ -172,7 +172,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
                 {"state_root": str(root), "workflow": spec.name, "task_id": task_id, "workflow_version": spec.version,
                  "review": "signals", "mode": spec.improvement_mode, "run_cost_usd": float(run_cost_usd or 0.0),
                  "fingerprints": list(summary.get("fingerprints") or []),
-                 "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd)}, reason=reason)
+                 "daily_cap_usd": autonomy.daily_cap(daily_cap_usd)}, reason=reason)
             if probe["depth"] == "none":
                 depth = "off"
         except Exception:  # noqa: BLE001 - the loop is best effort: when the plan cannot be made, keep the setting
@@ -216,7 +216,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "review": depth, "review_reason": reason, "run_cost_usd": round(float(run_cost_usd or 0.0), 6),
               "units": unit_decls(spec) if depth != "off" else {},
               "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome or cost) and depth == "off",
-              "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
+              "daily_cap_usd": autonomy.daily_cap(daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(registered_root(spec)) if spec.package_root else None,  # never a held copy
               "issue_labels": declared_labels(spec), "own_repository": own_repository,

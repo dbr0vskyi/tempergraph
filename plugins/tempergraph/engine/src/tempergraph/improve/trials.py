@@ -363,7 +363,8 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
     if metric == "label_agreement":
         if judge_executor is None:
             raise TrialRefused("a label_agreement trial needs the gate's judge executor")
-        return trial_grader(root, spec, proposal_id, judge_executor, gate=str(tunit), now=now)
+        capped: dict[str, Any] = {} if cap_usd is None else {"cap_usd": per_cap}
+        return trial_grader(root, spec, proposal_id, judge_executor, gate=str(tunit), now=now, **capped)
     cases, digest = case_set(spec)
     if not cases:
         raise TrialRefused("no reviewed case set (evals/cases.json)")
@@ -407,9 +408,10 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
 
 
 def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any, *, gate: str | None = None,
-                 now: datetime | None = None) -> dict[str, Any]:
+                 now: datetime | None = None, cap_usd: float | None = None) -> dict[str, Any]:
     """PRP-B5 for a grader proposal: per calibration case, the share of labelled criteria whose judged status
-    class matches the label, A against B."""
+    class matches the label, A against B. Under `cap_usd`, arm B gets what arm A leaves, and a trial with a partial
+    score ends `aborted` (PRP-B7, LOP-B5)."""
     from tempergraph.improve import calibration as cal
     from tempergraph.improve import proposals as prp
 
@@ -435,7 +437,9 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
             arm_spec = _load(path)
             try:
                 held[arm] = cal.usable(arm_spec, gate)
-                scored[arm] = (cal.score(arm_spec, gate, executor, repeats=1, variants=(), write=False),
+                left = None if cap_usd is None else \
+                    cap_usd - (float(scored["A"][0]["usage"]["cost_usd"]) if "A" in scored else 0.0)
+                scored[arm] = (cal.score(arm_spec, gate, executor, repeats=1, variants=(), write=False, cap_usd=left),
                                {u.case.case_id: u.labels for u in held[arm][0]})
             except cal.CalibrationError as exc:
                 raise TrialRefused(str(exc)) from exc
@@ -476,7 +480,7 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
              for c in sorted(set(a) & set(b))]
     spend = {"A": scored["A"][0]["usage"]["cost_usd"], "B": scored["B"][0]["usage"]["cost_usd"]}
     out.update(pairs=pairs, guards=[], spend={**spend, "total": round(spend["A"] + spend["B"], 6)})
-    out.update(decide(pairs, []))
+    out.update(decide(pairs, [], aborted=any(scored[arm][0].get("partial") for arm in scored)))
     if int((out.get("unscorable") or {}).get("count") or 0) > 0:  # TCO-B1: a lost case leaves the arms not comparable
         out.update(decision="not_comparable", reason="unscorable_cases")
     save(root, out)

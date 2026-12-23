@@ -596,7 +596,8 @@ class WorkflowSpec:
     verified_engine: str | None = None
     command_resolver: CallableRef | None = None
     run_cost_cap_usd: float | None = None
-    daily_cap_usd: float | None = None  # stable mode's loop budget per UTC day; dev mode has none (SIL-B19, SIL-B20)
+    # the loop's budget per UTC day: its own proposals and trials in every mode, its judges and reviews in stable mode
+    daily_cap_usd: float | None = None  # (SIL-B20, LOP-B1)
     version: str = "0.0.0"
     requires_engine: str | None = None
     upgrade: Mapping[str, Any] | None = None

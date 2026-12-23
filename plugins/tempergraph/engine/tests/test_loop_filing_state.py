@@ -102,7 +102,7 @@ def test_lfs_ac2_a_workflow_declaring_nothing_files_in_dev_and_in_stable(
         spec = dataclasses.replace(two_step(), improvement_mode=mode)
         doc, out, host = drained(thread(repo, monkeypatch, f"M-{mode}", spec))
         assert doc["filing"] == "file" and doc["filing_source"] == "default", mode
-        assert doc["dry_run"] is False and doc["autonomy"] == "file", mode
+        assert doc["dry_run"] is False and doc["autonomy"] == "propose", mode  # PRP-AC17: nothing declared
         assert files(out, host), mode
 
 
@@ -333,6 +333,6 @@ def test_lfs_ac4_the_level_function_lifts_only_a_declared_record(tmp_path: Path)
     assert prp.filing_level(declared, "record", None, True) == ("record", "machine_hold")
     assert prp.filing_level(declared, None, "record", True) == ("record", "machine_hold")
     assert prp.filing_level(declared, "propose", None, True) == ("file", "declared")  # never above the hold's level
-    assert prp.filing_level(plain, None, None, True) == ("file", "none")
+    assert prp.filing_level(plain, None, None, True) == ("propose", "none")  # PRP-AC17: nothing declared
     assert prp.filing_level(plain, "record", None, False) == ("record", "machine_hold")
-    assert prp.filing_level(plain, None, "trial", True)[0] == "file"  # never raised above `file`
+    assert prp.filing_level(plain, None, "trial", True)[0] == "propose"  # PRP-AC17: a setting never raises it
