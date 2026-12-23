@@ -470,6 +470,13 @@ def _mark(text: str) -> str:
     return "\n".join("^" + ln for ln in (text or "").splitlines() or [""])
 
 
+def _shown(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mapping[str, Any] | None
+           ) -> tuple[dict[str, Any], list[str] | None]:
+    """The stored digest as a review reads it, and a judge-side session's tools (`digest.restated`)."""
+    folder = run_dir(root, workflow, task)
+    return digestmod.restated(folder / "sessions" / str(d.get("session_key")), d, decl, _jsonl(folder / "run.jsonl"))
+
+
 def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mapping[str, Any] | None,
          token: str, retry_blockers: Sequence[str] = (), slices: Any = "all"
          ) -> tuple[str, list[int], dict[str, int] | None]:
@@ -477,6 +484,7 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     turn ns and the intent's cut record (`held` and `total` characters; None when the intent is whole).
     `slices` is `all` or the turn ranges a `signals` plan reads (SRV-B16): no other turn is in the view."""
     key = str(d.get("session_key"))
+    d, had = _shown(root, workflow, task, d, decl)
     tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
     end = _end_part(d, tl)  # SRV-B49: read over the whole session, whatever the slices
     served = scrub(declared_outcome(decl or {}))
@@ -486,7 +494,8 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     decl = decl or {}
     head = [f"Session `{key}`: unit `{d.get('unit')}`, attempt {d.get('attempt')}, kind {d.get('kind')}, "
             f"executor {d.get('executor')}, alias {d.get('alias')}.",
-            "Declared tools: " + (", ".join(decl.get("tools") or []) or "none") + "."]
+            "Session tools: " + (", ".join(had) if had else "not known") + "." if judge  # SRV-B51, SRV-B54
+            else "Declared tools: " + (", ".join(decl.get("tools") or []) or "none") + "."]
     if judge:
         head.append("Criteria: " + "; ".join(f"{c['id']}: {c['text']}" for c in decl.get("criteria") or []))
         intent = str(decl.get("brief") or "")
@@ -710,6 +719,8 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
     blockers = _blockers(root, wf, task)
     for target in p["targets"]:
         d = by_key[target["session_key"]]
+        # SRV-B55, SRV-B56: the view and the citation check read the digest as it is shown, not as it is stored
+        d = by_key[target["session_key"]] = _shown(root, wf, task, d, decls.get(str(d.get("unit"))))[0]
         views[target["session_key"]] = view(root, wf, task, d, decls.get(str(d.get("unit"))), token,
                                             blockers.get(str(d.get("unit")), ()) if d.get("kind") == "retry" else (),
                                             target.get("slices", "all"))

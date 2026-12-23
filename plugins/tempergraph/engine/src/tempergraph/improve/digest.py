@@ -18,8 +18,10 @@ from typing import Any
 
 from tempergraph import identity
 from tempergraph.docs import write_json
+from tempergraph.executors.capabilities import DECLARED
 from tempergraph.improve import params
 from tempergraph.package.inventory import same_version
+from tempergraph.run.tool_access import capability_of
 from tempergraph.store.layout import run_dir
 
 SCHEMA = 1
@@ -269,9 +271,61 @@ def refusals(session_dir: Path) -> dict[str, int]:
     return out
 
 
+def session_tools(session_dir: Path, key: str, executor: str | None, unit_decl: Mapping[str, Any] | None,
+                  records: Sequence[Mapping[str, Any]] = ()) -> list[str] | None:
+    """SRV-B54: the capabilities a judge-side session had, from the first of these that lists any: its own start
+    record, the view set the run recorded for the judgement of its attempt, the gate's judge views; None when none does.
+    """
+    caps = DECLARED.get(str(executor or ""))
+    unit, attempt, _ = parse_key(key)
+    item = _item(key)
+
+    def named(names: Iterable[Any]) -> list[str]:
+        if caps is None:
+            return []
+        return list(dict.fromkeys(c for n in names if (c := capability_of(caps, str(n)))))
+
+    for r in _jsonl(session_dir / "activity.jsonl"):
+        if r.get("ev") == "session_started" and (got := named(r.get("tools") or ())):
+            return got
+    for r in reversed(records):
+        if r.get("kind") == "judgement" and r.get("unit") == unit and str(r.get("item") or "") == item \
+                and int(r.get("attempt") or 1) == attempt and (got := named(r.get("views") or ())):
+            return got
+    return list((unit_decl or {}).get("judge_tools") or ()) or None
+
+
+def _unused(tools: Sequence[str] | None, used: Iterable[Any]) -> list[str]:
+    """SRV-B55: a judge-side session's own tools that it did not call; none when its tools are not known."""
+    return sorted(set(tools or ()) - set(used))
+
+
+def restated(session_dir: Path, doc: Mapping[str, Any], unit_decl: Mapping[str, Any] | None,
+             records: Sequence[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], list[str] | None]:
+    """A copy of a stored digest as it is shown: refusals recounted from the session's journal (SRV-B56), the stored
+    counts kept when there is none, and a judge-side session's unused tools rebuilt from its own (SRV-B55). The second
+    value is those tools, None when not known or not judge-side. Writes nothing."""
+    out = dict(doc)
+    tools = {name: dict(row) for name, row in (doc.get("tools") or {}).items()}
+    if (session_dir / "activity.jsonl").exists():
+        counted = refusals(session_dir)
+        for name in {*tools, *counted}:
+            tools.setdefault(name, {"capability": None, "calls": 0, "failures": 0, "refused": 0,
+                                    "duration_s": 0.0})["refused"] = counted.get(name, 0)
+    out["tools"] = tools
+    if doc.get("kind") not in JUDGE_KINDS:
+        return out, None
+    had = session_tools(session_dir, str(doc.get("session_key") or session_dir.name), doc.get("executor"), unit_decl,
+                        records)
+    out["declared_unused"] = _unused(had, (r.get("capability") for r in tools.values() if r.get("calls")))
+    return out, had
+
+
 def build(session_dir: Path, run_rec: Mapping[str, Any],unit_decl: Mapping[str, Any] | None = None,
-          prior: Mapping[str, Any] | None = None, changed: Sequence[str] = (), counted: bool = True) -> dict[str, Any]:
-    """The digest of one session; `run_rec` is its `agent_run` record, `prior` the previous attempt's digest."""
+          prior: Mapping[str, Any] | None = None, changed: Sequence[str] = (), counted: bool = True,
+          records: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
+    """The digest of one session; `run_rec` is its `agent_run` record, `prior` the previous attempt's digest,
+    `records` the run log's records of the segment."""
     key = str(run_rec.get("session_key") or session_dir.name)
     unit, attempt, kind = parse_key(key)
     tl, capture = turns(session_dir)
@@ -333,8 +387,10 @@ def build(session_dir: Path, run_rec: Mapping[str, Any],unit_decl: Mapping[str, 
         "end": _end(run_rec, tl),
         "ended_on_failure": _ended_on_failure(calls),
     }
-    if doc["kind"] in JUDGE_KINDS:
-        opened = {p for p in read_paths if p}
+    if doc["kind"] in JUDGE_KINDS:  # SRV-B55: the judge's own tools, nothing of the judged step
+        had = session_tools(session_dir, key, run_rec.get("executor"), unit_decl, records)
+        doc["declared_unused"] = _unused(had, used_caps)
+        opened ={p for p in read_paths if p}
         doc["reads"] = sorted(filter(None, (identity.request_digest(p) for p in opened)))
         if counted:  # SRV-B38: a null `changed_base` has no count to carry
             doc["changed_total"] = len(changed)
@@ -426,7 +482,7 @@ def write_segment(root: Path, workflow: str, task_id: str, seg: Sequence[Mapping
         sdir = run_dir(root, workflow, task_id) / "sessions" / key
         try:
             doc = build(sdir, r, units.get(unit), last_by_unit.get(unit) if kind == "retry" else None, changed,
-                        counted=not ("changed_base" in r and r["changed_base"] is None))
+                        counted=not ("changed_base" in r and r["changed_base"] is None), records=seg)
             write_json(sdir / "digest.json", doc)
         except Exception:  # noqa: BLE001 - OVR-B4: findings are derived without this digest
             continue

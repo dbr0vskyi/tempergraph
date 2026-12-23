@@ -17,11 +17,14 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph import identity
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import StepSpec, WorkflowSpec
+from tempergraph.executors.capabilities import DECLARED
 from tempergraph.improve import causes as causemod
 from tempergraph.improve import digest as digestmod
 from tempergraph.improve import lenses
 from tempergraph.model import flow
+from tempergraph.run.guard import view_set
+from tempergraph.run.tool_access import capability_of
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import run_dir
 
@@ -74,6 +77,10 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
                      "criteria": [{"id": c.id, "text": c.text, **({"serves": list(c.serves)} if c.serves else {})}
                                   for c in u.gate.criteria],
                      "brief": scrub(brief)}  # whole: the session view cuts it only at its cap (SRV-B17)
+        caps = DECLARED.get(j.executor or spec.default_executor) if j is not None else None
+        if j is not None and caps is not None:  # SRV-B54: the views the gate gives its judge (GRD-B1), as capabilities
+            views = view_set(u.step or StepSpec(), [], caps, j.tools, granted=u.extra.get("views_add") or ())
+            out[name]["judge_tools"] = list(dict.fromkeys(c for t in views.tools if (c := capability_of(caps, t))))
         served = _served(spec, name)
         if served is not None:
             out[name]["outcome"] = served

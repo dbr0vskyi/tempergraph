@@ -11,7 +11,8 @@ import pytest
 from tempergraph.contracts import EventSink, SessionRequest
 from tempergraph.executors.binding import BindingTable
 from tempergraph.executors.claude import ClaudeExecutor
-from tempergraph.improve import digest
+from tempergraph.improve import digest, review
+from tempergraph.store.layout import run_dir
 
 from .fixtures import streams as S
 
@@ -68,3 +69,27 @@ def _refused(tmp_path: Path, journal_rows: int, raw: list[dict[str, Any]] | None
 def test_srv_ac65_a_digest_counts_a_refused_call_once(
         tmp_path: Path, journal_rows: int, raw: list[dict[str, Any]] | None, counted: int) -> None:
     assert _refused(tmp_path, journal_rows, raw) == counted
+
+
+# SRV-AC65 (SRV-B56), AC 1, AC 7
+def test_srv_ac65_a_view_counts_a_stored_doubled_refusal_once(tmp_path: Path) -> None:
+    session = run_dir(tmp_path, "demo", "T-1") / "sessions" / "draft.1.step"
+    session.mkdir(parents=True)
+    _jsonl(session / "activity.jsonl", [{"ev": "denied", "name": "Bash"}] * 2)
+    _jsonl(session / "raw.jsonl", [_line_report("Bash", "c1"), _result_report(("Bash", "c1"))])
+    stored = digest.build(session, {"session_key": "draft.1.step", "ok": True})
+    stored["tools"]["Bash"]["refused"] = 2
+    digest_file = session / "digest.json"
+    digest_file.write_text(json.dumps(stored), encoding="utf-8")
+
+    def shown() -> int:
+        d = digest.read(tmp_path, "demo", "T-1", "draft.1.step")
+        assert d is not None
+        text, _, _ = review.view(tmp_path, "demo", "T-1", d, None, "tok")
+        return int(json.loads(text.split("## Digest\n")[1].splitlines()[0])["tools"]["Bash"]["refused"])
+
+    assert shown() == 1
+    assert json.loads(digest_file.read_text(encoding="utf-8")) == stored
+    (session / "activity.jsonl").unlink()
+    (session / "raw.jsonl").unlink()
+    assert shown() == 2

@@ -17,7 +17,7 @@ from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import artifact, child, digest, params, review
 from tempergraph.improve.record import unit_decls
 from tempergraph.run.outcome import gate_criteria, parse_outcome
-from tempergraph.store.layout import home_path, state_root_path
+from tempergraph.store.layout import home_path, run_dir, state_root_path
 
 from .fixtures.workflows import two_step
 from .test_outcome import MINIMAL
@@ -71,14 +71,87 @@ def fenced(prompt: str, heading: str) -> list[str]:
     return body.split("\n", 1)[1].rstrip("\n").splitlines()
 
 
-def test_srv_ac56_the_header_holds_the_units_declaration(repo: Path) -> None:  # SRV-AC56 (SRV-B51)
+def test_srv_ac56_the_header_holds_the_units_declaration(repo: Path) -> None:  # SRV-AC56 (SRV-B51), AC 1, AC 8
     spec = two_step()
     root = run_it(repo, spec, "U-1")
     seen = prompts_of(root, spec, "U-1")
     judge_head = seen["draft.1.judge"].split("## Header\n")[1].split("## Intent")[0]
-    assert "Declared tools: read, write, shell." in judge_head and "c-file: The output is good" in judge_head
+    assert "Session tools: read, search, list." in judge_head and "c-file: The output is good" in judge_head
+    assert "Declared tools:" not in judge_head
     step_head = seen["draft.1.step"].split("## Header\n")[1].split("## Intent")[0]
     assert "Declared tools: read, write, shell." in step_head
+
+
+def web_decl() -> dict[str, Any]:
+    """The declaration of a step that declares `web_fetch` and a skill and subagent type."""
+    spec = two_step()
+    draft = spec.units["draft"]
+    step = dataclasses.replace(draft.step, tools=("read", "web_fetch", "skill:plug:notes"))  # type: ignore[type-var]
+    units = {**spec.units, "draft": dataclasses.replace(draft, step=step)}
+    decl = unit_decls(dataclasses.replace(spec, units=units))["draft"]
+    return {**decl, "subagent_types": ["helper"]}
+
+
+def session_at(root: Path, key: str, *, started: list[str], judged: list[str] | None) -> Path:
+    """A written session that only read a file: its start record lists `started`, the run log's judgement of its
+    attempt holds `judged`."""
+    folder = run_dir(root, "demo", "T-1")
+    session = folder / "sessions" / key
+    session.mkdir(parents=True)
+    lines = [{"ev": "session_started", "tools": started},
+             {"ev": "tool_started", "call_id": "r1", "name": "Read", "capability": "read", "input_summary": "a.py"},
+             {"ev": "tool_finished", "call_id": "r1", "ok": True}]
+    (session / "activity.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    records = [] if judged is None else [
+        {"kind": "judgement", "unit": "draft", "item": None, "attempt": 2, "views": ["Glob"]},  # another attempt
+        {"kind": "judgement", "unit": "draft", "item": None, "attempt": 1, "views": judged}]
+    (folder / "run.jsonl").write_text("".join(json.dumps(x) + "\n" for x in records), encoding="utf-8")
+    return session
+
+
+def header_of(text: str) -> str:
+    return text.split("## Header\n")[1].split("## Intent")[0]
+
+
+def digest_of(text: str) -> dict[str, Any]:
+    got: dict[str, Any] = json.loads(text.split("## Digest\n")[1].splitlines()[0])
+    return got
+
+
+# SRV-AC64 (SRV-B54, SRV-B55), AC 1, AC 8
+@pytest.mark.parametrize("kind", ["judge", "judge_reread", "reader"])
+@pytest.mark.parametrize(("started", "judged", "declared", "said", "unused"), [
+    pytest.param(["Read", "Grep", "mystery"], ["Read", "Glob"], True, "read, search.", ["search"], id="own record"),
+    pytest.param([], ["Read", "Glob"], True, "read, list.", ["list"], id="judgement record"),
+    pytest.param([], None, True, "read, search, list.", ["list", "search"], id="the gate's views"),
+    pytest.param([], None, False, "not known.", [], id="none"),
+])
+def test_srv_ac64_a_judge_session_has_its_own_tools(
+        tmp_path: Path, kind: str, started: list[str], judged: list[str] | None, declared: bool, said: str,
+        unused: list[str]) -> None:
+    key = f"draft.1.{kind}"
+    session = session_at(tmp_path, key, started=started, judged=judged)
+    decl = web_decl()
+    if not declared:
+        decl.pop("judge_tools")
+    records = [json.loads(x) for x in (run_dir(tmp_path, "demo", "T-1") / "run.jsonl").read_text().splitlines()]
+    rec = {"session_key": key, "session_kind": kind, "executor": "claude", "ok": True}
+    doc = digest.build(session, rec, decl, records=records)
+    assert doc["declared_unused"] == unused
+    text, _, _ = review.view(tmp_path, "demo", "T-1", doc, decl, "tok")
+    assert f"Session tools: {said}" in header_of(text) and "web_fetch" not in header_of(text)
+    assert "Declared tools:" not in header_of(text)
+    assert digest_of(text)["declared_unused"] == unused
+
+
+def test_srv_ac64_a_stored_judge_digest_is_restated_in_a_view(tmp_path: Path) -> None:  # SRV-AC64 (SRV-B55), AC 1
+    key = "draft.1.judge"
+    session = session_at(tmp_path, key, started=["Read", "Grep"], judged=None)
+    rec = {"session_key": key, "session_kind": "judge", "executor": "claude", "ok": True}
+    stored = {**digest.build(session, rec, web_decl()), "declared_unused": ["helper", "notes", "web_fetch"]}
+    text, _, _ = review.view(tmp_path, "demo", "T-1", stored, web_decl(), "tok")
+    assert digest_of(text)["declared_unused"] == ["search"]
+    assert stored["declared_unused"] == ["helper", "notes", "web_fetch"]
 
 
 def test_srv_ac57_the_reviewer_is_told_what_the_unit_serves(repo: Path) -> None:  # SRV-AC57 (SRV-B52)
