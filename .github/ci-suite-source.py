@@ -75,15 +75,20 @@ class Suite:
 
 _SUITE_JOBS = tuple(f"suite ({python}, {share}/3)" for python in ("3.11", "3.12") for share in (1, 2, 3))
 
-# The table: each whole-suite command of `tempergraph.commands.json` to the jobs of `.github/workflows/ci.yml` that
-# run its tests. The `suite` jobs run the engine's tests, and the engine's tests run every workflow package's own tests,
-# so a failed `suite` job is the engine command's failure and no package command's alone. A test of the repository
-# fails when the workflow file and this table stop agreeing.
+# The table: each whole-suite command of `tempergraph.commands.json` that the CI runs as it is run on the machine, to
+# the jobs of `.github/workflows/ci.yml` that run its tests.
+# - The engine's command: the `suite` jobs run `python -m pytest --shard K/3` in the same folder on two Pythons. The
+#   shards keep every N-th test by node id (`plugins/tempergraph/engine/conftest.py`, proved by
+#   `tests/test_suite_runner.py::test_the_shares_run_every_test_once`), so six green jobs ran every test of the
+#   command, with the same options and folder.
+# - The site's command: the `site` job runs `python -m pytest -q` in `site`.
+# - A workflow package's command is NOT in the table. The CI runs a package's tests only inside the engine suite, one
+#   process for each test file with `-o addopts=`, the package's own folder on the Python path and none of the other
+#   packages' (`tests/test_workflow_packages.py::test_package_own_tests_pass`), which is not the run of the command on
+#   the machine; it is answered `not a suite command` and runs on the machine.
+# A test of the repository fails when the workflow file, this table and that evidence stop agreeing.
 SUITES: dict[str, Suite] = {
     "cd plugins/tempergraph/engine && python -m pytest": Suite(_SUITE_JOBS, True),
-    "cd plugins/temperspec-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
-    "cd plugins/doc-refresh-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
-    "cd plugins/release-notes-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
     "cd site && python -m pytest": Suite(("site",), True),
 }
 

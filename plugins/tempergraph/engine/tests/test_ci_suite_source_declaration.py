@@ -76,16 +76,32 @@ def test_the_file_declares_one_source_and_the_engine_selects_it_for_every_suite_
 # -- the table ----------------------------------------------------------------------------------------------------
 
 
-def test_the_table_has_a_row_for_each_suite_command_and_marks_the_jobs_that_run_only_its_tests() -> None:
-    # CIS-AC1, AC 1
+def test_the_table_maps_the_engines_and_the_sites_suite_and_no_package_suite() -> None:
+    # CIS-AC1, AC 1: the evidence is in the program's comment above the table
     suites = load_program().SUITES
-    assert set(suites) == set(TEST_FILE_COMMANDS)
+    assert set(suites) == {engine_command(), site_command()}
     for command, suite in suites.items():
-        assert suite.jobs, command
-        assert suite.alone is (command in (engine_command(), site_command())), command
+        assert suite.jobs and suite.alone, command
     assert suites[site_command()].jobs == ("site",)
-    others = {tuple(s.jobs) for c, s in suites.items() if c != site_command()}
-    assert len(others) == 1
+    packages = [c for c in TEST_FILE_COMMANDS if c not in suites]
+    assert packages and all("plugins/" in c for c in packages)
+
+
+def test_the_evidence_for_the_mapped_and_the_unmapped_suites_is_in_the_repository() -> None:
+    # CIS-AC1, AC 2: a green set of jobs is the command's own run only where these hold
+    text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "- run: python -m pytest --shard ${{ matrix.shard }}/3 --durations=20" in text  # engine: same command, share K of 3
+    assert 'shard: [1, 2, 3]' in text and 'python: ["3.11", "3.12"]' in text
+    assert "working-directory: plugins/tempergraph/engine" in text and "working-directory: site" in text
+    assert "run: python -m pytest -q" in text  # site
+    engine_tests = (REPO_ROOT / "plugins" / "tempergraph" / "engine")
+    conftest = (engine_tests / "conftest.py").read_text(encoding="utf-8")
+    assert "rank % count == index" in conftest  # every N-th test by node id: the shares are a partition
+    assert "def test_the_shares_run_every_test_once" in (engine_tests / "tests" / "test_suite_runner.py").read_text()
+    # packages: run per file, with another configuration and path than the command on the machine
+    helper = (engine_tests / "tests" / "conftest.py").read_text(encoding="utf-8")
+    assert '"-o", "addopts="' in helper and 'str(root / "workflow")' in helper
+    assert "def test_package_own_tests_pass" in (engine_tests / "tests" / "test_workflow_packages.py").read_text()
 
 
 def ci_jobs(text: str) -> dict[str, list[str]]:

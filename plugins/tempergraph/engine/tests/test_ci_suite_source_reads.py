@@ -376,9 +376,9 @@ def _skipped(w: World) -> tuple[str, str | int]:
     return ENGINE, "job skipped"
 
 
-def _not_attributable(w: World) -> tuple[str, str | int]:
-    w.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[2]: "failure"}))
-    return PACKAGES[0], "failure not attributable"
+def _package(w: World) -> tuple[str, str | int]:
+    w.add_run()
+    return PACKAGES[0], "not a suite command"
 
 
 def _differs(w: World) -> tuple[str, str | int]:
@@ -397,7 +397,7 @@ def _unavailable(w: World) -> tuple[str, str | int]:
 
 SCENARIOS: dict[str, Callable[[World], tuple[str, str | int]]] = {
     "pass": _pass, "fail": _fail, "cancelled": _cancelled, "missing": _missing, "skipped": _skipped,
-    "not attributable": _not_attributable, "differs": _differs, "not a suite command": _not_suite,
+    "package suite": _package, "differs": _differs, "not a suite command": _not_suite,
     "host unavailable": _unavailable,
 }
 
@@ -438,8 +438,8 @@ def test_another_tool_or_an_empty_command_is_not_asked_of_the_ci(world: World, c
     assert world.calls() == [] and world.made_refs() == []
 
 
-@pytest.mark.parametrize("command", TEST_FILE_COMMANDS)
-def test_each_whole_suite_command_of_the_file_is_read_from_the_ci(world: World, command: str) -> None:
+@pytest.mark.parametrize("command", [ENGINE, SITE])
+def test_each_mapped_suite_command_of_the_file_is_read_from_the_ci(world: World, command: str) -> None:
     # CIS-AC3, AC 1
     world.add_run()
     res = world.ask(command)
@@ -497,14 +497,16 @@ def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_j
     # CIS-AC7, AC 2, AC 3, AC 7
     world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[4]: "failure"}))
     expect_exit(world.ask(ENGINE), world, ENGINE, 1)
-    expect_word(world.ask(PACKAGES[0]), world, PACKAGES[0], "failure not attributable")
+    for package in PACKAGES:  # a package's suite is not the command's run in the CI: it is left to the machine
+        expect_word(world.ask(package), world, package, "not a suite command")
+    assert all(call[:2] == ["run", "list"] or call[:2] == ["run", "view"] for call in world.calls())
     expect_exit(world.ask(SITE), world, SITE, 0)
 
 
 def test_the_same_run_with_the_shared_job_succeeded_is_a_pass_for_every_command(world: World) -> None:
     # CIS-AC7, AC 2, AC 7
     world.add_run()
-    for command in TEST_FILE_COMMANDS:
+    for command in (ENGINE, SITE):
         expect_exit(world.ask(command), world, command, 0)
 
 
@@ -646,3 +648,14 @@ def test_a_machine_with_no_tool_or_a_tool_that_refuses_is_left_to_the_machine(wo
     garbled = World(tmp_path / "garbled")
     garbled.garble("run list")
     expect_word(garbled.ask(ENGINE), garbled, ENGINE, "host unavailable")
+
+
+def test_a_failed_shared_job_is_not_attributed_to_the_command() -> None:
+    # CIS-AC7, CIS-B10: no command of the table has a shared job now; the rule stays for a later row
+    program = load_program()
+    ctx = program.Context(commit="a" * 40, command="x", top=Path("."), env={}, now=lambda: 0.0, sleep=lambda s: None,
+                          start=0.0, seconds=60.0)
+    view = program.View("completed", "failure", "a" * 40, {"shared": "failure"})
+    with pytest.raises(program.Fail) as got:
+        program.classify(ctx, program.Suite(("shared",), False), view)
+    assert got.value.word == "failure not attributable"
