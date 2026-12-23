@@ -60,6 +60,8 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "short_share": ctx.short_share,
             "short_files": ctx.short_files,
             "short_slots": ctx.short_slots,
+            "outside_results": ctx.outside_results,  # OCR-B2
+            "outside_program_folders": list(ctx.outside_program_folders),  # OSO-B7
             "ceiling": ctx.ceiling,  # CLRD-B3
             "runs_root": str(ctx.runs_root) if ctx.runs_root else None,  # CLRD-B2
             "turn_wait_s": ctx.turn_wait_s,  # TRN-B6: the wait's bound, and where the turn lives (TRN-B1)
@@ -68,6 +70,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "turn_home": str(ctx.turn_home) if ctx.turn_home else None,
             "turn_token": ctx.turn_token or secrets.token_hex(8),  # the worker's own; the engine frees this one (TRN-B3)
             "base_dir": str(ctx.base_dir) if ctx.base_dir else None,
+            "outside_dir": str(ctx.outside_dir) if ctx.outside_dir else None,
             "no_reuse_exit_codes": {k: list(v) for k, v in ctx.no_reuse_exit_codes.items()},
             "summary_patterns": dict(ctx.summary_patterns),
             "changed_paths": list(ctx.changed_paths),
@@ -99,12 +102,14 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
         defer_share=float(c.get("defer_share") or 0.8), short_share=float(c.get("short_share") or 0.25),
         short_files=int(c.get("short_files") or 40), short_slots=int(c.get("short_slots") or 2),
-        ceiling=float(c.get("ceiling") or 2.0),
+        ceiling=float(c.get("ceiling") or 2.0), outside_results=bool(c.get("outside_results")),
+        outside_program_folders=tuple(str(p) for p in c.get("outside_program_folders") or ()),
         runs_root=Path(c["runs_root"]) if c.get("runs_root") else None,  # CLRD-B2
         turn_wait_s=float(c.get("turn_wait_s") or 3600.0), turn_thread=str(c.get("turn_thread") or ""),
         turn_lock=Path(c["turn_lock"]) if c.get("turn_lock") else None,
         turn_home=Path(c["turn_home"]) if c.get("turn_home") else None, turn_token=str(c.get("turn_token") or ""),
         base_dir=Path(c["base_dir"]) if c.get("base_dir") else None,
+        outside_dir=Path(c["outside_dir"]) if c.get("outside_dir") else None,
         no_reuse_exit_codes={k: tuple(v) for k, v in (c.get("no_reuse_exit_codes") or {}).items()},
         summary_patterns={str(k): str(v) for k, v in (c.get("summary_patterns") or {}).items()},
         alone=[checkmod.command_run_from(r) for r in c.get("alone") or [] if isinstance(r, dict)],

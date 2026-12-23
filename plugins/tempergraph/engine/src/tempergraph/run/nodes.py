@@ -53,6 +53,7 @@ from tempergraph.run import (
     complexity,
     continuation,
     mapping,
+    outside_layout,
     reserve,
     scriptcache,
     selection,
@@ -209,6 +210,8 @@ class RunContext:
     command_turn_short_share: float = 0.25  # TRN-B26
     command_turn_short_files: int = 40  # TRS-B8
     command_turn_short_slots: int = 2  # TRS-B8
+    outside_results: bool = False  # OCR-B2: `run.outside_results`
+    outside_program_folders: tuple[str, ...] = ()  # OSO-B7: `run.outside_program_folders`
     check_timeout_ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
@@ -2173,6 +2176,9 @@ class EngineNodes:
             "short_share": self.ctx.command_turn_short_share,  # TRN-B26
             "short_files": self.ctx.command_turn_short_files,  # TRS-B8
             "short_slots": self.ctx.command_turn_short_slots,  # TRS-B8
+            "outside_results": self.ctx.outside_results,  # OCR-B2
+            "outside_program_folders": list(self.ctx.outside_program_folders),  # OSO-B7
+            "outside_dir": outside_layout.run_folder(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id),  # OSO-B9
             "ceiling": self.ctx.check_timeout_ceiling,  # CLRD-B3
             "runs_root": self.ctx.state_root / "runs" / self.ctx.spec.name,  # CLRD-B2
             "turn_wait_s": float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6

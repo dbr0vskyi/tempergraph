@@ -180,6 +180,68 @@ def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
     return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
 
 
+@dataclass(frozen=True)
+class OutsideSource:
+    """OCR-B1: a repository's declaration of an outside source for a command prefix."""
+    prefix: str
+    command: str
+    name: str
+    bound_s: float
+
+
+_SOURCE_NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
+OUTSIDE_BOUND_MAX = 86_400
+
+
+def _command_plain(text: str) -> bool:
+    """OSO-B5: plain words, except that the first word may be an absolute path (never with a `..` segment)."""
+    words = text.split()
+    return bool(words) and not has_shell_metacharacter(text) and ".." not in words[0].split("/") \
+        and not any(w.startswith("/") or ".." in w.split("/") for w in words[1:])
+
+
+def _source_entry(item: object) -> OutsideSource | None:
+    if not isinstance(item, dict):
+        return None
+    prefix, command, name, bound = item.get("prefix"), item.get("command"), item.get("name"), item.get("bound_s")
+    if not (isinstance(prefix, str) and _plain(prefix) and isinstance(command, str) and _command_plain(command)):
+        return None
+    if not (isinstance(name, str) and _SOURCE_NAME.match(name)):
+        return None
+    if isinstance(bound, bool) or not isinstance(bound, int | float) or not 0 < bound <= OUTSIDE_BOUND_MAX:
+        return None
+    return OutsideSource(prefix=" ".join(prefix.split()), command=" ".join(command.split()), name=name, bound_s=bound)
+
+
+def outside_source(workdir: Path, argv: Sequence[str]) -> OutsideSource | None:
+    """OCR-B1: the entry of `outside_sources` in `tempergraph.commands.json` with the longest prefix that begins the
+    command's words as `declared_long` matches; None when the file, the list or a matching valid entry is missing."""
+    try:
+        text = (workdir / REPO_FILE).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return outside_source_from_text(text, argv)
+
+
+def outside_source_from_text(text: str, argv: Sequence[str]) -> OutsideSource | None:
+    """OCR-B1: `outside_source` on the text of a `tempergraph.commands.json` read from anywhere (OSO-B1)."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None
+    got = doc.get("outside_sources") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    if not isinstance(got, list):
+        return None
+    best: OutsideSource | None = None
+    for item in got[:REPO_COMMANDS_MAX]:
+        entry = _source_entry(item)
+        if entry is None or not declared_long([entry.prefix], argv):
+            continue
+        if best is None or len(entry.prefix.split()) > len(best.prefix.split()):
+            best = entry
+    return best
+
+
 def expand(commands: Sequence[str], workdir: Path) -> tuple[str, ...]:
     """A step's commands with `@repository` replaced by what the repository declares."""
     out: list[str] = []
@@ -234,6 +296,12 @@ class CommandRun:
     left_out: list[str] = field(default_factory=list)  # CRR-B4: the paths the call left out of the reuse key, sorted, once
     overlay: list[str] = field(default_factory=list)  # CRO-B1: the workspace paths laid over the base checkout, sorted, once
     reason: str = ""  # CRR-B10: why a run did not run to its end (a word of the closed set), empty for a run that did
+    source: str | None = None  # OCR-B17: the declared outside source a call was left to, None for any other call
+    outside_result: str = ""  # OCR-B16: the word of the closed list for the source's answer
+    commit_asked: str = ""  # OCR-B17: the commit the source was asked about, empty when it was not started
+    reported_s: float | None = None  # OCR-B17: the seconds an answer used reports
+    declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
+    isolation: str = ""  # OSO-B15: `base layout` when the source's process was started in a base layout, else empty
 
     @property
     def ran_and_failed(self) -> bool:
@@ -253,6 +321,12 @@ class CommandRun:
                 **({"left_out": list(self.left_out)} if self.left_out else {}),
                 **({"overlay": list(self.overlay)} if self.overlay else {}),
                 **({"reason": self.reason} if self.reason else {}),
+                **({"source": self.source} if self.source else {}),
+                **({"outside_result": self.outside_result} if self.outside_result else {}),
+                **({"commit_asked": self.commit_asked} if self.commit_asked else {}),
+                **({"isolation": self.isolation} if self.isolation else {}),
+                **({"reported_s": self.reported_s} if self.reported_s is not None else {}),
+                **({"declaration_differs": True} if self.declaration_differs else {}),
                 **({"turn_spent": True} if self.turn_spent else {}),
                 **({"turn": self.turn} if self.turn else {}),
                 **({"tree_moved": True} if self.tree_moved else {})}  # TRN-B7: no key for a run that had its turn
@@ -384,13 +458,18 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
                 env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
                 summary_pattern: str | None = None, on_start: Callable[[int], None] | None = None,
-                clean_for: BaseView | None = None) -> CommandRun:
+                clean_for: BaseView | None = None, confine: Path | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
     run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path),
                      python_path=list(python_path), limit_s=max(0.1, timeout_s), prefix=cmd.prefix, cwd=cmd.cwd)
-    env = {**command_env(), **(env_extra or {})}
+    if confine is not None:  # OSO-B13: nothing of the engine's environment names the workspace `confine`
+        from tempergraph.run.outside_layout import clean_environment
+
+        env = {**clean_environment(command_env(), confine), **(env_extra or {})}
+    else:
+        env = {**command_env(), **(env_extra or {})}
     if clean_for is not None and "PYTHONPATH" in env:  # CRO-B10: a call at the base, after `env_extra` is merged
         cleaned = clean_python_path(env["PYTHONPATH"], clean_for)
         if cleaned is None:

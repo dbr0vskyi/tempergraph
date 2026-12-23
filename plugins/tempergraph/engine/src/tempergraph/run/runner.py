@@ -52,6 +52,7 @@ from tempergraph.run import gate as gatemod
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
 from tempergraph.run.nodes import Drain, EngineNodes, RunContext
 from tempergraph.run.outcome import with_outcome
+from tempergraph.run.outside_layout import remove_run_layouts
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store import manifest as manifestmod
 from tempergraph.store.layout import (
@@ -358,6 +359,8 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      command_turn_short_share=float(rv.get("command_turn_short_share") or 0.25),
                      command_turn_short_files=int(rv.get("command_turn_short_files") or 40),
                      command_turn_short_slots=int(rv.get("command_turn_short_slots") or 2),
+                     outside_results=bool(rv.get("outside_results", False)),
+                     outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ()),
                      check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
                      audit_seed=settings.audit_seed,
@@ -448,6 +451,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
     ctx = _context(spec, task_id, root, registry, settings, judges, log, stop, box, main, settled)
     ctx.capture = cap
     saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
+    paused = False
     try:
         cw = compile_workflow(spec, EngineNodes(ctx), saver)
         cfg = cw.config(tid)
@@ -620,8 +624,12 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             log.write("engine_error", scope="improve", error=type(exc).__name__)
         outcome.thread_id = tid
         outcome.auto_reopen = int(settled.run.get("auto_reopen") or 0)
+        paused = outcome.exit_code is ExitCode.PAUSED
         return outcome
     finally:
+        if not paused:  # OSO-B11: a pause keeps the base layout; every other end removes it
+            with contextlib.suppress(Exception):  # a failure to remove never changes the exit
+                remove_run_layouts(root, spec.name, task_id)
         saver.conn.close()
         if hub is not None:
             hub.close()

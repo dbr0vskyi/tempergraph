@@ -111,7 +111,7 @@ def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  
                 "checkpoints/demo.sqlite", "checkpoints/demo.sqlite-wal", "locks/repository.lock",
                 "locks/pull-request-read/demo.lock", "engine/envs/a/bin/python", "scratch/x", "improve/y/z",
                 "filing-outbox.jsonl", "filing-bindings.json", "locks/repository.holder.json",
-                "locks/.repository.holder.json.k3j2h1"):
+                "locks/.repository.holder.json.k3j2h1", "outside/demo/T-1/" + "a" * 40 + "/a.txt"):
         assert shared_file_in_state_root(rel), rel
     for rel in ("index.json", "index.lock", ".index.json.ab12", "manifest.json", "machine.json", "request_key",
                 "stats/2026-01.jsonl",

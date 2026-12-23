@@ -82,7 +82,7 @@ WHEN the engine writes the `self_check` record of a preview call (CHK-B17, OBS-B
 
 ### LTG-B8 A command whose latest run shows it will not finish is heavy
 
-WHEN a command is about to start THE engine SHALL call it heavy when the latest run of the same command (KIL-B7) in the thread's `command_runs.jsonl`, in the workspace or at the base, was killed at its limit or finished after running for more seconds than `self_check_defer_share` times the seconds it can be given, the smaller of its own limit and the seconds left of the gate's limit (CHK-B12, CLRD-B9), and call it not heavy otherwise, whether or not it is long for the turn (TRN-B25).
+WHEN a command is about to start THE engine SHALL call it heavy when the machine's latest run of the same command (KIL-B7) in the thread's `command_runs.jsonl`, in the workspace or at the base, was killed at its limit or finished after running for more seconds than `self_check_defer_share` times the seconds it can be given, the smaller of its own limit and the seconds left of the gate's limit (CHK-B12, CLRD-B9), and call it not heavy otherwise, whether or not it is long for the turn (TRN-B25).
 
 - GIVEN a command whose latest recorded run was killed at its limit WHEN it is about to start THEN it is heavy and a preview leaves it to the gate (LTG-B3)
 - GIVEN a share of 0.5 and 100 s that the command can be given WHEN its latest recorded run finished after 60 s THEN it is heavy, and when that run finished after 50 s it is not heavy and LTG-B3 does not leave it
