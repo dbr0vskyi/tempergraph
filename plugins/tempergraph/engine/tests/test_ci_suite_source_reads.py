@@ -1,0 +1,648 @@
+"""The CI source reads a run of the CI that already holds the commit (spec `ci-suite-results`).
+
+`World` is the stand-in the other CI-source tests import: a scratch git repository with a bare local remote, a fake
+program `gh` on a `PATH` of the test's own folder (it reads and writes one JSON state file) and a copy of the CI source
+under `.github/`. No test reaches a network. The comments name the spec criterion and the criterion of the task
+(`AC <n>`) that each test proves.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.conftest import REPO_ROOT
+from tests.test_ci_suite_source_declaration import (
+    PROGRAM,
+    TEST_FILE_COMMANDS,
+    engine_command,
+    load_program,
+    site_command,
+)
+
+CI_TEXT = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+ENGINE = engine_command()
+SITE = site_command()
+PACKAGES = [c for c in TEST_FILE_COMMANDS if c not in (ENGINE, SITE)]
+SUITE_JOBS = [f"suite ({py}, {n}/3)" for py in ("3.11", "3.12") for n in (1, 2, 3)]
+OTHER_JOBS = ["lint", "engine (3.11)", "engine (3.12)", "monitor"]
+ALL_JOBS = SUITE_JOBS + ["site"] + OTHER_JOBS
+ZEROS = "0" * 40
+
+GH_SCRIPT = r'''#!__PYTHON__
+import json
+import subprocess
+import sys
+
+STATE = "__STATE__"
+REMOTE = "__REMOTE__"
+FIELDS = ("databaseId", "headSha", "event", "status", "conclusion", "createdAt")
+state = json.load(open(STATE))
+args = sys.argv[1:]
+state["calls"].append(args)
+
+
+def save():
+    json.dump(state, open(STATE, "w"))
+
+
+def opt(name):
+    return args[args.index(name) + 1] if name in args else None
+
+
+verb = " ".join(args[:2])
+if "*" in state.get("refuse", []) or verb in state.get("refuse", []):
+    save()
+    sys.stderr.write("refused\n")
+    sys.exit(1)
+if verb in state.get("garble", []):
+    save()
+    print("this is not json")
+    sys.exit(0)
+if verb == "run list":
+    commit, branch = opt("--commit"), opt("--branch")
+    out = [{k: r[k] for k in FIELDS} for r in state["runs"]
+           if (commit and r["headSha"] == commit) or (branch and r.get("branch") == branch)]
+    save()
+    print(json.dumps(out))
+elif verb == "run view":
+    run = next(r for r in state["runs"] if str(r["databaseId"]) == args[2])
+    status, conclusion = run["status"], run["conclusion"]
+    if run.get("in_progress_views", 0) > 0:
+        run["in_progress_views"] -= 1
+        status, conclusion = "in_progress", None
+    save()
+    print(json.dumps({"status": status, "conclusion": conclusion, "headSha": run["headSha"],
+                      "jobs": run["jobs"]}))
+elif verb == "workflow run":
+    ref = opt("--ref")
+    state["changes"].append("workflow run " + ref)
+    ask = state.get("ask")
+    if ask is not None:
+        sha = ask.get("headSha") or subprocess.run(
+            ["git", "--git-dir", REMOTE, "rev-parse", "refs/heads/" + ref], capture_output=True, text=True
+        ).stdout.strip()
+        state["runs"].append(dict(ask, headSha=sha, branch=ref, databaseId=900 + len(state["runs"])))
+    save()
+else:
+    state["changes"].append("other " + " ".join(args))
+    save()
+    sys.exit(1)
+'''
+
+PRE_RECEIVE = '''#!__PYTHON__
+import os
+import sys
+
+root = "__ROOT__"
+lines = [line.split() for line in sys.stdin.read().splitlines()]
+if os.path.exists(root + "/refuse_push"):
+    sys.exit(1)
+if os.path.exists(root + "/fail_delete_once") and any(set(new) == {"0"} for _, new, _ in lines):
+    os.remove(root + "/fail_delete_once")
+    sys.exit(1)
+'''
+
+POST_RECEIVE = '''#!__PYTHON__
+import sys
+
+with open("__ROOT__/ref_log", "a") as log:
+    for line in sys.stdin.read().splitlines():
+        old, new, ref = line.split()
+        kind = "deleted" if set(new) == {"0"} else "created" if set(old) == {"0"} else "updated"
+        log.write(kind + " " + ref + " " + new + "\\n")
+'''
+
+
+@dataclass
+class Result:
+    code: int
+    answer: dict[str, Any] | None
+    out: str
+    err: str
+
+
+def last_json(out: str) -> dict[str, Any] | None:
+    lines = [ln for ln in out.splitlines() if ln.strip()]
+    if not lines:
+        return None
+    try:
+        got = json.loads(lines[-1])
+    except ValueError:
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def job(name: str, conclusion: str | None = "success", status: str = "completed", **extra: Any) -> dict[str, Any]:
+    return {"name": name, "status": status, "conclusion": conclusion, **extra}
+
+
+def all_jobs(conclusions: dict[str, str | None] | None = None, drop: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    got = conclusions or {}
+    return [job(n, got.get(n, "success")) for n in ALL_JOBS if n not in drop]
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.t += seconds
+
+
+class World:
+    def __init__(self, root: Path, *, remote: bool = True, gh: bool = True) -> None:
+        self.root = root
+        self.repo = root / "repo"
+        self.remote = root / "remote.git"
+        self.bin = root / "bin"
+        self.home = root / "home"
+        self.state_file = root / "state.json"
+        self.n = 0
+        for folder in (self.repo, self.bin, self.home):
+            folder.mkdir(parents=True)
+        self.git_env = {**os.environ, "HOME": str(self.home), "GIT_CONFIG_NOSYSTEM": "1",
+                        "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
+                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
+        self.git("init", "-q", "-b", "main", cwd=self.repo)
+        self.put(".github/workflows/ci.yml", CI_TEXT)
+        self.put("README.md", "scratch\n")
+        shutil.copy(PROGRAM, self.repo / ".github" / "ci-suite-source.py")
+        self.sha = self.commit("first")
+        self.state: dict[str, Any] = {"runs": [], "calls": [], "changes": [], "refuse": [], "garble": [],
+                                      "ask": None}
+        self.save()
+        real_git = shutil.which("git")
+        assert real_git
+        (self.bin / "git").symlink_to(real_git)
+        if gh:
+            script = self.bin / "gh"
+            script.write_text(GH_SCRIPT.replace("__PYTHON__", sys.executable).replace("__STATE__", str(self.state_file))
+                              .replace("__REMOTE__", str(self.remote)))
+            script.chmod(0o755)
+        if remote:
+            self.git("init", "-q", "--bare", str(self.remote), cwd=root)
+            for name, text in (("pre-receive", PRE_RECEIVE), ("post-receive", POST_RECEIVE)):
+                hook = self.remote / "hooks" / name
+                hook.write_text(text.replace("__PYTHON__", sys.executable).replace("__ROOT__", str(root)))
+                hook.chmod(0o755)
+            self.git("remote", "add", "origin", str(self.remote), cwd=self.repo)
+            self.git("push", "-q", "origin", "main", cwd=self.repo)
+            (root / "ref_log").unlink(missing_ok=True)
+
+    # -- the scratch repository
+
+    def git(self, *args: str, cwd: Path | None = None) -> str:
+        done = subprocess.run(["git", "-c", "commit.gpgsign=false", *args], cwd=cwd or self.repo, env=self.git_env,
+                              capture_output=True, text=True, check=True)
+        return done.stdout.strip()
+
+    def put(self, rel: str, text: str) -> None:
+        path = self.repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def commit(self, message: str) -> str:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+        return self.git("rev-parse", "HEAD")
+
+    def commit_with(self, rel: str, text: str) -> str:
+        """A new commit that holds `text` at `rel`; the base layout's files stay as they are."""
+        self.put(rel, text)
+        sha = self.commit("change " + rel)
+        if rel == ".github/workflows/ci.yml":
+            self.put(rel, CI_TEXT)
+        return sha
+
+    def commit_without_workflow(self) -> str:
+        (self.repo / ".github" / "workflows" / "ci.yml").unlink()
+        sha = self.commit("drop the workflow")
+        self.put(".github/workflows/ci.yml", CI_TEXT)
+        return sha
+
+    # -- the stand-in
+
+    def save(self) -> None:
+        self.state_file.write_text(json.dumps(self.state))
+
+    def load(self) -> dict[str, Any]:
+        loaded: dict[str, Any] = json.loads(self.state_file.read_text())
+        return loaded
+
+    def add_run(self, *, sha: str | None = None, event: str = "push", status: str = "completed",
+                conclusion: str | None = "success", jobs: list[dict[str, Any]] | None = None,
+                branch: str | None = None) -> int:
+        self.n += 1
+        rid = 100 + self.n
+        self.state["runs"].append({
+            "databaseId": rid, "headSha": sha or self.sha, "event": event, "status": status,
+            "conclusion": conclusion, "createdAt": f"2026-01-01T00:00:{self.n:02d}Z",
+            "jobs": all_jobs() if jobs is None else jobs, "branch": branch})
+        self.save()
+        return rid
+
+    def set_ask(self, run: dict[str, Any] | None) -> None:
+        """The run the stand-in creates when a run is asked for on a ref: its fields, or None for no run."""
+        self.state["ask"] = None if run is None else {
+            "event": "workflow_dispatch", "status": "completed", "conclusion": "success",
+            "createdAt": "2026-02-01T00:00:00Z", "jobs": all_jobs(), **run}
+        self.save()
+
+    def refuse(self, *verbs: str) -> None:
+        self.state["refuse"] = list(verbs)
+        self.save()
+
+    def garble(self, *verbs: str) -> None:
+        self.state["garble"] = list(verbs)
+        self.save()
+
+    def calls(self) -> list[list[str]]:
+        return list(self.load()["calls"])
+
+    def changes(self) -> list[str]:
+        return list(self.load()["changes"])
+
+    def made_refs(self) -> list[str]:
+        if not self.remote.exists():
+            return []
+        out = self.git("for-each-ref", "--format=%(refname)", "refs/heads/tg-ask/", cwd=self.remote)
+        return out.splitlines()
+
+    def all_refs(self) -> list[str]:
+        if not self.remote.exists():
+            return []
+        return self.git("for-each-ref", "--format=%(refname) %(objectname)", cwd=self.remote).splitlines()
+
+    def ref_log(self) -> list[str]:
+        log = self.root / "ref_log"
+        return log.read_text().splitlines() if log.exists() else []
+
+    def refuse_pushes(self) -> None:
+        (self.root / "refuse_push").write_text("")
+
+    def fail_first_delete(self) -> None:
+        (self.root / "fail_delete_once").write_text("")
+
+    # -- starting the program
+
+    def env(self, command: str, seconds: int | str, commit: str | None) -> dict[str, str]:
+        return {"PATH": str(self.bin), "HOME": str(self.home), "TEMPERGRAPH_OUTSIDE_COMMAND": command,
+                "TEMPERGRAPH_OUTSIDE_COMMIT": commit or self.sha, "TEMPERGRAPH_OUTSIDE_SECONDS": str(seconds)}
+
+    def ask(self, command: str, seconds: int | str = 3000, commit: str | None = None,
+            folder: Path | None = None) -> Result:
+        """Run the copy of the program as the engine does: a subprocess with the three variables."""
+        where = folder or self.repo
+        done = subprocess.run([sys.executable, str(where / ".github" / "ci-suite-source.py")], cwd=where,
+                              env=self.env(command, seconds, commit), capture_output=True, text=True, timeout=120)
+        return Result(done.returncode, last_json(done.stdout), done.stdout, done.stderr)
+
+    def call_main(self, command: str, seconds: int, clock: FakeClock, *, commit: str | None = None,
+                  sleep: Callable[[float], None] | None = None, poll: float | None = None) -> Result:
+        """Run `main` in this process with an injected clock and sleep (and a poll interval of the test's own)."""
+        import contextlib
+        import io
+
+        program = load_program()
+        if poll is not None:
+            program.POLL_S = poll
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = program.main([], self.env(command, seconds, commit), now=clock.now, sleep=sleep or clock.sleep,
+                                top=self.repo)
+        return Result(code, last_json(out.getvalue()), out.getvalue(), "")
+
+
+@pytest.fixture
+def world(tmp_path: Path) -> World:
+    return World(tmp_path)
+
+
+def expect_word(res: Result, w: World, command: str, word: str) -> None:
+    assert res.code == 0, res.err
+    assert res.answer is not None, res.out
+    assert res.answer["commit"] == w.sha and res.answer["command"] == command
+    assert res.answer["finished"] is False and res.answer["exit_code"] is None
+    assert res.answer["output"] == "" and res.answer["tail"] == word, res.answer
+    assert res.answer["seconds"] >= 0
+
+
+def expect_exit(res: Result, w: World, command: str, exit_code: int) -> None:
+    assert res.code == 0, res.err
+    assert res.answer is not None, res.out
+    assert res.answer["commit"] == w.sha and res.answer["command"] == command
+    assert res.answer["finished"] is True and res.answer["exit_code"] == exit_code, res.answer
+    assert res.answer["seconds"] >= 0
+
+
+# -- CIS-AC2: the form of every answer ------------------------------------------------------------------------------
+
+
+def _pass(w: World) -> tuple[str, str | int]:
+    w.add_run()
+    return ENGINE, 0
+
+
+def _fail(w: World) -> tuple[str, str | int]:
+    w.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure"}))
+    return ENGINE, 1
+
+
+def _cancelled(w: World) -> tuple[str, str | int]:
+    w.add_run(conclusion="cancelled")
+    return ENGINE, "run cancelled"
+
+
+def _missing(w: World) -> tuple[str, str | int]:
+    w.add_run(jobs=all_jobs(drop=("site",)))
+    return SITE, "job missing"
+
+
+def _skipped(w: World) -> tuple[str, str | int]:
+    w.add_run(jobs=all_jobs({SUITE_JOBS[1]: "skipped"}))
+    return ENGINE, "job skipped"
+
+
+def _not_attributable(w: World) -> tuple[str, str | int]:
+    w.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[2]: "failure"}))
+    return PACKAGES[0], "failure not attributable"
+
+
+def _differs(w: World) -> tuple[str, str | int]:
+    w.sha = w.commit_with(".github/workflows/ci.yml", CI_TEXT + "#")
+    return ENGINE, "CI file differs"
+
+
+def _not_suite(w: World) -> tuple[str, str | int]:
+    return ENGINE + " tests/test_x.py", "not a suite command"
+
+
+def _unavailable(w: World) -> tuple[str, str | int]:
+    w.refuse("*")
+    return ENGINE, "host unavailable"
+
+
+SCENARIOS: dict[str, Callable[[World], tuple[str, str | int]]] = {
+    "pass": _pass, "fail": _fail, "cancelled": _cancelled, "missing": _missing, "skipped": _skipped,
+    "not attributable": _not_attributable, "differs": _differs, "not a suite command": _not_suite,
+    "host unavailable": _unavailable,
+}
+
+
+@pytest.mark.parametrize("name", sorted(SCENARIOS))
+def test_every_answer_is_one_json_line_that_names_the_commit_and_the_command(world: World, name: str) -> None:
+    # CIS-AC2, AC 2, AC 3
+    command, want = SCENARIOS[name](world)
+    res = world.ask(command)
+    if isinstance(want, int):
+        expect_exit(res, world, command, want)
+    else:
+        expect_word(res, world, command, want)
+
+
+def test_a_commit_with_no_remote_and_no_tool_is_left_to_the_machine_by_a_word(tmp_path: Path) -> None:
+    # CIS-AC2, AC 3
+    w = World(tmp_path, remote=False, gh=False)
+    expect_word(w.ask(ENGINE), w, ENGINE, "host unavailable")
+
+
+# -- CIS-AC3: a command that is not a whole suite -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("suffix", [" tests/test_x.py", " -k name", " --shard 1/3", " tests/test_x.py::test_a"])
+def test_a_suite_command_with_a_file_a_selection_or_an_option_is_not_asked_of_the_ci(world: World, suffix: str) -> None:
+    # CIS-AC3, AC 3
+    world.add_run()
+    command = ENGINE + suffix
+    expect_word(world.ask(command), world, command, "not a suite command")
+    assert world.calls() == [] and world.all_refs() == [f"refs/heads/main {world.sha}"]
+
+
+@pytest.mark.parametrize("command", ["ruff check src", "pytest", "", "   ", "cd site && python -m pytest ; ls"])
+def test_another_tool_or_an_empty_command_is_not_asked_of_the_ci(world: World, command: str) -> None:
+    # CIS-AC3, AC 3
+    expect_word(world.ask(command), world, command, "not a suite command")
+    assert world.calls() == [] and world.made_refs() == []
+
+
+@pytest.mark.parametrize("command", TEST_FILE_COMMANDS)
+def test_each_whole_suite_command_of_the_file_is_read_from_the_ci(world: World, command: str) -> None:
+    # CIS-AC3, AC 1
+    world.add_run()
+    res = world.ask(command)
+    expect_exit(res, world, command, 0)
+    assert world.calls()
+
+
+# -- CIS-AC4: which runs are read ---------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch"])
+def test_an_ended_run_of_a_push_or_a_manual_dispatch_is_read_with_no_push_and_no_request(
+        world: World, event: str) -> None:
+    # CIS-AC4, AC 2
+    world.add_run(event=event)
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    assert world.made_refs() == [] and world.ref_log() == [] and world.changes() == []
+    assert all(call[:2] == ["run", "list"] or call[:2] == ["run", "view"] for call in world.calls())
+
+
+def test_of_two_ended_runs_the_one_created_later_decides(world: World) -> None:
+    # CIS-AC4, AC 2
+    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure"}))
+    world.add_run()
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    other = World(world.root / "other")
+    other.add_run()
+    other.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure"}))
+    expect_exit(other.ask(ENGINE), other, ENGINE, 1)
+
+
+def test_a_run_of_a_pull_request_is_not_read(world: World) -> None:
+    # CIS-AC4, AC 2
+    world.add_run(event="pull_request")
+    world.set_ask({"conclusion": "failure", "jobs": all_jobs({SUITE_JOBS[0]: "failure"})})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 1)
+    assert world.changes() == [f"workflow run {world.ref_log()[0].split()[1].removeprefix('refs/heads/')}"]
+
+
+# -- CIS-AC6: the jobs of one command -----------------------------------------------------------------------------
+
+
+def test_each_command_is_answered_from_the_jobs_that_run_its_tests(world: World) -> None:
+    # CIS-AC6, AC 2
+    world.add_run(conclusion="failure", jobs=all_jobs({"site": "failure", "lint": "failure", "monitor": "failure"}))
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    expect_exit(world.ask(SITE), world, SITE, 1)
+
+
+# -- CIS-AC7: pass, fail, failure not attributable -----------------------------------------------------------------
+
+
+def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_job_is_not_attributed(
+        world: World) -> None:
+    # CIS-AC7, AC 2, AC 3, AC 7
+    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[4]: "failure"}))
+    expect_exit(world.ask(ENGINE), world, ENGINE, 1)
+    expect_word(world.ask(PACKAGES[0]), world, PACKAGES[0], "failure not attributable")
+    expect_exit(world.ask(SITE), world, SITE, 0)
+
+
+def test_the_same_run_with_the_shared_job_succeeded_is_a_pass_for_every_command(world: World) -> None:
+    # CIS-AC7, AC 2, AC 7
+    world.add_run()
+    for command in TEST_FILE_COMMANDS:
+        expect_exit(world.ask(command), world, command, 0)
+
+
+# -- CIS-AC8: the CI file at the commit ---------------------------------------------------------------------------
+
+
+def test_a_commit_whose_ci_file_differs_by_one_character_is_left_to_the_machine_with_no_request(world: World) -> None:
+    # CIS-AC8, AC 3
+    world.sha = world.commit_with(".github/workflows/ci.yml", CI_TEXT.replace("timeout-minutes: 30", "timeout-minutes: 31"))
+    world.add_run()
+    expect_word(world.ask(ENGINE), world, ENGINE, "CI file differs")
+    assert world.calls() == [] and world.made_refs() == [] and world.ref_log() == []
+
+
+def test_a_commit_whose_ci_file_cannot_be_read_is_left_to_the_machine(world: World) -> None:
+    # CIS-AC8, AC 3
+    world.sha = world.commit_without_workflow()
+    expect_word(world.ask(ENGINE), world, ENGINE, "CI file differs")
+    assert world.calls() == [] and world.ref_log() == []
+
+
+def test_a_commit_that_changes_another_file_only_is_read_from_the_ci(world: World) -> None:
+    # CIS-AC8, AC 2
+    world.sha = world.commit_with("docs/note.md", "text\n")
+    world.add_run()
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+
+
+# -- CIS-AC9: cancelled, missing, skipped ------------------------------------------------------------------------
+
+
+def test_a_cancelled_run_and_a_run_with_one_cancelled_job_are_run_cancelled(world: World) -> None:
+    # CIS-AC9, AC 3, AC 7
+    world.add_run(conclusion="cancelled")
+    expect_word(world.ask(ENGINE), world, ENGINE, "run cancelled")
+    other = World(world.root / "other")
+    other.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[3]: "cancelled"}))
+    expect_word(other.ask(ENGINE), other, ENGINE, "run cancelled")
+    third = World(world.root / "third")
+    third.add_run(conclusion="cancelled", jobs=all_jobs())
+    expect_word(third.ask(ENGINE), third, ENGINE, "run cancelled")
+
+
+def test_a_run_without_a_job_of_the_command_is_job_missing(world: World) -> None:
+    # CIS-AC9, AC 3, AC 7
+    world.add_run(jobs=all_jobs(drop=tuple(SUITE_JOBS)))
+    expect_word(world.ask(ENGINE), world, ENGINE, "job missing")
+    other = World(world.root / "other")
+    other.add_run(jobs=all_jobs(drop=(SUITE_JOBS[5],)))
+    expect_word(other.ask(ENGINE), other, ENGINE, "job missing")
+
+
+def test_a_skipped_job_of_the_command_is_job_skipped_and_another_commands_skipped_job_is_not_read(
+        world: World) -> None:
+    # CIS-AC9, AC 3, AC 7
+    world.add_run(jobs=all_jobs({SUITE_JOBS[0]: "skipped"}))
+    expect_word(world.ask(ENGINE), world, ENGINE, "job skipped")
+    expect_exit(world.ask(SITE), world, SITE, 0)
+
+
+# -- CIS-AC16: the order of the words ------------------------------------------------------------------------------
+
+
+def test_when_several_conditions_hold_the_first_in_the_fixed_order_decides(world: World) -> None:
+    # CIS-AC16, AC 3
+    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure", SUITE_JOBS[1]: "skipped"}))
+    expect_word(world.ask(ENGINE), world, ENGINE, "job skipped")
+    other = World(world.root / "other")
+    other.add_run(conclusion="cancelled", jobs=all_jobs(drop=("site",)))
+    expect_word(other.ask(SITE), other, SITE, "run cancelled")
+    third = World(world.root / "third")
+    third.sha = third.commit_with(".github/workflows/ci.yml", CI_TEXT + "\n")
+    third.add_run()
+    expect_word(third.ask(ENGINE), third, ENGINE, "CI file differs")
+    expect_word(third.ask(ENGINE + " -x"), third, ENGINE + " -x", "not a suite command")
+
+
+# -- CIS-AC17: the text of a fail --------------------------------------------------------------------------------
+
+
+def lines_of(res: Result) -> list[str]:
+    assert res.answer is not None
+    return str(res.answer["tail"]).splitlines()
+
+
+def test_the_jobs_that_did_not_succeed_end_the_text_of_a_fail(world: World) -> None:
+    # CIS-AC17, AC 4
+    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure"}))
+    first = lines_of(world.ask(ENGINE))
+    assert first[-1] == f"{SUITE_JOBS[0]}: failure" and len(first) == len(SUITE_JOBS)
+    other = World(world.root / "other")
+    other.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[1]: "failure", SUITE_JOBS[4]: "failure"}))
+    two = lines_of(other.ask(ENGINE))
+    assert two[-2:] == [f"{SUITE_JOBS[1]}: failure", f"{SUITE_JOBS[4]}: failure"]
+    assert all(line.endswith(": success") for line in two[:-2])
+
+
+# -- CIS-AC14: what the text holds ---------------------------------------------------------------------------------
+
+
+def test_a_pass_and_a_fail_hold_only_job_names_and_conclusions(world: World) -> None:
+    # CIS-AC14, AC 4
+    secret = "ghp_" + "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8"
+    planted = {"log": f"token {secret} user alice at /home/alice/work", "steps": [{"log": secret}]}
+    jobs = [{**j, **planted} for j in all_jobs({SUITE_JOBS[2]: "failure"})]
+    world.add_run(conclusion="failure", jobs=jobs)
+    for name, content in ((".netrc", f"machine x password {secret}"), (".config/gh/hosts.yml", f"oauth_token: {secret}"),
+                          (".git-credentials", f"https://alice:{secret}@host")):
+        path = world.home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content)
+    failing = world.ask(ENGINE)
+    assert failing.answer is not None
+    assert lines_of(failing) == [f"{n}: success" for n in SUITE_JOBS if n != SUITE_JOBS[2]] + [f"{SUITE_JOBS[2]}: failure"]
+    assert failing.answer["output"] == failing.answer["tail"]
+    passing = world.ask(SITE)
+    assert lines_of(passing) == ["site: success"]
+    for res in (failing, passing):
+        for text in (res.out, res.err):
+            assert secret not in text and "alice" not in text and "/home/" not in text
+
+
+def test_the_programs_own_text_names_no_credential_file_and_no_token_variable() -> None:
+    # CIS-AC14, AC 6
+    text = PROGRAM.read_text(encoding="utf-8")
+    for word in ("TOKEN", ".netrc", "hosts.yml", "credentials", ".git-credentials"):
+        assert word not in text, word
+
+
+# -- CIS-AC12: the half that needs no push -----------------------------------------------------------------------
+
+
+def test_a_machine_with_no_tool_or_a_tool_that_refuses_is_left_to_the_machine(world: World, tmp_path: Path) -> None:
+    # CIS-AC12, AC 3, AC 6, AC 7
+    world.refuse("run list")
+    expect_word(world.ask(ENGINE), world, ENGINE, "host unavailable")
+    no_tool = World(tmp_path / "none", gh=False)
+    expect_word(no_tool.ask(ENGINE), no_tool, ENGINE, "host unavailable")
+    garbled = World(tmp_path / "garbled")
+    garbled.garble("run list")
+    expect_word(garbled.ask(ENGINE), garbled, ENGINE, "host unavailable")
