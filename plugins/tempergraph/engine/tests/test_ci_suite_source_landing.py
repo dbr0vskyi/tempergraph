@@ -7,6 +7,7 @@ The stand-in is `World` of `test_ci_suite_source_reads.py`.
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ import pytest
 from tests.test_ci_suite_source_reads import (
     ENGINE,
     SUITE_JOBS,
+    FakeClock,
     World,
     all_jobs,
     expect_word,
@@ -57,3 +59,35 @@ def test_one_call_of_the_host_leaves_the_reserve_of_the_wait() -> None:
     assert ctx.call_limit() <= 60.0 - ctx.reserve
     clock[0] = 1000.0 + 44.5
     assert ctx.call_limit() <= 1.0 + 1e-9
+
+
+def test_a_push_that_fails_after_the_ref_was_made_leaves_no_ref(world: World) -> None:  # noqa: F811
+    # CIS-B17, AC 5: git reports a failure (a timeout, a lost connection) after the remote holds the ref
+    real = shutil.which("git")
+    assert real
+    wrapper = world.bin / "git"
+    wrapper.unlink()
+    wrapper.write_text(f'#!/bin/sh\n{real} "$@"\ncode=$?\ncase " $* " in *" push "*--delete*) exit $code;; '
+                       f'*" push "*) exit 1;; esac\nexit $code\n')
+    wrapper.chmod(0o755)
+    world.set_ask({})
+    res = world.ask(ENGINE)
+    assert res.answer is not None and res.answer["finished"] is False and res.answer["tail"] == "not pushable"
+    assert world.made_refs() == []
+
+
+def test_a_ref_that_already_exists_is_never_pushed_over_or_removed(world: World) -> None:  # noqa: F811
+    # CIS-B6, CIS-B17, AC 5: the program removes only a ref it made
+    program = load_program()
+    world.git("push", "-q", "origin", f"{world.sha}:refs/heads/tg-ask/{world.sha[:12]}-00000000", cwd=world.repo)
+    (world.root / "ref_log").unlink(missing_ok=True)
+    original = program.secrets.token_hex
+    program.secrets.token_hex = lambda n: "00000000"
+    try:
+        world.set_ask({})
+        res = world.call_main(ENGINE, 100, FakeClock())
+    finally:
+        program.secrets.token_hex = original
+    expect_word(res, world, ENGINE, "not pushable")
+    assert world.made_refs() == [f"refs/heads/tg-ask/{world.sha[:12]}-00000000"]
+    assert world.ref_log() == []

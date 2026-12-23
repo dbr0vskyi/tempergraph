@@ -249,12 +249,18 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
         raise Fail(NO_ANSWER)
     ref = f"tg-ask/{ctx.commit[:12]}-{secrets.token_hex(4)}"
     try:
+        held = ctx.run(["git", "ls-remote", "--heads", remote, f"refs/heads/{ref}"])
+    except Fail:
+        raise Fail(NOT_PUSHABLE) from None
+    if held.strip():  # a ref of that name is not this program's: it is neither pushed over nor removed
+        raise Fail(NOT_PUSHABLE)
+    ctx.made.append((remote, ref))  # before the push: a push that fails after the remote holds the ref leaves none
+    try:
         subprocess.run(["git", "push", "--quiet", remote, f"{ctx.commit}:refs/heads/{ref}"], cwd=ctx.top,
                        env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=ctx.call_limit(),
                        check=True)
     except (OSError, subprocess.SubprocessError):
         raise Fail(NOT_PUSHABLE) from None
-    ctx.made.append((remote, ref))
     ctx.run(["gh", "workflow", "run", WORKFLOW, "--ref", ref])
     listed = False
     while True:
