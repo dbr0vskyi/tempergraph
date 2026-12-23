@@ -1,5 +1,7 @@
 # Export telemetry as OpenTelemetry with the GenAI conventions, pinned, and never with content
 
+Replaced by [`trace-export-may-carry-text-to-the-operators-own-network`](trace-export-may-carry-text-to-the-operators-own-network.adr.md), which restates this decision and lets the operator send prompt and reply text to a receiver on their own machine or private network.
+
 | | |
 |---|---|
 | Status | proposed |

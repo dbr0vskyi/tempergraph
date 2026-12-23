@@ -20,6 +20,8 @@ How the engine keeps operator input, model output and secrets away from process 
 - `schedule-ticks-and-unattended-fires.spec.md`: triggers (TCK-B14); adapters and trigger status (TCK-B15); the tick (TCK-B16)
 - `self-improvement.spec.md`: the loop child (SIL-B17); filing by attribution or by count (SIL-B18)
 - `session-review.spec.md`: condensed view (SRV-B17); the reviewer (SRV-B18); category catalog (SRV-B19); citation check (SRV-B20); records and readers (SRV-B22)
+- `telemetry-content-levels.spec.md`: the levels of text an `otlp` sink may carry (TCL-B2, TCL-B3)
+- `telemetry-export.spec.md`: the local-receiver rule (TEL-B6)
 - `tool-host.spec.md`: command rules (THS-B10)
 
 ## Behaviours
@@ -65,6 +67,14 @@ WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL
 - GIVEN a filed issue WHEN its body is read THEN it holds no request text
 - GIVEN a built loop report that holds a value shaped like a credential WHEN the loop would send it THEN nothing is sent
 - GIVEN a loop report for a blocking finding whose place is the path of a tracked file, filed to the repository the run worked in, and the same report filed to another repository WHEN each is read THEN the first holds the path and the second holds `withheld` and no path ([LRRP-B3, LRRP-B4](loop-report-requirement-and-place.spec.md); records [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`](../adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md) and [`a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding`](../adr/a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding.adr.md))
+
+### SEC-B14 Run text leaves only to a local receiver the operator names
+
+WHEN the engine files, publishes or exports anything derived from a run THE engine SHALL put in it no request, feedback, step output, prompt, reply or tool input or result, except the text that an `otlp` sink carries at the content level `messages` or `tools` to a receiver that passes the local-receiver rule ([TCL-B2](telemetry-content-levels.spec.md), [TCL-B3](telemetry-content-levels.spec.md), [TEL-B6](telemetry-export.spec.md)).
+
+- GIVEN the canary planted in the request, a prompt, a reply and a tool result WHEN a run is exported by an `otlp` sink at its default level THEN the canary is in no exported byte and in no filed text
+- GIVEN the same run and a sink at `tools` whose endpoint is on loopback WHEN the run is exported THEN the canary is in the receiver's bytes and in no file the engine wrote
+- GIVEN the same run and a sink at `tools` whose endpoint is public WHEN a run is preflighted THEN nothing is sent and the refusal names its reason
 
 ### SEC-B10 Session logs are evidence-class
 
@@ -123,6 +133,7 @@ WHEN a check resolves a relative path or a git ref THE engine SHALL resolve the 
 - SEC-AC9 (SEC-B3, SEC-B4): Committed project configuration grants a judge no tool, and a path outside the workspace or a malformed ref is refused
 - SEC-AC10 (SEC-B6, SEC-B5): A string planted in the request, the feedback and a `--set` value of a fixture `run --detach` and `resume --detach` ([DTR-B1](detached-runs.spec.md)) is on no command line and in no environment variable of the run's process
 - SEC-AC11 (SEC-B9): A fixture loop report whose built text holds a credential-shaped value is neither sent, kept waiting nor drafted ([LRG-B2](loop-report-gate.spec.md)), and a fixture report for a blocking finding whose place is the path of a tracked file holds the path when filed to the repository the run worked in and `withheld` and no path when filed to another repository ([LRRP-AC3](loop-report-requirement-and-place.spec.md))
+- SEC-AC12 (SEC-B14): A fixture run with the canary planted in the request, a prompt, a reply and a tool result, exported by an `otlp` sink at `none`, at `messages` and at `tools` to a stub receiver on loopback and at `tools` to a public endpoint, leaves the canary in no argv, issue body, ledger row, finding, hand-off, report, overlay, outbox row, log or record, in the receiver's bytes only at the levels that carry it, and sends the public endpoint nothing
 
 ## Open questions
 

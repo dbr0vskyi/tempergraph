@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How run numbers from every repository and every machine end up in one place a person can read, without a tempergraph server: a machine index of state roots, so one machine's runs are listed together; sinks, opt-in destinations to which each machine pushes metadata-only rows; a fleet copy in each machine's home folder, `~/.tempergraph/fleet/`, into which every machine pulls the rows of all the others; and an aggregate reader, `stats`, that totals them. A folder every machine can write is enough for a small team, and one writer per file is what makes a synced folder safe ([ADR `cross-machine-stats-through-opt-in-sinks`](../adr/cross-machine-stats-through-opt-in-sinks.adr.md)). A sink carries numbers, names from fixed lists and hashes, never request text, outputs, commands or paths (OVR-B11); hashing by default means a shared sink shows "repo 3f2a…" until the operator opts into names. Pushing is best effort and never changes a run (OVR-B4). With no sink configured nothing leaves the machine ([OBS](observability-and-cost.spec.md)). A sink is the aggregate the improvement data names ([IMD](improvement-data.spec.md)); what crosses follows IMD and CST-B11, whichever is stricter. Operators, teams sharing a sink, the orchestration supervisor and the monitor depend on these rows; release 1 build notes are kept in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+How run numbers from every repository and every machine end up in one place a person can read, without a tempergraph server: a machine index of state roots, so one machine's runs are listed together; sinks, opt-in destinations to which each machine pushes metadata-only rows; a fleet copy in each machine's home folder, `~/.tempergraph/fleet/`, into which every machine pulls the rows of all the others; and an aggregate reader, `stats`, that totals them. A folder every machine can write is enough for a small team, and one writer per file is what makes a synced folder safe ([ADR `cross-machine-stats-through-opt-in-sinks`](../adr/cross-machine-stats-through-opt-in-sinks.adr.md)). A sink carries numbers, names from fixed lists and hashes, never request text, outputs, commands or paths (OVR-B11), except the text that [SEC-B14](security.spec.md) states for an `otlp` sink; hashing by default means a shared sink shows "repo 3f2a…" until the operator opts into names. Pushing is best effort and never changes a run (OVR-B4). With no sink configured nothing leaves the machine ([OBS](observability-and-cost.spec.md)). A sink is the aggregate the improvement data names ([IMD](improvement-data.spec.md)); what crosses follows IMD and CST-B11, whichever is stricter. Operators, teams sharing a sink, the orchestration supervisor and the monitor depend on these rows; release 1 build notes are kept in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
 ## Depends on
 
@@ -176,9 +176,10 @@ WHEN `stats --source team --live` runs on machine A while a run has been paused 
 
 ### CST-B5 No text
 
-WHEN runs complete under the canary test ([SEC-B2](security.spec.md)) with a sink of every kind and every row included THE engine SHALL keep the canary out of every sink file, outbox row and export.
+WHEN runs complete under the canary test ([SEC-B2](security.spec.md)) with a sink of every kind at its default content level and every row included THE engine SHALL keep the canary out of every sink file, outbox row and export, the one exception being the text that [SEC-B14](security.spec.md) states.
 
 - GIVEN request text or a tool input `echo canary` WHEN rows are delivered THEN neither appears
+- GIVEN an `otlp` sink at the content level `tools` whose receiver is on loopback WHEN spans are sent THEN the canary is in no sink file and no outbox row
 
 ### CST-B7 Global numbers at home
 

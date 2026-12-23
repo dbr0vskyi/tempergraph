@@ -156,6 +156,26 @@ tempergraph supervision show                                     # what supervis
 
 Every model call is costed. Where Claude Code does not report a cost, the engine estimates it and marks it as an estimate. It never counts it as zero.
 
+## Read a run as a trace
+
+Not built yet: the export is specified in `telemetry-export.spec.md` and the engine refuses an `otlp` sink today. This section is the use the build gives. Every workflow is exported with nothing declared by its author, and a thread is one trace.
+
+1. **Start a trace browser on your own machine.** Phoenix is the example: `pip install arize-phoenix`, then `phoenix serve`. It listens on `127.0.0.1`: port 6006 for the web page and OTLP over HTTP, port 4317 for gRPC. Leave `PHOENIX_HOST` at its default, or set it to a private address of your own network. Never set it to `0.0.0.0` or a public address.
+2. **Add the export extra.** `pip install 'tempergraph[otel]'`. Without it a run prints one warning with this command, starts and exports nothing.
+3. **Name it as a sink.** In `config/sinks.json` of your home folder or state root:
+
+   ```json
+   {"schema_version": 1, "sinks": [{"name": "phoenix", "kind": "otlp",
+     "endpoint": "http://localhost:6006/v1/traces", "conventions": "both"}]}
+   ```
+
+   `conventions` `both` adds the names Phoenix reads for a span's kind, input and output; the default `genai` sends the OpenTelemetry GenAI names only.
+4. **Choose the content level.** `"content"` is `none` by default: no text goes. `messages` adds each session's prompt and final reply; `tools` also adds tool arguments and results. A level above `none` is accepted only for an endpoint on your machine or private network: loopback, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`, the carrier-grade range `100.64.0.0/10` that overlay networks use, or a host you list in `private_hosts`. Any other endpoint is refused before anything is sent, with the reason `not_local`.
+5. **Export what is already stored.** `tempergraph stats export <workflow>/<task id> --sink phoenix` sends one thread; `tempergraph stats export --since 2026-12-16 --sink phoenix` sends the threads that finished on or after that date. Text the store has pruned is not sent, and the span lists what is missing.
+6. **Look.** Open `http://localhost:6006`. Each thread is one trace: its segments, units, attempts, sessions, tool calls, checks, gates, pauses and answers, in the order they ran. `tempergraph stats --drops` shows what was dropped.
+
+Not sent by default: any prompt, reply, tool argument or result, request, feedback or file. Credential-shaped values are replaced at every level, and a text field longer than `max_text_chars` (16 000 by default) is cut with a marker. The trace is a one-way copy and the run's own records stay the truth. A session on `claude` is one span with its tool calls; the requests inside it are not visible.
+
 ## When something goes wrong
 
 Ask Claude: "why did my doc-refresh run fail?" The `troubleshoot` skill reads the run's state and logs without changing anything, and gives you ranked causes with the next command to run.
