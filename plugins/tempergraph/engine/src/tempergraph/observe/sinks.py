@@ -88,13 +88,14 @@ def _file(folder: Path) -> list[dict[str, Any]]:
     return [dict(e, _file=str(p)) for e in entries if isinstance(e, dict)]
 
 
-def _sink(e: dict[str, Any]) -> Sink:
+def _sink(e: dict[str, Any]) -> Sink | None:
+    """The folder sink of an entry; None for an `otlp` entry, which takes no row (CST-B29)."""
     where = e.get("_file")
     name, kind = str(e.get("name") or ""), str(e.get("kind") or "directory")
     if not SLUG.match(name):
         raise SinkConfigError(f"{where}: sink name {name!r} must match [a-z0-9-]{{1,40}}")
     if kind == "otlp":
-        raise SinkConfigError(f"{where}: sink {name!r}: the otlp kind is designed but not in this release (TEL)")
+        return None  # its own settings refuse it alone (CST-B28), in `telemetry.config`
     if kind != "directory" or not e.get("path"):
         raise SinkConfigError(f"{where}: sink {name!r} needs kind `directory` and a `path`")
     include = tuple(e.get("include") or DEFAULT_KINDS)
@@ -106,14 +107,24 @@ def _sink(e: dict[str, Any]) -> Sink:
                 repo=repo, tickets=e.get("tickets") is True)
 
 
-def load(home: Path, state_root: Path | None = None) -> list[Sink]:
-    """The sinks in force: the home folder's list, a state root's entries replacing those of the same name."""
+def _merged(home: Path, state_root: Path | None) -> list[dict[str, Any]]:
+    """The entries in force: the home folder's list, a state root's entries replacing those of the same name."""
     merged: dict[str, dict[str, Any]] = {}
     for folder in (home, state_root):
         if folder is not None:
             for e in _file(folder):
                 merged[str(e.get("name"))] = e
-    return [_sink(e) for e in merged.values()]
+    return list(merged.values())
+
+
+def load(home: Path, state_root: Path | None = None) -> list[Sink]:
+    """The `directory` sinks in force, every entry checked (CST-B27)."""
+    return [s for e in _merged(home, state_root) if (s := _sink(e)) is not None]
+
+
+def otlp_entries(home: Path, state_root: Path | None = None) -> list[dict[str, Any]]:
+    """The raw `otlp` entries in force; `telemetry.config.read` reads each. A file that `load` refuses gives none."""
+    return [e for e in _merged(home, state_root) if _sink(e) is None]
 
 
 def find(home: Path, name: str, state_root: Path | None = None) -> Sink | None:
@@ -717,7 +728,7 @@ def rows_for(home: Path, source: str | None, local: bool, month: str | None, sin
     elif source:
         sink = find(home, source, state_root)
         if sink is None:
-            raise SinkConfigError(f"no sink named {source!r} is configured")
+            raise SinkConfigError(f"no `directory` sink named {source!r} is configured")
         paths = sorted((sink.path / "machines").glob("*/runs/*.jsonl"))
         labels.update(_machine_labels([sink.path / "machines"]))
     else:
@@ -749,8 +760,8 @@ def live(home: Path, source: str | None, state_root: Path | None = None) -> dict
     if source:
         sink = find(home, source, state_root)
         if sink is None:
-            raise SinkConfigError(f"no sink named {source!r} is configured")
-        folders = [sink.path / "machines"]
+            raise SinkConfigError(f"no `directory` sink named {source!r} is configured")
+        folders =[sink.path / "machines"]
     else:
         folders = [home / "fleet" / s.name / "machines" for s in load(home, state_root)]
     for f in folders:
