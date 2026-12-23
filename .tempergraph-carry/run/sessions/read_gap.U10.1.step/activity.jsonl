@@ -1,0 +1,64 @@
+{"t": 5.284, "n": 1, "ev": "session_started", "session_id": "25ee9566-58a5-48bb-ab1a-25ebae91b3a4", "model": "claude-sonnet-5-6", "tools": ["Glob", "Grep", "Read", "WebFetch", "WebSearch"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 6.542, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01XpGia1UuQg2DxvQzLMSDbZ", "capability": "read", "subagent": false, "input_summary": "docs/tasks/st2.triage.md"}
+{"t": 6.64, "n": 3, "ev": "tool_finished", "call_id": "toolu_01XpGia1UuQg2DxvQzLMSDbZ", "ok": true, "duration_s": 0.098}
+{"t": 7.695, "n": 4, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SJkLQ79vX99wHpvWghDq1y", "capability": "search", "subagent": false, "input_summary": "expect(ed)?[_ ]stop|one.item|send(s)?[_ ]back|mapped"}
+{"t": 7.956, "n": 5, "ev": "tool_finished", "call_id": "toolu_01SJkLQ79vX99wHpvWghDq1y", "ok": true, "duration_s": 0.26}
+{"t": 9.388, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01KcxZH9aVT5vcQ2NgkXqsJN", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 9.427, "n": 7, "ev": "tool_finished", "call_id": "toolu_01KcxZH9aVT5vcQ2NgkXqsJN", "ok": true, "duration_s": 0.039}
+{"n": 9, "ev": "resources", "t": 2427184.898, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 179024}
+{"t": 10.289, "n": 9, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01T8nV1jhK59fDeJjvxW1jda", "capability": "search", "subagent": false, "input_summary": "EVS-B(10|30|31|33)\\b|EVS-AC1[3-9]\\b"}
+{"t": 10.319, "n": 10, "ev": "tool_finished", "call_id": "toolu_01T8nV1jhK59fDeJjvxW1jda", "ok": true, "duration_s": 0.03}
+{"t": 11.711, "n": 11, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01AMDXDqMisZXKTUmuciMjiM", "capability": "search", "subagent": false, "input_summary": "on_fail|on_empty|back_targets|fallback|\\.map\\b|class MapSpec|def _?map|UPSTREAM|item.*blocked|blocked.*item|on_item"}
+{"t": 11.926, "n": 12, "ev": "tool_finished", "call_id": "toolu_01AMDXDqMisZXKTUmuciMjiM", "ok": true, "duration_s": 0.215}
+{"t": 11.973, "n": 13, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01LUjizQBnydvUY6vNaZ5LvV", "capability": "list", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/**/*.py"}
+{"t": 12.273, "n": 14, "ev": "tool_finished", "call_id": "toolu_01LUjizQBnydvUY6vNaZ5LvV", "ok": true, "duration_s": 0.299}
+{"t": 13.973, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_018axjvsHnU1XiFXsZwxw7Ev", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/mapping.py"}
+{"t": 14.194, "n": 16, "ev": "tool_finished", "call_id": "toolu_018axjvsHnU1XiFXsZwxw7Ev", "ok": true, "duration_s": 0.221}
+{"t": 15.005, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01VicipEvXJwQT72GH6qDhT3", "capability": "search", "subagent": false, "input_summary": "map|item|back|blocked|upstream"}
+{"t": 15.097, "n": 18, "ev": "tool_finished", "call_id": "toolu_01VicipEvXJwQT72GH6qDhT3", "ok": true, "duration_s": 0.092}
+{"t": 15.807, "n": 19, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017UuQjawjBKuascYUErsA7o", "capability": "search", "subagent": false, "input_summary": "map|item_stop|BLOCKED|UPSTREAM"}
+{"t": 15.874, "n": 20, "ev": "tool_finished", "call_id": "toolu_017UuQjawjBKuascYUErsA7o", "ok": true, "duration_s": 0.067}
+{"t": 16.784, "n": 21, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01J5ktyA1MrVqi1gh1SLgF2u", "capability": "search", "subagent": false, "input_summary": "^### MAP-|item.*(stop|block|send|back)|(stop|block|send back).*item"}
+{"t": 16.942, "n": 22, "ev": "tool_finished", "call_id": "toolu_01J5ktyA1MrVqi1gh1SLgF2u", "ok": true, "duration_s": 0.158}
+{"t": 19.934, "n": 23, "ev": "tool_started", "name": "Read", "call_id": "toolu_01XjpgfDJ2grSb4XegqAns65", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/gate.py"}
+{"t": 20.006, "n": 24, "ev": "tool_finished", "call_id": "toolu_01XjpgfDJ2grSb4XegqAns65", "ok": true, "duration_s": 0.072}
+{"n": 26, "ev": "resources", "t": 2427194.971, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183088}
+{"t": 20.59, "n": 26, "ev": "tool_started", "name": "Read", "call_id": "toolu_01MPPhd3wHtHXk5RDY9rgELi", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/eval-suites.spec.md"}
+{"t": 20.657, "n": 27, "ev": "tool_finished", "call_id": "toolu_01MPPhd3wHtHXk5RDY9rgELi", "ok": true, "duration_s": 0.066}
+{"t": 21.317, "n": 28, "ev": "tool_started", "name": "Read", "call_id": "toolu_01A2vSAGZBvjfScAH1jA3DqV", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/map-unit.spec.md"}
+{"t": 21.365, "n": 29, "ev": "tool_finished", "call_id": "toolu_01A2vSAGZBvjfScAH1jA3DqV", "ok": true, "duration_s": 0.048}
+{"t": 22.083, "n": 30, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Heth4F4is2wSGrnVLwSMR2", "capability": "search", "subagent": false, "input_summary": "upstream|\"blocked\"|back_to|BACK"}
+{"t": 22.218, "n": 31, "ev": "tool_finished", "call_id": "toolu_01Heth4F4is2wSGrnVLwSMR2", "ok": true, "duration_s": 0.135}
+{"t": 23.013, "n": 32, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Wc4qkE478zA22tuvK4HfwY", "capability": "search", "subagent": false, "input_summary": "UPSTREAM|upstream|BLOCKED|\"blocked\"|Verdict\\.BACK|\"back_to\"|check_back"}
+{"t": 23.068, "n": 33, "ev": "tool_finished", "call_id": "toolu_01Wc4qkE478zA22tuvK4HfwY", "ok": true, "duration_s": 0.055}
+{"t": 23.675, "n": 34, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01WDzJVG22A21ozB6DSKdqfY", "capability": "search", "subagent": false, "input_summary": "back_targets|on_fail"}
+{"t": 23.839, "n": 35, "ev": "tool_finished", "call_id": "toolu_01WDzJVG22A21ozB6DSKdqfY", "ok": true, "duration_s": 0.164}
+{"n": 37, "ev": "resources", "t": 2427204.993, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183632}
+{"t": 30.17, "n": 37, "ev": "tool_started", "name": "Grep", "call_id": "toolu_016uHnDBwiGgE3hqTNuZ9DSB", "capability": "search", "subagent": false, "input_summary": "upstream_targets|def parse|UPSTREAM|BLOCKED"}
+{"t": 30.33, "n": 38, "ev": "tool_finished", "call_id": "toolu_016uHnDBwiGgE3hqTNuZ9DSB", "ok": true, "duration_s": 0.16}
+{"t": 30.882, "n": 39, "ev": "tool_started", "name": "Read", "call_id": "toolu_01B68GS8pSkS3HxELC1vLhro", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 30.996, "n": 40, "ev": "tool_finished", "call_id": "toolu_01B68GS8pSkS3HxELC1vLhro", "ok": true, "duration_s": 0.114}
+{"t": 31.809, "n": 41, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EEhFJr88UdCB96dc6n6JPU", "capability": "search", "subagent": false, "input_summary": "stopped|def map_move|parked|\"pause\""}
+{"t": 31.966, "n": 42, "ev": "tool_finished", "call_id": "toolu_01EEhFJr88UdCB96dc6n6JPU", "ok": true, "duration_s": 0.157}
+{"t": 32.816, "n": 43, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01N1BpmVATdnZF5qEKPwPKnU", "capability": "search", "subagent": false, "input_summary": "one_item|_step_spec|run_step_trial|item"}
+{"t": 32.949, "n": 44, "ev": "tool_finished", "call_id": "toolu_01N1BpmVATdnZF5qEKPwPKnU", "ok": true, "duration_s": 0.133}
+{"t": 34.215, "n": 45, "ev": "text", "last_line": "Checking how a one-item trial ends for U10: next, how the step's `BLOCKED` and `UPSTREAM` lines are parsed and what the concurrent map does when its item stops."}
+{"t": 34.907, "n": 46, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SZX1Zm72WCah7mToWemU9X", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/render/output.py"}
+{"t": 35.001, "n": 47, "ev": "tool_finished", "call_id": "toolu_01SZX1Zm72WCah7mToWemU9X", "ok": true, "duration_s": 0.093}
+{"t": 35.617, "n": 48, "ev": "tool_started", "name": "Read", "call_id": "toolu_011kuT2fqcabpwqKWYmQcokn", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 35.785, "n": 49, "ev": "tool_finished", "call_id": "toolu_011kuT2fqcabpwqKWYmQcokn", "ok": true, "duration_s": 0.167}
+{"t": 36.245, "n": 50, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Qr32XTCGLZgkzAHwaKiWB5", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 36.424, "n": 51, "ev": "tool_finished", "call_id": "toolu_01Qr32XTCGLZgkzAHwaKiWB5", "ok": true, "duration_s": 0.179}
+{"n": 53, "ev": "resources", "t": 2427215.03, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183632}
+{"t": 43.109, "n": 53, "ev": "tool_started", "name": "Read", "call_id": "toolu_01K13XRQDYLvVxRf9xvdeDxc", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/judging.py"}
+{"t": 43.161, "n": 54, "ev": "tool_finished", "call_id": "toolu_01K13XRQDYLvVxRf9xvdeDxc", "ok": true, "duration_s": 0.053}
+{"t": 43.841, "n": 55, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01KU1EKjk1qye345J7ejLQhx", "capability": "search", "subagent": false, "input_summary": "judging\\.aggregate|back_units=|back_units|def aggregate"}
+{"t": 44.022, "n": 56, "ev": "tool_finished", "call_id": "toolu_01KU1EKjk1qye345J7ejLQhx", "ok": true, "duration_s": 0.181}
+{"t": 45.954, "n": 57, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CWHnyqjgBYYrL8ri7pWJeD", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 46.12, "n": 58, "ev": "tool_finished", "call_id": "toolu_01CWHnyqjgBYYrL8ri7pWJeD", "ok": true, "duration_s": 0.166}
+{"t": 48.9, "n": 59, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017TTdsNGA51BM3pvGF4rErs", "capability": "search", "subagent": false, "input_summary": "paused|BLOCKED|UPSTREAM|back_to|back_targets|run_step_trial"}
+{"t": 49.058, "n": 60, "ev": "tool_finished", "call_id": "toolu_017TTdsNGA51BM3pvGF4rErs", "ok": true, "duration_s": 0.159}
+{"n": 62, "ev": "resources", "t": 2427225.08, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 184496}
+{"n": 63, "ev": "resources", "t": 2427235.117, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 185104}
+{"t": 64.233, "n": 63, "ev": "text", "last_line": "ARTIFACT gap_finding: Answered: (read, not run) no case can expect either: `plugins/tempergraph/engine/src/tempergraph/improve/suites.py:140-172` reads no expected-end field, and EVS-B30/B31/B33 in `…"}
+{"t": 65.651, "n": 64, "ev": "result", "ok": true, "text": "U10 has a code-based answer: a one-item trial treats a stop much like a plain step's trial does, and no case can expect one today. A mapped step also has no send-back inside a trial. I read the code but ran nothing, and I saw no test of a mapped item stopping or sending back in the two eval test files I searched.\n\nARTIFACT gap_finding: Answered: (read, not run) no case can expect either: `plugins/tempergraph/engine/src/tempergraph/improve/suites.py:140-172` reads no expected-end field, and EVS-B30/B31/B33 in `plugins/tempergraph/docs/specs/eval-suites.spec.md` (lines 60-87) state none. A mapped trial keeps the map with one item, a seed script as the list's source unit, `on_empty` stop, no back targets, no fallback (`improve/suites.py:291-326`). Item stops: `BLOCKED:` makes an `escalation` pause (`run/nodes.py:854-859`, `run/gate.py:22-23`, `run/gate.py:513-515`), a concurrent map parking the item first (`run/nodes.py:1241-1244`); the row is `paused`, assertions unread; an approval pause is `paused` too (`run/gate.py:588-593`, `improve/suites.py:373-381`). A spent budget is graded, not `paused`: `ask` pauses with kind `budget`, `stop` stops the run (`run/gate.py:486-492`, `improve/suites.py:230-240`). Send-back: none happens. With no targets, `UPSTREAM <unit>:` is read as blocked, so `paused` (`run/nodes.py:762`, `render/output.py:54-65`), and a judge's `defect_in` maps to no unit, so no BACK (`run/nodes.py:2528-2538`, `run/judging.py:511-514`). In a run, a map's gate refuses `on_fail: back` and a concurrent map refuses back targets (`model/validate.py:605-607`); a sequential item can send back (MAP-B17, `plugins/tempergraph/docs/specs/map-unit.spec.md` lines 137-142). Note for offering targets in a trial: its sub-workflow holds only the step and the seeded source, so other targets are absent (`improve/suites.py:298-326`). `plugins/tempergraph/engine/tests/test_step_case_mapped_item.py:55-91` drives passing item runs; a search there for paused, BLOCKED, UPSTREAM and back_targets found nothing. Reach: `run/gate.py:427-599` (uses), `run/nodes.py:1754-1758` (uses), `run/mapping.py:57-64` (uses), `render/output.py:44-65` (uses)", "subtype": "success", "is_error": false, "session_id": "25ee9566-58a5-48bb-ab1a-25ebae91b3a4"}
