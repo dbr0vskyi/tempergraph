@@ -181,6 +181,28 @@
       "line": "A repository may declare an outside source per command prefix; with `run.outside_results` on, its result is used only when tied to the tree.",
       "group": "Checks",
       "note": "A repository declares `outside_sources` in `tempergraph.commands.json` (`prefix`, `command`, `name`, `bound_s`) and sets `run.outside_results` to true. A check's command with reuse on a clean workspace at a commit then asks the source for the result of the same tree; the answer is used only when it names the commit the engine asked about (the head commit), the same command and a commit whose tree ties to the workspace's, and the run says `reused` with the source named. A source that is absent, slow, unreadable or answers for another commit or another tree is never used: the command runs on the machine as before and its run records why. A source's call takes no turn and the setting is off by default. The declaration and the source's program are those of the run's base commit: a later change in the workspace has no effect and is shown as `declaration_differs`. A program of the repository starts only when it is unchanged from the base commit (otherwise `source program changed`), a program outside the repository only by an absolute path under a folder of `run.outside_program_folders`, and a run with no base commit asks no source (`no base commit`). A source starts in a layout of the base commit's files, kept away from the workspace in the state root and removed when the run ends (a pause keeps it). A source can rely on those files and on the four variables the engine hands it; it cannot rely on anything of the workspace (no file a step wrote or changed, no virtual environment, no search-path entry in it). When the layout cannot be made, or the state root lies inside the workspace (a run in the main checkout, not in a worktree), no source starts, the command runs on the machine and the run says `no base layout`, so outside results need a run in a worktree; a run whose source started records `isolation` `base layout`."
+    },
+    {
+      "id": "E0.13.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`attention` and `report --loop` name a hold unavailable for 2 or more passes in a row, and `report --loop` prints `no fix recorded yet` for filed findings with no fix, not 0%.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new line and a new member appear only where the case applies, and the precision of a workflow with filed findings and no fix changes from 0% to a statement; nothing stored changes"
+      },
+      "proof": [
+        "HLF-AC16",
+        "HLF-AC18",
+        "IMD-AC9",
+        "IMD-AC10"
+      ],
+      "line": "`attention` and `report --loop` name a hold unavailable for 2 passes in a row; filed findings with no fix print `no fix recorded yet`.",
+      "group": "Improvement loop",
+      "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
     }
   ],
   "release": {

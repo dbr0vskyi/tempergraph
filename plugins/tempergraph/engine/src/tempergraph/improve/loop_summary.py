@@ -101,6 +101,47 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
     return out
 
 
+HOLD_STREAK_FROM = 2
+
+
+def ordered_passes(per_thread: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[dict[str, Any]]:
+    """Every `loop_summary` record with a `ts`, oldest first: by the `ts` text, then thread name, then place in its log."""
+    rows = [(str(r["ts"]), thread, i, dict(r)) for thread, recs in per_thread.items()
+            for i, r in enumerate(recs) if r.get("kind") == "loop_summary" and r.get("ts")]
+    rows.sort(key=lambda t: t[:3])
+    return [r[3] for r in rows]
+
+
+def hold_streak(passes: Sequence[Mapping[str, Any]]) -> tuple[int, str | None]:
+    """The failing passes in a row from the newest, and the `ts` of the oldest counted (HLF-B14, HLF-B15).
+
+    A pass whose `held_back` holds `hold_unavailable` above 0 counts; an idle pass (`filed` 0 and a `held_back`
+    that is missing, empty or counts no finding) is skipped; any other pass ends the walk."""
+    count, since = 0, None
+
+    def positive(v: Any) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool) and v > 0
+
+    for p in reversed(passes):
+        held = p.get("held_back")
+        n = held.get("hold_unavailable") if isinstance(held, dict) else None
+        if positive(n):
+            count, since = count + 1, str(p.get("ts"))
+        elif (p.get("filed") or 0) == 0 and not (isinstance(held, dict) and any(positive(v) for v in held.values())):
+            continue
+        else:
+            break
+    return count, since
+
+
+def workflow_passes(root: Path, workflow: str) -> list[dict[str, Any]]:
+    """Every pass of a workflow over all its threads, each thread's `loop.jsonl` read once."""
+    base = root / "runs" / workflow
+    per_thread = {d.name: _jsonl(d / "loop.jsonl") for d in (sorted(base.iterdir()) if base.is_dir() else ())
+                  if d.is_dir()}
+    return ordered_passes(per_thread)
+
+
 def thread_newest(root: Path, workflow: str, task_id: str) -> dict[str, Any] | None:
     """The newest `loop_summary` record of one thread, or None until a loop child has ended."""
     found = [r for r in _jsonl(run_dir(root, workflow, task_id) / "loop.jsonl") if r.get("kind") == "loop_summary"]

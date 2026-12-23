@@ -216,9 +216,11 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
     from tempergraph.improve import calibration as cal
     from tempergraph.improve import loop_report as lr
     from tempergraph.improve import reliability as rel
+    from tempergraph.improve.loop_reads import Reads
 
     root = _root(env)
     specs = env.catalog.specs
+    reads = Reads(root)  # IMD-B32: one holder, so each record file of a thread is opened once in the call
     names = sorted(set(specs) | {p.name for p in (root / "runs").iterdir() if p.is_dir()}
                    if (root / "runs").is_dir() else set(specs))
 
@@ -228,11 +230,11 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
             return []
         try:
             return [g["grade"] for g in rel.report(root, w, cal.judged_gates(spec),
-                                                   lambda gate, binding: cal.passing(spec, gate))]
+                                                   lambda gate, binding: cal.passing(spec, gate), reads=reads)]
         except Exception:  # noqa: BLE001 - a gate that cannot be graded is left out of coverage
             return []
 
-    doc = lr.report(root, names, since, coverage, specs)
+    doc = lr.report(root, names, since, coverage, specs, reads)
     if a.json:
         _emit(env, doc)
     else:
@@ -476,7 +478,7 @@ def cmd_label(env: Any, a: argparse.Namespace) -> int:
 def cmd_attention(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli import schedule_cli
     from tempergraph.cli.main import _emit
-    from tempergraph.observe.attention import attention, line, loop_line, stale_line
+    from tempergraph.observe.attention import attention, hold_line, line, loop_line, shows, stale_line
 
     where = roots(env, a.all_roots)
     doc = attention(where, env.catalog.specs, schedule_cli.CLOCK().timestamp())
@@ -498,7 +500,10 @@ def cmd_attention(env: Any, a: argparse.Namespace) -> int:
     if "trigger_stale" in doc:  # TCK-B7
         env.out.write(stale_line(doc["trigger_stale"]) + "\n")
     for s in doc["loop"]:  # CLI-B20: the loop's summaries after the items, never among them
-        env.out.write(loop_line(s) + "\n")
+        if shows(s):
+            env.out.write(loop_line(s) + "\n")
+        if s.get("hold_unavailable"):
+            env.out.write(hold_line(s) + "\n")
     return 0
 
 

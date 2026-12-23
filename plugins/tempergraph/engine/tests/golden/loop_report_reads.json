@@ -1,0 +1,591 @@
+{
+  "schema_version": 1,
+  "since": null,
+  "workflows": [
+    {
+      "workflow": "alpha",
+      "funnel": {
+        "findings": 600,
+        "clusters": 8,
+        "issues_filed": 2,
+        "issues_commented": 60,
+        "proposals": 0,
+        "by_loop": 0,
+        "trials": 0,
+        "shown_better": 0,
+        "shown_better_unscorable": 0,
+        "not_comparable": 0,
+        "not_comparable_unscorable": 0,
+        "opened": 0,
+        "merged": null,
+        "held_after_release": null
+      },
+      "rules": [],
+      "issue_precision": {
+        "value": 0.5,
+        "with_fix": 1,
+        "filed": 2,
+        "not_derived": null
+      },
+      "fix_effect": {
+        "value": 0.0,
+        "fixes": 1,
+        "not_seen_again": 0,
+        "waiting": 0,
+        "not_derived": null
+      },
+      "time_to_fix_days": {
+        "value": 30.0,
+        "fixes": 1,
+        "not_derived": null
+      },
+      "held_after_release": {
+        "value": null,
+        "not_derived": "issue and pull request states are not read from the code host in release 1"
+      },
+      "estimated_saving": {
+        "value": null,
+        "not_derived": "issue and pull request states are not read from the code host in release 1"
+      },
+      "loop_spend": {
+        "children": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposer": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "trials": {
+          "reported": 0.0,
+          "estimated": 0.0
+        }
+      },
+      "reviews": 0,
+      "skipped_daily_cap": 0,
+      "clusters": [
+        {
+          "cluster_id": "07f7f63494afdaa9",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-1",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "0b5ed98fffca6687",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-0",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "37f9751367df6e45",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-4",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "6953337ef255bf03",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-3",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "7e17ae0593e89f16",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-6",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "8ae44d4a68f83069",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-5",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "cc2280ad4f9032eb",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-7",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "e97eaa77015a3d0e",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-2",
+          "runs": 60,
+          "current_rate": null
+        }
+      ],
+      "label_coverage": null
+    },
+    {
+      "workflow": "beta",
+      "funnel": {
+        "findings": 600,
+        "clusters": 8,
+        "issues_filed": 2,
+        "issues_commented": 60,
+        "proposals": 0,
+        "by_loop": 0,
+        "trials": 0,
+        "shown_better": 0,
+        "shown_better_unscorable": 0,
+        "not_comparable": 0,
+        "not_comparable_unscorable": 0,
+        "opened": 0,
+        "merged": null,
+        "held_after_release": null
+      },
+      "rules": [],
+      "issue_precision": {
+        "value": 0.5,
+        "with_fix": 1,
+        "filed": 2,
+        "not_derived": null
+      },
+      "fix_effect": {
+        "value": 0.0,
+        "fixes": 1,
+        "not_seen_again": 0,
+        "waiting": 0,
+        "not_derived": null
+      },
+      "time_to_fix_days": {
+        "value": 30.0,
+        "fixes": 1,
+        "not_derived": null
+      },
+      "held_after_release": {
+        "value": null,
+        "not_derived": "issue and pull request states are not read from the code host in release 1"
+      },
+      "estimated_saving": {
+        "value": null,
+        "not_derived": "issue and pull request states are not read from the code host in release 1"
+      },
+      "loop_spend": {
+        "children": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposer": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "trials": {
+          "reported": 0.0,
+          "estimated": 0.0
+        }
+      },
+      "reviews": 0,
+      "skipped_daily_cap": 0,
+      "clusters": [
+        {
+          "cluster_id": "0c3d843b75c2f49a",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-7",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "1a9f3cd68b232870",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-4",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "4ed90c867ffffc85",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-6",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "8d78636a1e6b172e",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-3",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "9de9449ea9789af5",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-5",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "ac858b8fa43128d2",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-2",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "bd1ec928ea4b5c79",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-1",
+          "runs": 60,
+          "current_rate": null
+        },
+        {
+          "cluster_id": "e69418b66de2d2d4",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-0",
+          "runs": 60,
+          "current_rate": null
+        }
+      ],
+      "label_coverage": null
+    },
+    {
+      "workflow": "demo",
+      "funnel": {
+        "findings": 600,
+        "clusters": 8,
+        "issues_filed": 2,
+        "issues_commented": 60,
+        "proposals": 0,
+        "by_loop": 0,
+        "trials": 0,
+        "shown_better": 0,
+        "shown_better_unscorable": 0,
+        "not_comparable": 0,
+        "not_comparable_unscorable": 0,
+        "opened": 0,
+        "merged": null,
+        "held_after_release": null
+      },
+      "rules": [],
+      "issue_precision": {
+        "value": 1.0,
+        "with_fix": 2,
+        "filed": 2,
+        "not_derived": null
+      },
+      "fix_effect": {
+        "value": 0.0,
+        "fixes": 2,
+        "not_seen_again": 0,
+        "waiting": 0,
+        "not_derived": null
+      },
+      "time_to_fix_days": {
+        "value": 30.0,
+        "fixes": 2,
+        "not_derived": null
+      },
+      "held_after_release": {
+        "value": null,
+        "not_derived": "issue and pull request states are not read from the code host in release 1"
+      },
+      "estimated_saving": {
+        "value": null,
+        "not_derived": "issue and pull request states are not read from the code host in release 1"
+      },
+      "loop_spend": {
+        "children": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "proposer": {
+          "reported": 0.0,
+          "estimated": 0.0
+        },
+        "trials": {
+          "reported": 0.0,
+          "estimated": 0.0
+        }
+      },
+      "reviews": 0,
+      "skipped_daily_cap": 0,
+      "clusters": [
+        {
+          "cluster_id": "01a783eb3e68fe1f",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-6",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "2d1662b7c95f8705",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-4",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "3d635b826815e9d0",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-0",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "4c3a818006256e39",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-7",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "7780f913140097f9",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-3",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "be72f2737963059e",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-1",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "d7ae1b117bb7db94",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-2",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        },
+        {
+          "cluster_id": "d9598534662f7cfe",
+          "side": "workflow",
+          "unit": "draft",
+          "cause": "cause-5",
+          "runs": 60,
+          "current_rate": {
+            "version": "0.1.0",
+            "current": true,
+            "per": "runs",
+            "runs": 60,
+            "occurrences": 60,
+            "denominator": 60,
+            "rate": 1.0,
+            "first_run": {
+              "thread": "demo/T-00",
+              "ended_at": "2026-06-01T00:00:00+00:00"
+            },
+            "last_run": {
+              "thread": "demo/T-59",
+              "ended_at": "2026-07-30T00:00:00+00:00"
+            },
+            "too_few_runs": false,
+            "engine_versions": []
+          }
+        }
+      ],
+      "label_coverage": {
+        "reliable": 0.0,
+        "unmeasured": 1.0,
+        "unreliable": 0.0
+      }
+    }
+  ],
+  "params": [
+    {
+      "name": "cost.window_days",
+      "value": 30,
+      "provenance": "default_no_data",
+      "source": "release 1 default"
+    },
+    {
+      "name": "proposals.label_value",
+      "value": 5,
+      "provenance": "default_no_data",
+      "source": "PRP-B12"
+    },
+    {
+      "name": "stable.daily_cap_usd",
+      "value": 50,
+      "provenance": "default_no_data",
+      "source": "SIL-B19, SIL-B20"
+    },
+    {
+      "name": "trial.cap_usd",
+      "value": 200,
+      "provenance": "default_no_data",
+      "source": "PRP-B7"
+    },
+    {
+      "name": "trial.monthly_cap_usd",
+      "value": 500,
+      "provenance": "default_no_data",
+      "source": "PRP-B11, release 1 default"
+    },
+    {
+      "name": "reliability.min_labels",
+      "value": 20,
+      "provenance": "default_no_data",
+      "source": "FBK-B11, FBK-B12"
+    },
+    {
+      "name": "rate.min_runs",
+      "value": 10,
+      "provenance": "default_no_data",
+      "source": "CRV-B7"
+    },
+    {
+      "name": "effect.window_runs",
+      "value": 10,
+      "provenance": "default_no_data",
+      "source": "IMD-B25"
+    }
+  ]
+}
