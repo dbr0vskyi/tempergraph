@@ -101,6 +101,8 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
     return out
 
 
+# HLF-B16: one failing pass in a row names nothing (a failure followed by a good pass is a transient, and the newest pass
+# alone may be the first of many); two in a row is the first that repeats. A constant of the spec, not a parameter.
 HOLD_STREAK_FROM = 2
 
 
