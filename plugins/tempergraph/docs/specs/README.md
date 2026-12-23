@@ -153,6 +153,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
+- [command-turn-short.spec.md](command-turn-short.spec.md) TRS: which declared commands are short and take a slot instead of the machine's turn, the bound on slots, why a command took or did not take the turn, and the key of a stored run taken when the command starts.
 - [command-turn-queue.spec.md](command-turn-queue.spec.md) TRQ: the order in which runs that wait for the machine's turn take it, and where a waiting run stands.
 - [long-commands-warning.spec.md](long-commands-warning.spec.md) LCW: the warning `run --check` gives of a `long_commands` declaration that protects nothing.
 - [command-turn-holds.spec.md](command-turn-holds.spec.md) TRH: how long a hold on the machine's turn lasts: as long as a live command stands behind it.

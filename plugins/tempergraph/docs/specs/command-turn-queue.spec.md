@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Several runs on one machine can ask for the machine's turn ([TRN-B1](command-turns.spec.md)) while another run holds it. A run waits for the turn from the moment a command of it asks for a turn that another run holds or waits for until that command takes the turn or its wait ends, and the runs that wait, in the order of their places, are the queue. This spec owns the order in which waiting runs take the turn, the place each of them holds, what the record of a wait says of its place and of the run it waits for, and how a run that stops waiting or is gone leaves its place. The reasons for the design are in [ADR `the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls`](../adr/the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls.adr.md).
+Several runs on one machine can ask for the machine's turn ([TRN-B1](command-turns.spec.md)) while another run holds it. A run waits for the turn from the moment a command of it asks for a turn that another run holds or waits for until that command takes the turn or its wait ends, and the runs that wait, in the order of their places, are the queue. This spec owns the order in which waiting runs take the turn, the place each of them holds, what the record of a wait says of its place and of the run it waits for, and how a run that stops waiting or is gone leaves its place. The reasons for the design are in [ADR `a-short-command-takes-a-slot-and-not-the-machines-turn`](../adr/a-short-command-takes-a-slot-and-not-the-machines-turn.adr.md).
 
 ## Depends on
 

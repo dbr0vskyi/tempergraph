@@ -103,6 +103,51 @@ def long_commands_notice(workdir: Path) -> str | None:
     return f"{REPO_FILE}: " + "; ".join(notes) if notes else None
 
 
+def test_file_forms(workdir: Path) -> list[tuple[str | None, tuple[str, ...]]]:
+    """TRS-B2: the `(folder, words)` of each entry of `test_file_commands` in `tempergraph.commands.json` at the root of
+    the workspace, a leading `cd <folder> &&` read off; an entry that is not plain words is dropped, a file the engine
+    cannot use gives none."""
+    try:
+        doc = json.loads((workdir / REPO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    got = doc.get("test_file_commands") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    out: list[tuple[str | None, tuple[str, ...]]] = []
+    for c in got if isinstance(got, list) else []:
+        if not isinstance(c, str):
+            continue
+        m = _CD_RE.match(" ".join(c.split()))
+        folder, text = (m.group(1), m.group(2)) if m else (None, c)
+        if _plain(text) and (folder is None or _plain(folder)):
+            out.append((folder, tuple(text.split())))
+    return out[:REPO_COMMANDS_MAX]
+
+
+def names_only_files(forms: Sequence[tuple[str | None, tuple[str, ...]]], argv: Sequence[str], cwd: str | None,
+                     workdir: Path, most: int) -> bool:
+    """TRS-B2: whether the command is a declared test-file form followed by one to `most` words that each name a file
+    of the workspace (a `::` suffix cut off), and nothing else: no option, no folder, no word that is not a plain
+    relative path to a file that exists."""
+    for folder, words in forms:
+        if (folder or None) != (cwd or None) or tuple(argv[:len(words)]) != words:
+            continue
+        rest = list(argv[len(words):])
+        if not rest or len(rest) > most:
+            return False
+        base = workdir / cwd if cwd else workdir
+        for w in rest:
+            name = w.split("::", 1)[0]
+            if not name or name.startswith(("-", "/")) or ".." in name.split("/") or not _plain(name):
+                return False
+            try:
+                if not (base / name).resolve().is_relative_to(workdir.resolve()) or not (base / name).is_file():
+                    return False
+            except OSError:
+                return False
+        return True
+    return False
+
+
 def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
     """TRN-B27: whether a prefix is whole words at the start of the command's words."""
     return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
@@ -149,6 +194,8 @@ class CommandRun:
     limit_s: float | None = None  # KIL-B2: the seconds the command was given
     prefix: str = ""  # KIL-B2: the declared prefix the command was resolved under
     cwd: str | None = None  # KIL-B2: the command's folder, None for none
+    turn: str = ""  # TRS-B6: why the command took or did not take the machine's turn, a word of a closed set; empty if none
+    tree_moved: bool = False  # TRS-B7: the tree changed while the command waited; its row names the tree it ran on
     left_to_gate: bool = False  # LTG-B1: a preview did not start it; the gate runs it
     recorded_s: float | None = None  # LTG-B5: the seconds of the recorded run that left the command
     turn_spent: bool = False  # TRN-B7: the wait for the machine's turn reached its bound; nothing was started
@@ -179,7 +226,9 @@ class CommandRun:
                 **({"left_out": list(self.left_out)} if self.left_out else {}),
                 **({"overlay": list(self.overlay)} if self.overlay else {}),
                 **({"reason": self.reason} if self.reason else {}),
-                **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
+                **({"turn_spent": True} if self.turn_spent else {}),
+                **({"turn": self.turn} if self.turn else {}),
+                **({"tree_moved": True} if self.tree_moved else {})}  # TRN-B7: no key for a run that had its turn
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:

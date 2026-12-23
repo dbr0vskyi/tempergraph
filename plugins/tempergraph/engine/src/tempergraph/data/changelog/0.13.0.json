@@ -82,6 +82,31 @@
       "line": "The engine can state what it would give Antigravity for a step and a read-only session in a test only; no user-visible behaviour changes.",
       "group": "Runs",
       "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.13.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A declared command that names only test files, or that earlier runs show finishing well within its limit, no longer waits for another run's suite; a stored run names the tree it ran on.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the two new run settings command_turn_short_files and command_turn_short_slots have defaults; a repository's long_commands and test_file_commands files are read as before, and a run of an older engine version beside it only waits more"
+      },
+      "proof": [
+        "TRS-AC1",
+        "TRS-AC2",
+        "TRS-AC3",
+        "TRS-AC4",
+        "TRS-AC5",
+        "TRS-AC6",
+        "TRS-AC7"
+      ],
+      "line": "Commands that run a few test files, or that earlier runs show quick, start at once beside another run's suite; whole suites still take turns.",
+      "group": "Runs",
+      "note": "A command under a declared long prefix is short, and takes no turn, when its words after the prefix are existing test files of a form listed under test_file_commands (up to run.command_turn_short_files, 40), or when the thread's records show every earlier run within run.command_turn_short_share of its seconds. A prefix alone, an unknown command and a command a record shows long or killed keep taking the turn. At most run.command_turn_short_slots (2) short commands of other runs run at once. A command that runs past the share is long from its next start, and nothing is killed for it. The turn_wait records and the check's command entries now say why with one word: declared, recorded_long, recorded_short or listed_files. A command that asked for reuse now takes its reuse key when it starts, after any wait; if the tree changed meanwhile, its stored run names the tree it ran on and is marked tree_moved, so a gate never passes on a command that did not run on the tree it judges."
     }
   ],
   "release": {
