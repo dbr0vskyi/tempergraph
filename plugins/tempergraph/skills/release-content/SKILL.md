@@ -17,7 +17,7 @@ You change only the `line`, the `group` and `release`, and you name a verb, opti
 - Name a verb, option, field or key outside a code span, or in a code span that the notes' texts (`subject`, `note`, `migrate`) do not hold.
 - Name a package or a workflow.
 - Commit before the person's yes, push, or open a pull request.
-- Run a command that is not in the steps below.
+- Run a command that is not in the steps below. `tempergraph evals bar` is one of them; never `evals score`, `run` or `replay`, which spend.
 
 ## Steps
 
@@ -28,4 +28,5 @@ You change only the `line`, the `group` and `release`, and you name a verb, opti
 5. **Commit.** After a yes, write the file and commit it locally with `git add <notes>` and `git commit` (one commit of that file). The check reads revisions, so it needs the commit.
 6. **Check.** The check runs only in a repository that holds `.github/check-versions.py`. Where that file exists, run `python .github/check-versions.py --base <base> --head HEAD`. Where it does not, skip this step and run nothing.
 7. **Mend.** For each fault the check prints, edit only the `line`, the `group` or `release`, commit the file again and run the check again. Stop when it passes or when a fault needs a change outside those fields. Where the check did not run, there is nothing to mend.
-8. **End.** Where the check ran, say whether it passed. Name each fault you could not mend with the file and the id or span the check printed, and who must change it. Where the check did not run, say that the check cannot run in that repository and the content has not been checked, never that it passed.
+8. **Judge states.** For each workflow package the version ships, run `tempergraph evals bar <workflow>` (free, no model call; with no workflow it prints every registered one) and keep its lines as they are. Name each gate that is `unscored`, `stale` or `below_bar`, with one sentence on what is planned for it or "accepted as is for this release". Give these to the person for the pull request section "Judge states" (`CONTRIBUTING.md`); write nothing of them into the notes. A state never makes the check fail.
+9. **End.** Where the check ran, say whether it passed. Name each fault you could not mend with the file and the id or span the check printed, and who must change it. Where the check did not run, say that the check cannot run in that repository and the content has not been checked, never that it passed.

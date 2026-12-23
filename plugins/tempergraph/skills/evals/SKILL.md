@@ -16,6 +16,14 @@ workflow: read the catalog with `tempergraph list`.
 - **Say the cap before a live run.** Step, workflow and judge suites start model sessions. Name the cap and
   ask once; pass it as `--cap <usd>`. Without `--cap` a run stops at $20. A run that reached its cap is
   `partial`: say so and do not read its rates as final.
+- **Re-score a stale judge before a release.** After a change of a step prompt, a judge brief, criteria, or the
+  model or tools of a judged step, read `tempergraph evals bar <workflow>` and re-score each gate it shows as
+  `stale` before the release, saying the cap first. `tempergraph evals bar` with no workflow shows every
+  registered workflow.
+- **Read the session before changing a prompt.** When a case or a trial fails, read what the session did
+  (`tempergraph why <thread>`, `tempergraph status <thread> --detail`, `tempergraph logs <thread>`, and for a
+  judge's disagreement `tempergraph labels queue <workflow>`) before you change a prompt. Never judge a prompt
+  change by the score alone.
 - **A person grades what no grader could.** A `needs_person` result waits for
   `tempergraph evals grade <result> --pass --reason '…'` or `--fail`. Show the person the case and ask; pass
   their words as the reason. Never choose pass or fail yourself.
@@ -39,7 +47,8 @@ workflow: read the catalog with `tempergraph list`.
    passed (check those cases first: they are usually broken).
 2. **Checks.** `tempergraph evals run <workflow> --kind check`. Every check fixture runs with both line-ending
    conventions. A failing case here blocks the workflow's stamp, so fix the check or the fixture first.
-3. **Judges.** For a gate that is `unscored` or `stale`: `tempergraph evals score <workflow> <gate> --cap <usd>`,
+3. **Judges.** Cases must include some where the right behaviour is to refuse, to ask back or to do nothing,
+   and some taken from real failures through `harvest`, `draft` and `add` (step 6). For a gate that is `unscored` or `stale`: `tempergraph evals score <workflow> <gate> --cap <usd>`,
    and `--level <name>` for each risk level `evals bar` lists. A judge needs reviewed cases first; when
    `evals bar` asks for more known-bad or known-good cases, help the person write them and label them with
    `tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'`

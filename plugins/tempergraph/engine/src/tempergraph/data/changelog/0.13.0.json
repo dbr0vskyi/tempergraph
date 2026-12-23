@@ -203,6 +203,22 @@
       "line": "`attention` and `report --loop` name a hold unavailable for 2 passes in a row; filed findings with no fix print `no fix recorded yet`.",
       "group": "Improvement loop",
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
+    },
+    {
+      "id": "E0.13.0-10",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The `evals` skill tells an agent to re-score stale judges before a release, to read the session of a failed case before changing a prompt, and to include refuse, ask-back and do-nothing cases; the `release-content` skill shows the judge states for the pull request.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "skill text only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "The `evals` skill now says to re-score stale judges before a release and to read a failed session first; `release-content` shows judge states.",
+      "group": "Evaluation"
     }
   ],
   "release": {
