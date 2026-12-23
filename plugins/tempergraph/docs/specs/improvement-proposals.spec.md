@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The second half of the self-improvement loop. [SIL](self-improvement.spec.md) turns runs into findings and issues; this spec turns a cluster of findings into a proposal (a typed, small change to one workflow package), measures it in a trial (the current and the proposed version on the same fixed cases), and hands the result to a person as a draft pull request. The loop never merges, never changes engine code and never changes a step together with the gate that grades it ([ADR `improvement-closes-through-measured-proposals`](../adr/improvement-closes-through-measured-proposals.adr.md), [ADR `steps-and-their-graders-change-apart`](../adr/steps-and-their-graders-change-apart.adr.md)); trials and the post-release comparison write no code, and only the proposer writes, workflow data on its own branch (OVR-B16). The path is: findings, ranked clusters, a proposer patch on a branch, the class check, a paired trial decided by rule ([ADR `paired-trial-on-a-fixed-case-set`](../adr/paired-trial-on-a-fixed-case-set.adr.md)), a draft pull request, a person's merge, and a post-release watch. The background is [research `self-improving-agent-systems`](../research/self-improving-agent-systems.rsrch.md) and [research `self-improvement-gap-analysis`](../research/self-improvement-gap-analysis.rsrch.md); defaults without data behind them are recorded as parameters with that provenance ([IMD](improvement-data.spec.md)). Workflow owners and the people who review the loop's pull requests depend on it.
+The second half of the self-improvement loop. [SIL](self-improvement.spec.md) turns runs into findings and issues; this spec turns a cluster of findings into a proposal (a typed, small change to one workflow package), measures it in a trial (the current and the proposed version on the same fixed cases), and hands the result to a person as a draft pull request. The loop never merges, never changes engine code and never changes a step together with the gate that grades it ([ADR `the-loop-proposes-in-every-mode-under-a-daily-limit`](../adr/the-loop-proposes-in-every-mode-under-a-daily-limit.adr.md), [ADR `steps-and-their-graders-change-apart`](../adr/steps-and-their-graders-change-apart.adr.md)); trials and the post-release comparison write no code, and only the proposer writes, workflow data on its own branch (OVR-B16). The path is: findings, ranked clusters, a proposer patch on a branch, the class check, a paired trial decided by rule ([ADR `paired-trial-on-a-fixed-case-set`](../adr/paired-trial-on-a-fixed-case-set.adr.md)), a draft pull request, a person's merge, and a post-release watch. The background is [research `self-improving-agent-systems`](../research/self-improving-agent-systems.rsrch.md) and [research `self-improvement-gap-analysis`](../research/self-improvement-gap-analysis.rsrch.md); defaults without data behind them are recorded as parameters with that provenance ([IMD](improvement-data.spec.md)). Workflow owners and the people who review the loop's pull requests depend on it.
 
 ## Depends on
 
@@ -22,12 +22,23 @@ The second half of the self-improvement loop. [SIL](self-improvement.spec.md) tu
 - `workflow-package.spec.md`: engine manifest (PKG-B13)
 - `worktree-mode.spec.md`: worktree mode
 
+## Does not own
+
+- The loop's own proposals, their daily limit and what an untried one says: `loop-own-proposals.spec.md`
+
 ## Behaviours
 
 ### PRP-B11 Autonomy level
 
-WHEN a workflow declares `improvement.autonomy` in its `tempergraph.json` THE engine SHALL read one of `record` (findings, evidence and ledger rows only), `file` (also file and comment on issues, the default), `propose` (also run the proposer and open a draft pull request without a trial) and `trial` (also run trials under the trial caps), let a machine lower it and never raise it (`TEMPERGRAPH_AUTONOMY`), show it in `improve backlog`, offer no level that merges, and let a person start the proposer or a trial at any level with the verbs.
+WHEN a workflow declares `improvement.autonomy` in its `tempergraph.json` THE engine SHALL read one of `record` (findings, evidence and ledger rows only), `file` (also file and comment on issues), `propose` (also run the proposer and open a draft pull request without a trial) and `trial` (also run trials under the trial caps), show it in `improve backlog`, offer no level that merges, and let a person start the proposer or a trial at any level with the verbs.
 
+- GIVEN a workflow at `file` WHEN a person runs `improve propose` THEN the proposer runs
+
+### PRP-B32 The level in force
+
+WHEN the engine reads a workflow's autonomy level THE engine SHALL take the level its `tempergraph.json` declares, or `propose` when it declares none, lowered and never raised by `TEMPERGRAPH_AUTONOMY`.
+
+- GIVEN a workflow that declares no level WHEN `improve backlog` runs THEN it shows `propose`
 - GIVEN a workflow at `trial` and `TEMPERGRAPH_AUTONOMY=file` WHEN the loop runs THEN it files issues and proposes nothing
 
 ### PRP-B12 Clusters and the ranked backlog
@@ -175,12 +186,6 @@ WHEN `improve show <proposal|trial>` runs THE engine SHALL print the one record,
 
 - GIVEN a trial id WHEN shown THEN nothing is written
 
-### PRP-B23 The loop's own proposals
-
-WHEN the loop child runs in stable mode within its daily cap ([SIL](self-improvement.spec.md)) THE loop SHALL at `propose` run the proposer on the top-ranked workflow-side cluster this run's findings belong to (an `outcome_unmet:<criterion>` cluster included) and open a draft pull request, at `trial` trial that proposal under the lower of the trial cap and the day's room and open a pull request only on `shown_better`, make one proposal per workflow per day, skip a cluster with a live proposal and a day with less than `autonomy.min_room_usd` ($5) left, record `author: loop` with `loop_proposed`, `loop_trialled`, `loop_opened` or `loop_skipped`, and propose nothing in dev mode or at `record`.
-
-- GIVEN dev mode WHEN the loop runs THEN it proposes nothing
-
 ### PRP-B26 A proposal's pull request state is read from the code host
 
 WHEN a final exit ([SIL-B9](self-improvement.spec.md)) of a workflow with an `opened` proposal is recorded at autonomy `file` or above, outside a dry run, THE loop SHALL read the state of the proposal's draft pull request from the code host (the person's `gh` sign-in, read-only) and keep it on the proposal as `pr_state`: `open`, `merged` or `closed` (closed without a merge), `unknown` from the opening until a read has succeeded.
@@ -259,11 +264,10 @@ WHEN a thread reaches a final exit ([SIL-B9](self-improvement.spec.md)) THE engi
 - PRP-AC14 (PRP-B14, PRP-B1, PRP-B3): In a fixture package that declares `step_files`, a patch to a declared file is drafted with the one class `standard` on the producer side, the same patch with a criterion change is refused `mixed_sides`, one that adds a literal path is refused `literal`, and a patch to an undeclared file is refused `no_change`
 - PRP-AC15 (PRP-B30): The URL of a pull request gives its code host, repository and number, and the URL of an issue, a URL with a path after the number and a text that is no URL give no pull request
 - PRP-AC16 (PRP-B31): Against a fake code host, a fixture thread started with no `loop_autonomy` in any settings file and ending after `record` is written to the user settings file files nothing, comments on nothing and records every finding it decides with the reason `autonomy_record`, the setting `trial` leaves a workflow declared at `record` at `record`, and removing the setting before the exit leaves the workflow's declared level
+- PRP-AC17 (PRP-B11, PRP-B31, PRP-B32): A fixture workflow that declares no autonomy level shows `propose` in `improve backlog`, and with `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` set to `record` or `file` the loop starts no proposer session for it
 
 ## Open questions
 
-- Should `propose` become the default autonomy once the first workflow has a reviewed case set? Until answered: `file` stays the default. Owner: owner.
 - May a trial apply a case's recorded answer at a pause? Until answered: a case stops at the first pause and counts as a tie. Owner: owner.
-- Should the loop's own proposals (PRP-B23) skip a cluster whose issues the owner closed as not planned ([ISS-B3](loop-issues.spec.md))? Until answered: no, PRP-B23 is unchanged, so at autonomy `propose` or `trial` a muted cluster can still get a draft pull request. Owner: owner.
 - Should a proposal whose pull request was closed without a merge move to `closed`, so that it stops being live for the loop's own proposals (PRP-B23)? Until answered: no, it stays `opened` with `pr_state` `closed`, and the loop proposes nothing new for its cluster. Owner: owner.
 - Should the post-release measure be the trial's target and guards (PRP-B18), counted per run over 10 exits before and 10 after the merge, rather than the figures of SIL-B5? Until answered: the figures of SIL-B5 with the margins of PRP-B9, so that a proposal opened without a trial has a measure too. Owner: owner.

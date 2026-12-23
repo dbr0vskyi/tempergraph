@@ -12,6 +12,7 @@ What the self-improvement loop ([SIL](self-improvement.spec.md), [PRP](improveme
 - `filed-finding-recurrence.spec.md`: the fix record, the findings filed, the runs since a fix and the sightings after it (FFR-B1, FFR-B7, FFR-B11, FFR-B12)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `local-observability-store.spec.md`: the files of a run folder (LOS-B8)
+- `loop-own-proposals.spec.md`: the record of a run with no proposal (LOP-B6)
 - `overview.spec.md`: observability never changes a run (OVR-B4); secrets scrubbed (OVR-B11)
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
 - `run-events.spec.md`: in-process observers (EVT-B23)
@@ -139,9 +140,17 @@ WHEN the loop records findings, files or comments on an issue THE engine SHALL e
 
 ### IMD-B22 Loop metrics
 
-WHEN `report --loop` runs THE engine SHALL print per workflow and for the engine side over the window, read-only, the funnel (findings, clusters, issues filed, proposals, trials, `shown_better`, opened, merged, held after release), issue precision (IMD-B3), the effect of fixes (IMD-B25) and time to fix (IMD-B26), printing a figure that needs code-host state (held after release, estimated saving) as not derived with that reason, never as zero.
+WHEN `report --loop` runs THE engine SHALL print per workflow and for the engine side over the window, read-only, the funnel (findings, clusters, issues filed, proposals and how many the loop made, trials, `shown_better`, opened, merged, held after release), issue precision (IMD-B3), the effect of fixes (IMD-B25) and time to fix (IMD-B26), printing a figure that needs code-host state (held after release, estimated saving) as not derived with that reason, never as zero.
 
 - GIVEN no code-host state read WHEN `report --loop` runs THEN held after release and estimated saving print as not derived with their reason
+- GIVEN a window with two proposals of which the loop made one WHEN `report --loop` runs THEN the funnel holds `proposals 2 (1 by the loop)`
+
+### IMD-B33 The report counts why the loop proposed nothing
+
+WHEN `report --loop` runs THE engine SHALL print per workflow, over the window, how many records of the loop's proposal step ([LOP-B6](loop-own-proposals.spec.md)) hold each reason, in its text and as `proposal_skips` in its `--json`.
+
+- GIVEN a window with two such records of `one_per_day`, one of `level` and a judges' `loop_skipped` of `daily_cap` WHEN `report --loop` runs THEN it counts `one_per_day` 2 and `level` 1 and no `daily_cap`
+- GIVEN no such record in the window WHEN `report --loop --json` runs THEN the workflow's entry holds an empty `proposal_skips`
 
 ### IMD-B3 Loop precision is computed
 
@@ -241,6 +250,7 @@ WHEN a store write fails THE engine SHALL leave the run and its exit code unchan
 - IMD-AC8 (IMD-B30): `report --loop` on a fixture state root, with a code host that raises on any call and a canary planted in a run's request, feedback and notes, makes no call to the host and prints no canary, in text and in JSON
 - IMD-AC9 (IMD-B31, IMD-B3): `report --loop` on a fixture of findings filed inside the window and no fix recorded prints `precision: no fix recorded yet` with the number filed and no percentage, and with `--json` holds `issue_precision` with `value` null, `with_fix` 0, `filed` that number and `not_derived` `no fix recorded yet`; on a fixture with no finding filed it prints `not enough runs (0 filed)`; and on a fixture of two findings filed with a fix recorded for one it prints 50% with both counts
 - IMD-AC10 (IMD-B32): `report --loop` on a fixture state root of several workflows with several threads each, clusters whose threads overlap and fixes recorded, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once in one run, with and without a window, and prints the text and the JSON of a golden file built by hand or by the fixture, not by the report
+- IMD-AC11 (IMD-B22, IMD-B33): Over a fixture state root, `report --loop` shows the proposals and how many of them the loop made, and counts each reason of the proposal step's records inside the window, in text and in `--json`, counting no judges' record and no record before the window
 
 ## Open questions
 

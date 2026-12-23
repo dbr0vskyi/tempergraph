@@ -1,5 +1,7 @@
 # Improvement closes through measured proposals that a person merges
 
+Replaced by [`the-loop-proposes-in-every-mode-under-a-daily-limit`](the-loop-proposes-in-every-mode-under-a-daily-limit.adr.md).
+
 | | |
 |---|---|
 | Status | proposed |
