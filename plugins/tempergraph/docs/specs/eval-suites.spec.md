@@ -8,17 +8,21 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 
 - `budgets-and-failures.spec.md`: an infrastructure failure ends a run with exit 5 reason `infra` (BUD-B8)
 - `caller-provenance.spec.md`: caller provenance
+- `eval-step-cases.spec.md`: step cases, step trials and their expected ends (EVS-B10, STC-B10, STC-B13)
 - `executor-interface.spec.md`: executor interface
 - `improvement-proposals.spec.md`: the paired trial's decision rule (PRP-B19)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `lifecycle-and-evals.spec.md`: stamp only when clean (LIF-B2); executor conformance in the eval set (LIF-B4)
-- `map-unit.spec.md`: the item of a mapped step (MAP-B9)
-- `trial-case-intake-and-review.spec.md`: the review of a case (TCR-B1)
 - `observability-and-cost.spec.md`: observability and cost
 - `security.spec.md`: what a result row may hold (SEC-B9)
 - `run-settings-and-overrides.spec.md`: setting keys, values and profiles of a bench setup (RST-B8, RST-B17)
 - `supervision-metrics.spec.md`: supervision metrics
 - `workspace-and-concurrency.spec.md`: workspace and concurrency
+
+## Does not own
+
+- The fields of a step case, how a step trial runs, which of its ends are graded and what its rows name: `eval-step-cases.spec.md`
+- How a step trial of a case with an expected end counts in `first_attempt_pass` and `mean_attempts`: `eval-step-cases.spec.md`
 
 ## Behaviours
 
@@ -47,50 +51,18 @@ WHEN a workflow whose check has only must-pass cases is validated THE engine SHA
 
 - GIVEN a check with no must-fail case WHEN validated THEN it warns `check_without_fail_case`
 
-### EVS-B10 Step cases and trials
-
-WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every unit with a step, with a judge or none, `role`, `inputs` (earlier units' values by key; a file one wrote is in `workspace/`, its path the value), `item` (of a mapped step), `expect` (assertions that hold once the step's check passes), `covered`, `trials` (`k` 3 by default, unused by `improve trial`), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
-
-- GIVEN a case of a mapped step that holds an `item` WHEN a step trial runs THEN the step is rendered with that item as a map renders one ([MAP-B9](map-unit.spec.md))
-- GIVEN a case of a unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
-- GIVEN a case of a mapped step with no `item`, with an `item` that is neither a string nor an object with an `id` and a `text`, or whose `id` is no slug WHEN the cases are read THEN it is listed invalid with a reason and the rest run
-- GIVEN a case of a step that is not mapped that holds an `item` WHEN the cases are read THEN it is listed invalid
-- GIVEN a case whose `inputs` give the path of a file an earlier unit wrote and whose `workspace/` holds that file WHEN a step trial runs THEN the file is in the step's repository at that path
-
-### EVS-B30 A step trial runs the one step alone
-
-WHEN a step trial runs THE engine SHALL run the one step as its own workflow in a fresh repository made from the case's `workspace/` (empty without one) and committed as its base, with the case's `inputs` as the values of earlier units, the step's real prompt, executor, tools, check and budgets (and its judge in a suite run), its gate's back targets and fallback removed, and pass it when the gate's verdict is PROCEED within the step's retry budget and every `expect` assertion holds.
-
-- GIVEN a step trial whose gate proceeds on attempt 2 within budget WHEN graded THEN it passes
-- GIVEN a step whose gate declares a back target WHEN its check fails in a step trial THEN the step retries within its budget, no other unit runs and a spent budget stops the trial
-
-### EVS-B31 A step trial that reaches no verdict is counted in no rate of a suite run
-
-WHEN a step trial is refused at its start, stops at a pause that is not a spent budget, or ends with its run failed for infrastructure ([BUD-B8](budgets-and-failures.spec.md)) THE engine SHALL record it `invalid`, `paused` or `infra_failed`, counted in no rate and no figure of a suite run.
-
-- GIVEN a step trial whose run fails for infrastructure WHEN it ends THEN its row is `infra_failed`, not `failed`
-- GIVEN a step trial that stops at a pause for a person WHEN it ends THEN its row is `paused` and counts in no rate of the suite run
-- GIVEN a step trial that spends its retry budget WHEN it ends THEN its row is graded
-
-### EVS-B32 A unit with no judge is graded by code
-
-WHEN a step trial of a unit whose gate has no judge ends THE engine SHALL grade it by code alone, `passed` when the gate's verdict is PROCEED and every `expect` assertion holds and `failed` otherwise, reading no judge state (EVS-B16).
-
-- GIVEN a unit whose gate has no judge and a step trial whose check passes and whose assertions hold WHEN graded THEN it is `passed`
-- GIVEN the same unit and a step trial whose check never passes within the budget WHEN graded THEN it is `failed`, not `needs_person`
-
-### EVS-B33 A step trial of a mapped step runs its one item
-
-WHEN a step trial of a mapped step runs THE engine SHALL run the step once on the case's one `item`, as a map of one item runs it, reading the list from the artifact the map's source unit would have published (the case's input of that key when it names a file of the workspace) and handing the item to the unit's check, judge and gate.
-
-- GIVEN a mapped step's case with an item and a stand-in executor WHEN a trial runs THEN one step session starts, its brief holds the item and the unit's check is handed the item's id
-- GIVEN a step that is not mapped WHEN its trial runs THEN it runs as before, with no source unit
-
 ### EVS-B11 Assertions
 
 WHEN an `expect` or `end_state` assertion is read THE engine SHALL accept `{path}` (exists), `{path, absent}`, `{path, pattern}`, `{path, heading}` and `{changed_within: [globs]}`, `covered: true` saying the assertions cover the case so code decides a pass.
 
 - GIVEN `{path: "docs/x.md", heading: "Plan"}` WHEN the file lacks that heading THEN the assertion fails
+
+### EVS-B39 An assertion that cannot be checked fails
+
+WHEN an assertion names a `path` that leads outside the workspace, or names no `path`, no `changed_within` and, in a step case, no `value` (STC-B13) THE engine SHALL count the assertion as failed.
+
+- GIVEN `{"path": "../notes.md"}` and that file beside the workspace WHEN it is read THEN it fails
+- GIVEN `{"exists": "notes.md"}` WHEN it is read THEN it fails, although `notes.md` is there
 
 ### EVS-B12 Workflow cases and trials
 
@@ -131,13 +103,13 @@ WHEN the per-criterion report runs for a criterion with a raw pass rate of 0.80 
 
 ### EVS-B16 Grader order
 
-WHEN a step or workflow case is graded THE engine SHALL take the first grader that can decide it: code (`expect`, `end_state`, the gate's check) when an assertion or check fails or the case is `covered`; then the gate's judge or the outcome judge when its state is `accepted`; otherwise a person, the result being `needs_person` listed with the command to record a grade, counted in no rate until a grade is recorded, and leaving a regression suite `incomplete`, never `passed`.
+WHEN a step or workflow case is graded THE engine SHALL take the first grader that can decide it: code (`expect`, `end_state`, the gate's check) when an assertion or check fails or the case is `covered` or has an `expect_end` (STC-B10); then the gate's judge or the outcome judge when its state is `accepted`; otherwise a person, the result being `needs_person` listed with its grade command, counted in no rate until graded, and leaving a regression suite `incomplete`, never `passed`.
 
 - GIVEN a failing assertion WHEN graded THEN code decides and no judge is read
 
 ### EVS-B4 Unaccepted judge defers to a person
 
-WHEN a trial of a step case with no `expect` assertions whose gate judge is `below_bar` ends with PROCEED THE engine SHALL record `needs_person`, not `passed`, and read a regression suite holding it `incomplete`.
+WHEN a trial of a step case with no `expect` assertions and no `expect_end`, whose gate judge is `below_bar`, ends with PROCEED THE engine SHALL record `needs_person`, not `passed`, and read a regression suite holding it `incomplete`.
 
 - GIVEN a `below_bar` judge and PROCEED WHEN graded THEN the result is `needs_person`
 
@@ -155,9 +127,43 @@ WHEN results come in for a step suite of 6 cases at `k` = 3 with trials passed 3
 
 ### EVS-B18 Eval verbs
 
-WHEN `evals run <workflow> --kind <kind> [--role <role>] [--trials k] [--executor <name>] [--cap <usd>]`, `evals report <workflow> [--json]` or `evals grade <result> --pass|--fail --reason <text>` runs THE engine SHALL run suites and record results, calling a model only for live kinds; print figures per suite and case (bench rows left to `evals bench report`), the graduation list, and stale and `needs_person` results with no model call; or record a person's grade for a `needs_person` trial as a row beside the results with no model call.
+WHEN `evals run <workflow> --kind <kind> [--role <role>] [--unit <unit>] [--trials k] [--executor <name>] [--cap <usd>]`, `evals report <workflow> [--json]` or `evals grade <result> --pass|--fail --reason <text>` runs THE engine SHALL run and record suites, or print figures per suite and case (bench rows left to `evals bench report`), graduation, stale and `needs_person` results, or record a person's grade for such a trial as a row beside the results, calling a model only for live suites.
 
 - GIVEN `evals report` WHEN run THEN no model is called
+
+### EVS-B34 A unit filter runs one unit's step cases
+
+WHEN `evals run <workflow> --kind step` is given `--unit <unit>` THE engine SHALL run the step cases of that unit only, `--role` and `--trials` applying to them as they do without it.
+
+- GIVEN step cases of units `a` and `b` WHEN `evals run` is given `--kind step --unit a` THEN only the cases of `a` run
+- GIVEN `--unit a --role capability --trials 2` WHEN it runs THEN only the `capability` cases of `a` run, each twice
+
+### EVS-B35 A unit with no step case is refused
+
+WHEN `--unit` names a unit that has no step case THE engine SHALL refuse the run with exit 2 before it starts a session or writes a row, naming the units that have step cases.
+
+- GIVEN step cases of `a` only WHEN `evals run` is given `--kind step --unit b` THEN it exits 2 naming `a` and no session starts
+
+### EVS-B36 A unit filter is for step suites
+
+WHEN `evals run` is given `--unit` with a `--kind` other than `step` THE engine SHALL refuse it with exit 2 before it runs a check or starts a session.
+
+- GIVEN `--kind check --unit a` WHEN run THEN it exits 2 and no fixture is checked
+
+### EVS-B37 A run's record names its selected unit
+
+WHEN a step suite run given `--unit` records its results THE engine SHALL name that unit as the selection in the document that `evals run --json` prints and in every row the run writes.
+
+- GIVEN `--unit a` WHEN the run ends THEN the document and each row name `a` as selected
+- GIVEN no `--unit` WHEN the run ends THEN neither names a selected unit
+
+### EVS-B38 A failed regression row fails the command
+
+WHEN `evals run` has recorded its rows THE engine SHALL exit 1 when a row of role `regression` is `failed` or `invalid`, and 0 when none is.
+
+- GIVEN a `regression` case graded `failed` WHEN the run ends THEN it exits 1
+- GIVEN rows `passed`, `needs_person` and `paused` and a step case that is only listed invalid WHEN the run ends THEN it exits 0
+- GIVEN a `capability` case graded `failed` WHEN the run ends THEN it exits 0
 
 ### EVS-B19 Bench suites
 
@@ -250,9 +256,10 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC12 (EVS-B22, EVS-B18): No bench row holds the case's request, by a canary test, and `evals report` lists no bench row as a suite
 - EVS-AC13 (EVS-B27, EVS-B29): On an engine fixture suite of three setups run by `evals bench run`, `evals bench report` prints each figure of EVS-B27 per setup, lists the `infra_failed` cells apart from every rate, calls no executor and prints the same text and JSON when run twice
 - EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
-- EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades a step trial of the first by code alone with no judge state read
-- EVS-AC16 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's back targets and fallback removed, and one that is refused, stops at a pause for a person or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
-- EVS-AC17 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs as before, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid
+- EVS-AC18 (EVS-B34, EVS-B37): On a fixture package with step cases of two units, `evals run --kind step --unit` runs only the named unit's cases, under `--role` and `--trials`, and its `--json` document and every row name the unit, while a run with no `--unit` names none
+- EVS-AC19 (EVS-B35, EVS-B36): `--unit` naming a unit with no step case exits 2 naming the units that have cases, and `--unit` with `--kind check` exits 2, and neither starts a session or writes a row
+- EVS-AC20 (EVS-B38): `evals run` exits 1 when a `regression` row is `failed` or `invalid`, and 0 when the rows are `passed`, `needs_person` or `paused`, a `capability` row is `failed` or a step case is only listed invalid
+- EVS-AC21 (EVS-B39): An assertion whose `path` leads outside the workspace and one that names no form both fail, although the file that each means exists
 
 ## Open questions
 

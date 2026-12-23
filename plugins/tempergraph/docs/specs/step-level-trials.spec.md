@@ -2,11 +2,11 @@
 
 ## Purpose
 
-A proposal that changes one step whose gate has a deterministic check can be trialled by running that step and its check alone, on step cases, for the current version and the proposal's version, instead of by whole workflow runs ([PRP-B18](improvement-proposals.spec.md)). A **step trial** is one run of the step on one case ([EVS-B30](eval-suites.spec.md)); a **trial on a step target** is the comparison whose two arms run step trials. This spec owns that trial: how often each case runs and in what order, what makes a pair, what the check alone grades and the guards around it, the estimate and the cap, the refusal of a proposal that changes what grades it, what a win at one step does and does not show, and what the record and the texts hold. It runs beside the whole-run trial and replaces none of it ([ADR `step-level-trials-run-beside-whole-run-trials-with-a-stated-strength`](../adr/step-level-trials-run-beside-whole-run-trials-with-a-stated-strength.adr.md)). Parameters without data behind them are recorded with that provenance ([IMD](improvement-data.spec.md)). People who start trials and the loop depend on it.
+A proposal that changes one step whose gate has a deterministic check can be trialled by running that step and its check alone, on step cases, for the current version and the proposal's version, instead of by whole workflow runs ([PRP-B18](improvement-proposals.spec.md)). A **step trial** is one run of the step on one case ([EVS-B30](eval-step-cases.spec.md)); a **trial on a step target** is the comparison whose two arms run step trials. This spec owns that trial: how often each case runs and in what order, what makes a pair, what the check alone grades and the guards around it, the estimate and the cap, the refusal of a proposal that changes what grades it, what a win at one step does and does not show, and what the record and the texts hold. It runs beside the whole-run trial and replaces none of it ([ADR `step-level-trials-run-beside-whole-run-trials-with-a-stated-strength`](../adr/step-level-trials-run-beside-whole-run-trials-with-a-stated-strength.adr.md)). Parameters without data behind them are recorded with that provenance ([IMD](improvement-data.spec.md)). People who start trials and the loop depend on it.
 
 ## Depends on
 
-- `eval-suites.spec.md`: the step trial and the statuses of one that reaches no verdict (EVS-B30, EVS-B31)
+- `eval-step-cases.spec.md`: the step trial and the statuses of one that reaches no verdict (EVS-B30, EVS-B31)
 - `filed-finding-recurrence.spec.md`: the fix record and the recurrence reading (FFR-B1, FFR-B11, FFR-B12)
 - `improvement-proposals.spec.md`: the trial record and its arms (PRP-B18), the decision rule (PRP-B19), the cap (PRP-B7), the A/A run (PRP-B21), showing a record (PRP-B22), the pull request and the result comment (PRP-B8, PRP-B25), the comparison after a merge (PRP-B9)
 - `observability-and-cost.spec.md`: every session is logged and costed
@@ -15,7 +15,7 @@ A proposal that changes one step whose gate has a deterministic check can be tri
 
 ## Does not own
 
-- The step case, its reading and the step trial itself: `eval-suites.spec.md`
+- The step case, its reading and the step trial itself: `eval-step-cases.spec.md`
 - How a case is reviewed, drafted from a thread and added to a package: `trial-case-intake-and-review.spec.md`
 - The decision rule, the cap, the trial record's other members and the pull request: `improvement-proposals.spec.md`
 - Which targets wait for a judge and the target a trial takes when given none: `trial-targets.spec.md`
@@ -25,7 +25,7 @@ A proposal that changes one step whose gate has a deterministic check can be tri
 
 ### STT-B1 A trial on a step target runs step trials
 
-WHEN `improve trial` is given a step target (STT-B10 or STT-B11) THE engine SHALL run each arm as step trials ([EVS-B30](eval-suites.spec.md)) of the target's unit on its reviewed step cases ([TCR-B3](trial-case-intake-and-review.spec.md)), arm A on the package as it is and arm B on the package with the proposal's patch applied, and start no child run of a whole workflow.
+WHEN `improve trial` is given a step target (STT-B10 or STT-B11) THE engine SHALL run each arm as step trials ([EVS-B30](eval-step-cases.spec.md)) of the target's unit on its reviewed step cases ([TCR-B3](trial-case-intake-and-review.spec.md)), arm A on the package as it is and arm B on the package with the proposal's patch applied, and start no child run of a whole workflow.
 
 - GIVEN a unit with 12 reviewed step cases and a proposal that changes its prompt WHEN a trial on `check_first_try(unit)` runs THEN the step trials of arm B use the changed prompt, those of arm A the current one, and no whole workflow run starts
 - GIVEN a step trial that changes files in its repository WHEN the next step trial of the same case starts THEN it starts from the case's workspace as the case holds it
@@ -47,7 +47,7 @@ WHEN a trial on a step target runs a case THE engine SHALL run `k` step trials o
 
 ### STT-B4 A step trial with no verdict counts against its arm
 
-WHEN a step trial of a trial on a step target ends `paused`, `invalid` or `infra_failed` ([EVS-B31](eval-suites.spec.md)) THE engine SHALL list it in the trial's record as ungraded, count it as no first-attempt pass and as one more than the most attempts the step's retry budget allows, and count it in no criterion's pass share and no cost.
+WHEN a step trial of a trial on a step target ends `paused`, `invalid` or `infra_failed` ([EVS-B31](eval-step-cases.spec.md)) THE engine SHALL list it in the trial's record as ungraded, count it as no first-attempt pass and as one more than the most attempts the step's retry budget allows, and count it in no criterion's pass share and no cost.
 
 - GIVEN five step trials of an arm on a case, one `paused` and two whose check passes at the first attempt WHEN `check_first_try(unit)` is valued THEN the arm's value for the case is 2 of 5
 - GIVEN a step trial that spends the step's retry budget with its check failing WHEN valued THEN it is graded, and its check did not pass at the first attempt
@@ -85,7 +85,7 @@ WHEN a trial's target is `check_first_try(unit)` THE engine SHALL take as an arm
 
 ### STT-B11 check_attempts
 
-WHEN a trial's target is `check_attempts(unit)` THE engine SHALL take as an arm's value for a case the mean over its step trials, ungraded ones included, of the attempt at which the step trial passes ([EVS-B30](eval-suites.spec.md)), a step trial that does not pass counting as one more than the most attempts the step's retry budget allows, lower being better.
+WHEN a trial's target is `check_attempts(unit)` THE engine SHALL take as an arm's value for a case the mean over its step trials, ungraded ones included, of the attempt at which the step trial passes ([EVS-B30](eval-step-cases.spec.md)), a step trial that does not pass counting as one more than the most attempts the step's retry budget allows, lower being better.
 
 - GIVEN a retry budget that allows 3 attempts and step trials whose check passes at attempt 1, at attempt 2 and never WHEN valued THEN the value is (1 + 2 + 4) / 3
 - GIVEN a retry budget that allows 3 attempts and a `paused` step trial WHEN valued THEN it counts as 4 attempts

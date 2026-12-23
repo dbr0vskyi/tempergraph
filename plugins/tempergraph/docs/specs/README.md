@@ -58,6 +58,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
 - [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
+- [eval-step-cases.spec.md](eval-step-cases.spec.md) STC (and EVS-B10, EVS-B30 to EVS-B33 split from eval-suites): what a step case holds, how its trial runs the one step, the end a case may expect and how it is graded.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
 - [gate-design-rules.spec.md](gate-design-rules.spec.md) GDR: the versioned gate design rules, their rendering for the authoring skill and the proposer, and the five that the audit tests at `info`.

@@ -9,7 +9,7 @@ What a trial on a step target rests on before it spends, and how far its verdict
 - `step-level-trials.spec.md`: the trial on a step target, its `k`, the pair and the decision (STT-B3, STT-B6, STT-B10, STT-B11)
 - `improvement-proposals.spec.md`: the case set and its in-sample cases (PRP-B17), the decision rule (PRP-B19), the A/A run (PRP-B21)
 - `trial-case-intake-and-review.spec.md`: the minimum of reviewed step cases (TCR-B5)
-- `eval-suites.spec.md`: the pass of a step trial (EVS-B30)
+- `eval-step-cases.spec.md`: the pass of a step trial (EVS-B30)
 
 ## Does not own
 
@@ -21,7 +21,7 @@ What a trial on a step target rests on before it spends, and how far its verdict
 
 ### STE-B1 The cases that can differ are recorded
 
-WHEN an A/A step run records its trial record THE engine SHALL record the discriminating share, the share of the case set's cases whose step trials of the run are neither all at the target's best value (a pass at the first attempt, or one attempt) nor all at its worst (no pass at the first attempt, or no pass within the retry budget, [EVS-B30](eval-suites.spec.md)), and flag each case as discriminating or not.
+WHEN an A/A step run records its trial record THE engine SHALL record the discriminating share, the share of the case set's cases whose step trials of the run are neither all at the target's best value (a pass at the first attempt, or one attempt) nor all at its worst (no pass at the first attempt, or no pass within the retry budget, [EVS-B30](eval-step-cases.spec.md)), and flag each case as discriminating or not.
 
 - GIVEN 12 cases of which 4 pass at the first attempt in all ten step trials, 3 in none and 5 in some WHEN the A/A run is recorded for `check_first_try(unit)` THEN the discriminating share is 5/12 and the 5 cases are flagged
 - GIVEN a case whose ten step trials all pass at the second attempt WHEN the A/A run is recorded for `check_attempts(unit)` THEN the case is flagged discriminating
