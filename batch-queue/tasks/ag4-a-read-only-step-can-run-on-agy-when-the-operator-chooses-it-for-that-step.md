@@ -10,6 +10,7 @@ Known to bear on it, read before the plan: `executor-antigravity.spec.md` (EAG-B
 
 - Of 4,181 USD of recorded session cost, one read-only reading step of a shipped workflow took 388 USD in 2,243 sessions. It writes nothing, runs three at a time, and a model-free check opens every place it cites before a judge on the default executor grades it.
 - The tool on the machine is 1.6.1; the probes behind the specs were made on 1.6.0.
+- The tool's non-interactive listing holds 17 names of the Gemini family (four families with an effort in the name, and two orchestrators) and six names of another vendor.
 - A read-only session's settings stop writes and commands and leave reads outside the workspace open (AGC-B13): stated, not closed.
 
 ## Acceptance criteria
@@ -23,6 +24,7 @@ Known to bear on it, read before the plan: `executor-antigravity.spec.md` (EAG-B
 7. Tests, model-free, with a stand-in binary that replays recorded streams, each failing at the base: a clean read-only step; a soft denial; an error result; a time-out by the engine; a stream that breaks off; a spent allowance; an expired sign-in; a file changed by the session; every refusal of criterion 3; a run whose unit is on this executor and whose judge is on the other; no setting, no start and no probe. No test starts the real tool.
 8. The report gives the operator the exact commands for the live check (one short run with one unit on this executor, in a scratch repository) and what to compare; and lists what a writing step still needs.
 9. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; behaviours of the specs not built by this slice are named in the report.
+10. The engine's own model names are bound to a Gemini model for this executor by default, one for each of the engine's size names, as the tool's own listing names them; the tool also lists models of the vendor behind the default executor, and no default, alias or fallback of this executor ever resolves to one of those (the owner, 2026-12-24: "using Gemini models, not Anthropic's one"). The effort is part of the listed model name (`-low`, `-medium`, `-high`, `-xhigh`): the binding maps the engine's effort word to it, and a pair the listing does not hold is refused at preflight naming both. The model a session really ran on, as the stream reports it, stands in the session's record, and a session that reports a model of another family than the one asked for says so in the record and in the run's status.
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
 
