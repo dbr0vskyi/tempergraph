@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.3.retry",
+  "kind": "retry",
+  "unit": "phase",
+  "attempt": 3,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 55,
+  "peak_context": 47892,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 33971,
+  "files_reread": 5,
+  "tools": {
+    "Bash": {
+      "capability": "shell",
+      "calls": 9,
+      "failures": 3,
+      "refused": 0,
+      "duration_s": 97.14
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 10,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 21.395
+    },
+    "Read": {
+      "capability": "read",
+      "calls": 9,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.619
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 11,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.822
+    }
+  },
+  "declared_unused": [
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "e19f904df864ff13",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 16,
+      "last_turn": 18
+    },
+    {
+      "tool": "Edit",
+      "target": "9d529774fecbfd3f",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 24,
+      "last_turn": 27
+    },
+    {
+      "tool": "Read",
+      "target": "e577f415b70e3ed2",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 38,
+      "last_turn": 41
+    },
+    {
+      "tool": "Edit",
+      "target": "c34e945f608c50e0",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 43,
+      "last_turn": 46
+    },
+    {
+      "tool": "Edit",
+      "target": "7e819220009a0034",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 52,
+      "last_turn": 54
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 10,
+    "capability": "shell",
+    "tool": "Bash",
+    "target": "749e1544e3501da5",
+    "error_class": "test_failure",
+    "acted_after": true,
+    "recovered": false,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "08c326486dcb00b8",
+    "3d17f57c239dc7a6",
+    "5d66468b9d960b89",
+    "9f25d60084614124",
+    "b495e2bfa67a05b3",
+    "ccafb66d5af36912",
+    "e3f8f34f2702f50e",
+    "eb238d854fa923ab"
+  ],
+  "_wrote": [
+    "1fb3d42e624e4adb",
+    "4633857d90d2c6ef",
+    "a0c4d8c2f2ddf206"
+  ]
+}
