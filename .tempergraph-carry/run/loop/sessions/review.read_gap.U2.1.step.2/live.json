@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.read_gap.U2.1.step.2",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended j…",
+  "tokens_so_far": 0,
+  "turns_so_far": 1,
+  "pgid": 1220968,
+  "last_event_at": "2026-12-23T18:44:59.340Z",
+  "updated_at": "2026-12-23T18:44:59.341Z",
+  "pid": 1209756,
+  "ended": false
+}
