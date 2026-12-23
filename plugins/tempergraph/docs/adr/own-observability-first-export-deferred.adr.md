@@ -1,5 +1,7 @@
 # Ship tempergraph's own observability first, capture everything locally, and defer third-party telemetry export
 
+Stands beside [`trace-export-may-carry-text-to-the-operators-own-network`](trace-export-may-carry-text-to-the-operators-own-network.adr.md), which decides the exporter's design and that run text may go to a receiver on the operator's own machine or private network; this record keeps its decision for the first release.
+
 | | |
 |---|---|
 | Status | accepted |

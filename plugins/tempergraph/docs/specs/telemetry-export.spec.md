@@ -2,41 +2,48 @@
 
 ## Purpose
 
-The `otlp` sink ([CST](central-run-stats.spec.md), [ADR `cross-machine-stats-through-opt-in-sinks`](../adr/cross-machine-stats-through-opt-in-sinks.adr.md)) exports runs as OpenTelemetry traces and metrics to any OTLP receiver, so a team that already runs a tracing backend, or an operator who wants a local trace browser, can read runs there. It uses the GenAI semantic conventions where they fit and `tempergraph.*` names where they do not, under one pinned version ([research `opentelemetry-genai-conventions`](../research/opentelemetry-genai-conventions.rsrch.md), [ADR `telemetry-export-as-otel-genai-without-content`](../adr/telemetry-export-as-otel-genai-without-content.adr.md)), and never exports content. What a backend itself sends to its vendor is that backend's setting, which the operator checks before use. The exporter is deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)): until it is built, nothing is sent to any third-party tool.
+The `otlp` sink ([CST](central-run-stats.spec.md), [ADR `cross-machine-stats-through-opt-in-sinks`](../adr/cross-machine-stats-through-opt-in-sinks.adr.md)) exports runs as OpenTelemetry traces and metrics to any OTLP receiver, live as a run happens and from the store after the fact, so an operator can read runs in a trace browser such as Phoenix and a team can read them in a tracing backend it already runs. What a trace holds and the names it uses are in [TTM](telemetry-trace-mapping.spec.md); what text a sink may carry, and to whom, is in [TCL](telemetry-content-levels.spec.md); both use the GenAI semantic conventions where they fit and `tempergraph.*` names where they do not, under one pinned version ([research `opentelemetry-genai-conventions`](../research/opentelemetry-genai-conventions.rsrch.md), [ADR `trace-export-may-carry-text-to-the-operators-own-network`](../adr/trace-export-may-carry-text-to-the-operators-own-network.adr.md)). With no `otlp` sink nothing is exported, and an export never changes a run. What a backend itself sends to its vendor is that backend's setting, which the operator checks before use. Until the exporter is built an `otlp` sink is refused at configuration and nothing is sent to any receiver.
 
 ## Depends on
 
-- `central-run-stats.spec.md`: central run stats
-- `observability-and-cost.spec.md`: observability and cost
+- `central-run-stats.spec.md`: central run stats, the sink settings (CST-B10), the outbox and the `stats` verb (CST-B14)
 - `run-events.spec.md`: run events for observers
-- `security.spec.md`: canary (SEC-B2)
+- `telemetry-trace-mapping.spec.md`: the names of a trace (TTM-B1)
+- `telemetry-content-levels.spec.md`: the levels of text a sink may carry (TEL-B3)
+- `local-observability-store.spec.md`: the records a stored thread is read from (LOS-B16)
+
+## Does not own
+
+- What a trace holds, its names and its limits: `telemetry-trace-mapping.spec.md`
+- What text a level carries, scrubbing and the size of a text field: `telemetry-content-levels.spec.md`
 
 ## Behaviours
 
-### TEL-B1 One trace per segment
+### TEL-B1 A thread keeps one trace
 
-WHEN the segments of a thread are exported THE exporter SHALL send each segment, a start or a resume ([EVT](run-events.spec.md)), as a trace of its own.
+WHEN the segments of a thread are exported, by one process or several, or a thread is exported more than once, THE exporter SHALL give its trace and each of its spans the same ids each time, a segment being a start or a resume ([EVT](run-events.spec.md)).
 
-- GIVEN a run that pauses once and is resumed WHEN both segments are exported THEN the receiver holds two traces
-- GIVEN a run that never pauses WHEN its segment is exported THEN the receiver holds one trace
+- GIVEN a thread that paused once and was resumed in another process WHEN both segments are exported THEN both are spans of one trace
+- GIVEN a thread exported twice WHEN the two requests are compared THEN each span has the same trace id and span id in both
 
-### TEL-B2 Mixed executors
+### TEL-B12 One thread hash in the trace
 
-WHEN a run mixes executors THE exporter SHALL describe each session by its own executor: its `gen_ai.provider.name`, its `tempergraph.cost.estimated_usd`, and `tempergraph.cost.reported_usd` only when that executor reported a cost ([OBS](observability-and-cost.spec.md)).
+WHEN the segments of one thread are exported THE exporter SHALL identify the thread in its trace by one hash that is the same for every segment and every process and is not the thread's name ([CST-B11](central-run-stats.spec.md)).
 
-- GIVEN a step on `antigravity` and its judge on `claude` WHEN exported THEN the step's `invoke_agent` span has `gen_ai.provider.name` `gcp.gemini`, `tempergraph.cost.estimated_usd` set and `tempergraph.cost.reported_usd` absent, and the judge's span has both cost attributes
+- GIVEN a thread that paused once and was resumed WHEN both segments are exported THEN its `thread` span holds one hash, the same for both, and the hash is not the thread id
 
-### TEL-B3 No content
+### TEL-B13 A resumed segment continues the trace
 
-WHEN a run is exported THE exporter SHALL carry no prompt, output, tool input or evidence in any span, event, metric or resource attribute.
+WHEN a resumed segment is exported THE exporter SHALL send its `segment` span into the trace the thread already has, starting after the end of the previous segment.
 
-- GIVEN the canary test ([SEC-B2](security.spec.md)) WHEN every span and metric of a run is captured by an in-memory exporter THEN no attribute value, event or resource holds the canary
+- GIVEN a thread paused for 10 minutes and then resumed WHEN both segments are exported THEN the second `segment` span is in the first one's trace and starts 10 minutes after the first ends
 
-### TEL-B4 Receiver down
+### TEL-B4 Export never changes a run
 
-WHEN the receiver refuses connections as a run ends THE exporter SHALL leave the run's exit code unchanged.
+WHEN the receiver refuses connections, does not answer within 10 seconds or rejects a request, or the exporter itself fails, THE exporter SHALL leave the run's exit code, every verdict and every result unchanged.
 
 - GIVEN an endpoint that refuses connections WHEN a run ends THEN the run's exit code is unchanged
+- GIVEN an exporter that raises WHEN a gate derives a verdict THEN the verdict is the one it derives with no sink
 
 ### TEL-B5 Semconv pin
 
@@ -47,11 +54,43 @@ WHEN a sink's `semconv` names a version other than the one the engine release pi
 
 ### TEL-B6 Local only
 
-WHEN a run is preflighted with `local_only` `true` and an `endpoint` that does not resolve to a loopback address (`localhost`, `127.0.0.0/8` or `::1`) THE engine SHALL refuse the sink with a warning that names the endpoint, so the run starts and exports nothing.
+WHEN a run is preflighted with an `endpoint` that is not a local receiver (TEL-B41) and `local_only` is `true` or `content` is above `none` THE engine SHALL refuse the sink before anything is sent, with a warning that names the endpoint's host and the reason `not_local`, or `unresolved` when the host does not resolve, so the run starts and exports nothing to it.
 
-- GIVEN `local_only` left at its default and an endpoint `https://otel.example.com` WHEN a run is preflighted THEN the sink is refused with a warning naming the endpoint, the run starts and nothing is exported
-- GIVEN `local_only` at its default and an endpoint on `localhost`, in `127.0.0.0/8` or at `::1` WHEN a run is preflighted THEN the sink is accepted
-- GIVEN an operator who sends to a remote backend on purpose and sets `local_only` to `false` WHEN a run is preflighted with the endpoint `https://otel.example.com` THEN the sink is accepted
+- GIVEN `local_only` at its default and an endpoint `https://otel.example.com` WHEN a run is preflighted THEN the sink is refused with reason `not_local`, the run starts and nothing is sent
+- GIVEN `local_only` `false`, `content` at its default and that endpoint WHEN a run is preflighted THEN the sink is accepted
+- GIVEN `local_only` `false`, `content` `messages` and that endpoint WHEN a run is preflighted THEN the sink is refused with reason `not_local`
+
+### TEL-B41 A local receiver
+
+WHEN the engine decides whether an endpoint is a local receiver THE engine SHALL accept it only when every address its host resolves to is loopback (`127.0.0.0/8`, `::1`), private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`) or carrier-grade (`100.64.0.0/10`, the range private overlay networks use), or when its host is listed in the sink's `private_hosts`.
+
+- GIVEN endpoints on `localhost`, `10.1.2.3`, `192.168.1.5` and `100.101.102.103` WHEN each is decided THEN each is a local receiver
+- GIVEN a host that resolves to one private and one public address WHEN it is decided THEN it is not a local receiver
+- GIVEN a host listed in `private_hosts` that resolves to a public address WHEN it is decided THEN it is a local receiver
+
+### TEL-B42 The address is checked at every send
+
+WHEN a request is sent to a sink that requires a local receiver (TEL-B6) and its host, not listed in `private_hosts`, resolves at that moment to an address that is not local THE exporter SHALL send nothing to that address, drop the request's spans and record the reason `moved`.
+
+- GIVEN a host that resolved to `10.0.0.5` at preflight and resolves to `203.0.113.7` when the next request is sent WHEN the exporter sends THEN no byte goes to `203.0.113.7` and the recorded drops show the reason `moved`
+
+### TEL-B43 No redirect is followed
+
+WHEN a receiver answers a request with a redirect THE exporter SHALL follow it to no address, drop the request's spans and record the reason `redirect`.
+
+- GIVEN a loopback receiver that answers with a redirect to a public address WHEN the exporter sends THEN nothing is sent to the public address and the recorded drops show the reason `redirect`
+
+### TEL-B52 No proxy for a local-only sink
+
+WHEN a request is sent to a sink that requires a local receiver (TEL-B6) THE exporter SHALL connect to the resolved address directly and use no proxy that the environment or the exporter's own settings name (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `OTEL_EXPORTER_OTLP_*PROXY*`), so that no proxy forwards the request to another address.
+
+- GIVEN `HTTPS_PROXY` naming a proxy and a sink at `content` `messages` with a loopback endpoint WHEN the exporter sends THEN the connection goes to the loopback address and none goes to the proxy
+
+### TEL-B53 Only the operator's files set a level
+
+WHEN the engine reads `content`, `local_only` or `private_hosts` of a sink THE engine SHALL take them only from `config/sinks.json` of the home folder or the state root (CST-B10), and from no workflow package, no request or `--set` value, no environment variable and no output of a session.
+
+- GIVEN a workflow package that declares a sink or a `content` value, and a run started with `--set content=tools` WHEN the run is preflighted THEN the sink's level, local-only setting and private hosts are those of the two files, or the defaults when they name none
 
 ### TEL-B7 Off without an `otlp` sink
 
@@ -88,85 +127,6 @@ WHEN a run is exported THE exporter SHALL send only the signals the sink's `sign
 - GIVEN `signals` set to `metrics` WHEN a run is exported THEN the receiver gets metrics and no span
 - GIVEN a sink that sets no `signals` WHEN a run is exported THEN the receiver gets spans and metrics
 
-### TEL-B12 Segments share the thread hash
-
-WHEN the segments of one thread are exported THE exporter SHALL give their traces the same `tempergraph.thread_hash`.
-
-- GIVEN a run that pauses once and is resumed WHEN both segments are exported THEN the receiver holds two traces sharing `tempergraph.thread_hash`
-
-### TEL-B13 A resumed segment links back
-
-WHEN a resumed segment is exported THE exporter SHALL link the first span of its trace to the last span of the previous segment's trace.
-
-- GIVEN a run that pauses at a gate and is resumed WHEN both segments are exported THEN the second trace's root is linked to the first trace's last `gate` span
-
-### TEL-B14 Segment span
-
-WHEN a segment is exported THE exporter SHALL send the segment span, named `invoke_workflow {workflow}`, of kind INTERNAL, with `tempergraph.thread_hash`, `tempergraph.segment`, `tempergraph.workflow.version`, `tempergraph.origin`, `tempergraph.exit_code` and `tempergraph.exit_reason`.
-
-- GIVEN the second segment of workflow `release-notes`, ended with exit code 0 WHEN it is exported THEN its span is `invoke_workflow release-notes` of kind INTERNAL with `tempergraph.segment` 1 and `tempergraph.exit_code` 0
-
-### TEL-B15 Unit span
-
-WHEN a unit visit is exported THE exporter SHALL send a span named `unit {name}`, of kind INTERNAL, with `tempergraph.unit`, `tempergraph.visit` and `tempergraph.entered_from`.
-
-- GIVEN the second visit of unit `code`, entered by a trip back from unit `plan` WHEN it is exported THEN the span is `unit code` with `tempergraph.unit` `code`, `tempergraph.visit` 2 and `tempergraph.entered_from` `back:plan`
-
-### TEL-B16 Session span
-
-WHEN a step or judge session is exported THE exporter SHALL send a span named `invoke_agent {kind}`, of kind INTERNAL, with `gen_ai.agent.name` set to `<workflow>.<unit>.<kind>`, `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.usage.*`, `tempergraph.executor`, `tempergraph.cli_version`, `tempergraph.cost.estimated_usd`, `tempergraph.cost.reported_usd` when the executor reported a cost, and `tempergraph.outcome`.
-
-- GIVEN the judge session of unit `plan` in workflow `release-notes` on `claude` WHEN it is exported THEN the span is `invoke_agent judge` with `gen_ai.agent.name` `release-notes.plan.judge` and `tempergraph.executor` `claude`
-
-### TEL-B17 Model request span
-
-WHEN a model request of a `messages-api` session is exported THE exporter SHALL send a span named `chat {model}`, of kind CLIENT, with `gen_ai.usage.*` and `gen_ai.response.finish_reasons`.
-
-- GIVEN a `messages-api` step session that made two model requests WHEN it is exported THEN the trace holds two `chat` spans of kind CLIENT
-
-### TEL-B18 An agent session is one span
-
-WHEN a session on `claude`, `agent-sdk` or `antigravity` is exported THE exporter SHALL send it as one `invoke_agent` span and no `chat` span.
-
-- GIVEN a `claude` step session that made 12 model requests WHEN it is exported THEN the trace holds one `invoke_agent step` span for it and no `chat` span
-
-### TEL-B19 Tool span
-
-WHEN a tool call is exported THE exporter SHALL send a span named `execute_tool {name}`, of kind INTERNAL, with `gen_ai.tool.name`, `tempergraph.tool.capability` and `tempergraph.tool.ok`, never the call's arguments or results.
-
-- GIVEN a shell call `echo canary` that succeeds WHEN it is exported THEN the span is `execute_tool Bash` with `tempergraph.tool.capability` `shell` and `tempergraph.tool.ok` true, and holds neither the command nor its output
-
-### TEL-B20 Check span
-
-WHEN a check is exported THE exporter SHALL send a span named `check {unit}`, of kind INTERNAL, with `tempergraph.check.result` and `tempergraph.check.environmental`.
-
-- GIVEN a check of unit `plan` that fails because a tool is missing on the machine WHEN it is exported THEN the span is `check plan` with `tempergraph.check.result` `FAIL` and `tempergraph.check.environmental` true
-
-### TEL-B21 Gate span
-
-WHEN a gate is exported THE exporter SHALL send a span named `gate {unit}`, of kind INTERNAL, with `tempergraph.verdict`, `tempergraph.route_target`, `tempergraph.criteria.met` and `tempergraph.criteria.total`.
-
-- GIVEN a gate of unit `plan` that derived `PROCEED` with 4 of 4 criteria met and routed to unit `code` WHEN it is exported THEN the span is `gate plan` with `tempergraph.verdict` `PROCEED`, `tempergraph.route_target` `code`, `tempergraph.criteria.met` 4 and `tempergraph.criteria.total` 4
-
-### TEL-B22 Gate evaluation event
-
-WHEN a gate is exported THE exporter SHALL add the event `gen_ai.evaluation.result` to the gate's span, with `gen_ai.evaluation.score.value` set to the judge's confidence and `gen_ai.evaluation.score.label` set to the verdict.
-
-- GIVEN a gate whose judge reported confidence 0.85 and whose verdict is `RETRY` WHEN it is exported THEN its span holds one `gen_ai.evaluation.result` event with `gen_ai.evaluation.score.value` 0.85 and `gen_ai.evaluation.score.label` `RETRY`
-
-### TEL-B23 Pause event
-
-WHEN a run pauses THE exporter SHALL add the event `tempergraph.pause` to the segment span, with the pause kind and `tempergraph.decisions`.
-
-- GIVEN a run that pauses at a gate for a person WHEN its segment is exported THEN the segment span holds one `tempergraph.pause` event with the pause kind and `tempergraph.decisions`
-
-### TEL-B24 Provider names
-
-WHEN a session is exported THE exporter SHALL set `gen_ai.provider.name` to `anthropic` for `claude`, `agent-sdk` and `messages-api`, to the cloud provider's name when the executor's binding routes through one, and to `gcp.gemini` for `antigravity`.
-
-- GIVEN an `antigravity` session WHEN it is exported THEN `gen_ai.provider.name` is `gcp.gemini`
-- GIVEN a `messages-api` session whose binding routes through a cloud provider WHEN it is exported THEN `gen_ai.provider.name` is that provider's name
-
 ### TEL-B25 Token usage
 
 WHEN a session is exported THE exporter SHALL record its tokens in the histogram `gen_ai.client.token.usage`, with `gen_ai.token.type`, the provider, the model, `tempergraph.executor` and `tempergraph.kind`.
@@ -195,7 +155,7 @@ WHEN a session is exported THE exporter SHALL add its reported cost in USD to th
 
 WHEN a gate derives a verdict THE exporter SHALL add 1 to the counter `tempergraph.gate.verdicts`, with the attributes workflow, unit and verdict.
 
-- GIVEN two gates of unit `plan` that derived `RETRY` and then `PROCEED` WHEN they are exported THEN `tempergraph.gate.verdicts` holds 1 for `RETRY` and 1 for `PROCEED` under unit `plan`
+- GIVEN two gates of one unit that derived `RETRY` and then `PROCEED` WHEN they are exported THEN `tempergraph.gate.verdicts` holds 1 for `RETRY` and 1 for `PROCEED` under that unit
 
 ### TEL-B30 Run counter
 
@@ -225,15 +185,22 @@ WHEN a run is exported THE exporter SHALL set the resource attributes `tempergra
 
 ### TEL-B34 A full queue drops spans
 
-WHEN more than 2 048 spans are waiting to be exported THE exporter SHALL drop the spans that do not fit, counting the drop on the segment span.
+WHEN more than 2 048 spans are waiting to be exported THE exporter SHALL drop the spans that do not fit, counting the drop with the reason `full`.
 
-- GIVEN a receiver that answers no request WHEN a run makes 3 000 spans THEN the spans beyond the 2 048 waiting are dropped and the segment span records how many
+- GIVEN a receiver that answers no request WHEN a run makes 3 000 spans THEN the spans beyond the 2 048 waiting are dropped and the recorded drops show `full` with their number
 
 ### TEL-B35 Export timeout
 
 WHEN a receiver has not answered an export request after 10 seconds THE exporter SHALL stop waiting for that request.
 
 - GIVEN a receiver that accepts the connection and never answers WHEN a run ends THEN the exporter stops waiting for it after 10 seconds
+
+### TEL-B44 A bound on the wall time the export adds
+
+WHEN a run executes and ends THE exporter SHALL add to the run's wall time no more than the sink's `max_wait_s` in all, default 15 seconds.
+
+- GIVEN a receiver that accepts connections and never answers and a run of three units WHEN the run ends THEN its wall time is at most 15 seconds longer than the same run with no sink
+- GIVEN the same receiver and a sink whose `max_wait_s` is 5 WHEN the run ends THEN its wall time is at most 5 seconds longer
 
 ### TEL-B36 Unsent spans go to the outbox
 
@@ -247,11 +214,24 @@ WHEN the sink is flushed THE exporter SHALL send the OTLP JSON spans waiting in 
 
 - GIVEN spans in the sink's outbox and a receiver that is reachable again WHEN `stats flush` runs THEN the receiver gets those spans
 
+### TEL-B45 Counts are recorded
+
+WHEN a run ends THE exporter SHALL record for each `otlp` sink the number of spans it sent, the number it dropped for each reason word and the number it wrote to the outbox.
+
+- GIVEN a run of 3 000 spans against a receiver that answers no request WHEN it ends THEN the record holds the spans dropped for `full` and the spans written to the outbox
+
+### TEL-B46 A verb shows what was dropped
+
+WHEN `stats --drops [--since <date>] [--json]` runs THE engine SHALL print, from the recorded counts, for each `otlp` sink and each run since the date the spans sent, dropped with each reason word and written to the outbox, and send and change nothing ([CST-B14](central-run-stats.spec.md)).
+
+- GIVEN a run that dropped 952 spans for a full queue WHEN `stats --drops` runs THEN it shows 952 with the reason `full` for that run and sink
+- GIVEN no `otlp` sink WHEN `stats --drops` runs THEN it says that no sink exports and exits 0
+
 ### TEL-B38 Missing extra
 
-WHEN an `otlp` sink is configured and `tempergraph[otel]` is not installed THE engine SHALL start the run with a recorded preflight warning, exporting nothing.
+WHEN an `otlp` sink is configured and `tempergraph[otel]` is not installed THE engine SHALL start the run with a recorded preflight warning that gives the command `pip install 'tempergraph[otel]'` on one line, exporting nothing.
 
-- GIVEN an `otlp` sink and an install without the `tempergraph[otel]` extra WHEN a run is preflighted THEN a warning says the extra is missing, the warning is recorded, the run starts and nothing is exported
+- GIVEN an `otlp` sink and an install without the `tempergraph[otel]` extra WHEN a run is preflighted THEN a warning with that command is recorded, the run starts and nothing is exported
 
 ### TEL-B39 Missing header file
 
@@ -261,25 +241,57 @@ WHEN the file a sink's `headers_profile` names is missing THE engine SHALL disab
 
 ### TEL-B40 Long values are cut
 
-WHEN an attribute value is longer than 256 characters THE exporter SHALL send no more than 256 characters of it.
+WHEN an attribute value that is not a text field of a content level is longer than 256 characters THE exporter SHALL send no more than 256 characters of it.
 
-- GIVEN an attribute value of 300 characters WHEN it is exported THEN the receiver gets at most 256 characters of it
+- GIVEN an attribute value of 300 characters that is not a text field WHEN it is exported THEN the receiver gets at most 256 characters of it
+
+### TEL-B47 A stored thread is exported on request
+
+WHEN `stats export <thread> [--sink <name>]` runs THE engine SHALL send the stored thread to the named `otlp` sink, or the only one, with the names of [TTM-B1](telemetry-trace-mapping.spec.md), the content rules of [TEL-B3](telemetry-content-levels.spec.md) and the refusal of TEL-B6, from the records the store still holds ([LOS-B16](local-observability-store.spec.md)), and print the number of spans sent, writing nothing to the state root.
+
+- GIVEN a thread that finished a week ago and a receiver started today WHEN `stats export` runs for it THEN the receiver shows the thread as one trace
+- GIVEN a thread whose session logs were pruned and a sink at `content` `messages` WHEN `stats export` runs THEN its session spans hold no prompt or reply and list them as missing
+- GIVEN two `otlp` sinks and no `--sink` WHEN `stats export` runs THEN it exits 2, names the sinks and sends nothing
+
+### TEL-B48 The threads of a window are exported on request
+
+WHEN `stats export --since <date> [--sink <name>]` runs THE engine SHALL do for each thread that finished on or after the date what TEL-B47 does for one thread, and print the number of threads and spans sent.
+
+- GIVEN 3 threads that finished after the date and 2 before it WHEN the verb runs THEN 3 threads are sent
+
+### TEL-B49 Sink settings and their defaults
+
+WHEN a sink of kind `otlp` is read from `config/sinks.json` THE engine SHALL read, besides the settings of [CST-B10](central-run-stats.spec.md), `endpoint`, `headers_profile`, `signals`, `semconv`, `local_only` (default `true`), `content` (`none`, `messages` or `tools`; default `none`), `private_hosts` (default empty), `conventions` (`genai` or `both`; default `genai`), `max_text_chars` (default 16 000) and `max_wait_s` (default 15).
+
+- GIVEN an `otlp` sink that sets only `endpoint` WHEN it is read THEN `local_only` is `true`, `content` is `none` and `conventions` is `genai`
+
+### TEL-B50 A setting that holds another value
+
+WHEN a sink's `content` or `conventions` holds a value that TEL-B49 does not list THE engine SHALL refuse the sink with the reason `bad_setting`, so the run starts and exports nothing to it.
+
+- GIVEN `content` set to `all` WHEN a run is preflighted THEN the sink is refused with the reason `bad_setting` and the run starts
+
+### TEL-B51 Reason words are a closed set
+
+WHEN the engine records why a sink was refused or why spans were dropped THE engine SHALL use one of `not_local`, `unresolved`, `bad_setting`, `moved`, `redirect` or `full`, and no other word.
+
+- GIVEN a sink refused for a host that does not resolve WHEN the refusal is read THEN its reason is `unresolved`
 
 ## Acceptance criteria
 
-- TEL-AC1 (TEL-B1, TEL-B2, TEL-B12, TEL-B13, TEL-B14, TEL-B15, TEL-B16, TEL-B17, TEL-B18, TEL-B19, TEL-B20, TEL-B21, TEL-B22, TEL-B23, TEL-B24, TEL-B32, TEL-B33): An in-memory exporter test reproduces the traces, spans, events, attributes and resource attributes these behaviours name, for a fixture run on each executor
-- TEL-AC2 (TEL-B3): A run with the canary of [SEC-B2](security.spec.md) planted in every free-text field it lists exports no span, event, metric or resource attribute that holds the canary
-- TEL-AC3 (TEL-B4): A failure injected into the exporter leaves the run's exit code unchanged
-- TEL-AC4 (TEL-B14, TEL-B15, TEL-B16, TEL-B17, TEL-B19, TEL-B20, TEL-B21, TEL-B22, TEL-B23, TEL-B24, TEL-B25, TEL-B26, TEL-B27, TEL-B28, TEL-B29, TEL-B30, TEL-B31, TEL-B32, TEL-B33): A drift test compares every span, event, attribute, metric and resource-attribute name in these behaviours with the names a fixture run exports, and fails when either side holds a name the other lacks
+- TEL-AC1 (TEL-B1, TEL-B12, TEL-B13, TEL-B32, TEL-B33): An in-memory exporter test gives a fixture thread exported by two processes one trace, one hash and the same span ids when exported again, with the second segment after the first, and reproduces the resource attributes these behaviours name
+- TEL-AC3 (TEL-B4): A failure injected into the exporter leaves the run's exit code and every verdict unchanged
+- TEL-AC4 (TEL-B25, TEL-B26, TEL-B27, TEL-B28, TEL-B29, TEL-B30, TEL-B31, TEL-B32, TEL-B33): A drift test compares every metric and resource-attribute name in these behaviours with the names a fixture run exports, and fails when either side holds a name the other lacks
 - TEL-AC5 (TEL-B25, TEL-B26, TEL-B27, TEL-B28, TEL-B29, TEL-B30, TEL-B31): An in-memory metric reader over a fixture run holds each of the seven metrics with the instrument and attributes its behaviour names
 - TEL-AC6 (TEL-B7, TEL-B8, TEL-B11): A stub receiver gets no request from a run with no `otlp` sink, and from a run with one gets what the sink's `endpoint` and `signals` select, over gRPC and over HTTP/protobuf
 - TEL-AC7 (TEL-B9, TEL-B10): A stub receiver sees the header lines of the `headers_profile` on every request, and a header value planted there is in no log, record or error text, also when the receiver rejects the request
-- TEL-AC8 (TEL-B5, TEL-B6): A preflight with a `semconv` other than the engine release's pin, or with an `endpoint` that is not loopback under `local_only` `true`, refuses the sink, starts the run and exports nothing, while the pinned `semconv` and a loopback `endpoint` are accepted
-- TEL-AC9 (TEL-B38, TEL-B39): A run with an `otlp` sink and no `tempergraph[otel]`, or with a `headers_profile` that names a missing file, starts, exports nothing to that sink and records why
-- TEL-AC10 (TEL-B34, TEL-B35): Against a receiver that answers no request, a run that makes more than 2 048 spans drops the surplus and records the number on its segment span, and the exporter gives up on a request after 10 seconds
+- TEL-AC8 (TEL-B5, TEL-B6, TEL-B41): A preflight with a `semconv` other than the engine release's pin, or with an `endpoint` that is not a local receiver under `local_only` `true` or `content` above `none`, refuses the sink with its reason word, starts the run and exports nothing, while the pinned `semconv` and a loopback, private, carrier-grade or listed endpoint are accepted; with `content` `messages` and a public endpoint nothing is sent and the refusal names the reason
+- TEL-AC17 (TEL-B52, TEL-B53): With `HTTPS_PROXY` set, a stub proxy gets no byte of a request to a loopback receiver of a sink that requires a local receiver, and a package declaration or `--set content=tools` leaves a sink at the level its two files give
+- TEL-AC9 (TEL-B38, TEL-B39): A run with an `otlp` sink and no `tempergraph[otel]`, or with a `headers_profile` that names a missing file, starts, exports nothing to that sink and records why, the first warning holding the install command
+- TEL-AC10 (TEL-B34, TEL-B35, TEL-B44, TEL-B45): Against a receiver that answers no request, a run that makes more than 2 048 spans drops the surplus with the reason `full` and records the number, the exporter gives up on a request after 10 seconds and the run's wall time grows by at most `max_wait_s`
 - TEL-AC11 (TEL-B36, TEL-B37): After a run ends against a receiver that refuses connections, its spans are in the sink's outbox as OTLP JSON, and `stats flush` sends them once the receiver is back
-- TEL-AC12 (TEL-B40): An attribute value of 300 characters reaches the receiver as at most 256 characters
-
-## Open questions
-
-- Which backend does the owner read the export in first? The design names none and assumes any OTLP receiver ([research `opentelemetry-genai-conventions`](../research/opentelemetry-genai-conventions.rsrch.md)). Owner: owner. Until it is answered the exporter prefers no backend.
+- TEL-AC12 (TEL-B40): An attribute value of 300 characters that is not a text field reaches the receiver as at most 256 characters
+- TEL-AC13 (TEL-B42, TEL-B43): A host that resolves to a public address at send time receives no byte, and a redirect to a public address is not followed, each with its reason word in the recorded drops
+- TEL-AC14 (TEL-B46): After a fixture run that dropped spans, `stats --drops` shows their number and reason word for that run and sink and changes no file
+- TEL-AC15 (TEL-B47, TEL-B48): A fixture state root holding a finished thread and a receiver started afterwards gets the thread as one trace from `stats export`, and the threads of a window from `stats export --since`, with the content rules of the sink's level
+- TEL-AC16 (TEL-B49, TEL-B50, TEL-B51): A sink that sets only `endpoint` takes the defaults the behaviour lists, a `content` or `conventions` value outside its set is refused with `bad_setting`, and every recorded reason is one of the six words

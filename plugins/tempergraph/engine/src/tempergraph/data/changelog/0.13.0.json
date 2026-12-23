@@ -210,6 +210,23 @@
       "kind": "changed",
       "breaking": false,
       "surface": "document",
+      "subject": "A run can be specified as a trace in a trace browser, with prompt and reply text only for a receiver on the operator's own machine or private network: new and changed specifications, one decision record and a guide section describe it, and none of it is built yet.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documents only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "Specified, not yet built: a thread exports as one trace to any OTLP receiver, with prompt and reply text only for the operator's own network.",
+      "group": "Runs",
+      "note": "Two new specifications, telemetry trace mapping and telemetry content levels, and changes to the telemetry export, security and central run stats specifications state how any workflow's runs are exported as one OpenTelemetry trace for each thread, readable in Arize Phoenix: every name in one table, the content levels none, messages and tools, the receivers a level above none accepts (loopback, private ranges, the carrier-grade range and hosts the operator lists), scrubbing and a size bound for text, export of stored threads and a reading verb for dropped spans. One decision record replaces the earlier decision that the export never carries content, and the running-workflows guide gains a section. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and an otlp sink is still refused."
+    },
+    {
+      "id": "E0.13.0-11",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
       "subject": "The `evals` skill tells an agent to re-score stale judges before a release, to read the session of a failed case before changing a prompt, and to include refuse, ask-back and do-nothing cases; the `release-content` skill shows the judge states for the pull request.",
       "detect": [],
       "migrate": {
@@ -221,7 +238,7 @@
       "group": "Evaluation"
     },
     {
-      "id": "E0.13.0-11",
+      "id": "E0.13.0-12",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -246,7 +263,7 @@
       "note": "author intake takes --seed to tie one example file to a seed of a judged criterion. scaffold then writes one candidate case per seed under evals/calibration for each criterion whose met and unmet seeds it holds examples of, with no label, and lists in seeds_not_written each seed it could not build and why; it invents no content. author verify still passes when rungs 8 and 9 were skipped, but its report, its --json (measured) and the verify record in authoring.json now say the judges were not measured, name each judged gate with its evals bar state, and name --judge-seeds and --trial --case. The author skill now also asks for a refusal example and an awkward input for each judged gate."
     },
     {
-      "id": "E0.13.0-12",
+      "id": "E0.13.0-13",
       "audience": "operator",
       "kind": "added",
       "breaking": false,
@@ -265,7 +282,7 @@
       "note": "Until now a step case of a mapped step could not run: the map had no list to read. A case now holds `item`, a string or an object with an `id` and a `text`, in the form a map's list holds an item. Each trial runs the step once on that item in a fresh repository made from the case's workspace, with the unit's own prompt, check, judge and budgets, and records the same row as for any step. The list is read from the file the case's inputs name under the list's key, or from a list the trial writes when they name none. A case of a mapped step with no item or a wrong one, and a case of a step that is not mapped that holds an item, is listed invalid with its reason."
     },
     {
-      "id": "E0.13.0-13",
+      "id": "E0.13.0-14",
       "audience": "operator",
       "kind": "behaviour",
       "breaking": false,

@@ -30,6 +30,7 @@ Each record states one decision, the options weighed, and when to revisit it. Al
 | [`one-local-store-layout-with-a-manifest`](one-local-store-layout-with-a-manifest.adr.md) | One versioned layout for everything a repository's runs leave, with manual retention | proposed |
 | [`cross-machine-stats-through-opt-in-sinks`](cross-machine-stats-through-opt-in-sinks.adr.md) | Gather numbers across machines through opt-in, metadata-only sinks; no tempergraph server | proposed |
 | [`telemetry-export-as-otel-genai-without-content`](telemetry-export-as-otel-genai-without-content.adr.md) | Export telemetry as OpenTelemetry with the GenAI conventions, pinned, never with content | proposed |
+| [`trace-export-may-carry-text-to-the-operators-own-network`](trace-export-may-carry-text-to-the-operators-own-network.adr.md) | Export runs as OpenTelemetry traces and let the operator send run text to a receiver on their own machine or private network | proposed |
 | [`in-process-observers-and-wider-hook-events`](in-process-observers-and-wider-hook-events.adr.md) | Add an in-process observer interface for exporters, and widen lifecycle hook events | proposed |
 | [`stop-verb-as-the-only-observer-control`](stop-verb-as-the-only-observer-control.adr.md) | A stop verb with drain is the only run control an observer may ask for | proposed |
 | [`own-observability-first-export-deferred`](own-observability-first-export-deferred.adr.md) | Ship tempergraph's own observability first, capture everything locally, defer third-party export | accepted |
