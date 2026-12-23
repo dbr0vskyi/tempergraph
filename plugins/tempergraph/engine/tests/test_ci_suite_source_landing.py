@@ -11,7 +11,10 @@ import pytest
 
 from tests.test_ci_suite_source_reads import (
     ENGINE,
+    SUITE_JOBS,
     World,
+    all_jobs,
+    expect_word,
     world,  # noqa: F401  (the fixture)
 )
 
@@ -34,3 +37,9 @@ def test_an_abbreviated_commit_id_is_pushed_nowhere(world: World) -> None:  # no
     res = world.ask(ENGINE, commit=world.sha[:12])
     assert res.answer is not None and res.answer["finished"] is False and res.answer["tail"] == "other commit"
     assert world.changes() == [] and world.ref_log() == []
+
+
+def test_a_job_with_no_conclusion_in_an_ended_run_is_still_running_not_a_fail(world: World) -> None:  # noqa: F811
+    # CIS-B24, AC 3
+    world.add_run(jobs=all_jobs({SUITE_JOBS[1]: ""}))
+    expect_word(world.ask(ENGINE), world, ENGINE, "job still running")

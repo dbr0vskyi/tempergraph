@@ -215,6 +215,8 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
         raise Fail(CANCELLED)
     if any(conclusion is None for conclusion in read.values()):
         raise Fail(MISSING)
+    if "" in read.values():  # a job of an ended run whose conclusion the host does not give
+        raise Fail(STILL_RUNNING)
     if "skipped" in read.values():
         raise Fail(SKIPPED)
     ok = [f"{name}: {c}" for name, c in read.items() if c == "success"]
