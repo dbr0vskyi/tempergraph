@@ -82,6 +82,26 @@
       "line": "The engine can state what it would give Antigravity for a step and a read-only session in a test only; no user-visible behaviour changes.",
       "group": "Runs",
       "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.13.0-5",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A judge's behaviour is counted from ordinary runs, and its faults become findings that name the gate and the criterion.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or stored document of a workflow has to change; records written before this version read as not recorded"
+      },
+      "proof": [
+        "JFF-AC6",
+        "JFF-AC7"
+      ],
+      "line": "A run keeps the reason of every grade that is not met and both passes of a re-read; report --judges counts how a judge behaves, and judge faults become findings.",
+      "group": "Improvement loop",
+      "note": "A run now keeps the evidence, place and fix of every grade that is not met, and the first grades that a re-read replaced; status --detail and why --full show them, with the words the judge gave none where it left a text empty. The new verb report --judges <workflow> counts, from run records and with no model call, how each judged criterion was graded, paused, re-read, flipped and answered, labelled as a count from runs and not a calibration; report --loop shows the three largest shares. A pause for an unread place, a grade that could not be verified, a repeated block and a flip each make a finding that names the gate and the criterion; such a finding is decided by the program, joins the issue already filed under the pause's general cause, and carries no text a judge wrote."
     }
   ],
   "release": {
