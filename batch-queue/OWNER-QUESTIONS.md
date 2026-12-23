@@ -36,13 +36,15 @@ State on 2026-12-22 (holds over the lines of 2026-12-18 where they differ): the 
 
 State on 2026-12-23 (holds over the lines of 2026-12-22 where they differ): nine questions are new, Q86 to Q94, all from the landings and pauses of 2026-12-22 and 2026-12-23. Q86 (the new proposed record about short commands that replaces an accepted record, landed by the operator as proposed-and-built) and Q88 (whether `run.outside_results` is switched on, with the stated limits) are the owner's; Q89 (the fixture script of `jm1`) holds the landing of `jm1` only if editing the fixture files cannot close the difference; Q87, Q90, Q91, Q92, Q93 and Q94 hold no run. Q85 (the PyPI publish of 0.12.1) is still open and carries a dated note instead of a new number. Q79 to Q84 are as on 2026-12-22. The owner's sentence of 2026-12-22 ("simplify it in case it will increase efficiency of the loop", D200) shelves the step-trial build, which does not change what Q79 to Q84 ask. The operator's decisions of this period are D187 to D215 in `HANDOVER.md`, "Decided 2026-12-22 to 2026-12-23". No question holds a live run.
 
+State on 2026-12-23, night (holds over the lines of 2026-12-23 where they differ): seven questions are new, Q95 to Q101, from the landings and decisions of 2026-12-23 (D216 to D248). Q88 is answered by the owner ("I'm fine use ci runs", D222). The owner's sentences of 2026-12-23 bear on Q79, Q80 and Q82 (see each question; the notes do not say they answer them). Q95 (the record on the loop's max effort and the efforts now sent), Q96 (the default autonomy `propose`), Q97 (what "kept" means when the loop tries a change on real runs, and the switch's default), Q98 (design points of the telemetry export), Q99 (the new proposed record on traces with text) and Q100 (design points of the evals landing) are the owner's; Q101 (pinning the model command) needs no answer unless the owner wants it. Only Q95 and Q96 hold queued work (`ef1`; the landing flag of `pa1`); the others hold no run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q95.
+- Ids are stable: a removed id is not reused. The next free id is Q102.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -323,6 +325,8 @@ The loop proposes nothing today: the proposing code is built (`improve/autonomy.
 
 The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: c (as it is). The first demonstration can run with a person-started proposal.
 
+Update of 2026-12-23, night: the owner said the loop should propose in every mode (D221) and may try a proposal on real runs (D222). `pa1` builds the first and flags the default autonomy `propose` for correction (Q96); the notes do not say the owner has chosen between a, b and c above.
+
 ### Q80. Is temperspec made `stable`, or is PRP-B23 amended so that the loop may propose in dev mode? (loop closure analysis, D180)
 
 PRP-B23 says: propose nothing in dev mode or at `record`. The package runs in mode `dev` (`contracts.py` defaults to it; no file of the package sets it). Mode `stable` has side effects (inference from SIL-B10, `definition.py` and `promotion-check.spec.md`): the friction lens narrows to named signals, so findings fall; the audit asks for a run cost cap; `docs_check` turns warnings into errors; the stage becomes `local-stable`.
@@ -332,6 +336,8 @@ PRP-B23 says: propose nothing in dev mode or at `record`. The package runs in mo
 - c. Keep both; a person starts proposals. Trade-off: the loop does not close by itself.
 
 The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: c.
+
+Update of 2026-12-23, night: the owner said "we should have proposal not only in stable mode but always" (D221). The operator reads this as option b (the loop may propose in dev mode) and `pa1` is built on it; the notes do not say the owner marked Q80 answered. Meanwhile: b as built in `pa1`, until it lands.
 
 ### Q81. What are the trial, monthly and daily caps for improvement spend, and the cap of a step trial? (loop closure analysis, D180; `tm2` landing review, D183)
 
@@ -351,6 +357,8 @@ The 200 labels of `independent_review` (50 cases times 4 criteria) were recorded
 - b. No: a sample or all must be read case by case first. Trade-off: no judge-graded trial target until then.
 
 The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: b (no judge is accepted).
+
+Update of 2026-12-23, night: the owner decided "1. Allow, person is optional in case we have real runs" for judge evidence (D217). The notes do not say that bulk-confirmed labels now count as gold; `ev1` designs how evidence counts by kind, and the labelling step for the owner is dropped.
 
 ### Q83. May the loop itself open a pull request for a step-level win whose outcome effect is unknown? (`tm2` landing review, D183)
 
@@ -406,6 +414,8 @@ The switch is OFF by default. The landing states its limits: a writer with the s
 - c. Decide the isolation of machine-run commands first (state root out of a step's reach, or the layout verified before each start), then switch on. Trade-off: a design and a request first.
 
 The operator's notes give: "OWNER: (1) do not switch the feature on for a workflow whose steps' test code is untrusted until the state root is out of a step's reach or the layout is verified before each start; (2) the wider class (code a gate runs on the machine can write the state root) needs a decision: isolation of machine-run commands." Meanwhile: a (it stays off).
+
+**Answered 2026-12-23 by the owner (D222), in the notes' words: "I'm fine use ci runs".** The operator put `run.outside_results=true` into its start script for new runs (not for `le1` and `jm1`, whose bases lack the program). The notes do not say that the owner chose between the options above one by one or saw each limit; the owner's point (2), the wider class (code a gate runs on the machine can write the state root), is not answered. The first real push of a throwaway ref by the program has not happened; it is left to the first run with the switch on.
 
 ### Q89. Does `jm1` get the repository's fixture script, or is the script declared an allowed command? (`jm1` pause, D207, D208)
 
@@ -464,6 +474,70 @@ Two short slots beside a 4-worker suite on 4 cores slow the suite: the engine su
 
 The operator's notes give: "WATCH: two short slots beside a 4-worker suite on 4 cores slow the suite; if suites keep passing 90 min, lower run.command_turn_short_slots to 1." Meanwhile: a, the operator watching.
 
+### Q95. Is the accepted record on the loop's max effort superseded, and do the loop's sessions without tools get their declared effort? (`hand/judge-records`, landed in `a579445c4`; D229, D240)
+
+The accepted record `the-loop-thinks-at-max-effort-on-the-medium-tier` says the loop thinks at max. The code does not send an effort to a loop session without tools (the landing records it as `held_for_owner`). Before the landing a judge's declared effort was never sent on the `claude` executor; now judges of ordinary runs and of scoring get it: discovery_short, discovery, plan and code `high`, the others `medium`; the proposal judge declares `max` and is now sent it. Cost and time per judge session are NOT measured. A superseding record is the owner's call (an accepted record's body is never edited). The operator's decision D229 (2): the loop's own review sessions stay as they run today and their records say so; sending `max` would raise the loop's bill. The operator told the owner it would write `ef1` (loop sessions without tools are sent their declared effort) unless told otherwise.
+
+- a. Supersede the record and send the declared effort to the loop's sessions (`ef1`). Trade-off: the loop's bill goes up; the record matches the code.
+- b. Supersede the record with the rule as the code has it (no effort for tool-less loop sessions). Trade-off: the loop's sessions think at the command's default.
+- c. Keep the record and change the code to match it by another request. Trade-off: the same as a.
+
+The operator's recommendation as the notes give it: `ef1` is to be written unless the owner says otherwise (the notes do not name the record's replacement). What waits: `ef1` (not written; after `rv1`); nothing else. Meanwhile: the loop's sessions run as they do today.
+
+### Q96. Is the default improvement autonomy `propose`? (`pa1`, D221; Q79, Q80)
+
+The owner said "we should have proposal not only in stable mode but always". `pa1` makes the loop propose in every improvement mode, with a spend limit in every mode, an untried proposal saying so and skips counted by reason. The operator read "always" as also the default autonomy level becoming `propose` (it is `file` today and a package test pins it); the request flags this for the owner's correction at the landing. At `propose` the loop pushes a branch and opens draft pull requests from this account without a person asking each time.
+
+- a. Default `propose`. Trade-off: draft pull requests open without a person asking.
+- b. Default stays `file`; the loop proposes in every mode only where a person or a setting sets `propose`. Trade-off: the loop closes only on a setting.
+
+The operator's recommendation: none recorded; the operator's reading is a (flagged). What waits: the landing of `pa1` (the owner's correction is asked at the landing). Meanwhile: a, as built.
+
+### Q97. What does "kept" mean when the loop tries its own change on real runs, and what is the default of the switch? (`cl1`, D220, D222)
+
+The owner answered "Loop may try a proposal on real runs" to the operator's question whether the loop may propose and try changes by itself for prompts and lessons only with automatic revert. The operator reads this as yes, within what it proposed: one small change to a workflow's prompt or lessons as a candidate version; a share of the following real runs go through it; the recurrence of the targeted cause is compared with guards on cost, pauses and escapes; kept or reverted by itself; no case sets and no separate spend; only frequent causes decidable at about ten runs a day; a change to what grades the work needs stricter evidence. The notes do not say whether the owner's sentence also covers each limit. `cl1` (documents only; 2.48 USD at 21:45 UTC, rewound to triage after a list stop) puts "kept" and the default of the switch before the owner as options; its options are not in the notes yet.
+
+The operator's recommendation: none recorded. What waits: the build request after `cl1` lands and after `ev1` lands (the design sits on top of `ev1`). Meanwhile: nothing is tried on real runs.
+
+### Q98. Which design points of the telemetry export stand? (`tel1` landing review, trunk `228b8c724`, D239)
+
+The review lists design points for the owner:
+1. which semantic-conventions version to pin (criterion 4 is "partly": the version is named nowhere);
+2. link-local addresses (refused, but unstated) and IPv4-mapped IPv6 addresses (refused even when private);
+3. `private_hosts` skips the re-resolution check by design;
+4. the literal text of the cut marker is not fixed;
+5. trust in the state-root config file: the build must prove that no session can write `<state root>/config`;
+6. metrics stay in the export spec though named later work.
+
+Not verified by the review: Phoenix with a real trace; the singular `gen_ai.output.message` on Phoenix's page against the registry's plural.
+
+The operator's recommendation: none recorded. What waits: the notes do not say; `tel2` (a trace without text) started without waiting for these, and `tel3` (levels with text) is to be written after `tel2`, so points 4 and 5 meet it. Meanwhile: the spec as landed.
+
+### Q99. Is the new proposed record on traces with text accepted? (`tel1`, `trace-export-may-carry-text-to-the-operators-own-network`, D217, D239)
+
+The owner allowed trace text to a local receiver the owner names ("2. Allow"). `tel1` wrote a NEW PROPOSED decision record, `trace-export-may-carry-text-to-the-operators-own-network`, which the landing review leaves for the owner's review. The accepted record `own-observability-first-export-deferred` gained exactly one pointer paragraph, its body untouched.
+
+- a. Accept it. Trade-off: the rule that text may leave only to a named local receiver becomes a standing decision.
+- b. Change it (the owner names how). Trade-off: another landing.
+- c. Leave it proposed until `tel3` builds the levels with text. Trade-off: the build stands on a proposed record.
+
+The operator's recommendation: none recorded. What waits: nothing is held by it; `tel2` sends no text. Meanwhile: c.
+
+### Q100. Do the design points of the `land/evals` landing stand? (landing review of `a579445c4`, D242)
+
+Left by the review as design points: (1) three reading step cases (rg-05, rg-07, rg-08) are marked `covered` though their assertions cannot tell a well-cited wrong finding from a right one; (2) `SBD-AC9` is defined twice in `site-build.spec.md` (already so on trunk before the landing); (3) the efforts now sent to judges (Q95); (4) the 430 proposed labels of `hand/real-cases` are agent proposals, unconfirmed, and by the owner's rule of D217 nobody has to label them (a reading list for the 44 gate escapes exists and is optional); (5) the five `code` step cases wait for `st2` and a package change.
+
+The operator's recommendation: none recorded. What waits: nothing waits on the owner; points 1 and 2 are for a later request. Meanwhile: as landed.
+
+### Q101. Is the model command pinned? (D237)
+
+The model command on the machine changed from cli 2.1.332 to cli 2.1.357 at about 19:13 UTC on 2026-12-23, and sessions run on `claude-sonnet-5-6` (they ran on `claude-sonnet-5-5`). The engine's tested range for this executor is `>=2.1.329,<=2.1.332`. Runs work. The new stream shapes of an expired sign-in are the defect of request `au1`. Every judge score recorded on the older model is stale by model; counts that compare runs before and after 19:13 UTC compare two models.
+
+- a. Do not pin; watch the stream shapes. Trade-off: further changes arrive without notice.
+- b. Pin the command to a version the engine's range names. Trade-off: the machine stops getting the newer model's behaviour.
+
+The notes say: "OWNER: nothing to decide unless the owner wants the command pinned." The operator's recommendation: none recorded. What waits: nothing. Meanwhile: a.
+
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
 Neither is landed. `q7` met its three criteria but the landing review found two defects (D48); `q7b` was stopped because its criterion needs an engine change: a unit cannot read the gate verdict of one item of a map (comment on #391; branch `tg/temperspec/q7b`). The hand-over of 2026-12-09 still lists Q52 as the owner's. The options and the recommendation are in D48 and the comment on #391; the operator's notes of this pass do not restate them.
@@ -488,6 +562,7 @@ Meanwhile: the limit behaves as the landed code says.
 - Terms of a scripted consumer sign-in for `agy` (D150): not legal advice; the sign-in, the isolated config home probe P-AG-1 and any credential are the owner's.
 - Operator's decisions of 2026-12-18 to 2026-12-22 open to correction (D165 to D186): the design answers at pauses (D165, D166, D168, D169, D174, D184), the start notes of `ag2` and `ag3` and the probe-based decisions (D167, D172, D173), not landing `s3` (D171), the release as 0.12.1 and 0.9.1 (D175, reversing the choice on Q74), the streams (D178), the loop closure decisions (D179 to D183), the hand landing of the reading-step fix (D181), `tc1` (D185), and the no-pull-request rule for a step win with outcome unknown (Q83).
 - Operator's decisions of 2026-12-22 to 2026-12-23 open to correction (D187 to D215): the answers at pauses (D187, D189, D192, D194 to D197, D202, D203, D205, D211, D214, D215), the landing decisions (D190, D209, D212), the shelving of the step-trial build and the stop of `tc1` (D200), the plan for the mechanical landing findings (D201), the queue rule of D204, the owner's sentences read by the operator (D206), the grant that the engine refused (D207, D208), and the decisions in the request `s4` (D213).
+- Operator's decisions of 2026-12-23, night, open to correction (D225 to D248): the landing decisions (D225, D226, D228, D238, D239, D242), the answers at pauses (D227, D236, D241, D244, D245), the five evals branches and the integration (D229, D230, D238), the stop of the sub-agent on #655 and the run `rv1` (D219, D231), the expired sign-in (D234, D235), the order of requests and the night's starts (D233, D246, D247). The owner's sentences are D216 to D224. To read: `plugins/tempergraph/docs/adr/` holds the new proposed record `trace-export-may-carry-text-to-the-operators-own-network` (Q99). A new possible flaky test: `tests/test_self_check.py::test_a_preview_writes_no_state_and_spends_no_budget` (seen once in CI). The Pi holds 71 old engines that could be pruned only if the owner asks. `main` moved by pull request #651 (engine 0.12.2, another session); it is merged into trunk. The PyPI publish of 0.12.1 (Q85) still waits.
 - Known limits recorded at the landings of 2026-12-22 and 2026-12-23: the guard of the engine's names cannot tell an outside tool's argument from an engine option (one sighting, D187); two timing tests now flake in CI on loaded runners (`test_detail.py::test_read_only_and_fast` and the known one); the first-attempt measure of reading checks is one run after `rg1`, to be counted to ten (see `HANDOVER.md`, state of 2026-12-23).
 - Known limits recorded at the landings of 2026-12-19 and 2026-12-22 (D186), among them: a deny-rule failed write is accepted as ok unless a check catches it, and quota detection rests on an assumed wording (`ag2c`); a step's reply is stored cut to 8,000 characters from the head (`o4`); a step trial's power with 12 cases is low (D183).
 - Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
@@ -521,3 +596,4 @@ No answer is needed; each is done by the owner when the time comes.
 - PyPI publish approval for engine 0.12.1 (tag `tempergraph--v0.12.1`, `main` `2c5ba04e3`): in the `pypi` environment, as in the item above (Q85).
 - Review the operator's decisions D165 to D186 (each marked open to correction); the answers to Q79 to Q84 decide whether the loop can propose and be tried by itself.
 - Review the operator's decisions D187 to D215 (each marked open to correction); the owner's answers to Q86 and Q88 decide the short-command rule and whether outside results are switched on; Q89 holds the landing of `jm1` only if editing the fixture files cannot close the difference.
+- Review the operator's decisions D216 to D248 (each of D225 to D248 marked open to correction; D216 to D224 are the owner's sentences as the notes quote them); the proposed decision record `trace-export-may-carry-text-to-the-operators-own-network` waits for the owner's review (Q99); a superseding record for `the-loop-thinks-at-max-effort-on-the-medium-tier` is the owner's call (Q95); the answers to Q95 to Q101 decide the effort sent to the loop's sessions, the default autonomy `propose`, what the loop may keep after a try on real runs and the telemetry design points.
