@@ -23,8 +23,8 @@ You drive the plugin's launcher and the engine's verbs. The verbs decide; you re
 2. **Executors.** Run `tempergraph executors` only after the install; for now, say that this release runs steps on `claude` (Claude Code) only, and that other executors come later.
 3. **Plan.** Show, from step 1's lines: the Python found, the home folder, the environment that will be built, and the `PATH` block with the file it goes in. Ask one question: install, with or without the `PATH` change.
 4. **Run.** In the background, with a long timeout, never interrupted:
-   - with the `PATH` change: `<plugin>/bin/tempergraph install --json --add-to-path`
-   - without it: `<plugin>/bin/tempergraph install --json`, then show the `block` from the `shim` line so the person can add it themselves
+   - with the `PATH` change: `<plugin>/bin/tempergraph install --json`
+   - without it: `<plugin>/bin/tempergraph install --json --no-add-to-path`, then show the `block` from the `shim` line so the person can add it themselves
    Read the `engine` line: `state: failed` means nothing was switched; quote its reason and stop.
 5. **Verify.** Call the shim by the absolute path its `shim` line names, not by `tempergraph` on `PATH` (a new terminal is needed for that):
    - `<shim> workflows list` shows the registered workflows
