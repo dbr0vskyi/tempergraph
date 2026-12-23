@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "3 checked\nChanged source lines: 22. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/repdump/export.py 13; tests/test_export.py 9\nChanged paths since the run's base: docs/plans/TASK-27.plan.md, docs/specs/export.spec.md, docs/tasks/TASK-27.handoff.md, docs/tasks/TASK-27.report.md, docs/tasks/TASK-27.triage.md, src/repdump/export.py, tests/test_export.py\nEdited specs: docs/specs/export.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_export.py::test_the_home_folder_is_not_in_the_export (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}

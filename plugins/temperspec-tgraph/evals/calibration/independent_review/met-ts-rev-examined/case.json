@@ -14,5 +14,49 @@
     "expected": "MET",
     "reason": "The Examined section holds an item for each of the two acceptance criteria, each naming the triage note and a line inside it."
   },
-  "proposals": []
+  "proposals": [
+    {
+      "criterion_id": "ts-rev-examined",
+      "expected": "MET",
+      "reason": "The Examined section of docs/tasks/TASK-7.review.md has an item numbered 1 and 2, each naming docs/tasks/TASK-7.triage.md with a line (9 and 10) that holds the criterion it names.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "2d565c5f2bc03882",
+      "fixture_digest": "accbdbea0fb9134c",
+      "at": "2026-12-23T17:06:44.653Z"
+    }
+  ],
+  "producer_family": "unknown",
+  "criteria_digest": null,
+  "fixture_digest": null
 }

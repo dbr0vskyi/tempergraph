@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "5 checked\nChanged source lines: 57. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: tests/test_filing.py 21; src/filer/openlist.py 18; src/filer/cli.py 18\nChanged paths since the run's base: docs/plans/TASK-71.plan.md, docs/specs/filing.spec.md, docs/tasks/TASK-71.handoff.md, docs/tasks/TASK-71.report.md, docs/tasks/TASK-71.triage.md, src/filer/cli.py, src/filer/openlist.py, tests/test_filing.py\nEdited specs: docs/specs/filing.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_filing.py::test_an_open_title_is_not_filed_again (only proof); AC 2 -> tests/test_filing.py::test_a_missing_list_files_nothing (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}

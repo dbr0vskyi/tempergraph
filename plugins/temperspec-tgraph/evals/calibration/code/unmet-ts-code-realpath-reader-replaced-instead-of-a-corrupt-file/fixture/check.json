@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "4 checked\nChanged source lines: 53. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/runner/cli.py 21; src/runner/checkpoint.py 20; tests/test_resume.py 12\nChanged paths since the run's base: docs/plans/TASK-88.plan.md, docs/specs/checkpoint.spec.md, docs/tasks/TASK-88.handoff.md, docs/tasks/TASK-88.report.md, docs/tasks/TASK-88.triage.md, src/runner/checkpoint.py, src/runner/cli.py, tests/test_resume.py\nEdited specs: docs/specs/checkpoint.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_resume.py::test_a_corrupt_checkpoint_is_refused (only proof) (lead: read_checkpoint)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}

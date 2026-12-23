@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "4 checked\nChanged source lines: 39. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/entries/cli.py 16; tests/test_list.py 12; src/entries/order.py 11; src/entries/__init__.py 0\nChanged paths since the run's base: docs/plans/TASK-65.plan.md, docs/specs/list.spec.md, docs/tasks/TASK-65.handoff.md, docs/tasks/TASK-65.report.md, docs/tasks/TASK-65.triage.md, src/entries/__init__.py, src/entries/cli.py, src/entries/order.py, tests/test_list.py\nEdited specs: docs/specs/list.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_list.py::test_dated_entries_are_printed_newest_first (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}

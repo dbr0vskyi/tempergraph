@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "5 checked\nChanged source lines: 29. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: tests/test_banner.py 15; src/brief/cli.py 14; src/brief/__init__.py 0\nChanged paths since the run's base: docs/plans/TASK-36.plan.md, docs/specs/banner.spec.md, docs/tasks/TASK-36.handoff.md, docs/tasks/TASK-36.report.md, docs/tasks/TASK-36.triage.md, src/brief/__init__.py, src/brief/cli.py, tests/test_banner.py\nEdited specs: docs/specs/banner.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_banner.py::test_the_first_line_is_the_new_banner (only proof); AC 2 -> tests/test_banner.py::test_no_module_imports_legacy (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}
