@@ -268,3 +268,80 @@ def test_an_ask_that_ends_is_cancelled_nowhere(world: World) -> None:  # noqa: F
     world.set_ask({})
     expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
     assert world.load().get("cancelled", []) == []
+
+
+def _addresses(world: World, *urls: str) -> None:  # noqa: F811
+    """Give the copy of the program in the scratch repository these addresses (in place of its two pinned ones)."""
+    path = world.repo / ".github" / "ci-suite-source.py"
+    text = path.read_text(encoding="utf-8")
+    line = "PUSH_URLS = (" + "".join(f"{u!r}, " for u in urls) + ")"
+    assert f"PUSH_URLS = ({str(world.remote)!r},)" in text
+    path.write_text(text.replace(f"PUSH_URLS = ({str(world.remote)!r},)", line), encoding="utf-8")
+
+
+def _fake_ssh(world: World) -> Path:  # noqa: F811
+    """A program `ssh` on the test's own PATH that logs its arguments and runs the command it is given here, with the
+    two programs git starts on the other side."""
+    log = world.root / "ssh_log"
+    ssh = world.bin / "ssh"
+    ssh.write_text(f'#!/bin/sh\necho "$@" >> {log}\nfor last; do :; done\neval "$last"\n')
+    ssh.chmod(0o755)
+    exec_path = world.git("--exec-path")
+    for name in ("git-upload-pack", "git-receive-pack"):
+        (world.bin / name).symlink_to(Path(exec_path) / name if (Path(exec_path) / name).exists()
+                                      else shutil.which(name) or name)
+    return log
+
+
+def test_https_that_does_not_authenticate_and_ssh_that_does_push_to_the_pinned_ssh_address(
+        world: World) -> None:  # noqa: F811
+    # CIS-B6, CIS-B17: the second address is used, and the removal goes the same way
+    log = _fake_ssh(world)
+    _addresses(world, str(world.root / "no-https.git"), f"git@fakehost:{world.remote}")
+    world.set_ask({})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    assert_one_ref_made_and_removed(world)
+    lines = log.read_text().splitlines()
+    assert all("-o BatchMode=yes" in line and "git@fakehost" in line for line in lines)
+    assert sum("git-receive-pack" in line for line in lines) >= 3  # the check, the push and the removal
+
+
+def test_an_address_that_authenticates_first_is_the_only_one_used(world: World) -> None:  # noqa: F811
+    # CIS-B6: the order is fixed
+    log = _fake_ssh(world)
+    _addresses(world, str(world.remote), f"git@fakehost:{world.remote}")
+    world.set_ask({})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    assert_one_ref_made_and_removed(world)
+    assert not log.exists()
+
+
+def test_when_neither_address_authenticates_the_word_is_not_pushable_and_nothing_is_pushed(
+        world: World) -> None:  # noqa: F811
+    # CIS-B16
+    _fake_ssh(world)
+    _addresses(world, str(world.root / "a.git"), f"git@fakehost:{world.root / 'b.git'}")
+    world.set_ask({})
+    expect_word(world.ask(ENGINE), world, ENGINE, "not pushable")
+    assert world.ref_log() == [] and world.changes() == [] and world.made_refs() == []
+
+
+def test_a_planted_ssh_command_and_one_in_the_environment_are_not_used(world: World) -> None:  # noqa: F811
+    # CIS-B6: nothing a step can write, and no variable that names the program, chooses the ssh program or its options
+    log = _fake_ssh(world)
+    marks = []
+    for name in ("config", "GIT_SSH_COMMAND", "GIT_SSH"):
+        script = world.root / f"{name}.sh"
+        mark = world.root / f"RAN_{name}"
+        script.write_text(f"#!/bin/sh\ntouch {mark}\nexit 1\n")
+        script.chmod(0o755)
+        marks.append(mark)
+    world.git("config", "core.sshCommand", str(world.root / "config.sh"))
+    original = world.env
+    world.env = lambda c, s, m: {**original(c, s, m), "GIT_SSH_COMMAND": str(world.root / "GIT_SSH_COMMAND.sh"),
+                                 "GIT_SSH": str(world.root / "GIT_SSH.sh"), "GIT_ASKPASS": str(world.root / "GIT_SSH.sh")}
+    _addresses(world, str(world.root / "no-https.git"), f"git@fakehost:{world.remote}")
+    world.set_ask({})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    assert_one_ref_made_and_removed(world)
+    assert log.exists() and not any(m.exists() for m in marks)

@@ -45,7 +45,8 @@ WORKFLOW = "ci.yml"
 # The repository whose CI is asked, fixed here: nothing the machine's git configuration holds (a remote, a rewritten
 # address) says where the push or the questions go, and a step can write that configuration.
 REPOSITORY = "dbr0vskyi/tempergraph"
-PUSH_URL = f"https://github.com/{REPOSITORY}.git"
+# The two addresses of that repository, tried in this order; neither comes from configuration or the environment.
+PUSH_URLS = (f"https://github.com/{REPOSITORY}.git", f"git@github.com:{REPOSITORY}.git")
 RUN_URL_START = f"https://github.com/{REPOSITORY}/actions/runs/"
 RUN_FIELDS = "databaseId,headSha,event,status,conclusion,createdAt,url"
 READ_EVENTS = ("push", "workflow_dispatch")
@@ -65,6 +66,12 @@ WORDS = (NOT_A_SUITE, FILE_DIFFERS, NOT_PUSHABLE, HOST, NO_ANSWER, STILL_RUNNING
          OTHER_COMMIT, NOT_ATTRIBUTABLE)
 
 FULL_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")  # the only text taken as a commit: no name, no abbreviation, no option
+
+# What would choose the program that git starts for ssh or for a password, or answer a prompt: dropped. Git is given
+# its own ssh command with no prompt (`Context.git`).
+GIT_TRANSPORT_VARS = ("GIT_SSH", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT", "GIT_ASKPASS", "SSH_ASKPASS", "GIT_PROXY_COMMAND")
+SSH_COMMAND = "ssh -o BatchMode=yes -o ConnectTimeout=15"
+REACH_S = 25.0  # the longest the check of one address may take
 
 GIT_PLACE_VARS = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
                   "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT")
@@ -193,7 +200,7 @@ class Context:
         read, and no hook runs. What stays in play is the operator's own global and system configuration."""
         assert self.gitdir is not None
         return ["git", f"--git-dir={self.gitdir}", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false",
-                *args]
+                "-c", f"core.sshCommand={SSH_COMMAND}", *args]
 
     def open_scratch(self) -> None:
         """Make the folder and the bare repository that reads the objects of the repository around `top`."""
@@ -334,18 +341,30 @@ def wait_for(ctx: Context, run_id: int) -> View:
         ctx.sleep(min(POLL_S, left))
 
 
+def choose_address(ctx: Context, ref: str) -> str:
+    """The first address of `PUSH_URLS` at which a push of the commit under `ref` would be taken: a push with
+    `--dry-run`, which writes nothing, no prompt and a short limit. A ref of that name that is already there ends it."""
+    for address in PUSH_URLS:
+        try:
+            held = ctx.run(ctx.git("ls-remote", "--heads", address, f"refs/heads/{ref}"), limit=min(REACH_S, ctx.call_limit()))
+            if held.strip():  # a ref of that name is not this program's: it is neither pushed over nor removed
+                raise Fail(NOT_PUSHABLE)
+            ctx.run(ctx.git("push", "--dry-run", "--quiet", "--no-verify", address, f"{ctx.commit}:refs/heads/{ref}"),
+                    limit=min(REACH_S, ctx.call_limit()))
+        except Fail as failed:
+            if failed.word == NOT_PUSHABLE:
+                raise
+            continue
+        return address
+    raise Fail(NOT_PUSHABLE)
+
+
 def ask(ctx: Context, suite: Suite) -> Verdict:
     """CIS-B6: push one ref that names the commit, ask for one manual run on it and wait for that run."""
-    remote = PUSH_URL
     if ctx.wait_ends - ctx.now() < MIN_POLL_S:
         raise Fail(NO_ANSWER)
     ref = f"tg-ask/{ctx.commit[:12]}-{secrets.token_hex(4)}"
-    try:
-        held = ctx.run(ctx.git("ls-remote", "--heads", remote, f"refs/heads/{ref}"))
-    except Fail:
-        raise Fail(NOT_PUSHABLE) from None
-    if held.strip():  # a ref of that name is not this program's: it is neither pushed over nor removed
-        raise Fail(NOT_PUSHABLE)
+    remote = choose_address(ctx, ref)
     ctx.made.append((remote, ref))  # before the push: a push that fails after the remote holds the ref leaves none
     try:
         subprocess.run(ctx.git("push", "--quiet", "--no-verify", remote, f"{ctx.commit}:refs/heads/{ref}"),
@@ -442,7 +461,7 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
     start = now()
     ctx = Context(
         commit=given.get("TEMPERGRAPH_OUTSIDE_COMMIT", ""), command=given.get("TEMPERGRAPH_OUTSIDE_COMMAND", ""),
-        top=top or Path(__file__).resolve().parent.parent, env={**{k: v for k, v in given.items() if k not in GIT_PLACE_VARS}, "GIT_TERMINAL_PROMPT": "0"},
+        top=top or Path(__file__).resolve().parent.parent, env={**{k: v for k, v in given.items() if k not in GIT_PLACE_VARS + GIT_TRANSPORT_VARS}, "GIT_TERMINAL_PROMPT": "0"},
         now=now, sleep=sleep, start=start, seconds=seconds_of(given.get("TEMPERGRAPH_OUTSIDE_SECONDS", "0")))
     verdict: Verdict | None = None
     word = ""
