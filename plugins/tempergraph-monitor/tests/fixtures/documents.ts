@@ -296,6 +296,16 @@ export const detailPaused = {
                     "fix": null
                   }
                 ],
+                "grades": [
+                  {
+                    "criterion": "c-file",
+                    "severity": "blocker",
+                    "status": "UNMET",
+                    "evidence": "missing",
+                    "place": "the judge gave none",
+                    "fix": "the judge gave none"
+                  }
+                ],
                 "confidence": 0.8,
                 "confidence_source": "judge",
                 "guard": "clean"
@@ -686,6 +696,16 @@ export const detailPaused = {
                     "fix": null
                   }
                 ],
+                "grades": [
+                  {
+                    "criterion": "c-review",
+                    "severity": "blocker",
+                    "status": "UNMET",
+                    "evidence": "missing",
+                    "place": "the judge gave none",
+                    "fix": "the judge gave none"
+                  }
+                ],
                 "confidence": 0.8,
                 "confidence_source": "judge",
                 "guard": "clean"
@@ -817,6 +837,16 @@ export const detailPaused = {
                     "fix": null
                   }
                 ],
+                "grades": [
+                  {
+                    "criterion": "c-review",
+                    "severity": "blocker",
+                    "status": "UNVERIFIABLE",
+                    "evidence": "missing",
+                    "place": "the judge gave none",
+                    "fix": "the judge gave none"
+                  }
+                ],
                 "confidence": 0.8,
                 "confidence_source": "judge",
                 "guard": "clean"
@@ -861,6 +891,16 @@ export const detailPaused = {
         "place": "",
         "problem": "UNVERIFIABLE: missing",
         "fix": ""
+      }
+    ],
+    "grades": [
+      {
+        "criterion": "c-review",
+        "severity": "blocker",
+        "status": "UNVERIFIABLE",
+        "evidence": "missing",
+        "place": "the judge gave none",
+        "fix": "the judge gave none"
       }
     ],
     "blockers_left_out": 0,
