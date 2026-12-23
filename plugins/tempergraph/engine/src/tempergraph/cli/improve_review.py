@@ -56,7 +56,7 @@ def _text(doc: dict[str, Any]) -> str:
                          f"{o.get('note') or ''}")
         for o in s.get("dropped") or []:  # SRV-B59
             lines.append(f"  dropped {o.get('category')} turns {o.get('turns')}: {o.get('reason')}")
-    art =doc.get("artifact")
+    art = doc.get("artifact")
     if isinstance(art, dict):
         kind = str(art.get("kind"))
         if kind == "artifact_review_skipped":
@@ -88,7 +88,7 @@ def _text(doc: dict[str, Any]) -> str:
                      f"sessions reviewed ({r['rate']})")
     if "window" in doc:
         lines.append(f"window: {doc['window']}")
-    for r in doc.get("observations") if "nothing_kept" in doc else ():  # SRV-B60
+    for r in doc["observations"] if "nothing_kept" in doc else ():  # SRV-B60
         why = ", ".join(f"{word} {n}" for word, n in sorted(r["dropped"].items()))
         lines.append(f"{r['side']} {r['category']}: {r['made']} made, {r['kept']} kept"
                      + (f", dropped: {why}" if why else ""))

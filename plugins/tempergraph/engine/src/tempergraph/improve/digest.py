@@ -332,7 +332,7 @@ def restated(session_dir: Path, doc: Mapping[str, Any], unit_decl: Mapping[str, 
     return out, had
 
 
-def build(session_dir: Path, run_rec: Mapping[str, Any],unit_decl: Mapping[str, Any] | None = None,
+def build(session_dir: Path, run_rec: Mapping[str, Any], unit_decl: Mapping[str, Any] | None = None,
           prior: Mapping[str, Any] | None = None, changed: Sequence[str] = (), counted: bool = True,
           records: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any]:
     """The digest of one session; `run_rec` is its `agent_run` record, `prior` the previous attempt's digest,
@@ -401,7 +401,7 @@ def build(session_dir: Path, run_rec: Mapping[str, Any],unit_decl: Mapping[str, 
     if doc["kind"] in JUDGE_KINDS:  # SRV-B55: the judge's own tools, nothing of the judged step
         had = session_tools(session_dir, key, run_rec.get("executor"), unit_decl, records)
         doc["declared_unused"] = _unused(had, used_caps)
-        opened ={p for p in read_paths if p}
+        opened = {p for p in read_paths if p}
         doc["reads"] = sorted(filter(None, (identity.request_digest(p) for p in opened)))
         if counted:  # SRV-B38: a null `changed_base` has no count to carry
             doc["changed_total"] = len(changed)

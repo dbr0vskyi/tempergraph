@@ -1,8 +1,8 @@
 """`improve review recheck`: the current citation check applied to stored observations, with no model call and
 nothing written (SRV-B62, SRV-B63).
 
-An observation is not checked, and counts as no move, when its session has no stored digest, or when the turns its
-view held or the judge's answer are needed and the session's logs are pruned.
+An observation is not checked, and counts as no move, when its session has no stored digest, when the turns its view
+held cannot be told, or when the judge's answer is needed and the session's logs are pruned.
 """
 
 from __future__ import annotations
@@ -29,20 +29,17 @@ def _slices(records: Sequence[Mapping[str, Any]], key: str) -> Any:
     return None
 
 
-def _view_turns(done: Mapping[str, Any], earlier: Sequence[Mapping[str, Any]], d: Mapping[str, Any],
-                session_dir: Path) -> set[int] | None:
+def _view_turns(done: Mapping[str, Any], earlier: Sequence[Mapping[str, Any]],
+                d: Mapping[str, Any]) -> set[int] | None:
     """The turns the review's view held: stored with it, else those of the plan's slices, with the cited turns of an
     observation it kept; None when they cannot be told."""
     held = done.get("view_turns")
     if held is None:
         held = _slices(earlier, str(done.get("session_key")))
+    if held is None:
+        return None
     if held == "all":
         held = [[1, int(d.get("turns") or 0)]]
-    if held is None:
-        logged = digestmod.turns(session_dir)[0]
-        if not logged:
-            return None
-        held = [[1, len(logged)]]
     out = {n for a, b in held for n in range(int(a), int(b) + 1)}
     for o in done.get("observations") or []:
         if o.get("check") == "kept":
@@ -71,7 +68,7 @@ def recheck(root: Path, workflow: str | None = None, version: str | None = None,
             if stored is not None:
                 decl = declared[wf].get(digestmod.parse_key(key)[0])
                 d, had = digestmod.restated(session_dir, stored, decl, run_records)
-                view_turns = _view_turns(done, records[:i], d, session_dir)
+                view_turns = _view_turns(done, records[:i], d)
                 if digestmod.answered(session_dir) is not None:
                     beyond = review.out_of_reach(session_dir, d, had)
             for o in done.get("observations") or []:
