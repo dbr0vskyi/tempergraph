@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""The CI source: this repository's whole-suite test results, taken from its CI for exactly one commit.
+
+The engine starts this program as an outside source (`tempergraph.commands.json`, key `outside_sources`) with
+`TEMPERGRAPH_OUTSIDE_COMMAND` (a whole-suite command of the repository), `TEMPERGRAPH_OUTSIDE_COMMIT` (the commit a
+gate judges) and `TEMPERGRAPH_OUTSIDE_SECONDS` (the seconds it may take). It prints one line, the answer, as JSON with
+`commit`, `command`, `finished`, `exit_code`, `seconds`, `tail` and `output`, and ends with the exit code 0.
+
+What it answers:
+
+- a pass (`finished` true, `exit_code` 0) or a fail (`exit_code` 1) from the jobs of the CI workflow that run the
+  command's tests, in a run of the workflow whose head is the commit;
+- in every other case a fail-safe answer (`finished` false, `exit_code` null, empty `output`, and as `tail` one word
+  of `WORDS`), which makes the engine run the command on the machine.
+
+Where the run comes from: the newest ended run of a push or a manual dispatch that the code host holds for the
+commit. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
+that names the commit, asks for one manual run of the workflow on that ref, waits for it inside its seconds and removes
+the ref before it ends. It makes nothing else on the code host: no pull request, issue, comment, tag or release. It
+trusts the CI only when the workflow file at the commit is, byte for byte, the file of the layout it starts in.
+
+It uses git and the code host's command-line tool as the machine has them, holds no sign-in of its own and reads no
+file but the two workflow files. Python 3.11, standard library only.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+WORKFLOW_PATH = ".github/workflows/ci.yml"
+WORKFLOW = "ci.yml"
+RUN_FIELDS = "databaseId,headSha,event,status,conclusion,createdAt"
+READ_EVENTS = ("push", "workflow_dispatch")
+
+NOT_A_SUITE = "not a suite command"
+FILE_DIFFERS = "CI file differs"
+NOT_PUSHABLE = "not pushable"
+HOST = "host unavailable"
+NO_ANSWER = "no answer in time"
+STILL_RUNNING = "job still running"
+CANCELLED = "run cancelled"
+MISSING = "job missing"
+SKIPPED = "job skipped"
+OTHER_COMMIT = "other commit"
+NOT_ATTRIBUTABLE = "failure not attributable"
+WORDS = (NOT_A_SUITE, FILE_DIFFERS, NOT_PUSHABLE, HOST, NO_ANSWER, STILL_RUNNING, CANCELLED, MISSING, SKIPPED,
+         OTHER_COMMIT, NOT_ATTRIBUTABLE)
+
+POLL_S = 20.0  # seconds between two looks at the run that was asked for
+MIN_POLL_S = 3.0  # less time than this to the end of the wait leaves no time to ask for a run
+CALL_S = 60.0  # the longest any one call of git or of the code host's tool may take
+RESERVE_S = 15.0  # the most seconds kept at the end for the removal of the ref and the answer
+
+
+@dataclass(frozen=True)
+class Suite:
+    """The jobs of the workflow, as the code host names them, that run a command's tests, and whether they run only
+    that command's tests (a failed job is then the command's failure)."""
+    jobs: tuple[str, ...]
+    alone: bool
+
+
+_SUITE_JOBS = tuple(f"suite ({python}, {share}/3)" for python in ("3.11", "3.12") for share in (1, 2, 3))
+
+# The table: each whole-suite command of `tempergraph.commands.json` to the jobs of `.github/workflows/ci.yml` that
+# run its tests. The `suite` jobs run the engine's tests, and the engine's tests run every workflow package's own tests,
+# so a failed `suite` job is the engine command's failure and no package command's alone. A test of the repository
+# fails when the workflow file and this table stop agreeing.
+SUITES: dict[str, Suite] = {
+    "cd plugins/tempergraph/engine && python -m pytest": Suite(_SUITE_JOBS, True),
+    "cd plugins/temperspec-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
+    "cd plugins/doc-refresh-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
+    "cd plugins/release-notes-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
+    "cd site && python -m pytest": Suite(("site",), True),
+}
+
+
+class Fail(Exception):
+    """A case that ends in a fail-safe answer: `word` is one of `WORDS`."""
+
+    def __init__(self, word: str) -> None:
+        super().__init__(word)
+        self.word = word
+
+
+@dataclass(frozen=True)
+class Run:
+    id: int
+    head: str
+    event: str
+    status: str
+    conclusion: str
+    created: str
+
+
+@dataclass(frozen=True)
+class View:
+    status: str
+    conclusion: str
+    head: str
+    jobs: dict[str, str]
+
+
+@dataclass(frozen=True)
+class Verdict:
+    exit_code: int
+    lines: tuple[str, ...]
+
+
+@dataclass
+class Context:
+    commit: str
+    command: str
+    top: Path
+    env: dict[str, str]
+    now: Callable[[], float]
+    sleep: Callable[[float], None]
+    start: float
+    seconds: float
+    made: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def reserve(self) -> float:
+        return min(RESERVE_S, self.seconds // 4)
+
+    @property
+    def wait_ends(self) -> float:
+        return self.start + self.seconds - self.reserve
+
+    def call_limit(self) -> float:
+        return max(1.0, min(CALL_S, self.start + self.seconds - 1 - self.now()))
+
+    def run(self, argv: Sequence[str], *, limit: float | None = None) -> bytes:
+        """One call of git or of the code host's tool: its output, or `host unavailable` when it is missing, takes
+        too long or ends with a non-zero exit code."""
+        try:
+            done = subprocess.run(list(argv), cwd=self.top, env=self.env, stdin=subprocess.DEVNULL,
+                                  capture_output=True, timeout=limit or self.call_limit(), check=False)
+        except (OSError, subprocess.SubprocessError):
+            raise Fail(HOST) from None
+        if done.returncode != 0:
+            raise Fail(HOST)
+        return done.stdout
+
+    def reply(self, argv: Sequence[str]) -> object:
+        try:
+            return json.loads(self.run(argv).decode("utf-8"))
+        except ValueError:
+            raise Fail(HOST) from None
+
+
+def _text(item: object, key: str) -> str:
+    value = item.get(key) if isinstance(item, dict) else None
+    return value if isinstance(value, str) else ""
+
+
+def read_runs(reply: object) -> list[Run]:
+    if not isinstance(reply, list):
+        raise Fail(HOST)
+    runs = []
+    for item in reply:
+        if not isinstance(item, dict) or isinstance(item.get("databaseId"), bool) \
+                or not isinstance(item.get("databaseId"), int):
+            raise Fail(HOST)
+        runs.append(Run(item["databaseId"], _text(item, "headSha"), _text(item, "event"), _text(item, "status"),
+                        _text(item, "conclusion"), _text(item, "createdAt")))
+    return runs
+
+
+def read_view(reply: object) -> View:
+    if not isinstance(reply, dict) or not isinstance(reply.get("jobs"), list):
+        raise Fail(HOST)
+    jobs: dict[str, str] = {}
+    for item in reply["jobs"]:
+        name = _text(item, "name")
+        if not name:
+            raise Fail(HOST)
+        jobs[name] = _text(item, "conclusion")
+    return View(_text(reply, "status"), _text(reply, "conclusion"), _text(reply, "headSha"), jobs)
+
+
+def check_workflow_file(ctx: Context) -> None:
+    """CIS-B11: the workflow file at the commit is, byte for byte, the file of the layout this program starts in."""
+    try:
+        held = (ctx.top / WORKFLOW_PATH).read_bytes()
+        done = subprocess.run(["git", "show", f"{ctx.commit}:{WORKFLOW_PATH}"], cwd=ctx.top, env=ctx.env,
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=ctx.call_limit(), check=False)
+    except (OSError, subprocess.SubprocessError):
+        raise Fail(FILE_DIFFERS) from None
+    if done.returncode != 0 or done.stdout != held:
+        raise Fail(FILE_DIFFERS)
+
+
+def view_of(ctx: Context, run_id: int) -> View:
+    return read_view(ctx.reply(["gh", "run", "view", str(run_id), "--json", "status,conclusion,headSha,jobs"]))
+
+
+def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
+    """The answer from an ended run, the first condition that applies in the order of CIS-B24."""
+    if view.head != ctx.commit:
+        raise Fail(OTHER_COMMIT)
+    read = {name: view.jobs.get(name) for name in suite.jobs}
+    if view.conclusion == "cancelled" or "cancelled" in read.values():
+        raise Fail(CANCELLED)
+    if any(conclusion is None for conclusion in read.values()):
+        raise Fail(MISSING)
+    if "skipped" in read.values():
+        raise Fail(SKIPPED)
+    ok = [f"{name}: {c}" for name, c in read.items() if c == "success"]
+    bad = [f"{name}: {c}" for name, c in read.items() if c != "success"]
+    if bad and not suite.alone:
+        raise Fail(NOT_ATTRIBUTABLE)
+    return Verdict(1 if bad else 0, tuple(ok + bad))
+
+
+def find_ended_run(ctx: Context) -> Run | None:
+    runs = read_runs(ctx.reply(["gh", "run", "list", "--workflow", WORKFLOW, "--commit", ctx.commit,
+                                "--json", RUN_FIELDS, "--limit", "50"]))
+    ended = [r for r in runs if r.status == "completed" and r.event in READ_EVENTS and r.head == ctx.commit]
+    return max(ended, key=lambda r: r.created) if ended else None
+
+
+def remote_name(ctx: Context) -> str:
+    names = ctx.run(["git", "remote"]).decode("utf-8").split()
+    if "origin" in names:
+        return "origin"
+    if len(names) == 1:
+        return names[0]
+    raise Fail(NOT_PUSHABLE)
+
+
+def ask(ctx: Context, suite: Suite) -> Verdict:
+    """CIS-B6: push one ref that names the commit, ask for one manual run on it and wait for that run."""
+    remote = remote_name(ctx)
+    if ctx.wait_ends - ctx.now() < MIN_POLL_S:
+        raise Fail(NO_ANSWER)
+    ref = f"tg-ask/{ctx.commit[:12]}-{secrets.token_hex(4)}"
+    try:
+        subprocess.run(["git", "push", "--quiet", remote, f"{ctx.commit}:refs/heads/{ref}"], cwd=ctx.top,
+                       env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=ctx.call_limit(),
+                       check=True)
+    except (OSError, subprocess.SubprocessError):
+        raise Fail(NOT_PUSHABLE) from None
+    ctx.made.append((remote, ref))
+    ctx.run(["gh", "workflow", "run", WORKFLOW, "--ref", ref])
+    listed = False
+    while True:
+        runs = read_runs(ctx.reply(["gh", "run", "list", "--workflow", WORKFLOW, "--branch", ref,
+                                    "--json", RUN_FIELDS]))
+        if runs:
+            listed = True
+            view = view_of(ctx, max(runs, key=lambda r: r.created).id)
+            if view.status == "completed":
+                return classify(ctx, suite, view)
+        left = ctx.wait_ends - ctx.now()
+        if left <= 0:
+            raise Fail(STILL_RUNNING if listed else NO_ANSWER)
+        ctx.sleep(min(POLL_S, left))
+
+
+def remove_refs(ctx: Context) -> None:
+    """CIS-B17: remove each ref this program made, trying a second time when the first removal fails."""
+    for remote, ref in list(ctx.made):
+        for _ in range(2):
+            try:
+                subprocess.run(["git", "push", "--quiet", remote, "--delete", f"refs/heads/{ref}"], cwd=ctx.top,
+                               env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True,
+                               timeout=max(5.0, ctx.reserve), check=True)
+            except (OSError, subprocess.SubprocessError):
+                continue
+            ctx.made.remove((remote, ref))
+            break
+
+
+def decide(ctx: Context) -> Verdict:
+    suite = SUITES.get(" ".join(ctx.command.split()))
+    if suite is None:
+        raise Fail(NOT_A_SUITE)
+    check_workflow_file(ctx)
+    run = find_ended_run(ctx)
+    if run is not None:
+        view = view_of(ctx, run.id)
+        if view.status != "completed":
+            raise Fail(STILL_RUNNING)
+        return classify(ctx, suite, view)
+    return ask(ctx, suite)
+
+
+def seconds_of(text: str) -> float:
+    try:
+        return max(0.0, float(int(float(text))))
+    except (ValueError, OverflowError):
+        return 0.0
+
+
+def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None, *,
+         now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
+         top: Path | None = None) -> int:
+    """Answer for the command and commit in `env`; the exit code is 0 with an answer line, 2 with none."""
+    given = dict(os.environ if env is None else env)
+    start = now()
+    ctx = Context(
+        commit=given.get("TEMPERGRAPH_OUTSIDE_COMMIT", ""), command=given.get("TEMPERGRAPH_OUTSIDE_COMMAND", ""),
+        top=top or Path(__file__).resolve().parent.parent, env={**given, "GIT_TERMINAL_PROMPT": "0"},
+        now=now, sleep=sleep, start=start, seconds=seconds_of(given.get("TEMPERGRAPH_OUTSIDE_SECONDS", "0")))
+    verdict: Verdict | None = None
+    word = ""
+    try:
+        try:
+            verdict = decide(ctx)
+        except Fail as failed:
+            word = failed.word
+        finally:
+            remove_refs(ctx)
+    except Exception:
+        return 2
+    text = "\n".join(verdict.lines) if verdict else ""
+    print(json.dumps({"commit": ctx.commit, "command": ctx.command, "finished": verdict is not None,
+                      "exit_code": verdict.exit_code if verdict else None,
+                      "seconds": round(max(0.0, now() - start), 3), "tail": text if verdict else word,
+                      "output": text}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

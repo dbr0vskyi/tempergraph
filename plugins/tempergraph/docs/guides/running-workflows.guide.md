@@ -164,6 +164,19 @@ Ask Claude: "why did my doc-refresh run fail?" The `troubleshoot` skill reads th
 
 A plain folder can hold runs too. The state goes to `.tempergraph/` in the folder you start in, or the nearest one above it that already has one; `--state-root <dir>` (before the verb) or `TEMPERGRAPH_STATE_ROOT` names another place. Runs work in place only, and what needs git is refused before anything is spent: worktrees, `--carry`, trials, a concurrent map whose step writes (declares `write` or `edit`), and rules that count changed lines. A concurrent map that only reads still runs there.
 
+## Suite results from this repository's CI
+
+This repository declares one source for its whole-suite test commands: the program `.github/ci-suite-source.py`. A gate that asks for a suite result may take it from the repository's CI, for exactly the commit it judges, instead of running the suite for 30 to 67 minutes on your machine.
+
+- **Switch it on.** Pass `--set run.outside_results=true` to `tempergraph run`. The setting is off by default, and nothing in the repository switches it on.
+- **Worktree only.** It works for a run in a worktree. A run in place has no base layout and gets `no base layout`, so its commands run on the machine.
+- **What it answers.** It reads the newest ended run of a push or a manual dispatch for the commit, from the jobs that run the command's tests. A pass or a fail from a job that runs only that command's tests is used. Every other case leaves the command to the machine, and the run's `check` entry says `not finished`. The program prints one word for the case, and the engine keeps it nowhere: `not a suite command`, `CI file differs`, `not pushable`, `host unavailable`, `no answer in time`, `job still running`, `run cancelled`, `job missing`, `job skipped`, `other commit` or `failure not attributable`. A single-file command also starts the program and is answered `not a suite command`. A failed answer is followed in the code check of the delivery workflow by a run of the command at the base on the machine, so the saving is for a pass.
+- **What it publishes.** When the CI holds no ended run of the commit, the program pushes one ref `tg-ask/<commit>-<digits>` that names the commit and asks for one manual run on it. The commit is then readable by anyone who can read the repository, before any review of it, together with the commits the remote lacks that lead to it. The program removes the ref when it answers; a removal that fails leaves the ref. It makes no pull request, issue, comment, tag or release.
+- **The CI file must match.** The run follows the commit's own CI file only when that file is, byte for byte, the one in the base layout. Otherwise the answer is `CI file differs`.
+- **What it costs.** An ask costs CI minutes: one manual run, which starts the `lint` job, the six `suite` jobs, the two `engine` jobs, the `site` job and the `monitor` job. The `versions` and `tags` jobs are skipped on a manual run and no answer reads them. A commit that already has an ended run of a push or a manual dispatch costs none.
+- **Sign-in.** The program holds no sign-in of its own. It uses the code host's command-line tool and the git remote as the machine holds them. A push over SSH works only with a key the machine reads without an agent, because the engine drops `SSH_AUTH_SOCK` from a source's environment.
+- **Limits.** A writer with the same operating-system user outside the workspace can alter the kept layout or the reuse store. The source's environment is the operator's.
+
 ## Be told when a run ends
 
 A hook is a command of yours that the engine starts on a run event (`started`, `unit_entered`, `gate_verdict`, `paused`, `resumed`, `stop_requested`, `finished`, `failed`). It gets the event's facts as a JSON file named in `TEMPERGRAPH_HOOK_FACTS`, never the run's text, and its failure never changes a run.
