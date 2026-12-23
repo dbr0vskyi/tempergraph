@@ -99,8 +99,11 @@ def test_ppd_ac11_an_agents_record_files_only_when_the_parameter_is_one(  # PPD-
     # a person's record never reads the parameter
     monkeypatch.setitem(params.PARAMS, p.name, p)
     other = len(host.issues)
+    before = len(results(repo, "T-3"))
     record(repo, "demo/T-3", PERSON)
-    assert len(host.issues) >= other and "agent_record" not in {r["reason"] for r in results(repo, "T-3")[-1:]}
+    after = results(repo, "T-3")[before:]
+    assert after and "agent_record" not in {r.get("reason") for r in after}  # decided by the rules of any fault
+    assert len(host.issues) == other  # the cause has an open issue, so the sighting adds a comment, not an issue
 
 
 def test_ppd_ac11_the_loop_report_lists_the_parameter_with_its_provenance(repo: Path) -> None:  # PPD-AC11, AC 6
