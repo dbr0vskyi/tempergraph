@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A step case evaluates one step of a workflow on its own. It holds what the earlier units would have given the step and, where the right result is not that the step goes on, how the step is to end. A step trial runs the step on it in a repository made for that trial. This spec owns the case's fields, how a trial runs and which of its ends are graded. People who write step cases and read their results depend on it.
+A step case evaluates one step of a workflow on its own: a model step or a script unit. It holds what the earlier units would have given the step and, where the right result is not that the step goes on, how the step is to end. A step trial runs the step on it in a repository made for that trial. This spec owns the case's fields, how a trial runs and which of its ends are graded. People who write step cases and read their results depend on it.
 
 ## Depends on
 
@@ -10,6 +10,7 @@ A step case evaluates one step of a workflow on its own. It holds what the earli
 - `budgets-and-failures.spec.md`: an infrastructure failure (BUD-B8) and the causes that escalate at once (BUD-B11)
 - `eval-suites.spec.md`: assertion forms (EVS-B11), grader order (EVS-B16) and figures (EVS-B17)
 - `map-unit.spec.md`: the item of a mapped step and the keys of its artifacts (MAP-B9)
+- `script-units-and-hybrid-steps.spec.md`: the side effects a script declares (SCR-B5)
 - `step-values-and-template-keys.spec.md`: how a map's keys render in a later prompt (VAL-B9)
 - `trial-case-intake-and-review.spec.md`: the review of a case (TCR-B1)
 
@@ -23,9 +24,9 @@ A step case evaluates one step of a workflow on its own. It holds what the earli
 
 ### EVS-B10 Step cases and trials
 
-WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every unit with a step, judged or not, `role`, `inputs` (earlier units' values by key), `artifacts` (STC-B1), `item` (of a mapped step), `expect` (EVS-B11), `expect_end` (STC-B5), `covered`, `trials` (`k` 3 by default, unused by `improve trial`), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
+WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every model step and script unit, judged or not, `role`, `inputs` (earlier units' values by key), `artifacts` (STC-B1), `item` (of a mapped step), `expect` (EVS-B11), `expect_end` (STC-B5), `covered`, `trials` (`k` 3 by default, unused by `improve trial`), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
 
-- GIVEN a case of a unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
+- GIVEN a case of a script unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
 - GIVEN a case of a mapped step with no `item`, with an `item` that is neither a string nor an object with an `id` and a `text`, or whose `id` is no slug, or a case of a step that is not mapped that holds an `item`, WHEN the cases are read THEN it is listed invalid with a reason and the rest run
 - GIVEN a case whose `inputs` give the path of a file an earlier unit wrote and whose `workspace/` holds that file WHEN a step trial runs THEN the file is in the step's repository at that path
 
@@ -54,7 +55,7 @@ WHEN a step case's `artifacts` names a unit that does not come before the case's
 
 ### EVS-B30 A step trial runs the one step alone
 
-WHEN a step trial runs THE engine SHALL run the one step as its own workflow in a fresh repository committed from the case's `workspace/` (empty without one), with the case's `inputs` as earlier units' values, the step's real prompt, executor, tools, check and budgets (and judge in a suite run), its gate's back targets, save as STC-B7 gives, and fallback removed, and pass it, save as STC-B10 gives, when the gate's verdict is PROCEED within the retry budget and every `expect` assertion holds.
+WHEN a step trial runs THE engine SHALL run the step as its own workflow in a fresh repository committed from the case's `workspace/` (empty without one), with the case's `inputs` as earlier units' values, the step's prompt, executor, tools or script, check and budgets (and judge in a suite run), its gate's back targets, save as STC-B7 gives, and fallback removed, and pass it, save as STC-B10 gives, when the gate's verdict is PROCEED within the retry budget and every `expect` assertion holds.
 
 - GIVEN a step trial whose gate proceeds on attempt 2 within budget, of a case with no `expect_end`, WHEN graded THEN it passes
 - GIVEN a step whose gate declares a back target and a case with no `expect_end` WHEN its check fails in a step trial THEN the step retries within its budget, no other unit runs and a spent budget stops the trial
@@ -76,11 +77,18 @@ WHEN a step case holds `expect_end` THE engine SHALL take it as the end the step
 
 ### STC-B6 An end the step cannot reach makes the case invalid
 
-WHEN a step case's `expect_end` is neither `blocked` nor `back:<unit>`, or is `back:<unit>` while the gate of its unit lists no back target `<unit>` or has neither a judge nor `on_fail: back`, THE engine SHALL list the case invalid with a reason before the suite run starts any session.
+WHEN a step case's `expect_end` is neither `blocked` nor `back:<unit>`, is `blocked` for a script unit, or is `back:<unit>` while the gate of its unit lists no back target `<unit>` or has neither a judge nor `on_fail: back`, THE engine SHALL list the case invalid with a reason before the suite run starts any session.
 
 - GIVEN `expect_end` `back:a` on a unit whose gate has a judge and no back target `a` WHEN the cases are read THEN it is listed invalid with a reason and the rest run
 - GIVEN `expect_end` `back:a` on a unit whose gate has no judge, the back target `a` and no `on_fail: back` WHEN the cases are read THEN it is listed invalid
-- GIVEN `expect_end` `stop` WHEN the cases are read THEN it is listed invalid
+- GIVEN `expect_end` `stop`, or `blocked` on a script unit, WHEN the cases are read THEN it is listed invalid
+
+### STC-B15 A script that acts outside the workspace gets no trial
+
+WHEN a step case is of a script unit whose script declares `side_effects: external` ([SCR-B5](script-units-and-hybrid-steps.spec.md)) THE engine SHALL list the case invalid with a reason and run no trial of it.
+
+- GIVEN a case of a script unit whose script declares `side_effects: external` WHEN `evals run --kind step` runs THEN it is listed invalid, its script does not run and the other cases run
+- GIVEN a case of a script unit whose script declares `side_effects: workspace` WHEN `evals run --kind step` runs THEN its trial runs
 
 ### STC-B7 A case with an expected end offers the ways back
 
@@ -162,7 +170,7 @@ WHEN a step trial writes its result row THE engine SHALL name in it, by unit, ke
 
 ## Acceptance criteria
 
-- EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades the trials of the first by code alone with no judge state read, `passed` when the check passes and the assertions hold and `failed`, not `needs_person`, when the check never passes within the budget
+- EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a script unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades the trials of the first by code alone with no judge state read, `passed` when the check passes and the assertions hold and `failed`, not `needs_person`, when the check never passes within the budget
 - EVS-AC16 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's fallback removed, and its back targets too for a case with no `expect_end`, one that is refused, stops at a pause that is no end of its step or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
 - EVS-AC17 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs with no source unit, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid
 - STC-AC1 (STC-B1, STC-B4): On a fixture workflow whose second unit's check reads the first unit's artifact file, a stand-in step trial of the second unit passes with a case that gives the file in `artifacts` and fails with one that gives its path in `inputs` only, and the row of the first names the first unit and the key and holds no path
@@ -172,8 +180,9 @@ WHEN a step trial writes its result row THE engine SHALL name in it, by unit, ke
 - STC-AC5 (STC-B5, STC-B10, EVS-B16): With a stand-in executor, a case with `expect_end` `blocked` is `passed` by code, with no judge state read, when the step says it is blocked, and `failed` when the step goes on
 - STC-AC6 (STC-B5, STC-B9, STC-B10): With stand-in executors, a case with `expect_end` `back:a` is `passed` when a claim confirmed by a judge that is not `accepted`, or a check's send-back, reaches `a`, with no session started after the decision, and `failed` when the step goes on or the work is sent to another unit
 - STC-AC7 (STC-B12, EVS-B31): A trial of a case with no `expect_end` that stops to ask a person is `paused`, as is one of a case with `expect_end` that stops for a refused tool, both counted in no rate, and a trial of a case with `expect_end` that stops to ask over an unconfirmed claim is `failed`
-- STC-AC8 (STC-B6): A case with `expect_end` `stop`, with `back:` a unit its unit's gate does not list, or with `back:` on a gate with neither a judge nor `on_fail: back` is listed invalid with a reason, and no session starts for it
+- STC-AC8 (STC-B6): A case with `expect_end` `stop`, with `blocked` on a script unit, with `back:` a unit its unit's gate does not list, or with `back:` on a gate with neither a judge nor `on_fail: back` is listed invalid with a reason, and no trial of it runs
 - STC-AC9 (STC-B7, STC-B8): A stand-in step's prompt offers an upstream claim on the gate's back target for a case with `expect_end` and none for a case without, and no prompt of the step or its judge holds the marker text of the case's assertion
 - STC-AC10 (STC-B11): Figures over a case whose `blocked` end was met on attempt 1 and a case whose step went on instead count the first as a first-attempt pass and in `mean_attempts`, and the second as neither
 - STC-AC11 (STC-B13, STC-B14): Value assertions (returned, absent, pattern) and a `{task_id}` path assertion each hold on one side of their rule and fail on the other in stand-in step trials, with no model call besides the step and its judge
 - STC-AC12 (EVS-B30, STC-B4): A judged step case with no `artifacts` and no `expect_end` runs as one step with no back target, is graded by the grader order of EVS-B16, and its row holds `status`, `graded_by`, `attempts`, `cost_usd`, `failures` and `binding` and names no artifact
+- STC-AC13 (STC-B15): On a fixture package with step cases of a script unit that declares `external` side effects and of one that declares `workspace`, `evals run --kind step` lists the first invalid without running its script and runs the trial of the second
