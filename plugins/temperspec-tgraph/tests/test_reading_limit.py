@@ -57,6 +57,7 @@ def test_one_row_over_the_limit_fails_with_both_numbers_and_the_remedy(tmp_path:
     for part in ("merge rows", "into one row with one number", "covered with its place", "covered row still counts",
                  "never drop an open question"):
         assert part in fix, part
+    assert len(failed.fix) <= 200  # the engine cuts a longer fix
 
 
 def test_a_note_with_exactly_the_limit_passes_the_form(tmp_path: Path) -> None:

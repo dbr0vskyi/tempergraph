@@ -1042,8 +1042,8 @@ def triage_check(ctx: Any) -> Any:
         found.append(_find("fail", "ts-tri-form", path,
                            f"the note lists {rows} rows to read and the reading step takes {limit}",
                            "merge rows that one reading of the same place answers into one row with one number; mark "
-                           "a row already answered as covered with its place (a covered row still counts, so the mark "
-                           "alone does not shorten the list); never drop an open question"))
+                           "a row already answered as covered with its place (a covered row still counts); never drop "
+                           "an open question"))
     if not any(f.status == "fail" for f in found):
         found.append(_ok("ts-tri-form", path))
 
