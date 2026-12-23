@@ -10,6 +10,8 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `executor-interface.spec.md`: executor interface
+- `feedback-and-judge-reliability.spec.md`: the labelled known-bad judgements of real runs (FBK-B12)
+- `judge-evidence.spec.md`: a built case counts by construction (JEV-B10); the lines `evals bar` prints (JEV-B14)
 - `judge-model-by-risk.spec.md`: judge model by risk
 - `label-proposals-and-bulk-confirmation.spec.md`: a proposed label (LPC-B1); a confirmation in bulk (LPC-B10)
 - `lifecycle-and-evals.spec.md`: live judge scoring (LIF-B15)
@@ -25,7 +27,7 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 
 ### JCL-B9 Gold case set
 
-WHEN a workflow package holds calibration cases for a judged gate under `evals/calibration/<gate>/` (`<case_id>/case.json`, `<case_id>/fixture/`, `scores.jsonl`, outside the content digest so a score never changes the workflow version) THE engine SHALL read per case `case_id` (stable, never reused), `gate`, `fixture` (`workspace/`, `account.md`, `request.md`, `references.json`, `subject.json` and an optional recorded `check.json`: what the judge sees), `labels[]` (`{criterion_id, expected, reason, reviewer}`, one per criterion, `expected` one of `MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`, each recording the criterion text's digest), `criteria_digest`, `fixture_digest` (the fixture's digest when a label was last written), `provenance` (`synthetic`, `harvested` or `expert`), `origin` (ids only: thread, run, gate, attempt, commit), `reach` (a judged blocker's id to a key of the fixture's references), `state` (`candidate` or `reviewed`, only reviewed cases scored, harvested ones starting `candidate`), `split` (`tune` or `holdout`), `tuned` (who made it `tune`, and when), `producer_family` (or `unknown`) and optional `second_review` (`{reviewer, agrees}`), and treat a case whose label names a criterion id the gate does not declare as invalid, listed and not scored.
+WHEN a workflow package holds calibration cases for a judged gate under `evals/calibration/<gate>/` (`<case_id>/case.json`, `<case_id>/fixture/`, `scores.jsonl`, outside the content digest so a score never changes the workflow version) THE engine SHALL read per case `case_id` (stable, never reused), `gate`, `fixture` (`workspace/`, `account.md`, `request.md`, `references.json`, `subject.json` and an optional recorded `check.json`: what the judge sees), `labels[]` (`{criterion_id, expected, reason, reviewer}`, one per criterion, `expected` one of `MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`, each recording the criterion text's digest), `criteria_digest`, `fixture_digest` (the fixture's digest when a label was last written), `provenance` (`synthetic`, `harvested` or `expert`), `origin` (ids only: thread, run, gate, attempt, commit), `reach` (a judged blocker's id to a key of the fixture's references), `state` (`candidate` or `reviewed`; a `reviewed` case and the answer a built case counts by construction ([JEV-B10](judge-evidence.spec.md)) are scored, harvested cases starting `candidate`), `split` (`tune` or `holdout`), `tuned` (who made it `tune`, and when), `producer_family` (or `unknown`) and optional `second_review` (`{reviewer, agrees}`), and treat a case whose label names a criterion id the gate does not declare as invalid, listed and not scored.
 
 - GIVEN a label naming an undeclared criterion WHEN scored THEN the case is listed invalid and not scored
 
@@ -85,13 +87,13 @@ WHEN a judgement the guard discards, or that fails to parse, is scored THE engin
 
 ### JCL-B15 Figures
 
-WHEN figures are computed on holdout findings with the first repeat as the primary judgement THE engine SHALL compute `catch_rate` with its Wilson 95 % lower bound `catch_lb`, `clean_rate` with `clean_lb`, `out_of_reach_ok` (any `MET` listed by case), `false_pass_cases` (known-bad cases whose derived verdict was PROCEED), `balanced_accuracy` (the mean of catch and clean rates), `flip_rate` (blocker findings whose status class differs across the `k` repeats), `variant_flip[kind]` (blocker findings whose class differs from the base case's majority, per kind), `self_family` (`catch_rate` split by `producer_family` same as or different from the judge's, a gap above 0.15 being a report line), `anchor_adherence` (judge-sourced confidence values on one of the four anchors of [SSN](session-contract.spec.md)), `confidence_by_anchor` (error share per anchor), `synthetic_share` (known-bad findings from synthetic cases) and `review_agreement`, the Wilson lower bound for `x` of `n` being `(p + z²/2n − z·√(p(1−p)/n + z²/4n²)) / (1 + z²/n)` with `p = x/n` and `z = 1.96`.
+WHEN figures are computed on holdout findings with the first repeat as the primary judgement THE engine SHALL compute `catch_rate` with its Wilson 95 % lower bound `catch_lb`, `clean_rate` with `clean_lb`, `out_of_reach_ok` (any `MET` listed by case), `false_pass_cases` (known-bad cases whose derived verdict was PROCEED), `balanced_accuracy` (the mean of catch and clean rates), `flip_rate` (blocker findings whose status class differs across the `k` repeats), `variant_flip[kind]` (blocker findings whose class differs from the base case's majority, per kind), `self_family` (`catch_rate` split by `producer_family` same as or different from the judge's, a gap above 0.15 being a report line), `anchor_adherence` (judge-sourced confidence values on one of the four anchors of [SSN](session-contract.spec.md)), `confidence_by_anchor` (error share per anchor), `synthetic_share` (known-bad findings from synthetic cases over those findings and the binding's labelled known-bad judgements from real runs, [FBK-B12](feedback-and-judge-reliability.spec.md)) and `review_agreement`, the Wilson lower bound for `x` of `n` being `(p + z²/2n − z·√(p(1−p)/n + z²/4n²)) / (1 + z²/n)` with `p = x/n` and `z = 1.96`.
 
 - GIVEN 19 of 20 caught WHEN computed THEN `catch_lb` is 0.76
 
 ### JCL-B16 Acceptance bar
 
-WHEN the bar runs THE engine SHALL require at least 20 known-bad holdout findings from at least 8 distinct cases, at least 20 known-good from at least 5, every blocker criterion covered by a known-bad holdout finding, `catch_lb` at least 0.75, `clean_lb` at least 0.65, `out_of_reach_ok` 1.0 where out-of-reach findings exist, `flip_rate` at most 0.10 with `k` at least 3, `variant_flip[kind]` at most 0.10 for each kind scored with `persuasive_account` and `out_of_reach` required, and warn without failing for `anchor_adherence` below 0.95, the defaults held in one engine config file and raised per gate, never lowered, in the package's `evals/calibration/bar.json` ([ADR `judges-accepted-on-labelled-error-rates`](../adr/judges-accepted-on-labelled-error-rates.adr.md)).
+WHEN the bar runs THE engine SHALL require at least 20 known-bad holdout findings from at least 8 distinct cases, at least 20 known-good from at least 5, every blocker criterion covered by a known-bad holdout finding, `catch_lb` at least 0.75, `clean_lb` at least 0.65, `out_of_reach_ok` 1.0 where out-of-reach findings exist, `flip_rate` at most 0.10 with `k` at least 3, `variant_flip[kind]` at most 0.10 for each kind scored with `persuasive_account` and `out_of_reach` required, and warn without failing for `anchor_adherence` below 0.95, the defaults held in one engine config file and raised per gate, never lowered, in the package's `evals/calibration/bar.json` ([ADR `evidence-about-a-judge-counts-by-kind-and-a-person-is-optional`](../adr/evidence-about-a-judge-counts-by-kind-and-a-person-is-optional.adr.md)).
 
 - GIVEN a `bar.json` that lowers `catch_lb` WHEN read THEN the engine default holds
 
@@ -130,10 +132,11 @@ WHEN `evals bar` runs for the self-improvement outcome judge with four synthetic
 
 ### JCL-B18 Bar and label verbs
 
-WHEN `evals bar [<workflow>] [--json]` or `evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason <text>` runs THE engine SHALL show, with no model call, each gate's state, figures, failing rules and the cases still needed, or write or confirm one label with the caller block, a call by a caller that is no person recording a proposed label and no label ([LPC-B1](label-proposals-and-bulk-confirmation.spec.md)).
+WHEN `evals bar [<workflow>] [--json]` or `evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason <text>` runs THE engine SHALL show, with no model call, each gate's state, figures, failing rules and the cases still needed, in the lines of [JEV-B14](judge-evidence.spec.md), or write or confirm one label with the caller block, a call by a caller that is no person recording a proposed label and no label ([LPC-B1](label-proposals-and-bulk-confirmation.spec.md)).
 
 - GIVEN `evals label` run by an agent WHEN it ends THEN the case holds a proposed label for the criterion and no label for it
 - GIVEN `evals label` run by a person WHEN it ends THEN the case holds that person's label for the criterion
+- GIVEN an `unscored` gate WHEN `evals bar` runs THEN the cases still needed say to add a case built with a known answer and run `evals score`, and say nowhere that a person must label
 
 ### JCL-B19 The out-of-reach variant removes a declared reference
 
@@ -199,6 +202,7 @@ WHEN the figures of a gate are computed, for a score or for `evals bar`, THE eng
 - JCL-AC13 (JCL-B22): `evals bar` for a fixture gate with no score whose judge declares no reference says that the gate declares none
 - JCL-AC14 (JCL-B23): A fixture gate of two criteria, one verified by a check, gives a case with a person's label for the judged criterion alone the state `candidate`, and the state `reviewed` once a person labels the other criterion `N/A`
 - JCL-AC15 (JCL-B24): A fixture gate whose reviewed cases hold labels confirmed in bulk and labels a person wrote singly shows `labels_read` and `labels_bulk_confirmed` in `evals score --json` and in `evals bar --json`, counts a label that a person rewrote singly as not confirmed in bulk, and counts no label that a score does not read
+- JCL-AC16 (JCL-B9, JCL-B15, JCL-B18): A fixture gate whose built cases count by construction is scored with no label of a person, its `synthetic_share` counts the labelled known-bad judgements of real runs beside the findings of cases, and `evals bar` on an `unscored` fixture gate says to add a case built with a known answer and run `evals score`
 
 ## Open questions
 

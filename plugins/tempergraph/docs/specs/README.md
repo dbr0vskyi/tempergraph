@@ -55,6 +55,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
 - [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
+- [judge-evidence.spec.md](judge-evidence.spec.md) JEV: the kinds of evidence about a judgement, what confirms or contradicts a judged pass or block, built cases counted by construction, a person optional, the words a person reads.
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
