@@ -6,6 +6,7 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 
 ## Depends on
 
+- `blueprint-and-scaffold.spec.md`: the seeds of a judged criterion (SCF-B19) and the files the scaffold writes (SCF-B14, SCF-B15)
 - `calibration-case-intake.spec.md`: declaring a reach (CCI-B10)
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
@@ -182,6 +183,14 @@ WHEN the figures of a gate are computed, for a score or for `evals bar`, THE eng
 - GIVEN one of those four rewritten by a person with `evals label` to the same status WHEN `evals bar` runs THEN `labels_bulk_confirmed` is 3
 - GIVEN a label confirmed in bulk whose criterion was reworded WHEN the figures are computed THEN neither count holds it
 
+### JCL-B25 A scaffolded package starts with the seed cases the session holds
+
+WHEN `scaffold` writes a package from a session whose judged criterion has a `scale.seeds` list ([SCF-B19](blueprint-and-scaffold.spec.md)) THE scaffold SHALL write, for each seed that a source of the session names (`author intake --seed <id> --kind example_good|example_bad --artifact <key>`) and each judged criterion whose seeds hold at least one met seed (an `example_good`) and one unmet seed (an `example_bad`) the session holds the example of, one case `evals/calibration/<gate>/<seed>/` in the form of JCL-B9: `case.json` as the engine writes it (`labels` empty, `state` `candidate`, `provenance` `synthetic`, `split` `holdout`) with a `seed` block (`criterion_id`, `expected` `MET` or `UNMET`, `reason`) and a `fixture/` holding `subject.json` and `workspace/<key><suffix>`, the person's example file as saved; and name in its report (`seeds_not_written`: `gate`, `seed`, `criterion`, `why`) each seed it could not build (no source names it, the source names no artifact or one the gate's judge is not given, is no example or has no saved file, or the criterion lacks a met and an unmet pair), writing no case for it and nothing else (no `request.md`, `account.md` or `references.json`, which the session does not hold, and no `PARTIAL`, which an example does not tell from `UNMET`). The files join `scaffold.files`; the literal scan reads none of them, as it reads no check fixture; `--update` keeps a case file whose bytes a person changed (a label).
+
+- GIVEN a criterion with seeds `a` (an `example_good` of `notes`) and `b` (an `example_bad` of `notes`) WHEN `scaffold` runs THEN `evals/calibration/<gate>/a/` and `.../b/` hold a candidate case each and `evals bar` lists both as waiting for a person
+- GIVEN the same criterion whose seed `b` has no source WHEN `scaffold` runs THEN no case is written for `a` or `b` and `seeds_not_written` names `b` (no source) and `a` (no pair)
+- GIVEN a case a person has labelled WHEN `scaffold --update` runs THEN `case.json` keeps its bytes and is listed `person_edited`
+
 ## Acceptance criteria
 
 - JCL-AC1 (JCL-B2, JCL-B15, JCL-B16): Every scenario of JCL-B2 is reproduced by the bar function, including the Wilson bounds to two decimals
@@ -199,6 +208,9 @@ WHEN the figures of a gate are computed, for a score or for `evals bar`, THE eng
 - JCL-AC13 (JCL-B22): `evals bar` for a fixture gate with no score whose judge declares no reference says that the gate declares none
 - JCL-AC14 (JCL-B23): A fixture gate of two criteria, one verified by a check, gives a case with a person's label for the judged criterion alone the state `candidate`, and the state `reviewed` once a person labels the other criterion `N/A`
 - JCL-AC15 (JCL-B24): A fixture gate whose reviewed cases hold labels confirmed in bulk and labels a person wrote singly shows `labels_read` and `labels_bulk_confirmed` in `evals score --json` and in `evals bar --json`, counts a label that a person rewrote singly as not confirmed in bulk, and counts no label that a score does not read
+- JCL-AC16 (JCL-B25): A fixture session with a met and an unmet seed example for each of two gates yields four candidate cases that `cal.cases` and `cal.state` read (each skipped `candidate`), recorded in `scaffold.files`, and rung 8 grades them with nothing saved by hand
+- JCL-AC17 (JCL-B25): A seed with no source, no artifact, a foreign artifact, a kind that is no example, a missing file, an unsafe id or no partner writes no case and is named with its reason; a labelled case survives `--update`
+- JCL-AC18 (JCL-B25): `author intake --seed` records the id on the source and refuses a kind that is no example and more than one file
 
 ## Open questions
 

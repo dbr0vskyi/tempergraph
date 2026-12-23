@@ -219,6 +219,31 @@
       "proof": [],
       "line": "The `evals` skill now says to re-score stale judges before a release and to read a failed session first; `release-content` shows judge states.",
       "group": "Evaluation"
+    },
+    {
+      "id": "E0.13.0-11",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`scaffold` writes a candidate judge case per met or unmet seed example the session holds, and `author verify` says whether the judges were measured.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new files and a new field appear only for packages scaffolded or verified from now on; a package already made keeps its files until it is verified again, which adds the field to its record"
+      },
+      "proof": [
+        "JCL-AC16",
+        "JCL-AC17",
+        "JCL-AC18",
+        "AVR-AC7",
+        "AVR-AC8",
+        "AVR-AC9",
+        "AUT-AC9"
+      ],
+      "line": "A new workflow starts with judge cases from your met and unmet examples, and `author verify` says when the judges were not measured.",
+      "group": "Authoring",
+      "note": "author intake takes --seed to tie one example file to a seed of a judged criterion. scaffold then writes one candidate case per seed under evals/calibration for each criterion whose met and unmet seeds it holds examples of, with no label, and lists in seeds_not_written each seed it could not build and why; it invents no content. author verify still passes when rungs 8 and 9 were skipped, but its report, its --json (measured) and the verify record in authoring.json now say the judges were not measured, name each judged gate with its evals bar state, and name --judge-seeds and --trial --case. The author skill now also asks for a refusal example and an awkward input for each judged gate."
     }
   ],
   "release": {
