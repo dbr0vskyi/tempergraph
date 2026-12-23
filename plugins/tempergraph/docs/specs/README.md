@@ -36,7 +36,9 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
 - [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
-- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
+- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: delivery of the `otlp` sink: one trace per thread, the local-receiver rule, the wall-time bound, drops and the outbox, export of stored threads, metrics ([ADR `trace-export-may-carry-text-to-the-operators-own-network`](../adr/trace-export-may-carry-text-to-the-operators-own-network.adr.md)).
+- [telemetry-trace-mapping.spec.md](telemetry-trace-mapping.spec.md) TTM: the one table of names of a trace, the GenAI and OpenInference names, and what a trace cannot show.
+- [telemetry-content-levels.spec.md](telemetry-content-levels.spec.md) TCL: the content levels of an `otlp` sink, scrubbing, the size bound of a text field and where text may be kept.
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [trial-targets.spec.md](trial-targets.spec.md) TGT: the target a trial measures, the targets that wait for a judge graded `reliable` and `accepted`, and the target a trial takes when it is given none.
 - [trial-comparability.spec.md](trial-comparability.spec.md) TCO: the verdict of a grader trial whose patch left a case unscorable, or whose arms were graded by different graders, no draft pull request from it, and a new trial of its proposal.
