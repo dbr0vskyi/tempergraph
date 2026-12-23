@@ -11,7 +11,7 @@ Every signal of the self-improvement loop rests on judges, and a judge is only a
 - `gate-and-human.spec.md`: gate and human nodes
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `judge-calibration.spec.md`: judge calibration and acceptance
-- `judge-evidence.spec.md`: the kinds of evidence and how they count (JEV-B2, JEV-B3, JEV-B8, JEV-B19); when an audit contradicts a pass (JEV-B5); the lines a listing prints (JEV-B12, JEV-B14)
+- `judge-evidence.spec.md`: the kinds of evidence and how they count (JEV-B2, JEV-B3, JEV-B8, JEV-B19, JEV-B21); when an audit contradicts a pass (JEV-B5); the lines a listing prints (JEV-B12, JEV-B14)
 - `lifecycle-and-evals.spec.md`: harvest (LIF-B14); suggested statuses (LIF-B22)
 - `pull-request-read.spec.md`: only a person's work is counted (OUT-B25)
 - `run-events.spec.md`: findings and outcome (EVT-B14)
@@ -31,7 +31,7 @@ WHEN a label is written THE engine SHALL append a `kind: label` row to the state
 
 ### FBK-B9 Label kinds
 
-WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within the 14 days of `labels.rerun_days`, `disagree` with the earlier run's last PROCEED), `pushback` (a retry or back at the next pause after a PROCEED, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted as [JEV-B19](judge-evidence.spec.md) says, a `disagree` of a judge on another executor about a PROCEED also contradicting that pass, [JEV-B5](judge-evidence.spec.md)) and `override` (a proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
+WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within the 14 days of `labels.rerun_days`, `disagree` with the earlier run's last PROCEED), `pushback` (a retry or back at the next pause after a PROCEED that sends that unit's work back, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted as [JEV-B19](judge-evidence.spec.md) says, a `disagree` of a judge on another executor about a PROCEED also contradicting that pass, [JEV-B5](judge-evidence.spec.md)) and `override` (a proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
 
 - GIVEN a run derived twice WHEN labels are counted THEN each judgement has one label per kind
 
@@ -43,14 +43,14 @@ WHEN a run whose final approval was answered "reworked" is recorded THE engine S
 
 ### FBK-B10 Label errors
 
-WHEN a label names a gate record that does not exist, or two labels of one `label_kind` speak about one judgement THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one replace the earlier while keeping both, a `person_outcome` one replacing an `agent_outcome` one whichever is later.
+WHEN a label names a gate record that does not exist, or two labels of one `label_kind` speak about one judgement, both naming the same criterion or neither naming any, THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one replace the earlier while keeping both, a `person_outcome` one replacing an `agent_outcome` one whichever is later.
 
 - GIVEN a label naming a missing gate record WHEN figures are computed THEN it is in `orphan_labels` only
 - GIVEN a person's `disagree` and then an agent's `agree`, both of one `label_kind` about one judgement WHEN figures are computed THEN the person's `disagree` counts and the agent's label does not
 
 ### FBK-B11 Reliability figures
 
-WHEN reliability is computed per gate and binding from its labels of the last `reliability.window_days` days, counted as JEV-B8 and JEV-B19 say, THE engine SHALL compute `n`, `false_pass_rate` (`disagree` on PROCEED over labels on PROCEED), `false_block_rate` (the same on RETRY, BACK or ESCALATE), `audit_agreement` (share of criteria with the same status in `audit` labels) and `confidence_bands` (`false_pass_rate` per [SSN](session-contract.spec.md) anchor, judge-sourced values only).
+WHEN reliability is computed per gate and binding from its labels of the last `reliability.window_days` days, counted as JEV-B8, JEV-B19 and JEV-B21 say, THE engine SHALL compute `n`, `false_pass_rate` (`disagree` on PROCEED over labels on PROCEED), `false_block_rate` (the same on RETRY, BACK or ESCALATE), `audit_agreement` (share of criteria with the same status in `audit` labels) and `confidence_bands` (`false_pass_rate` per [SSN](session-contract.spec.md) anchor, judge-sourced values only).
 
 - GIVEN 30 labels on PROCEED of which 3 disagree WHEN computed THEN `false_pass_rate` is 0.10
 
@@ -96,7 +96,7 @@ WHEN `labels grades <workflow>` runs THE engine SHALL print, read-only, for each
 
 ### FBK-B18 The queue is optional reading
 
-WHEN `labels queue <workflow>` runs THE engine SHALL print, read-only and as optional reading, the gate judgements a person may label in this order (gate escapes without a label, audit disagreements, judge-sourced confidence at or below 0.5, PROCEEDs of an `unmeasured` binding, then a 5 % random sample of PROCEEDs seeded per day), each row carrying the exact `label` command; the monitor may render the queue.
+WHEN `labels queue <workflow>` runs THE engine SHALL print, read-only and as optional reading, the gate judgements a person may label in this order (gate escapes without a person's label, audit disagreements, judge-sourced confidence at or below 0.5, PROCEEDs of an `unmeasured` binding, then a 5 % random sample of PROCEEDs seeded per day), each row carrying the exact `label` command; the monitor may render the queue.
 
 - GIVEN a gate escape and an audit disagreement WHEN the queue is listed THEN the escape comes first with its `label` command
 - GIVEN a binding whose evidence meets every minimum and a queue that was never listed WHEN it is graded THEN it is `reliable`

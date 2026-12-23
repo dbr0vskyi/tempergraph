@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A judge's grades are trusted only as far as evidence shows them right or wrong, and evidence differs in who or what decided it. This spec owns the closed set of kinds of evidence about one judgement and who decides each, the way every figure and listing counts the kinds side by side, what confirms and what contradicts a judged pass or block from records alone, why an agent's say-so about a judgement never makes a judge look right, why a person's label is welcome and required nowhere, how a case built with a known answer counts, and the plain words a person reads for each judged gate. For the evidence about a judge, a real run is any run, a trial or dry run included, whose judgements the ledger's labels speak about, as against a built case. One risk stays: a miss that nothing ever catches is in no kind of evidence, so every miss rate from real runs is a lower bound. The independent evidence that lowers it is counted by the figures and is no machinery of its own.
+A judge's grades are trusted only as far as evidence shows them right or wrong, and evidence differs in who or what decided it. This spec owns the closed set of kinds of evidence about one judgement and who decides each, the way every figure and listing counts the kinds side by side, what confirms and what contradicts a judged pass or block from records alone, why an agent's say-so about a judgement never makes a judge look right, why a person's label is welcome and required nowhere, how a case built with a known answer counts, and the plain words a person reads for each judged gate. A run judgement is a judgement of any run, trial and dry runs included, that the ledger's labels speak about, as against a built case. The printed words `measured on real runs` count run judgements, those of trial and dry runs too, though a promotion does not count these as real runs. One risk stays: a miss that nothing ever catches is in no kind of evidence, so every miss rate from runs is a lower bound. The independent evidence that lowers it is counted by the figures and is no machinery of its own.
 
 ## Depends on
 
@@ -43,22 +43,22 @@ WHEN evidence about a judgement is recorded or derived THE engine SHALL give it 
 
 ### JEV-B3 Every kind counts and is shown beside the others
 
-WHEN a figure or a listing counts labels about a judge THE engine SHALL count each of them under its kind, leaving none out for who decided it except as FBK-B10, JCL-B25, JEV-B8 and JEV-B19 say, and show the five counts side by side, a total standing only beside them.
+WHEN a figure or a listing counts labels about a judge THE engine SHALL count each of them under its kind, leaving none out for who decided it, except as FBK-B10, JCL-B25, JEV-B8, JEV-B19 and JEV-B21 say, and show the five counts side by side, a total standing only beside them.
 
-- GIVEN 30 labels of which 20 are `agent_outcome`, 6 `fact` and 4 `person_outcome` WHEN a figure is shown THEN it shows `agent_outcome` 20, `fact` 6, `person_outcome` 4, `defect` 0 and `construction` 0, with a total of 30 beside them
+- GIVEN 30 labels, each about a judgement of its own, of which 20 are `agent_outcome`, 6 `fact` and 4 `person_outcome` WHEN a figure is shown THEN it shows `agent_outcome` 20, `fact` 6, `person_outcome` 4, `defect` 0 and `construction` 0, with a total of 30 beside them
 - GIVEN labels of one kind only WHEN a figure is shown THEN the other four counts are shown as 0
 
 ### JEV-B4 A pass that survives is confirmed
 
-WHEN the window of `reliability.survival_days` days after a judged pass has ended, nothing recorded since the pass contradicts it (JEV-B5), no re-read contradicted it (JEV-B18) and, where the repository declares an outside source for the judged commit ([OCR-B1](outside-command-results.spec.md)), that source's result for the commit passed THE engine SHALL count the pass as confirmed, a `fact` valued `agree`, with no model call.
+WHEN the window of `reliability.survival_days` days after a judged pass has ended, nothing recorded since the pass contradicts it (JEV-B5), no re-read contradicted it (JEV-B18) and, for each command of the gate's check that the repository declares an outside source for ([OCR-B1](outside-command-results.spec.md)), that source's result for the judged commit passed THE engine SHALL count the pass as confirmed, a `fact` valued `agree` dated as JEV-B20 says, with no model call.
 
 - GIVEN a pass 14 days old that nothing contradicts WHEN figures are computed THEN it counts as confirmed
 - GIVEN the same pass 13 days old WHEN figures are computed THEN it counts as neither confirmed nor contradicted
-- GIVEN a repository that declares an outside source and a pass whose commit has no passed result from it WHEN figures are computed THEN the pass is not confirmed
+- GIVEN a gate whose check asks for a command that has an outside source, and a pass whose commit has no passed result from it WHEN figures are computed THEN the pass is not confirmed
 
 ### JEV-B5 A pass is contradicted by what is recorded after it
 
-WHEN after a judged pass a send-back to its unit by a person, an agent or a later gate, an unreplaced `approval`, `rerun`, `pushback` or `explicit` `disagree` about it (FBK-B9, FBK-B10), an `audit` `disagree` of a judge on another executor, a defect against its run, a failed check or command on a file its unit wrote or a failed outside result for its commit is recorded THE engine SHALL count the pass as contradicted, never confirmed, as a `disagree` of the evidence's kind (JEV-B2).
+WHEN after a judged pass a send-back to its unit by a person, an agent or a later gate, an unreplaced `approval`, `rerun`, `pushback` or `explicit` `disagree` about it (FBK-B9, FBK-B10), an `audit` `disagree` of a judge on another executor, a defect against its run, a failed check or command of its run on a file its unit wrote or a failed outside result for its commit is recorded THE engine SHALL count the pass as contradicted, never confirmed, as a `disagree` of the evidence's kind (JEV-B2).
 
 - GIVEN a pass and a person's `reworked` approval of it WHEN figures are computed THEN the pass counts as contradicted by `person_outcome` and not as confirmed
 - GIVEN a pass counted as confirmed on day 14 WHEN a defect is recorded against its run on day 20 THEN it counts as contradicted by `defect` and not as confirmed
@@ -66,7 +66,7 @@ WHEN after a judged pass a send-back to its unit by a person, an agent or a late
 
 ### JEV-B6 A block is confirmed when the next attempt fixed what it named
 
-WHEN the next attempt of a unit after a judged block of it (RETRY, BACK or ESCALATE) itself changes a file a blocking criterion's place named and then passes THE engine SHALL count the block as confirmed, a `fact` valued `agree`, with no model call.
+WHEN the next attempt of a unit after a judged block of it (RETRY, BACK or ESCALATE) itself changes a file a blocking criterion's place named and then passes, the block contradicted by neither JEV-B7 nor JEV-B18, THE engine SHALL count the block as confirmed, a `fact` valued `agree` dated as JEV-B20 says, with no model call.
 
 - GIVEN a block whose blocker named `docs/a.md` and a next attempt that changed that file and passed WHEN figures are computed THEN the block is confirmed
 - GIVEN the same block and a next attempt that changed only `docs/b.md` and passed WHEN figures are computed THEN it is not confirmed
@@ -100,20 +100,28 @@ WHEN a label of kind `agent_outcome` about a judgement is counted THE engine SHA
 
 WHEN an `audit` label is counted THE engine SHALL count it in `audit_agreement` and under its kind (JEV-B3) and, except as a contradiction of a pass (JEV-B5), leave it out of `n`, the false pass and false block rates, the known-bad judgements and the labels of the last `reliability.recent_days` days that [FBK-B12](feedback-and-judge-reliability.spec.md) asks for, a pass or a block counting as right only through its confirmation (JEV-B4, JEV-B6) or a person's `agree`.
 
-- GIVEN `audit` labels that agree on each criterion of a pass 3 days old WHEN figures are computed THEN `fact` shows them, `audit_agreement` counts them and `n` is unchanged
+- GIVEN `audit` labels that agree on each criterion of a pass 3 days old WHEN figures are computed THEN `fact` counts the pass once (JEV-B21), `audit_agreement` counts each criterion and `n` is unchanged
 - GIVEN a binding whose older labels meet every count and rate of FBK-B12 and whose only labels of the last 30 days are `audit` labels that agree WHEN it is graded THEN it is `unmeasured`
+
+### JEV-B21 One judgement counts once for each kind, decider and value
+
+WHEN more than one label or other evidence of one kind, decider and value speaks about one run judgement THE engine SHALL count them as one label in every figure, in `n` if it would count any of them there, dated as the latest of those it would count, else of them all, `audit_agreement` counting each criterion.
+
+- GIVEN a pass with a defect that a person recorded and a failed check on a file its unit wrote WHEN figures are computed THEN `n` counts one `defect` and one `fact` `disagree`, and the judgement counts once as known bad
+- GIVEN a pass that two failed checks and a later gate's send-back contradict WHEN figures are computed THEN `fact` counts one `disagree`
+- GIVEN a person's send-back that also derives a `pushback` label WHEN figures are computed THEN one `person_outcome` `disagree` counts
 
 ### JEV-B9 A person is optional
 
 WHEN a binding is graded ([FBK-B12](feedback-and-judge-reliability.spec.md)) or its state is read ([JCL-B17](judge-calibration.spec.md)) THE engine SHALL reach `reliable` and `accepted` on the minimums of FBK-B12, JCL-B16 and JCL-B17 whether or not a label or decision of a person is among the evidence, asking for none.
 
-- GIVEN a binding with 24 counted labels of kinds `fact`, `agent_outcome` and `defect` and none of a person, 6 of them known bad, a label in the last 30 days, a false pass rate under 0.15 and a passing live score WHEN graded THEN it is `reliable`
-- GIVEN a gate whose built cases meet every rule of the bar with 20 known-bad findings, 20 known-bad judgements of kinds `fact` and `defect` from real runs and no label of a person WHEN `evals bar` runs THEN its state is `accepted`
+- GIVEN a binding with 24 counted labels of kinds `fact`, `agent_outcome` and `defect` and none of a person, 6 of the judgements they speak about known bad, a label in the last 30 days, a false pass rate under 0.15 and a passing live score WHEN graded THEN it is `reliable`
+- GIVEN a gate whose built cases meet every rule of the bar with 20 known-bad findings, 20 known-bad run judgements of kinds `fact` and `defect` and no label of a person WHEN `evals bar` runs THEN its state is `accepted`
 - GIVEN that gate with 5 such judgements WHEN `evals bar` runs THEN its state is `provisional`
 
 ### JEV-B10 The answer a case was built with counts by construction
 
-WHEN a case of provenance `synthetic` holds a built answer (JCL-B26) recorded for its criterion's present text and check method and the present fixture, with a reason that holds the path of a file of that fixture, relative to the fixture or to its `workspace/`, THE engine SHALL count the answer as a `construction` label in the case's split ([JCL-B11](judge-calibration.spec.md)), whatever labels of a person the case holds, a score reading in its place one of them not `stale` (JCL-B12, JCL-B25).
+WHEN a case of provenance `synthetic` holds a built answer (JCL-B26) recorded for its criterion's present text and check method and the present fixture, with a reason that holds the path of a file of that fixture, relative to the fixture or to its `workspace/`, THE engine SHALL count the answer as a `construction` label in the case's split (JCL-B11), whatever labels of a person the case holds, a score reading in its place one of them for that criterion that is not `stale` (JCL-B12, JCL-B25).
 
 - GIVEN a built case in the `tune` split whose built answer's reason holds `workspace/a.md`, a file of its fixture WHEN a score reads the gate THEN the answer counts as `construction` in the `tune` split
 - GIVEN that case after its fixture changed WHEN a score reads the gate THEN the answer does not count
@@ -125,9 +133,17 @@ WHEN the window of a judged pass is read THE engine SHALL read its length from t
 
 - GIVEN no configuration WHEN the window is read THEN it is 14 days and the parameter shows `default_no_data` and why: a rerun within that span (`labels.rerun_days`) already reads as disagreement, so a pass that outlasts it was not redone
 
-### JEV-B12 A miss rate from real runs is printed as a lower bound
+### JEV-B20 Each piece of evidence has a date
 
-WHEN a listing or a report prints a false pass or false block rate computed from the labels of real runs THE engine SHALL print it as a lower bound, the words `at least` before it in the text and `lower_bound` true beside it in `--json`.
+WHEN the windows of FBK-B11 and FBK-B12 read evidence about a run judgement THE engine SHALL date a confirmed pass at the end of its survival window, what the next attempt decides about a block (JEV-B6, JEV-B7) at that attempt's pass and any other evidence at the time it was recorded.
+
+- GIVEN a binding that meets every other minimum of FBK-B12 and whose latest evidence is the confirmation of a pass made 43 days ago WHEN it is graded THEN it is `reliable`
+- GIVEN that binding with the pass made 45 days ago WHEN it is graded THEN it is `unmeasured`
+- GIVEN a block judged 40 days ago whose next attempt passed 29 days ago WHEN figures are computed THEN its confirmation is dated 29 days ago
+
+### JEV-B12 A miss rate from runs is printed as a lower bound
+
+WHEN a listing or a report prints a false pass or false block rate computed from the labels of run judgements THE engine SHALL print it as a lower bound, the words `at least` before it in the text and `lower_bound` true beside it in `--json`.
 
 - GIVEN 2 contradicted passes among 40 counted passes WHEN `labels grades` prints the binding THEN `false_pass_rate` reads `at least 0.05`
 - GIVEN no contradicted pass WHEN `labels grades` prints the binding THEN `false_pass_rate` reads `at least 0.00`
@@ -150,10 +166,11 @@ WHEN `evals bar` or `labels grades` lists a judged gate THE engine SHALL print i
 
 ### JEV-B15 A refusal names what is missing and one next act
 
-WHEN a listing, a refusal or a finding says that a judge is not accepted or that a gate has no measure THE engine SHALL write it as the line of JEV-B14 that is missing, the rule of the bar that fails or else the gate's state, with one next act that helps, in words that never say a person must label.
+WHEN a listing, a refusal or a finding says that a judge is not accepted or that a gate has no measure THE engine SHALL write in it the gate's state with what JEV-B17 adds, each rule of the bar that fails, each of `measured on built cases` and `measured on real runs` (JEV-B14) that reads 0, and one next act that helps, in words that never say a person must label.
 
-- GIVEN `stable` validated for a gate with no case that a score reads and no label from real runs WHEN it is refused THEN the text says the gate is measured on neither and names one next act, adding a case built with a known answer
-- GIVEN a `provisional` gate whose `measured on real runs` reads 0 WHEN `stable` is refused THEN the text says it is measured on built cases, not on real runs, and names one next act, running the workflow so that real runs add evidence
+- GIVEN `stable` validated for a gate with no case that a score reads and no label of a run WHEN it is refused THEN the text says the gate is measured on neither and names one next act, adding a case built with a known answer
+- GIVEN a `provisional` gate whose `measured on real runs` reads 0 WHEN `stable` is refused THEN the text says it is measured on built cases, not on real runs, and names one next act, running the workflow so that its runs add evidence
+- GIVEN a `below_bar` gate whose `measured on real runs` reads 0 WHEN `stable` is refused THEN the text holds `below_bar`, each rule of the bar that fails, `measured on real runs` reading 0 and one next act
 
 ### JEV-B16 A label without its kind or decider is read from its source or its place
 
@@ -174,12 +191,14 @@ WHEN a listing prints the state `provisional` THE engine SHALL print after it th
 
 - JEV-AC1 (JEV-B1, JEV-B2, JEV-B16): A fixture ledger of rows with `source` `person`, `agent` and `fact` and none of the two fields, a case label with neither field that holds `by_person` true and one that holds `by_person` false, and rows derived from fixture run logs for a person's answer, an agent's own answer and an audit judge, each read under its kind and decider as closed words with no text ([SEC-B9](security.spec.md)), a built answer on a `reviewed` case staying `construction`, and no stored row's bytes change
 - JEV-AC2 (JEV-B3): A fixture figure over labels of every kind shows the five counts side by side and a total only beside them, in the text and in the `--json`
-- JEV-AC3 (JEV-B4, JEV-B5, JEV-B11): A fixture pass is neither confirmed nor contradicted at 13 days, confirmed at 14 days with nothing recorded, not confirmed then where a declared outside source holds no passed result for its commit, and contradicted, also after it was confirmed, by each of a send-back to its unit, a `disagree` approval, rerun, pushback or `explicit` label about it, an `audit` `disagree` of a judge on another executor, a defect, a failed check on a file its unit wrote and a failed outside result, and by no `disagree` that a later label replaced, with no model call and the window read from `reliability.survival_days` with provenance `default_no_data`
+- JEV-AC3 (JEV-B4, JEV-B5, JEV-B11): A fixture pass is neither confirmed nor contradicted at 13 days, confirmed at 14 days with nothing recorded, not confirmed then where a command of its gate's check has a declared outside source with no passed result for its commit, and contradicted, also after it was confirmed, by each of a send-back to its unit, a `disagree` approval, rerun, pushback or `explicit` label about it, an `audit` `disagree` of a judge on another executor, a defect, a failed check of its run on a file its unit wrote and a failed outside result, and by no `disagree` that a later label replaced, with no model call and the window read from `reliability.survival_days` with provenance `default_no_data`
 - JEV-AC4 (JEV-B6, JEV-B7): A fixture block is confirmed by a next attempt that changed a file its blocker named and passed, is neither confirmed nor contradicted by a next attempt when its blockers named no file or when only the earlier unit of a BACK changed the named file, and is contradicted by an override, by an `explicit` label that disagrees with it and by a next attempt that passed with no named file changed since the block
 - JEV-AC5 (JEV-B8): A fixture binding whose only evidence of right judgements is an agent's accepted approvals of passes younger than the survival window shows them under `agent_outcome` and counts them in no `n`, no rate and no grade, an agent's send-back counts as a `disagree` and a person's accepted approval counts in `n`
-- JEV-AC6 (JEV-B9, JEV-B3): A fixture binding with labels of kinds `fact`, `agent_outcome` and `defect` and none of a person that meets every minimum is graded `reliable`, a fixture gate with built cases that meet the bar and enough known-bad judgements from real runs reaches `accepted` with no label of a person, and a person's label added to either counts and shows under `person_outcome`
+- JEV-AC6 (JEV-B9, JEV-B3): A fixture binding with labels of kinds `fact`, `agent_outcome` and `defect` and none of a person that meets every minimum is graded `reliable`, a fixture gate with built cases that meet the bar and enough known-bad run judgements reaches `accepted` with no label of a person, and a person's label added to either counts and shows under `person_outcome`
 - JEV-AC7 (JEV-B10): A fixture built case counts as `construction` while its built answer's digests hold and its reason holds a path of its fixture, also beside a person's `stale` label, stops counting after the fixture or the criterion changes or when the reason holds no such path, and stays `tune` once an author was shown it
 - JEV-AC8 (JEV-B12, JEV-B13): `labels grades` on a fixture prints each miss rate as `at least` with `lower_bound` true in `--json`, and the three counts of independent evidence beside it, zero counts included, the first holding only judgements that a judge of another model family re-judged
-- JEV-AC9 (JEV-B14, JEV-B15, JEV-B17): `evals bar` and `labels grades` on fixture gates print `measured on built cases` and `measured on real runs`, each by kind, `confirmed by a person` with the number confirmed in bulk, and the state, in that order; a `provisional` gate adds that it does not satisfy `stable` by itself; no listing, refusal or finding says that a person must label; a person's label of an authoring trial counts under `measured on real runs` and an agent's `agree` does not, a `stable` refusal for a gate with no measure and one for a gate measured on built cases only each name the missing measure and one next act, and one for a `stale` gate names its state
+- JEV-AC9 (JEV-B14, JEV-B15, JEV-B17): `evals bar` and `labels grades` on fixture gates print `measured on built cases` and `measured on real runs`, each by kind, `confirmed by a person` with the number confirmed in bulk, and the state, in that order; a `provisional` gate adds that it does not satisfy `stable` by itself; no listing, refusal or finding says that a person must label; a person's label of an authoring trial counts under `measured on real runs` and an agent's `agree` does not, a `stable` refusal for a gate with no measure and one for a gate measured on built cases only each name the missing measure and one next act, one for a `stale` gate names its state and one for a `below_bar` gate names its state, each failing rule and one next act
 - JEV-AC10 (JEV-B18, JEV-B4): A fixture run log with a re-read that passes every blocker the first judgement failed counts the first judgement as a block contradicted by `fact`, one with a gap-only first judgement and a re-read that fails a blocker counts it as a pass contradicted by `fact` and, after the window, not as confirmed, and one whose re-read fails another blocker counts neither, with no model call and no change to any verdict
-- JEV-AC11 (JEV-B19): A fixture binding whose `audit` labels agree shows them under `fact` and in `audit_agreement`, with `n`, both rates and the known-bad count as without them, and one whose only labels of the last `reliability.recent_days` days are those is graded `unmeasured`
+- JEV-AC11 (JEV-B19): A fixture binding whose `audit` labels agree counts each criterion in `audit_agreement` and each pass once under `fact`, with `n`, both rates and the known-bad count as without them, and one whose only labels of the last `reliability.recent_days` days are those is graded `unmeasured`
+- JEV-AC12 (JEV-B20): A fixture binding that meets every other minimum of FBK-B12 and whose latest evidence is the confirmation of a pass is graded `reliable` when the pass is 43 days old and `unmeasured` when it is 45 days old, and a confirmation of a block is dated at the next attempt's pass
+- JEV-AC13 (JEV-B21): A fixture pass contradicted by a person's recorded defect, two failed checks of its run on files its unit wrote and a later gate's send-back counts one `defect` and one `fact` `disagree` and once as a known-bad judgement, and a person's send-back that also derives a `pushback` label counts one `person_outcome` `disagree`

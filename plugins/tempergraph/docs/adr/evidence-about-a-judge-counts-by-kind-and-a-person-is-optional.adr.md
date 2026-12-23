@@ -48,7 +48,7 @@ For: F2, F5. Against: breaks C1; F1.
 
 ### B. Evidence counted by kind, a person optional when real runs exist
 
-How it works: each label holds a kind and a decider and figures show the counts per kind; a pass is confirmed by surviving a window and a block by the next attempt fixing what it named; a built case's recorded answer counts by construction; known-bad judgements of real runs count in the half limit.
+How it works: each label holds a kind and a decider and figures show the counts per kind; a pass is confirmed by surviving a window and a block by the next attempt fixing what it named; a built case's recorded answer counts by construction; known-bad run judgements count in the half limit.
 For: F1, F2, F3, F4, F6. Against: F5, two fields on a label, a built-answer record with its verb, one window and new counting rules.
 
 ### C. Agent outcomes counted as a person's
@@ -68,9 +68,9 @@ We will take option B. What still holds of the replaced record is restated.
 - A judge binding is accepted on a class-balanced gold set by two rates per criterion finding, the catch rate on known-bad and the clean rate on known-good findings, each on its Wilson 95 % lower bound, with bars on flips under repeats and on robustness variants ([JCL-B16](../specs/judge-calibration.spec.md)). Acceptance licenses trust elsewhere and never changes a verdict.
 - A judge never writes a gold label. Labels come from people, facts, agents, recorded defects and construction, each under its own kind ([JEV-B1](../specs/judge-evidence.spec.md)).
 - A person's label or decision about a judgement counts whenever it exists and is required nowhere: `reliable`, `accepted` and the `pipeline` stage are reachable without one ([JEV-B9](../specs/judge-evidence.spec.md), [PRO-B9](../specs/promotion-check.spec.md)).
-- From real runs, a judge looks right only after its pass survived a window, its block was fixed by the next attempt or a person agreed, and an agent's say-so about a judgement counts only against it ([JEV-B4](../specs/judge-evidence.spec.md), [JEV-B6](../specs/judge-evidence.spec.md), [JEV-B8](../specs/judge-evidence.spec.md)). A grade that flips with nothing changed counts against it ([JEV-B7](../specs/judge-evidence.spec.md), [JEV-B18](../specs/judge-evidence.spec.md)).
+- From run judgements, a judge looks right only after its pass survived a window, its block was fixed by the next attempt or a person agreed, and an agent's say-so about a judgement counts only against it ([JEV-B4](../specs/judge-evidence.spec.md), [JEV-B6](../specs/judge-evidence.spec.md), [JEV-B8](../specs/judge-evidence.spec.md)). A grade that flips with nothing changed counts against it ([JEV-B7](../specs/judge-evidence.spec.md), [JEV-B18](../specs/judge-evidence.spec.md)).
 - A built case's recorded answer counts by construction while its fixture and criterion are unchanged and its reason holds a path of the fixture ([JCL-B26](../specs/judge-calibration.spec.md), [JEV-B10](../specs/judge-evidence.spec.md)). At most half of the known-bad evidence may be built cases, so a gate measured only on built cases stays `provisional` and does not satisfy `stable` ([JCL-B15](../specs/judge-calibration.spec.md)).
-- Every miss rate from real runs is printed as a lower bound ([JEV-B12](../specs/judge-evidence.spec.md)).
+- Every miss rate from runs is printed as a lower bound ([JEV-B12](../specs/judge-evidence.spec.md)).
 - Each number of the grade, the window and the half limit is a named parameter with a default, no data behind it and a sentence of why ([FBK-B19](../specs/feedback-and-judge-reliability.spec.md), [JEV-B11](../specs/judge-evidence.spec.md), [JCL-B27](../specs/judge-calibration.spec.md)).
 
 Given up: the rule that only a person's label can stand for a case, and the strict stage that a person confirms.
@@ -90,12 +90,12 @@ Given up: the rule that only a person's label can stand for a case, and the stri
 - A gate can leave `unmeasured` and a workflow can reach `stable` while an agent answers every pause.
 - A grade can rest on evidence in which no person took part, and says so.
 - A built answer is a record of its own; the author's `seed` expectation stays free to edit and counts in no score.
-- The real-run part of the built share is read from the ledger of the state root that reads the state, so a gate measured on built cases alone is `provisional` where that ledger holds no known-bad judgement of a real run for the binding, although its score travels with the package.
+- The run part of the built share is read from the ledger of the state root that reads the state, so a gate measured on built cases alone is `provisional` where that ledger holds no known-bad run judgement for the binding, although its score travels with the package.
 
 ## Risks
 
 - A pass that nobody checks is confirmed by silence. Limited by: the known-bad minimum, the live score and the printed lower bound. Noticed by: a defect recorded against a confirmed pass of a `reliable` binding.
-- A built answer is wrong, or an agent fits its answers to the judge, and no person looks. Limited by: the digests, the half limit and the decider kept on each answer. Noticed by: `disagree` labels from real runs on a gate whose built cases all pass.
+- A built answer is wrong, or an agent fits its answers to the judge, and no person looks. Limited by: the digests, the half limit and the decider kept on each answer. Noticed by: `disagree` labels from runs on a gate whose built cases all pass.
 - An agent records a wrong defect or send-back and lowers a grade. Limited by: the counts per kind. Noticed by: `agent_outcome` `disagree` counts far above `person_outcome` ones.
 
 ## Assumptions
