@@ -61,7 +61,7 @@ def assert_only_what_is_allowed(w: World) -> None:
 @pytest.mark.parametrize("verdict", ["pass", "fail"])
 def test_a_commit_with_no_ended_run_is_pushed_under_one_ref_and_answered_from_the_run_asked_for(
         world: World, setup: str, verdict: str) -> None:  # noqa: F811
-    # CIS-AC5, AC 2
+    # CIS-AC5, AC 2, AC 7
     if setup == "pull request run":
         world.add_run(event="pull_request")
     elif setup == "run not ended":
@@ -89,7 +89,7 @@ def test_two_asks_of_one_commit_make_two_different_refs(world: World) -> None:  
 
 
 def test_a_run_that_never_ends_is_answered_job_still_running_inside_the_seconds(world: World) -> None:  # noqa: F811
-    # CIS-AC10, AC 2, AC 3
+    # CIS-AC10, AC 2, AC 3, AC 7
     world.set_ask({"status": "in_progress", "conclusion": None})
     clock = FakeClock()
     start = clock.t
@@ -100,7 +100,7 @@ def test_a_run_that_never_ends_is_answered_job_still_running_inside_the_seconds(
 
 
 def test_a_ci_that_starts_no_run_is_answered_no_answer_in_time_inside_the_seconds(world: World) -> None:  # noqa: F811
-    # CIS-AC10, AC 2, AC 3
+    # CIS-AC10, AC 2, AC 3, AC 7
     world.set_ask(None)
     clock = FakeClock()
     start = clock.t
@@ -134,7 +134,7 @@ def test_a_run_that_ends_while_the_source_waits_is_answered_from_its_jobs(world:
 
 
 def test_a_run_whose_head_is_another_commit_is_other_commit_also_when_it_was_cancelled(world: World) -> None:  # noqa: F811
-    # CIS-AC11, CIS-AC16, AC 3
+    # CIS-AC11, CIS-AC16, AC 3, AC 7
     world.set_ask({"headSha": "1" * 40})
     expect_word(world.ask(ENGINE), world, ENGINE, "other commit")
     assert_one_ref_made_and_removed(world)
@@ -153,7 +153,7 @@ def test_a_run_whose_head_is_the_commit_is_read_from_its_jobs(world: World) -> N
 
 
 def test_an_asked_run_that_was_cancelled_or_lacks_a_job_is_a_word(world: World) -> None:  # noqa: F811
-    # CIS-AC9, CIS-AC12, AC 3
+    # CIS-AC9, CIS-AC12, AC 3, AC 7
     world.set_ask({"conclusion": "cancelled"})
     expect_word(world.ask(ENGINE), world, ENGINE, "run cancelled")
     assert_one_ref_made_and_removed(world)
@@ -168,7 +168,7 @@ def test_an_asked_run_that_was_cancelled_or_lacks_a_job_is_a_word(world: World) 
 
 def test_a_tool_that_refuses_the_request_after_the_push_is_host_unavailable_and_the_ref_is_gone(
         world: World) -> None:  # noqa: F811
-    # CIS-AC12, CIS-AC13, AC 3, AC 5
+    # CIS-AC12, CIS-AC13, AC 3, AC 5, AC 7
     world.refuse("workflow run")
     expect_word(world.ask(ENGINE), world, ENGINE, "host unavailable")
     assert_one_ref_made_and_removed(world)
@@ -199,7 +199,7 @@ def test_with_no_tool_and_no_remote_the_word_is_host_unavailable(tmp_path: Path)
 
 def test_after_a_pass_a_fail_and_a_wait_that_ends_the_remote_holds_no_ref_the_source_made(
         world: World, tmp_path: Path) -> None:  # noqa: F811
-    # CIS-AC13, AC 5
+    # CIS-AC13, AC 5, AC 7
     for n, (ask, want) in enumerate([({}, 0), (FAILING, 1)]):
         w = World(tmp_path / f"w{n}")
         w.set_ask(ask)

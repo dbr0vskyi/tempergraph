@@ -494,7 +494,7 @@ def test_each_command_is_answered_from_the_jobs_that_run_its_tests(world: World)
 
 def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_job_is_not_attributed(
         world: World) -> None:
-    # CIS-AC7, AC 2, AC 3
+    # CIS-AC7, AC 2, AC 3, AC 7
     world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[4]: "failure"}))
     expect_exit(world.ask(ENGINE), world, ENGINE, 1)
     expect_word(world.ask(PACKAGES[0]), world, PACKAGES[0], "failure not attributable")
@@ -502,7 +502,7 @@ def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_j
 
 
 def test_the_same_run_with_the_shared_job_succeeded_is_a_pass_for_every_command(world: World) -> None:
-    # CIS-AC7, AC 2
+    # CIS-AC7, AC 2, AC 7
     world.add_run()
     for command in TEST_FILE_COMMANDS:
         expect_exit(world.ask(command), world, command, 0)
@@ -537,7 +537,7 @@ def test_a_commit_that_changes_another_file_only_is_read_from_the_ci(world: Worl
 
 
 def test_a_cancelled_run_and_a_run_with_one_cancelled_job_are_run_cancelled(world: World) -> None:
-    # CIS-AC9, AC 3
+    # CIS-AC9, AC 3, AC 7
     world.add_run(conclusion="cancelled")
     expect_word(world.ask(ENGINE), world, ENGINE, "run cancelled")
     other = World(world.root / "other")
@@ -549,7 +549,7 @@ def test_a_cancelled_run_and_a_run_with_one_cancelled_job_are_run_cancelled(worl
 
 
 def test_a_run_without_a_job_of_the_command_is_job_missing(world: World) -> None:
-    # CIS-AC9, AC 3
+    # CIS-AC9, AC 3, AC 7
     world.add_run(jobs=all_jobs(drop=tuple(SUITE_JOBS)))
     expect_word(world.ask(ENGINE), world, ENGINE, "job missing")
     other = World(world.root / "other")
@@ -559,7 +559,7 @@ def test_a_run_without_a_job_of_the_command_is_job_missing(world: World) -> None
 
 def test_a_skipped_job_of_the_command_is_job_skipped_and_another_commands_skipped_job_is_not_read(
         world: World) -> None:
-    # CIS-AC9, AC 3
+    # CIS-AC9, AC 3, AC 7
     world.add_run(jobs=all_jobs({SUITE_JOBS[0]: "skipped"}))
     expect_word(world.ask(ENGINE), world, ENGINE, "job skipped")
     expect_exit(world.ask(SITE), world, SITE, 0)
@@ -638,7 +638,7 @@ def test_the_programs_own_text_names_no_credential_file_and_no_token_variable() 
 
 
 def test_a_machine_with_no_tool_or_a_tool_that_refuses_is_left_to_the_machine(world: World, tmp_path: Path) -> None:
-    # CIS-AC12, AC 3, AC 6
+    # CIS-AC12, AC 3, AC 6, AC 7
     world.refuse("run list")
     expect_word(world.ask(ENGINE), world, ENGINE, "host unavailable")
     no_tool = World(tmp_path / "none", gh=False)
