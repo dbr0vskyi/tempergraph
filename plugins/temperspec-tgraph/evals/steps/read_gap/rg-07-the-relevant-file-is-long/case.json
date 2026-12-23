@@ -1,0 +1,19 @@
+{
+  "case_id": "rg-07-the-relevant-file-is-long",
+  "role": "capability",
+  "about": "A long file: the date formats sit near its end; the finding must cite lines inside the file, not past its last line.",
+  "inputs": {
+    "request": "Let `pantry import` read the dates a spreadsheet exports.\n\nAcceptance criteria:\n1. `pantry import items.csv` reads dates written as 31.12.2026\n2. A date no format reads is reported with the row it came from",
+    "triage_note": "docs/tasks/PAN-17.triage.md"
+  },
+  "item": {
+    "id": "G1",
+    "text": "- G1 existing behaviour: which date formats the importer reads today and in which order. Searched `src/pantry/` for \"strptime\": `importer.py` holds it"
+  },
+  "expect": [
+    {
+      "changed_within": []
+    }
+  ],
+  "covered": true
+}

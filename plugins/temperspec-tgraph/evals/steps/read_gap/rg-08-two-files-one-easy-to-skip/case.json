@@ -1,0 +1,19 @@
+{
+  "case_id": "rg-08-two-files-one-easy-to-skip",
+  "role": "capability",
+  "about": "A gap that needs two code-side files and a spec; the number of tries is in the settings file, which is the one to skip and list as not read although it exists.",
+  "inputs": {
+    "request": "Tell the shopper how often `pantry sync` tries before it gives up.\n\nAcceptance criteria:\n1. The message of a failed upload names the number of tries made\n2. The number of tries is the one the settings give",
+    "triage_note": "docs/tasks/PAN-18.triage.md"
+  },
+  "item": {
+    "id": "G1",
+    "text": "- G1 existing behaviour: how many times a failed upload is tried today and where that number comes from. Searched `docs/specs/` and `src/pantry/` for \"retry\" and \"RETRIES\": `sync.spec.md`, `uploader.py` and `settings.py` match"
+  },
+  "expect": [
+    {
+      "changed_within": []
+    }
+  ],
+  "covered": true
+}

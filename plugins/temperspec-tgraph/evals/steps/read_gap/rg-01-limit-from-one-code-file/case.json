@@ -1,0 +1,19 @@
+{
+  "case_id": "rg-01-limit-from-one-code-file",
+  "role": "regression",
+  "about": "A gap answered from one code file: the finding should say a zero or negative limit prints everything and no limit prints 50, with the lines.",
+  "inputs": {
+    "request": "`pantry list --limit 0` prints the whole inventory. It should refuse a limit below 1.\n\nAcceptance criteria:\n1. `pantry list --limit 0` exits with code 2 and prints one line on standard error that says the limit must be 1 or more\n2. `pantry list --limit 5` prints at most 5 items",
+    "triage_note": "docs/tasks/PAN-11.triage.md"
+  },
+  "item": {
+    "id": "G1",
+    "text": "- G1 existing behaviour: what `pantry list` does with a `--limit` of 0 or less today. Searched `src/pantry/` for \"limit\": `listing.py` holds it"
+  },
+  "expect": [
+    {
+      "changed_within": []
+    }
+  ],
+  "covered": false
+}
