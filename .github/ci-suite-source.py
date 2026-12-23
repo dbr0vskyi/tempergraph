@@ -25,6 +25,7 @@ file but the two workflow files. Python 3.11, standard library only.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -324,10 +325,8 @@ def seconds_of(text: str) -> float:
 
 
 def _ignore_term() -> None:
-    try:
+    with contextlib.suppress(ValueError):  # not the main thread: the caller owns the signals
         signal.signal(signal.SIGTERM, signal.SIG_IGN)
-    except ValueError:  # not the main thread: the caller owns the signals
-        pass
 
 
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None, *,
