@@ -102,6 +102,15 @@ def test_the_edited_specs_stay_within_budget_and_define_each_behaviour_once() ->
         assert re.search(rf"\bPRL-B{number}\b", named), number
 
 
+def test_the_triage_prompt_says_the_number_the_check_uses_and_how_to_stay_within_it() -> None:
+    # AC 4, AC 6, PRL-AC24, ts-tri-told
+    prompt = (ROOT / "prompts" / "triage.md").read_text(encoding="utf-8")
+    (told,) = [s for s in re.split(r"(?<=\.)\s+|\n", prompt) if "rows to read" in s]
+    assert [int(n) for n in re.findall(r"\b\d+\b", told)] == [checks.reading_limit()]
+    for part in ("merge rows that one reading", "into one row with one number", "never drop an open question"):
+        assert part in told, part
+
+
 # -- guards: what the reading step takes does not change --------------------------------------------------------------
 
 
