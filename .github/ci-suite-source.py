@@ -265,7 +265,7 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
         raise Fail(NOT_PUSHABLE)
     ctx.made.append((remote, ref))  # before the push: a push that fails after the remote holds the ref leaves none
     try:
-        subprocess.run(["git", "push", "--quiet", remote, f"{ctx.commit}:refs/heads/{ref}"], cwd=ctx.top,
+        subprocess.run(["git", "push", "--quiet", "--no-verify", remote, f"{ctx.commit}:refs/heads/{ref}"], cwd=ctx.top,
                        env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=ctx.call_limit(),
                        check=True)
     except (OSError, subprocess.SubprocessError):
@@ -291,7 +291,7 @@ def remove_refs(ctx: Context) -> None:
     for remote, ref in list(ctx.made):
         for _ in range(2):
             try:
-                subprocess.run(["git", "push", "--quiet", remote, "--delete", f"refs/heads/{ref}"], cwd=ctx.top,
+                subprocess.run(["git", "push", "--quiet", "--no-verify", remote, "--delete", f"refs/heads/{ref}"], cwd=ctx.top,
                                env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True,
                                timeout=max(2.0, ctx.reserve / 2), check=True)
             except (OSError, subprocess.SubprocessError):

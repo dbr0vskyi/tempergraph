@@ -16,12 +16,14 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_ci_suite_source_asks import assert_one_ref_made_and_removed
 from tests.test_ci_suite_source_reads import (
     ENGINE,
     SUITE_JOBS,
     FakeClock,
     World,
     all_jobs,
+    expect_exit,
     expect_word,
     load_program,
     world,  # noqa: F401  (the fixture)
@@ -111,3 +113,18 @@ def test_a_source_that_is_told_to_end_removes_its_ref(world: World) -> None:  # 
     proc.send_signal(signal.SIGTERM)
     proc.communicate(timeout=30)
     assert world.made_refs() == []
+
+
+def test_a_hook_of_the_repository_does_not_run_when_the_source_pushes(world: World) -> None:  # noqa: F811
+    # CIS-B6, CIS-B17: what a step wrote into the repository's own configuration does not run in the source
+    marker = world.root / "HOOK_RAN"
+    hooks = world.root / "hooks"
+    hooks.mkdir()
+    hook = hooks / "pre-push"
+    hook.write_text(f"#!/bin/sh\ntouch {marker}\n")
+    hook.chmod(0o755)
+    world.git("config", "core.hooksPath", str(hooks), cwd=world.repo)
+    world.set_ask({})
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    assert not marker.exists()
+    assert_one_ref_made_and_removed(world)
