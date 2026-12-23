@@ -1,0 +1,157 @@
+"""The pure reader that counts how each judge behaves from run logs (JBC-AC1 to JBC-AC5, JBC-AC8).
+
+Run logs are written by hand in the real line shape; no model is called and no code host is read."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from tempergraph.improve import judge_counts
+
+WF = "demo"
+NOW = datetime.now(UTC)
+
+
+def ts(days: float = 0.0) -> str:
+    return (NOW - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def judgement(unit: str, grades: dict[str, str], *, attempt: int = 1, item: str | None = None, days: float = 0.0,
+              blockers: tuple[str, ...] = (), decided: tuple[str, ...] = (), **extra: Any) -> dict[str, Any]:
+    statuses: list[dict[str, Any]] = [{"id": d, "status": "MET"} for d in decided]  # the check's, with no `n`
+    statuses += [{"n": i, "id": c, "status": s} for i, (c, s) in enumerate(grades.items(), 1)]
+    return {"kind": "judgement", "unit": unit, "item": item, "attempt": attempt, "statuses": statuses,
+            "blockers": list(blockers), "ts": ts(days), **extra}
+
+
+def pause(unit: str, reason: str, *, item: str | None = None, days: float = 0.0) -> dict[str, Any]:
+    return {"kind": "pause", "unit": unit, "item": item, "pause_kind": "gate", "reason": reason, "ts": ts(days)}
+
+
+def human(unit: str, reason: str | None, *, item: str | None = None, days: float = 0.0) -> dict[str, Any]:
+    return {"kind": "human", "unit": unit, "item": item, "decision": "retry", "operator_reason": reason, "ts": ts(days)}
+
+
+def thread(root: Path, task: str, *records: dict[str, Any]) -> None:
+    folder = root / "runs" / WF / task
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = [{"kind": "run_started", "ts": ts(0), "seq": 1}]
+    lines += [{**r, "seq": i + 2, "thread_id": f"{WF}/{task}", "segment": 0} for i, r in enumerate(records)]
+    (folder / "run.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+
+
+def by(rows: list[dict[str, Any]]) -> dict[tuple[str, str], dict[str, Any]]:
+    return {(r["gate"], r["criterion"]): r for r in rows}
+
+
+def fig(row: dict[str, Any], name: str) -> tuple[int, int]:
+    return row[name]["count"], row[name]["of"]
+
+
+def test_one_row_per_gate_and_criterion_with_graded_and_statuses_jbc_ac1(tmp_path: Path) -> None:
+    """JBC-AC1: rows of two gates, a check-decided criterion in none, the window, a re-read counted once."""
+    for i, s in enumerate(["MET", "MET", "UNMET", "PARTIAL", "N/A"]):
+        thread(tmp_path, f"t{i}", judgement("a", {"c1": s}, decided=("chk",)))
+    thread(tmp_path, "tb", judgement("b", {"c1": "MET"}))
+    thread(tmp_path, "old", judgement("a", {"c1": "UNMET"}, days=8))
+    thread(tmp_path, "rr", judgement("a", {"c2": "MET"}, reread={"criteria": ["c2"], "gap": False,
+                                                                   "first": {"c2": "PARTIAL"}}))
+    got = by(judge_counts.rows(tmp_path, WF, NOW - timedelta(days=30)))
+    assert set(got) == {("a", "c1"), ("a", "c2"), ("b", "c1")}  # no row for the criterion only the check decided
+    a1 = got[("a", "c1")]
+    assert a1["graded"] == 6
+    assert a1["statuses"] == {"MET": 2, "UNMET": 2, "PARTIAL": 1, "UNVERIFIABLE": 0, "N/A": 1}
+    assert fig(a1, "unsure") == (1, 6)
+    c2 = got[("a", "c2")]  # the attempt counts once, as the re-read's
+    assert c2["graded"] == 1 and c2["statuses"]["MET"] == 1 and c2["statuses"]["PARTIAL"] == 0
+    week = by(judge_counts.rows(tmp_path, WF, NOW - timedelta(days=7)))  # the judgement 8 days old is left out
+    assert week[("a", "c1")]["graded"] == 5
+    assert by(judge_counts.rows(tmp_path, WF, None))[("a", "c1")]["graded"] == 6
+    assert judge_counts.rows(tmp_path, "nothing", None) == []
+
+
+def test_unread_place_pauses_and_rereads_jbc_ac2_jbc_ac8(tmp_path: Path) -> None:
+    """JBC-AC2, JBC-AC8: a pause for an unread place counts in each listed blocker's row, not a `no_place` one; a
+    re-read counts a change out of the re-reads that record first statuses and the others as not recorded."""
+    thread(tmp_path, "u", judgement("a", {"c1": "PARTIAL", "c2": "UNMET", "c3": "MET"}, blockers=("c1", "c2")),
+           pause("a", "unread_place"))
+    thread(tmp_path, "n", judgement("a", {"c1": "PARTIAL", "c2": "MET", "c3": "MET"}, blockers=("c1",)),
+           pause("a", "no_place"))
+    thread(tmp_path, "r1", judgement("a", {"c1": "MET", "c2": "MET"},
+                                     reread={"criteria": ["c1"], "gap": False, "first": {"c1": "PARTIAL", "c2": "MET"}}))
+    thread(tmp_path, "r2", judgement("a", {"c1": "MET"}, reread={"criteria": ["c1"], "gap": False}))  # no `first`
+    thread(tmp_path, "plain", judgement("a", {"c1": "MET", "c2": "MET"}))
+    got = by(judge_counts.rows(tmp_path, WF, None))
+    assert fig(got[("a", "c1")], "unread_pause") == (1, 5) and fig(got[("a", "c2")], "unread_pause") == (1, 4)
+    assert fig(got[("a", "c3")], "unread_pause") == (0, 2)
+    assert fig(got[("a", "c1")], "reread_changed") == (1, 1) and got[("a", "c1")]["reread_changed"]["not_recorded"] == 1
+    assert fig(got[("a", "c2")], "reread_changed") == (0, 1) and got[("a", "c2")]["reread_changed"]["not_recorded"] == 0
+
+
+def test_a_flip_needs_a_cited_file_that_did_not_change_jbc_ac3_jbc_ac8(tmp_path: Path) -> None:
+    """JBC-AC3, JBC-AC8: PARTIAL then MET with the file identical is a flip; with it changed it is none and stays in
+    the denominator; a grade citing no file is out of it; a missing file fact is not recorded and in no count."""
+    def pair(task: str, c: str, since: dict[str, Any] | None) -> None:
+        extra: dict[str, Any] = {} if since is None else {"files_since": since}
+        thread(tmp_path, task, judgement("a", {c: "PARTIAL"}, attempt=1, blockers=(c,)),
+               judgement("a", {c: "MET"}, attempt=2, **extra))
+    pair("same", "f1", {"f1": {"cited": 1, "changed": 0}})
+    pair("moved", "f2", {"f2": {"cited": 2, "changed": 1}})
+    pair("none", "f3", {"f3": {"cited": 0, "changed": 0}})
+    pair("lost", "f4", None)
+    thread(tmp_path, "unmet-again", judgement("a", {"f1": "PARTIAL"}, attempt=1, blockers=("f1",)),
+           judgement("a", {"f1": "UNMET"}, attempt=2, blockers=("f1",), files_since={"f1": {"cited": 1, "changed": 0}}))
+    got = by(judge_counts.rows(tmp_path, WF, None))
+    assert fig(got[("a", "f1")], "flip") == (1, 2)  # the second pair's next grade is not MET: in the denominator only
+    assert fig(got[("a", "f2")], "flip") == (0, 1)
+    assert fig(got[("a", "f3")], "flip") == (0, 0)
+    assert fig(got[("a", "f4")], "flip") == (0, 0) and got[("a", "f4")]["flip"]["not_recorded"] == 1
+
+
+def test_answers_and_contradicted_grades_jbc_ac4(tmp_path: Path) -> None:
+    """JBC-AC4: three answered pauses give one judge-error answer out of three with one `not given`, an unanswered
+    pause is in neither count, and a MET grade failed by a later gate of the same thread is contradicted."""
+    steps: list[dict[str, Any]] = []
+    for n, reason in enumerate(["judge_error", "plan", None], 1):
+        steps += [judgement("a", {"c1": "UNMET"}, attempt=n, blockers=("c1",)), pause("a", "gate"), human("a", reason)]
+    steps += [judgement("a", {"c1": "UNMET"}, attempt=4, blockers=("c1",)), pause("a", "gate")]  # never answered
+    thread(tmp_path, "answers", *steps)
+    thread(tmp_path, "later", judgement("a", {"c3": "MET"}), judgement("b", {"c3": "UNMET"}))
+    thread(tmp_path, "alone", judgement("a", {"c3": "MET"}))
+    got = by(judge_counts.rows(tmp_path, WF, None))
+    c1 = got[("a", "c1")]
+    assert fig(c1, "judge_error") == (1, 3) and c1["judge_error"]["not_given"] == 1
+    assert fig(got[("a", "c3")], "contradicted") == (1, 2)  # one of its two MET grades
+    assert fig(got[("b", "c3")], "contradicted") == (0, 0)
+
+
+def grade_many(root: Path, gate: str, cid: str, faulted: int, total: int, *, doubled: int = 0) -> None:
+    for i in range(total):
+        status = "PARTIAL" if i < faulted else "MET"
+        extra: dict[str, Any] = {}
+        if i < doubled:  # a second figure counts the same judgement
+            extra["reread"] = {"criteria": [cid], "gap": False, "first": {cid: "UNMET"}}
+        thread(root, f"{gate}{cid}{i}", judgement(gate, {cid: status}, **extra))
+
+
+def test_too_few_cases_shares_and_order_jbc_ac5(tmp_path: Path) -> None:
+    """JBC-AC5: 3 of 9 is too few and shows no rate, 3 of 10 is 30%, a judgement two figures count counts once, and
+    rows order by share, then faulted count, then the rows under the minimum."""
+    grade_many(tmp_path, "x", "c", 10, 20, doubled=2)
+    grade_many(tmp_path, "w", "c", 10, 40)
+    grade_many(tmp_path, "y", "c", 3, 12)
+    grade_many(tmp_path, "z", "c", 5, 5)
+    grade_many(tmp_path, "nine", "c", 3, 9)
+    grade_many(tmp_path, "ten", "c", 3, 10)
+    rows = judge_counts.rows(tmp_path, WF, None)
+    got = by(rows)
+    assert fig(got[("nine", "c")], "unsure") == (3, 9) and got[("nine", "c")]["unsure"]["too_few"] is True
+    assert got[("nine", "c")]["unsure"]["rate"] is None and got[("nine", "c")]["fault_share"]["rate"] is None
+    assert fig(got[("ten", "c")], "unsure") == (3, 10) and got[("ten", "c")]["unsure"]["rate"] == 0.3
+    assert fig(got[("x", "c")], "fault_share") == (10, 20) and got[("x", "c")]["fault_share"]["rate"] == 0.5
+    # 50%, 30%, then 25% twice (the larger faulted count first), then under the minimum by faulted count
+    assert [r["gate"] for r in rows] == ["x", "ten", "w", "y", "z", "nine"]
+    assert got[("z", "c")]["fault_share"]["too_few"] is True
