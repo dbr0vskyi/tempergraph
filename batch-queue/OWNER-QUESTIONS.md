@@ -34,13 +34,15 @@ State on 2026-12-18, evening (holds over the lines of 2026-12-16 where they diff
 
 State on 2026-12-22 (holds over the lines of 2026-12-18 where they differ): the operator's choice of the version on Q74 was reversed by the deadline of the release (D175): engine 0.12.1 and temperspec 0.9.1 were released on 2026-12-19 and the next versions 0.13.0 and 0.10.0 are open. Seven questions are new, Q79 to Q85, all from the loop closure analysis, the `tm2` landing review and the release: Q79 (autonomy `propose` or `trial`), Q80 (`stable` mode or an amendment of PRP-B23), Q81 (the caps), Q82 (bulk-confirmed labels as gold) and Q84 (twelve reviewed step cases, a person's act) are the owner's and hold no live run; Q83 (a pull request for a step win with outcome `unknown`) is the operator's decision, open to the owner's correction; Q85 is the approval of the PyPI publish of 0.12.1. The two other open items the notes name, whether the local branch of the HITL repository is wanted and whether the CI jobs `site` and `monitor` become required checks, are already in section B and were not given new numbers. The operator's decisions of this period are D165 to D186 in `HANDOVER.md`, "Decided 2026-12-18 to 2026-12-22". No question holds a live run.
 
+State on 2026-12-23 (holds over the lines of 2026-12-22 where they differ): nine questions are new, Q86 to Q94, all from the landings and pauses of 2026-12-22 and 2026-12-23. Q86 (the new proposed record about short commands that replaces an accepted record, landed by the operator as proposed-and-built) and Q88 (whether `run.outside_results` is switched on, with the stated limits) are the owner's; Q89 (the fixture script of `jm1`) holds the landing of `jm1` only if editing the fixture files cannot close the difference; Q87, Q90, Q91, Q92, Q93 and Q94 hold no run. Q85 (the PyPI publish of 0.12.1) is still open and carries a dated note instead of a new number. Q79 to Q84 are as on 2026-12-22. The owner's sentence of 2026-12-22 ("simplify it in case it will increase efficiency of the loop", D200) shelves the step-trial build, which does not change what Q79 to Q84 ask. The operator's decisions of this period are D187 to D215 in `HANDOVER.md`, "Decided 2026-12-22 to 2026-12-23". No question holds a live run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q86.
+- Ids are stable: a removed id is not reused. The next free id is Q95.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -374,6 +376,94 @@ The tag `tempergraph--v0.12.1` exists on `main` `2c5ba04e3`; the publish run wai
 
 The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: the publish run waits.
 
+Still open on 2026-12-23 (no change; a dated note, not a new number): the notes of the pass record no approval; the publish run for 0.12.1 still waits and PyPI shows 0.12.0 as last checked on 2026-12-22.
+
+### Q86. Is the new proposed record about short commands kept, when it replaces an accepted record? (`hand/short-turns`, landed `ad8b92279`, D209)
+
+The accepted record `the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls` says a declared prefix makes a command long. The landing of 2026-12-23 added a NEW proposed record `a-short-command-takes-a-slot-and-not-the-machines-turn` that replaces it: a command naming test files that the thread's records show short (or, with no record, at most 40 existing test files) takes one of two slots (`run.command_turn_short_slots`) and not the machine's turn; a command of a prefix plus options only is the whole suite and always long; the reuse key is retaken after a wait. The accepted record gained one pointer line only (its body is untouched, as the owner's rule requires). The new record holds a keep and a change list. Two existing assertions changed (the rule itself). Measured before it: 139 of 178 turns ran under 10 minutes and waited 45.5 hours for 0.8 hours of running. Not shown live at the landing; the first live evidence is `s3c` on 2026-12-23 (D212).
+
+- a. Keep the new record: the slot rule stands. Trade-off: two short commands run beside a suite; see Q94.
+- b. Reject it: the slot part is reverted and the key fix (the key retaken after a wait) stays. Trade-off: short commands wait behind long ones again.
+- c. Change the record's rules (the owner names how). Trade-off: another landing.
+
+The operator's notes give: "OPERATOR'S DECISION: land it as proposed-and-built, flagged for the owner; if rejected, the slot part is reverted and the key fix stays." Meanwhile: a (as landed).
+
+### Q87. Is the new record that replaces the proposed step-trial record kept? (`tm3` landing, D183)
+
+The run of `tm3` wrote a NEW record that replaces the one that was `proposed` (the notes do not give its file name): three pointer paragraphs in the new record; the two accepted records got a pointer only. Also open from the landing: the attempts guard (STT-B28) can still move on one trial at small n, and every new parameter default is a guess. The step-trial build itself is shelved (D200), so the specs stay as specification only (note E0.13.0-2 and E0.13.0-3).
+
+- a. Keep the new record as proposed until a first build needs it. Trade-off: a record that nothing uses stays proposed.
+- b. The owner reviews and accepts or rejects it now. Trade-off: the owner's time for code that is shelved.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: a.
+
+### Q88. Is `run.outside_results` switched on, and are its stated limits accepted? (`s3`, `s3b`, `s3c`, landed `fd2a396c7`, D212, D213)
+
+The switch is OFF by default. The landing states its limits: a writer with the same OS user OUTSIDE the workspace (test code the gate runs on the machine, or a shell a step is allowed) can alter the kept layout, and, with the feature off, on trunk before this landing, can forge the reuse store (probe P24) or plant a git object; the feature adds no new reach beyond that. The source's environment is not a closed list. The reviewer did not probe the engine process's environment, the object store, a planted compiled cache (the last is in criterion 2 of `s3c`) or other interpreters. The wider class, code a gate runs on the machine writing the state root, needs the decision on isolation of machine-run commands. Turning the feature on stays the owner's (D213); `s4` adds a program that asks the repository's CI (a throwaway ref on the public repository, said plainly in its documents).
+
+- a. Keep it off. Trade-off: no suite result from CI; suites run on the machine.
+- b. Switch it on for a workflow whose steps' test code is trusted. Trade-off: the stated limits hold; only as far as the code is trusted.
+- c. Decide the isolation of machine-run commands first (state root out of a step's reach, or the layout verified before each start), then switch on. Trade-off: a design and a request first.
+
+The operator's notes give: "OWNER: (1) do not switch the feature on for a workflow whose steps' test code is untrusted until the state root is out of a step's reach or the layout is verified before each start; (2) the wider class (code a gate runs on the machine can write the state root) needs a decision: isolation of machine-run commands." Meanwhile: a (it stays off).
+
+### Q89. Does `jm1` get the repository's fixture script, or is the script declared an allowed command? (`jm1` pause, D207, D208)
+
+`jm1` was denied the repository's own fixture script (`plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py`; the operator read it: it writes only to a temporary folder and its fixtures folder). The operator's `--allow-command` for it was REFUSED by the engine (`widening_by_agent`: only a person may widen a step's tools; RST-B28 to RST-B30, PRV-B21 and PRV-B22) and was neither worked around nor run by hand. The run retried without the grant: the step edits the fixture files directly until the comparing test passes and names them for regeneration at the landing review; if editing cannot close the difference the run waits for the owner's grant.
+
+- a. The owner grants `jm1` the script for this run (a person's `--allow-command`). Trade-off: one run, one script.
+- b. The script is declared an allowed command of the repository (`tempergraph.commands.json`), so a run that changes a document's form can regenerate the fixtures without a pause. Trade-off: every run may start it.
+- c. Neither: the fixtures are regenerated at the landing review. Trade-off: a landing step by hand.
+
+The operator's notes give no recommendation (recommendation: none recorded); the operator's decision is the retry without the grant. Meanwhile: c.
+
+### Q90. May an agent's post-pass defect records file loop issues? (`le1`, D198, D201)
+
+`le1` records a defect found after a run passed against the run (one verb or a file import) and the loop reads it as a finding, counted per run and per criterion. An agent's records are counted apart and, by default, not filed as issues. The first records would be the 393 catalogued landing findings (agent-marked, imported after `le1` lands) and each new landing finding (D201 (d): weakened assertions, code defects and security holes are recorded through `le1` and counted per criterion).
+
+- a. Keep the default: agent records are counted and never filed. Trade-off: the loop sees counts, a person decides issues.
+- b. Let agent records file issues after a stated number of sightings. Trade-off: the issue list grows by machine-filed issues from an agent's judgement.
+- c. Let them file at once. Trade-off: as b, with no second sighting.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: a.
+
+### Q91. Do the design points of the `lt2` landing stand? (`lt2` landing, trunk `1f65032b3`)
+
+The reader bound is 20 and the place budget 8 of 30, both without a stated reason; readers have no cost cap and start again at each gate attempt; JS and TS files are now `undecided` for the program (more readers). Not shown: no live run with readers had finished at the landing (`le1` is the first).
+
+- a. Keep them and read the cost over the next runs. Trade-off: an unknown reader cost for some runs.
+- b. State the reasons or change the numbers (the owner names them). Trade-off: another request on the package's checks file.
+- c. Add a cost cap for readers. Trade-off: a capped reader may stop before it has read.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: a.
+
+### Q92. Are the unprobed forms of `agy` probed, or stated as limits? (`ag3b` landing, trunk `26cc1c579`)
+
+Two forms in the goldens were never given to the tool: `--print-timeout` with a prompt on standard input, and an empty deny list. The read-only object over standard input was not probed 4 times (the spec now states the 4-of-4 as an observation of another form). BUD-B18 duplicates RST-B29. A further probe is a live use of the owner's sign-in and quota; the owner permitted such use on 2026-12-18 and again for the second probe, and the sign-in itself stays the owner's.
+
+- a. A further probe by a sub-agent (few prompts, nested scratch folder, no sign-in, no credential read). Trade-off: quota.
+- b. Keep the honest limits in the specs. Trade-off: the forms stay unobserved.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: b.
+
+### Q93. Is the default of 12 step cases kept, or raised to 14 alike and 20 mixed? (`tm3` landing, STE-B7, D183, Q84)
+
+STE-B7 now says the default 12 cases does NOT reach 70 percent power (63 percent on alike cases, 32 percent on a realistic mix) and that 14 alike or 20 mixed cases (3 in 4 discriminating) do. The power table was recomputed by exact enumeration (within a point). Q84 asks who provides the reviewed cases; the build is shelved (D200).
+
+- a. Keep 12 as the default and say the power. Trade-off: a verdict is unlikely on a mixed set.
+- b. Default 14 alike and 20 mixed. Trade-off: more reviewed cases by a person.
+
+The operator's notes give no recommendation (recommendation: none recorded). Meanwhile: a (nothing is built).
+
+### Q94. Is `run.command_turn_short_slots` 2 or 1 on a four-core machine? (`le1` pause, D214)
+
+Two short slots beside a 4-worker suite on 4 cores slow the suite: the engine suite of `le1` took about 105 minutes at load 9 and the check worker ended at its limit of 7200 s (the thread's limit was raised to 14400 for it).
+
+- a. 2 (the landed default). Trade-off: short commands never wait; the suite is slower.
+- b. 1. Trade-off: short commands may wait one behind another.
+
+The operator's notes give: "WATCH: two short slots beside a 4-worker suite on 4 cores slow the suite; if suites keep passing 90 min, lower run.command_turn_short_slots to 1." Meanwhile: a, the operator watching.
+
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
 Neither is landed. `q7` met its three criteria but the landing review found two defects (D48); `q7b` was stopped because its criterion needs an engine change: a unit cannot read the gate verdict of one item of a map (comment on #391; branch `tg/temperspec/q7b`). The hand-over of 2026-12-09 still lists Q52 as the owner's. The options and the recommendation are in D48 and the comment on #391; the operator's notes of this pass do not restate them.
@@ -397,6 +487,8 @@ Meanwhile: the limit behaves as the landed code says.
 - The unscored judge `ts-rev-examined` needs labelled cases by a person (D143); the loop issue measures (precision, effect, latency) wait for `lr1` (D145).
 - Terms of a scripted consumer sign-in for `agy` (D150): not legal advice; the sign-in, the isolated config home probe P-AG-1 and any credential are the owner's.
 - Operator's decisions of 2026-12-18 to 2026-12-22 open to correction (D165 to D186): the design answers at pauses (D165, D166, D168, D169, D174, D184), the start notes of `ag2` and `ag3` and the probe-based decisions (D167, D172, D173), not landing `s3` (D171), the release as 0.12.1 and 0.9.1 (D175, reversing the choice on Q74), the streams (D178), the loop closure decisions (D179 to D183), the hand landing of the reading-step fix (D181), `tc1` (D185), and the no-pull-request rule for a step win with outcome unknown (Q83).
+- Operator's decisions of 2026-12-22 to 2026-12-23 open to correction (D187 to D215): the answers at pauses (D187, D189, D192, D194 to D197, D202, D203, D205, D211, D214, D215), the landing decisions (D190, D209, D212), the shelving of the step-trial build and the stop of `tc1` (D200), the plan for the mechanical landing findings (D201), the queue rule of D204, the owner's sentences read by the operator (D206), the grant that the engine refused (D207, D208), and the decisions in the request `s4` (D213).
+- Known limits recorded at the landings of 2026-12-22 and 2026-12-23: the guard of the engine's names cannot tell an outside tool's argument from an engine option (one sighting, D187); two timing tests now flake in CI on loaded runners (`test_detail.py::test_read_only_and_fast` and the known one); the first-attempt measure of reading checks is one run after `rg1`, to be counted to ten (see `HANDOVER.md`, state of 2026-12-23).
 - Known limits recorded at the landings of 2026-12-19 and 2026-12-22 (D186), among them: a deny-rule failed write is accepted as ok unless a check catches it, and quota detection rests on an assumed wording (`ag2c`); a step's reply is stored cut to 8,000 characters from the head (`o4`); a step trial's power with 12 cases is low (D183).
 - Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
 
@@ -428,3 +520,4 @@ No answer is needed; each is done by the owner when the time comes.
 - Review the operator's decisions D131 to D164 (each marked open to correction); decide whether the local branch of the HITL repository is wanted (D154, D155).
 - PyPI publish approval for engine 0.12.1 (tag `tempergraph--v0.12.1`, `main` `2c5ba04e3`): in the `pypi` environment, as in the item above (Q85).
 - Review the operator's decisions D165 to D186 (each marked open to correction); the answers to Q79 to Q84 decide whether the loop can propose and be tried by itself.
+- Review the operator's decisions D187 to D215 (each marked open to correction); the owner's answers to Q86 and Q88 decide the short-command rule and whether outside results are switched on; Q89 holds the landing of `jm1` only if editing the fixture files cannot close the difference.
