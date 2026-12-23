@@ -117,6 +117,74 @@ class StepCase:
     trials: int = STEP_TRIALS
     workspace: Path | None = None
     item: MapItem | None = None  # the one item a mapped step runs on (EVS-B10, EVS-B33)
+    # STC-B1, STC-B2: earlier unit -> key -> a path in the workspace, or a mapped unit's item ids and paths
+    artifacts: Mapping[str, Mapping[str, str | Mapping[str, str]]] = dataclasses.field(default_factory=dict)
+
+
+def _file_keys(u: UnitSpec, seen: frozenset[str] = frozenset()) -> set[str]:
+    """The keys a case may give a file for: what the unit writes as a `file`, an ask's `answers`, and what a
+    sub-workflow exposes that its child writes as a file (STC-B1)."""
+    from tempergraph.model import subworkflow, validate
+
+    keys = validate._produced_files(u)
+    if u.kind == "ask":
+        keys.add("answers")
+    if u.subworkflow is not None and u.subworkflow.workflow not in seen:
+        child = subworkflow.read_child(u.subworkflow.workflow)
+        if isinstance(child, subworkflow.Child):
+            made: set[str] = set()
+            for c in child.spec.units.values():
+                made |= _file_keys(c, seen | {u.subworkflow.workflow})
+            keys |= made & set(subworkflow.exposed_keys(u, child))
+    return keys
+
+
+def _case_file(workspace: Path | None, path: Any) -> bool:
+    """A relative path of a file inside the case's workspace (STC-B3)."""
+    if workspace is None or not isinstance(path, str) or Path(path).is_absolute():
+        return False
+    try:
+        found = (workspace / path).resolve()
+        return found.is_relative_to(workspace.resolve()) and found.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def case_artifacts(spec: WorkflowSpec, unit: str, raw: Any,
+                   workspace: Path | None) -> tuple[dict[str, dict[str, Any]], str]:
+    """A case's `artifacts`, or why no run could hold one of them (STC-B1 to STC-B3). A reason holds no file text."""
+    from tempergraph.run.mapping import ITEM_ID
+
+    if raw is None:
+        return {}, ""
+    if not isinstance(raw, Mapping):
+        return {}, "`artifacts` is not an object"
+    earlier = spec.order[: spec.order.index(unit)] if unit in spec.order else ()
+    out: dict[str, dict[str, Any]] = {}
+    for owner, keys in raw.items():
+        if not isinstance(keys, Mapping):
+            return {}, f"the artifacts of {owner!r} are not an object"
+        if owner not in earlier:
+            return {}, f"{owner!r} is no unit before {unit!r}"
+        u = spec.units[owner]
+        made = _file_keys(u)
+        for key, given in keys.items():
+            if key not in made:
+                return {}, f"{owner!r} produces no file {key!r}"
+            if u.map is None:
+                if not isinstance(given, str):
+                    return {}, f"{owner!r} is not mapped: {key!r} takes one path"
+                paths = [given]
+            else:
+                if not isinstance(given, Mapping):
+                    return {}, f"{owner!r} is mapped: {key!r} takes item ids and paths"
+                if not all(ITEM_ID.match(str(i)) for i in given):
+                    return {}, f"an item id of {key!r} of {owner!r} is not a slug"
+                paths = list(given.values())
+            if not all(_case_file(workspace, p) for p in paths):
+                return {}, f"{key!r} of {owner!r} names no file of the case's workspace"
+        out[owner] = dict(keys)
+    return out, ""
 
 
 def case_item(raw: Any) -> tuple[MapItem | None, str]:
@@ -164,11 +232,16 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
             bad.append({"unit": unit, "case": cid, "reason": why})
             continue
         ws = folder / "workspace"
+        workspace = ws if ws.is_dir() else None
+        artifacts, why = case_artifacts(spec, unit, doc.get("artifacts"), workspace)
+        if why:
+            bad.append({"unit": unit, "case": cid, "reason": why})
+            continue
         out.append(StepCase(unit=unit, case_id=str(doc.get("case_id") or cid), role=doc.get("role", "regression"),
                             inputs={str(k): str(v) for k, v in (doc.get("inputs") or {}).items()},
                             expect=tuple(doc.get("expect") or ()), covered=bool(doc.get("covered")),
-                            trials=int(doc.get("trials") or STEP_TRIALS), workspace=ws if ws.is_dir() else None,
-                            item=item))
+                            trials=int(doc.get("trials") or STEP_TRIALS), workspace=workspace,
+                            item=item, artifacts=artifacts))
     return out, bad
 
 
@@ -288,41 +361,89 @@ def run_checks(spec: WorkflowSpec, run_id: str) -> list[dict[str, Any]]:
     return out
 
 
+def _given(case: StepCase) -> list[dict[str, str]]:
+    """The artifacts a case gives, by unit, key and item id, with no path (STC-B4)."""
+    out: list[dict[str, str]] = []
+    for unit, keys in case.artifacts.items():
+        for key, given in keys.items():
+            if isinstance(given, str):
+                out.append({"unit": unit, "key": key})
+            else:
+                out.extend({"unit": unit, "key": key, "item": item} for item in given)
+    return out
+
+
+def _published(keys: Mapping[str, str | Mapping[str, str]]) -> dict[str, str]:
+    """The artifacts of one earlier unit as a run holds them: a mapped unit's by item, its plain key the last item's
+    (STC-B2)."""
+    out: dict[str, str] = {}
+    for key, given in keys.items():
+        if isinstance(given, str):
+            out[key] = given
+        elif given:
+            out.update({f"{key}[{item}]": path for item, path in given.items()})
+            out[key] = list(given.values())[-1]
+    return out
+
+
+def _stand_in(real: UnitSpec, publish: Callable[[Any], dict[str, str]], keys: Sequence[str]) -> UnitSpec:
+    """One script unit that publishes an earlier unit's artifacts and stands for it."""
+    return UnitSpec(kind="script", gate=GateSpec(), extra={"stands_for": real}, script=ScriptSpec(
+        call=CallableRef(module=__name__, qualname="publish", func=publish), produces={k: "file" for k in keys},
+        side_effects="workspace", summary="The artifacts of an earlier unit of a step case"))
+
+
 def _step_spec(spec: WorkflowSpec, case: StepCase) -> WorkflowSpec:
     """The one step as its own workflow: its prompt, tools, check, judge and budgets unchanged; what earlier
-    units would have produced comes from the case's inputs. A mapped step keeps its map, whose list is the case's
-    one item, read from the artifact its source unit would have published (EVS-B33)."""
+    units would have produced comes from the case's inputs, and the files it names as their artifacts from a script
+    unit that stands for each (STC-B1). A mapped step keeps its map, whose list is the case's one item, read from
+    the artifact its source unit would have published (EVS-B33)."""
     u = spec.units[case.unit]
     gate = dataclasses.replace(u.gate, back_targets=(), fallback=None,
                                on_budget_spent="stop" if u.gate.on_budget_spent == "fallback" else u.gate.on_budget_spent)
     names = list(dict.fromkeys(["request", *case.inputs]))
-    units: dict[str, UnitSpec] = {case.unit: dataclasses.replace(u, gate=gate)}
-    order: tuple[str, ...] = (case.unit,)
+    step = dataclasses.replace(u, gate=gate)
+    published = {owner: got for owner, keys in case.artifacts.items() if (got := _published(keys))}
+    source, listed_key = u.map.items_from if u.map is not None and case.item is not None else ("", "")
     if u.map is not None and case.item is not None:
-        source, key = u.map.items_from
         item = case.item
-        names = [n for n in names if n != key]  # the source unit publishes it, as in a run
-        given = case.inputs.get(key)
-
-        def seed(ctx: Any) -> dict[str, str]:  # the artifact the map's list comes from: the case's file, or a list file
-            if given and (ctx.workdir / given).is_file():
-                return {key: given}
-            listed = ctx.workdir / ".tempergraph" / "case-items.json"
-            listed.parent.mkdir(parents=True, exist_ok=True)
-            listed.write_text(json.dumps([{"id": item.id, "text": item.text}]), encoding="utf-8")
-            return {key: listed.relative_to(ctx.workdir).as_posix()}
+        names = [n for n in names if n != listed_key]  # the source unit publishes it, as in a run
+        published.setdefault(source, {})
 
         def one_item(ctx: Any) -> list[MapItem]:
             return [item]
 
-        units = {source: UnitSpec(kind="script", gate=GateSpec(), script=ScriptSpec(
-            call=CallableRef(module=__name__, qualname="seed", func=seed), produces={key: "file"},
-            side_effects="workspace", summary="The artifact a mapped step's list is read from")),
-            case.unit: dataclasses.replace(units[case.unit], map=dataclasses.replace(
-                u.map, extract=CallableRef(module=__name__, qualname="one_item", func=one_item), on_empty="stop"))}
-        order = (source, case.unit)
+        step = dataclasses.replace(step, map=dataclasses.replace(
+            u.map, extract=CallableRef(module=__name__, qualname="one_item", func=one_item), on_empty="stop"))
+
+    def publisher(owner: str, paths: Mapping[str, str]) -> Callable[[Any], dict[str, str]]:
+        def publish(ctx: Any) -> dict[str, str]:
+            out = dict(paths)
+            if spec.units[owner].kind == "ask" and "answers" in out:  # a run stores the answers file's full path
+                out["answers"] = str(ctx.workdir / out["answers"])
+            if owner == source and listed_key not in out:  # the list: the case's input file, or a list file
+                given = case.inputs.get(listed_key)
+                if given and (ctx.workdir / given).is_file():
+                    out[listed_key] = given
+                else:
+                    assert case.item is not None
+                    listed = ctx.workdir / ".tempergraph" / "case-items.json"
+                    listed.parent.mkdir(parents=True, exist_ok=True)
+                    listed.write_text(json.dumps([{"id": case.item.id, "text": case.item.text}]), encoding="utf-8")
+                    out[listed_key] = listed.relative_to(ctx.workdir).as_posix()
+            return out
+        return publish
+
+    order = (*sorted(published, key=spec.order.index), case.unit)
+    units: dict[str, UnitSpec] = {}
+    for owner in order[:-1]:
+        keys = list(published[owner])
+        if owner == source and listed_key not in keys:
+            keys.append(listed_key)
+        units[owner] = _stand_in(spec.units[owner], publisher(owner, published[owner]), keys)
+    units[case.unit] = step
     return dataclasses.replace(
-        spec, order=order, units=units, outcome=None,
+        spec, order=order, units=units, outcome=None, flow={},
         input=InputDeclaration(kind="any", parameters=tuple(Param(name=n) for n in names)), settings={}, profiles={})
 
 
@@ -381,7 +502,7 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
         judge_state=judge_state(case.unit))
     return _row(run_id, "step", case.unit, case.case_id, case.role, trial, status, by, attempts=attempts,
                 first_attempt=finished and attempts == 1, cost_usd=round(run_cost(recs), 6),
-                failures=failures, binding=step_binding(spec, case.unit),
+                failures=failures, binding=step_binding(spec, case.unit), artifacts=_given(case),
                 **({"reason": out.reason} if refused else {}))
 
 

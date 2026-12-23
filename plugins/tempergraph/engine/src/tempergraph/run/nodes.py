@@ -1356,10 +1356,15 @@ class EngineNodes:
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
 
+    def _stood_for(self, name: str) -> UnitSpec | None:
+        """The unit a name stands for: in a step trial a script unit stands for an earlier one (STC-B1)."""
+        held = self.ctx.spec.units.get(name)
+        return None if held is None else held.extra.get("stands_for", held)
+
     def _answers_source(self, state: Mapping[str, Any]) -> tuple[str, Path] | None:
         """The ask unit whose artifact `answers` a session is given, and that file's path (ASK-B3)."""
         for owner, arts in (state.get("artifacts") or {}).items():
-            held = self.ctx.spec.units.get(owner)
+            held = self._stood_for(owner)
             if held is not None and held.kind == "ask" and isinstance(arts, dict) and arts.get("answers"):
                 return owner, Path(str(arts["answers"]))
         return None
@@ -1397,7 +1402,7 @@ class EngineNodes:
             for owner, vals in (state.get(chan) or {}).items():
                 if isinstance(vals, dict):
                     out.update({k: str(v) for k, v in vals.items()})
-                    held = self.ctx.spec.units.get(owner)
+                    held = self._stood_for(owner)
                     if held is not None and held.kind == "subworkflow":  # SWF-B12: `{<unit>.<key>}`
                         out.update({f"{owner}.{k}": str(v) for k, v in vals.items()})
         out.update(self._map_lines(unit, state))
@@ -1413,12 +1418,18 @@ class EngineNodes:
             return {}
         lines: dict[str, str] = {}
         for owner in order[: order.index(unit)]:
-            held = self.ctx.spec.units.get(owner)
+            held = self._stood_for(owner)
             if held is None or held.map is None or held.step is None:
                 continue
+            stands = held is not self.ctx.spec.units[owner]
+            given = (state.get("artifacts") or {}).get(owner) or {}
             items = [str(it["id"]) for it in ((state.get("maps") or {}).get(owner) or {}).get("items") or []]
             for key in held.step.produces:
                 found: list[str] = []
+                if stands:  # no map ran: its items are the ones a file was given for, and no other key is written
+                    items = [k[len(key) + 1:-1] for k in given if k.startswith(f"{key}[") and k.endswith("]")]
+                    if not items:
+                        continue
                 for item in items:
                     for chan in ("artifacts", "values"):
                         got = ((state.get(chan) or {}).get(owner) or {}).get(f"{key}[{item}]")
@@ -2528,11 +2539,11 @@ class EngineNodes:
         back_units: dict[str, str] = {}
         for target in flow.effective_order(spec):
             if target in g.back_targets:
-                tu = spec.units[target]
+                tu = self._stood_for(target) or spec.units[target]
                 for k in (tu.step.produces if tu.step else {}):
                     back_units[k] = target
                 for b in tu.branches:  # a defect in a branch's output sends the run back to its block
-                    bu = spec.units.get(b)
+                    bu = self._stood_for(b)
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
