@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G6",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/tel2.triage.md:76: 'G6 spec update: the records of an export: a refusal or warning recorded once, and the span counts of TEL-B45 that `stats --drops` reads ... no record kind holds them.' The main answer is confirmed. telemetry-export.spec.md:50 says 'with the refusal recorded' and :219 'THE exporter SHALL record for each `otlp` sink the number of spans it sent'. run-e…",
+      "fix": "State that only a start returns preflight warnings on the outcome (runner.py:1007), and that a resume computes them at runner.py:1213-1215 but never attaches or records them (runner.py:1443-1449).",
+      "status": "PARTIAL",
+      "place": "gap_finding (G6), the sentence beginning 'Code: preflight warnings go to the outcome's `warnings`' (plugins/tempergraph/engine/src/tempergraph/run/runner.py:1213-1215 and 1443-1448)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

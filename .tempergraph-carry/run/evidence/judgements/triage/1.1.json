@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-tri-gaps",
+      "evidence": "UNMET: No gap row covers the secret key of an `otlp` sink. Criterion 1 needs the same trace and ids from two processes, and the mapping table needs `tempergraph.thread_hash` (telemetry-trace-mapping.spec.md:27). TEL-B12 (telemetry-export.spec.md:31) says 'identify the thread in its trace by one hash that is the same for every segment and every process and is not the thread's name ([CST-B11])'. CS…",
+      "fix": "Add a gap row (spec update; CST-B11 with TEL-B12, TEL-B33, TEL-B1): where the key of a pathless `otlp` sink is created, kept and shared, so thread, user and repo hashes and span ids stay the same across processes and exports.",
+      "status": "UNMET",
+      "place": "docs/tasks/tel2.triage.md lines 68-76 (Gaps)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
