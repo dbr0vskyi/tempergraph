@@ -90,6 +90,7 @@ Given up: the rule that only a person's label can stand for a case, and the stri
 - A gate can leave `unmeasured` and a workflow can reach `stable` while an agent answers every pause.
 - A grade can rest on evidence in which no person took part, and says so.
 - A built answer is a record of its own; the author's `seed` expectation stays free to edit and counts in no score.
+- The real-run part of the built share is read from the ledger of the state root that reads the state, so a gate measured on built cases alone is `provisional` where that ledger holds no known-bad judgement of a real run for the binding, although its score travels with the package.
 
 ## Risks
 
