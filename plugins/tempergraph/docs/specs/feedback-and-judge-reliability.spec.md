@@ -11,7 +11,7 @@ Every signal of the self-improvement loop rests on judges, and a judge is only a
 - `gate-and-human.spec.md`: gate and human nodes
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `judge-calibration.spec.md`: judge calibration and acceptance
-- `judge-evidence.spec.md`: the kinds of evidence and how they count (JEV-B2, JEV-B3, JEV-B8); when an audit contradicts a pass (JEV-B5); the lines a listing prints (JEV-B12, JEV-B14)
+- `judge-evidence.spec.md`: the kinds of evidence and how they count (JEV-B2, JEV-B3, JEV-B8, JEV-B19); when an audit contradicts a pass (JEV-B5); the lines a listing prints (JEV-B12, JEV-B14)
 - `lifecycle-and-evals.spec.md`: harvest (LIF-B14); suggested statuses (LIF-B22)
 - `pull-request-read.spec.md`: only a person's work is counted (OUT-B25)
 - `run-events.spec.md`: findings and outcome (EVT-B14)
@@ -31,7 +31,7 @@ WHEN a label is written THE engine SHALL append a `kind: label` row to the state
 
 ### FBK-B9 Label kinds
 
-WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within 14 days, `disagree` with the earlier run's last PROCEED), `pushback` (a retry or back at the next pause after a PROCEED, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted apart in `audit_agreement` and never alone making a judge `reliable`, a `disagree` of a judge on another executor about a PROCEED also contradicting that pass, [JEV-B5](judge-evidence.spec.md)) and `override` (a proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
+WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within 14 days, `disagree` with the earlier run's last PROCEED), `pushback` (a retry or back at the next pause after a PROCEED, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted as [JEV-B19](judge-evidence.spec.md) says, a `disagree` of a judge on another executor about a PROCEED also contradicting that pass, [JEV-B5](judge-evidence.spec.md)) and `override` (a proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
 
 - GIVEN a run derived twice WHEN labels are counted THEN each judgement has one label per kind
 
@@ -43,7 +43,7 @@ WHEN a run whose final approval was answered "reworked" is recorded THE engine S
 
 ### FBK-B10 Label errors
 
-WHEN a label names a gate record that does not exist, or two labels of one kind speak about one judgement THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one win while keeping both.
+WHEN a label names a gate record that does not exist, or two labels of one `label_kind` speak about one judgement THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one win while keeping both.
 
 - GIVEN a label naming a missing gate record WHEN figures are computed THEN it is in `orphan_labels` only
 
