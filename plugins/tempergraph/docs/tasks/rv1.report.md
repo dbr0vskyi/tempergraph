@@ -30,6 +30,7 @@ The four commands of the plan are run through the preview after this report is w
 - `cd plugins/tempergraph/engine && python -m pytest`: the whole suite was not run by any phase. The phases ran their own test files, each new test seen failing first. After the join's edits, `test_review_refusals.py`, `test_review_unit_declaration.py`, `test_review_observations.py` and `test_review_recheck.py` ran together: 38 passed.
 - `cd plugins/tempergraph/engine && ruff check src tests`: passed in the first preview, before the one-line `mypy` fix.
 - `cd plugins/tempergraph/engine && mypy`: the first preview found one error that phase p4 had introduced in `cli/improve_review.py` (iterating a value typed as possibly `None`). After the fix it reports no issues in 275 files, and `test_review_recheck.py` and `test_review_observations.py` ran again: 13 passed.
+- The gate's first attempt failed `ts-code-named` at AC 2 and started no command: the multi-line `parametrize` decorator stood between the test and the comment that carries its ids. In the three test files with such a test, the comment now stands directly above the `def` line, and the four files ran again: 38 passed.
 - `cd site && python -m pytest`: not run before the gate.
 - `python .github/check-versions.py --base origin/main --head HEAD` (named by the request, not by the plan): passed for 5 plugins, over the committed phases.
 

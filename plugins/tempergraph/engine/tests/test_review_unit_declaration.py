@@ -118,7 +118,6 @@ def digest_of(text: str) -> dict[str, Any]:
     return got
 
 
-# SRV-AC64 (SRV-B54, SRV-B55), AC 1, AC 8
 @pytest.mark.parametrize("kind", ["judge", "judge_reread", "reader"])
 @pytest.mark.parametrize(("started", "judged", "declared", "said", "unused"), [
     pytest.param(["Read", "Grep", "mystery"], ["Read", "Glob"], True, "read, search.", ["search"], id="own record"),
@@ -126,6 +125,7 @@ def digest_of(text: str) -> dict[str, Any]:
     pytest.param([], None, True, "read, search, list.", ["list", "search"], id="the gate's views"),
     pytest.param([], None, False, "not known.", [], id="none"),
 ])
+# SRV-AC64 (SRV-B54, SRV-B55), AC 1, AC 8
 def test_srv_ac64_a_judge_session_has_its_own_tools(
         tmp_path: Path, kind: str, started: list[str], judged: list[str] | None, declared: bool, said: str,
         unused: list[str]) -> None:

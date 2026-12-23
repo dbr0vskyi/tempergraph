@@ -115,7 +115,6 @@ def test_srv_ac59_a_claim_of_an_unread_change_needs_a_changed_file(tmp_path: Pat
                                         ("judge_out_of_reach", "remedy_not_allowed")])
 
 
-# SRV-AC60 (SRV-B57), AC 2, AC 8
 @pytest.mark.parametrize(("logs", "kept"), [
     pytest.param({"said": graded("UNVERIFIABLE", evidence=f"the claim cites {WEB}")}, True,
                  id="web address, file tools only"),
@@ -130,6 +129,7 @@ def test_srv_ac59_a_claim_of_an_unread_change_needs_a_changed_file(tmp_path: Pat
     pytest.param({"said": graded("UNMET", evidence=WEB), "refused": 1}, False, id="nothing unverifiable"),
     pytest.param({"said": graded("UNVERIFIABLE", evidence="no such thing")}, False, id="no limit"),
 ])
+# SRV-AC60 (SRV-B57), AC 2, AC 8
 def test_srv_ac60_a_judge_that_could_not_reach(tmp_path: Path, logs: dict[str, Any], kept: bool) -> None:
     write_session(tmp_path, "draft.1.judge", **logs)
     ex = reviewed(tmp_path, {"draft.1.judge": [OUT_OF_REACH]})
