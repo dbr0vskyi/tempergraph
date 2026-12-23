@@ -748,6 +748,11 @@ class ToolCall:
     call_id: str = ""
 
 
+# SSN-B14: why a declared effort was not sent: held for the owner's decision (the loop's tool-less sessions), a level
+# the executor does not list, or an executor that reported no applied option for it
+NOT_APPLIED = ("held_for_owner", "unsupported_level", "not_reported")
+
+
 @dataclass(kw_only=True)
 class SessionResult:
     ok: bool
@@ -761,6 +766,7 @@ class SessionResult:
     infra_cause: InfraCause | None = None
     error_kind: ErrorKind | None = None
     applied_options: tuple[str, ...] = ()
+    effort_not_applied: str | None = None  # SSN-B14: the closed word (NOT_APPLIED) when a declared effort was not sent
     cli_version: str = ""
     model: str | None = None
     denied: tuple[str, ...] = ()
@@ -773,6 +779,18 @@ class SessionResult:
     # spent; the reset instant (epoch seconds) when those facts give one
     usage_limit: bool = False
     usage_limit_resets_at: float | None = None
+
+
+def effort_facts(declared: str | None, res: Any) -> dict[str, Any]:
+    """SSN-B14: what a session's record says of its effort: the declared effort, the options the executor applied and,
+    for a declared effort that was not sent, the closed word. Nothing for a session that declared none."""
+    if declared is None:
+        return {}
+    applied = tuple(getattr(res, "applied_options", ()) or ())
+    out: dict[str, Any] = {"effort": declared, "applied_options": list(applied)}
+    if "effort" not in applied:
+        out["effort_not_applied"] = getattr(res, "effort_not_applied", None) or "not_reported"
+    return out
 
 
 ProbeWord = Literal["ok", "missing", "signed_out", "version_unreadable", "probe_failed"]

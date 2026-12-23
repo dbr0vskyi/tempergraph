@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph import gate_design_rules
-from tempergraph.contracts import Criterion, TextRef, WorkflowSpec
+from tempergraph.contracts import Criterion, TextRef, WorkflowSpec, effort_facts
 from tempergraph.docs import read_json, write_json
 from tempergraph.improve import lessons as lessonsmod
 from tempergraph.improve import params
@@ -968,6 +968,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     rec["judge"] = {"verdict": verdict, "statuses": outcome.statuses,  # PJG-B8, PJG-B9
                     "summary": clip(judgement.summary, 300) if judgement is not None else "",  # SEC-B8
                     "denied": [str(t) for r in results for t in r.denied]}
+    rec["judge_effort"] = effort_facts(effort, results[0])  # SSN-B14: the declared effort and what the launch applied
     if verdict != "PROCEED":
         rec.update(state="refused", refusal="judge_not_met")
     else:

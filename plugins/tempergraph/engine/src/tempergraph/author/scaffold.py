@@ -43,7 +43,7 @@ class ScaffoldReport:
     unchanged: list[str] = field(default_factory=list)
     person_edited: list[str] = field(default_factory=list)
     to_write: list[str] = field(default_factory=list)  # stubs the person writes before verify
-    seeds_not_written: list[dict[str, str]] = field(default_factory=list)  # JCL-B25: {gate, seed, criterion, why}
+    seeds_not_written: list[dict[str, str]] = field(default_factory=list)  # JCL-B27: {gate, seed, criterion, why}
 
     def to_json(self) -> dict[str, Any]:
         return {"schema_version": 1, "out": str(self.out), "written": self.written, "unchanged": self.unchanged,
@@ -384,7 +384,7 @@ def _fixtures(s: Session) -> dict[str, bytes]:
     return out
 
 
-SEED_EXPECTED = {"example_good": "MET", "example_bad": "UNMET"}  # JCL-B25: what the person's own word on an example says
+SEED_EXPECTED = {"example_good": "MET", "example_bad": "UNMET"}  # JCL-B27: what the person's own word on an example says
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 
 
@@ -426,7 +426,7 @@ def _seed_material(s: Session, seed: str, found: list[dict[str, Any]], keys: set
 
 
 def seed_cases(s: Session) -> tuple[dict[str, bytes], list[dict[str, str]]]:
-    """JCL-B25: one candidate calibration case per seed of each judged criterion whose scale holds a met and an unmet
+    """JCL-B27: one candidate calibration case per seed of each judged criterion whose scale holds a met and an unmet
     seed the session has the example of, and the seeds it could not build with why. Nothing is invented: a case
     holds the person's example file as the subject and the `seed` block that says what it was given as."""
     named: dict[str, list[dict[str, Any]]] = {}

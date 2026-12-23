@@ -276,6 +276,8 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
                      + (f", pass@1 {s['figures']['pass_at_1']:.2f}" if s["figures"]["pass_at_1"] is not None else "")
                      + (f", pass^k {s['figures']['pass_hat_k']:.2f}" if s["figures"]["pass_hat_k"] is not None else "")
                      for s in doc["suites"]]
+            lines += [f"{s['kind']} {s['subject']}: its judge is stale, {'; '.join(s['figures']['judge_graded']['why'])}"
+                      for s in doc["suites"] if (s["figures"].get("judge_graded") or {}).get("why")]  # JCL-B26
             lines += [f"graduate: {g['kind']} {g['subject']} {g['case']}" for g in doc["graduation"]]
             lines += [f"needs a person: {w['command']}" for w in doc["needs_person"]]
             lines += [f"never passed, check the case first: {n['kind']} {n['subject']} {n['case']}"

@@ -147,7 +147,7 @@ def intake(s: Session, paths: list[Path], workspace: Path | None, *, kind: str |
     if kind is not None and kind not in KINDS:
         raise AuthorRefused("kind-invalid", f"--kind takes {', '.join(KINDS)}")
     default = "solution" if s.record.get("path") == "solution" else "reference"
-    if seed is not None and (kind or default) not in ("example_good", "example_bad"):  # JCL-B25
+    if seed is not None and (kind or default) not in ("example_good", "example_bad"):  # JCL-B27
         raise AuthorRefused("seed-needs-example", "--seed names an example: pass --kind example_good or "
                             "example_bad")
     saved_dir = (s.folder / "sources").resolve()

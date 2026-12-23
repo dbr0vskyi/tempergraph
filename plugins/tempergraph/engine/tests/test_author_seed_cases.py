@@ -1,4 +1,4 @@
-"""A scaffolded package holds the judge cases the session has the material for (JCL-B25; JCL-AC16 to JCL-AC19) and
+"""A scaffolded package holds the judge cases the session has the material for (JCL-B27; JCL-AC18 to JCL-AC20) and
 `author verify` says what it did not measure (AVR-B4; AVR-AC7 to AVR-AC9). No model is called: the one rung 8 run
 here uses the judge stand-in of `test_author_trial.py`."""
 
@@ -69,7 +69,7 @@ def case(pkg: Path, gate: str, sid: str) -> dict[str, Any]:
 
 
 def test_scaffold_writes_a_candidate_case_per_seed_the_session_holds_an_example_of(tmp_path: Path) -> None:
-    """JCL-AC16: a met and an unmet seed with their examples become four candidate cases, in the engine's form."""
+    """JCL-AC18: a met and an unmet seed with their examples become four candidate cases, in the engine's form."""
     rep = scaffold(read_session(make_session(tmp_path, all_four())), tmp_path / "out" / "release-notes")
     pkg = tmp_path / "out" / "release-notes"
     assert rep.seeds_not_written == []
@@ -89,7 +89,7 @@ def test_scaffold_writes_a_candidate_case_per_seed_the_session_holds_an_example_
 
 
 def test_the_engine_readers_accept_the_cases_and_list_them_as_waiting_for_a_person(tmp_path: Path) -> None:
-    """JCL-AC16: `cases`, `load_case` and the gate state read them; each is a candidate, never scored."""
+    """JCL-AC18: `cases`, `load_case` and the gate state read them; each is a candidate, never scored."""
     scaffold(read_session(make_session(tmp_path, all_four())), tmp_path / "out" / "release-notes")
     pkg = tmp_path / "out" / "release-notes"
     spec = load_package(pkg).spec
@@ -102,7 +102,7 @@ def test_the_engine_readers_accept_the_cases_and_list_them_as_waiting_for_a_pers
 
 
 def test_scaffold_records_the_new_files_and_the_literal_scan_does_not_read_them(tmp_path: Path) -> None:
-    """JCL-AC16: `scaffold.files` holds each file; rung 3 scans prompts, judges, criteria, checks and the cases'
+    """JCL-AC18: `scaffold.files` holds each file; rung 3 scans prompts, judges, criteria, checks and the cases'
     requests, so a seed's example text is never a literal hit, as with a check fixture."""
     from tempergraph.author.literals import scan
 
@@ -116,7 +116,7 @@ def test_scaffold_records_the_new_files_and_the_literal_scan_does_not_read_them(
 
 
 def test_a_seed_with_no_example_is_named_with_why_and_no_case_is_invented(tmp_path: Path) -> None:
-    """JCL-AC17: the criterion needs both of a pair; one that cannot be built leaves its partner unwritten too, and
+    """JCL-AC19: the criterion needs both of a pair; one that cannot be built leaves its partner unwritten too, and
     the report names each seed and the reason."""
     sources = [source("g1", "example_good", "out-good"), source("b1", "example_bad", "out-bad", artifact=None),
                source("g2", "example_good", "draft-good")]
@@ -158,7 +158,7 @@ def test_an_unsafe_seed_id_and_a_missing_saved_file_write_nothing(tmp_path: Path
 
 
 def test_update_leaves_a_case_a_person_labelled(tmp_path: Path) -> None:
-    """JCL-AC17: a label makes `case.json` a person's file; `scaffold --update` lists it and keeps its bytes."""
+    """JCL-AC19: a label makes `case.json` a person's file; `scaffold --update` lists it and keeps its bytes."""
     folder = make_session(tmp_path, all_four())
     out = tmp_path / "out" / "release-notes"
     scaffold(read_session(folder), out)
@@ -173,7 +173,7 @@ def test_update_leaves_a_case_a_person_labelled(tmp_path: Path) -> None:
 
 
 def test_intake_names_a_seed_only_for_one_example_file(tmp_path: Path) -> None:
-    """JCL-AC16: `author intake --seed` records the seed id on the source; it refuses a non-example kind."""
+    """JCL-AC20: `author intake --seed` records the seed id on the source; it refuses a non-example kind."""
     from tempergraph.author import session as ses
 
     root = tmp_path / "state"
@@ -218,7 +218,7 @@ def run(repo: Path, reg: Registry, *argv: str) -> tuple[int, str]:
 
 
 def test_rung_8_grades_the_scaffolded_seeds_with_nothing_saved_by_hand(pkg: Path, repo: Path) -> None:
-    """JCL-AC16: with no hand-saved case, `--judge-seeds` grades the four seeds against their `seed` blocks."""
+    """JCL-AC18: with no hand-saved case, `--judge-seeds` grades the four seeds against their `seed` blocks."""
     code, text = run(repo, judge_registry([], seed_answers()), "author", "verify", str(pkg), "--judge-seeds", "--json")
     doc = json.loads(text)
     assert code == 0, json.dumps([r for r in doc["rungs"] if r["state"] != "passed"], indent=1)

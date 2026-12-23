@@ -39,6 +39,7 @@ from tempergraph.contracts import (
     Verdict,
     ViewSet,
     WorkflowSpec,
+    effort_facts,
 )
 from tempergraph.executors.launcher import StopRequest
 from tempergraph.executors.registry import Registry
@@ -83,6 +84,7 @@ from tempergraph.run.judging import (
     council_inputs,
     criteria_digest,
     derive,
+    engine_digest,
     judge_grades_not_decided,
     judged,
     marked_reading,
@@ -539,6 +541,7 @@ class EngineNodes:
                                    duration_s=res.duration_s, tool_wall_share=res.tool_wall_share,
                                    slow_host=bool(res.timed_out and res.tool_wall_share >= 0.6),
                                    **({"lessons_digest": lessons_digest} if lessons_digest else {}),
+                                   **(effort_facts(req.options.effort, res) if judge_views is not None else {}),  # SSN-B14
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),
                                    **{k: v for k, v in (extra or {}).items() if k != "input_chars"})  # EVT-B16 only
@@ -2580,7 +2583,8 @@ class EngineNodes:
             confidence=outcome.confidence, **_blocker_digests(outcome.blockers, workdir),
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
-            criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
+            criteria_digest=criteria_digest(g.criteria), engine_digest=engine_digest(),
+            head_commit=before.head, dirty=before.dirty,
             **left,
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),

@@ -52,7 +52,7 @@ WHEN the loop child writes an `artifact_review_skipped` record with the reason `
 
 ### ALN-B7 The reviewer has no tool
 
-WHEN the artifact review runs THE engine SHALL start one reviewer session on the loop's judge executor, alias and effort (SRV-B18), with no tools, no setting sources and no MCP servers.
+WHEN the artifact review runs THE engine SHALL start one reviewer session on the loop's judge executor and alias (SRV-B18), its effort held (SSN-B16), with no tools, no setting sources and no MCP servers.
 
 - GIVEN an artifact review WHEN its reviewer session is launched THEN the launch holds no tool, no setting source and no MCP server
 

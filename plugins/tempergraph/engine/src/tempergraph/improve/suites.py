@@ -215,7 +215,9 @@ def step_binding(spec: WorkflowSpec, unit: str) -> str:
     opts = st.session_options
     return _sha({"executor": st.executor or spec.default_executor, "alias": st.model, "prompt": _sha(prompt),
                  "effort": opts.effort if opts else None, "ladder": list(st.effort_ladder),
-                 "judge": calibration.current_binding(spec, unit)})
+                 # JCL-B3: a result's binding is not the score's; the engine's judge instructions mark a score stale
+                 # (JCL-B26), not every earlier suite result
+                 "judge": {k: v for k, v in calibration.current_binding(spec, unit).items() if k != "engine_digest"}})
 
 
 def workflow_binding(spec: WorkflowSpec) -> str:
