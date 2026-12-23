@@ -5,6 +5,9 @@ bytes, keeps the content for the call and gives each reader its own parse of it,
 the clusters and their repeat cost and issues, the rates, the fix figures, the filed listing and the label coverage)
 open each file once between them whatever the number of workflows and clusters. A file that cannot be read reads as
 empty, as each reader did on its own. Nothing is written and nothing outlives the call.
+
+The parse is kept with the bytes: opening a file is cheap against parsing it, and a thread of a few clusters was parsed
+once per cluster before. A reader gets the one list a file parses to and must not change it.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ class Reads:
     def __init__(self, root: Path) -> None:
         self.root = root
         self._held: dict[Path, bytes | None] = {}
+        self._parsed: dict[tuple[str, Path], list[dict[str, Any]]] = {}
 
     def _bytes(self, path: Path) -> bytes | None:
         if path not in self._held:
@@ -34,20 +38,29 @@ class Reads:
         return self.root / "runs" / workflow / task
 
     def findings(self, workflow: str, task: str) -> list[dict[str, Any]]:
-        data = self._bytes(self._dir(workflow, task) / "findings.json")
-        if data is None:
-            return []
-        try:
-            return parse_findings(data.decode("utf-8"))
-        except ValueError:
-            return []
+        path = self._dir(workflow, task) / "findings.json"
+        if ("findings", path) not in self._parsed:
+            data = self._bytes(path)
+            try:
+                self._parsed["findings", path] = parse_findings(data.decode("utf-8")) if data is not None else []
+            except ValueError:
+                self._parsed["findings", path] = []
+        return self._parsed["findings", path]
 
     def run_records(self, workflow: str, task: str) -> list[dict[str, Any]]:
-        data = self._bytes(self._dir(workflow, task) / "run.jsonl")
-        return parse_records(data) if data is not None else []
+        path = self._dir(workflow, task) / "run.jsonl"
+        if ("records", path) not in self._parsed:
+            data = self._bytes(path)
+            self._parsed["records", path] = parse_records(data) if data is not None else []
+        return self._parsed["records", path]
 
     def _lines(self, path: Path) -> list[dict[str, Any]]:
         """Every line that is a JSON object, a bad line skipped (the reading of the loop log and of a run log's lines)."""
+        if ("lines", path) not in self._parsed:
+            self._parsed["lines", path] = self._parse_lines(path)
+        return self._parsed["lines", path]
+
+    def _parse_lines(self, path: Path) -> list[dict[str, Any]]:
         data = self._bytes(path)
         if data is None:
             return []

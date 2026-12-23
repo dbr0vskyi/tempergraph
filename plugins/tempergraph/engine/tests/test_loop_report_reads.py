@@ -234,3 +234,37 @@ def test_imd_ac10_an_unreadable_or_torn_record_reads_as_empty_and_the_report_pri
     assert w["funnel"]["issues_commented"] == 3  # the torn line is skipped, the others count
     code, text, err = run(repo, "report", "--loop", "all")
     assert code == 0 and "demo: findings 20" in text, err
+
+
+def test_imd_ac10_each_record_file_is_parsed_once(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-AC10
+    """The time of `report --loop` is the parsing, not the opening: a thread's run log is parsed once per call."""
+    from tempergraph.improve import loop_reads
+
+    root = state_root_path(repo)
+    build(root)
+    parsed: list[int] = []
+    real_records, real_findings = loop_reads.parse_records, loop_reads.parse_findings
+
+    def records(data: bytes, since: int | None = None) -> list[dict[str, Any]]:
+        parsed.append(hash(data))
+        return real_records(data, since)
+
+    def findings(text: str) -> list[dict[str, Any]]:
+        parsed.append(hash(text))
+        return real_findings(text)
+
+    monkeypatch.setattr(loop_reads, "parse_records", records)
+    monkeypatch.setattr(loop_reads, "parse_findings", findings)
+    by_path: dict[Path, int] = {}
+    real_lines = loop_reads.Reads._parse_lines
+
+    def lines(self: Any, path: Path) -> list[dict[str, Any]]:
+        by_path[path] = by_path.get(path, 0) + 1
+        return real_lines(self, path)
+
+    monkeypatch.setattr(loop_reads.Reads, "_parse_lines", lines)
+    code, _, err = run(repo, "report", "--loop", "all", "--json")
+    assert code == 0, err
+    # 3 workflows x 60 threads: each findings.json and each run.jsonl is parsed once (before: once per cluster and per figure)
+    assert len(parsed) <= 2 * len(WORKFLOWS) * THREADS, len(parsed)
+    assert by_path and max(by_path.values()) == 1, sorted(by_path.items(), key=lambda kv: -kv[1])[:3]
