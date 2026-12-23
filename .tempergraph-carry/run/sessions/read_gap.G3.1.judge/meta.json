@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.judge",
+  "kind": "judge",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/pa1/sessions/read_gap.G3.1.judge/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-23T18:23:56.865Z",
+  "ended_at": "2026-12-23T18:24:17.989Z",
+  "session_id": "b0b9ba3f-ded5-4b8f-9ae2-74805e11fb5f",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1105838,
+  "cli_version": "2.1.332"
+}
