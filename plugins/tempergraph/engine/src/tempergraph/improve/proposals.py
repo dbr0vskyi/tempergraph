@@ -574,7 +574,13 @@ def load_proposal(root: Path, proposal_id: str) -> dict[str, Any]:
     path = proposals_dir(root) / f"{proposal_id}.json"
     if not path.is_file():
         raise ProposalError(f"no proposal {proposal_id}")
-    return dict(read_json(path, "proposal"))
+    rec = dict(read_json(path, "proposal"))
+    if "untried" not in rec:  # LOP-B7: a record written without the field is read from its trials
+        from tempergraph.improve.trials import all_trials
+
+        rec["untried"] = not any(isinstance(t, dict) and t.get("proposal_id") == proposal_id and t.get("pairs")
+                                 for t in all_trials(root))
+    return rec
 
 
 def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *, author: str, rule: str,
@@ -594,6 +600,7 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
                            "author": author, "patch": patch, "classes": [], "side": None,
                            "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
                            "rules_version": gate_design_rules.load().version,  # PBR-B10
+                           "untried": True,  # LOP-B7: until a trial of it holds a pair
                            "at": now_iso(), **dict(extra or {})}
 
     def refuse(code: str, **why: Any) -> dict[str, Any]:
@@ -1095,8 +1102,10 @@ def report_body(rec: Mapping[str, Any], trial: Mapping[str, Any] | None, *, repo
                  f"Noise floor: {trial.get('noise_floor')}. Spend: A ${float((trial.get('spend') or {}).get('A', 0)):.2f},"
                  f" B ${float((trial.get('spend') or {}).get('B', 0)):.2f}."]
         rows += [f"Warning: {w}" for w in trial.get("warnings") or []]
+        if not trial.get("pairs"):
+            rows.append("Nothing measured this change: its trial holds no pair.")  # LOP-B8
     else:
-        rows += ["", "Not trialled (autonomy `propose`, or a review-only change)."]
+        rows += ["", "Not trialled: nothing measured this change."]  # LOP-B8
     return "\n".join(rows)
 
 

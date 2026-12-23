@@ -403,6 +403,8 @@ def trial(root: Path, spec: WorkflowSpec, proposal_id: str, run_arm: ArmRunner, 
     out.update(decide(pairs, guards, out["noise_floor"], aborted=aborted))
     save(root, out)
     rec["state"] = out["decision"]
+    if pairs:
+        rec["untried"] = False  # LOP-B7: never set back
     prp.save(root, rec)
     return out
 
@@ -431,7 +433,7 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
             shutil.rmtree(b_evals)
         if live_evals.is_dir():
             shutil.copytree(live_evals, b_evals)
-        scored = {}
+        scored: dict[str, tuple[dict[str, Any], dict[str, Any]]] = {}
         held: dict[str, tuple[list[Any], list[dict[str, Any]]]] = {}
         for arm, path in (("A", spec.package_root), ("B", b_root)):
             arm_spec = _load(path)
@@ -485,6 +487,8 @@ def trial_grader(root: Path, spec: WorkflowSpec, proposal_id: str, executor: Any
         out.update(decision="not_comparable", reason="unscorable_cases")
     save(root, out)
     rec["state"], rec["trial_id"] = out["decision"], tid
+    if pairs:
+        rec["untried"] = False  # LOP-B7: never set back
     prp.save(root, rec)
     return out
 

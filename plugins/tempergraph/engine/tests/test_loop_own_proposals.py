@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,7 @@ from tempergraph.improve import autonomy, child, record
 from tempergraph.improve import calibration as cal
 from tempergraph.improve import proposals as prp
 from tempergraph.improve import trials as trl
-from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.codehost import CodeHostError, GhCodeHost, MemoryCodeHost
 from tempergraph.package.loader import load
 from tempergraph.store.layout import home_path, now_iso, state_root_path
 
@@ -313,6 +314,105 @@ def test_lop_ac4_a_grader_trial_under_a_cap_shares_it_between_its_arms(
     rec = prp.record(root, spec, CLUSTER, patch(pkg, {BRIEF: STANCE}), author="person", rule=RULE)
     out = trl.trial(root, spec, rec["proposal_id"], None, cap_usd=30.0, judge_executor=object())  # type: ignore[arg-type]
     assert seen == [30.0, 18.0] and out["decision"] == "aborted"
+
+
+# -- a pull request that cannot open, and the proposal that waits -----------------------------------------------
+
+class Refusing(MemoryCodeHost):
+    def create_draft_pr(self, repo: str, head: str, base: str, title: str, body: str, labels: list[str]) -> str:
+        raise CodeHostError("no right to open a pull request")
+
+
+@pytest.mark.parametrize("how", ["refuses", "unreachable", "no_gh"])
+def test_lop_ac7_a_pull_request_that_cannot_open_fails_nothing(repo: Path, pkg: Path, tmp_path: Path,
+                                                               monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    # LOP-AC7 (LOP-B9), AC 4: the child is a process of its own after the run's exit, so a child that ends without
+    # an error leaves the run's exit code as it was
+    with_origin(repo, tmp_path)
+    hosts: dict[str, Any] = {"refuses": Refusing(), "unreachable": MemoryCodeHost(down=True), "no_gh": GhCodeHost()}
+    if how == "no_gh":
+        monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None if name == "gh" else f"/usr/bin/{name}")
+    finding(repo, "T-1")
+    out = child.process({**ticket(repo, pkg), "issue_repository": "acme/release-notes", "review": "off",
+                         "lenses": {"friction": False, "outcome": False}}, registry(proposer()), hosts[how])
+    recs = rows(child.loop_log(state_root_path(repo), WF, "T-1"))
+    (opened,) = [r for r in recs if r["kind"] == "loop_opened"]
+    assert opened["pull_request"] is None and opened["error"]
+    assert [s for s in skips(recs) if s[0] == "propose"] == [] and out["acted"]["pull_request"] is None
+    (rec,) = saved(repo)
+    assert rec["state"] == "drafted" and not rec.get("pull_request")
+
+
+@pytest.mark.parametrize(("how", "says"), [("no_checkout", "git repository"), ("no_repository", "issue_repository")])
+def test_lop_ac7_nowhere_to_open_it_leaves_the_proposal_waiting(
+        repo: Path, pkg: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str, says: str) -> None:
+    # LOP-AC7 (LOP-B9), AC 4: no git checkout to push from, or no repository to open it in. The proposer and the
+    # package's validation need both, so the drafted proposal stands in for one that lost them
+    package = pkg
+    if how == "no_checkout":
+        package = tmp_path / "outside" / pkg.name
+        shutil.copytree(pkg, package)
+
+    def drafted(root: Path, spec: Any, cl: Any, ex: Any, **_kw: Any) -> dict[str, Any]:
+        rec = prp.record(root, spec, cl, patch(package, {"prompts/draft.md": PROMPT}), author="loop", rule=RULE)
+        if how == "no_repository":
+            object.__setattr__(spec, "issue_repository", "")
+        return rec
+
+    monkeypatch.setattr(prp, "propose", drafted)
+    finding(repo, "T-1")
+    recs = act(repo, ticket(repo, package), standin("claude"))
+    (opened,) = [r for r in recs if r["kind"] == "loop_opened"]
+    assert opened["pull_request"] is None and says in opened["error"]
+    (rec,) = saved(repo)
+    assert rec["state"] == "drafted" and not rec.get("pull_request")
+
+
+def waiting(pid: str, at: str, **over: Any) -> dict[str, Any]:
+    return {"schema_version": 1, "proposal_id": pid, "workflow": WF, "state": "drafted", "author": "loop",
+            "at": at, "untried": True, **over}
+
+
+def test_lop_ac8_attention_lists_the_loops_waiting_proposals(repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC8 (LOP-B10), AC 4
+    with_origin(repo, tmp_path)
+    spec = load(pkg)
+    catalog = Catalog(specs={WF: spec})
+    root = state_root_path(repo)
+
+    def listing() -> tuple[dict[str, Any], str]:
+        code, doc, err = cli(repo, None, "attention", "--json", catalog=catalog)
+        assert code == 0, err
+        code, text, err = cli(repo, None, "attention", catalog=catalog)
+        assert code == 0, err
+        return doc, str(text)
+
+    doc, text = listing()
+    assert doc["proposals"] == [] and "Nothing is waiting" in text
+    finding(repo, "T-1")
+    act(repo, ticket(repo, pkg), proposer(), Refusing())
+    (rec,) = saved(repo)
+    pid = rec["proposal_id"]
+    prp.save(root, waiting("p-older", "2026-01-01T00:00:00+00:00", state="shown_better", untried=False))
+    for name, over in (("p-person", {"author": "person"}), ("p-refused", {"state": "refused"}),
+                       ("p-open", {"pull_request": "https://example.test/a/b/pull/1"})):
+        prp.save(root, waiting(name, now_iso(), **over))
+    (prp.proposals_dir(root) / "p-broken.json").write_text("{not json")
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    doc, text = listing()
+    assert {p: p.read_bytes() for p in root.rglob("*") if p.is_file()} == before  # nothing written
+    assert [p["id"] for p in doc["proposals"]] == ["p-older", pid]  # oldest first
+    got = doc["proposals"][1]
+    assert got["workflow"] == WF and got["untried"] is True and got["age_s"] >= 0
+    assert got["command"] == f"tempergraph improve open {pid}" and got["state_root"] == str(root)
+    assert doc["proposals"][0]["untried"] is False
+    assert "Nothing is waiting" not in text and doc["items"] == []
+    for line in (got["command"], "tempergraph improve open p-older", "untried", "shown_better", "drafted"):
+        assert line in text
+    prp.save(root, waiting("p-older", "2026-01-01T00:00:00+00:00", state="opened"))
+    assert prp.open_pr(root, spec, pid, MemoryCodeHost())["state"] == "opened"
+    doc, text = listing()
+    assert doc["proposals"] == [] and "improve open" not in text
 
 
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------

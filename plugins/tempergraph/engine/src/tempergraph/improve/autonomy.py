@@ -140,6 +140,16 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     def note(kind: str, **kw: Any) -> None:
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **kw})
 
+    def open_draft() -> None:
+        """LOP-B9: a pull request that cannot open is recorded and fails nothing."""
+        try:
+            opened = prp.open_pr(root, spec, str(rec["proposal_id"]), host)
+        except prp.ProposalError as exc:  # no repository, no git checkout
+            opened = {"open_error": str(exc)}
+        out["pull_request"] = opened.get("pull_request")
+        note("loop_opened", proposal=rec.get("proposal_id"), pull_request=opened.get("pull_request"),
+             error=opened.get("open_error"))
+
     skip = "level" if level not in ("propose", "trial") else "dry_run" if t.get("dry_run") \
         else "no_package" if not t.get("package_root") \
         else "daily_cap" if day_room(t, root, now) < float(params.value("autonomy.min_room_usd")) else None
@@ -175,10 +185,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         note("loop_skipped", step="propose", reason="refused")
         return out
     if level == "propose":
-        opened = prp.open_pr(root, spec, str(rec["proposal_id"]), host)
-        out["pull_request"] = opened.get("pull_request")
-        note("loop_opened", proposal=rec.get("proposal_id"), pull_request=opened.get("pull_request"),
-             error=opened.get("open_error"))
+        open_draft()
         return out
     per, _monthly = trl.caps(spec, None)
     cap = min(per, max(day_room(t, root, now), 0.0))  # LOP-B5
@@ -198,8 +205,5 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
         note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
     if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge
-        opened = prp.open_pr(root, spec, str(rec["proposal_id"]), host)
-        out["pull_request"] = opened.get("pull_request")
-        note("loop_opened", proposal=rec.get("proposal_id"), pull_request=opened.get("pull_request"),
-             error=opened.get("open_error"))
+        open_draft()
     return out
