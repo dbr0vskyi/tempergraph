@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/tel2",
+  "message": "temperspec/tel2 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--tel2",
+    "resume": "tempergraph resume temperspec tel2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "u1",
+        "text": "U1: Until the local-receiver rule is built, may an `otlp` sink send the text-free trace (names, numbers, digests) to whatever endpoint you write in `config/sinks.json`, a public host included? a) yes, any endpoint you name, and the guide and report say that `local_only` is not enforced yet b) no, this slice also refuses every endpoint that is not on the loopback address",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-24T22:00:14+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "executor-version-untested: claude 2.1.357 is outside the versions its facts were recorded for (>=2.1.329,<=2.1.332); capabilities are projected"
+  ],
+  "next": [
+    "tempergraph status temperspec/tel2 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/tel2",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "u1",
+          "text": "U1: Until the local-receiver rule is built, may an `otlp` sink send the text-free trace (names, numbers, digests) to whatever endpoint you write in `config/sinks.json`, a public host included? a) yes\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 15.20462,
+      "estimated": 10.931032,
+      "incomplete": false,
+      "sessions": 39
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 11.439849,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 3.764771,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 0,
+      "last_seq": 214
+    },
+    "events": [
+      "211 2026-12-23T22:00:14.460Z paused at ask_owner (input): tempergraph resume temperspec tel2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judg\u2026",
+      "210 2026-12-23T22:00:14.446Z gate ask_owner: ESCALATE -> human",
+      "209 2026-12-23T22:00:14.443Z entered ask_owner (visit 1, from proceed)",
+      "208 2026-12-23T22:00:14.263Z route ask_route -> ask_owner",
+      "207 2026-12-23T22:00:14.262Z gate ask_route: PROCEED -> ask_owner",
+      "206 2026-12-23T22:00:14.260Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/tel2 --since 205",
+    "resume": [
+      "tempergraph resume temperspec tel2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/tel2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/tel2: temperspec/tel2 is waiting for a person
+  tempergraph resume temperspec tel2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/tel2 (temperspec)
+state: paused
+version: 0.10.0+b961d125b632 registered: 0.10.0+b961d125b632
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  u1: U1: Until the local-receiver rule is built, may an `otlp` sink send the text-free trace (names, numbers, digests) to whatever endpoint you write in `config/sinks.json`, a public host included? a) yes…; choices: a, b; default: a; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets:
+  triage.retries: used 2 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause check_fail
+units by cost:
+  read_gap: 11.439849 (complete)
+  triage: 3.764771 (complete)
+cost: reported 15.20462, estimated 10.931032, incomplete False, sessions 39
+run: engine 0.13.0, segment 0, last seq 214
+last records:
+  211 2026-12-23T22:00:14.460Z paused at ask_owner (input): tempergraph resume temperspec tel2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judg…
+  210 2026-12-23T22:00:14.446Z gate ask_owner: ESCALATE -> human
+  209 2026-12-23T22:00:14.443Z entered ask_owner (visit 1, from proceed)
+  208 2026-12-23T22:00:14.263Z route ask_route -> ask_owner
+  207 2026-12-23T22:00:14.262Z gate ask_route: PROCEED -> ask_owner
+  206 2026-12-23T22:00:14.260Z check ask_route: PASS
+read on with: tempergraph events temperspec/tel2 --since 205
+resume:
+  tempergraph resume temperspec tel2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/tel2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/tel2 --detail --unit ask_owner
+        tempergraph attention

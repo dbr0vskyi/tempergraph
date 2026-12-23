@@ -6,9 +6,13 @@
   "workflow": "temperspec",
   "task_id": "tel2",
   "workflow_version": "0.10.0+b961d125b632",
-  "seq": 214,
-  "lease": null,
-  "pushed_at": "2026-12-23T22:02:32.594Z",
+  "seq": 215,
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 2809496,
+    "since": "2026-12-23T22:06:05.563Z"
+  },
+  "pushed_at": "2026-12-23T22:06:09.188Z",
   "scrubbed": {
     "run/evidence/record.json": 1,
     "run/sessions/read_gap.G11.1.step/activity.jsonl": 1,
@@ -19,6 +23,7 @@
   "files": {
     "checkpoint.sqlite": "dd3868b4795998f21238835eec9d5d77c7f583288970bbc6e327830532ce1259",
     "ledger.jsonl": "61aa214428dc060ae8051a4d4491ed587faa831c23153744cc0ec0b086e99b84",
+    "run/answers/ask_owner.json": "e252f5e68fe81b0e3f8fbb547946fbb0118b9c4e4d60825ca5ce18457a2265e5",
     "run/command_runs.jsonl": "1a7f308e253bb5ff1996cf95e39fb1b451e7777f3b6ed15628a2fada78841867",
     "run/content/temperspec/.claude-plugin/plugin.json": "e054eab1432c66f95583097fc3f8be917bfdf86cbb6d367d94160bb48315330d",
     "run/content/temperspec/.registered-from": "29b8a5cde60ccbd6a30282d1cbcfff87f51d52fab4704e05c1cdddb745019862",
@@ -83,7 +88,8 @@
     "run/exit.json": "0bc13350d14b273333dc520ac17bc6745d3fe4f8e8dd40e96c99624b5cf9950c",
     "run/findings.json": "cb0eb4c76f93e851b6528cc0264ec14fdb05c095e0ca1592c9a44bd946985129",
     "run/pause-workspace.json": "5b80fd9fba3368ddb25c6c9d7e58380b43ce2876eb7ba6c1259523393bb281af",
-    "run/run.jsonl": "42b391644521f38f4f1bd4227dab2fabeae5bb8d36f9913b9430f9630726fbfc",
+    "run/process.log": "b17974502b4a9d4d77df1652cd2c4dafda4d83533c832e07508fbf719eda7459",
+    "run/run.jsonl": "b57e12afb191608447746a5d8a7aaea5c40cae582dd96d40b61adc2d8d1a5c25",
     "run/sessions/read_gap.G1.1.judge/activity.jsonl": "0a75f37cad72c37cb54c53824f3668358ef901a43e1a05f29e6e3f93ea763db2",
     "run/sessions/read_gap.G1.1.judge/digest.json": "b1c9aa9a5317e1ffc155d1852be895d02113f203ba6fa53b910caf7dd3111c23",
     "run/sessions/read_gap.G1.1.judge/meta.json": "6f56b488068deeb91522a3eff31eb4de8c20c01ce3b1552017ba3e6a6416ea03",
