@@ -242,7 +242,34 @@ def _decl(unit: Mapping[str, Any] | None) -> tuple[set[str], set[str], set[str]]
     return {t for t in tools if not t.startswith("skill:")}, skills, subagents
 
 
-def build(session_dir: Path, run_rec: Mapping[str, Any], unit_decl: Mapping[str, Any] | None = None,
+def refusals(session_dir: Path) -> dict[str, int]:
+    """SRV-B56: the refused calls of each tool in the session's journal, each call counted once: two rows are one call
+    when the raw stream gives their reports one call id."""
+    journal = _counts(str(r.get("name") or "") for r in _jsonl(session_dir / "activity.jsonl")
+                      if r.get("ev") == "denied")
+    reports: dict[str, list[str]] = {}  # the call id of every report of the raw stream, per tool name
+    for msg in _jsonl(session_dir / "raw.jsonl"):
+        if msg.get("type") == "system" and msg.get("subtype") == "permission_denied":
+            found: list[Any] = [msg]
+        elif msg.get("type") == "result":
+            found = msg.get("permission_denials") or []
+        else:
+            continue
+        for d in found:
+            if isinstance(d, Mapping):
+                reports.setdefault(str(d.get("tool_name") or ""), []).append(str(d.get("tool_use_id") or ""))
+    out: dict[str, int] = {}
+    for name, rows in journal.items():
+        ids = reports.get(name)
+        if ids:
+            calls = len(set(ids) - {""}) + ids.count("")
+            out[name] = min(rows, calls + max(0, rows - len(ids)))
+        else:
+            out[name] = rows
+    return out
+
+
+def build(session_dir: Path, run_rec: Mapping[str, Any],unit_decl: Mapping[str, Any] | None = None,
           prior: Mapping[str, Any] | None = None, changed: Sequence[str] = (), counted: bool = True) -> dict[str, Any]:
     """The digest of one session; `run_rec` is its `agent_run` record, `prior` the previous attempt's digest."""
     key = str(run_rec.get("session_key") or session_dir.name)
@@ -261,11 +288,9 @@ def build(session_dir: Path, run_rec: Mapping[str, Any], unit_decl: Mapping[str,
         row["calls"] += 1
         row["failures"] += 1 if c.ok is False else 0
         row["duration_s"] = round(row["duration_s"] + float(c.duration_s or 0.0), 3)
-    for r in _jsonl(session_dir / "activity.jsonl"):
-        if r.get("ev") == "denied":
-            name = str(r.get("name") or "")
-            tools.setdefault(name, {"capability": None, "calls": 0, "failures": 0, "refused": 0,
-                                    "duration_s": 0.0})["refused"] += 1
+    for name, refused in refusals(session_dir).items():
+        tools.setdefault(name, {"capability": None, "calls": 0, "failures": 0, "refused": 0,
+                                "duration_s": 0.0})["refused"] = refused
     declared, skills_decl, sub_decl = _decl(unit_decl)
     used_caps = {c.capability for _, c in calls if c.capability}
     skills_used = sorted({str(c.summary) for _, c in calls if c.capability == "skill" and c.summary})

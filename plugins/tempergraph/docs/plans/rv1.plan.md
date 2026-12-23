@@ -1,7 +1,7 @@
 ---
 task: rv1
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/review-observations.spec.md, plugins/tempergraph/docs/specs/session-review.spec.md, plugins/tempergraph/docs/specs/review-unit-declaration.spec.md, plugins/tempergraph/docs/specs/session-contract.spec.md, plugins/tempergraph/docs/specs/review-repeats.spec.md, plugins/tempergraph/docs/specs/security.spec.md]
 ---
 
@@ -63,9 +63,9 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 1.1 | test | R7, R8 | `plugins/tempergraph/engine/tests/test_review_refusals.py` | SSN-AC11, SRV-AC65 | New file; comments carry the ids and `AC 7`. Fixture `claude` streams (`fixtures/streams.py` lines, run through the executor with the fake `claude`) that report a refused call in both the `permission_denied` line and the result's `permission_denials` with one `tool_use_id`, or in the result only, give one `denied` event per refused call, two calls of one tool giving two. `digest.build` of a written session whose journal holds two `denied` rows for one call and whose `raw.jsonl` gives both reports one call id counts `refused` 1; two calls each reported twice count 2; the same session without `raw.jsonl` counts the rows as they stand | | |
-| 1.2 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/executors/claude.py` | | `parse_line` stays stateless and puts `call_id` (the report's `tool_use_id`, empty when absent) in the data of each `denied` event, from the `permission_denied` line and from `permission_denials`; the line mapper built in `_run` remembers, per run, the non-empty ids it has passed on and drops a later `denied` event with one of them. No test pins the data of a `claude` `denied` event beyond its `name` | | |
-| 1.3 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/digest.py` | | Count `tools{}.refused` per tool name from the journal's `denied` rows (J) and the raw stream's reports (`system`/`permission_denied` lines and the result's `permission_denials`): with no report the count is J, else `min(J, D + max(0, J - R))`, R the reports of that name and D their distinct ids plus the reports with no id. The counting is one function over a session folder that `build` calls, so that a stored digest can be recounted from the same logs; no text of a session enters the digest | | |
+| 1.1 | test | R7, R8 | `plugins/tempergraph/engine/tests/test_review_refusals.py` | SSN-AC11, SRV-AC65 | New file; comments carry the ids and `AC 7`. Fixture `claude` streams (`fixtures/streams.py` lines, run through the executor with the fake `claude`) that report a refused call in both the `permission_denied` line and the result's `permission_denials` with one `tool_use_id`, or in the result only, give one `denied` event per refused call, two calls of one tool giving two. `digest.build` of a written session whose journal holds two `denied` rows for one call and whose `raw.jsonl` gives both reports one call id counts `refused` 1; two calls each reported twice count 2; the same session without `raw.jsonl` counts the rows as they stand | ✓ 2026-12-23 | |
+| 1.2 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/executors/claude.py` | | `parse_line` stays stateless and puts `call_id` (the report's `tool_use_id`, empty when absent) in the data of each `denied` event, from the `permission_denied` line and from `permission_denials`; the line mapper built in `_run` remembers, per run, the non-empty ids it has passed on and drops a later `denied` event with one of them. No test pins the data of a `claude` `denied` event beyond its `name` | ✓ 2026-12-23 | |
+| 1.3 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/digest.py` | | Count `tools{}.refused` per tool name from the journal's `denied` rows (J) and the raw stream's reports (`system`/`permission_denied` lines and the result's `permission_denials`): with no report the count is J, else `min(J, D + max(0, J - R))`, R the reports of that name and D their distinct ids plus the reports with no id. The counting is one function over a session folder that `build` calls, so that a stored digest can be recounted from the same logs; no text of a session enters the digest | ✓ 2026-12-23 | |
 
 ### Phase 2: A judge's session has its own tools
 
