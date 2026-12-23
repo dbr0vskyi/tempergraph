@@ -121,9 +121,11 @@ Weight: light
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
+- `cd plugins/temperspec-tgraph && python -m pytest`
+- `cd plugins/doc-refresh-tgraph && python -m pytest`
 - `cd plugins/tempergraph/engine && mypy`
 
-The whole engine suite is the one command because it runs every test file that carries an id of the five specs the run edits, every test that globs the specs folder and every test that names an edited file by its path (the stop-document, detail, loop-report, cause, filing and judgement-file tests among them); no such test is left out. `cd site && python -m pytest` is not run: no row changes a page, a guide's place in `site/docs/nav.json` or a CLI overlay.
+The whole engine suite runs every test file that carries an id of the five specs the run edits, every test that globs the specs folder and every test that names an edited engine file by its path (the stop-document, detail, loop-report, cause, filing and judgement-file tests among them). The two package suites run the tests of `plugins/temperspec-tgraph/tests/` and `plugins/doc-refresh-tgraph/tests/`, which name `README.md` (row 4.9 edits it) by its path. `cd plugins/release-notes-tgraph && python -m pytest` is not run: none of its tests names a file a row edits. `cd site && python -m pytest` is not run: no test of `site/` names `README.md` or an edited guide, and no row changes a page, a guide's place in `site/docs/nav.json` or a CLI overlay.
 
 | Criterion | Test | Command |
 |---|---|---|
