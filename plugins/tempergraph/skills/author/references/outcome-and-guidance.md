@@ -30,7 +30,7 @@ The outcome draft follows `outcome.json`: `statement`, `deliverables`, `final`, 
 | `criterion-self-graded` | Rewrite as a fact the gate checks, not a report by the producer |
 | `criterion-unanchored` | Draft `met`, `partial`, `unmet` and `evidence` from the examples, then let the person edit |
 | `criterion-overlap` | Merge, or narrow the intermediate one to what its step decides |
-| `criterion-no-seed` | Ask for one example of each, or offer a contrast pair. Seeds are graded in a later release, so this stays a warning |
+| `criterion-no-seed` | Ask for one example of each, or offer a contrast pair, and save them as seeds (below). This stays a warning; `author verify --judge-seeds` grades them |
 
 ## The guidance ladder
 
@@ -45,3 +45,16 @@ Take it in order for each criterion that fails, at most three questions per turn
 | 5 Decide | After two rounds with no observable form, offer a `person` sign-off with their own question, `none` with a reason, or dropping it. Record the decision | A recorded decision |
 
 When the sufficiency check holds and the person says yes, run `tempergraph author approve <id> 2`.
+
+## Examples a judge is tested on
+
+Ask these for each judged gate, one at a time, never inventing the content.
+
+| Ask for | Save with | Becomes |
+|---|---|---|
+| A met example of a judged criterion | `author intake <id> <path> --kind example_good --artifact <key> --seed <seed id>` | A candidate calibration case at scaffold, expected `MET` |
+| An unmet or partial example | the same with `--kind example_bad` | A candidate case, expected `UNMET` (a partial one is not told apart: a person labels it later) |
+| An example where the right behaviour is to refuse, to ask the person back or to do nothing | `--kind other` | No case yet: the examples a case holds are graded per criterion, and this one has none. Tell the person |
+| One awkward input: empty, oversized or contradictory | `--kind other` | No case yet. Tell the person |
+
+A case holds only what the session holds: the example as the subject. It has no request or account, and no label: a person labels it with `tempergraph evals label` before it counts. After scaffold, read `seeds_not_written` to the person.

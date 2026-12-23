@@ -52,6 +52,10 @@ Read a reference when its phase starts, not before.
 
 `author check` runs the criteria lint. Each finding has a `guidance` field: follow it. For each criterion that fails, climb the guidance ladder in [references/outcome-and-guidance.md](references/outcome-and-guidance.md), one rung at a time. Phase 2 cannot be approved until the sufficiency check holds (`sufficiency` is empty). If no observable blocker exists after the last rung, say the workflow is not a fit yet, keep the session, and offer to resume when the person has an example.
 
+## Examples for each judge
+
+For every judged criterion, ask for the pair: one example that is met and one that is unmet. Save each with `tempergraph author intake <id> <path> --kind example_good --artifact <key> --seed <seed id>` (`example_bad` for the unmet one), the seed ids being the ones in the criterion's `scale.seeds`. Scaffold turns each pair into two candidate calibration cases; a seed with no example is listed in its `seeds_not_written`, with why. For each judged gate also ask for one example where the right behaviour is to refuse, to ask the person back or to do nothing, and one awkward input (empty, oversized or contradictory). Save them with `--kind other`; no case is written from them yet, and say so. Details: [references/outcome-and-guidance.md](references/outcome-and-guidance.md).
+
 ## Decisions
 
 Each time the person chooses against your draft, record a decision in the session's `authoring.json` `decisions`: `id`, `phase`, `subject` (the criterion or unit id), `choice`, `alternatives`, `consequence`, `decided_by: person`. These cases count: a criterion dropped as not observable, a `none` accepted, an executor choice with its stated consequence, a step boundary the person moved, and a literal kept on purpose (`literal_digest`, from `tempergraph literals`). Scaffold turns each one into a decision record in the workflow's `docs/adr/`.
@@ -60,5 +64,6 @@ Each time the person chooses against your draft, record a decision in the sessio
 
 - Answer a pause of a run, or start a run the person did not ask for.
 - Spend money without a yes: `author verify --judge-seeds` and `--trial` are the only calls that spend. State the cost and the cap, and pass the flag only after the person's yes.
+- Say "verified" without its limit. A passing `author verify` means ready to run and be measured, not that the judges were measured: read its last line (`not measured`, `partly measured` or `measured`) to the person and name `--judge-seeds` and `--trial --case <id>`.
 - Move a workflow to `stable` mode. That is the owner's decision, after calibration.
 - Name or copy another workflow's private content into this one.

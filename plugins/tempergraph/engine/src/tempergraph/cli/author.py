@@ -60,6 +60,8 @@ def add_parsers(sub: Any) -> None:
                          "other")
     it.add_argument("--artifact", default=None, help="the artifact an example is for")
     it.add_argument("--unit", default=None, help="the unit an example is for")
+    it.add_argument("--seed", default=None, help="the seed id of a judged criterion's scale this example is the "
+                                                 "material of (with --kind example_good or example_bad)")
     it.add_argument("--outside", action="store_true", help="a path outside the workspace the person named")
     for verb, text in (("check", "check a session's drafts: outcome, blueprint, coverage and criteria; read-only"),
                        ("show", "a session's phase, sources, drafts, open decisions and approvals; read-only"),
@@ -231,7 +233,7 @@ def _package(env: Any, workflow: str) -> Path | None:
 
 def cmd_author(env: Any, a: argparse.Namespace) -> int:
     """`author verify|trial|grade <workflow>` (SCF-B18, SCF-B19, SCF-B20, SCF-B21, SCF-B22) and the session verbs (AUT-B11, AUT-B12)."""
-    from tempergraph.author.verify import verify
+    from tempergraph.author.verify import measured_line, verify
     from tempergraph.cli.audit import _probe
 
     if a.action in ("start", "intake", "check", "show", "list", "drop", "approve"):
@@ -276,6 +278,7 @@ def cmd_author(env: Any, a: argparse.Namespace) -> int:
             env.out.write(f"   warning {w['code']}: {w['message']}\n")
         env.out.write(("verify passed" if rep.ok else "verify waiting on the trial" if rep.exit_code == 3
                        else "verify failed") + "\n")
+        env.out.write(measured_line(rep.workflow, rep.measured) + "\n")  # AVR-B4
     return rep.exit_code
 
 
@@ -357,7 +360,7 @@ def _session_verb(env: Any, a: argparse.Namespace) -> int:
         elif a.action == "intake":
             s = ses.open_session(root, a.id)
             added = ses.intake(s, [_path(env, p) for p in a.paths], root.parent, kind=a.kind, artifact=a.artifact,
-                               unit=a.unit, outside=a.outside)
+                               unit=a.unit, outside=a.outside, seed=a.seed)
             _emit(env, {"schema_version": 1, "id": s.id, "added": added})
         elif a.action == "check":
             rep = ses.check(ses.open_session(root, a.id), caps)

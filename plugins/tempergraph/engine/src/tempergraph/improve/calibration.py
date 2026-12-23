@@ -179,13 +179,16 @@ class Case:
     def fixture(self) -> Path:
         return self.folder / "fixture"
 
+    def to_doc(self) -> dict[str, Any]:
+        """The `case.json` content, the one form every reader above accepts (the scaffold writes it too)."""
+        return {**self.doc, "schema_version": 1, "case_id": self.case_id, "gate": self.gate, "labels": self.labels,
+                "provenance": self.provenance, "state": self.state, "split": self.split,
+                "producer_family": self.producer_family, "criteria_digest": self.criteria_digest,
+                "fixture_digest": self.fixture_digest, "reach": self.reach,
+                **({"second_review": self.second_review} if self.second_review else {})}
+
     def save(self) -> None:
-        doc = {**self.doc, "schema_version": 1, "case_id": self.case_id, "gate": self.gate, "labels": self.labels,
-               "provenance": self.provenance, "state": self.state, "split": self.split,
-               "producer_family": self.producer_family, "criteria_digest": self.criteria_digest,
-               "fixture_digest": self.fixture_digest, "reach": self.reach,
-               **({"second_review": self.second_review} if self.second_review else {})}
-        write_json(self.folder / "case.json", doc, mode=0o644)
+        write_json(self.folder / "case.json", self.to_doc(), mode=0o644)
 
 
 def load_case(folder: Path, gate: str) -> Case:
