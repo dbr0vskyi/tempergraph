@@ -42,6 +42,7 @@ class Asked:
     run: CommandRun | None = None
     seconds_used: float = 0.0  # the seconds the source's process took, to count against the check's limit
     isolation: str = ""  # `base layout` exactly when the source's process was started (OSO-B15)
+    key: str = ""  # OCR-B10: the reuse key of the tree the answer was tied to (read before and after the source ran)
 
 
 def command_text(cmd: ResolvedCommand) -> str:
@@ -200,6 +201,6 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
             Path(answer.output_path).chmod(0o600)
         except OSError:  # a source never raises the check (OCR-B13): the command runs on the machine
             return Asked("unavailable", commit, seconds_used=used, isolation=iso)
-        return Asked("answered", commit, answer, used, iso)
+        return Asked("answered", commit, answer, used, iso, before)
     finally:
         own.unlink(missing_ok=True)  # it holds the answer unscrubbed (OCR-B18)

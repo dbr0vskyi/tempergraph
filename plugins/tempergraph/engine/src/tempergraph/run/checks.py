@@ -350,7 +350,7 @@ class CheckContext:
                 answer = got.run
                 self.runs.append(answer)
                 if answer.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()) and key is not None:
-                    _store(self.reuse_store, key, answer, unit=self._unit())
+                    _store(self.reuse_store, got.key or key, answer, unit=self._unit())  # OCR-B10: the tied tree's key
                 answer.declaration_differs = differs
                 return answer
             marks = {"source": source.name, "outside_result": got.word, "commit_asked": got.commit_asked,
