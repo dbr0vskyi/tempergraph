@@ -1,22 +1,30 @@
 # Evidence about a judge counts by its kind, and a person is optional when real runs exist
 
+Stands beside [`graduate-a-workflow-from-local-to-pipeline-by-measured-criteria`](graduate-a-workflow-from-local-to-pipeline-by-measured-criteria.adr.md); this record changes one of its rules: the `pipeline` stage asks for no agreement with a person's labels.
+
+| | |
+|---|---|
+| Status | proposed |
+| Date | 2026-12-23 |
+| Authors | Claude (discovery step of a temperspec run) |
+| Supersedes | [`judges-accepted-on-labelled-error-rates`](judges-accepted-on-labelled-error-rates.adr.md) |
+
 ## Context
 
-This record replaces [`judges-accepted-on-labelled-error-rates`](judges-accepted-on-labelled-error-rates.adr.md) whole. That record accepts a judge on two error rates over a gold set and says "Labels come only from people and facts". The new rule changes that part, so the decision is restated here with what still holds.
+This record replaces [`judges-accepted-on-labelled-error-rates`](judges-accepted-on-labelled-error-rates.adr.md) whole: that record says "Labels come only from people and facts", which the new rule changes, so what still holds is restated here. It does not replace the record it stands beside, whose other rules hold.
 
 The owner decided on 2026-12-23, answering "May facts and agent-made decisions count toward a judge's measured state, with a person's confirmation needed only for the strictest stage, or not at all?": "Allow, person is optional in case we have real runs".
 
-Where an operating agent answers every pause, every derived label has the source `agent` and counts in no figure, and no shipped case holds a person's label. No judge leaves `unmeasured`, so no workflow reaches `stable`.
+Where an operating agent answers every pause, every derived label has the source `agent` and counts in no figure, so no judge leaves `unmeasured` and no workflow reaches `stable`. No shipped case holds a person's label.
 
 ## Current state
 
-- A label's `source` is `person` only for an answer a person decided, `agent` for an agent's own answer and `fact` for a derived fact (FBK-B8; `plugins/tempergraph/engine/src/tempergraph/improve/reliability.py` lines 70-71, 159; `plugins/tempergraph/engine/src/tempergraph/observe/labels.py` line 82).
-- The figures keep only rows of `source` `person` or `fact`, so an agent's label counts in no figure (`plugins/tempergraph/engine/src/tempergraph/improve/reliability.py` line 243).
-- The grade rule asks for 20 labels, a false pass rate of at most 0.15, 5 known-bad judgements, a label in 30 days and a passing live score (FBK-B12).
-- A case is `reviewed` only when a person labelled every criterion, and a proposed label counts nowhere (JCL-B23, LPC-B3).
-- A gate is `provisional` when `synthetic_share` is above 0.5 and `accepted` otherwise; `stable` and the promotion check read `accepted` (JCL-B17, LIF-B6, PRO-B9; `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` lines 61, 930-931).
-- The replaced record says "Labels come only from people and facts; another judge never supplies one" and that no gate is accepted until someone writes or harvests 20 known-bad findings (`plugins/tempergraph/docs/adr/judges-accepted-on-labelled-error-rates.adr.md` lines 18, 43).
-- An audit of one machine's records on 2026-12-23 found 78 derived labels, all of source `agent`, every judged gate `unmeasured`, and shipped cases built with a known answer holding no person's label (`batch-queue/tasks/ev1-evidence-about-a-judge-counts-by-kind-and-a-person-is-optional-when-real-runs-exist.md` lines 9-16).
+- A label's `source` is `person` only for an answer a person decided, else `agent` or `fact` (FBK-B8; `plugins/tempergraph/engine/src/tempergraph/improve/reliability.py` lines 70-71).
+- The figures count only rows of `source` `person` or `fact` (`plugins/tempergraph/engine/src/tempergraph/improve/reliability.py` line 243).
+- A score reads only `reviewed` cases, those a person labelled on every criterion (JCL-B23; `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` lines 218-231).
+- A gate is `provisional` above a `synthetic_share` of 0.5, else `accepted`; `stable` and the promotion check read `accepted` (JCL-B17, LIF-B6, PRO-B9).
+- The record of the stages asks at `pipeline` for agreement with a person's labels (its criteria table and C4), and the promotion check reads the grade `reliable` there (PRO-B9).
+- An audit of one machine's records on 2026-12-23 found 78 derived labels, all of source `agent`, and every judged gate `unmeasured` (`batch-queue/tasks/ev1-evidence-about-a-judge-counts-by-kind-and-a-person-is-optional-when-real-runs-exist.md` lines 9-16).
 
 ## Forces
 
@@ -36,12 +44,12 @@ Where an operating agent answers every pause, every derived label has the source
 ### A. A person required, as the replaced record states
 
 How it works: labels come from people and facts only, and a case counts only when a person labelled every criterion.
-For: F2, F5. Against: breaks C1; F1, no judge leaves `unmeasured` while an agent answers the pauses.
+For: F2, F5. Against: breaks C1; F1.
 
 ### B. Evidence counted by kind, a person optional when real runs exist
 
-How it works: every label holds one of five kinds and a decider; every figure shows the counts per kind; a pass is confirmed by surviving a window, a block by the next attempt fixing what it named; a pass or a block counts as right only through its confirmation; a built case's answer counts by construction; real-run known-bad judgements count beside case findings in the half limit.
-For: F1, F2, F3, F4, F6. Against: F5, two fields on a label, one parameter and one counting rule are new.
+How it works: each label holds a kind and a decider and figures show the counts per kind; a pass is confirmed by surviving a window and a block by the next attempt fixing what it named; a built case's recorded answer counts by construction; known-bad judgements of real runs count in the half limit.
+For: F1, F2, F3, F4, F6. Against: F5, two fields on a label, a built-answer record with its verb, one window and new counting rules.
 
 ### C. Agent outcomes counted as a person's
 
@@ -51,56 +59,50 @@ For: F1, F5. Against: breaks C2; F2, F3.
 ### D. No measurement
 
 How it works: no grade and no acceptance state, every judge trusted or none.
-For: F5. Against: breaks C4, acceptance would license nothing; F2, F3, F6.
+For: F5. Against: breaks C4; F2, F3, F6.
 
 ## Decision
 
-We will take option B. The parts of the replaced record that still hold are restated.
+We will take option B. What still holds of the replaced record is restated.
 
-- A judge binding is accepted on two error rates computed per criterion finding, the catch rate on known-bad findings and the clean rate on known-good findings, each judged on its Wilson 95 % lower bound, with bars on the flip rate under repeats and on robustness variants ([JCL-B16](../specs/judge-calibration.spec.md)). Acceptance licenses trust elsewhere and never changes a verdict.
-- A judge never writes a gold label. Labels come from people, facts, agents, recorded defects and construction, each shown under its own kind ([JEV-B1](../specs/judge-evidence.spec.md)).
-- A person's label or decision counts whenever it exists and is required nowhere. `reliable` and `accepted` are reachable from real-run evidence and built cases alone ([JEV-B9](../specs/judge-evidence.spec.md)).
-- An agent's say-so never makes a judge look right: a pass counts as right only after it survived its window and a block only after the next attempt fixed what it named, whoever approved it ([JEV-B4](../specs/judge-evidence.spec.md), [JEV-B6](../specs/judge-evidence.spec.md), [JEV-B8](../specs/judge-evidence.spec.md)).
-- The answer a built case was built with counts by construction when its fixture and criterion are unchanged, its reason names a path of the fixture and its split is kept ([JEV-B10](../specs/judge-evidence.spec.md)). At most half of the known-bad evidence may be built cases, so a gate measured only on built cases stays `provisional` and does not satisfy `stable` ([JCL-B15](../specs/judge-calibration.spec.md)).
+- A judge binding is accepted on a class-balanced gold set by two rates per criterion finding, the catch rate on known-bad and the clean rate on known-good findings, each on its Wilson 95 % lower bound, with bars on flips under repeats and on robustness variants ([JCL-B16](../specs/judge-calibration.spec.md)). Acceptance licenses trust elsewhere and never changes a verdict.
+- A judge never writes a gold label. Labels come from people, facts, agents, recorded defects and construction, each under its own kind ([JEV-B1](../specs/judge-evidence.spec.md)).
+- A person's label or decision counts whenever it exists and is required nowhere: `reliable`, `accepted` and the `pipeline` stage are reachable without one ([JEV-B9](../specs/judge-evidence.spec.md), [PRO-B9](../specs/promotion-check.spec.md)).
+- A judge looks right only after its pass survived a window or its block was fixed by the next attempt, and an agent's say-so counts only against it ([JEV-B4](../specs/judge-evidence.spec.md), [JEV-B6](../specs/judge-evidence.spec.md), [JEV-B8](../specs/judge-evidence.spec.md)). A grade that flips with nothing changed counts against it ([JEV-B7](../specs/judge-evidence.spec.md), [JEV-B18](../specs/judge-evidence.spec.md)).
+- A built case's recorded answer counts by construction while its fixture and criterion are unchanged and its reason holds a path of the fixture ([JCL-B26](../specs/judge-calibration.spec.md), [JEV-B10](../specs/judge-evidence.spec.md)). At most half of the known-bad evidence may be built cases, so a gate measured only on built cases stays `provisional` and does not satisfy `stable` ([JCL-B15](../specs/judge-calibration.spec.md)).
 - Every miss rate from real runs is printed as a lower bound ([JEV-B12](../specs/judge-evidence.spec.md)).
-- Every parameter is a default with no data behind it (`default_no_data`, IMD-B23), with one sentence of why:
-  - `reliability.survival_days` 14: the span in which a rerun already reads as disagreement, so a pass that outlasts it was not redone.
-  - `reliability.min_labels` 20: as many judgements as the bar asks of known-bad findings.
-  - `reliability.min_known_bad` 5: the fewest at which one stray case is not all the known-bad evidence.
-  - `reliability.recent_days` 30: a grade rests on something from the last month.
-  - `reliability.max_false_pass` 0.15: a false pass is the error that ships, and 3 in 20 is the most a judge may show.
-  - `reliability.window_days` 90: the figures read one quarter of a binding's life.
-  - `reliability.min_audit_agreement` 0.8 and `reliability.min_audited` 30: two judges that differ on more than one criterion in five, over 30 criteria, are not judging alike.
+- Each number of the grade, the window and the half limit is a named parameter with a default, no data behind it and a sentence of why ([FBK-B19](../specs/feedback-and-judge-reliability.spec.md), [JEV-B11](../specs/judge-evidence.spec.md), [JCL-B27](../specs/judge-calibration.spec.md)).
 
 Given up: the rule that only a person's label can stand for a case, and the strict stage that a person confirms.
 
 ## Decision rationale
 
-- C1 is met: grade and state are reachable with no label of a person.
-- C2 is met: a pass or a block counts as right only through its confirmation, and the rules on who writes a label as a person are unchanged.
-- C3 is met: the two new fields hold closed words.
+- C1 is met: grade and state need no label of a person.
+- C2 is met: an agent's say-so counts only against a judge, and who may write a label as a person is unchanged.
+- C3 is met: a ledger row's new fields hold closed words; a built answer's reason is text of the package, as a case label's is.
 - C4 is met: the bar's numbers and JCL-B17 are unchanged.
-- F1 is met by counting facts, defects, agents and built cases. F2 is met in part: survival is silence, so the bound is printed. F3 is met by the counts per kind. F4 is met. F6 is met by the lower bound and the counts of independent evidence.
-- F5 is given up in part: two fields, one parameter and one counting rule.
+- F1, F3, F4 and F6 are met by counting facts, defects, agents and built cases side by side, by the optional person, and by the lower bound with the counts of independent evidence.
+- F2 is met in part, since survival is silence, so the bound is printed.
+- F5 is given up in part, as option B says.
 
 ## Consequences
 
 - A gate can leave `unmeasured` and a workflow can reach `stable` while an agent answers every pause.
-- Figures show five counts, never one sum.
 - A grade can rest on evidence in which no person took part, and says so.
+- A built answer is a record of its own; the author's `seed` expectation stays free to edit and counts in no score.
 
 ## Risks
 
-- A judge that passes work nobody checks looks right, because silence confirms a pass. Limited by: the known-bad minimum, the live score and the printed lower bound. Noticed by: a defect recorded against a pass counted as confirmed in a binding graded `reliable`.
-- A built case's answer is wrong and counts with no person. Limited by: the digests, the path of the reason and the half limit. Noticed by: a `contradicted` state.
-- An agent that records a wrong defect or send-back lowers a grade. Limited by: the counts per kind. Noticed by: `agent_outcome` `disagree` counts far above `person_outcome` ones.
+- A pass that nobody checks is confirmed by silence. Limited by: the known-bad minimum, the live score and the printed lower bound. Noticed by: a defect recorded against a confirmed pass of a `reliable` binding.
+- A built answer is wrong, or an agent fits its answers to the judge, and no person looks. Limited by: the digests, the half limit and the decider kept on each answer. Noticed by: `disagree` labels from real runs on a gate whose built cases all pass.
+- An agent records a wrong defect or send-back and lowers a grade. Limited by: the counts per kind. Noticed by: `agent_outcome` `disagree` counts far above `person_outcome` ones.
 
 ## Assumptions
 
-- A1: Fourteen days are long enough for a send-back, a rerun or a defect to appear. Check: the age of those labels after a pass in a ledger. If wrong: passes are confirmed too early and grades are too high.
+- A1: Fourteen days are long enough for a send-back, a rerun or a defect to appear. Check: the age of those labels after a pass in a ledger. If wrong: grades are too high.
 - A2: Agent-recorded send-backs and defects are right often enough to count as `disagree`. Check: compare with a person's labels where both exist. If wrong: grades are lower than the judge earns.
-- A3: The run's records name the files a blocker named and the files an attempt changed (JBP-B6, SRV-B34). Check: read both. If wrong: fewer blocks are confirmed.
-- A4: The record of a defect found after a run passed and the count of grade flips are built elsewhere and named here as kinds only. Check: a spec for each is on the base branch. If wrong: those kinds count nothing.
+- A3: What the next attempt alone changed can be told apart, from the run's records or from a digest the build adds, and compared with the files a blocker named (JBP-B6). Check: SRV-B34 counts a judge's changed paths from the entry of its visit, so a retry's count also holds the earlier attempt's files. If wrong: a block whose named file only an earlier attempt changed is counted as confirmed.
+- A4: A defect found after a run passed is recorded by work outside this record, which names it as a kind only. Check: a spec for it is on the base branch. If wrong: defects count nothing.
 
 ## Revisit when
 

@@ -12,7 +12,7 @@ The model-free tooling around the runtime: how the engine and its workflows are 
 - `executor-antigravity.spec.md`: version drift (EAG-B7)
 - `executor-claude-code.spec.md`: probe and preflight (ECC-B13); a step calls only the skills it declares (ECC-B25)
 - `feedback-and-judge-reliability.spec.md`: reliability figures (FBK-B11)
-- `judge-calibration.spec.md`: acceptance state (JCL-B17)
+- `judge-calibration.spec.md`: acceptance state (JCL-B17); the cases a score reads (JCL-B25)
 - `prompt-audit.spec.md`: prompt audit
 - `run-outcome.spec.md`: the scoring scale (OUT-B11); what counts as an escape (OUT-B26)
 - `state-and-run-migration.spec.md`: state and run migration across releases
@@ -141,7 +141,7 @@ WHEN `evals score <gate> --executor <name>` runs THE engine SHALL run the gate's
 
 ### LIF-B16 Replay
 
-WHEN `evals replay <workflow>` runs THE engine SHALL rerun each judged gate's judge once on every reviewed case of its latest complete score, with kept subjects and no step session, and report the share of equal statuses and verdicts and each changed status in `evals/replays.jsonl`.
+WHEN `evals replay <workflow>` runs THE engine SHALL rerun each judged gate's judge once on every case its latest complete score read (JCL-B25), with kept subjects and no step session, and report the share of equal statuses and verdicts and each changed status in `evals/replays.jsonl`.
 
 - GIVEN a replay of 10 cases with one changed status WHEN it ends THEN the report shows 90% equal and names the changed case
 
@@ -195,7 +195,7 @@ WHEN `evals harvest` writes a candidate, whatever its origin, THE engine SHALL w
 - LIF-AC8 (LIF-B13, LIF-B6): Each readiness finding of LIF-B13 is produced by a fixture gate, and a `stable` workflow with a gate not `ready` is refused
 - LIF-AC9 (LIF-B4): A package scenario finishes on the reference stand-in and names each executor without one
 - LIF-AC10 (LIF-B7, LIF-B8, LIF-B9): The installer stops without Python 3.11+, `update --json` prints one object per line, and reconcile never deletes an entry
-- LIF-AC11 (LIF-B15, LIF-B16): A score is recorded per judge binding, and a replay reports agreement and each changed status
+- LIF-AC11 (LIF-B15, LIF-B16): A score is recorded per judge binding, and a replay reruns every case the latest complete score read, a built case among them, and reports agreement and each changed status
 - LIF-AC12 (LIF-B17): A harvest of a fixture workflow with a `met` run whose pull request had a review in state `changes_requested` and a `met` run that is no escape writes one candidate, for the first run, under the state root and none in the package, holding the pull request's code host, repository and number, the counts and kinds of its entries and no request or review text
 - LIF-AC13 (LIF-B18): For each executor of the compatibility table, a version its facts name as confirmed is in its `recorded` versions and inside its `range`, and preflight on that version raises no `executor-version-untested` warning
 - LIF-AC14 (LIF-B19): A step template naming a shipped skill its step does not declare fails `validate` with `lint-skill-undeclared` at error severity, and passes once the step declares it
