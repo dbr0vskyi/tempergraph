@@ -116,7 +116,7 @@ def _hand_over(env: Any, root: Path, rows: list[dict[str, Any]]) -> None:
     for thread, fingerprints in by_thread.items():
         spec = env.catalog.specs.get(thread.split("/", 1)[0])
         if spec is not None:
-            defects.hand_to_loop(root, spec, thread.split("/", 1)[1], thread, fingerprints)
+            defects.hand_to_loop(root, spec, thread.split("/", 1)[1], thread, fingerprints, env.registry)
 
 
 def cmd_defect_withdraw(env: Any, a: argparse.Namespace) -> int:

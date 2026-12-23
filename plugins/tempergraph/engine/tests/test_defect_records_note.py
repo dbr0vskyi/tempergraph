@@ -51,6 +51,9 @@ def test_ppd_ac4_a_canary_in_a_note_is_in_the_local_listing_and_nowhere_else(  #
     root = state_root_path(repo)
     assert CANARY in (root / "improve" / "defect-notes.jsonl").read_text()
     assert oct((root / "improve" / "defect-notes.jsonl").stat().st_mode & 0o777) == "0o600"
+    for argv in (("improve", "defects", "demo/T-1"), ("improve", "defects", "demo/T-1", "--json")):  # the one reader
+        code, doc, err = cli(repo, None, *argv, catalog=catalog)
+        assert code == 0 and f"{CANARY} T-1" in json.dumps(doc), (argv, err)
     sent = json.dumps([host.issues, host.comments])
     assert CANARY not in sent
     for p in everything_but_the_notes(root):  # findings, loop logs, the store, clusters' sources: none holds it
@@ -58,7 +61,8 @@ def test_ppd_ac4_a_canary_in_a_note_is_in_the_local_listing_and_nowhere_else(  #
     shown: list[Any] = []
     for argv in (("improve", "backlog", "demo", "--json"), ("improve", "backlog", "demo"),
                  ("report", "--loop", "all", "--json"), ("report", "--loop"), ("improve", "held", "--json"),
-                 ("improve", "filed", "--json")):
+                 ("improve", "filed", "--json"), ("improve", "defects", "--workflow", "demo"),
+                 ("improve", "defects", "--workflow", "demo", "--json")):  # the aggregate rows
         code, doc, err = cli(repo, None, *argv, catalog=catalog)
         assert code == 0, (argv, err)
         shown.append([doc, err])
@@ -73,9 +77,11 @@ def test_ppd_ac4_a_carried_thread_holds_no_note(repo: Path, tmp_path: Path, monk
     assert code == 0, err
     code, _, err = cli(a, None, "improve", "defect", "demo/t1", *FIELDS, "--note", CANARY)
     assert code == 0, err
-    code, _, err = cli(a, None, "carry", "push", "demo", "t1")
-    if code == 0:  # a finished thread may carry nothing more; when it does, the note is not in it
-        assert git(world.remote, "grep", "-c", "-e", CANARY, BRANCH, check=False) == ""
+    code, _, err = cli(a, None, "carry", "push", "demo", "t1")  # the state commit of the thread, after the record
+    assert code == 0, err
+    assert BRANCH in world.remote_heads()
+    assert ".tempergraph-carry/run/findings.json" in world.state_paths()  # the record's finding is carried
+    assert git(world.remote, "grep", "-c", "-e", CANARY, BRANCH, check=False) == ""
     assert CANARY not in git(world.remote, "log", "--all", "-p", check=False)
 
 

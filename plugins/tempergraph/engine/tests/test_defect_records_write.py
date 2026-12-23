@@ -153,6 +153,25 @@ def test_ppd_ac1_the_names_are_those_of_the_version_the_thread_holds(repo: Path,
     assert code == 2 and "--unit" in err
 
 
+def test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds(repo: Path, tmp_path: Path) -> None:  # PPD-AC1, AC 1
+    from tempergraph.catalog import Catalog
+    from tempergraph.package import held
+    from tempergraph.store.layout import run_dir
+
+    from .fixtures.subworkflows import home_dir, parent_spec, register_workflow
+
+    old = register_workflow(home_dir(), tmp_path / "old", "kid", person="ask")  # its child has the unit `details`
+    held.hold(old, run_dir(state_root_path(repo), "demo", "T-1"), "kid")  # demo/T-1 ran on this child
+    register_workflow(home_dir(), tmp_path / "new", "kid")  # the child registered now has no unit `details`
+    catalog = Catalog(specs={"demo": parent_spec("demo", workflow="kid")})
+    argv = ["--unit", "setup/details", "--criterion", "c-work", "--kind", "stray_file", "--severity", "noted",
+            "--decidable", "yes"]
+    code, _, err = cli(repo, None, "improve", "defect", "demo/T-1", *argv, catalog=catalog)
+    assert code == 0, err
+    code, _, err = cli(repo, None, "improve", "defect", "demo/T-2", *argv, catalog=catalog)  # holds no copy
+    assert code == 2 and "--unit" in err
+
+
 def test_ppd_ac2_the_writer_is_person_only_for_a_person_and_no_option_sets_it(repo: Path) -> None:  # PPD-AC2, AC 2
     assert one(repo, signals=PERSON)["writer"] == "person"
     for signals in (AGENT, PIPELINE, NOSIGNAL):

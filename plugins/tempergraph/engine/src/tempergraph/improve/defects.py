@@ -16,7 +16,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import RunOptions, WorkflowSpec
+from tempergraph.executors.registry import Registry
 from tempergraph.improve.fixes import _COMMIT
 from tempergraph.improve.held import _lines, _when
 
@@ -62,8 +63,9 @@ class _Names:
 
     def of(self, root: Path, spec: WorkflowSpec, workflow: str, task: str) -> tuple[set[str], set[str]]:
         """The units and criterion ids of the version the thread ran on: the package content the thread holds (TPC-B1),
-        else, for a thread that holds none, the registered workflow."""
+        its sub-workflows' too, else, for what it holds none of, the registered workflow."""
         from tempergraph.improve import child
+        from tempergraph.model import subworkflow
         from tempergraph.package import held
         from tempergraph.store.layout import run_dir
 
@@ -72,7 +74,8 @@ class _Names:
         if key not in self._seen:
             try:
                 kept = held.load_held(folder, spec.name)
-                names = child.declared_names(kept.spec if kept is not None else spec)
+                with subworkflow.holding({p.name: p for p in (folder / held.CONTENT).glob("[!.]*")}):
+                    names = child.declared_names(kept.spec if kept is not None else spec)
             except Exception as exc:  # noqa: BLE001 - a version that cannot be read refuses, it never writes
                 raise DefectRefused("--thread names a workflow version that cannot be read") from exc
             self._seen[key] = (set(map(str, names["units"])), set(map(str, names["criteria"])))
@@ -283,27 +286,35 @@ def withdraw(root: Path, record_id: str, now: datetime) -> dict[str, Any]:
     return row
 
 
+def _options(root: Path, spec: WorkflowSpec, thread: str) -> RunOptions:
+    """The settings snapshot of the thread's last checkpoint; empty for a thread that holds none."""
+    from tempergraph.durability.status import _read
+
+    snap, _ = _read(root, spec, thread)
+    held = ((snap.values or {}).get("run") or {}).get("options") or {}
+    return RunOptions(settings={k: dict(v) for k, v in (held.get("settings") or {}).items()},
+                      profiles=tuple(held.get("profiles") or ()))
+
+
 def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, thread: str, fingerprints: Sequence[str],
-                 host: Any = None) -> None:
+                 registry: Registry | None = None) -> None:
     """PPD-B20: a pass of the loop of its own for the findings a write made: a ticket with the lens `defect` and no
-    session. Nothing here stops a verb: a failed pass is swallowed and the record stays written."""
+    session. The dry run, the hold and the issue cap are those a final exit of the thread takes. Nothing here stops a
+    verb: a failed pass is swallowed and the record stays written."""
     from tempergraph.improve import child
 
     if child.mode() == "off" or spec.builtin or not fingerprints:
         return
     try:
-        from tempergraph import settings as rst
-        from tempergraph.run.log import legacy_dry_run
-        from tempergraph.store.layout import run_dir
+        from tempergraph.run import runner
 
-        dry = legacy_dry_run(run_dir(root, spec.name, task_id) / "run.jsonl")
+        filing = runner.loop_filing(root, spec, task_id, None, _options(root, spec, thread))
         ticket = child.hand_off(root, spec, task_id, thread, {"fingerprints": sorted(set(fingerprints))},
-                                dry_run=dry, judge_executor=spec.default_executor, dry_source="argument" if dry else
-                                "default", issue_cap=rst.package_cap(spec), defect=True)
+                                judge_executor=spec.default_executor, defect=True, **filing)
         if ticket is None:
             return
         if child.mode() == "inline":
-            child.drain(host=host or (lambda: child.GhCodeHost()))
+            child.drain(registry=registry, host=lambda: child.GhCodeHost())
         else:
             child.launch()
     except Exception:  # noqa: BLE001 - the loop never stops a verb
