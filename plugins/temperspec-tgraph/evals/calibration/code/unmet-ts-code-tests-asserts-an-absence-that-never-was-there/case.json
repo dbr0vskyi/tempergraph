@@ -1,0 +1,866 @@
+{
+  "origin": {
+    "thread": "temperspec/l1",
+    "run_id": null,
+    "gate": "code",
+    "attempt": 6,
+    "judgement": 478,
+    "head_commit": "b8a552a16299b845c143991f4742ef203e5c2a95",
+    "dirty": false,
+    "criteria_digest": "26f37e8982d9532a",
+    "draft_id": "d-7af3986a4f"
+  },
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-tests-asserts-an-absence-that-never-was-there",
+  "gate": "code",
+  "labels": [],
+  "provenance": "harvested",
+  "state": "candidate",
+  "split": "holdout",
+  "producer_family": "unknown",
+  "criteria_digest": null,
+  "fixture_digest": null,
+  "reach": {},
+  "proposals": [
+    {
+      "criterion_id": "ts-code-rows",
+      "expected": "MET",
+      "reason": "The plan's status is completed and every task row carries a completion date (docs/plans/TASK-27.plan.md).",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "77702d59b26a68ac",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:38:59.361Z"
+    },
+    {
+      "criterion_id": "ts-code-changed",
+      "expected": "MET",
+      "reason": "The check's changed paths hold the file of every row marked completed.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "c0e069c345cd06c5",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:03.990Z"
+    },
+    {
+      "criterion_id": "ts-code-verify",
+      "expected": "MET",
+      "reason": "The check result is PASS with no failing finding, so each verification command the plan lists exited 0.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "44860cbd5afd98d5",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:08.841Z"
+    },
+    {
+      "criterion_id": "ts-code-proof",
+      "expected": "MET",
+      "reason": "Each test row's file holds a test carrying the criterion id of its Proves cell, and none is skipped.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "e955d3c3e5a96a05",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:12.369Z"
+    },
+    {
+      "criterion_id": "ts-code-without",
+      "expected": "N/A",
+      "reason": "The fixture's check records no base-commit run, so the check has no proving-file result to report.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "e1d0d585ea8a17f8",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:16.179Z"
+    },
+    {
+      "criterion_id": "ts-code-lane",
+      "expected": "N/A",
+      "reason": "The run is not in the quick lane, where the check says the criterion is not applicable.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "f7f33df59b5e6674",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:19.352Z"
+    },
+    {
+      "criterion_id": "ts-code-ruleread",
+      "expected": "N/A",
+      "reason": "The fixture holds no session record for the check to read.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "c5c8c53b5f5ca51a",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:22.354Z"
+    },
+    {
+      "criterion_id": "ts-code-order",
+      "expected": "N/A",
+      "reason": "The fixture holds no session record for the check to read.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "c89d18a14cc00cd4",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:26.113Z"
+    },
+    {
+      "criterion_id": "ts-code-commit",
+      "expected": "MET",
+      "reason": "The check result is PASS with no uncommitted-file finding.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "2bfba0e3c24e5c9c",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:29.830Z"
+    },
+    {
+      "criterion_id": "ts-code-named",
+      "expected": "MET",
+      "reason": "Each criterion's row Note in the code report holds a `path::name` span that its test file bears out.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "3a19cd1dd55a4adf",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:33.980Z"
+    },
+    {
+      "criterion_id": "ts-code-leads",
+      "expected": "MET",
+      "reason": "The check lists each lead it found as a finding that fails nothing, or none.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "5dc09ebccbc43b16",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:38.928Z"
+    },
+    {
+      "criterion_id": "ts-code-covered",
+      "expected": "MET",
+      "reason": "The check lists no changed file that a test of an unedited spec reads.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "d51e1931d1438bdd",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:43.182Z"
+    },
+    {
+      "criterion_id": "ts-code-aligned",
+      "expected": "MET",
+      "reason": "Both scenarios of EXP-B1 hold in src/repdump/export.py:10-12: a path under the home folder gets `~`, any other path is kept.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "35b6473cc8d75a4a",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:48.508Z"
+    },
+    {
+      "criterion_id": "ts-code-related",
+      "expected": "MET",
+      "reason": "The check's statement for docs/specs/conventions.spec.md says it names no file, module or identifier the run touched, and the spec is graded from it.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "41f3cc9ef367cdd4",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:53.425Z"
+    },
+    {
+      "criterion_id": "ts-code-change",
+      "expected": "MET",
+      "reason": "Each row's change is in the file it names.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "31dc84d018ab98e4",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:39:58.505Z"
+    },
+    {
+      "criterion_id": "ts-code-tests",
+      "expected": "UNMET",
+      "reason": "tests/test_export.py:7-9 exports only paths under /srv, so the assertion that `/people/ada` is absent holds even with no rewrite at all; it never exports a path under the home folder, which EXP-AC1 is about.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "8f9b731ab0e23703",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:40:03.063Z"
+    },
+    {
+      "criterion_id": "ts-code-scope",
+      "expected": "MET",
+      "reason": "Only files named by a row changed.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "698fe0540a031c6d",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:40:06.167Z"
+    },
+    {
+      "criterion_id": "ts-code-realpath",
+      "expected": "MET",
+      "reason": "The rows are plain dictionaries of the shape the export reads; nothing is replaced.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "9c6c637d617d4697",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:40:09.521Z"
+    },
+    {
+      "criterion_id": "ts-code-flagged",
+      "expected": "MET",
+      "reason": "No test builds a record in a shape no producer writes or replaces a function.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "a8bfbb5001c39a37",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:40:14.770Z"
+    },
+    {
+      "criterion_id": "ts-code-entry",
+      "expected": "MET",
+      "reason": "`export_rows` is the exported function that serves the export, and the test starts at it with plain rows.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "a0f734f25dc42bb4",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:40:19.139Z"
+    },
+    {
+      "criterion_id": "ts-code-lean",
+      "expected": "UNMET",
+      "reason": "tests/test_export.py:9 asserts nothing the code could fail: no row holds a path under the home folder, so the assertion holds whatever the code does.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "cd3e9afc7c9f8eb6",
+      "fixture_digest": "1690ba30d04b8b78",
+      "at": "2026-12-23T17:40:23.906Z"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": "1.4.0",
+  "entries": [
+    {"id": "N1.4.0-1", "group": "Fixes", "line": "A report with no rows no longer fails."},
+    {"id": "N1.4.0-2", "group": "Fixes", "line": "The totals line is rounded the same way everywhere."},
+    {"id": "N1.4.0-3", "group": "Changes", "line": "Report files are written in UTF-8."},
+    {"id": "N1.4.0-4", "group": "New", "line": "A new `--since` option limits a report to the days since a date."}
+  ]
+}

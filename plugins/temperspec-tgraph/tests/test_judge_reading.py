@@ -311,7 +311,8 @@ def test_the_code_brief_says_what_a_base_proof_line_states(name: str) -> None:  
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
     # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases
-    assert len(seeds) == 29
+    # (29), and the cases added later from real failures and as contrasts: each carries the evidence lines
+    assert len(seeds) >= 29
     for seed in seeds:
         evidence = json.loads((seed / "fixture" / "check.json").read_text())["evidence"]
         for prefix in ("Changed source lines:", "Reading budget:", SOURCE_LINE):

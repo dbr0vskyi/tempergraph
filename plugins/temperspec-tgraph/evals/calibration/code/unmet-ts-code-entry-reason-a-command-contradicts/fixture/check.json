@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "4 checked\nChanged source lines: 39. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/vault/cli.py 23; tests/test_sweep.py 9; src/vault/sweep.py 7\nChanged paths since the run's base: docs/plans/TASK-9.plan.md, docs/specs/sweep.spec.md, docs/tasks/TASK-9.handoff.md, docs/tasks/TASK-9.report.md, docs/tasks/TASK-9.triage.md, src/vault/cli.py, src/vault/sweep.py, tests/test_sweep.py\nEdited specs: docs/specs/sweep.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_sweep.py::test_only_archives_over_thirty_days_are_stale (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}
