@@ -476,6 +476,46 @@
       "criterion_digest": "2378e2cd24c03c25",
       "fixture_digest": "153b837cefd58ce4",
       "at": "2026-12-10T05:34:48.795Z"
+    },
+    {
+      "criterion_id": "ts-rev-examined",
+      "expected": "UNMET",
+      "reason": "docs/tasks/TASK-21.review.md has no `Examined` section (an `Earlier review` section is no Examined section), so none of its 3 acceptance criteria has an item that names the file and line where it was examined.",
+      "proposer": {
+        "kind": "agent",
+        "confidence": "marked",
+        "decided_by": "agent",
+        "relay": "none",
+        "host": "claude-code",
+        "caller_app": null,
+        "parent": null,
+        "schedule": null,
+        "evidence": [
+          {
+            "signal": "S2",
+            "value": "set"
+          },
+          {
+            "signal": "S3",
+            "value": "unset"
+          },
+          {
+            "signal": "S4",
+            "value": "unset"
+          },
+          {
+            "signal": "S5",
+            "value": "unset"
+          },
+          {
+            "signal": "S6",
+            "value": "agent"
+          }
+        ]
+      },
+      "criterion_digest": "2d565c5f2bc03882",
+      "fixture_digest": "153b837cefd58ce4",
+      "at": "2026-12-23T17:07:53.240Z"
     }
   ],
   "criteria_digest": "c86c4c2fb68f357e",
