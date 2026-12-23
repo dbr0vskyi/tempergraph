@@ -18,7 +18,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import SessionOptions, SessionRequest, Usage, ViewSet
+from tempergraph.contracts import SessionOptions, SessionRequest, Usage, ViewSet, effort_facts
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.executors.registry import Registry, UnknownExecutor
 from tempergraph.improve import digest as digestmod
@@ -871,7 +871,8 @@ def _ask(ex: Any, root: Path, wf: str, task: str, key: str, prompt: str,
             est += float(res.usage.estimated_cost_usd or estimate(res.usage, res.model) or 0.0)
         append_jsonl(loop_log(root, wf, task), {"ts": now_iso(), "kind": "review_session", "session_key": rkey,
                                                 "reviewed": key, "ok": res.ok, "executor": ex.name,
-                                                "alias": alias, "effort": effort, **_retry_mark(retry)})
+                                                "alias": alias, **effort_facts(effort, res),  # SSN-B14
+                                                **_retry_mark(retry)})
         if not res.ok and getattr(res, "usage_limit", False):  # SRV-B30: the allowance is spent, a re-ask cannot help
             at = getattr(res, "usage_limit_resets_at", None)
             return None, (rep, est), {"error_class": "usage_limit", "resets_at": at}

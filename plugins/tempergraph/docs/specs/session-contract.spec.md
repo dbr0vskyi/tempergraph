@@ -33,7 +33,7 @@ WHEN the engine starts a session THE engine SHALL send a request with `kind` (`s
 
 ### SSN-B3 Session options
 
-WHEN a request carries options THE engine SHALL send only `effort` (`low`, `medium`, `high`, `xhigh` or `max`), `cost_cap_usd`, `fallback_alias` (never for a judge) and `turn_cap`, and refuse at preflight with exit 2 an option outside the executor's `session_options`, except `effort`, which only warns.
+WHEN a request carries options THE engine SHALL send only `effort` (`low`, `medium`, `high`, `xhigh` or `max`), `cost_cap_usd`, `fallback_alias` (never for a judge) and `turn_cap` (a declared `effort` is sent or named as not applied, SSN-B14, SSN-B15), and refuse at preflight with exit 2 an option outside the executor's `session_options`, except `effort`, which only warns.
 
 - GIVEN `turn_cap` on an executor that does not declare it WHEN the run is preflighted THEN it exits 2 before spend
 - GIVEN `effort: high` on an executor that does not declare `effort` WHEN the run is preflighted THEN a warning is recorded and the run starts
@@ -116,6 +116,26 @@ WHEN an executor's `result` reports usage that counts a whole conversation and n
 - GIVEN a CLI whose result for a resumed conversation counts the first call and the resumed call together WHEN the result is read THEN the figures are the CLI's own and `usage_cumulative` is true
 - GIVEN a CLI whose result counts only its own invocation WHEN the result is read THEN `usage_cumulative` is not true
 
+### SSN-B14 A judge-path session is sent its declared effort
+
+WHEN the `claude` executor launches a session that reads as a judge (a gate's judge, its re-ask, its re-read or a reader, a judge of `evals score` or `evals replay`, the grading of an authoring seed, or a proposal judge) and the request declares an `effort` the CLI lists THE executor SHALL send that effort on the launch, the same effort the engine records for the session.
+
+- GIVEN a gate judge that resolves to `xhigh` WHEN it and its re-ask and re-read launch THEN each launch holds `--effort xhigh`
+- GIVEN a judge that declares no effort WHEN it launches THEN the launch holds no `--effort`
+
+### SSN-B15 A declared effort that is not sent is named
+
+WHEN a judge-path session whose request declares an effort ends THE engine SHALL write in its record (a proposal's holds them in `judge_effort`) `effort` (the declared one), `applied_options` (the options the executor sent) and, when `effort` is not among them, `effort_not_applied`, one of `unsupported_level` (the executor does not list the level), `held_for_owner` (SSN-B16) or `not_reported` (the executor reported no applied option), and never leave a declared effort out of the record without that word.
+
+- GIVEN a judge declaring `ultra` on the `claude` executor WHEN it ends THEN its record holds `effort_not_applied` `unsupported_level` and `applied_options` empty
+- GIVEN a judge that declares no effort WHEN it ends THEN its record holds none of the three fields
+
+### SSN-B16 The loop's tool-less sessions are sent no effort
+
+WHEN the loop starts a session with no tools (a session review, the friction judge or an artifact review) THE executor SHALL leave its declared effort out of the launch, whatever the declaration (`max` by default), so that the loop's spend rises only when the owner decides it, and the session's record SHALL name `effort_not_applied` `held_for_owner`.
+
+- GIVEN a session review declaring `max` WHEN it launches THEN the launch holds no `--effort` and its `review_session` record holds `effort` `max` and `effort_not_applied` `held_for_owner`
+
 ## Acceptance criteria
 
 - SSN-AC1 (SSN-B1): A conformance fixture of every executor returns a failed result, never an exception, for each failure shape
@@ -128,3 +148,6 @@ WHEN an executor's `result` reports usage that counts a whole conversation and n
 - SSN-AC8 (SSN-B11): Every executor's conformance fixture returns `usage_limit` false and a null `usage_limit_resets_at` unless its stream reports a spent allowance, and a stand-in executor that reports one returns it true with the reported instant
 - SSN-AC9 (SSN-B12): For each executor that reads a stream of lines, a fixture stream with a line that is not JSON and a line of an unmapped event type between its first and last lines still pushes its `result` event, and no event is pushed for either line
 - SSN-AC10 (SSN-B13): A fixture result that counts a whole conversation carries `usage_cumulative` true with the CLI's figures unchanged, and a fixture result that counts one invocation carries no `usage_cumulative` true
+- SSN-AC11 (SSN-B14): The launches of a fixture judge, its re-ask, its re-read and a reader on the stand-in CLI each hold the declared `--effort`, and a launch of a judge with no declared effort holds none
+- SSN-AC12 (SSN-B15): A fixture gate run whose judge declares an effort writes an `agent_run` record for each judge-path session with `effort`, `applied_options` and, for an executor that reports none, `not_reported`, and a fixture judge declaring `ultra` is recorded `unsupported_level`
+- SSN-AC13 (SSN-B16): The launch of a fixture session review declaring `max` holds no `--effort`, and its `review_session` record and the friction judge's `loop_judged` record name `held_for_owner`

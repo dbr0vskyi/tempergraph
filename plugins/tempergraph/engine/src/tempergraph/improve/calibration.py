@@ -438,7 +438,7 @@ def current_binding(spec: WorkflowSpec, gate: str, executor: str | None = None,
     binding in the run logs) supplies the executor version, which only a session reports."""
     from tempergraph.executors import binding as bindings
     from tempergraph.model.text import load_text, split_judge_file
-    from tempergraph.run.judging import brief_digest, criteria_digest, judged
+    from tempergraph.run.judging import brief_digest, criteria_digest, engine_digest, judged
 
     g, _, step_ex = gate_spec(spec, gate, _base_level(spec, gate, level))
     g = judged(g)
@@ -458,7 +458,7 @@ def current_binding(spec: WorkflowSpec, gate: str, executor: str | None = None,
     opts = j.session_options
     return {"executor": name, "executor_version": (observed or {}).get("executor_version"), "alias": alias,
             "model_slug": slug or (observed or {}).get("model_slug"), "brief_digest": brief_digest(stance, brief),
-            "criteria_digest": criteria_digest(g.criteria),
+            "criteria_digest": criteria_digest(g.criteria), "engine_digest": engine_digest(),
             "sampling": {"effort": opts.effort} if opts and opts.effort else "not_exposed"}
 
 
@@ -487,6 +487,13 @@ class Judged:
     cost: float = 0.0
     model: str | None = None
     version: str = ""
+    models: tuple[str, ...] = ()  # JCL-B9: every dated model id the session reported, sorted
+
+
+def _model_ids(res: Any) -> tuple[str, ...]:
+    """JCL-B9: the dated model ids a judge session reported: the one it opened on and each one its usage names."""
+    got = {str(m) for m in [res.model, *res.usage.by_model] if m}
+    return tuple(sorted(got))
 
 
 def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, level: str | None = None) -> Judged:
@@ -553,11 +560,12 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
     if judgement is None or gr.status == "discarded":  # a fail for every criterion, never dropped (JCL-B1)
         return Judged(statuses={str(c.id): DISCARDED for c in g.criteria}, verdict="ESCALATE",
                       guard=gr.status if judgement is not None else "unparsed", usage=usage, cost=float(cost),
-                      confidence=None, confidence_source="engine_placeholder", model=model, version=res.cli_version)
+                      confidence=None, confidence_source="engine_placeholder", model=model, version=res.cli_version,
+                      models=_model_ids(res))
     out = derive(judgement, shown, check)
     return Judged(statuses={str(st["id"]): str(st["status"]) for st in out.statuses}, verdict=str(out.verdict),
                   gap=out.gap, confidence=out.confidence, confidence_source=out.confidence_source, guard=gr.status,
-                  usage=usage, cost=float(cost), model=model, version=res.cli_version)
+                  usage=usage, cost=float(cost), model=model, version=res.cli_version, models=_model_ids(res))
 
 
 def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS,
@@ -583,6 +591,7 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
     partial = False
     usage = {"sessions": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
     seen_model: str | None = None
+    seen_ids: set[str] = set()
     version = ""
     plan: list[tuple[Usable, Subject, int]] = []
     for u in us:
@@ -602,6 +611,7 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
         usage["input_tokens"] += int(jd.usage.get("input_tokens") or 0)
         usage["output_tokens"] += int(jd.usage.get("output_tokens") or 0)
         seen_model = seen_model or jd.model
+        seen_ids.update(jd.models)
         version = version or jd.version
         results.append({"case": u.case.case_id, "repeat": r, "variant": s.variant, "split": u.case.split,
                         "statuses": jd.statuses, "verdict": jd.verdict, "gap": jd.gap, "confidence": jd.confidence,
@@ -612,6 +622,7 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
     b = current_binding(spec, gate, ex.name, level=level)
     b["executor_version"] = version or b.get("executor_version")
     b["model_slug"] = b.get("model_slug") or seen_model
+    b["model_ids"] = sorted(seen_ids)  # JCL-B9: what the sessions reported, beside the alias and the short name
     rec = {"schema_version": 1, "score_id": uuid.uuid4().hex[:16], "at": now_iso(), "run_by": run_by,
            "workflow": spec.name, "workflow_version": spec.version, "gate": gate, "case_set_digest": case_set_digest(us),
            "split": split, "binding": b, "repeats": repeats, "variants": list(variants), "partial": partial,
@@ -860,7 +871,26 @@ def scores(root: Path, gate: str) -> list[dict[str, Any]]:
     return out
 
 
-_STATIC = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "sampling")
+_STATIC = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling")
+
+# JCL-B3, JCL-B26: each reason a score reads `stale`, in the words `evals bar` and `evals report` use
+REASONS = {
+    "executor": "the judge's executor changed",
+    "alias": "the judge's model alias changed",
+    "model_slug": "the alias is bound to another model name",
+    "brief_digest": "the judge's stance or brief changed",
+    "criteria_digest": "the criteria changed",
+    "engine_digest": "the engine's own judge instructions changed, or the score predates the record of them",
+    "sampling": "the judge's effort changed",
+    "executor_version": "the executor's version changed",
+    "model_ids": "the dated model the judge ran on changed",
+    "case_set_digest": "the set of calibration cases changed",
+}
+
+
+def reasons(changed: Sequence[str]) -> list[str]:
+    """JCL-B26: the plain words for each changed key; a key with no words stands as it is."""
+    return [REASONS.get(k, k) for k in changed]
 
 
 @dataclass(kw_only=True)
@@ -914,6 +944,9 @@ def state(spec: WorkflowSpec, gate: str, *, observed: Mapping[str, Any] | None =
     if observed and observed.get("executor_version") and sb.get("executor_version") \
             and observed["executor_version"] != sb["executor_version"]:
         changed.append("executor_version")
+    seen_ids, ran_on = set((observed or {}).get("model_ids") or ()), set(sb.get("model_ids") or ())
+    if seen_ids and ran_on and not seen_ids <= ran_on:  # JCL-B26: no observation, or a row before the field: no reason
+        changed.append("model_ids")
     if latest.get("case_set_digest") != case_set_digest(us):
         changed.append("case_set_digest")
     st.score = latest
@@ -950,7 +983,7 @@ def states(spec: WorkflowSpec, state_root: Path | None = None, home: Path | None
             from tempergraph.improve import reliability
 
             js = [j for j in reliability.judgements(state_root, spec.name, child) if j["unit"] == gate]
-            observed = js[-1]["binding"] if js else None
+            observed = {**js[-1]["binding"], "model_ids": js[-1].get("model_ids")} if js else None  # JCL-B26
 
             def grade(g: str, b: Mapping[str, Any]) -> str:
                 live = lambda gg, bb: passing(spec, gg)  # noqa: E731
@@ -1050,7 +1083,8 @@ def corrected(raw: float | None, st: State) -> dict[str, Any]:
     if st.state in ("accepted", "provisional") and c is not None and g is not None:
         theta = min(1.0, max(0.0, (raw + c - 1) / (c + g - 1)))
         return {"raw": raw, "corrected": round(theta, 4), "label": "corrected", "state": st.state}
-    return {"raw": raw, "label": f"uncorrected ({st.state})", "state": st.state}
+    return {"raw": raw, "label": f"uncorrected ({st.state})", "state": st.state,
+            **({"why": reasons(st.changed)} if st.state == "stale" else {})}  # JCL-B26
 
 
 def needed(st: State, spec: WorkflowSpec | None = None) -> list[str]:
@@ -1078,7 +1112,7 @@ def needed(st: State, spec: WorkflowSpec | None = None) -> list[str]:
     if st.state == "unscored":
         out.append("write reviewed cases and run `evals score`")
     if st.state == "stale":
-        out.append("re-score: " + ", ".join(st.changed) + " changed")
+        out.append("re-score: " + "; ".join(reasons(st.changed)))
     if fig:
         kb, kg = int(fig.get("known_bad") or 0), int(fig.get("known_good") or 0)
         if kb < BAR["known_bad_findings"]:

@@ -80,7 +80,7 @@ def seed_key(spec: WorkflowSpec, gate: str, folder: Path, pairs: list[tuple[str,
 
     binding = cal.current_binding(spec, gate)
     body = json.dumps([gate_digest(spec, gate), {k: binding.get(k) for k in ("executor", "alias", "model_slug",
-                                                                           "sampling")},
+                                                                           "engine_digest", "sampling")},
                        cal.tree_digest(folder), sorted(pairs)], sort_keys=True, default=str)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 

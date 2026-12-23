@@ -315,6 +315,7 @@ def judgements(root: Path, workflow: str, child: str | None = None, reads: Reads
                         "ts": g.rec.get("ts"), "verdict": g.rec.get("verdict"),
                         "binding": binding_of(mine, g.rec["unit"], g.attempt, g.rec.get("seq")),
                         "unverifiable": any(s.get("status") == "UNVERIFIABLE" for s in g.judged.get("statuses") or []),
+                        "model_ids": sorted(((judge.get("usage") or {}).get("by_model") or {}).keys()),  # JCL-B26
                         "turns": ((judge.get("usage") or {}).get("turns")), "confidence": g.judged.get("confidence"),
                         "confidence_source": g.judged.get("confidence_source")})
     out.sort(key=lambda j: str(j.get("ts") or ""))

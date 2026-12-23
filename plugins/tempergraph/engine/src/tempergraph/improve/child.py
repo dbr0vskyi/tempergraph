@@ -28,7 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import SessionOptions, SessionRequest, ViewSet, WorkflowSpec
+from tempergraph.contracts import SessionOptions, SessionRequest, ViewSet, WorkflowSpec, effort_facts
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.durability import lock as durability_lock
 from tempergraph.executors.registry import Registry, default_registry
@@ -663,7 +663,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                     "attributed": got[str(f.get("fingerprint"))]["attributed"]}
                    for f in unanswered if str(f.get("fingerprint")) in got]
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_judged", "lens": "friction", "executor": ex.name,
-                           "alias": alias_of(t), "effort": options_of(t).effort, "ok": res.ok, "parsed": bool(got), "usage": dataclasses.asdict(res.usage),
+                           "alias": alias_of(t), **effort_facts(options_of(t).effort, res), "ok": res.ok,
+                           "parsed": bool(got), "usage": dataclasses.asdict(res.usage),
                            "session_id": res.session_id, "answers": answers})
     reviewed_before = {str(f.get("fingerprint")) for f in read_findings(root, wf, task) if f.get("lens") == "review"}
     limited: list[dict[str, Any]] = []  # SIL-B25: the reviews that failed as `usage_limit`, with the reported reset

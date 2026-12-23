@@ -203,6 +203,29 @@
       "line": "`attention` and `report --loop` name a hold unavailable for 2 passes in a row; filed findings with no fix print `no fix recorded yet`.",
       "group": "Improvement loop",
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
+    },
+    {
+      "id": "E0.13.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A judge now runs at the effort it declares, and a score and its records say what the judge ran on.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "earlier scores read stale until scored again because they hold no digest of the engine's judge instructions; no stored record is rewritten"
+      },
+      "proof": [
+        "SSN-AC11",
+        "SSN-AC12",
+        "SSN-AC13",
+        "JCL-AC16",
+        "JCL-AC17"
+      ],
+      "line": "A judge runs at its declared effort; a score holds the dated model and the engine's judge instructions, and either changing marks it stale.",
+      "group": "Evals",
+      "note": "On the claude executor every judge session now starts with the effort its declaration resolves to: a gate's judge, its re-ask and re-read and its readers, the judge of evals score and evals replay, the grading of an authoring seed and a proposal judge. Before, none of them was sent an effort, although a score row said so. The session's record names the declared effort, the options applied and, when it was not sent, why (unsupported_level or not_reported). The loop's own sessions without tools (session review, friction judge, artifact review) are still sent none, so the loop costs what it did; their records say held_for_owner. A score row now holds the dated model ids its sessions ran on and a digest of the engine's own judge instructions, and each judgement record holds that digest. evals bar reads stale, in words, when the engine's instructions change or the judge's latest run reports a dated model the score never ran on; a score written before this release holds no digest and reads stale until it is scored again. Proposal judges declare effort max by default, so they now cost more per proposal."
     }
   ],
   "release": {
