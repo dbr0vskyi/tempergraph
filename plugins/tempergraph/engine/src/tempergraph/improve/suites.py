@@ -70,12 +70,23 @@ def refuse_live(kind: str, executor: Any) -> None:
 
 # -- assertions (EVS-B9, EVS-B2, EVS-B10 `expect`, EVS-B12 `end_state`) --------------------------------------------------------
 
-def assertion_failures(asserts: Sequence[Mapping[str, Any]], workdir: Path,
-                       changed: Sequence[str] = ()) -> list[str]:
-    """The assertions that do not hold, by index and kind; the texts they read are never returned."""
+def assertion_failures(asserts: Sequence[Mapping[str, Any]], workdir: Path, changed: Sequence[str] = (),
+                       returned: Mapping[str, str] | None = None, task_id: str | None = None) -> list[str]:
+    """The assertions that do not hold, by index and kind; the texts they read are never returned. A step trial gives
+    what the step `returned`, for a `value` assertion (STC-B13), and its `task_id`, for `{task_id}` (STC-B14)."""
     out = []
     for i, a in enumerate(asserts):
-        path = workdir / str(a["path"]) if a.get("path") else None
+        if "value" in a and returned is not None:
+            got = returned.get(str(a["value"]))
+            holds = got is None if a.get("absent") else got is not None and (
+                "pattern" not in a or re.search(str(a["pattern"]), got, re.M) is not None)
+            if not holds:
+                out.append(f"{i}:value")
+            continue
+        raw = str(a["path"]) if a.get("path") else ""
+        if task_id is not None:
+            raw = raw.replace("{task_id}", task_id)
+        path = workdir / raw if raw else None
         if path is not None and not path.resolve().is_relative_to(workdir.resolve()):
             out.append(f"{i}:outside_workspace")
             continue
@@ -119,6 +130,7 @@ class StepCase:
     item: MapItem | None = None  # the one item a mapped step runs on (EVS-B10, EVS-B33)
     # STC-B1, STC-B2: earlier unit -> key -> a path in the workspace, or a mapped unit's item ids and paths
     artifacts: Mapping[str, Mapping[str, str | Mapping[str, str]]] = dataclasses.field(default_factory=dict)
+    expect_end: str = ""  # STC-B5: `blocked` or `back:<unit>`; "" where the step is to go on
 
 
 def _file_keys(u: UnitSpec, seen: frozenset[str] = frozenset()) -> set[str]:
@@ -205,6 +217,18 @@ def case_item(raw: Any) -> tuple[MapItem | None, str]:
     return item, ""
 
 
+def _end_problem(u: UnitSpec, end: Any) -> str:
+    """Why a case's `expect_end` is no end the step can have (STC-B6)."""
+    if end is None or end == "blocked":
+        return ""
+    if not isinstance(end, str) or not end.startswith("back:"):
+        return "`expect_end` is `blocked` or `back:<unit>`"
+    g = u.gate
+    if end[5:] not in g.back_targets or (g.judge is None and g.on_fail != "back"):
+        return "the unit's gate cannot send the work back to the unit `expect_end` names"
+    return ""
+
+
 def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]]:
     """`evals/steps/<unit>/<case_id>/case.json` with an optional `workspace/`; invalid cases are listed."""
     root = spec.package_root
@@ -220,14 +244,15 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
             bad.append({"unit": unit, "case": cid, "reason": "case.json is missing or not JSON"})
             continue
         u = spec.units.get(unit)
-        if u is None or u.step is None or u.gate.judge is None:
-            bad.append({"unit": unit, "case": cid, "reason": "not a judged step of the workflow"})
+        if u is None or u.step is None:
+            bad.append({"unit": unit, "case": cid, "reason": "not a step of the workflow"})
             continue
         if doc.get("role", "regression") not in ROLES:
             bad.append({"unit": unit, "case": cid, "reason": "role is regression or capability"})
             continue
         item, why = (case_item(doc.get("item")) if u.map is not None else
                      (None, "" if doc.get("item") is None else "an item belongs to a mapped step's case"))
+        why = why or _end_problem(u, doc.get("expect_end"))
         if why:
             bad.append({"unit": unit, "case": cid, "reason": why})
             continue
@@ -241,7 +266,7 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
                             inputs={str(k): str(v) for k, v in (doc.get("inputs") or {}).items()},
                             expect=tuple(doc.get("expect") or ()), covered=bool(doc.get("covered")),
                             trials=int(doc.get("trials") or STEP_TRIALS), workspace=workspace,
-                            item=item, artifacts=artifacts))
+                            item=item, artifacts=artifacts, expect_end=doc.get("expect_end") or ""))
     return out, bad
 
 
@@ -286,11 +311,12 @@ def step_binding(spec: WorkflowSpec, unit: str) -> str:
     except TextUnreadable:
         prompt = ""
     opts = st.session_options
+    judge = {} if spec.units[unit].gate.judge is None else calibration.current_binding(spec, unit)
     return _sha({"executor": st.executor or spec.default_executor, "alias": st.model, "prompt": _sha(prompt),
                  "effort": opts.effort if opts else None, "ladder": list(st.effort_ladder),
                  # JCL-B3: a result's binding is not the score's; the engine's judge instructions mark a score stale
                  # (JCL-B26), not every earlier suite result
-                 "judge": {k: v for k, v in calibration.current_binding(spec, unit).items() if k != "engine_digest"}})
+                 "judge": {k: v for k, v in judge.items() if k != "engine_digest"}})
 
 
 def workflow_binding(spec: WorkflowSpec) -> str:
@@ -399,11 +425,17 @@ def _step_spec(spec: WorkflowSpec, case: StepCase) -> WorkflowSpec:
     unit that stands for each (STC-B1). A mapped step keeps its map, whose list is the case's one item, read from
     the artifact its source unit would have published (EVS-B33)."""
     u = spec.units[case.unit]
-    gate = dataclasses.replace(u.gate, back_targets=(), fallback=None,
-                               on_budget_spent="stop" if u.gate.on_budget_spent == "fallback" else u.gate.on_budget_spent)
+    g = u.gate
+    back = bool(case.expect_end)  # STC-B7: only a case with an expected end offers the ways back
+    on_fail = "stop" if g.on_fail == "fallback" else "retry" if g.on_fail == "back" and not back else g.on_fail
+    gate = dataclasses.replace(g, back_targets=g.back_targets if back else (), fallback=None, on_fail=on_fail,
+                               on_budget_spent="stop" if g.on_budget_spent == "fallback" else g.on_budget_spent)
     names = list(dict.fromkeys(["request", *case.inputs]))
     step = dataclasses.replace(u, gate=gate)
     published = {owner: got for owner, keys in case.artifacts.items() if (got := _published(keys))}
+    for target in gate.back_targets:  # a send-back names a unit of the trial's workflow
+        for name in (target, *spec.units[target].branches):
+            published.setdefault(name, {})
     source, listed_key = u.map.items_from if u.map is not None and case.item is not None else ("", "")
     if u.map is not None and case.item is not None:
         item = case.item
@@ -469,6 +501,19 @@ def _git_repo(workspace: Path | None, into: Path) -> Path:
     return repo
 
 
+# STC-B12: the reasons of a pause that is no end of a step even where its case expects one
+_NO_END = frozenset({"usage_limit", "auth", "refused", "tool_access", "environmental", "machine_busy", "command_killed",
+                     "answers_undelivered", "workflow_fault"})
+
+
+def _ends_step(pause: Mapping[str, Any], case: StepCase) -> bool:
+    """Whether a pause record is an end of the trial's step (STC-B12): a spent budget, or an expected end's pause."""
+    reason = str(pause.get("reason"))
+    if pause.get("pause_kind") == "budget" and reason != "escalation_offer":  # an offer spends no budget
+        return True
+    return bool(case.expect_end) and reason not in _NO_END
+
+
 def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int, run_id: str, *,
                    judge_state: Callable[[str], str], settings: Callable[..., Any] | None = None) -> dict[str, Any]:
     """One step trial in a fresh repository at the case's workspace: the step, its check and its judge exactly
@@ -476,15 +521,17 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
     from tempergraph import git as gitmod
     from tempergraph.constants import ExitCode
     from tempergraph.improve.trials import _records, run_cost
+    from tempergraph.run.nodes import TrialObserver
     from tempergraph.run.runner import RunSettings, start
     from tempergraph.store.layout import state_root_path
 
     sub = _step_spec(spec, case)
+    observer = TrialObserver(unit=case.unit)
     with tempfile.TemporaryDirectory() as tmp:
         repo = _git_repo(case.workspace, Path(tmp))
         rs = RunSettings(origin="trial", dry_run=True, workspace="in_place", sleep=lambda s: None,
                          caller={"kind": "pipeline", "decided_by": "engine", "caller_app": "evals"},
-                         judge_state=judge_state)
+                         judge_state=judge_state, observer=observer)
         if settings is not None:
             rs = settings(rs)
         task = re.sub(r"[^A-Za-z0-9._-]", "-", f"ev-{run_id[:8]}-{case.case_id}-{trial}")[:64]
@@ -492,16 +539,32 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
                     registry, rs)
         recs = _records(state_root_path(repo), sub.name, task)
         finished = out.exit_code is ExitCode.FINISHED
-        failures = assertion_failures(case.expect, repo, gitmod.changed_paths(repo)) if finished else []
+        refused = not recs or out.reason in ("not_in_release", "preflight", "validation")
+        pause = next((r for r in reversed(recs) if r.get("kind") == "pause"), None) if not finished else None
+        waits = pause is not None and not _ends_step(pause, case)
+        graded = not refused and out.reason != "infra" and not waits
+        failures = assertion_failures(case.expect, repo, gitmod.changed_paths(repo), observer.returned, task) \
+            if graded and (finished or case.expect_end) else []
     attempts, by_code = _unit_end(recs, case.unit)
-    refused = not recs or out.reason in ("not_in_release", "preflight", "validation")
-    pauses = [r for r in recs if r.get("kind") == "pause"]
-    waits = not finished and bool(pauses) and pauses[-1].get("pause_kind") != "budget"  # not a verdict on the work
-    status, by = ("invalid", "code") if refused else ("paused", "code") if waits else grade(
-        finished=finished, failures=failures, covered=case.covered, failed_by_code=by_code,
-        judge_state=judge_state(case.unit))
+    first_attempt = finished and attempts == 1
+    if refused:
+        status, by = "invalid", "code"
+    elif out.reason == "infra":
+        status, by = "infra_failed", "code"
+    elif waits:
+        status, by = "paused", "code"
+    elif case.expect_end:  # STC-B10: code decides, whatever the judge's state
+        met = (pause is not None and pause.get("reason") == "blocked") if case.expect_end == "blocked" \
+            else observer.sent_to == case.expect_end[5:]
+        status, by = "passed" if met and not failures else "failed", "code"
+        first_attempt = met and attempts == 1
+    elif spec.units[case.unit].gate.judge is None:  # EVS-B32
+        status, by = "passed" if finished and not failures else "failed", "code"
+    else:
+        status, by = grade(finished=finished, failures=failures, covered=case.covered, failed_by_code=by_code,
+                           judge_state=judge_state(case.unit))
     return _row(run_id, "step", case.unit, case.case_id, case.role, trial, status, by, attempts=attempts,
-                first_attempt=finished and attempts == 1, cost_usd=round(run_cost(recs), 6),
+                first_attempt=first_attempt, cost_usd=round(run_cost(recs), 6),
                 failures=failures, binding=step_binding(spec, case.unit), artifacts=_given(case),
                 **({"reason": out.reason} if refused else {}))
 
@@ -710,7 +773,8 @@ def suite_status(role: str, rows: Sequence[Mapping[str, Any]]) -> str:
         return "tracked"
     if any(r.get("status") in ("failed", "invalid") for r in rows):
         return "failed"
-    if any(r.get("status") in ("needs_person", "paused") for r in rows) or any(r.get("partial") for r in rows):
+    if any(r.get("status") in ("needs_person", "paused", "infra_failed") for r in rows) \
+            or any(r.get("partial") for r in rows):
         return "incomplete"
     return "passed" if rows else "empty"
 

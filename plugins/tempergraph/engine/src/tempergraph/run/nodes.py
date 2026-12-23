@@ -179,6 +179,16 @@ class Drain(Exception):
 
 
 @dataclass(kw_only=True)
+class TrialObserver:
+    """What a step trial reads of its one unit (STC-B9, STC-B13): what the last attempt returned, and where the gate
+    decided to send the work back."""
+
+    unit: str
+    returned: dict[str, str] = field(default_factory=dict)
+    sent_to: str | None = None
+
+
+@dataclass(kw_only=True)
 class RunContext:
     spec: WorkflowSpec
     task_id: str
@@ -221,6 +231,7 @@ class RunContext:
     child: str | None = None  # SWF-B8: the sub-workflow unit whose child this context runs; None for the run's own spec
     parent_thread: str = ""  # a child's context keeps the parent's thread
     read_worktreeinclude: bool = True  # `run.worktree.read_worktreeinclude`, for the writer worktrees (WSP-B2)
+    observer: TrialObserver | None = None
 
     def count_attempt(self, unit: str, item: str | None, attempt: int, visit: int) -> None:
         """CMP-B19: an attempt counts against the cap only when its unit, item or slot has attempted before in the
@@ -664,6 +675,9 @@ class EngineNodes:
             attempt, first = int(prev["attempt"]), bool(again["first"])
         else:
             self.ctx.count_attempt(unit, iid, attempt, visit)
+        observer = self.ctx.observer if self.ctx.observer is not None and self.ctx.observer.unit == unit else None
+        if observer is not None:  # an attempt that starts no session returns nothing (STC-B13)
+            observer.returned = {}
         ov, layer = gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
         ov = {k: v for k, v in ov.items() if k in ("model", "timeout_s", "idle_s", "effort")
               and k not in (u.extra.get("operator_set") or ())}
@@ -827,6 +841,8 @@ class EngineNodes:
         _remove_launcher_owned(workdir, caps.launcher_owned_paths, before)  # EXI-B30: clean up paths the launcher created
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
         parsed = parse_output(res.text, st.produces, tuple(u.gate.back_targets))
+        if observer is not None:
+            observer.returned = {**parsed.artifacts, **parsed.values}
         if res.ok:  # VAL-B12: a session that did not end with a value has no over-size value to record
             for ov in parsed.overflows:
                 self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
@@ -2760,6 +2776,13 @@ class EngineNodes:
         if (state.get("feedback") or {}).get(unit):
             w.setdefault("feedback", {})[unit] = None  # one-time: seen by the attempt and its judge (RRN-B14, RRN-B15)
         r = w["route"][unit]
+        observer = self.ctx.observer
+        if observer is not None and observer.unit == unit and r["token"] == "BACK" and not r.get("rearm"):
+            # STC-B9: a step trial ends at the send-back, so no session of the target starts
+            observer.sent_to = ((state.get("judgements") or {}).get(unit) or {}).get("back_to")
+            r = w["route"][unit] = {"token": "STOP", "node": flow.successors(self.ctx.spec, unit).stop[0]}
+            w["run"] = {**(w.get("run") or {}),
+                        "stopped": {"reason": "sent_back", "unit": unit, "detail": observer.sent_to}}
         so_far = cost_so_far((state.get("run") or {}).get("cost"))
         self.ctx.log.write("gate", unit=unit, item=((state.get("attempts") or {}).get(unit) or {}).get("item"),
                            verdict=((state.get("judgements") or {}).get(unit) or {}).get("verdict"),
