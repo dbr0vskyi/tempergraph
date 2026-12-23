@@ -19,19 +19,19 @@ What run text an `otlp` sink may carry beyond metadata, and how that text is cle
 
 ## Behaviours
 
-### TEL-B3 The default carries no text
-
-WHEN an `otlp` sink leaves `content` at its default `none` THE exporter SHALL carry no text of a prompt, a reply, a tool argument or result, a request, feedback or a file in any span, event, metric or resource attribute.
-
-- GIVEN the canary of [SEC-B2](security.spec.md) planted in the request, a prompt, a reply and a tool result WHEN a run is exported with `content` unset THEN no exported byte holds it
-- GIVEN the same run WHEN a tool span is read THEN it holds the tool's name and no argument or result
-
 ### TCL-B2 Messages
 
 WHEN a sink sets `content` to `messages` THE exporter SHALL carry on each `session` span the rendered prompt and the final reply of the session (rows `prompt` and `reply` of [TTM-B1](telemetry-trace-mapping.spec.md)), and no tool argument or result, and no request, feedback or file except inside that prompt or reply.
 
 - GIVEN `messages` and a receiver on loopback WHEN a run is exported THEN the receiver holds each session's prompt and reply
 - GIVEN the same run WHEN a `tool` span is read THEN it holds no argument and no result
+
+### TEL-B3 The default carries no text
+
+WHEN an `otlp` sink leaves `content` at its default `none` THE exporter SHALL carry no text of a prompt, a reply, a tool argument or result, a request, feedback or a file in any span, event, metric or resource attribute.
+
+- GIVEN the canary of [SEC-B2](security.spec.md) planted in the request, a prompt, a reply and a tool result WHEN a run is exported with `content` unset THEN no exported byte holds it
+- GIVEN the same run WHEN a tool span is read THEN it holds the tool's name and no argument or result
 
 ### TCL-B3 Tools
 
