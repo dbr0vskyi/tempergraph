@@ -12,7 +12,7 @@ and never typed (PKG-B11, PKG-B12).
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -85,6 +85,7 @@ class StampReport:
     checks: list[Verification] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     stamp: dict[str, Any] | None = None
+    stamp_unchanged: bool = False  # AVR-B3: the stamp held the same content, so its file was left as it was
     refused: str = ""
 
     def to_json(self) -> dict[str, Any]:
@@ -169,8 +170,11 @@ def check(path: Path, caps: Mapping[str, Capabilities], *, stamp: bool = False,
         rep.exit_code = 4
         return rep
     current = _diagram_current(lp, model)
-    write_json(root / "diagram" / "model.json", model, mode=0o644)
-    (root / "diagram" / "workflow.md").write_text("```mermaid\n" + to_mermaid(model) + "\n```\n", encoding="utf-8")
+    _write_unless_same(root / "diagram" / "model.json", json.dumps(model, indent=2, ensure_ascii=False) + "\n",
+                       lambda: write_json(root / "diagram" / "model.json", model, mode=0o644))
+    _write_unless_same(root / "diagram" / "workflow.md", "```mermaid\n" + to_mermaid(model) + "\n```\n",
+                       lambda: (root / "diagram" / "workflow.md").write_text(
+                           "```mermaid\n" + to_mermaid(model) + "\n```\n", encoding="utf-8"))
     rep.checks.append(Verification(check="V7 diagram", state="passed",
                                    evidence="current" if current else "regenerated"))
     lp = load_package(root)  # the stamp records what the package now holds
@@ -185,8 +189,30 @@ def check(path: Path, caps: Mapping[str, Capabilities], *, stamp: bool = False,
         "baseline": {"error": 0, "warning": sum(1 for f in found if f.severity == "warning")},
         "stamped_at": now_iso(),
     }
+    if same_but_time(prior, rep.stamp, "stamped_at"):  # AVR-B3: the time says when this content was first stamped
+        rep.stamp["stamped_at"] = (prior or {})["stamped_at"]
+        rep.stamp_unchanged = True
+        return rep
     write_json(root / STAMP, rep.stamp, mode=0o644)
     return rep
+
+
+def _write_unless_same(path: Path, text: str, write: Callable[[], object]) -> None:
+    """AVR-B3: a generated file that already holds these bytes is not written, so its modification time stays."""
+    try:
+        if path.read_text(encoding="utf-8") == text:
+            return
+    except OSError:
+        pass
+    write()
+
+
+def same_but_time(prior: Mapping[str, Any] | None, new: Mapping[str, Any], key: str) -> bool:
+    """AVR-B3: whether a record already on disk holds what `new` holds, apart from its time field `key`, which the
+    record must carry as text."""
+    if not isinstance(prior, Mapping) or not isinstance(prior.get(key), str):
+        return False
+    return {k: v for k, v in prior.items() if k != key} == {k: v for k, v in new.items() if k != key}
 
 
 def _revisit_states(spec: WorkflowSpec) -> dict[str, dict[str, str]]:

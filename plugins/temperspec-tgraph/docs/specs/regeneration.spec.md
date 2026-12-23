@@ -183,6 +183,13 @@ WHEN the code gate has passed THE workflow SHALL run the regeneration unit befor
 - GIVEN a run whose due regeneration failed before the code gate and whose code gate passed WHEN it goes on THEN the run goes back to the code step as RGF-B1 says and the review does not run
 - GIVEN a run in which nothing is due WHEN the code gate has passed THEN the regeneration unit passes at once, with no command started and no commit made
 
+### RGN-B22 A pass that finds no content change leaves the tree as it was
+
+WHEN every due regeneration passes and the files they would write hold the content they already hold, a time field apart, THE regeneration unit SHALL leave every generated file byte for byte as it was and make no commit, so that the tree the code gate's commands run on is the tree the code step left, and a command's earlier result stays reusable ([CRR-B1](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The engine's `author verify` is such a command ([AVR-B3](../../../tempergraph/docs/specs/author-verify-report.spec.md)).
+
+- GIVEN a run whose code step changed a file inside the input folder of a declared `author verify` regeneration and no content of the package's records WHEN the pass has run THEN the run's branch holds no commit of the unit and the records' files are the files of the run's base
+- GIVEN the same run whose code step changed the package's shape WHEN the pass has run THEN the unit commits the renewed records, each with a new time
+
 ## Acceptance criteria
 
 - RGN-AC1 (RGN-B1): In a fixture run on each arm and in one in the quick lane, a due regeneration's commit is made after the code step's session and before the code gate starts its first verification command, and on the arm that builds the plan one phase at a time the regeneration runs once, after the code step's session and after no phase item
@@ -206,6 +213,7 @@ WHEN the code gate has passed THE workflow SHALL run the regeneration unit befor
 - RGN-AC19 (RGN-B19): In a stand-in run in a fixture repository whose engine source differs from the installed one in one self-test, a due regeneration whose `python_path` names the folder of that source passes, the same repository with the field removed fails the regeneration, and a `python_path` that names a folder the workspace does not hold starts nothing and refuses the regeneration
 - RGN-AC20 (RGN-B20): A fixture regeneration whose command prints a report with `engine` and `source` leaves a row that holds both, and one whose command prints no JSON report, one that is refused and one whose report names no `source` leave `not reported` for each field the command did not give
 - RGN-AC21 (RGN-B21): A fixture run on each arm and one in the quick lane enter the regeneration unit after the code gate and before the independent review and the outcome gate after the review, a run whose regeneration failed before the code gate is sent back to the code step before the review, and a run with nothing due passes the unit with no command started and no commit made
+- RGN-AC22 (RGN-B22): A fixture run whose code step changes a file inside the input folder of a declared `author verify` regeneration, in a repository whose package records are current, finishes with no commit of the unit, no difference in the records' files from the run's base and a clean status; the same run whose code step swaps the order of two units commits the renewed records with a new `stamped_at` and `verify.at`
 - [ ] ts-rgn-declaration The repository's declaration of regenerations is absent or usable
 - [ ] ts-rgn-ran Every regeneration whose input the run changed ran to an end
 - [ ] ts-rgn-passed No regeneration failed

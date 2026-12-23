@@ -83,6 +83,25 @@
         "RFA-AC2"
       ],
       "note": "A cited path of two or more names that is the ending of the path of exactly one tracked file is read as that file, and the finding's evidence names the full path; a path that ends no tracked file or several fails and names the cited path or up to five candidates. The reading brief holds its rule of citations in one short section with a worked example of each of the four forms. `tempergraph events <thread> --json` piped to the package's `first_attempt.py` prints how many readings passed and failed their check at the first attempt and over every attempt, with no model call."
+    },
+    {
+      "id": "E0.10.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "detect": [],
+      "subject": "the regeneration pass before the code gate commits nothing when the package records it regenerates hold the same content",
+      "migrate": {
+        "action": "none",
+        "reason": "the pass starts the repository's declared commands as before; with the engine's verification the records are no longer rewritten for a time alone; no setting or stored document changes"
+      },
+      "line": "A code attempt that changes no stamped content no longer gets a new commit of regenerated files, so fewer test suites run again.",
+      "group": "Runs",
+      "proof": [
+        "RGN-AC22"
+      ],
+      "note": "The pass that refreshes generated files after each code attempt used to commit six stamp and authoring files whose only change was a time, so the gate's commands saw a new tree each time and the one-hour test suites ran again. With the engine's verification leaving unchanged records alone, such an attempt gets no regeneration commit and an earlier result of a command stays reusable. A real change of content is still regenerated and committed."
     }
   ],
   "release": {
