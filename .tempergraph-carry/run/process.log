@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/jm1",
+  "message": "temperspec/jm1 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "phase",
+    "item": "p1",
+    "reason": "tool_access",
+    "artifacts": [
+      "phase_note",
+      "phase_note[p1]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-phs-rows",
+        "text": "Every row of the phase is marked completed with its date",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-phs-changed",
+        "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-phs-proof",
+        "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-phs-order",
+        "text": "A source file of the phase is not changed before the phase's test files are first written (SRC-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-phs-commit",
+        "text": "Every file the phase changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-phs-change",
+        "text": "Each row of the phase has its change in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-phs-scope",
+        "text": "No file changed since the phase step was entered is a file that no row of the phase or of an earlier phase names, apart from the plan's marks and status (PHC-B9)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:expand",
+      "back:plan",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--jm1",
+    "resume": "tempergraph resume temperspec jm1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "tool_access": [
+      {
+        "name": "Bash",
+        "capability": "shell",
+        "class": "command",
+        "prefix": "undeclared",
+        "fix": "--decision retry --allow-command <unit>=<command prefix> (or retry with --feedback)"
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [
+    "uncommitted: 1 changed paths in the main checkout are not in the worktree"
+  ],
+  "next": [
+    "tempergraph status temperspec/jm1 --detail --unit phase",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/jm1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "phase",
+    "item": "p1",
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "tool_access",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:expand",
+        "back:plan",
+        "stop"
+      ],
+      "tool_access": [
+        {
+          "name": "Bash",
+          "class": "command",
+          "prefix": "undeclared"
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 2,
+      "check": null,
+      "judge": null,
+      "gate": {
+        "verdict": "ESCALATE",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 20.662309,
+      "estimated": 16.335784,
+      "incomplete": false,
+      "sessions": 55
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.loops.expand",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 6.001671,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 5.248921,
+        "completeness": "complete"
+      },
+      {
+        "name": "expand",
+        "figure": 4.109827,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 2.369683,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 0,
+      "last_seq": 325
+    },
+    "events": [
+      "322 2026-12-23T00:55:16.516Z paused at phase[p1] (escalation): tempergraph resume temperspec jm1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|\u2026",
+      "321 2026-12-23T00:55:16.507Z gate phase[p1]: ESCALATE -> human",
+      "314 2026-12-23T00:52:10.146Z entered phase (visit 2, from proceed)",
+      "313 2026-12-23T00:52:10.032Z gate expand: PROCEED -> phase",
+      "308 2026-12-23T00:51:44.720Z check expand: PASS",
+      "303 2026-12-23T00:49:43.560Z budget retries: 1/2 (check_fail)"
+    ],
+    "events_command": "tempergraph events temperspec/jm1 --since 302",
+    "resume": [
+      "tempergraph resume temperspec jm1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/jm1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 2
+    }
+  }
+}
+temperspec/jm1: temperspec/jm1 is waiting for a person
+  tempergraph resume temperspec jm1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/jm1 (temperspec)
+state: paused
+version: 0.10.0+b961d125b632 registered: 0.10.0+b961d125b632
+exit: 3 reason: escalation
+stopped at: phase item p1
+pause: escalation, reason tool_access
+decisions: proceed, retry, back:expand, back:plan, stop
+tool access:
+  name=Bash class=command prefix=undeclared
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 2
+no check recorded
+nothing was judged
+gate: ESCALATE -> human
+budgets:
+  triage.retries: used 1 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.loops.expand: used 1 of 1, cause upstream_confirmed
+units by cost:
+  read_gap: 6.001671 (complete)
+  discovery: 5.248921 (complete)
+  expand: 4.109827 (complete)
+  phase: 2.369683 (complete)
+cost: reported 20.662309, estimated 16.335784, incomplete False, sessions 55
+run: engine 0.13.0, segment 0, last seq 325
+last records:
+  322 2026-12-23T00:55:16.516Z paused at phase[p1] (escalation): tempergraph resume temperspec jm1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|…
+  321 2026-12-23T00:55:16.507Z gate phase[p1]: ESCALATE -> human
+  314 2026-12-23T00:52:10.146Z entered phase (visit 2, from proceed)
+  313 2026-12-23T00:52:10.032Z gate expand: PROCEED -> phase
+  308 2026-12-23T00:51:44.720Z check expand: PASS
+  303 2026-12-23T00:49:43.560Z budget retries: 1/2 (check_fail)
+read on with: tempergraph events temperspec/jm1 --since 302
+resume:
+  tempergraph resume temperspec jm1 --decision <proceed|retry|back:expand|back:plan|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/jm1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2
+  next: tempergraph status temperspec/jm1 --detail --unit phase
+        tempergraph attention
