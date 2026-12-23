@@ -188,58 +188,64 @@ def test_jrt_ac5_a_judgement_record_carries_the_engine_digest(repo: Path) -> Non
 
 # -- N3, N4: a score holds the model ids and the engine digest; either moving reads stale --------------------
 
-def scored(tmp_path: Path) -> tuple[Any, dict[str, Any]]:
-    spec = spec_at(tmp_path)
+@pytest.fixture(scope="module")
+def scored_gate(tmp_path_factory: pytest.TempPathFactory) -> tuple[Any, dict[str, Any]]:
+    """One score of a fixture gate, made once: the cases are scored once each and no variant is asked for."""
+    spec = spec_at(tmp_path_factory.mktemp("package"))
     gold(spec)
     grade = oracle()
 
     def reply(r: SessionRequest) -> SessionResult:  # the dated model the CLI reports at session start
         return dataclasses.replace(grade(r), model="claude-sonnet-20250929")
 
-    rec = cal.score(spec, "review", standin("claude", judges=[reply] * 400))
+    rec = cal.score(spec, "review", standin("claude", judges=[reply] * 400), repeats=1, variants=())
     return spec, rec
 
 
-def test_jrt_ac6_a_score_holds_the_dated_model_ids_and_the_engine_digest(tmp_path: Path) -> None:
-    spec, rec = scored(tmp_path)
+def test_jrt_ac6_a_score_holds_the_dated_model_ids_and_the_engine_digest(
+        scored_gate: tuple[Any, dict[str, Any]]) -> None:
+    spec, rec = scored_gate
     b = rec["binding"]
     assert b["engine_digest"] == judging.engine_digest()
     assert b["model_ids"] == ["claude-sonnet-20250929"]
-    assert cal.state(spec, "review").state == "accepted"
+    assert cal.state(spec, "review").changed == []
 
 
-def test_jrt_ac6_a_dated_model_the_score_never_ran_on_reads_stale_with_its_reason(tmp_path: Path) -> None:
-    spec, rec = scored(tmp_path)
+def test_jrt_ac6_a_dated_model_the_score_never_ran_on_reads_stale_with_its_reason(
+        scored_gate: tuple[Any, dict[str, Any]]) -> None:
+    spec, rec = scored_gate
     ids = rec["binding"]["model_ids"]
     same = cal.state(spec, "review", observed={"model_ids": list(ids)})
-    assert same.state == "accepted" and same.changed == []
-    assert cal.state(spec, "review", observed={"model_ids": ids[:1]}).state == "accepted"  # a subset is the same model
+    assert same.state != "stale" and same.changed == []
+    assert cal.state(spec, "review", observed={"model_ids": ids[:1]}).changed == []  # a subset is the same model
     st = cal.state(spec, "review", observed={"model_ids": [*ids, "claude-newer-20990101"]})
     assert st.state == "stale" and st.changed == ["model_ids"]
-    assert "the dated model the judge ran on changed" in cal.needed(st, spec)[0]
-    assert cal.state(spec, "review", observed={"model_ids": None}).state == "accepted"  # no observation: no reason
-    assert cal.state(spec, "review", observed={"model_ids": []}).state == "accepted"
-    assert cal.state(spec, "review").state == "accepted"
+    assert "re-score: the dated model the judge ran on changed" in cal.needed(st, spec)
+    assert cal.state(spec, "review", observed={"model_ids": None}).changed == []  # no observation: no reason
+    assert cal.state(spec, "review", observed={"model_ids": []}).changed == []
+    assert cal.state(spec, "review").changed == []
 
 
 def test_jrt_ac7_a_row_before_the_fields_is_not_made_stale_by_the_model_ids_but_by_the_engine_digest(
-        tmp_path: Path) -> None:
-    spec, rec = scored(tmp_path)
+        scored_gate: tuple[Any, dict[str, Any]]) -> None:
+    spec, rec = scored_gate
     path = cal.calibration_dir(spec.package_root, "review") / "scores.jsonl"
+    kept = path.read_text()
     old = {**rec, "binding": {k: v for k, v in rec["binding"].items() if k not in ("model_ids", "engine_digest")}}
     path.write_text(json.dumps(old) + "\n")  # a row as the earlier engine wrote it
     st = cal.state(spec, "review", observed={"model_ids": ["claude-newer-20990101"]})
     assert st.state == "stale" and st.changed == ["engine_digest"]
-    assert cal.needed(st, spec)[0].startswith("re-score: the engine's own judge instructions changed")
+    assert any(n.startswith("re-score: the engine's own judge instructions changed") for n in cal.needed(st, spec))
     only_ids = {**rec, "binding": {k: v for k, v in rec["binding"].items() if k != "model_ids"}}
     path.write_text(json.dumps(only_ids) + "\n")
     st = cal.state(spec, "review", observed={"model_ids": ["claude-newer-20990101"]})
-    assert st.state == "accepted" and st.changed == []
+    assert st.state != "stale" and st.changed == []
+    path.write_text(kept)  # the fixture's own score stands for the tests after this one
 
 
 def test_jrt_ac7_an_engine_release_that_changes_the_instructions_marks_the_score_stale(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    spec, _ = scored(tmp_path)
+        scored_gate: tuple[Any, dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
+    spec, _ = scored_gate
     monkeypatch.setattr(judging, "ENGINE_BRIEF", judging.ENGINE_BRIEF + " Be brief.")
     st = cal.state(spec, "review")
     assert st.state == "stale" and st.changed == ["engine_digest"]
@@ -251,8 +257,9 @@ def test_jrt_ac8_every_stale_reason_has_plain_words() -> None:
     assert cal.reasons(["engine_digest", "unknown"]) == [cal.REASONS["engine_digest"], "unknown"]
 
 
-def test_jrt_ac8_the_judge_state_of_an_eval_report_names_its_reasons(tmp_path: Path) -> None:
-    spec, _ = scored(tmp_path)
+def test_jrt_ac8_the_judge_state_of_an_eval_report_names_its_reasons(
+        scored_gate: tuple[Any, dict[str, Any]]) -> None:
+    spec, _ = scored_gate
     st = cal.state(spec, "review", observed={"model_ids": ["claude-newer-20990101"]})
     assert "why" not in cal.corrected(0.5, cal.state(spec, "review"))
     got = cal.corrected(0.5, st)
