@@ -128,15 +128,15 @@ def test_sdf_ac11_no_code_of_the_full_form_names_a_session_log() -> None:
 
 # AC 9 of the task: the new spec sits beside its parent and each criterion is carried by a test
 def test_sdf_ac1_the_spec_sits_beside_its_parent_and_each_criterion_is_carried_by_a_test() -> None:
-    # SDF-AC1 (SDF-AC1 to SDF-AC12 of the new spec): its place, its ids and its size
+    # SDF-AC1 (SDF-AC1 to SDF-AC13 of the new spec): its place, its ids and its size
     specs = Path(__file__).resolve().parents[2] / "docs" / "specs"
     path = specs / "stop-document-full.spec.md"
     assert (specs / "stop-document.spec.md").is_file() and path.is_file()
     text = path.read_text(encoding="utf-8")
     defined = set(re.findall(r"^- (SDF-AC\d+)", text, re.M))
-    assert defined == {f"SDF-AC{n}" for n in range(1, 13)}
+    assert defined == {f"SDF-AC{n}" for n in range(1, 14)}
     assert len(path.read_bytes()) <= 30720 and len(text.splitlines()) <= 400
-    carried = "".join(p.read_text(encoding="utf-8") for p in Path(__file__).parent.glob("test_stop_document_full*.py")
-                      if p.name != Path(__file__).name)
+    files = [*Path(__file__).parent.glob("test_stop_document_full*.py"), Path(__file__).parent / "test_judge_grades_shown.py"]
+    carried = "".join(p.read_text(encoding="utf-8") for p in files if p.name != Path(__file__).name)
     for ident in defined - {"SDF-AC1", "SDF-AC10", "SDF-AC11"}:  # these three are carried by this file's own tests
         assert re.search(rf"{ident}\b", carried), ident
