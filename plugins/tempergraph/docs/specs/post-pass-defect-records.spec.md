@@ -36,6 +36,7 @@ A run can pass every gate and a later review still finds a defect in what it del
 WHEN a caller gives a finished thread, one of its units, a criterion id or `none`, a kind, a severity, whether a program could have decided it and, optionally, the commit that fixed it THE engine CLI SHALL append one record that holds those ids and words, its writer (PPD-B4), the time and its own id, as a record kind of its own with `schema_version` ([IMD-B8](improvement-data.spec.md)), and start no model session.
 
 - GIVEN a finished thread whose workflow version declares unit `a` and criterion `c1` WHEN a record names them with valid words THEN the store holds one more record that holds them and no session started
+- GIVEN the call `improve defect <thread> --unit <unit> --criterion <id> --kind <kind> --severity <severity> --decidable <yes|partly|no> [--fix-commit <commit>] [--note <text>]` WHEN it runs THEN one record holds the unit, criterion, kind, severity, decidability and commit it names
 - GIVEN the criterion `none` and no commit WHEN a record is given THEN it is stored with no criterion and no commit
 
 ### PPD-B2 Kind, severity and decidability come from closed lists
