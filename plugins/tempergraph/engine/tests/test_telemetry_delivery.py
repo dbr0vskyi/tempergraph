@@ -3,8 +3,8 @@ TEL-B55, TEL-B58, TEL-B60, CST-B31).
 
 No host but loopback. A test that needs the optional packages skips with its reason; every criterion here is also
 carried by a test that runs without them, through `wire.transport`, `wire.protobuf` and `wire.rejected` replaced.
-The stub receiver and the replaced transports (`Receiver`, `Fake`, `stand_in`, `recording`) are for later
-telemetry test files too.
+The stub receiver and the replaced transports (`Receiver`, `Fake`, `recording`, `refusing`, `Hanging`,
+`hanging`, `stand_in`) are for later telemetry test files too.
 """
 
 from __future__ import annotations
@@ -91,6 +91,36 @@ def recording(monkeypatch: pytest.MonkeyPatch, *answers: BaseException | None) -
         return fake
 
     monkeypatch.setattr(wire, "transport", transport)
+    monkeypatch.setattr(wire, "missing_extra", lambda: False)
+    return fake
+
+
+def refusing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A receiver that is down: every request fails to connect."""
+
+    class Refusing:
+        def send(self, document: dict[str, Any], timeout_s: float | None = None) -> None:
+            raise wire.Unreachable("ConnectionRefusedError")
+
+    monkeypatch.setattr(wire, "transport", lambda sink: Refusing())
+    monkeypatch.setattr(wire, "missing_extra", lambda: False)
+
+
+class Hanging:
+    """A transport whose receiver never answers: each request lasts its whole bound and then times out. `release`
+    ends the waiting early, for a test that leaves a request in another thread."""
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+
+    def send(self, document: dict[str, Any], timeout_s: float | None = None) -> None:
+        self.release.wait(wire.TIMEOUT_S if timeout_s is None else timeout_s)
+        raise wire.Unreachable("TimeoutError")
+
+
+def hanging(monkeypatch: pytest.MonkeyPatch) -> Hanging:
+    fake = Hanging()
+    monkeypatch.setattr(wire, "transport", lambda sink: fake)
     monkeypatch.setattr(wire, "missing_extra", lambda: False)
     return fake
 
@@ -325,6 +355,17 @@ def test_a_silent_receiver_is_given_up_on(monkeypatch: pytest.MonkeyPatch) -> No
     assert took < 5
 
 
+def test_after_a_timeout_the_rest_waits_without_being_sent(monkeypatch: pytest.MonkeyPatch) -> None:  # TEL-AC19, AC 3
+    hanging(monkeypatch)
+    monkeypatch.setattr(wire, "TIMEOUT_S", 0.5)
+    sink = configured("http://127.0.0.1:6006")
+    began = time.monotonic()
+    tally = deliver(sink, 500)  # five requests: waiting out each of them would take 2.5 s
+    took = time.monotonic() - began
+    assert (tally.sent, tally.queued, waiting_spans()) == (0, 500, 500)
+    assert took < 2
+
+
 # -- the outbox and the flush (TEL-AC11, CST-AC18, AC 6) -------------------------------------------------------
 
 
@@ -386,8 +427,9 @@ def test_a_flush_keeps_the_spans_of_a_sink_it_cannot_use(monkeypatch: pytest.Mon
 
 
 def test_the_in_process_flusher_sends_no_spans(monkeypatch: pytest.MonkeyPatch) -> None:  # AC 6
-    fake = recording(monkeypatch, wire.Unreachable("ConnectionRefusedError"))
+    refusing(monkeypatch)
     deliver(configured("http://127.0.0.1:6006"), 3)
+    fake = recording(monkeypatch)  # the receiver is back
     monkeypatch.setenv("TEMPERGRAPH_FLUSHER", "inline")
     sinks.start_flusher(home_path())
     assert fake.sent == [] and waiting_spans() == 3

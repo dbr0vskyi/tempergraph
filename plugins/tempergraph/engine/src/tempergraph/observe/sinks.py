@@ -477,8 +477,9 @@ def warnings(home: Path, now: float | None = None) -> list[str]:
         since = _ts(st.get("first_failure_at"))
         if since is not None and now - since >= FAILING_WARN_S:
             name = p.name.removesuffix(".state.json")
+            waiting = "spans" if (folder / f"{name}.otlp").is_dir() else "rows"  # an otlp sink holds spans
             out.append(f"sink {name} has failed since {st.get('first_failure_at')}: {st.get('last_error')}; "
-                       f"its rows wait in the outbox (`tempergraph stats flush`)")
+                       f"its {waiting} wait in the outbox (`tempergraph stats flush`)")
     return out
 
 
