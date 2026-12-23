@@ -28,7 +28,7 @@ WHEN a sink sets `content` to `messages` THE exporter SHALL carry on each `sessi
 
 ### TEL-B3 The default carries no text
 
-WHEN an `otlp` sink leaves `content` at its default `none` THE exporter SHALL carry no text of a prompt, a reply, a tool argument or result, a request, feedback or a file in any span, event, metric or resource attribute.
+WHEN an `otlp` sink leaves `content` at its default `none` THE exporter SHALL put no text of a prompt, a reply, a tool argument or result, a request, feedback or a file in any span, event, metric or resource attribute it sends, or in any outbox entry, log line, record or error text it writes.
 
 - GIVEN the canary of [SEC-B2](security.spec.md) planted in the request, a prompt, a reply and a tool result WHEN a run is exported with `content` unset THEN no exported byte holds it
 - GIVEN the same run WHEN a tool span is read THEN it holds the tool's name and no argument or result
@@ -75,8 +75,12 @@ WHEN the exporter writes a log line, a record or an error text THE engine SHALL 
 
 ## Acceptance criteria
 
-- TCL-AC1 (TEL-B3): With `content` unset a canary planted in the request, a prompt, a reply and a tool result of a fixture run is in no exported byte
+- TCL-AC1 (TEL-B3): With `content` unset a canary planted in the request, a prompt, a reply and a tool result of a fixture run is in no exported byte, no outbox entry and no log, record or error text the exporter writes
 - TCL-AC2 (TCL-B2, TCL-B3): With `content` `messages` and then `tools` against a stub receiver on loopback, a local receiver as [TEL-B41](telemetry-export.spec.md) says, a canary planted in a prompt, a reply and a tool result reaches the receiver exactly at the level that carries it
 - TCL-AC3 (TCL-B4, TCL-B5): A credential-shaped value planted in a reply, a tool argument and an alias reaches the receiver replaced at every level, and a scrubber that raises sends the fixed word and leaves the exit code unchanged
 - TCL-AC4 (TCL-B6): A text field of 20 000 characters reaches the receiver as at most 16 000 characters with the marker that gives the count left out, and one of 15 000 arrives whole
 - TCL-AC5 (TCL-B7, TCL-B8): After a run at `tools` against a receiver that refuses connections, the outbox rows, every log, every record and every error text hold no canary
+
+## Open questions
+
+- Not built yet: the levels `messages` and `tools` and what goes with them (TCL-B2 to TCL-B4, TCL-B6 to TCL-B8, TCL-AC2, TCL-AC4, TCL-AC5, and TCL-AC3 beyond the alias); a sink that asks for one is refused with `not_in_release` ([TEL-B54](telemetry-export.spec.md)). Owner: engine owner.

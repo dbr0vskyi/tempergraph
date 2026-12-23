@@ -8,7 +8,6 @@ What the engine writes and emits while a run is live, so an observer (the `tempe
 
 - `budgets-and-failures.spec.md`: budgets, failures and timeouts
 - `caller-provenance.spec.md`: caller provenance
-- `central-run-stats.spec.md`: central run stats
 - `contest-unit.spec.md`: contest unit
 - `contracts.spec.md`: persisted documents are versioned (CON-B14)
 - `council-unit.spec.md`: council unit
@@ -39,13 +38,13 @@ What the engine writes and emits while a run is live, so an observer (the `tempe
 - `state-and-run-migration.spec.md`: state and run migration across releases
 - `supervision-cost.spec.md`: supervision cost
 - `supervision-metrics.spec.md`: supervision metrics
-- `telemetry-export.spec.md`: telemetry export
 - `version-metadata.spec.md`: version metadata of the engine and of workflows
 - `worktree-mode.spec.md`: worktree mode
 
 ## Does not own
 
 - The rule that observability never changes a run or its exit code (OVR-B4): `observability-and-cost.spec.md`
+- The `export` record of an `otlp` sink's segment: `telemetry-stored-export.spec.md`
 
 ## Behaviours
 
@@ -221,7 +220,7 @@ WHEN `events auth-fix --since 500 --follow` runs while the run writes records 50
 
 ### EVT-B23 In-process observers
 
-WHEN the operator config's `observe.observers` names in-process observers (exporters such as [TEL](telemetry-export.spec.md) and sinks such as [CST](central-run-stats.spec.md)), each getting every run-log record and every activity line after it is written THE engine SHALL load only the named ones from the observers entry-point group, run each on its own thread behind a bounded queue of 1 000 items, drop and count when the queue is full, warn at preflight and record it when a named observer is not installed and still start the run, and enable none by default ([RST](run-settings-and-overrides.spec.md)).
+WHEN the operator config's `observe.observers` names in-process observers, each getting every run-log record and activity line after it is written THE engine SHALL load only the named ones from the observers entry-point group, run each on its own thread behind a queue of 1 000 items, drop and count when the queue is full, warn at preflight and record it when a named observer is not installed and still start the run, and enable none by default ([RST](run-settings-and-overrides.spec.md)).
 
 - GIVEN a config naming an observer that is not installed WHEN preflighted THEN a warning is recorded and the run starts
 

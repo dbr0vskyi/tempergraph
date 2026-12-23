@@ -12,7 +12,8 @@ What the trace of a run shows and the one table of names it uses: the thread as 
 
 ## Does not own
 
-- Sending, timeouts, drops, the outbox and the export of stored threads: `telemetry-export.spec.md`
+- Sending, timeouts, drops and the outbox: `telemetry-export.spec.md`
+- The export of stored threads: `telemetry-stored-export.spec.md`
 - Metrics and resource attributes: `telemetry-export.spec.md`
 - Which rows marked with a level are sent, to whom, scrubbed and cut: `telemetry-content-levels.spec.md`
 
