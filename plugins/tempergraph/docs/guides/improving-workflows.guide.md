@@ -150,8 +150,18 @@ To see how a run's sessions actually went, step by step:
 ```sh
 tempergraph improve review <workflow>/<task> --dry-run   # what the review would read, no spend
 tempergraph improve review <workflow>/<task>
-tempergraph improve review show <workflow>/<task>        # the reviews that failed and why, and the artifact review
+tempergraph improve review show <workflow>/<task>        # kept and dropped observations, failed reviews, the artifact review
+tempergraph improve review summary [workflow]            # counts across runs
+tempergraph improve review recheck [workflow]            # what the current check would change
 ```
+
+**What was dropped.** The engine checks every observation a reviewer returns and keeps only those the session's record bears out. `show` lists each one it dropped under its session, with its category (`unknown` for one outside the catalog), its turns and one reason word, and nothing else of it. The words are `unknown_category`, `turn_not_in_view` (a cited turn the view did not hold, or none cited), `remedy_not_allowed` (a remedy the category or the session's side does not take) and `fact_not_held` (the category's fact did not hold). A review stored without a reason reads `not_recorded`.
+
+**Counts across runs.** `summary` also gives, per category and side (`judge` or `step`), the observations made, kept and dropped for each reason word, and for judge and step sessions apart the share of reviewed sessions with nothing kept. `--window 30d|7d|24h|all` (default `all`) takes the reviews done in that window, and `--version <v>` one workflow version. It reads stored reviews and calls no model.
+
+**Checking stored reviews again.** `tempergraph improve review recheck [workflow] [--version <v>] [--window <w>] [--json]` applies the current check to every stored observation and prints, per category, how many would change from dropped to kept, how many from kept to dropped, and how many could not be checked. An observation is not checked when its session has no digest, or when the check needs session logs that have been pruned. It calls no model and writes nothing: `show` still lists the stored result.
+
+**A judge that could not reach.** The category `judge_out_of_reach` is kept for a judge session that graded a criterion UNVERIFIABLE or reported a gap, and whose record shows a limit: a refused call, a call outside its workspace, or a web address it cites while it had no web tool. Its remedy is what the gate gives its judge: its tools and what it is given to read. A kept one reaches the loop only as any kept observation does, by corroborating a finding of its unit and run or, kept often enough, as a repeat finding; it files nothing on its own, and no filing rule or cause code is specific to it.
 
 A review can fail, for example because the signed-in account has used up its allowance. A failed review is never silent:
 

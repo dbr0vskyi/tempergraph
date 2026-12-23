@@ -14,7 +14,8 @@ import json
 import math
 import re
 import secrets
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from tempergraph.improve import digest as digestmod
 from tempergraph.improve import params, repeat
 from tempergraph.improve.record import read_findings, read_prompt, write_findings
 from tempergraph.model import flow
+from tempergraph.observe import report
 from tempergraph.package.inventory import same_version
 from tempergraph.run.log import LiveSink, estimate
 from tempergraph.security.scrub import clip, scrub
@@ -1018,35 +1020,90 @@ def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str
     return out
 
 
-def summary(root: Path, workflow: str | None = None, version: str | None = None) -> dict[str, Any]:
-    """`improve review summary`: observations by unit, category and check result; corroboration rate."""
-    rows: dict[tuple[str, str, str, str], int] = {}
-    corroborated: dict[tuple[str, str, str, str], int] = {}
-    reviewed: dict[tuple[str, str], set[str]] = {}  # SRV-B50: (workflow, version) -> sessions reviewed
-    kept_in: dict[tuple[str, str, str], set[str]] = {}  # (workflow, version, category) -> sessions that kept it
+def _run_started(path: Path) -> dict[str, Any]:
+    """The run log's `run_started` record, read no further than it; {} without one."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and r.get("kind") == "run_started":
+                    return r
+    except OSError:
+        pass
+    return {}
+
+
+def _in_window(ts: object, since: datetime | None) -> bool:
+    if since is None:
+        return True
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00")) >= since
+    except (ValueError, TypeError):  # no time, or a time with no zone: it cannot be placed in a window
+        return False
+
+
+def reviews(root: Path, workflow: str | None, version: str | None, since: datetime | None
+            ) -> Iterator[tuple[str, Path, str, list[dict[str, Any]], list[int]]]:
+    """Each run with a `review_done` in the window: its workflow, folder and workflow version, its loop log's records
+    and the positions of those reviews in them."""
     base = root / "runs"
     for wdir in sorted(base.iterdir()) if base.is_dir() else ():
         if workflow and wdir.name != workflow:
             continue
         for tdir in sorted(wdir.iterdir()):
-            started = next((r for r in _jsonl(tdir / "run.jsonl") if r.get("kind") == "run_started"), {})
-            if version and not same_version(started.get("workflow_version"), version):
+            records = _jsonl(tdir / "loop.jsonl")
+            picked = [i for i, r in enumerate(records)
+                      if r.get("kind") == "review_done" and _in_window(r.get("ts"), since)]
+            if not picked:
                 continue
-            pairs = repeat.recorded(root, wdir.name, tdir.name)  # SRV-B27: read with the findings, no record rewritten
-            for r in _jsonl(tdir / "loop.jsonl"):
-                if r.get("kind") != "review_done":
-                    continue
-                unit = digestmod.parse_key(str(r.get("session_key")))[0]
-                ver = str(started.get("workflow_version") or "")
-                session = f"{tdir.name}/{r.get('session_key')}"
-                reviewed.setdefault((wdir.name, ver), set()).add(session)
-                for o in r.get("observations") or []:
-                    if o.get("check") == "kept":
-                        kept_in.setdefault((wdir.name, ver, str(o.get("category"))), set()).add(session)
-                    k = (wdir.name, unit, str(o.get("category")), str(o.get("check")))
-                    rows[k] = rows.get(k, 0) + 1
-                    if o.get("check") == "kept" and (unit, str(o.get("category"))) in pairs:
-                        corroborated[k] = corroborated.get(k, 0) + 1
+            ran = _run_started(tdir / "run.jsonl").get("workflow_version")
+            if version and not same_version(ran, version):
+                continue
+            yield wdir.name, tdir, str(ran or ""), records, picked
+
+
+def summary(root: Path, workflow: str | None = None, version: str | None = None,
+            window: str = "all") -> dict[str, Any]:
+    """`improve review summary`: observations by unit, category and check result, and per category and side with the
+    reason of each drop (SRV-B60); the share of sessions with nothing kept (SRV-B61); corroboration rate."""
+    by_side: dict[tuple[str, str], dict[str, Any]] = {}
+    sides: dict[str, dict[str, bool]] = {"judge": {}, "step": {}}  # side -> session -> a review kept something
+    rows: dict[tuple[str, str, str, str], int] = {}
+    corroborated: dict[tuple[str, str, str, str], int] = {}
+    reviewed: dict[tuple[str, str], set[str]] = {}  # SRV-B50: (workflow, version) -> sessions reviewed
+    kept_in: dict[tuple[str, str, str], set[str]] = {}  # (workflow, version, category) -> sessions that kept it
+    for wf, tdir, ver, records, picked in reviews(root, workflow, version, report.window(window)):
+        pairs = repeat.recorded(root, wf, tdir.name)  # SRV-B27: read with the findings, no record rewritten
+        for r in (records[i] for i in picked):
+            unit, _, kind = digestmod.parse_key(str(r.get("session_key")))
+            side = "judge" if kind in digestmod.JUDGE_KINDS else "step"
+            session = f"{tdir.name}/{r.get('session_key')}"
+            reviewed.setdefault((wf, ver), set()).add(session)
+            sides[side].setdefault(f"{wf}/{session}", False)
+            for o in r.get("observations") or []:
+                category = str(o.get("category"))
+                counted = by_side.setdefault((category if category in CATALOG else "unknown", side),
+                                             {"made": 0, "kept": 0, "dropped": {}})
+                counted["made"] += 1
+                if o.get("check") == "kept":
+                    counted["kept"] += 1
+                    sides[side][f"{wf}/{session}"] = True
+                    kept_in.setdefault((wf, ver, category), set()).add(session)
+                else:
+                    why = _dropped(o)["reason"]
+                    counted["dropped"][why] = counted["dropped"].get(why, 0) + 1
+                k = (wf, unit, category, str(o.get("check")))
+                rows[k] = rows.get(k, 0) + 1
+                if o.get("check") == "kept" and (unit, category) in pairs:
+                    corroborated[k] = corroborated.get(k, 0) + 1
+    nothing = {}
+    for side, sessions in sides.items():
+        n = sum(1 for kept in sessions.values() if not kept)
+        nothing[side] = {"sessions": len(sessions), "nothing_kept": n,
+                         "share": round(n / len(sessions), 4) if sessions else None}
     total = sum(n for (_, _, _, c), n in rows.items() if c == "kept")
     done = sum(corroborated.values())
     return {"schema_version": 1, "workflow": workflow, "version": version,
@@ -1054,7 +1111,9 @@ def summary(root: Path, workflow: str | None = None, version: str | None = None)
                       **({"corroborated": corroborated[(w, u, c, k)]} if (w, u, c, k) in corroborated else {})}
                      for (w, u, c, k), n in sorted(rows.items())],
             "kept": total, "corroborated": done, "corroboration_rate": round(done / total, 4) if total else None,
-            "rates": _rates(reviewed, kept_in)}
+            "rates": _rates(reviewed, kept_in), "window": window,
+            "observations": [{"category": c, "side": s, **counted} for (c, s), counted in sorted(by_side.items())],
+            "nothing_kept": nothing}
 
 
 def _rates(reviewed: Mapping[tuple[str, str], set[str]], kept_in: Mapping[tuple[str, str, str], set[str]]

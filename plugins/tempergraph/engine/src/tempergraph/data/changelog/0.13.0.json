@@ -203,6 +203,32 @@
       "line": "`attention` and `report --loop` name a hold unavailable for 2 passes in a row; filed findings with no fix print `no fix recorded yet`.",
       "group": "Improvement loop",
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
+    },
+    {
+      "id": "E0.13.0-10",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The session review now tells you every observation it drops and why, and judges a judge by its own tools.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new keys and lines are added to the review documents and one verb is added; stored reviews and digests are read as they are and nothing is rewritten"
+      },
+      "proof": [
+        "SRV-AC59",
+        "SRV-AC60",
+        "SRV-AC61",
+        "SRV-AC62",
+        "SRV-AC63",
+        "SRV-AC64",
+        "SRV-AC65",
+        "SSN-AC11"
+      ],
+      "line": "Nothing the session review drops is hidden: `show` lists it with a reason, `summary` counts it and `improve review recheck` checks it again.",
+      "group": "Improvement loop",
+      "note": "`improve review show` now lists every observation the review dropped, with its category, turns and one reason word. `improve review summary` counts made, kept and dropped by reason for judge and step sessions, takes --window, and gives the share of sessions with nothing kept. The new `improve review recheck` applies the current check to stored observations, calls no model and writes nothing. A judge's session is described by its own tools, so none of the step's tools is listed as unused for it, and a judge that could not reach what a grade rests on can now be reported as judge_out_of_reach, with the remedy class judge_view. One refused call counts once. No filing rule and no cause code is added: a kept observation of the new category reaches the loop only as any kept observation does."
     }
   ],
   "release": {

@@ -1,9 +1,11 @@
-"""`tempergraph improve review <selector>`, `improve review show <selector>`, `improve review summary` (SRV-B23).
+"""`tempergraph improve review <selector>`, `improve review show <selector>`, `improve review summary` (SRV-B23) and
+`improve review recheck` (SRV-B62).
 
 `improve review <selector>` plans and runs a review of one run now, `reason: person`, under the per-run cap; a
 person's review always reads `full` (the `signals` plans belong to the loop's own reviews in stable mode), and
-`--full` is accepted and changes nothing. `--dry-run` prints the plan and its estimate and spends nothing. `show` and `summary` are
-read-only. Exit 0, or 2 for a bad selector or option. Results stay on the machine (SRV-B22).
+`--full` is accepted and changes nothing. `--dry-run` prints the plan and its estimate and spends nothing. `show`,
+`summary` and `recheck` are read-only. Exit 0, or 2 for a bad selector or option. Results stay on the machine
+(SRV-B22).
 """
 
 from __future__ import annotations
@@ -15,13 +17,15 @@ from tempergraph.constants import ExitCode
 
 
 def add_review_parser(isub: Any) -> None:
-    rv = isub.add_parser("review", help="the review of a run's sessions: run it, show it, or a summary")
-    rv.add_argument("first", metavar="selector", help="a thread selector, or `show` / `summary`")
+    rv = isub.add_parser("review", help="the review of a run's sessions: run it, show it, sum it up or re-check it")
+    rv.add_argument("first", metavar="selector", help="a thread selector, or `show` / `summary` / `recheck`")
     rv.add_argument("second", nargs="?", default=None, help=argparse.SUPPRESS)
     rv.add_argument("--session", action="append", default=[], metavar="KEY", help="review only these sessions")
     rv.add_argument("--full", action="store_true", help="read every session in full")
     rv.add_argument("--dry-run", action="store_true", help="print the plan and the estimate; spend nothing")
-    rv.add_argument("--version", default=None, help="summary: one workflow version")
+    rv.add_argument("--version", default=None, help="summary, recheck: one workflow version")
+    rv.add_argument("--window", choices=("30d", "7d", "24h", "all"), default="all",
+                    help="summary, recheck: the reviews done in this window (default all)")
     rv.add_argument("--json", action="store_true", help="print the review as JSON")
 
 
@@ -39,8 +43,9 @@ def _ledger_cost(root: Any, thread: str) -> float:
 def _text(doc: dict[str, Any]) -> str:
     lines = []
     plan = doc.get("plan") or {}
-    lines.append(f"plan: depth {plan.get('depth')}, {len(plan.get('targets') or [])} sessions, "
-                 f"cap {plan.get('cap_usd')} USD, about {plan.get('estimate_tokens')} tokens")
+    if "plan" in doc:
+        lines.append(f"plan: depth {plan.get('depth')}, {len(plan.get('targets') or [])} sessions, "
+                     f"cap {plan.get('cap_usd')} USD, about {plan.get('estimate_tokens')} tokens")
     for s in plan.get("skipped") or []:
         lines.append(f"  skipped {s.get('session_key')}: {s.get('reason')}")
     for s in doc.get("sessions") or []:
@@ -81,12 +86,24 @@ def _text(doc: dict[str, Any]) -> str:
     for r in doc.get("rates") or []:  # SRV-B50
         lines.append(f"{r['workflow']} {r['version'] or '-'} {r['category']}: {r['kept']} of {r['sessions']} "
                      f"sessions reviewed ({r['rate']})")
+    if "window" in doc:
+        lines.append(f"window: {doc['window']}")
+    for r in doc.get("observations") if "nothing_kept" in doc else ():  # SRV-B60
+        why = ", ".join(f"{word} {n}" for word, n in sorted(r["dropped"].items()))
+        lines.append(f"{r['side']} {r['category']}: {r['made']} made, {r['kept']} kept"
+                     + (f", dropped: {why}" if why else ""))
+    for side, r in (doc.get("nothing_kept") or {}).items():  # SRV-B61
+        share = "-" if r["share"] is None else r["share"]
+        lines.append(f"{side} sessions with nothing kept: {r['nothing_kept']} of {r['sessions']} ({share})")
+    for r in doc.get("moves") or []:  # SRV-B62
+        lines.append(f"{r['category']}: {r['to_kept']} dropped to kept, {r['to_dropped']} kept to dropped, "
+                     f"{r['not_checked']} not checked")
     return "\n".join(lines) + "\n"
 
 
 def cmd_review(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli.main import UsageError, _emit, _one, _root
-    from tempergraph.improve import review
+    from tempergraph.improve import review, review_recheck
     from tempergraph.improve.record import unit_decls
 
     def out(doc: dict[str, Any]) -> int:
@@ -96,16 +113,23 @@ def cmd_review(env: Any, a: argparse.Namespace) -> int:
             env.out.write(_text(doc))
         return int(ExitCode.FINISHED)
 
+    def declared(workflow: str) -> dict[str, dict[str, Any]]:
+        spec = env.catalog.specs.get(workflow)
+        return unit_decls(spec) if spec is not None else {}
+
     root = _root(env)
     if a.first == "summary":
-        return out(review.summary(root, a.second, a.version))
+        return out(review.summary(root, a.second, a.version, a.window))
+    if a.first == "recheck":
+        return out(review_recheck.recheck(root, a.second, a.version, a.window, declared))
     if a.first == "show":
         if a.second is None:
             raise UsageError("improve review show takes a selector")
         spec, tid = _one(env, a.second)
         return out(review.show(root, spec.name, tid.split("/", 1)[-1]))
     if a.second is not None:
-        raise UsageError("improve review takes one selector, or show <selector>, or summary [workflow]")
+        raise UsageError("improve review takes one selector, or show <selector>, or summary [workflow], or recheck "
+                         "[workflow]")
     spec, tid = _one(env, a.first)
     task = tid.split("/", 1)[-1]
     t = {"state_root": str(root), "workflow": spec.name, "task_id": task, "thread": tid, "review": "full",
