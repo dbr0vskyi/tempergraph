@@ -123,6 +123,8 @@ def test_srv_ac59_a_claim_of_an_unread_change_needs_a_changed_file(tmp_path: Pat
     pytest.param({"said": graded("UNVERIFIABLE", evidence="the file is elsewhere"), "reads": (OUTSIDE,),
                   "refused": 1}, True, id="refused call outside the workspace"),
     pytest.param({"said": graded(gap=True), "reads": (OUTSIDE,)}, True, id="a call outside the workspace"),
+    pytest.param({"said": graded("UNVERIFIABLE", evidence="no such thing"), "refused": 1}, True,
+                 id="a refused call and no other limit"),
     pytest.param({"said": graded("UNVERIFIABLE", evidence=WEB), "tools": [*FILE_TOOLS, "WebFetch"]}, False,
                  id="had the web tool"),
     pytest.param({"said": graded("UNVERIFIABLE", evidence=WEB), "tools": []}, False, id="tools not known"),

@@ -71,7 +71,7 @@ def test_srv_ac65_a_digest_counts_a_refused_call_once(
     assert _refused(tmp_path, journal_rows, raw) == counted
 
 
-# SRV-AC65 (SRV-B56), AC 1, AC 7
+# SRV-AC65 (SRV-B56), AC 7
 def test_srv_ac65_a_view_counts_a_stored_doubled_refusal_once(tmp_path: Path) -> None:
     session = run_dir(tmp_path, "demo", "T-1") / "sessions" / "draft.1.step"
     session.mkdir(parents=True)
