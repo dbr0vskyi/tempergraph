@@ -77,7 +77,7 @@ WHEN the package's `evals` is a link to a folder inside the package under anothe
 
 ### PCI-B4 Both arms of a grader trial are scored against the cases of the package before the patch
 
-WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spec.md)) THE engine SHALL score both arms against the gate's calibration cases ([JCL-B9](judge-calibration.spec.md)) as the package held them before the patch: the same cases, each with the labels and the fixture it held then.
+WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spec.md)) THE engine SHALL score both arms against the gate's calibration cases ([JCL-B9](judge-calibration.spec.md)) as the package held them before the patch: the same cases, each with the labels, built answers and fixture it held then.
 
 - GIVEN a person's patch that edits a brief and relabels a case WHEN the proposal is trialled THEN arm B is judged against the label the case held before the patch
 - GIVEN a patch that adds a reviewed case WHEN the proposal is trialled THEN the case is in no pair
@@ -85,7 +85,7 @@ WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spe
 
 ### PCI-B14 A pair compares the two arms on the same labels
 
-WHEN a trial of a proposal of side `grader` pairs its cases THE engine SHALL pair a case only when arm B can score it on every label that arm A scored it on (PCI-B15 names what stops it), the figures of both arms for the pair being over those labels and no others.
+WHEN a trial of a proposal of side `grader` pairs its cases THE engine SHALL pair a case only when arm B can score it on every label that arm A scored it on, a built answer counting as one (JCL-B25) and PCI-B15 naming what stops it, the figures of both arms for the pair being over those labels and no others.
 
 - GIVEN a reviewed case with two labels, each naming a different criterion, and a patch that rewords the criterion of one WHEN the trial is recorded THEN the case is in no pair and is listed (PCI-B9)
 - GIVEN the same case and a patch that rewords no criterion WHEN the trial is recorded THEN the case is in a pair whose figure for each arm is over both labels
@@ -93,7 +93,7 @@ WHEN a trial of a proposal of side `grader` pairs its cases THE engine SHALL pai
 
 ### PCI-B15 An unscorable case has one reason of a closed set
 
-WHEN the engine lists a case under `unscorable` (PCI-B9) THE engine SHALL give it as `why` the first of `invalid` (it names a criterion arm B's gate does not declare), `candidate` (it is `candidate` with no built answer), `fixture_changed` (its fixture changed since it was labelled or answered) and `labels_stale` (for arm B a label is stale or a built answer does not count) that applies, or `other` when none does ([JCL-B9](judge-calibration.spec.md), [JCL-B12](judge-calibration.spec.md)).
+WHEN the engine lists a case under `unscorable` (PCI-B9) THE engine SHALL give it as `why` the first of `invalid` (JCL-B9, by arm B's gate), `candidate` (it is `candidate` with no built answer), `fixture_changed` (its fixture changed since arm A's labels were given) and `labels_stale` (one of arm A's labels is stale or does not count for arm B) that applies, or `other` when none does ([JCL-B9](judge-calibration.spec.md), [JCL-B12](judge-calibration.spec.md)).
 
 - GIVEN a case with a label that names a criterion the patch renames and another that names a criterion it rewords WHEN the trial is recorded THEN the case is listed once, with `why` `invalid`
 - GIVEN a case that arm A scores and that arm B finds `candidate` with no built answer, finds with a fixture changed since its labels were reviewed, or neither scores nor lists a reason for WHEN the trial is recorded THEN it is listed with `why` `candidate`, `fixture_changed` or `other` and is in no pair

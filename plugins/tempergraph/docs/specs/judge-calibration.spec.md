@@ -29,7 +29,7 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 
 ### JCL-B9 Gold case set
 
-WHEN a workflow package holds calibration cases for a judged gate under `evals/calibration/<gate>/` (`<case_id>/case.json`, `<case_id>/fixture/`, `scores.jsonl`, outside the content digest so a score never changes the workflow version) THE engine SHALL read per case `case_id` (stable, never reused), `gate`, `fixture` (`workspace/`, `account.md`, `request.md`, `references.json`, `subject.json` and an optional recorded `check.json`: what the judge sees), `labels[]` (`{criterion_id, expected, reason, reviewer, by_person}`, one per criterion, `expected` one of `MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`, each recording the criterion text's digest), `criteria_digest`, `fixture_digest` (the fixture's digest when a label was last written), `provenance` (`synthetic`, `harvested` or `expert`), `origin` (ids only: thread, run, gate, attempt, commit), `reach` (a judged blocker's id to a key of the fixture's references), `built_answers[]` (what a built case was built to get, recorded as JCL-B26 says), `state` (`candidate` or `reviewed`, harvested cases starting `candidate`; JCL-B25 says which cases a score reads), `split` (`tune` or `holdout`), `tuned` (who made it `tune`, and when), `producer_family` (or `unknown`) and optional `second_review` (`{reviewer, agrees}`), and treat a case whose label names a criterion id the gate does not declare as invalid, listed and not scored.
+WHEN a workflow package holds calibration cases for a judged gate under `evals/calibration/<gate>/` (`<case_id>/case.json`, `<case_id>/fixture/`, `scores.jsonl`, outside the content digest so a score never changes the workflow version) THE engine SHALL read per case `case_id` (stable, never reused), `gate`, `fixture` (`workspace/`, `account.md`, `request.md`, `references.json`, `subject.json` and an optional recorded `check.json`: what the judge sees), `labels[]` (`{criterion_id, expected, reason, reviewer, by_person}`, one per criterion, `expected` one of `MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`, each recording the criterion text's digest), `criteria_digest`, `fixture_digest` (the fixture's digest when a `labels[]` entry was last written), `provenance` (`synthetic`, `harvested` or `expert`), `origin` (ids only: thread, run, gate, attempt, commit), `reach` (a judged blocker's id to a key of the fixture's references), `built_answers[]` (what a built case was built to get, recorded as JCL-B26 says), `state` (`candidate` or `reviewed`, harvested cases starting `candidate`; JCL-B25 says which cases a score reads), `split` (`tune` or `holdout`), `tuned` (who made it `tune`, and when), `producer_family` (or `unknown`) and optional `second_review` (`{reviewer, agrees}`), and treat a case whose label names a criterion id the gate does not declare as invalid, listed and not scored.
 
 - GIVEN a label naming an undeclared criterion WHEN scored THEN the case is listed invalid and not scored
 
@@ -53,9 +53,10 @@ WHEN the authoring skill shows three cases holding 9 of a gate's 24 holdout know
 
 ### JCL-B12 Stale labels and fixtures
 
-WHEN a label's criterion text or check method changed since its digest, or a case's fixture changed since its labels were reviewed THE engine SHALL mark that label, or that case, `stale` and not score it until a reviewer confirms or changes it, leaving the case's other labels current ([research `evaluating-llm-judges-public-practice`](../research/evaluating-llm-judges-public-practice.rsrch.md) F8).
+WHEN a label's criterion text or check method changed since its digest, or a case's fixture differs from its `fixture_digest` (JCL-B9) THE engine SHALL mark that label, or that case and its labels, `stale` and score no `stale` label until a reviewer confirms or changes it, leaving the case's other labels current and built answers to [JEV-B10](judge-evidence.spec.md) ([research `evaluating-llm-judges-public-practice`](../research/evaluating-llm-judges-public-practice.rsrch.md) F8).
 
 - GIVEN one reworded criterion WHEN scored THEN only its labels are stale
+- GIVEN a built case whose fixture changed after a person labelled a criterion WHEN the built answer for it is recorded again and a score reads the case THEN the finding's expected status is the answer's and the person's label stays `stale`
 
 ### JCL-B13 Variants
 
@@ -191,7 +192,7 @@ WHEN the figures of a gate are computed, for a score or for `evals bar`, THE eng
 
 ### JCL-B25 The cases a score reads
 
-WHEN a score or its figures take the cases of a gate THE engine SHALL read each `reviewed` case and each case holding a built answer that counts ([JEV-B10](judge-evidence.spec.md)), giving each criterion of a case it reads the person's current label where it holds one, else the built answer that counts, and no finding where it holds neither.
+WHEN a score or its figures take the cases of a gate THE engine SHALL read, of the cases not invalid (JCL-B9), each `reviewed` case that is not stale (JCL-B12) and each case holding a built answer that counts ([JEV-B10](judge-evidence.spec.md)), giving each criterion of a case it reads the person's current label where it holds one, else the built answer that counts, and no finding where it holds neither.
 
 - GIVEN a `candidate` built case whose only answer is a built answer `MET` for one criterion of two WHEN a score reads it THEN it gives one known-good finding, for that criterion, and none for the other
 - GIVEN that case with a person's label for the same criterion that differs WHEN a score reads it THEN the finding's expected status is the person's
@@ -199,7 +200,7 @@ WHEN a score or its figures take the cases of a gate THE engine SHALL read each 
 
 ### JCL-B26 Recording a built answer
 
-WHEN `evals answer <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason <text> [--json]` runs on a case of provenance `synthetic` THE engine SHALL record in it, with no model call, a built answer for the criterion holding that status and reason, the digests of the criterion's text and check method and of the fixture, and the caller's decider ([PRV-B14](caller-provenance.spec.md)) as `set_by`, replacing an earlier one for that criterion.
+WHEN `evals answer <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason <text> [--json]` runs on a case of provenance `synthetic` THE engine SHALL record in it, with no model call, a built answer for the criterion holding that status and reason, the digests of the criterion's text and check method and of the fixture, and as `set_by` `person` where a person decided the call ([PRV-B14](caller-provenance.spec.md)), else `agent`, replacing an earlier one for that criterion.
 
 - GIVEN an agent's call for a criterion of a built case WHEN it ends THEN the case holds a built answer with `set_by` `agent`, no label and no proposed label
 - GIVEN a case of provenance `harvested` or `expert` WHEN `evals answer` runs on it THEN it exits 2 and the case is unchanged
@@ -207,19 +208,19 @@ WHEN `evals answer <workflow>/<gate>/<case> --criterion <id> --expected <status>
 
 ### JCL-B27 The half limit on built cases is a named value
 
-WHEN `evals bar --json` runs THE engine SHALL show among the bar's values, under `synthetic_share`, the most that the figure of that name may be for the state `accepted` (JCL-B17), 0.5, with the provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)) and its sentence of why, a limit that no package `bar.json` makes looser.
+WHEN `evals bar --json` runs THE engine SHALL show among the bar's values, under `synthetic_share`, the most that the figure of that name may be for the state `accepted` (JCL-B17), 0.5, with the provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)) and its sentence of why, a limit that no package `bar.json` changes.
 
 - GIVEN a workflow with no `bar.json` WHEN `evals bar --json` runs THEN the limit shows 0.5, `default_no_data` and why: a built case shows only the failures its author thought of, so built cases stand for at most half of the known-bad evidence
 - GIVEN a gate whose every rule holds WHEN its `synthetic_share` is 0.5 THEN its state is `accepted`, and `provisional` when it is 0.51
-- GIVEN a `bar.json` that sets `synthetic_share` to 0.7 WHEN `evals bar --json` runs THEN the limit shows 0.5
+- GIVEN a `bar.json` that sets `synthetic_share` to 0.7 or 0.3 WHEN `evals bar --json` runs THEN the limit shows 0.5
 
 ### JCL-B28 The case-set digest covers built answers
 
 WHEN the case-set digest of a gate is taken (JCL-B14) THE engine SHALL cover in it the expected status of every built answer that a score reads (JCL-B25), as it covers a label's, so that a change to one changes the digest.
 
-- GIVEN a scored gate WHEN `evals answer` records an answer that counts for a case the score did not read THEN `evals bar` shows the gate `stale`
+- GIVEN a scored gate WHEN `evals answer` records an answer that adds a case to those a score reads THEN `evals bar` shows the gate `stale`
 - GIVEN a scored gate WHEN `evals answer` changes the status of a built answer the score read THEN `evals bar` shows the gate `stale`
-- GIVEN a scored gate WHEN `evals answer` records for a built answer the status it holds THEN the gate's state is unchanged
+- GIVEN a scored gate WHEN `evals answer` records a counting answer's status again and it still counts THEN the gate's state is unchanged
 
 ## Acceptance criteria
 
@@ -231,7 +232,7 @@ WHEN the case-set digest of a gate is taken (JCL-B14) THE engine SHALL cover in 
 - JCL-AC6 (JCL-B14): A score record contains no request, output or model text, by a canary test
 - JCL-AC7 (JCL-B17, JCL-B7, JCL-B8): Stable-mode validation, outcome filing and corrected rates each refuse a gate in every state other than the one JCL-B17 allows
 - JCL-AC8 (JCL-B18): `evals bar` and `evals label` make no model call
-- JCL-AC9 (JCL-B5, JCL-B6, JCL-B9, JCL-B10, JCL-B12): Fixtures cover a persuasion flip, an out-of-reach `MET`, an invalid case, each finding class and a stale label
+- JCL-AC9 (JCL-B5, JCL-B6, JCL-B9, JCL-B10, JCL-B12): Fixtures cover a persuasion flip, an out-of-reach `MET`, an invalid case, each finding class, a stale label and a stale label beside a built answer recorded again, which alone is scored
 - JCL-AC10 (JCL-B19): The `out_of_reach` variant of a fixture case with a reach is built without the reference the reach names and with the same digest on two builds, and none is built for a case with no reach or with a reach that names a key its references lack
 - JCL-AC11 (JCL-B20, JCL-B21, JCL-B22): A fixture gate none of whose holdout cases that a score reads carries a reach is `below_bar` with the failing rule `variant out_of_reach scored` and `evals bar` names its cases without a reach, a fixture gate whose judge declares no reference is `below_bar` and `evals bar` says that it declares none, and once a reach is declared and the gate is scored again the rule is not listed
 - JCL-AC12 (JCL-B21): `evals bar` for a fixture gate with holdout cases a score reads and no score names each case that carries no reach naming a judged blocker and a key of its own references and no other case, and names none of them once a reach is declared for a labelled blocker of a holdout case and the gate is scored again with the default variants
@@ -241,8 +242,8 @@ WHEN the case-set digest of a gate is taken (JCL-B14) THE engine SHALL cover in 
 - JCL-AC16 (JCL-B9, JCL-B15, JCL-B18): A fixture gate of built cases alone is scored with no label of a person and, every rule holding, is `provisional` with a `synthetic_share` of 1.0 while no judgement of a real run counts and `accepted` with 0.5, from the same score record with no new score, once the ledger holds 20 known-bad judgements of real runs beside the 20 known-bad findings of its cases; a fixture gate with 20 known-bad findings of `synthetic` cases, 5 of `harvested` cases a person labelled and 15 known-bad judgements of real runs has a share of 0.5; and `evals bar` on an `unscored` fixture gate says to add a case built with a known answer and run `evals score`
 - JCL-AC17 (JCL-B25, JCL-B14, JCL-B24): A fixture gate holding a `reviewed` case, a built case with a built answer for one criterion of two, a built case with a person's label beside a built answer for one criterion, a built case with only a `seed` block and a built case with only a proposed label scores the first three alone, with one finding for the second, the person's expected status for the third, and the labels and built answers it read counted in `labels_read`
 - JCL-AC18 (JCL-B26): `evals answer` by an agent on a fixture built case records the answer with the digests of its criterion and fixture and `set_by` `agent`, writes no label and no proposed label and calls no model, and on a `harvested` case or an undeclared criterion exits 2 with the case file byte-equal
-- JCL-AC19 (JCL-B27): With no `bar.json` `evals bar --json` on a fixture shows the limit `synthetic_share` 0.5 with `default_no_data` and its why, a `bar.json` that sets it to 0.7 still shows 0.5, and a fixture gate whose every rule holds reads `accepted` at a share of 0.5 and `provisional` above it
-- JCL-AC20 (JCL-B28): A fixture gate with a score reads `stale` after `evals answer` records an answer that counts for a case the score did not read, and after it changes the status of a built answer the score read, and keeps its state after `evals answer` records the status a case already holds
+- JCL-AC19 (JCL-B27): With no `bar.json` `evals bar --json` on a fixture shows the limit `synthetic_share` 0.5 with `default_no_data` and its why, a `bar.json` that sets it to 0.7 or 0.3 still shows 0.5, and a fixture gate whose every rule holds reads `accepted` at a share of 0.5 and `provisional` above it
+- JCL-AC20 (JCL-B28): A fixture gate with a score reads `stale` after `evals answer` records an answer that adds a case to those a score reads, and after it changes the status of a built answer the score read, and keeps its state after `evals answer` records a counting answer's status again and it still counts
 
 ## Open questions
 

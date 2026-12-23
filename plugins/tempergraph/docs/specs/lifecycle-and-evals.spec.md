@@ -135,7 +135,7 @@ WHEN `evals harvest <workflow> <gate>` runs THE engine SHALL write one candidate
 
 ### LIF-B15 Live judge scoring
 
-WHEN `evals score <gate> --executor <name>` runs THE engine SHALL run the gate's judge on its calibration cases against a fixed subject and record the score per judge binding (executor, version, alias, model slug, digests), so a judge moved to another executor or model is scored before a gate relies on it ([JCL](judge-calibration.spec.md)).
+WHEN `evals score <gate> --executor <name>` runs THE engine SHALL run the gate's judge on the calibration cases a score reads (JCL-B25) against a fixed subject and record the score per judge binding (executor, version, alias, model slug, digests), so a judge moved to another executor or model is scored before a gate relies on it ([JCL](judge-calibration.spec.md)).
 
 - GIVEN a judge moved from `sonnet` to `haiku` WHEN readiness is reported THEN the `haiku` binding has no score until `evals score` runs for it
 

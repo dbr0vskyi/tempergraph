@@ -14,18 +14,18 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 - G7: `plugins/tempergraph/docs/specs/judge-evidence.spec.md` (JEV-B13, JEV-AC8). The count takes another model family as the run's session records and the executors' declared families show it; an equal or unknown family is not counted
 - G8: no new document. Covered by JEV-B14 and JEV-AC9
 - G11: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B3, LPC-AC3; LPC-AC8 already speaks of the cases a score reads and is unchanged)
-- G12: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` says it once (JCL-B25) and JCL-B14, JCL-B20, JCL-B21, JCL-B24, JCL-AC11 and JCL-AC12 point to it; `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md` (LIF-B16, LIF-AC11); `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B15, PCI-AC17: the reason `candidate` is narrower than the case state, a `candidate` case with no built answer, so a built case whose answer the patch invalidates is listed `labels_stale`)
+- G12: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` says it once (JCL-B25) and JCL-B14, JCL-B20, JCL-B21, JCL-B24, JCL-AC11 and JCL-AC12 point to it; `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md` (LIF-B15, LIF-B16, LIF-AC11); `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B4, PCI-B14, PCI-B15, PCI-AC17: the reason `candidate` is narrower than the case state, a `candidate` case with no built answer, so a built case whose answer the patch invalidates is listed `labels_stale`)
 - G13: `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md` (FBK-B19 with its table, FBK-AC10), JEV-B11 for the window, and JCL-B27 with JCL-AC19 for the half limit
-- G14: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, JCL-B26, JCL-B28, JCL-AC18, JCL-AC20) with JEV-B10. The built answer is a record of its own, written by `evals answer` with its digests and its setter, and the case-set digest covers it; the `seed` block stays the author's (SCF-B19 and SCF-AC7 unchanged), and a case written before holds no built answer until one is recorded
+- G14: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, JCL-B26, JCL-B28, JCL-AC18, JCL-AC20) with JEV-B10. The built answer is a record of its own, written by `evals answer` with its digests and its setter, and the case-set digest covers it; the `seed` block stays the author's (SCF-B19 and SCF-AC7 unchanged), and a case written before holds no built answer until one is recorded. After a fixture change, an answer recorded again counts by construction and a person's labels of that case stay `stale` (JCL-B12, stated once; JCL-B25 and JEV-B10 point to it)
 
 ## Changed documents
 
 - `plugins/tempergraph/docs/specs/judge-evidence.spec.md`: new (JEV-B1 to JEV-B19, JEV-AC1 to JEV-AC11)
 - `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md`: FBK-B2, FBK-B9, FBK-B10, FBK-B11, FBK-B13, FBK-B18 (new), FBK-B19 (new), FBK-AC4, FBK-AC6, FBK-AC10, `Depends on`
-- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: Purpose, `Depends on`, JCL-B9, B14, B15, B16 (the link to the new record), B18, B20 (a scenario), B21, B24, B25 to B28 (new), JCL-AC11, AC12, AC16 to AC20; JCL-B3 and JCL-B17 are untouched
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: Purpose, `Depends on`, JCL-B9, B12, B14, B15, B16 (the link to the new record), B18, B20 (a scenario), B21, B24, B25 to B28 (new), JCL-AC9, AC11, AC12, AC16 to AC20; JCL-B3 and JCL-B17 are untouched
 - `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md`: Purpose, `Depends on`, LPC-B3, LPC-AC3
-- `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md`: `Depends on`, LIF-B16, LIF-AC11
-- `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md`: `Depends on`, PCI-B15, PCI-AC17
+- `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md`: `Depends on`, LIF-B15, LIF-B16, LIF-AC11
+- `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md`: `Depends on`, PCI-B4, PCI-B14, PCI-B15, PCI-AC17
 - `plugins/tempergraph/docs/specs/caller-provenance.spec.md`: PRV-B22 and the `Depends on` row for FBK-B2. An agent's `disagree` now counts, so neither may say its labels grade nothing
 - `plugins/tempergraph/docs/adr/evidence-about-a-judge-counts-by-kind-and-a-person-is-optional.adr.md`: new, `proposed`; replaces `judges-accepted-on-labelled-error-rates`
 - `plugins/tempergraph/docs/adr/judges-accepted-on-labelled-error-rates.adr.md`: one pointer line
@@ -46,6 +46,9 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 - The half limit moves through the figure (JCL-B15), not through JCL-B17, which with JCL-B3 belongs to another branch
 - The real-run part of `synthetic_share` is read with the state (JCL-B15), so real runs can move a gate to `accepted` with no new score. It comes from the ledger of the state root that reads it, so a machine whose ledger holds none reads a gate of built cases alone as `provisional`. If wrong (the share fixed by the score record, the same on every machine): real-run evidence counts only after a re-score, which costs a model run
 - The case-set digest covers built answers (JCL-B28); JCL-B3 and JCL-B17 are unchanged, and the other branch's additions to the staleness rule stand beside it
+- A built answer recorded again after a fixture change counts by construction, and a person's labels of that case stay `stale` until a reviewer confirms or changes one (criterion 4). JCL-B9 keeps one fixture digest per case, and JCL-B12 now reads staleness from it, so that one confirmation ends the staleness of the case's other labels too: the rule holds for the case as a whole, not label by label
+- A person's label replaces an agent's of one `label_kind` about one judgement, whichever is later (FBK-B10), so an agent's `agree` never removes a person's `disagree`
+- `measured on real runs` is the task's wording (criterion 6). It counts labels of any run, trial and dry runs included, which is wider than PRO-B12's real runs; the Purpose of `judge-evidence` and JEV-B14 say so
 - A defect found after a run passed and the count of flips are named only as kinds (triage A4)
 - Left unedited: LIF-B6 and PRO-B9 read `accepted` and `reliable` and ask no person; EVS-B16 and EVS-B4 grade a trial result, which is no label (triage A6)
 - Behaviour sentences over 500 characters that were already so (FBK-B9, JCL-B9, JCL-B14, JCL-B15, JCL-B16, PRV-B22) are edited in place, not split, because a split moves ids
@@ -69,9 +72,13 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 - JCL-B15 (every case's known-bad findings stay in the share): read in `calibration.py` lines 750-769
 - JCL-B15 (the real-run part of the share is read with the state): read in `calibration.py` line 923, where a state recomputes its figures from the latest score
 - JCL-B26 (the verb `evals answer`, for `synthetic` cases only): no criterion names a verb; it mirrors `evals label` (JCL-B18)
-- JCL-B27 (no `bar.json` makes the limit looser): read in `calibration.py` lines 794-801, which keeps the stricter of the two; criterion 4 keeps the limit
+- JCL-B27 (no `bar.json` changes the limit): JCL-B17 fixes it at 0.5 and belongs to another branch; criterion 4 keeps the limit. `calibration.py` lines 794-801 keeps the stricter of the two today, so a file that lowers it stops having an effect when this is built
 - JCL-B28 (the digest covers built answers): read in `calibration.py` lines 250-252, where the digest holds the labels a score reads; JCL-B3 reads the digest
 - FBK-B18 (the queue split out of FBK-B13): FBK-B13
+- JEV-B2 (a later gate's send-back is a `fact`): LIF-B23 gives it the `source` `fact`
+- FBK-B10 (a person's label replaces an agent's), JEV-B3, B5 and B7 (a replaced label is counted and contradicts no further): criteria 2 and 3; read in `reliability.py` lines 221-226, where the later of one kind wins
+- JCL-B25 (an invalid case is not read) and JCL-B26 (`set_by` is `person` or `agent`): JCL-B9, PRV-B22
+- JCL-B9 (only a `labels[]` entry sets `fixture_digest`): read in `calibration.py` lines 293-336
 
 ## Open questions
 
@@ -93,7 +100,7 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 - PCI-B15 with a built answer: `usable` (`calibration.py` lines 229-231) reports `candidate` before it looks at answers, and `trials.py` lines 446-458 passes that through
 - The shipped cases hold seeds and no built answer. A seed's reason is free text and may name no path of the fixture, so recording their answers needs a reason for each; a bulk way is a plan choice
 - The `out_of_reach` variant of a built case whose first blocker with a reach has no answer gives no finding for it: whether JCL-B19 then takes the next blocker
-- Cases no criterion asks for: a judgement with several blockers, a unit with no attempt after a block, a pass with no recorded time, the same task rerun inside the window, a person's `agree` beside a confirmation of one judgement (both count in `n`), an agent's `evals answer` over a person's built answer (a person's `evals label` outranks both, JCL-B25), a built case with a person's label whose fixture changed (JCL-B12 makes the case stale although its built answer can be recorded again), a built answer that names a criterion the gate has renamed or removed (JCL-B9 calls only a case with such a label invalid; PCI-B15 lists it `invalid` in a trial)
+- Cases no criterion asks for: a judgement with several blockers, a unit with no attempt after a block, a pass with no recorded time, the same task rerun inside the window, a person's `agree` beside a confirmation of one judgement (both count in `n`), an agent's `evals answer` over a person's built answer (a person's `evals label` outranks both, JCL-B25), a built answer that names a criterion the gate has renamed or removed (it counts nowhere, JEV-B10, and its case stays valid, JCL-B9; no listing says so)
 - JSON names for the counts per kind, the three counts of independent evidence and `labels_read` beside `labels_on_built_cases`
 - Suspected defects, candidates for issues: `pushback` is derived only for `back:` and `rewind:` answers (`reliability.py` lines 142-147) while FBK-B9 says retry or back; `labels.binding` takes the last judge session, which after an audit is the audit's (`observe/labels.py` lines 33-43, `nodes.py` lines 2645-2655); the bar file read is `evals/bar.json` (`calibration.py` lines 794-797) while JCL-B16 names `evals/calibration/bar.json`; that file may lower `synthetic_share` (line 63) while JCL-B17 says 0.5
 - Build list, listed and not done (criterion 10). Source: `reliability.py` (derivation, figures, grade, queue), `observe/labels.py`, `calibration.py` (case reading and `usable`, case-set digest, figures, share at read time, the `needed` text, the limit shown by `evals bar` with its provenance and why), `params.py`, `readiness.py`, `trials.py`, `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` (queue help "should label", a new `answer` verb beside `label`, `labels grades`); `author/trial.py` stays, the seed still serving rung 8. Skills: `plugins/tempergraph/skills/evals/SKILL.md` lines 3, 22-30, 43-45 and 70 say a person writes gold labels; the author skill says nowhere that only a person labels, and its texts on seeds (`SKILL.md` line 62; `references/approve-scaffold-verify.md` lines 28-32, `backwards-and-verification.md` line 36, `outcome-and-guidance.md` lines 33-43) are where `evals answer` belongs. Tests: `plugins/tempergraph/engine/tests/test_calibration.py` line 252 pins the old text; the golden files `tests/golden/loop_report_reads.json` and `.txt` hold the parameter records; new tests carry JEV-AC1 to AC11, JCL-AC16 to AC20, FBK-AC1, AC4, AC6, AC10, LPC-AC3, LIF-AC11 and PCI-AC17
@@ -112,11 +119,11 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 ## Reading list
 
 - `plugins/tempergraph/docs/specs/judge-evidence.spec.md` (JEV-B1 to JEV-B19, JEV-AC1 to JEV-AC11): the behaviours to build
-- `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md` (FBK-B8, B9, B11, B12, B13, B18, B19, FBK-AC4, AC6, AC10): the label row, figures, grade, parameters and queue
-- `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, B14, B15, B17, B18, B25 to B28, JCL-AC16 to AC20): the cases, the share, the digest, the new verb and the lines of `evals bar`
+- `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md` (FBK-B8, B9, B10, B11, B12, B13, B18, B19, FBK-AC4, AC6, AC10): the label row, figures, grade, parameters and queue
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, B12, B14, B15, B17, B18, B25 to B28, JCL-AC9, AC16 to AC20): the cases, staleness, the share, the digest, the new verb and the lines of `evals bar`
 - `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B3, LPC-AC3): a proposed label beside a built answer
-- `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md` (LIF-B16, LIF-AC11): the cases a replay reruns
-- `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B15, PCI-AC17): the reason a trial gives for an unscorable case
+- `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md` (LIF-B15, LIF-B16, LIF-AC11): the cases a score and a replay run
+- `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B4, B14, B15, PCI-AC17): what both arms of a trial read, and why a case is unscorable
 - `plugins/tempergraph/docs/adr/evidence-about-a-judge-counts-by-kind-and-a-person-is-optional.adr.md` (Decision, Assumptions): why, and what was taken as true
 - `plugins/tempergraph/engine/src/tempergraph/improve/reliability.py` (lines 70-71, 115-175, 221-295, 360-390): derivation, figures, grade and queue
 - `plugins/tempergraph/engine/src/tempergraph/observe/labels.py` (lines 33-100): the explicit label row and its binding
@@ -131,3 +138,48 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 - `plugins/tempergraph/skills/evals/SKILL.md` (lines 3, 22-30, 43-45, 70): the sentences that say only a person labels
 - `plugins/tempergraph/engine/tests/test_calibration.py` (line 252): the test that pins the old text
 - `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` (lines 23-38): the form of a specification-only entry
+
+## Sweep
+
+Each pair of behaviours on one subject, tried on one case. `no` means they gave two results or used one word two ways, and was fixed.
+
+| Pair | Case tried | Agreed |
+|---|---|---|
+| JCL-B12, B25, JEV-B10 | built case with a person's label; fixture changes; answer recorded again | no: JCL-B12 says it |
+| JCL-B9, B12, JEV-B10 | does recording an answer renew `fixture_digest` | no: B9 says `labels[]` entry |
+| JCL-B9, B12 | fixture changed, a reviewer confirms one label of two | no: B12 reads B9's one digest |
+| JEV-B10, JCL-B25 | a `candidate` case whose answer sits beside a current label of a person | no: the answer still counts |
+| JCL-B9, B25 | reviewed case naming a renamed criterion | no: B25 leaves it out |
+| JCL-B26, JEV-B1 | `evals answer` from a pipeline | no: `person` or `agent` |
+| JCL-B27, B17 | `bar.json` 0.3, share 0.4 | no: no file changes the limit |
+| JCL-B28 and its scenario | same status recorded on an answer that did not count, or that stops counting | no: scenario narrowed |
+| JCL-B28 and its scenario, B25 | a counting answer recorded on an invalid case | no: scenario narrowed |
+| PCI-B15, JCL-B9 | built answer naming a renamed criterion | no: `invalid` as JCL-B9 |
+| PCI-B4, B14, JCL-B25 | is a built answer a label of a pair | no: said |
+| LIF-B15, JCL-B14 | candidate case with a `seed` only | no: the cases a score reads |
+| JEV-B2, B5, LIF-B23 | kind of a later gate's send-back | no: `fact` |
+| JEV-B5, B7, FBK-B10 | a person corrects `disagree` to `agree` | no: unreplaced only |
+| FBK-B10, JEV-B8 | a person's `disagree`, then an agent's `agree` | no: the person's counts |
+| JEV-B3, FBK-B10 | orphan or replaced label in the counts by kind | no: said |
+| JEV-B8, B19, FBK-B9 | a person accepts a 3-day pass | no: or a person's `agree` |
+| JEV-B13, B19 | "counted judgements" with `audit` labels only | no: those in `n` |
+| JEV-B14, B3, B4 | a confirmation, no ledger row, on the real-runs line | no: labels of any run |
+| JEV-B14, B1 | who recorded the scenario's defects | no: said |
+| JEV-B14, JCL-B15, PRO-B12 | "real runs" and an authoring trial (a dry run) | no: said in JEV |
+| JEV-B15, JCL-B3 | refusal of a `stale` gate | no: names the state |
+| JEV-B16, B2, B10 | built answer on a `reviewed` case | no: not a `labels[]` entry |
+| JEV-B17, B14 | `provisional` with an agent's `agree` only | no: reads 0 |
+| FBK-B19, B12 | why of `min_labels`: judgements or labels | no: labels |
+| JEV-B6, B7 | block fixed by the next attempt, or flipped | yes |
+| JEV-B4, B5, B18 | a re-read flips, then the window ends | yes |
+| JEV-B9, JCL-B15, B17, PRO-B9, PRO-B2, B10 | no label of a person at all | yes |
+| JEV-B10, JCL-B26 | an answer recorded twice | yes |
+| JEV-B11, FBK-B9 | rerun on day 13 | yes |
+| JEV-B12, EVS-B15 | lower bound beside a corrected rate | yes |
+| JCL-B19, B20, B21, B25 | reach on a blocker with no answer | yes, left to the plan above |
+| JCL-B23, B25, LPC-B3 | built case with a proposed label only | yes |
+| JCL-B24, B25, JEV-B14 | stale label in the label counts | yes |
+| JCL-B12, LPC-B3, B4, B10 | proposed label beside a stale one, then confirmed | yes |
+| JCL-B25, LIF-B16 | cases a replay reruns | yes |
+| JCL-B17, LIF-B6, B13, EVS-B16 | `provisional` gate in `stable` and in a trial | yes |
+| PRV-B22, FBK-B2, JEV-B2 | pause answered by an agent | yes |

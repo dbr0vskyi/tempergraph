@@ -43,9 +43,10 @@ WHEN a run whose final approval was answered "reworked" is recorded THE engine S
 
 ### FBK-B10 Label errors
 
-WHEN a label names a gate record that does not exist, or two labels of one `label_kind` speak about one judgement THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one win while keeping both.
+WHEN a label names a gate record that does not exist, or two labels of one `label_kind` speak about one judgement THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one replace the earlier while keeping both, a `person_outcome` one replacing an `agent_outcome` one whichever is later.
 
 - GIVEN a label naming a missing gate record WHEN figures are computed THEN it is in `orphan_labels` only
+- GIVEN a person's `disagree` and then an agent's `agree`, both of one `label_kind` about one judgement WHEN figures are computed THEN the person's `disagree` counts and the agent's label does not
 
 ### FBK-B11 Reliability figures
 
@@ -149,7 +150,7 @@ WHEN reliability is computed or graded (FBK-B11, FBK-B12) THE engine SHALL take 
 |---|---|---|
 | `reliability.window_days` | 90 | a judge and the work it grades drift, so evidence older than a quarter does not count |
 | `reliability.recent_days` | 30 | a grade rests on at least one label of the last month |
-| `reliability.min_labels` | 20 | as many judgements as the bar asks of known-bad findings (JCL-B16) |
+| `reliability.min_labels` | 20 | as many labels as the bar asks of known-bad findings (JCL-B16) |
 | `reliability.min_known_bad` | 5 | with fewer, one wrong judgement is more than a fifth of the known-bad evidence |
 | `reliability.max_false_pass` | 0.15 | a false pass is the error that ships, so at most 3 in 20 are tolerated |
 | `reliability.min_audit_agreement` | 0.8 | judges that differ on more than one criterion in five are not judging alike |
@@ -165,7 +166,7 @@ WHEN reliability is computed or graded (FBK-B11, FBK-B12) THE engine SHALL take 
 - FBK-AC3 (FBK-B8): No label record contains request, output or feedback text, by a canary test
 - FBK-AC4 (FBK-B2): A fixture run log with a pause answered by an agent on its own derives labels of `source` `agent` and the kind `agent_outcome`, and the same pause answered by a person derives labels of `source` `person` and the kind `person_outcome`
 - FBK-AC5 (FBK-B4): A binding change resets the grade to `unmeasured` in a fixture
-- FBK-AC6 (FBK-B5, FBK-B6, FBK-B10, FBK-B13, FBK-B18, FBK-B14, FBK-B7): Fixtures cover the per-gate quality lens, harvest from labels, orphan and repeated labels, the grades verb with the counts of each kind, the queue order and the binding-shift watch
+- FBK-AC6 (FBK-B5, FBK-B6, FBK-B10, FBK-B13, FBK-B18, FBK-B14, FBK-B7): Fixtures cover the per-gate quality lens, harvest from labels, orphan and repeated labels (a person's `disagree` outlasting an agent's later `agree`), the grades verb with the counts of each kind, the queue order and the binding-shift watch
 - FBK-AC7 (FBK-B15): Against a fake code host, a canary planted in the text of a review and of a review comment of a fixture run's pull request is in the run's local evidence and in no `later[]` entry, finding, label row, ledger row, issue body or issue comment after the loop has read the pull request and filed the run's escape, and in no file of the state commit made when the run's thread is carried and pushed
 - FBK-AC8 (FBK-B16): `label`, `evals label` as an agent's `--relayed` call over a fixture host-session journal, and `evals confirm` each write labels that hold `decided_by`, `relay` and `person_turn_at`, the time being the one of the person turn that named the decision for `turn_named` and null for a person at a terminal
 - FBK-AC9 (FBK-B17): A fixture case whose labels hold none of the three fields and a fixture ledger row that holds `decided_by` and `relay` only are loaded, scored and counted in the figures of `evals score`, `evals bar` and the reliability report like labels that hold all three
