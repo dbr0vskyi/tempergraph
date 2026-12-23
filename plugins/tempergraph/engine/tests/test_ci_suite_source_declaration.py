@@ -17,7 +17,6 @@ from pathlib import Path
 from types import ModuleType
 
 from tempergraph.run.commands import outside_source_from_text
-
 from tests.conftest import REPO_ROOT
 
 PROGRAM = REPO_ROOT / ".github" / "ci-suite-source.py"
