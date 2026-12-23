@@ -332,7 +332,7 @@ def start_flusher(home: Path) -> None:
     if mode == "off":
         return
     if mode == "inline":
-        flush(home)
+        flush(home, spans=False)  # a run waits for its spans only within the sink's bound
         return
     from tempergraph import detach
 
@@ -450,12 +450,17 @@ def _read_state(path: Path) -> dict[str, Any]:
         return {}
 
 
-def flush(home: Path, state_root: Path | None = None) -> dict[str, Any]:
-    """`stats flush` and the detached flusher: deliver every outbox, in order, then sync (CST-B10, CST-B12, CST-B13)."""
+def flush(home: Path, state_root: Path | None = None, *, spans: bool = True) -> dict[str, Any]:
+    """`stats flush` and the detached flusher: deliver every outbox, in order, then sync (CST-B10, CST-B12, CST-B13);
+    with `spans`, the waiting spans of the `otlp` sinks too (TEL-B37)."""
     results = []
     names = sorted(p.stem for p in (home / "outbox").glob("*.jsonl")) if (home / "outbox").is_dir() else []
     for name in names:
         results.append(_flush_one(home, name, outbox(home, name)))
+    if spans:
+        from tempergraph.observe.telemetry import delivery
+
+        results += delivery.flush(home, state_root)
     with contextlib.suppress(SinkConfigError):
         write_heartbeats(home, state_root)
     synced = sync(home, state_root)
