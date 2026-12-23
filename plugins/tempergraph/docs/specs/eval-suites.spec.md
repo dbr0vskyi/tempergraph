@@ -53,6 +53,8 @@ WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engin
 
 - GIVEN a case of a mapped step that holds an `item` WHEN a step trial runs THEN the step is rendered with that item as a map renders one ([MAP-B9](map-unit.spec.md))
 - GIVEN a case of a unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
+- GIVEN a case of a mapped step with no `item`, with an `item` that is neither a string nor an object with an `id` and a `text`, or whose `id` is no slug WHEN the cases are read THEN it is listed invalid with a reason and the rest run
+- GIVEN a case of a step that is not mapped that holds an `item` WHEN the cases are read THEN it is listed invalid
 - GIVEN a case whose `inputs` give the path of a file an earlier unit wrote and whose `workspace/` holds that file WHEN a step trial runs THEN the file is in the step's repository at that path
 
 ### EVS-B30 A step trial runs the one step alone
@@ -76,6 +78,13 @@ WHEN a step trial of a unit whose gate has no judge ends THE engine SHALL grade 
 
 - GIVEN a unit whose gate has no judge and a step trial whose check passes and whose assertions hold WHEN graded THEN it is `passed`
 - GIVEN the same unit and a step trial whose check never passes within the budget WHEN graded THEN it is `failed`, not `needs_person`
+
+### EVS-B33 A step trial of a mapped step runs its one item
+
+WHEN a step trial of a mapped step runs THE engine SHALL run the step once on the case's one `item`, as a map of one item runs it, reading the list from the artifact the map's source unit would have published (the case's input of that key when it names a file of the workspace) and handing the item to the unit's check, judge and gate.
+
+- GIVEN a mapped step's case with an item and a stand-in executor WHEN a trial runs THEN one step session starts, its brief holds the item and the unit's check is handed the item's id
+- GIVEN a step that is not mapped WHEN its trial runs THEN it runs as before, with no source unit
 
 ### EVS-B11 Assertions
 
@@ -243,6 +252,7 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
 - EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades a step trial of the first by code alone with no judge state read
 - EVS-AC16 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's back targets and fallback removed, and one that is refused, stops at a pause for a person or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
+- EVS-AC17 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs as before, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid
 
 ## Open questions
 

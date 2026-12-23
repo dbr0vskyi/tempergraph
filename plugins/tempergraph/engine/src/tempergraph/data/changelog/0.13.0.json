@@ -203,6 +203,25 @@
       "line": "`attention` and `report --loop` name a hold unavailable for 2 passes in a row; filed findings with no fix print `no fix recorded yet`.",
       "group": "Improvement loop",
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
+    },
+    {
+      "id": "E0.13.0-13",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A step case may name a mapped step and hold the one item it runs on, so `evals run --kind step` can test one reading of a map alone.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new `item` field of a step case's `case.json`, read only for a mapped step; a case of a step that is not mapped is read and run as before"
+      },
+      "proof": [
+        "EVS-AC17"
+      ],
+      "line": "A step case can now name a mapped step and the one item it runs on, so `evals run --kind step` tests one item alone.",
+      "group": "Evals",
+      "note": "Until now a step case of a mapped step could not run: the map had no list to read. A case now holds `item`, a string or an object with an `id` and a `text`, in the form a map's list holds an item. Each trial runs the step once on that item in a fresh repository made from the case's workspace, with the unit's own prompt, check, judge and budgets, and records the same row as for any step. The list is read from the file the case's inputs name under the list's key, or from a list the trial writes when they name none. A case of a mapped step with no item or a wrong one, and a case of a step that is not mapped that holds an item, is listed invalid with its reason."
     }
   ],
   "release": {

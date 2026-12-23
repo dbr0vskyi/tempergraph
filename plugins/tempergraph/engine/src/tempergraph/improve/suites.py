@@ -21,7 +21,16 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import InputDeclaration, Param, WorkflowSpec
+from tempergraph.contracts import (
+    CallableRef,
+    GateSpec,
+    InputDeclaration,
+    MapItem,
+    Param,
+    ScriptSpec,
+    UnitSpec,
+    WorkflowSpec,
+)
 from tempergraph.docs import append_jsonl
 from tempergraph.store.layout import now_iso
 
@@ -107,6 +116,25 @@ class StepCase:
     covered: bool = False  # the assertions cover the case fully, so code decides a pass (EVS-B16)
     trials: int = STEP_TRIALS
     workspace: Path | None = None
+    item: MapItem | None = None  # the one item a mapped step runs on (EVS-B10, EVS-B33)
+
+
+def case_item(raw: Any) -> tuple[MapItem | None, str]:
+    """The one item of a mapped step's case, in the forms a map's list holds an item (a string, or an object with an
+    `id` and `text`), or why it is none (EVS-B33)."""
+    from tempergraph.run.mapping import ITEM_ID
+
+    if raw is None:
+        return None, "a mapped step's case holds no item"
+    if isinstance(raw, str):
+        item = MapItem(id=raw, text=raw)
+    elif isinstance(raw, Mapping) and isinstance(raw.get("id"), str) and isinstance(raw.get("text", ""), str):
+        item = MapItem(id=raw["id"], text=raw.get("text", ""))
+    else:
+        return None, "the item is neither a string nor an object with an id and a text"
+    if not ITEM_ID.match(item.id):
+        return None, "the item's id is not a slug"
+    return item, ""
 
 
 def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]]:
@@ -130,11 +158,17 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
         if doc.get("role", "regression") not in ROLES:
             bad.append({"unit": unit, "case": cid, "reason": "role is regression or capability"})
             continue
+        item, why = (case_item(doc.get("item")) if u.map is not None else
+                     (None, "" if doc.get("item") is None else "an item belongs to a mapped step's case"))
+        if why:
+            bad.append({"unit": unit, "case": cid, "reason": why})
+            continue
         ws = folder / "workspace"
         out.append(StepCase(unit=unit, case_id=str(doc.get("case_id") or cid), role=doc.get("role", "regression"),
                             inputs={str(k): str(v) for k, v in (doc.get("inputs") or {}).items()},
                             expect=tuple(doc.get("expect") or ()), covered=bool(doc.get("covered")),
-                            trials=int(doc.get("trials") or STEP_TRIALS), workspace=ws if ws.is_dir() else None))
+                            trials=int(doc.get("trials") or STEP_TRIALS), workspace=ws if ws.is_dir() else None,
+                            item=item))
     return out, bad
 
 
@@ -254,14 +288,46 @@ def run_checks(spec: WorkflowSpec, run_id: str) -> list[dict[str, Any]]:
 
 def _step_spec(spec: WorkflowSpec, case: StepCase) -> WorkflowSpec:
     """The one step as its own workflow: its prompt, tools, check, judge and budgets unchanged; what earlier
-    units would have produced comes from the case's inputs."""
+    units would have produced comes from the case's inputs. A mapped step keeps its map, whose list is the case's
+    one item, read from the artifact its source unit would have published (EVS-B33)."""
     u = spec.units[case.unit]
     gate = dataclasses.replace(u.gate, back_targets=(), fallback=None,
                                on_budget_spent="stop" if u.gate.on_budget_spent == "fallback" else u.gate.on_budget_spent)
     names = list(dict.fromkeys(["request", *case.inputs]))
+    units: dict[str, UnitSpec] = {case.unit: dataclasses.replace(u, gate=gate)}
+    order: tuple[str, ...] = (case.unit,)
+    if u.map is not None and case.item is not None:
+        source, key = u.map.items_from
+        item = case.item
+        names = [n for n in names if n != key]  # the source unit publishes it, as in a run
+        given = case.inputs.get(key)
+
+        def seed(ctx: Any) -> dict[str, str]:  # the artifact the map's list comes from: the case's file, or a list file
+            if given and (ctx.workdir / given).is_file():
+                return {key: given}
+            listed = ctx.workdir / ".tempergraph" / "case-items.json"
+            listed.parent.mkdir(parents=True, exist_ok=True)
+            listed.write_text(json.dumps([{"id": item.id, "text": item.text}]), encoding="utf-8")
+            return {key: listed.relative_to(ctx.workdir).as_posix()}
+
+        def one_item(ctx: Any) -> list[MapItem]:
+            return [item]
+
+        units = {source: UnitSpec(kind="script", gate=GateSpec(), script=ScriptSpec(
+            call=CallableRef(module=__name__, qualname="seed", func=seed), produces={key: "file"},
+            side_effects="workspace", summary="The artifact a mapped step's list is read from")),
+            case.unit: dataclasses.replace(units[case.unit], map=dataclasses.replace(
+                u.map, extract=CallableRef(module=__name__, qualname="one_item", func=one_item), on_empty="stop"))}
+        order = (source, case.unit)
     return dataclasses.replace(
-        spec, order=(case.unit,), units={case.unit: dataclasses.replace(u, gate=gate)}, outcome=None,
+        spec, order=order, units=units, outcome=None,
         input=InputDeclaration(kind="any", parameters=tuple(Param(name=n) for n in names)), settings={}, profiles={})
+
+
+def _start_inputs(spec: WorkflowSpec, case: StepCase) -> dict[str, str]:
+    """The case's inputs as the sub-workflow's start values: a mapped step's list key is the source unit's, not an input."""
+    m = spec.units[case.unit].map
+    return {k: v for k, v in case.inputs.items() if m is None or case.item is None or k != m.items_from[1]}
 
 
 def _git_repo(workspace: Path | None, into: Path) -> Path:
@@ -299,7 +365,8 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
         if settings is not None:
             rs = settings(rs)
         task = re.sub(r"[^A-Za-z0-9._-]", "-", f"ev-{run_id[:8]}-{case.case_id}-{trial}")[:64]
-        out = start(sub, task, {"request": case.inputs.get("request", ""), **case.inputs}, repo, registry, rs)
+        out = start(sub, task, {"request": case.inputs.get("request", ""), **_start_inputs(spec, case)}, repo,
+                    registry, rs)
         recs = _records(state_root_path(repo), sub.name, task)
         finished = out.exit_code is ExitCode.FINISHED
         failures = assertion_failures(case.expect, repo, gitmod.changed_paths(repo)) if finished else []
