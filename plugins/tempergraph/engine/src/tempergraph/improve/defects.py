@@ -55,21 +55,28 @@ def _finished(root: Path, workflow: str, task: str) -> bool:
 
 
 class _Names:
-    """What each workflow version declares, read once for a call."""
+    """What the workflow version of each thread declares, read once for a call."""
 
     def __init__(self) -> None:
         self._seen: dict[str, tuple[set[str], set[str]]] = {}
 
-    def of(self, spec: WorkflowSpec) -> tuple[set[str], set[str]]:
-        if spec.name not in self._seen:
-            from tempergraph.improve import child
+    def of(self, root: Path, spec: WorkflowSpec, workflow: str, task: str) -> tuple[set[str], set[str]]:
+        """The units and criterion ids of the version the thread ran on: the package content the thread holds (TPC-B1),
+        else, for a thread that holds none, the registered workflow."""
+        from tempergraph.improve import child
+        from tempergraph.package import held
+        from tempergraph.store.layout import run_dir
 
+        folder = run_dir(root, workflow, task)
+        key = str(folder)
+        if key not in self._seen:
             try:
-                names = child.declared_names(spec)
+                kept = held.load_held(folder, spec.name)
+                names = child.declared_names(kept.spec if kept is not None else spec)
             except Exception as exc:  # noqa: BLE001 - a version that cannot be read refuses, it never writes
                 raise DefectRefused("--thread names a workflow version that cannot be read") from exc
-            self._seen[spec.name] = (set(map(str, names["units"])), set(map(str, names["criteria"])))
-        return self._seen[spec.name]
+            self._seen[key] = (set(map(str, names["units"])), set(map(str, names["criteria"])))
+        return self._seen[key]
 
 
 def validate(root: Path, specs: Mapping[str, WorkflowSpec], row: Mapping[str, Any], names: _Names | None = None
@@ -96,7 +103,7 @@ def validate(root: Path, specs: Mapping[str, WorkflowSpec], row: Mapping[str, An
     workflow, task = split_thread(thread)
     if not _finished(root, workflow, task):
         raise DefectRefused("--thread is not a finished thread of the state root")
-    units, criteria = names.of(spec)
+    units, criteria = names.of(root, spec, workflow, task)
     if row["unit"] not in units:
         raise DefectRefused("--unit is not a unit of the thread's workflow version")
     if row["criterion"] != "none" and row["criterion"] not in criteria:

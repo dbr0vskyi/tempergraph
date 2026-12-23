@@ -115,6 +115,44 @@ def test_ppd_ac1_a_refusal_exits_2_names_the_option_and_writes_nothing(
     assert stored(repo) == before and hash_tree(state_root_path(repo)) == tree
 
 
+HELD_CODE = '''from tempergraph.api import Criterion, Gate, Judge, Step, Workflow, text
+
+
+def check(ctx):
+    return None
+
+
+def workflow():
+    return Workflow(
+        order=["held-unit"],
+        units={"held-unit": Step(prompt=text("prompts/draft.md"), tools=["read", "write"], produces={"notes": "file"},
+                                 summary="Write", timeout_s=60, model="medium",
+                                 gate=Gate(check=check, judge=Judge(stance="Verify.", brief="Read notes.md"),
+                                           criteria=[Criterion(id="c-held", text="Held", check_method="Read it")]))},
+    )
+'''
+
+
+def test_ppd_ac1_the_names_are_those_of_the_version_the_thread_holds(repo: Path, tmp_path: Path) -> None:  # PPD-AC1, AC 1
+    from tempergraph.package import held
+    from tempergraph.store.layout import run_dir
+
+    from .test_thread_package_content import write_package
+
+    root = write_package(tmp_path, "demo")  # a package named like the registered workflow, declaring other names
+    (root / "workflow" / "demo" / "__init__.py").write_text(HELD_CODE, encoding="utf-8")
+    held.hold(root, run_dir(state_root_path(repo), "demo", "T-1"), "demo")  # demo/T-1 ran on this version
+    argv = ["--kind", "stray_file", "--severity", "noted", "--decidable", "yes"]
+    for unit, crit, option in (("draft", "c-held", "--unit"), ("held-unit", "c-file", "--criterion")):
+        code, _, err = call(repo, "demo/T-1", "--unit", unit, "--criterion", crit, *argv)  # the registered version's
+        assert code == 2 and option in err and stored(repo) == b""
+    code, doc, err = call(repo, "demo/T-1", "--unit", "held-unit", "--criterion", "c-held", *argv)
+    assert code == 0, err
+    assert doc["records"][0]["unit"] == "held-unit"
+    code, _, err = call(repo, "demo/T-2", "--unit", "held-unit", "--criterion", "c-held", *argv)  # holds no copy
+    assert code == 2 and "--unit" in err
+
+
 def test_ppd_ac2_the_writer_is_person_only_for_a_person_and_no_option_sets_it(repo: Path) -> None:  # PPD-AC2, AC 2
     assert one(repo, signals=PERSON)["writer"] == "person"
     for signals in (AGENT, PIPELINE, NOSIGNAL):
