@@ -139,7 +139,7 @@ class Context:
         return self.start + self.seconds - self.reserve
 
     def call_limit(self) -> float:
-        return max(1.0, min(CALL_S, self.start + self.seconds - 1 - self.now()))
+        return max(1.0, min(CALL_S, self.wait_ends - self.now()))
 
     def run(self, argv: Sequence[str], *, limit: float | None = None) -> bytes:
         """One call of git or of the code host's tool: its output, or `host unavailable` when it is missing, takes
@@ -278,7 +278,7 @@ def remove_refs(ctx: Context) -> None:
             try:
                 subprocess.run(["git", "push", "--quiet", remote, "--delete", f"refs/heads/{ref}"], cwd=ctx.top,
                                env=ctx.env, stdin=subprocess.DEVNULL, capture_output=True,
-                               timeout=max(5.0, ctx.reserve), check=True)
+                               timeout=max(2.0, ctx.reserve / 2), check=True)
             except (OSError, subprocess.SubprocessError):
                 continue
             ctx.made.remove((remote, ref))

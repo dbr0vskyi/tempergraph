@@ -7,6 +7,8 @@ The stand-in is `World` of `test_ci_suite_source_reads.py`.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from tests.test_ci_suite_source_reads import (
@@ -15,6 +17,7 @@ from tests.test_ci_suite_source_reads import (
     World,
     all_jobs,
     expect_word,
+    load_program,
     world,  # noqa: F401  (the fixture)
 )
 
@@ -43,3 +46,14 @@ def test_a_job_with_no_conclusion_in_an_ended_run_is_still_running_not_a_fail(wo
     # CIS-B24, AC 3
     world.add_run(jobs=all_jobs({SUITE_JOBS[1]: ""}))
     expect_word(world.ask(ENGINE), world, ENGINE, "job still running")
+
+
+def test_one_call_of_the_host_leaves_the_reserve_of_the_wait() -> None:
+    # CIS-B13, AC 3: a call that hangs ends, with the removal of the ref after it, inside the seconds
+    program = load_program()
+    clock = [1000.0]
+    ctx = program.Context(commit="a" * 40, command=ENGINE, top=Path("."), env={}, now=lambda: clock[0],
+                          sleep=lambda s: None, start=1000.0, seconds=60.0)
+    assert ctx.call_limit() <= 60.0 - ctx.reserve
+    clock[0] = 1000.0 + 44.5
+    assert ctx.call_limit() <= 1.0 + 1e-9
