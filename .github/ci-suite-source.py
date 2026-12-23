@@ -325,8 +325,11 @@ def seconds_of(text: str) -> float:
 
 
 def _ignore_term() -> None:
+    """Ignore a second SIGTERM while the refs are removed, only when this program set its own handler (as a script);
+    a caller that runs `main` in its own process keeps its signals."""
     with contextlib.suppress(ValueError):  # not the main thread: the caller owns the signals
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if signal.getsignal(signal.SIGTERM) is _on_term:
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
 
 
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None, *,

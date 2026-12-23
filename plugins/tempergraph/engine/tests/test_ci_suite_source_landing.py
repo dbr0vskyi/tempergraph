@@ -139,3 +139,11 @@ def test_the_guide_says_how_a_ref_that_is_left_is_found_and_removed() -> None:
     assert "git ls-remote origin 'refs/heads/tg-ask/*'" in section
     assert "git push origin --delete" in section
     assert "ended by force" in section or "killed" in section
+
+
+def test_a_caller_that_runs_main_in_its_own_process_keeps_its_signal_handling(world: World) -> None:  # noqa: F811
+    # CIS-B17: only the program run as a script sets, and later ignores, SIGTERM
+    world.set_ask({})
+    before = signal.getsignal(signal.SIGTERM)
+    expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
+    assert signal.getsignal(signal.SIGTERM) is before
