@@ -123,7 +123,8 @@ def load(home: Path, state_root: Path | None = None) -> list[Sink]:
 
 
 def otlp_entries(home: Path, state_root: Path | None = None) -> list[dict[str, Any]]:
-    """The raw `otlp` entries in force; `telemetry.config.read` reads each. A file that `load` refuses gives none."""
+    """The raw `otlp` entries in force; `telemetry.config.read` reads each. An entry that `load` refuses raises
+    `SinkConfigError` here too."""
     return [e for e in _merged(home, state_root) if _sink(e) is None]
 
 

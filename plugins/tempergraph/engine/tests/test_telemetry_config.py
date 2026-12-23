@@ -18,8 +18,14 @@ from typing import Any
 
 import pytest
 
+from tempergraph.api import Setting
+from tempergraph.catalog import Catalog
 from tempergraph.observe import sinks
 from tempergraph.observe.telemetry import config, delivery, wire
+from tempergraph.store.layout import home_path, state_root_path
+
+from .fixtures.workflows import two_step
+from .test_cli import cli, happy
 
 # TEL-B51, written out so that a word added to the engine alone is noticed.
 WORDS = {"not_local", "unresolved", "bad_setting", "not_in_release", "no_extra", "no_headers", "moved", "redirect",
@@ -153,14 +159,22 @@ def test_header_lines_come_from_the_home_folder(tmp_path: Path) -> None:  # TEL-
         assert CANARY not in repr(refused) and CANARY not in refused.cause
 
 
-def test_only_the_two_files_set_a_level(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # TEL-AC17, AC 3
-    home, root = tmp_path / "home", tmp_path / "root"
+def test_only_the_two_files_set_a_level(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # TEL-AC17, AC 3
+    home, root = home_path(), state_root_path(repo)
     for folder, extra in ((home, {"content": "messages"}), (root, {"conventions": "both"})):
         (folder / "config").mkdir(parents=True)
         (folder / "config" / "sinks.json").write_text(json.dumps({"schema_version": 1, "sinks": [
             {"name": "obs", "kind": "otlp", "endpoint": LOOPBACK, **extra}]}))
     for name in ("TEMPERGRAPH_CONTENT", "CONTENT", "OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT"):
         monkeypatch.setenv(name, "tools")
+    # a package that declares a level of its own, run with a level asked on the command line
+    declares = two_step(settings={"content": Setting(kind="choice", default="tools", choices=["none", "tools"])})
+    catalog = Catalog(specs={"demo": declares})
+    run = ("run", "demo", "notes", "--json", "--task-id")
+    code, _, err = cli(repo, happy(), *run, "T-1", "--set", "content=tools", catalog=catalog)
+    assert code == 2 and "content" in err  # no key of that name sets anything
+    code, _, err = cli(repo, happy(), *run, "T-2", "--set", "settings.content=tools", catalog=catalog)
+    assert code == 0, err
     [entry] = sinks.otlp_entries(home, root)  # the state root's entry replaces the home folder's
     s = config.read(entry, home)
     assert (s.reason, s.content, s.conventions, s.local_only, s.private_hosts) == (None, "none", "both", True, ())
