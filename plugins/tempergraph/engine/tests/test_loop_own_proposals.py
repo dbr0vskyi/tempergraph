@@ -323,11 +323,41 @@ class Refusing(MemoryCodeHost):
         raise CodeHostError("no right to open a pull request")
 
 
+@pytest.mark.parametrize("opens", [True, False])
+def test_lop_ac7_the_runs_exit_code_is_the_same_whether_the_pull_request_opens(
+        repo: Path, pkg: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opens: bool) -> None:
+    # LOP-AC7 (LOP-B9), AC 4: the loop runs inside the command here, so its failure could reach the exit code
+    with_origin(repo, tmp_path)
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    host = MemoryCodeHost() if opens else Refusing()
+
+    def run_step(req: SessionRequest) -> SessionResult:
+        (req.workdir / "notes.md").write_text("# Added\n# Changed\n# Fixed\n# Removed\n")
+        return answer("Wrote notes.md\nARTIFACT notes: notes.md")
+
+    ex = standin("claude", steps=[run_step, drafting()], judges=[judged(), judged(), judged()])
+    drain = child.drain
+
+    def with_a_finding(**kw: Any) -> list[dict[str, Any]]:
+        for path in child.tickets_dir(home_path()).glob("*.json"):  # a clean run has nothing to propose from
+            doc = json.loads(path.read_text())
+            doc.pop("artifact", None)
+            path.write_text(json.dumps({**doc, "review": "off", "fingerprints": ["fp"],
+                                        "lenses": {"friction": False, "outcome": False}}))
+        return drain(**kw, host=lambda: host)
+
+    monkeypatch.setattr(child, "drain", with_a_finding)
+    finding(repo, "T-0")
+    code, _, err = cli(repo, ex, "run", WF, "v1.2", "--task-id", "T-1", catalog=Catalog(specs={WF: load(pkg)}))
+    assert code == 0, err
+    (opened,) = [r for r in rows(child.loop_log(state_root_path(repo), WF, "T-1")) if r["kind"] == "loop_opened"]
+    assert bool(opened["pull_request"]) is opens
+
+
 @pytest.mark.parametrize("how", ["refuses", "unreachable", "no_gh"])
 def test_lop_ac7_a_pull_request_that_cannot_open_fails_nothing(repo: Path, pkg: Path, tmp_path: Path,
                                                                monkeypatch: pytest.MonkeyPatch, how: str) -> None:
-    # LOP-AC7 (LOP-B9), AC 4: the child is a process of its own after the run's exit, so a child that ends without
-    # an error leaves the run's exit code as it was
+    # LOP-AC7 (LOP-B9), AC 4
     with_origin(repo, tmp_path)
     hosts: dict[str, Any] = {"refuses": Refusing(), "unreachable": MemoryCodeHost(down=True), "no_gh": GhCodeHost()}
     if how == "no_gh":
