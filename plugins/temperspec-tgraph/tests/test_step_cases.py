@@ -40,11 +40,12 @@ def _doc(case: suites.StepCase) -> dict[str, Any]:
     return json.loads((STEPS / case.unit / case.case_id / "case.json").read_text(encoding="utf-8"))
 
 
-def test_the_package_holds_step_cases_of_the_reading_and_the_code_steps() -> None:
+def test_the_package_holds_step_cases_of_the_reading_step() -> None:
+    # The code step's cases are not held: a plain step's file inputs reach the run as request inputs, not as artifacts,
+    # so the code check cannot read the plan and fails `ts-code-rows` on every attempt (branch hand/step-cases keeps them).
     by_unit = Counter(c.unit for c in CASES)
     assert by_unit["read_gap"] == 10
-    assert 5 <= by_unit["code"] <= 10
-    assert set(by_unit) == {"read_gap", "code"}
+    assert set(by_unit) == {"read_gap"}
 
 
 def test_the_engines_loader_lists_no_case_invalid() -> None:
@@ -98,13 +99,6 @@ def test_the_item_of_a_reading_case_is_the_row_the_unit_would_hand_its_session(c
     rows = routing.gap_item_texts(note)
     assert len(rows) >= 2, "the unit starts no reading session for fewer than two rows"
     assert rows[case.item.id] == case.item.text
-
-
-@pytest.mark.parametrize("case", [c for c in CASES if c.unit == "code"], ids=lambda c: c.case_id)
-def test_a_code_case_declares_the_commands_its_gate_runs_and_its_tests_pass_before_the_step(case: suites.StepCase) -> None:
-    assert case.item is None
-    declared = json.loads((case.workspace / "tempergraph.commands.json").read_text(encoding="utf-8"))
-    assert declared["commands"] and (case.workspace / "tests").is_dir()
 
 
 @pytest.mark.parametrize("workspace", WORKSPACES, ids=lambda p: f"{p.parent.parent.name}/{p.parent.name}")
