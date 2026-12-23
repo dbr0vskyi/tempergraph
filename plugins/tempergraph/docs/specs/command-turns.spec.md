@@ -71,7 +71,7 @@ WHEN the settings catalog is read THE engine SHALL hold at scope `run` the key `
 
 ### TRN-B27 A repository declares the commands that are long
 
-WHEN a command is about to start and its words, after any leading `cd <folder> &&`, begin with a prefix that `tempergraph.commands.json` at the root of the workspace lists under `long_commands` ([CHK-B11](check-contract-and-command-runs.spec.md)) THE engine SHALL call it long (TRN-B25) unless it is short (TRS-B1, TRS-B2); a command that is such a prefix and nothing more is long whatever its records say.
+WHEN a command is about to start and its words, after any leading `cd <folder> &&`, begin with a prefix that `tempergraph.commands.json` at the root of the workspace lists under `long_commands` ([CHK-B11](check-contract-and-command-runs.spec.md)) THE engine SHALL call it long (TRN-B25) unless it is short (TRS-B1, TRS-B2); a prefix alone or with options alone is long whatever its records say (TRS-B1).
 
 - GIVEN a file whose `commands` list `make test` and `make lint` and whose `long_commands` list `make test` WHEN `make test unit` is about to start with no recorded run THEN it is long, and `make lint` and `make testing` are not
 - GIVEN that declaration and a recorded run of 1 s of the 100 s it can be given WHEN `make test` is about to start THEN it is long, and `make test unit` with that record is short (TRS-B1)

@@ -148,6 +148,33 @@ def names_only_files(forms: Sequence[tuple[str | None, tuple[str, ...]]], argv: 
     return False
 
 
+def names_a_path(prefixes: Sequence[str], argv: Sequence[str], cwd: str | None, workdir: Path) -> bool:
+    """TRS-B1: whether the words after the longest declared prefix that begins the command name at least one existing
+    path of the workspace (a `::` suffix cut off). A word that starts with `-` is an option and the word after it is
+    taken as its value, so neither names a path; a command of options alone is the whole suite."""
+    matched = [p.split() for p in prefixes if p and tuple(argv[:len(p.split())]) == tuple(p.split())]
+    if not matched:
+        return False
+    rest = list(argv[len(max(matched, key=len)):])
+    base = workdir / cwd if cwd else workdir
+    value = False
+    for w in rest:
+        if w.startswith("-"):
+            value = True
+            continue
+        if value:
+            value = False
+            continue
+        name = w.split("::", 1)[0]
+        try:
+            if name and not name.startswith("/") and ".." not in name.split("/") and _plain(name) \
+                    and (base / name).exists():
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
     """TRN-B27: whether a prefix is whole words at the start of the command's words."""
     return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)

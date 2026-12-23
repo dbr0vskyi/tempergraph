@@ -30,6 +30,7 @@ from tempergraph.run.commands import (
     declared_long,
     environment_loops,
     long_commands,
+    names_a_path,
     names_only_files,
     python_path_outside,
     resolve_command,
@@ -495,15 +496,16 @@ class CheckContext:
         """TRN-B25, TRN-B27, TRS-B1, TRS-B2: why the command does or does not take the machine's turn, a word of the closed
         set `declared`, `recorded_long`, `recorded_short`, `listed_files`, or "" for a command that nothing declares or
         records. The thread's records decide when it has a run of the command; with none, a declared command is long
-        unless it names only declared test files. A command that is exactly a declared prefix is always `declared`."""
+        unless it names only declared test files. A command that is a declared prefix with options alone, which names no
+        path, is always `declared`: it is the whole suite."""
         if self.turn_home is None or self.turn_lock is None:
             return ""
         prefixes = long_commands(self.workdir)
         declared = declared_long(prefixes, cmd.argv)
         argv = tuple(scrub(a) for a in cmd.argv)
         rows = store_rows(self.reuse_store)
-        if declared and any(tuple(cmd.argv) == tuple(p.split()) for p in prefixes):
-            return "declared"
+        if declared and not names_a_path(prefixes, cmd.argv, cmd.cwd, self.workdir):
+            return "declared"  # TRS-B1: a prefix alone or with options alone is the whole suite, whatever its records say
         if latest_record(rows, argv, cmd.cwd) is not None:
             if not is_short(rows, argv, cmd.cwd, limit, self.short_share):
                 return "recorded_long"

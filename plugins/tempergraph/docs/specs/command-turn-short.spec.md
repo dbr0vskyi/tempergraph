@@ -19,12 +19,12 @@ A repository declares a long command by its first words ([TRN-B27](command-turns
 
 ## Behaviours
 
-### TRS-B1 A declared command that the thread's records show short is short
+### TRS-B1 A declared command that names a path and that the thread's records show short is short
 
-WHEN a command begins with a prefix under `long_commands`, has at least one word after it, and the thread's `command_runs.jsonl` holds a run of the same command (KIL-B7) none of which was killed and the longest of which took at most `command_turn_short_share` times the seconds it can be given (TRN-B25) THE engine SHALL call it short and start it without the machine's turn; a command that is a listed prefix and nothing more is long whatever its records say.
+WHEN a command begins with a prefix under `long_commands`, the words after the longest such prefix name at least one path that exists in the workspace (a word that starts with `-` is an option and the word after it its value, so neither names a path), and the thread's `command_runs.jsonl` holds a run of the same command (KIL-B7) none of which was killed or ended at its limit and the longest of which took at most `command_turn_short_share` times the seconds it can be given (TRN-B25) THE engine SHALL call it short and start it without the machine's turn; a run that finished with any exit code, a failure within the threshold included, counts; a command that is a listed prefix alone, or a listed prefix followed by options alone, names no path, is the whole suite and is long whatever its records say.
 
-- GIVEN `make test` under `long_commands`, a share of 0.25, 100 s that `make test unit` can be given and a record of it of 20 s WHEN it is about to start while another run holds the turn THEN it starts at once, and `make test` alone with that record waits
-- GIVEN that record and a second one of 60 s or one killed at its limit WHEN it is about to start THEN it is long
+- GIVEN `make test` under `long_commands`, a share of 0.25, 100 s that `make test unit` can be given, an existing file `unit` and a record of it of 20 s WHEN it is about to start while another run holds the turn THEN it starts at once, and `make test`, `make test -q` and `make test -q -x` with a failed record of 2 s each wait
+- GIVEN `make test unit -q` and a failed record of 2 s WHEN it is about to start THEN it is short, and with a second record of 60 s or one killed at its limit it is long
 
 ### TRS-B2 A declared command that names only declared test files is short
 
@@ -78,7 +78,7 @@ WHEN the settings catalog is read THE engine SHALL hold at scope `run` the keys 
 
 ## Acceptance criteria
 
-- TRS-AC1 (TRS-B1): A fixture command under a declared prefix with a recorded run within the share starts at once while another run holds the turn, with no `turn_wait` record, one with no record waits, one recorded over the share or killed waits, a command that is the prefix alone waits whatever its records say, and a command recorded short that then runs past the share waits at its next start
+- TRS-AC1 (TRS-B1): A fixture command under a declared prefix with a recorded run within the share starts at once while another run holds the turn, with no `turn_wait` record, one with no record waits, one recorded over the share or killed waits, a command that is the prefix alone, or the prefix with options alone (`-q`, `-q -x`), waits whatever its records say, including a failed record of 2 s, and one that names an existing file starts after such a record, and a command recorded short that then runs past the share waits at its next start
 - TRS-AC2 (TRS-B2): A fixture repository whose file lists a form starts a command that names only existing files of it, within `command_turn_short_files`, at once beside a holder, and takes the turn for one with an option, a folder, a missing file, a path outside the workspace or too many files, for one a record shows long, and for a file with no form
 - TRS-AC3 (TRS-B3, TRS-B5): With two other runs holding slots a fixture short command waits and starts when one ends, a command of its own run's slot never waits, a slot of a gone run is free within 5 seconds, a slot is freed when the command ends, and a preview leaves the command to the gate while no slot is free and starts it after
 - TRS-AC4 (TRS-B4): A fixture short command with no free slot and `command_turn_wait_s` 2 writes `waiting` and `spent`, returns a run marked `turn_spent` that started no process, and writes no record when a slot is free

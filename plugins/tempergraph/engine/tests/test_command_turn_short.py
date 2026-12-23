@@ -10,16 +10,32 @@ from tempergraph.durability.lock import RunLock
 from tempergraph.run import command_turn
 from tempergraph.run.checks import (
     CheckContext,
+    _store,
     command_entries,
     command_run_from,
     reuse_key,
     store_rows,
 )
-from tempergraph.run.commands import ResolvedCommand
+from tempergraph.run.commands import CommandRun, ResolvedCommand
 
-from .test_command_turn_checks import Fake, _ctx, _declare, _long_store
+from .test_command_turn_checks import Fake, _ctx, _long_store
+from .test_command_turn_checks import _declare as _declare_prefix
 from .test_commands_left_to_the_gate import _record, base_repo  # noqa: F401
 from .test_settings import go, row, spec
+
+
+def _declare(repo: Path, prefix: str = "sleep") -> None:
+    """`prefix` is declared long, and the files `0.2` and `0.3` exist, so `sleep 0.2` names a path (TRS-B1)."""
+    _declare_prefix(repo, prefix)
+    for name in ("0.2", "0.3"):
+        (repo / name).write_text("x")
+
+
+def _failed(store: Path, argv: tuple[str, ...], seconds: float, *, killed: bool = False) -> None:
+    """A record of a run that failed fast (exit code 1), or was killed at its limit."""
+    r = CommandRun(argv=argv, exit_code=-9 if killed else 1, finished=not killed, timed_out=killed,
+                   outcome="killed" if killed else "finished", limit_s=100, duration_s=seconds, prefix=argv[0])
+    _store(store, "k", r)
 
 
 def _forms(repo: Path, *entries: str, long: str = "sleep") -> None:
@@ -338,3 +354,39 @@ def test_trs_ac6_the_two_settings_have_their_defaults_and_bounds() -> None:
             assert go(spec(), {key: value})[1] == []
     res, _ = go(spec(), {"run.command_turn_short_slots": 3})
     assert row(res, "run.command_turn_short_slots")["layer"] == "flag"
+
+
+# -- options alone are the whole suite (TRS-AC1) ------------------------------------------------------------------
+
+def test_trs_ac1_a_prefix_with_options_alone_is_long_whatever_its_records_say(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    repo, base = base_repo
+    _declare(repo)
+    store = tmp_path / "runs.jsonl"
+    for argv in (("sleep", "-q"), ("sleep", "-q", "-x"), ("sleep", "-k", "0.2"), ("sleep", "-q", "0.2")):
+        _failed(store, argv, 2.0)  # a failed run of 2 s proves nothing for a command that names no path
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=store, holder=True, wait_s=2, fake=Fake())
+    for text in ("sleep -q", "sleep -q -x", "sleep -k 0.2", "sleep -q 0.2"):
+        assert _word(ctx, text) == "declared", text
+    r = ctx.run("sleep -q -x", timeout_s=100)
+    assert r.turn_spent and _states(calls) == ["waiting", "spent"]
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trs_ac1_a_command_that_names_a_path_is_short_by_a_failed_fast_record_and_never_by_a_killed_one(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    repo, base = base_repo
+    _declare(repo)
+    store = tmp_path / "runs.jsonl"
+    _failed(store, ("sleep", "0.2", "-q"), 2.0)  # base proofs fail fast by design: a failed record counts
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=store, holder=True, wait_s=2, fake=Fake())
+    assert _word(ctx, "sleep 0.2 -q") == "recorded_short"
+    r = ctx.run("sleep 0.2 -q", timeout_s=100)  # a path first, then an option: starts beside the holder
+    assert r.turn == "recorded_short" and not r.turn_spent and calls == []
+    _failed(store, ("sleep", "0.3", "-q"), 2.0, killed=True)
+    assert _word(ctx, "sleep 0.3 -q") == "recorded_long"
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()

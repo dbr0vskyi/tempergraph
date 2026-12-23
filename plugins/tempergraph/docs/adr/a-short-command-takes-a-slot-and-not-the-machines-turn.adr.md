@@ -6,6 +6,25 @@ A command that names a handful of test files begins with the same words as the w
 
 This record replaces [`the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls`](the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls.adr.md) whole. It changes which declared commands take the turn and what bounds the others, and when a command's key is taken; it restates the rest of that decision, which stands.
 
+## What the earlier record decided and what this one changes
+
+The measurement this rests on is "Which machine turns were needed, which were avoidable" (2026-12-22, 14 threads, 2026-12-19 to 22): 139 of 178 turns taken were commands that ran under ten minutes; they waited 45.5 hours and ran 0.8 hours, behind one-hour suites. Of the earlier record's rules:
+
+Kept as they were:
+- one turn for every run on a home folder, held by one run at a time and shared by that run's own commands, freed when the last command ends or the holder's run lock is gone
+- runs that wait take the turn in the order of their first ask, one place per run, and the record of a wait names its place, the number ahead and the holder
+- a wait counts against no limit, ends after `command_turn_wait_s` (3,600) seconds in which the turn passed to no other run, and pauses the gate with `machine_busy` (a script's with `environmental`); a home folder that cannot be written starts the command without a wait
+- a command is long when its thread's records hold a run of it killed at its limit or over `command_turn_short_share` (0.25) of its seconds; a command with no record and no declaration starts at once
+- every finished command leaves a row, and no call reuses a row whose own call asked for none
+- a preview takes the turn only when no run holds or waits for it, else leaves the command to the gate
+
+Changed:
+- a declared command (a prefix under `long_commands`) is no longer long whatever its records say: with a path of the workspace among its words it is short when its records are all within the share, and, with no record, when it names only files of a declared test-file form up to `command_turn_short_files` (40)
+- a declared prefix alone, or with options alone, is the whole suite and stays long whatever its records say (the earlier record did not tell it from a command naming files)
+- a short command takes no turn: it takes one of `command_turn_short_slots` (2) slots held by other runs, waits for a slot as for the turn, and a preview leaves it to the gate when none is free
+- a command that asked for reuse takes its key again after a wait and its row names the tree it ran on, marked `tree_moved` when that differs
+- a record names, by one closed word, why a command took or did not take the turn
+
 ## Current state
 
 - A waiter polls the turn file every half second and the first poll after a release takes it, so no order is chosen and no file records who waits (`plugins/tempergraph/engine/src/tempergraph/run/command_turn.py` lines 23 and 94-135).
@@ -116,7 +135,7 @@ We will take option A. A gate's check, a run alone and a script start a long com
 - The first start of a command that nothing shows long is not protected, so a suite run first beside another run's suite may be slowed past its limit and killed once; the owner accepted the price on 2026-12-06. Limited by: the declaration of the repository's suites and the row of the first run. Noticed by: a `command_killed` pause whose entry has `overlapped` true and a `last_finished_s` of null.
 - A command not long in its records is slowed past its limit, or a declaration makes commands long that are not, or a holder's runner is lost while its command goes on. Limited by: the share of 0.25, a kill that makes the command long, whole-word prefixes, the command's own limit and TRN-B4. Noticed by: a `command_killed` pause whose `last_finished_s` is within the share, and `turn_wait` records of state `spent`.
 
-- A short command called short by a quick failure on record runs beside another run's suite in its next, longer start. Limited by: a prefix alone never is short, the longest record decides, the slots, and a run over the share makes it long. Noticed by: a `command_killed` pause whose entry has `overlapped` true and a `turn` of `recorded_short`.
+- A command that names a path and has a quick failure on record is called short and runs beside another run's suite in its next, longer start. Limited by: a prefix alone or with options alone never is short, only a command that names an existing path can be, the longest record decides, the slots, and a run over the share makes it long. Noticed by: a `command_killed` pause whose entry has `overlapped` true and a `turn` of `recorded_short`.
 - A run of an earlier engine version in the same home folder ignores the slots and takes the turn for every declared command. Limited by: one engine version for the runs of a machine; the older run only waits more. Noticed by: `taken` records of short commands with no `turn` word.
 
 ## Assumptions

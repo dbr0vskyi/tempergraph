@@ -89,6 +89,26 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "capability",
+      "detect": [],
+      "subject": "`author verify` and `upgrade-check --stamp` leave a package's stamp and authoring record untouched when their content is the same, and their time fields keep the time that content was first recorded",
+      "migrate": {
+        "action": "none",
+        "reason": "a stamp and an authoring record that hold the same content are no longer rewritten; no setting, declaration or stored document needs a change, and no reader of either file uses its time as a freshness window"
+      },
+      "line": "Verifying a package again with nothing changed no longer rewrites its stamp and authoring files, so a run's tree stays the same.",
+      "group": "Runs",
+      "proof": [
+        "AVR-AC5",
+        "AVR-AC6"
+      ],
+      "note": "`tempergraph author verify` and the stamp it writes at rung 10 compare what they would write with the file on disk. When only the time (`stamped_at`, `verify.at`) would differ, the file is left as it is, byte for byte, and the `--json` report names it in `unchanged`. When a digest, a version, a list or a rung's state differs, the file is rewritten with a new time as before. A time now says when the content was first recorded. A workflow that regenerates these files before a check no longer gives every attempt a new tree, so a command's earlier result can be reused."
+    },
+    {
+      "id": "E0.13.0-6",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
       "subject": "A declared command that names only test files, or that earlier runs show finishing well within its limit, no longer waits for another run's suite; a stored run names the tree it ran on.",
       "detect": [],
       "migrate": {

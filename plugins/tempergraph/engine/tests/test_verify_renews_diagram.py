@@ -84,7 +84,7 @@ def test_a_shape_change_is_renewed_by_the_verification(pkg: Path, tmp_path: Path
     assert stamp["shape_digest"] == model["digest"] != first_stamp["shape_digest"]
     assert to_mermaid(model) in (pkg / "diagram" / "workflow.md").read_text()
     assert stamp["stamped_at"] != first_stamp["stamped_at"]
-    assert _json(pkg / "authoring.json")["verify"]["at"] != first_at
+    assert _json(pkg / "authoring.json")["verify"]["at"] == first_at  # its content (ok, rungs) did not change (AVR-B3)
 
 
 def test_an_unchanged_shape_leaves_the_diagram_bytes(pkg: Path, tmp_path: Path) -> None:
