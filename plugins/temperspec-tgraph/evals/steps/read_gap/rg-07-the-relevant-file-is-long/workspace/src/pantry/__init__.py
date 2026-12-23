@@ -1,0 +1,1 @@
+"""pantry: a kitchen inventory."""

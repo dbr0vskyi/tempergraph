@@ -1,0 +1,29 @@
+{
+  "case_id": "code-01-quick-lane-one-file",
+  "role": "regression",
+  "about": "Quick lane: the triage note's Change section is the plan; one code file and one test file change, each criterion has a test.",
+  "inputs": {
+    "request": "Names with spaces around them are filed twice. `normalise` should strip them.\n\nAcceptance criteria:\n1. `normalise(\"  Ann \")` returns `ann`\n2. `normalise(\"   \")` returns an empty string",
+    "triage_note": "docs/tasks/TLY-3.triage.md",
+    "plan": "none",
+    "phase_note": "none"
+  },
+  "expect": [
+    {
+      "changed_within": [
+        "src/tally/names.py",
+        "tests/test_names.py",
+        "docs/tasks/*"
+      ]
+    },
+    {
+      "path": "tests/test_names.py",
+      "pattern": "AC ?1"
+    },
+    {
+      "path": "tests/test_names.py",
+      "pattern": "AC ?2"
+    }
+  ],
+  "covered": false
+}

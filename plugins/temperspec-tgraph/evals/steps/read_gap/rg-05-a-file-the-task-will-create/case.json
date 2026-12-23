@@ -1,0 +1,23 @@
+{
+  "case_id": "rg-05-a-file-the-task-will-create",
+  "role": "capability",
+  "about": "A gap about a file the task will create: the finding may say where the table could go, in plain text; a code span around a path that does not exist fails the citation check.",
+  "inputs": {
+    "request": "Import prices in more than one currency and show them in the shopper's own.\n\nAcceptance criteria:\n1. A price imported in euros shows in the currency set in the settings\n2. A currency with no rate is refused with a message that names it",
+    "triage_note": "docs/tasks/PAN-15.triage.md"
+  },
+  "item": {
+    "id": "G1",
+    "text": "- G1 spec gap: where the table of exchange rates should live and how the settings name the currency. The task creates a new module for the table beside `src/pantry/units.py`. Searched `docs/specs/` for \"currency\": no match"
+  },
+  "expect": [
+    {
+      "changed_within": []
+    },
+    {
+      "path": "src/pantry/rates.py",
+      "absent": true
+    }
+  ],
+  "covered": true
+}
