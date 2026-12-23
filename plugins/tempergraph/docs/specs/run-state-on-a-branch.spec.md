@@ -9,6 +9,7 @@ A paused run resumes only where its state root is. Until pipelines arrive, a per
 - `caller-provenance.spec.md`: caller provenance
 - `local-observability-store.spec.md`: state root top level (LOS-B7)
 - `overview.spec.md`: observability never changes a run (OVR-B4)
+- `real-run-tryouts.spec.md`: the tried change that keeps a thread on the machine (TRY-B23)
 - `security.spec.md`: canary (SEC-B2); scrubbing (SEC-B8)
 - `state-and-run-migration.spec.md`: state and run migration across releases
 - `supervision-metrics.spec.md`: supervision metrics
@@ -47,7 +48,7 @@ WHEN a pull or resume meets a lease held by another machine THE engine SHALL ref
 
 ### CAR-B5 Carry verbs
 
-WHEN carrying is asked for THE engine CLI SHALL accept `run … --carry` for a new thread and `resume <workflow> <thread> --carry` for an existing one, refusing with exit 2 at start where there is no git repository or no remote; and offer `carry push|pull|status|drop <workflow> <thread> [--remote <name>] [--force] [--json]`, `carry push` pushing now and being refused while the run is running in another process, `carry status` comparing the local and remote `seq` and showing the lease, and `carry drop` deleting the branch at a person's word for a thread that will not be resumed; each machine keeping its own record of a carried thread in `runs/<workflow>/<task_id>/carry.local.json` (on or off, remote, state, last pushed `seq`), never carried.
+WHEN carrying is asked for THE engine CLI SHALL accept `run … --carry` for a new thread and `resume <workflow> <thread> --carry` for an existing one, refusing with exit 2 at start where there is no git repository or no remote, and refusing to carry a thread that uses a tried or kept change ([TRY-B23](real-run-tryouts.spec.md)); and offer `carry push|pull|status|drop <workflow> <thread> [--remote <name>] [--force] [--json]`, `carry push` pushing now and being refused while the run is running in another process, `carry status` comparing the local and remote `seq` and showing the lease, and `carry drop` deleting the branch at a person's word for a thread that will not be resumed; each machine keeping its own record of a carried thread in `runs/<workflow>/<task_id>/carry.local.json` (on or off, remote, state, last pushed `seq`), never carried.
 
 - GIVEN a repository with no remote WHEN `run notes --carry` starts THEN it exits 2
 
