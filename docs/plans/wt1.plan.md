@@ -1,7 +1,7 @@
 ---
 task: wt1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/parallel-reading.spec.md, plugins/temperspec-tgraph/docs/specs/triage.spec.md]
 ---
 
