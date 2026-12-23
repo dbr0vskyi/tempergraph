@@ -147,7 +147,7 @@ def test_srv_ac61_show_lists_each_dropped_observation(repo: Path) -> None:  # SR
     dropped = [obs("made_up", "prompt", [99], note=CANARY),
                obs("tool_thrash", "prompt", [], note=CANARY),
                obs("tool_thrash", "brief", [1, CANARY], note=CANARY),
-               obs("tool_thrash", "prompt", note=CANARY)]
+               obs("tool_thrash", "prompt", ["1"], note=CANARY)]  # a turn given as digits is the turn it names
     want = [("unknown", [99], "unknown_category"), ("tool_thrash", [], "turn_not_in_view"),
             ("tool_thrash", [1], "remedy_not_allowed"), ("tool_thrash", [1], "fact_not_held")]
     block = "```json\n" + json.dumps({"observations": dropped, "conformance": [], "none_found": False}) + "\n```"
@@ -176,6 +176,12 @@ def test_srv_ac61_show_lists_each_dropped_observation(repo: Path) -> None:  # SR
         json.dumps({"session_key": "review.1.step", "observations": [stored]}), encoding="utf-8")
     code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-1", "--json")
     assert doc["sessions"][1]["dropped"] == [{"category": "tool_thrash", "turns": [2], "reason": "not_recorded"}]
+
+
+def test_srv_ac61_show_lists_the_drops_of_a_sub_workflows_session(tmp_path: Path) -> None:  # SRV-AC61, AC 4
+    write_session(tmp_path, "setup/draft.1.judge")
+    reviewed(tmp_path, {"setup/draft.1.judge": [obs("made_up", "brief")]})
+    assert shown(tmp_path)["setup/draft.1.judge"] == ([], [("unknown", "unknown_category")])
 
 
 def test_a_kept_out_of_reach_observation_reaches_the_loop_as_any_other(tmp_path: Path) -> None:  # AC 9

@@ -31,15 +31,28 @@ A stored session with the doubled events is still counted twice there, in the ma
 
 TSA-B2, TSA-B6, TSA-B9, TSA-B11 and TSA-B12 are not made false. The audit derives a judge's grant from the judge's `tools` or its read-only view set, and reads the start tool list from the journal; this change alters neither.
 
+## Review findings fixed
+
+The review sent three blocking findings back. Each new or changed case was seen failing before its fix.
+
+- Finding 1: an MCP view a judge called is no longer listed as unused, in a digest or in a view (`test_review_unit_declaration.py::test_srv_ac64_a_called_mcp_view_is_not_unused`).
+- Finding 2: a reader's and a sub-workflow judge's judgement record is now found, and the declarations hold each sub-workflow unit's judge views under `<unit>/<child unit>` (`test_srv_ac64_a_sub_workflows_judge_has_its_own_tools`, `test_srv_ac64_a_reader_of_a_run_has_the_views_its_judgement_records`, `test_srv_ac64_a_reader_of_a_map_item_finds_its_judgement`).
+- Finding 3: `improve review show` gives the turn of a dropped observation that cited it as digits (`test_review_observations.py::test_srv_ac61_show_lists_each_dropped_observation`).
+
+Findings 4 and 5 do not block and are not changed. Finding 4: `outside_workspace` also counts a served call into a folder granted to the judge, as SRV-B57 words it. Finding 5: SRV-B57 does not say why only web addresses are read as the sign of a missing kind of tool.
+
+One more limit of the same kind, not changed: the kept notes the proposer reads (`review.kept_notes`) still skip the review of a sub-workflow child's session, as they did before this task.
+
 ## Verification
 
-The four commands of the plan are run through the preview after this report is written, and the gate runs them itself. The first preview failed on `mypy` (see below) and passed `ruff check`; it left both `pytest` commands to the gate. What was seen:
+The four commands of the plan are run through the preview after this report is written, and the gate runs them itself. In an earlier visit a preview failed on `mypy`, passed `ruff check` and left both `pytest` commands to the gate. What was seen:
 
 - `cd plugins/tempergraph/engine && python -m pytest`: the whole suite was not run by any phase. The phases ran their own test files, each new test seen failing first. After the join's edits, `test_review_refusals.py`, `test_review_unit_declaration.py`, `test_review_observations.py` and `test_review_recheck.py` ran together: 38 passed.
 - `cd plugins/tempergraph/engine && ruff check src tests`: passed in the first preview, before the one-line `mypy` fix.
 - `cd plugins/tempergraph/engine && mypy`: the first preview found one error that phase p4 had introduced in `cli/improve_review.py` (iterating a value typed as possibly `None`). After the fix it reports no issues in 275 files, and `test_review_recheck.py` and `test_review_observations.py` ran again: 13 passed.
 - The gate's first attempt failed `ts-code-named` at AC 2 and started no command: the multi-line `parametrize` decorator stood between the test and the comment that carries its ids. In the three test files with such a test, the comment now stands directly above the `def` line, and the four files ran again: 38 passed.
 - After the second attempt's review, the tag `AC 1` was removed from the view's refusal test, and the out-of-reach test gained a case where a refused call is the only limit. `test_review_refusals.py` and `test_review_observations.py` then ran: 19 passed.
+- After the review findings were fixed, `test_review_unit_declaration.py`, `test_review_observations.py`, `test_review_refusals.py` and `test_review_recheck.py` ran together: 45 passed. No other test file was run for those fixes, although they touch `improve/record.py`, which every run's exit calls.
 - `cd site && python -m pytest`: not run before the gate.
 - `python .github/check-versions.py --base origin/main --head HEAD` (named by the request, not by the plan): passed for 5 plugins, over the committed phases.
 
@@ -47,6 +60,8 @@ The four commands of the plan are run through the preview after this report is w
 
 - Row 4.7: the change note `E0.13.0-10` has kind `added`, not the row's `behaviour`, because the request asks for one `added` note written for a user. The difference lies in the plan's row.
 - Row 3.2: the test has one case the row does not list, a refused call as the only limit, because the listed refused-call case also reaches outside the workspace and would pass without the refused-call check.
+- Row 2.3: `improve/record.py` also declares the judge views of sub-workflow units, which the row does not list; without it a child's judge with no judgement record read "not known" (finding 2).
+- Row 3.9: `improve review show` now reads the review folder with its subfolders. A sub-workflow child's session key names a folder, so `show` listed none of its observations, kept or dropped, which acceptance criterion 4 does not allow (`test_review_observations.py::test_srv_ac61_show_lists_the_drops_of_a_sub_workflows_session`).
 - Row 3.8: `run` calls the new `review.reason` through the alias `_drop_reason`, because its `reason` parameter hides the name.
 - Row 4.4: phase p4 took every logged turn as the view's turns for a record with neither `view_turns` nor an earlier `review_planned`, which the row does not state. The join removed that fallback: such a record now counts as not checked. The engine writes `review_planned` before every `review_done`, so records it wrote are unaffected.
 - The join fixed three missing spaces around `=` and after a comma in `cli/improve_review.py` (rows 3.10, 4.5) and `improve/digest.py` (rows 2.4, 3.5).

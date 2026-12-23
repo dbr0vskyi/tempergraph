@@ -288,8 +288,13 @@ def session_tools(session_dir: Path, key: str, executor: str | None, unit_decl: 
     record, the view set the run recorded for the judgement of its attempt, the gate's judge views; None when none does.
     """
     caps = DECLARED.get(str(executor or ""))
-    unit, attempt, _ = parse_key(key)
+    unit, attempt, kind = parse_key(key)
+    child, _, leaf = unit.rpartition("/")  # SWF-B8: a child's key reads `<unit>/<child unit>`, its records name both
     item = _item(key)
+    if kind == "reader":  # its own list item follows the attempt's in its key; the judgement record has the attempt's
+        own = next((str(r.get("reader") or "") for r in records
+                    if r.get("kind") == "reader" and r.get("session_key") == key), "")
+        item = item.removesuffix(own).removesuffix("-") if own else item
 
     def named(names: Iterable[Any]) -> list[str]:
         if caps is None:
@@ -300,15 +305,20 @@ def session_tools(session_dir: Path, key: str, executor: str | None, unit_decl: 
         if r.get("ev") == "session_started" and (got := named(r.get("tools") or ())):
             return got
     for r in reversed(records):
-        if r.get("kind") == "judgement" and r.get("unit") == unit and str(r.get("item") or "") == item \
-                and int(r.get("attempt") or 1) == attempt and (got := named(r.get("views") or ())):
+        if r.get("kind") == "judgement" and r.get("unit") == leaf and str(r.get("child") or "") == child \
+                and str(r.get("item") or "") == item and int(r.get("attempt") or 1) == attempt \
+                and (got := named(r.get("views") or ())):
             return got
     return list((unit_decl or {}).get("judge_tools") or ()) or None
 
 
-def _unused(tools: Sequence[str] | None, used: Iterable[Any]) -> list[str]:
-    """SRV-B55: a judge-side session's own tools that it did not call; none when its tools are not known."""
-    return sorted(set(tools or ()) - set(used))
+def _unused(tools: Sequence[str] | None, executor: str | None, calls: Iterable[tuple[str, Any]]) -> list[str]:
+    """SRV-B55: a judge-side session's own tools that it did not call; none when its tools are not known. `calls` are
+    the (tool name, journal capability) pairs; a call is matched by the capability its name has among the tools, since
+    the journal says only `mcp` for an MCP view that the tools name `mcp:<server>/<tool>`."""
+    caps = DECLARED.get(str(executor or ""))
+    used = {(capability_of(caps, name) if caps else None) or capability for name, capability in calls}
+    return sorted(set(tools or ()) - used)
 
 
 def restated(session_dir: Path, doc: Mapping[str, Any], unit_decl: Mapping[str, Any] | None,
@@ -328,7 +338,8 @@ def restated(session_dir: Path, doc: Mapping[str, Any], unit_decl: Mapping[str, 
         return out, None
     had = session_tools(session_dir, str(doc.get("session_key") or session_dir.name), doc.get("executor"), unit_decl,
                         records)
-    out["declared_unused"] = _unused(had, (r.get("capability") for r in tools.values() if r.get("calls")))
+    out["declared_unused"] = _unused(had, doc.get("executor"),
+                                     ((name, r.get("capability")) for name, r in tools.items() if r.get("calls")))
     return out, had
 
 
@@ -400,7 +411,7 @@ def build(session_dir: Path, run_rec: Mapping[str, Any], unit_decl: Mapping[str,
     }
     if doc["kind"] in JUDGE_KINDS:  # SRV-B55: the judge's own tools, nothing of the judged step
         had = session_tools(session_dir, key, run_rec.get("executor"), unit_decl, records)
-        doc["declared_unused"] = _unused(had, used_caps)
+        doc["declared_unused"] = _unused(had, run_rec.get("executor"), ((c.name, c.capability) for _, c in calls))
         opened = {p for p in read_paths if p}
         doc["reads"] = sorted(filter(None, (identity.request_digest(p) for p in opened)))
         if counted:  # SRV-B38: a null `changed_base` has no count to carry

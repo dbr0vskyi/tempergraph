@@ -670,6 +670,12 @@ def out_of_reach(session_dir: Path, d: Mapping[str, Any], had: Sequence[str] | N
     return any(WEB_ADDRESS.search(text) for text in cited)
 
 
+def _turns(obs: Mapping[str, Any]) -> list[int]:
+    """The turns an observation cites: the integers of its `turns`, one given as digits included."""
+    cited = obs.get("turns")
+    return [int(n) for n in cited if isinstance(n, int) or str(n).isdecimal()] if isinstance(cited, list) else []
+
+
 def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int], *,
           beyond_reach: bool = False) -> str:
     """SRV-B20, model-free: `kept` or `unsupported`. `beyond_reach` is the session's `out_of_reach` fact."""
@@ -680,7 +686,7 @@ def reason(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[in
            beyond_reach: bool = False) -> str | None:
     """SRV-B58: the first check of the citation check that the observation fails; None when it is kept."""
     cat = str(obs.get("category") or "")
-    turns = [int(n) for n in obs.get("turns") or [] if isinstance(n, int) or str(n).isdigit()]
+    turns = _turns(obs)
     if cat not in CATALOG:
         return "unknown_category"
     if not turns or any(n not in view_turns for n in turns):
@@ -972,13 +978,13 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
     sessions = []
     folder = review_dir(root, workflow, task)
     weights = repeat.recorded(root, workflow, task)  # SRV-B27: the finding corroborates its own category and unit
-    for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+    for f in sorted(folder.rglob("*.json")) if folder.is_dir() else ():  # a sub-workflow's key names a folder
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         unit = digestmod.parse_key(str(doc.get("session_key")))[0]
-        kept = [{**o, "corroborated": True, "review_weight": weights[(unit, str(o.get("category")))]}
+        kept =[{**o, "corroborated": True, "review_weight": weights[(unit, str(o.get("category")))]}
                 if (unit, str(o.get("category"))) in weights else o
                 for o in doc.get("observations") or [] if o.get("check") == "kept"]
         sessions.append({"session_key": doc.get("session_key"),
@@ -996,9 +1002,8 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
 
 def _dropped(o: Mapping[str, Any]) -> dict[str, Any]:
     """SRV-B59: what a dropped observation shows: its category, turns and reason word, nothing else of it."""
-    category, why, turns = str(o.get("category")), str(o.get("reason")), o.get("turns")
-    return {"category": category if category in CATALOG else "unknown",
-            "turns": [n for n in turns if type(n) is int] if isinstance(turns, list) else [],
+    category, why = str(o.get("category")), str(o.get("reason"))
+    return {"category": category if category in CATALOG else "unknown", "turns": _turns(o),
             "reason": why if why in REASONS else "not_recorded"}
 
 
