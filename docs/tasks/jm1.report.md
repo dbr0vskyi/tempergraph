@@ -1,0 +1,34 @@
+# Code report: jm1
+
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_judge_grades_shown.py::test_gjf_ac7_a_paused_thread_shows_each_grade_not_met` |
+| AC 2 | done | `plugins/tempergraph/engine/tests/test_judge_grades_kept.py::test_gjf_ac6_a_reread_keeps_the_first_grades_it_replaced` |
+| AC 3 | done | `plugins/tempergraph/engine/tests/test_judge_counts.py::test_a_flip_needs_a_cited_file_that_did_not_change_jbc_ac3_jbc_ac8` |
+| AC 4 | done | `plugins/tempergraph/engine/tests/test_report_judges.py::test_report_judges_is_labelled_and_states_its_window_jbc_ac6` |
+| AC 5 | done | `plugins/tempergraph/engine/tests/test_judge_fault_findings.py::test_jff_ac1_a_pause_names_the_criteria_it_pauses_for` |
+| AC 6 | done | `plugins/tempergraph/engine/tests/test_judge_fault_backlog.py::test_jff_ac5_a_cluster_holds_the_sums_of_its_findings_facts_and_another_cause_holds_none` |
+| AC 7 | done | `plugins/tempergraph/engine/tests/test_judge_fault_matching.py::test_jff_ac6_a_named_finding_comments_on_the_open_issue_of_its_catch_all` |
+| AC 8 | done | `plugins/tempergraph/engine/tests/test_judge_text_canary.py::test_jff_ac7_no_canary_reaches_a_finding_an_issue_a_comment_or_a_report` |
+| AC 9 | done | `plugins/tempergraph/engine/tests/test_judge_fault_filing.py::test_jff_ac3_three_runs_under_three_requests_file_one_issue_with_no_judge_asked` |
+
+## Verification
+
+Each phase ran only the test files its rows name, as the phase notes say. This visit is the join: it changed no source or test file, only the plan's status and this report.
+
+- Phase 1: `tests/test_detail.py`, `tests/test_judge_reread.py`, `tests/test_stop_document_full_local.py` passed, including `test_monitor_fixtures_match_the_engine`.
+- Phase 2: `tests/test_judge_counts.py`, `tests/test_report_judges.py` passed (10 tests, `-n 0`); both failed first on the missing `judge_counts` module.
+- Phase 3: `tests/test_judge_fault_findings.py`, `test_judge_fault_filing.py`, `test_judge_fault_backlog.py`, `test_judge_counts.py` passed. `test_friction_causes.py`, `test_friction_rate_causes.py`, `test_loop_report_closed_sets.py`, `test_loop_child.py`, `test_filing_rule_from_runs.py`, `test_improve.py` passed before a typing-only edit to `judge_counts.py`, and were not rerun. `ruff check src tests` and `mypy` were clean at the end of the phase.
+- Phase 4: `tests/test_judge_fault_matching.py` and `tests/test_judge_text_canary.py` passed (8 tests, `-n 0`).
+- The plan's verification commands (`cd plugins/tempergraph/engine && python -m pytest`, `ruff check src tests`, `cd plugins/temperspec-tgraph && python -m pytest`, `cd plugins/doc-refresh-tgraph && python -m pytest`, `cd plugins/tempergraph/engine && mypy`) run once through `tempergraph self-check` at the end of this visit; the gate runs them itself.
+
+## Deviations
+
+- Rows 1.12 and 1.13: the plan says `plugins/tempergraph-monitor/tests/fixtures/detail-paused.json` and `documents.ts` are written by `make_fixtures.py` and never edited by hand. That script is not an allowed command, so phase 1 edited both by hand (`judge.grades` on the three judged attempts with blockers, and `pause.grades`). The values are guessed from the engine code (evidence `missing`, place and fix `the judge gave none`); `test_monitor_fixtures_match_the_engine` compares only shape, and it passes. They should be regenerated with the script at the landing review. `run-paused.jsonl` and `status.json` were not edited: `status.json` already matches and the change adds no event.
+- Phase 2, choices the plan left open: the counts reader pairs flips by unit and item when the attempt number rises, finds the answer to a pause in the next `human` record (`operator_reason`), and fails a MET grade when a later gate of the thread grades the same criterion id UNMET. `graded` is a plain count, and the `judge_error` figure also carries `not_given`. The loop entry's `judge_faults` holds label, rows, `not_derived`, `rows_total` and `rows_at_minimum`. The row marks were written with six Edit calls, not one edit, because the sed attempt was denied.
+- Phase 3: `causes.derive` gained an optional `history` keyword (not in row 3.5) so a repeated block can read earlier visits and the answering `human` record, and `record_exit` passes the thread log. The row 3.1 tests call `causes.derive` directly for pauses and `record_exit` for flips and fingerprints. A pause not yet answered at segment exit reads `not answered`. The backlog test calls `proposals.clusters`, not the `improve backlog` command.
+- Phase 4: the phase's source changes (`filing.py`, `prebinding.py`, `issue_context.py`) were made before the two test files were written (SRC-B6 may flag this). It cannot be undone now. The two new tests were never run against the base commit, so I have not seen them fail there.
+- Phase 4, step 7: a search of the specs for "catch-all" and "companion" found only `judge-fault-findings.spec.md` and the specs README. No spec is made false.
+- Specs read for step 7 outside the plan's front matter: none beyond the phase notes above; no plan fault found.

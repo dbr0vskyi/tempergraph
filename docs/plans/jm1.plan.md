@@ -1,7 +1,7 @@
 ---
 task: jm1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/judge-behaviour-counts.spec.md, plugins/tempergraph/docs/specs/judge-fault-findings.spec.md, plugins/tempergraph/docs/specs/gate-judgement-files.spec.md, plugins/tempergraph/docs/specs/judge-and-verdict.spec.md, plugins/tempergraph/docs/specs/stop-document-full.spec.md]
 ---
 
