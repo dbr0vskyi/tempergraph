@@ -8,6 +8,10 @@ The stand-in is `World` of `test_ci_suite_source_reads.py`.
 from __future__ import annotations
 
 import shutil
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -91,3 +95,19 @@ def test_a_ref_that_already_exists_is_never_pushed_over_or_removed(world: World)
     expect_word(res, world, ENGINE, "not pushable")
     assert world.made_refs() == [f"refs/heads/tg-ask/{world.sha[:12]}-00000000"]
     assert world.ref_log() == []
+
+
+def test_a_source_that_is_told_to_end_removes_its_ref(world: World) -> None:  # noqa: F811
+    # CIS-B17, AC 5: SIGTERM while it waits for the run it asked for
+    world.set_ask({"status": "in_progress", "conclusion": None})
+    where = world.repo
+    proc = subprocess.Popen([sys.executable, str(where / ".github" / "ci-suite-source.py")], cwd=where,
+                            env=world.env(ENGINE, 100, None), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    deadline = time.monotonic() + 30
+    while not world.made_refs() and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert world.made_refs(), "the program never pushed its ref"
+    time.sleep(0.5)
+    proc.send_signal(signal.SIGTERM)
+    proc.communicate(timeout=30)
+    assert world.made_refs() == []

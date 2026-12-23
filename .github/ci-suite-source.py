@@ -29,6 +29,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import time
@@ -84,6 +85,14 @@ SUITES: dict[str, Suite] = {
     "cd plugins/release-notes-tgraph && python -m pytest": Suite(_SUITE_JOBS, False),
     "cd site && python -m pytest": Suite(("site",), True),
 }
+
+
+class Terminated(BaseException):
+    """The program was told to end (SIGTERM): the refs it made are removed first."""
+
+
+def _on_term(signum: int, frame: object) -> None:
+    raise Terminated
 
 
 class Fail(Exception):
@@ -314,6 +323,13 @@ def seconds_of(text: str) -> float:
         return 0.0
 
 
+def _ignore_term() -> None:
+    try:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    except ValueError:  # not the main thread: the caller owns the signals
+        pass
+
+
 def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None, *,
          now: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
          top: Path | None = None) -> int:
@@ -332,8 +348,11 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         except Fail as failed:
             word = failed.word
         finally:
+            _ignore_term()
             remove_refs(ctx)
     except Exception:
+        return 2
+    except Terminated:
         return 2
     text = "\n".join(verdict.lines) if verdict else ""
     print(json.dumps({"commit": ctx.commit, "command": ctx.command, "finished": verdict is not None,
@@ -344,4 +363,5 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, _on_term)
     sys.exit(main())
