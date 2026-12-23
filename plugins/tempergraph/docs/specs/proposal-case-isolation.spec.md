@@ -8,7 +8,7 @@ What the improvement loop can read and change of the cases a proposal is graded 
 
 - `improvement-proposals.spec.md`: the author of a proposal (PRP-B13), weakening (PRP-B2), the trial of a grader proposal (PRP-B5), the decision rule (PRP-B19), the draft pull request (PRP-B8), the result comment (PRP-B25), showing a record (PRP-B22)
 - `improvement-data.spec.md`: the loop report and its funnel (IMD-B22)
-- `judge-calibration.spec.md`: the calibration cases of a gate and an invalid case (JCL-B9), `tune` and `holdout` (JCL-B11), stale labels (JCL-B12), the score and its case-set digest (JCL-B14)
+- `judge-calibration.spec.md`: the calibration cases of a gate and an invalid case (JCL-B9), `tune` and `holdout` (JCL-B11), stale labels (JCL-B12), the score and its case-set digest (JCL-B14), the cases a score reads (JCL-B28)
 - `cause-analysis.spec.md`: the analysis and its session (CAN-B1), a changed package refused (CAN-B6)
 - `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5), the read of the caller (PRV-B12), its classification (PRV-B13), the refusal of `--relayed` on a call that decides nothing (PRV-B14), the options (PRV-B18), the phrases of a relay (PRV-B24)
 - `proposer-brief.spec.md`: the cause file the proposer is offered (PBR-B3)
@@ -77,7 +77,7 @@ WHEN the package's `evals` is a link to a folder inside the package under anothe
 
 ### PCI-B4 Both arms of a grader trial are scored against the cases of the package before the patch
 
-WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spec.md)) THE engine SHALL score both arms against the gate's calibration cases ([JCL-B9](judge-calibration.spec.md)) as the package held them before the patch: the same cases, each with the labels and the fixture it held then.
+WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spec.md)) THE engine SHALL score both arms against the gate's calibration cases ([JCL-B9](judge-calibration.spec.md)) as the package held them before the patch: the same cases, each with the labels, built answers and fixture it held then.
 
 - GIVEN a person's patch that edits a brief and relabels a case WHEN the proposal is trialled THEN arm B is judged against the label the case held before the patch
 - GIVEN a patch that adds a reviewed case WHEN the proposal is trialled THEN the case is in no pair
@@ -85,7 +85,7 @@ WHEN a proposal of side `grader` is trialled ([PRP-B5](improvement-proposals.spe
 
 ### PCI-B14 A pair compares the two arms on the same labels
 
-WHEN a trial of a proposal of side `grader` pairs its cases THE engine SHALL pair a case only when arm B can score it on every label that arm A scored it on (PCI-B15 names what stops it), the figures of both arms for the pair being over those labels and no others.
+WHEN a trial of a proposal of side `grader` pairs its cases THE engine SHALL pair a case only when arm B can score it on every label that arm A scored it on, a built answer counting as one (JCL-B28) and PCI-B15 naming what stops it, the figures of both arms for the pair being over those labels and no others.
 
 - GIVEN a reviewed case with two labels, each naming a different criterion, and a patch that rewords the criterion of one WHEN the trial is recorded THEN the case is in no pair and is listed (PCI-B9)
 - GIVEN the same case and a patch that rewords no criterion WHEN the trial is recorded THEN the case is in a pair whose figure for each arm is over both labels
@@ -93,10 +93,11 @@ WHEN a trial of a proposal of side `grader` pairs its cases THE engine SHALL pai
 
 ### PCI-B15 An unscorable case has one reason of a closed set
 
-WHEN the engine lists a case under `unscorable` (PCI-B9) THE engine SHALL give it as `why` the first of `invalid` (a label names a criterion that arm B's gate does not declare), `candidate` (the case is not reviewed), `fixture_changed` (its fixture changed since its labels were reviewed) and `labels_stale` (a label is stale for arm B) that applies to it, or `other` when none applies ([JCL-B9](judge-calibration.spec.md), [JCL-B12](judge-calibration.spec.md)).
+WHEN the engine lists a case under `unscorable` (PCI-B9) THE engine SHALL give it as `why` the first of `invalid` (JCL-B9, by arm B's gate), `candidate` (it is `candidate` with no built answer), `fixture_changed` (its fixture changed since arm A's labels were given) and `labels_stale` (one of arm A's labels is stale or does not count for arm B) that applies, or `other` when none does ([JCL-B9](judge-calibration.spec.md), [JCL-B12](judge-calibration.spec.md)).
 
 - GIVEN a case with a label that names a criterion the patch renames and another that names a criterion it rewords WHEN the trial is recorded THEN the case is listed once, with `why` `invalid`
-- GIVEN a case that arm A scores and that arm B finds not reviewed, finds with a fixture changed since its labels were reviewed, or neither scores nor lists a reason for WHEN the trial is recorded THEN it is listed with `why` `candidate`, `fixture_changed` or `other` and is in no pair
+- GIVEN a case that arm A scores and that arm B finds `candidate` with no built answer, finds with a fixture changed since its labels were reviewed, or neither scores nor lists a reason for WHEN the trial is recorded THEN it is listed with `why` `candidate`, `fixture_changed` or `other` and is in no pair
+- GIVEN a built `candidate` case that arm A scores (JCL-B28) and a patch that rewords the criterion of its only built answer WHEN the trial is recorded THEN it is listed with `why` `labels_stale`, not `candidate`
 
 ### PCI-B9 A grader trial lists the cases its patch left unscorable
 
@@ -186,7 +187,7 @@ WHEN `improve propose <workflow> <cluster> --patch <file>` is called THE engine 
 - PCI-AC20 (PCI-B18): Against a fixture with a copy of `evals` that an earlier session left beside the proposer's worktrees, `improve propose` with a stand-in session ends as it does with no such copy, names the copy's path and its worktree in its output and in the proposal's record, and leaves the copy with its files unchanged; with no such copy it names none
 - PCI-AC4 (PCI-B4): Against a fixture grader proposal of a person's patch that edits a brief and relabels one case, the trial scores arm B against the label the case held before the patch; a patch that adds a reviewed case leaves it in no pair and a patch that removes a case leaves it in the pairs
 - PCI-AC16 (PCI-B14): Against a fixture package with reviewed cases, one of which holds two labels that name two criteria, `improve trial` of a person's grader patch that rewords one of those criteria, of one that renames one and of one that rewords both leaves that case in no pair and lists it, and of one that changes neither puts it in a pair whose figure for each arm is over both labels; for a case with a label that is stale before the patch, a patch that restores the criterion text that label records leaves the figure of each arm over the labels that were current before the patch
-- PCI-AC17 (PCI-B15): Against a fixture package with reviewed cases, `improve trial` lists a case with a label that names a renamed criterion and another that names a reworded one once, with `why` `invalid`, and lists a case that arm A scores and arm B finds not reviewed with `candidate`, one whose fixture arm B finds changed since its labels were reviewed with `fixture_changed` and one that arm B neither scores nor lists a reason for with `other`, none of them in a pair
+- PCI-AC17 (PCI-B15): Against a fixture package with reviewed cases and a built `candidate` case, `improve trial` lists a case with a label that names a renamed criterion and another that names a reworded one once, with `why` `invalid`, and lists a case that arm A scores and arm B finds `candidate` with no built answer with `candidate`, one whose fixture arm B finds changed since its labels were reviewed with `fixture_changed`, the built case whose answer's criterion the patch rewords with `labels_stale` and one that arm B neither scores nor lists a reason for with `other`, none of them in a pair
 - PCI-AC10 (PCI-B9): Against a fixture package with reviewed calibration cases, `improve trial` of a person's grader patch that rewords a criterion that a label of one case names, of one that renames a criterion id that a label of another case names, and of one that does both, records `unscorable` with its `count` and each such case's `case` and `why` (`labels_stale` for the reworded criterion, `invalid` for the renamed one) and puts every case that holds no label of those criteria in a pair; `improve trial` of a patch that changes no criterion text and no criterion id lists no case and puts every case that arm A scores in a pair
 - PCI-AC11 (PCI-B10): `improve trial` of each proposal of PCI-AC10 that lists a case gives in its output the number of listed cases and each listed case's id with its reason, `improve trial --json` and `improve show` of it print the record with `unscorable`, and `improve trial` of the proposal that changes neither prints no case as unscorable
 - PCI-AC12 (PCI-B11): Against a fixture package, `improve trial` of a grader patch that leaves 3 cases unscorable beside 7 won pairs writes counts of 7 wins, no loss and no tie, so that no listed case is in them ([PRP-B19](improvement-proposals.spec.md))

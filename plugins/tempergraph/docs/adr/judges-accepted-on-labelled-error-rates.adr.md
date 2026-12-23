@@ -1,5 +1,7 @@
 # Accept a judge on its two error rates over a labelled gold set, bounded from below
 
+Replaced by [`evidence-about-a-judge-counts-by-kind-and-a-person-is-optional`](evidence-about-a-judge-counts-by-kind-and-a-person-is-optional.adr.md), which restates what still holds.
+
 | | |
 |---|---|
 | Status | proposed |
