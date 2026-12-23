@@ -20,9 +20,11 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 
 ## Changed documents
 
+- Landing note: the behaviours this note calls JCL-B28 to JCL-B31 and JCL-AC21 to JCL-AC25 were JCL-B25 to JCL-B28 and JCL-AC16 to JCL-AC20 in the run, renamed because trunk took those ids; JCL-B28 to JCL-B31 and JCL-AC22 to JCL-AC25 now live in `plugins/tempergraph/docs/specs/built-calibration-cases.spec.md`, beside trunk's JCL-B27 (the seed cases of a scaffold) and JCL-AC18 to JCL-AC20, which moved there with it to keep `judge-calibration.spec.md` within its size limit. No id was changed except these.
+
 - `plugins/tempergraph/docs/specs/judge-evidence.spec.md`: new (JEV-B1 to JEV-B21, JEV-AC1 to JEV-AC13)
 - `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md`: FBK-B2, FBK-B9, FBK-B10, FBK-B11, FBK-B12, FBK-B13, FBK-B18 (new), FBK-B19 (new), FBK-AC4, FBK-AC6, FBK-AC10, `Depends on`
-- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: Purpose, `Depends on`, JCL-B6, B9, B12, B14, B15, B16 (the link to the new record), B18, B20 (a scenario), B21, B24, B28 to B31 (new), JCL-AC9, AC11, AC12, AC21 to AC25; JCL-B3 and JCL-B17 are untouched
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: Purpose, `Depends on`, JCL-B6, B9, B12, B14, B15, B16 (the link to the new record), B18, B20 (a scenario), B21, B24, JCL-AC9, AC11, AC12, AC21; JCL-B3 and JCL-B17 are untouched
 - `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md`: Purpose, `Depends on`, LPC-B3, LPC-AC3
 - `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md`: `Depends on`, LIF-B15, LIF-B16, LIF-AC11
 - `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md`: `Depends on`, PCI-B4, PCI-B14, PCI-B15, PCI-AC17
@@ -133,7 +135,7 @@ The specs let only a person's or a fact's label grade a judge and only a person'
 
 - `plugins/tempergraph/docs/specs/judge-evidence.spec.md` (JEV-B1 to JEV-B21, JEV-AC1 to JEV-AC13): the behaviours to build
 - `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md` (FBK-B8, B9, B10, B11, B12, B13, B18, B19, FBK-AC4, AC6, AC10): the label row, figures, grade, parameters and queue
-- `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, B12, B14, B15, B17, B18, B28 to B31, JCL-AC9, AC21 to AC25): the cases, staleness, the share, the digest, the new verb and the lines of `evals bar`
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, B12, B14, B15, B17, B18, JCL-AC9, AC21; and in `built-calibration-cases.spec.md` B28 to B31, AC22 to AC25): the cases, staleness, the share, the digest, the new verb and the lines of `evals bar`
 - `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B3, LPC-AC3): a proposed label beside a built answer
 - `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md` (LIF-B15, LIF-B16, LIF-AC11): the cases a score and a replay run
 - `plugins/tempergraph/docs/specs/proposal-case-isolation.spec.md` (PCI-B4, B14, B15, PCI-AC17): what both arms of a trial read, and why a case is unscorable
