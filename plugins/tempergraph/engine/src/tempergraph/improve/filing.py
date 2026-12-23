@@ -42,7 +42,10 @@ DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue
 COUNT_CAUSES = frozenset({"retry_passed_unchanged"})  # FFD-B7: files by the pattern rule alone, with no judge answer
 ANSWER_SECTION_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged",
                                    "retry_same_failure", "resume_no_progress"})  # ISS-B19: `## What was answered`
-NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing"})  # FFD-B17: the detail names the failing thing
+JUDGE_FAULT_CAUSES = frozenset({"judge_unread_place", "judge_unverifiable", "judge_repeated_block", "judge_flip"})
+# JFF-B4: a judge's fault is decided by the pattern rule alone; the friction judge is never asked about it
+NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing",
+                           *JUDGE_FAULT_CAUSES})  # FFD-B17: the detail names the failing thing
 THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
 
 
@@ -284,7 +287,7 @@ def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, 
     """The decision of a friction finding that files by its count alone, whatever its judge answered (FFD-B7, FFD-B8),
     or None for a finding its judge's answers decide."""
     f = c.finding
-    if base in COUNT_CAUSES:  # FFD-B7: `retry_passed_unchanged` files by the pattern rule alone
+    if base in COUNT_CAUSES or base in JUDGE_FAULT_CAUSES:  # FFD-B7, JFF-B4: files by the pattern rule alone
         counts, met = _pattern(c, history, now)
         if met:
             return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)

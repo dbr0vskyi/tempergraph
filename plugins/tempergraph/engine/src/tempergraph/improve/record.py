@@ -20,7 +20,7 @@ from tempergraph import identity
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.improve import causes as causemod
 from tempergraph.improve import digest as digestmod
-from tempergraph.improve import lenses
+from tempergraph.improve import judge_counts, lenses
 from tempergraph.model import flow
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import run_dir
@@ -182,8 +182,8 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
 
 
 ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "repeat_class", "signals",
-                 "failed", "errors", "sessions")  # ids only: `repeat_class` and `signals` (RPC-B1: words and numbers),
-# `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2)
+                 "failed", "errors", "sessions", "repeat_facts")  # ids only: `repeat_class` and `signals` (RPC-B1:
+# words and numbers), `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2), `repeat_facts` (JFF-B5: counts)
 
 
 def _side(code: str, executor: str | None) -> str:
@@ -228,7 +228,7 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
     (autonomy `record`, a dry run) and, for a friction fault, the loop log holds a judge answer for the fingerprint.
     Read at every final exit of the thread."""
     from tempergraph.improve import child
-    from tempergraph.improve.filing import COUNT_CAUSES, THREAD_COUNT_CAUSE
+    from tempergraph.improve.filing import COUNT_CAUSES, JUDGE_FAULT_CAUSES, THREAD_COUNT_CAUSE
 
     held =[f for f in read_findings(root, workflow, task_id) if f.get("segment_exit") == 3
             and str(f.get("thread")) == thread]
@@ -246,7 +246,7 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
         if fp in in_tickets:
             continue
         made = _when(f.get("at"))
-        by_count = str(f.get("cause") or "").split(":", 1)[0] in (*COUNT_CAUSES, THREAD_COUNT_CAUSE)  # SIL-B35
+        by_count = str(f.get("cause") or "").split(":", 1)[0] in (*COUNT_CAUSES, *JUDGE_FAULT_CAUSES, THREAD_COUNT_CAUSE)  # SIL-B35
         friction = f.get("class") == "fault" and f.get("lens") not in ("outcome", "review") and not by_count
         covered = any(fps and fp in fps and (made is None or ts is None or ts >= made)
                       for ts, fps in started) and (not friction or str(fp) in answered)
@@ -288,7 +288,15 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
     ivs = [r for r in ledger if r.get("kind") == "intervention" and r.get("thread_id") == thread
            and str(r.get("ts") or "") >= since and (not seg_start or str(r.get("ts") or "") <= seg_start)]
     starter = next((r.get("caller") or {} for r in records if r.get("kind") == "run_started"), {})
-    found = causemod.derive(seg, ivs, row.get("grants") or (), starter=starter)
+    own = len(seg) <= len(records) and (not seg or all(a is b or a == b for a, b in zip(
+        seg, records[len(records) - len(seg):], strict=True)))
+    history = records if own else list(seg)  # the thread's records up to this segment's end (JFF-B5)
+    found = causemod.derive(seg, ivs, row.get("grants") or (), starter=starter, history=history if own else None)
+    flipped: dict[tuple[str, str], int] = {}
+    for unit, _item, crit in judge_counts.flips(history, len(history) - len(seg)):  # JFF-B2: the segment's flips
+        if causemod.ID_SHAPE.match(crit):
+            flipped[(unit, crit)] = flipped.get((unit, crit), 0) + 1
+    found += [{"unit": u, "cause": f"judge_flip:{c}", "count": n, "failed": [c]} for (u, c), n in flipped.items()]
     decls = unit_decls(spec)
     try:  # SRV-B11, SRV-B12: digests first, their causes join the findings; never changes the exit (OVR-B4)
         digests = digestmod.write_segment(root, spec.name, task_id, seg, decls)

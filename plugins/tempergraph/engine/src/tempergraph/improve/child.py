@@ -643,7 +643,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     except Exception:  # noqa: BLE001
         answered = {}
     recorded = recorded_judgements(root, wf, task) if (t.get("lenses") or {}).get("friction") else {}
-    unanswered = [f for f in faults if str(f.get("fingerprint")) not in recorded]  # SIL-B49: one answer per fingerprint
+    unanswered = [f for f in faults if str(f.get("fingerprint")) not in recorded  # SIL-B49: one answer per fingerprint
+                  and str(f.get("cause") or "").split(":", 1)[0] not in filing.JUDGE_FAULT_CAUSES]  # JFF-B4: the program decides
     judged = {k: v for k, v in recorded.items() if k in {str(f.get("fingerprint")) for f in faults}}
     if (t.get("lenses") or {}).get("friction") and unanswered and not capped:
         ex = registry.get(str(t.get("executor") or "claude"))

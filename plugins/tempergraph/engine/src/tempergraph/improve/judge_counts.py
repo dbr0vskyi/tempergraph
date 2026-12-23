@@ -8,7 +8,7 @@ not a calibration: nothing here is read by `evals bar` (JBC-B12, JBC-B13).
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -191,6 +191,102 @@ def _judgement(j: _Judged, before: _Judged | None, mets: list[tuple[str, str, _J
                 if j.grades.get(crit) == "MET" and int(fact.get("changed") or 0) == 0:
                     f.count += 1
                     row(before.unit, crit).faulted.add(before.jid)
+
+
+def _item(r: Mapping[str, Any]) -> str:
+    return "" if r.get("item") in (None, "", "none") else str(r["item"])
+
+
+def pause_criteria(pause: Mapping[str, Any], judged: Mapping[str, Any] | None) -> list[str]:
+    """JFF-B1: the criteria a pause names, as ids only: the blockers of the gate's last judgement for an unread place,
+    those of them graded UNVERIFIABLE for an unresolved gap, the criteria that repeat for a repeated block."""
+    reason = pause.get("reason")
+    if reason == "block_repeat":
+        return [str(e["criterion"]) for e in pause.get("block_repeat") or ()
+                if isinstance(e, Mapping) and e.get("criterion") is not None]
+    if judged is None:
+        return []
+    blockers = [str(b) for b in judged.get("blockers") or ()]
+    if reason == "unread_place":
+        return blockers
+    if reason == "unresolved_gap":
+        grades = _grades(judged)
+        return [b for b in blockers if grades.get(b) == "UNVERIFIABLE"]
+    return []
+
+
+def flips(log: Sequence[Mapping[str, Any]], start: int = 0) -> list[tuple[str, str, str]]:
+    """JFF-B2: one `(unit, item, criterion)` for each flip (JBC-B6) whose second judgement sits at `start` or later in
+    `log`: a grade not met whose cited files are as they were at the next attempt's MET."""
+    out: list[tuple[str, str, str]] = []
+    last: dict[tuple[str, str], tuple[Mapping[str, Any], dict[str, str]]] = {}
+    for n, rec in enumerate(log):
+        if rec.get("kind") != "judgement":
+            continue
+        grades = _grades(rec)
+        if not grades:
+            continue
+        key = (str(rec.get("unit")), _item(rec))
+        before = last.get(key)
+        last[key] = (rec, grades)
+        if before is None or n < start or int(rec.get("attempt") or 0) <= int(before[0].get("attempt") or 0):
+            continue
+        since = rec.get("files_since")
+        for crit, status in before[1].items():
+            fact = since.get(crit) if isinstance(since, dict) else None
+            if status in NOT_MET and isinstance(fact, dict) and int(fact.get("cited") or 0) > 0 \
+                    and int(fact.get("changed") or 0) == 0 and grades.get(crit) == "MET":
+                out.append((key[0], key[1], crit))
+    return out
+
+
+def repeat_facts(log: Sequence[Mapping[str, Any]], at: int, criterion: str) -> dict[str, dict[str, int]]:
+    """JFF-B5 to JFF-B8: what the records show of one repeat of `criterion` at the pause `log[at]`: whether the
+    blocker's evidence digest and the files it cites are as on the earlier visit, and how a decision answered the
+    pause. Counts of closed words only; a fact no record holds is `not recorded`."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
+    pause = log[at]
+    unit, item = str(pause.get("unit")), _item(pause)
+    entry = next((e for e in pause.get("block_repeat") or () if isinstance(e, Mapping)
+                  and str(e.get("criterion")) == criterion), {})
+    visits = sorted(int(v["visit"]) for v in entry.get("visits") or () if isinstance(v, Mapping)
+                    and isinstance(v.get("visit"), int))
+    by_visit: dict[int, list[Mapping[str, Any]]] = {}
+    visit = 0
+    for rec in log[:at]:
+        if str(rec.get("unit")) != unit:
+            continue
+        if rec.get("kind") == "unit_entered":
+            visit = int(rec["visit"]) if isinstance(rec.get("visit"), int) else visit + 1
+        elif rec.get("kind") == "judgement" and _item(rec) == item:
+            by_visit.setdefault(visit, []).append(rec)
+    now = visits[-1] if visits else visit
+    earlier = [v for v in visits if v < now]
+    facts: dict[str, dict[str, int]] = {"text": {}, "files": {}, "answers": {}}
+
+    def put(name: str, word: str) -> None:
+        facts[name][word] = facts[name].get(word, 0) + 1
+
+    def digest(rec: Mapping[str, Any] | None) -> str | None:
+        got = ((rec or {}).get("digests") or {}).get(criterion)
+        return str(got["digest"]) if isinstance(got, dict) and got.get("digest") else None
+
+    latest = by_visit.get(now, [])
+    before = by_visit.get(earlier[-1], []) if earlier else []
+    a, b = digest(latest[-1] if latest else None), digest(before[-1] if before else None)
+    put("text", "not recorded" if a is None or b is None else "same" if a == b else "different")
+    since = (latest[0].get("files_since") if latest else None) or {}
+    fact = since.get(criterion) if isinstance(since, dict) else None
+    if isinstance(fact, dict) and int(fact.get("cited") or 0) > 0:
+        put("files", "changed" if int(fact.get("changed") or 0) > 0 else "unchanged")
+    else:
+        put("files", "not recorded")
+    human = next((r for r in log[at + 1:] if r.get("kind") == "human" and str(r.get("unit")) == unit
+                  and _item(r) == item), None)
+    given = None if human is None else human.get("operator_reason")
+    put("answers", "not answered" if human is None else given if given in OPERATOR_REASONS else "not given")
+    return {k: v for k, v in facts.items() if v}
 
 
 def _row_json(unit: str, crit: str, r: _Row, minimum: int) -> dict[str, Any]:
