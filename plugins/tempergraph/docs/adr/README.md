@@ -33,7 +33,7 @@ Each record states one decision, the options weighed, and when to revisit it. Al
 | [`in-process-observers-and-wider-hook-events`](in-process-observers-and-wider-hook-events.adr.md) | Add an in-process observer interface for exporters, and widen lifecycle hook events | proposed |
 | [`stop-verb-as-the-only-observer-control`](stop-verb-as-the-only-observer-control.adr.md) | A stop verb with drain is the only run control an observer may ask for | proposed |
 | [`own-observability-first-export-deferred`](own-observability-first-export-deferred.adr.md) | Ship tempergraph's own observability first, capture everything locally, defer third-party export | accepted |
-| [`improvement-closes-through-measured-proposals`](improvement-closes-through-measured-proposals.adr.md) | Improvement closes through measured proposals that a person merges | proposed |
+| [`improvement-closes-through-measured-proposals`](improvement-closes-through-measured-proposals.adr.md) | Improvement closes through measured proposals that a person merges | replaced by `the-loop-proposes-in-every-mode-under-a-daily-limit` |
 | [`steps-and-their-graders-change-apart`](steps-and-their-graders-change-apart.adr.md) | Steps and the gates that grade them change apart; weakening a gate is a person's act | proposed |
 | [`lessons-are-versioned-workflow-content`](lessons-are-versioned-workflow-content.adr.md) | Lessons learned are versioned workflow content, not run-time memory | proposed |
 | [`improvement-data-is-a-requirement-on-the-run-store`](improvement-data-is-a-requirement-on-the-run-store.adr.md) | The loop states its data needs as requirements on the shared run store | proposed |

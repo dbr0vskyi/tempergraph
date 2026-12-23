@@ -229,9 +229,17 @@
   "release": {
     "title": "Version 0.13.0 opened",
     "intro": "This version is opened for the next changes; its notes start here.",
-    "summary": "The engine version 0.13.0 is opened. No behaviour of the engine changes yet.",
+    "summary": "The engine version 0.13.0 is opened. The loop now drafts changes in any mode by default; its change notes say what else behaves differently.",
     "highlights": [
       "The change notes of 0.13.0 start here."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.13.0-10"
+        ],
+        "text": "**The loop now drafts a change after a run in any mode**, at most one a day per workflow, for a workflow that declares no autonomy level. To keep filing without proposals, put `{\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}}` in a settings file."
+      }
     ]
   }
 }

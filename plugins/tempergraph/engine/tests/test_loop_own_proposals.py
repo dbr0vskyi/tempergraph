@@ -4,6 +4,7 @@ Stand-in sessions and `MemoryCodeHost` only: no model session and no real code h
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 import shutil
@@ -110,13 +111,14 @@ def saved(repo: Path) -> list[dict[str, Any]]:
     return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))] if folder.is_dir() else []
 
 
-def finished_run(repo: Path, pkg: Path, task: str, ex: Any, host: MemoryCodeHost,
+def finished_run(repo: Path, pkg: Path, task: str, ex: Any, host: MemoryCodeHost, mode: str = "dev",
                  **hand: Any) -> list[dict[str, Any]]:
     """A final exit of the package's workflow with one finding, handed to the loop child, which then drains it."""
     finding(repo, task)
     summary = {"lenses": {"friction": True}, "fault_fingerprints": ["fp"], "fingerprints": ["fp"],
                "outcome_fingerprints": []}
-    path = child.hand_off(state_root_path(repo), load(pkg), task, f"{WF}/{task}", summary, dry_run=False,
+    spec = dataclasses.replace(load(pkg), improvement_mode=mode)
+    path = child.hand_off(state_root_path(repo), spec, task, f"{WF}/{task}", summary, dry_run=False,
                           judge_executor="claude", home=home_path(), **hand)
     assert path is not None
     doc = json.loads(path.read_text())
@@ -170,11 +172,11 @@ def test_prp_ac17_record_and_file_switch_proposing_off(repo: Path, pkg: Path, mo
 @pytest.mark.parametrize("mode", ["dev", "stable"])
 def test_lop_ac2_a_day_without_room_starts_no_proposer(repo: Path, pkg: Path, mode: str) -> None:
     # LOP-AC2 (LOP-B1), AC 3: no `daily_cap_usd`, 46 USD of the default 50 spent
-    finding(repo, "T-1")
     spent(repo, 46.0)
-    ex = standin("claude")
-    assert skips(act(repo, ticket(repo, pkg, mode=mode), ex)) == [("propose", "daily_cap")]
-    assert not ex.calls and not saved(repo)
+    ex = standin("claude", judges=[friction])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), mode=mode)
+    assert [s for s in skips(recs) if s[0] == "propose"] == [("propose", "daily_cap")]
+    assert [c.kind for c in ex.calls if c.kind == "step"] == [] and saved(repo) == []
 
 
 def test_lop_ac3_a_workflow_at_file_records_level(repo: Path, pkg: Path) -> None:
@@ -210,11 +212,15 @@ def test_lop_ac4_the_trial_is_capped_at_the_lower_of_the_trial_cap_and_the_day(
 def test_lop_ac4_a_trial_with_no_reviewed_case_is_refused_and_opens_nothing(repo: Path, pkg: Path) -> None:
     # LOP-AC4 (LOP-B4, LOP-B5), AC 6; LOP-AC5 (LOP-B6): the refused trial's one record
     (pkg / "evals" / "cases.json").write_text(json.dumps({"schema_version": 1, "cases": []}))
-    git(repo, "commit", "-q", "-am", "no case")
-    finding(repo, "T-1")
+    manifest = pkg / "tempergraph.json"
+    doc = json.loads(manifest.read_text())
+    manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "autonomy": "trial"}}))
+    git(repo, "commit", "-q", "-am", "no case, at trial")
+    ex = standin("claude", steps=[drafting()], judges=[friction, judged(), friction])
     host = MemoryCodeHost()
-    recs = act(repo, ticket(repo, pkg, autonomy="trial"), proposer(), host)
-    assert skips(recs) == [("trial", "refused")] and not host.pulls
+    recs = finished_run(repo, pkg, "T-1", ex, host)
+    assert [s for s in skips(recs) if s[0] in ("propose", "trial")] == [("trial", "refused")]
+    assert [p["author"] for p in saved(repo)] == ["loop"] and not host.pulls
 
 
 # -- why a run has no proposal (LOP-AC5, AC 5) -------------------------------------------------------------------
