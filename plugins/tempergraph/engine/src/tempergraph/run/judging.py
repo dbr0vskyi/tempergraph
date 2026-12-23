@@ -306,6 +306,7 @@ class Outcome:
     remarks: list[str] = field(default_factory=list)  # RMK-B2: kept apart from `notes`, decides nothing
     cannot_be_met: dict[str, str] = field(default_factory=dict)  # CNM-B2: criterion id or number -> one scrubbed line
     statements: list[dict[str, str]] = field(default_factory=list)  # CNM-B5: criterion, fact, source; the check's first
+    grades: list[dict[str, Any]] = field(default_factory=list)  # GJF-B1: every grade not MET or N/A; never in the run state
 
     def to_json(self) -> dict[str, Any]:
         return {"verdict": str(self.verdict), "blockers": self.blockers, "notes": self.notes, "gap": self.gap,
@@ -466,6 +467,7 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
             out.cannot_be_met[c.id or str(_declared_number(c, i, declared))] = clip(f.cannot_be_met, STATEMENT_LIMIT)
         if status in ("MET", "N/A"):
             continue
+        out.grades.append(_grade_row(c, i, f, status))
         if c.severity != "blocker":
             out.notes.append(f"{c.id or i}: {c.text} ({status})")
             continue
@@ -506,6 +508,32 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
         return out
     out.verdict, out.reason = Verdict.RETRY, "blockers"
     return out
+
+
+def _grade_row(c: Criterion, i: int, f: CriterionFinding | None, status: str) -> dict[str, Any]:
+    """GJF-B1: one grade not met with its texts as the judge gave them and whether it gave each."""
+    f = f or CriterionFinding(n=i, status="UNMET")
+    marks: dict[str, Any] = {
+        **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {}),
+        **({"no_change": True} if f.no_change else {}),
+        **({"defect_in": f.defect_in} if f.defect_in else {}),
+        **({"owner_unknown": True} if f.owner_unknown and not f.defect_in and status in ("PARTIAL", "UNMET") else {})}
+    return {"criterion": c.id or str(i), "severity": c.severity, "status": status, "evidence": f.evidence,
+            "place": f.place, "fix": f.fix, "marks": marks,
+            "given": {"evidence": bool(f.evidence.strip()), "place": bool(f.place.strip()), "fix": bool(f.fix.strip())}}
+
+
+def first_grades(judgement: Judgement, gate: GateSpec,
+                 check: CheckResult | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """GJF-B10: the grades of a first judgement that a re-read replaces (every criterion not MET or N/A, as
+    `derive` reads them) and the status of every criterion it graded, by criterion id."""
+    rows: list[dict[str, Any]] = []
+    statuses: dict[str, str] = {}
+    for i, c, f, status in _graded(judgement, gate, check):
+        statuses[c.id or str(i)] = status
+        if status not in ("MET", "N/A"):
+            rows.append(_grade_row(c, i, f, status))
+    return rows, statuses
 
 
 def _earliest(targets: list[str | None], order: list[str]) -> str:

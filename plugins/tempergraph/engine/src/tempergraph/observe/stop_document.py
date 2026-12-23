@@ -21,6 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
+from tempergraph.improve.judgement_files import newest_grades
 from tempergraph.observe.detail import _fill_answered, _Fold, _sessions_of, _snapshot, _unit_cost, map_list
 from tempergraph.ruling_words import RULING_WORDS, continuation_command
 from tempergraph.run.events import NARRATED, narrate, records
@@ -179,6 +180,14 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
                         for k in ("reason", "tool", "subagent", "prefix") if g.get(k) is not None}
     if full:
         names = _answered_names(root, tid, first.get("unit"))
+        unit = first.get("unit") or p.get("unit")
+        kept = newest_grades(run_dir(root, tid.partition("/")[0], split_thread(tid)[1]) / "evidence" / "judgements",
+                             unit, p.get("item") or first.get("item")) if root is not None and unit else []
+        if kept:  # SDF-B12: each grade not met, whole and scrubbed, with the words for a text left out
+            out["grades"] = [
+                scrub(f"{n}. [{g['criterion']}] ({g['severity']}) {g['status']}{' replaced' if g.get('replaced') else ''}: "
+                      f"evidence: {' '.join(str(g['evidence']).split())}; place: {' '.join(str(g['place']).split())}; "
+                      f"fix: {' '.join(str(g['fix']).split())}") for n, g in enumerate(kept, 1)]
         asked = [q for q in p.get("questions") or [] if isinstance(q, Mapping)]
         if asked:
             out["questions"] = [{"name": _whole(q.get("name")), "kind": _whole(q.get("kind")),
@@ -696,6 +705,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         if pause.get("question"):
             out.append(f"question: {pause['question']}")
         out += listed("blockers:", "blockers")
+        if pause.get("grades"):  # SDF-B12: the full form's grades, one line each
+            out += ["grades:", *(f"  {g}" for g in pause["grades"])]
         for e in pause.get("not_opened") or []:
             out.append(f"not opened, {e['criterion']}: {', '.join(e['files']) or 'no file cited'}")
         out += listed("tool access:", "tool_access")

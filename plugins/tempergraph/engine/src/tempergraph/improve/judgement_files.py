@@ -57,10 +57,68 @@ def _item_of(data: dict[str, Any], folder: str, unit: str) -> str | None:
     return folder[len(unit) + 1:] or None if folder.startswith(unit + ".") else None
 
 
+GAVE_NONE = "the judge gave none"
+_TEXTS = ("evidence", "place", "fix")
+
+
+def _resolved(row: dict[str, Any], key: str, old: bool) -> str:
+    """GJF-B11: the judge's text, `the judge gave none` when the record says the judge left it empty, and
+    `not recorded` when the run did not keep it or the record does not say."""
+    value = row.get(key)
+    if isinstance(value, str) and value.strip():
+        return value
+    given = row.get("given")
+    if not old and isinstance(given, dict) and given.get(key) is False:
+        return GAVE_NONE
+    return NOT_RECORDED
+
+
+def grade_rows(data: Any) -> list[dict[str, Any]]:
+    """GJF-B1, GJF-B10, GJF-B11: the grades of one kept judgement file as rows of `criterion`, `severity`, `status`,
+    `evidence`, `place`, `fix`, `marks`, `clipped` and, for a first grade a re-read replaced, `replaced`. A file with no
+    `grades` (written before they were kept) gives its failing blockers as severity `blocker`."""
+    if not isinstance(data, dict):
+        return []
+    grades = data.get("grades")
+    old = not isinstance(grades, list)
+    held = data.get("blockers") if old else grades
+    out: list[dict[str, Any]] = []
+    for r in held or []:
+        if not isinstance(r, dict):
+            continue
+        row = {"criterion": r.get("criterion"), "severity": r.get("severity") or ("blocker" if old else NOT_RECORDED),
+               "status": r.get("status") or NOT_RECORDED, "marks": r.get("marks") if "marks" in r else None,
+               "clipped": bool(r.get("clipped")), **{k: _resolved(r, k, old) for k in _TEXTS}}
+        if r.get("replaced"):
+            row["replaced"] = True
+        out.append(row)
+    return out
+
+
+def newest_grades(folder: Path, unit: Any, item: Any = None) -> list[dict[str, Any]]:
+    """The grade rows of the newest kept file of `unit` (and `item`) under `folder`, the run's
+    `evidence/judgements`; empty when it holds none."""
+    held = folder / (f"{unit}.{item}" if item else str(unit))
+    best: tuple[tuple[int, int], Path] | None = None
+    try:
+        for p in held.glob("*.json"):
+            try:
+                v, a = (int(x) for x in p.stem.split(".", 1))
+            except ValueError:
+                continue
+            if best is None or (v, a) > best[0]:
+                best = ((v, a), p)
+        return grade_rows(json.loads(best[1].read_text(encoding="utf-8"))) if best else []
+    except (OSError, ValueError):
+        return []
+
+
 def _body(unit: str, item: str | None, visit: int, attempt: int, rows: list[dict[str, Any]]) -> list[str]:
     out = [f"unit: {_text(unit)}", f"item: {_text(item) if item else 'none'}", f"visit: {visit}", f"attempt: {attempt}"]
     for r in rows:
-        out += [f"criterion: {_text(r.get('criterion'))}", f"  status: {_text(r.get('status'))}",
+        out += [f"criterion: {_text(r.get('criterion'))}", f"  severity: {_text(r.get('severity'))}"]
+        out += ["  replaced"] if r.get("replaced") else []
+        out += [f"  status: {_text(r.get('status'))}",
                 f"  evidence: {_text(r.get('evidence'))}", f"  place: {_text(r.get('place'))}",
                 f"  fix: {_text(r.get('fix'))}", f"  marks: {_marks(r.get('marks')) if 'marks' in r else NOT_RECORDED}"]
     return ["^ " + line for line in out]
@@ -118,8 +176,8 @@ def build_judgement_files(run: Path, reading: Path) -> list[IndexEntry]:
             visit, attempt = (int(x) for x in path.stem.split(".", 1))
         except (OSError, ValueError):
             continue
-        rows = [r for r in (data.get("blockers") or []) if isinstance(r, dict)] if isinstance(data, dict) else []
-        if not rows:
+        rows = grade_rows(data)
+        if not any(r["severity"] == "blocker" for r in rows):
             continue
         unit = str(data.get("unit") or path.parent.name.split(".", 1)[0])
         item = _item_of(data, path.parent.name, unit)
@@ -134,7 +192,7 @@ def build_judgement_files(run: Path, reading: Path) -> list[IndexEntry]:
             with os.fdopen(fd, "w") as fh:
                 fh.write(text)
             target.chmod(0o600)
-        ids = tuple(_text(r.get("criterion")) for r in rows)
+        ids = tuple(dict.fromkeys(_text(r.get("criterion")) for r in rows))
         cut = any(r.get("clipped") for r in rows)
         n_lines = len(text.splitlines())
         line = (f"{rel} unit={unit} item={item or 'none'} visit={visit} attempt={attempt} criteria={','.join(ids)} "
