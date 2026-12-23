@@ -88,6 +88,10 @@ if verb == "run list":
     print(json.dumps(out))
 elif verb == "run view":
     run = next(r for r in state["runs"] if str(r["databaseId"]) == args[2])
+    if run.get("done_after_views") is not None:  # a run that ends after that many looks
+        run["done_after_views"] -= 1
+        if run["done_after_views"] < 0:
+            run["status"], run["conclusion"], run["done_after_views"] = "completed", "success", None
     status, conclusion = run["status"], run["conclusion"]
     if run.get("in_progress_views", 0) > 0:
         run["in_progress_views"] -= 1
@@ -96,6 +100,11 @@ elif verb == "run view":
     print(json.dumps({"status": status, "conclusion": conclusion, "headSha": run["headSha"],
                       "url": run.get("view_url") or run.get("url") or "https://github.com/" + REPO + "/actions/runs/" + str(run["databaseId"]),
                       "jobs": run["jobs"]}))
+elif verb == "run cancel":
+    run = next(r for r in state["runs"] if str(r["databaseId"]) == args[2])
+    state.setdefault("cancelled", []).append(run["databaseId"])
+    run["status"], run["conclusion"] = "completed", "cancelled"
+    save()
 elif verb == "workflow run":
     ref = opt("--ref")
     state["changes"].append("workflow run " + ref)

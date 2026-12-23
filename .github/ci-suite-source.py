@@ -156,6 +156,8 @@ class Context:
     start: float
     seconds: float
     made: list[tuple[str, str]] = field(default_factory=list)
+    asked_ref: str = ""  # the ref this program asked a run on: the one run it may cancel is the run on that ref
+    own_ended: bool = False
     scratch: Path | None = None  # a folder of the program's own: the start folder of every call and the git directory
     gitdir: Path | None = None  # an empty bare repository that reads the commit's objects by path, with no configuration of its own
 
@@ -307,12 +309,29 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
     return Verdict(1 if bad else 0, tuple(ok + bad))
 
 
-def find_ended_run(ctx: Context) -> Run | None:
+def find_run(ctx: Context) -> tuple[Run | None, Run | None]:
+    """The newest ended run of a push or a manual dispatch of the repository whose head is the commit, and, when there
+    is none, the newest such run that has not ended."""
     runs = read_runs(ctx.reply(ctx.host("run", "list", "--workflow", WORKFLOW, "--commit", ctx.commit,
                                         "--json", RUN_FIELDS, "--limit", "50")))
     ended = [r for r in runs if r.status == "completed" and r.event in READ_EVENTS and r.head == ctx.commit
              and r.url.startswith(RUN_URL_START)]
-    return max(ended, key=lambda r: r.created) if ended else None
+    if ended:
+        return max(ended, key=lambda r: r.created), None
+    open_runs = [r for r in runs if r.event in READ_EVENTS and r.head == ctx.commit and r.url.startswith(RUN_URL_START)]
+    return None, max(open_runs, key=lambda r: r.created) if open_runs else None
+
+
+def wait_for(ctx: Context, run_id: int) -> View:
+    """The run `run_id` once it has ended, looking every `POLL_S` seconds until the wait ends."""
+    while True:
+        view = view_of(ctx, run_id)
+        if view.status == "completed":
+            return view
+        left = ctx.wait_ends - ctx.now()
+        if left <= 0:
+            raise Fail(STILL_RUNNING)
+        ctx.sleep(min(POLL_S, left))
 
 
 def ask(ctx: Context, suite: Suite) -> Verdict:
@@ -334,6 +353,7 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
                        timeout=ctx.call_limit(), check=True)
     except (OSError, subprocess.SubprocessError):
         raise Fail(NOT_PUSHABLE) from None
+    ctx.asked_ref = ref
     ctx.run(ctx.host("workflow", "run", WORKFLOW, "--ref", ref))
     listed = False
     while True:
@@ -343,11 +363,27 @@ def ask(ctx: Context, suite: Suite) -> Verdict:
             listed = True
             view = view_of(ctx, max(runs, key=lambda r: r.created).id)
             if view.status == "completed":
+                ctx.own_ended = True
                 return classify(ctx, suite, view)
         left = ctx.wait_ends - ctx.now()
         if left <= 0:
             raise Fail(STILL_RUNNING if listed else NO_ANSWER)
         ctx.sleep(min(POLL_S, left))
+
+
+def cancel_own(ctx: Context) -> None:
+    """A run this program asked for and that has not ended is cancelled: only a run on its own ref, never another."""
+    if not ctx.asked_ref or ctx.own_ended:
+        return
+    limit = max(2.0, ctx.reserve / 4)
+    try:
+        runs = read_runs(json.loads(ctx.run(ctx.host("run", "list", "--workflow", WORKFLOW, "--branch", ctx.asked_ref,
+                                                      "--json", RUN_FIELDS), limit=limit).decode("utf-8")))
+        for run in runs:
+            if run.status != "completed" and run.url.startswith(RUN_URL_START):
+                ctx.run(ctx.host("run", "cancel", str(run.id)), limit=limit)
+    except (Fail, ValueError):
+        pass
 
 
 def remove_refs(ctx: Context) -> None:
@@ -372,12 +408,14 @@ def decide(ctx: Context) -> Verdict:
         raise Fail(OTHER_COMMIT)
     ctx.open_scratch()
     check_workflow_file(ctx)
-    run = find_ended_run(ctx)
-    if run is not None:
-        view = view_of(ctx, run.id)
+    ended, running = find_run(ctx)
+    if ended is not None:
+        view = view_of(ctx, ended.id)
         if view.status != "completed":
             raise Fail(STILL_RUNNING)
         return classify(ctx, suite, view)
+    if running is not None:  # a run of the commit is on its way: wait for it, ask for no second one
+        return classify(ctx, suite, wait_for(ctx, running.id))
     return ask(ctx, suite)
 
 
@@ -416,6 +454,7 @@ def main(argv: Sequence[str] | None = None, env: Mapping[str, str] | None = None
         finally:
             _ignore_term()
             try:
+                cancel_own(ctx)
                 remove_refs(ctx)
             finally:
                 ctx.close_scratch()

@@ -61,7 +61,8 @@ WHEN the CI holds no run that CIS-B5 reads THE CI source SHALL answer from a run
 
 - GIVEN no run of the commit WHEN it is asked THEN the remote holds one new ref at the commit, the CI holds one manual run on that ref and the answer comes from that run
 - GIVEN only a run of a pull request on the commit WHEN it is asked THEN the same holds
-- GIVEN only a run of the commit that has not ended WHEN it is asked THEN the same holds
+- GIVEN only a run of the commit that has not ended (a push or a manual dispatch) WHEN it is asked THEN the CI source waits for that run within its seconds, asks for no other, pushes no ref and cancels nothing; when the wait ends the word is `job still running`
+- GIVEN a run the CI source asked for that has not ended when the wait ends WHEN it ends THEN it cancels that run, and no other, and removes its ref
 
 ### CIS-B7 A command is answered from the jobs that run its tests
 
@@ -211,7 +212,7 @@ WHEN the repository's tests run THE repository SHALL fail them when a job of the
 - CIS-AC2 (CIS-B2, CIS-B4): With a stand-in for the code host and the remote, the last output line is one JSON object of the form of OCR-B9 that names the started commit and command, and the exit code is 0, for a pass, a fail, a host that cannot be reached and each word of CIS-B4's list; each fail-safe answer has `finished` false, `exit_code` null, an empty `output` and a `tail` equal to its word
 - CIS-AC3 (CIS-B3): The engine's whole-suite command followed by a test file, by a selection and by an option, a command of another tool and an empty command are each answered `not a suite command` while the stand-in records no request; the engine's and the site's whole-suite commands are read from the CI and a workflow package's is answered `not a suite command`
 - CIS-AC4 (CIS-B5): With a stand-in that holds ended runs, a run from a push to the main branch and one from a manual dispatch, each with the commit as head, are read with no push and no request for a run; of two such runs the one created later decides; a run of a pull request is not read
-- CIS-AC5 (CIS-B6): With a stand-in that holds no run of the commit, with one that holds only a run of a pull request and with one that holds only a run of the commit that has not ended, the CI source pushes one ref at the commit, asks for one run on that ref and answers from that run
+- CIS-AC5 (CIS-B6): With a stand-in that holds no run of the commit, with one that holds only a run of a pull request and with one that holds only a run of a pull request, the CI source pushes one ref at the commit, asks for one run on that ref and answers from that run
 - CIS-AC6 (CIS-B7): With a run in which the jobs that run the engine's suite succeed, the job that runs the site's suite fails and a job that runs no suite fails, the engine's suite is answered with `exit_code` 0 and the site's suite with 1
 - CIS-AC7 (CIS-B8, CIS-B9, CIS-B10): A run in which every job of the command succeeded gives `exit_code` 0; one in which a job that runs only the command's tests failed gives 1; one in which a job that also runs tests outside the command failed gives `failure not attributable`, and the same run with that job succeeded gives 0
 - CIS-AC8 (CIS-B11): A commit whose CI workflow file differs from the base layout's by one character, one whose file cannot be read and one whose file differs and which has an ended run are each answered `CI file differs` while the stand-in records no push and no request; a commit that leaves the file as it is and changes another file is read from the CI

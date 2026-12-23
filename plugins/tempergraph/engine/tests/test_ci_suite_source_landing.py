@@ -229,3 +229,42 @@ def test_a_folder_with_no_repository_around_it_is_answered_by_a_word_and_pushes_
     res = world.ask(ENGINE, folder=lone)
     expect_word(res, world, ENGINE, "CI file differs")
     assert world.ref_log() == [] and world.changes() == []
+
+
+def test_a_run_of_the_commit_that_is_on_its_way_is_waited_for_and_no_second_one_is_asked(
+        world: World) -> None:  # noqa: F811
+    # CIS-B5, CIS-B6: no push, no request for a run
+    world.add_run(status="in_progress", conclusion=None)
+    world.state["runs"][0]["done_after_views"] = 2
+    world.save()
+    res = world.call_main(ENGINE, 100, FakeClock())
+    expect_exit(res, world, ENGINE, 0)
+    assert world.changes() == [] and world.ref_log() == [] and world.made_refs() == []
+    assert world.load().get("cancelled", []) == []
+
+
+def test_a_run_on_its_way_that_does_not_end_in_time_is_job_still_running_and_is_not_cancelled(
+        world: World) -> None:  # noqa: F811
+    # CIS-B6, CIS-B14: it is not the program's own run
+    world.add_run(status="in_progress", conclusion=None)
+    res = world.call_main(ENGINE, 40, FakeClock())
+    expect_word(res, world, ENGINE, "job still running")
+    assert world.changes() == [] and world.ref_log() == [] and world.load().get("cancelled", []) == []
+
+
+def test_a_timed_out_ask_cancels_the_run_it_asked_for_and_no_other(world: World) -> None:  # noqa: F811
+    # CIS-B14, CIS-B17: only its own run
+    foreign = world.add_run(status="in_progress", conclusion=None, sha="f" * 40, branch="some-branch")
+    world.set_ask({"status": "in_progress", "conclusion": None})
+    res = world.call_main(ENGINE, 40, FakeClock())
+    expect_word(res, world, ENGINE, "job still running")
+    cancelled = world.load()["cancelled"]
+    assert len(cancelled) == 1 and cancelled != [foreign]
+    assert_one_ref_made_and_removed(world)
+
+
+def test_an_ask_that_ends_is_cancelled_nowhere(world: World) -> None:  # noqa: F811
+    # CIS-B17
+    world.set_ask({})
+    expect_exit(world.call_main(ENGINE, 100, FakeClock()), world, ENGINE, 0)
+    assert world.load().get("cancelled", []) == []

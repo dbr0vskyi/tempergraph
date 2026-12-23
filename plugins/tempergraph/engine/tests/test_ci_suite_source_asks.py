@@ -28,7 +28,7 @@ from tests.test_ci_suite_source_reads import (
 )
 
 REF = re.compile(r"refs/heads/tg-ask/([0-9a-f]{12})-([0-9a-f]{8})")
-ALLOWED = {("run", "list"), ("run", "view"), ("workflow", "run")}
+ALLOWED = {("run", "list"), ("run", "view"), ("run", "cancel"), ("workflow", "run")}
 FAILING = {"conclusion": "failure", "jobs": all_jobs({SUITE_JOBS[0]: "failure"})}
 
 
@@ -57,15 +57,13 @@ def assert_only_what_is_allowed(w: World) -> None:
 # -- CIS-AC5: asking for a run ------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("setup", ["no run", "pull request run", "run not ended"])
+@pytest.mark.parametrize("setup", ["no run", "pull request run"])
 @pytest.mark.parametrize("verdict", ["pass", "fail"])
 def test_a_commit_with_no_ended_run_is_pushed_under_one_ref_and_answered_from_the_run_asked_for(
         world: World, setup: str, verdict: str) -> None:  # noqa: F811
     # CIS-AC5, AC 2, AC 7
     if setup == "pull request run":
         world.add_run(event="pull_request")
-    elif setup == "run not ended":
-        world.add_run(status="in_progress", conclusion=None)
     world.set_ask({} if verdict == "pass" else FAILING)
     res = world.ask(ENGINE)
     expect_exit(res, world, ENGINE, 0 if verdict == "pass" else 1)
