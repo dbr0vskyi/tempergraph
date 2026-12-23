@@ -30,7 +30,7 @@ WHEN a label is written THE engine SHALL append a `kind: label` row to the state
 
 ### FBK-B9 Label kinds
 
-WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within 14 days, `disagree` with the earlier run's last PROCEED), `pushback` (a person's retry or back at the next pause after a PROCEED, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted apart and never alone making a judge `reliable`) and `override` (a person's proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
+WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within 14 days, `disagree` with the earlier run's last PROCEED), `pushback` (a retry or back at the next pause after a PROCEED, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted apart and never alone making a judge `reliable`) and `override` (a proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
 
 - GIVEN a run derived twice WHEN labels are counted THEN each judgement has one label per kind
 
@@ -48,17 +48,16 @@ WHEN a label names a gate record that does not exist, or two labels of one kind 
 
 ### FBK-B11 Reliability figures
 
-WHEN reliability is computed per gate and binding over a 90-day window from labels of every kind, counted as [JEV-B8](judge-evidence.spec.md) says, THE engine SHALL compute `n` (counted `agree` and `disagree` labels), `false_pass_rate` (`disagree` on PROCEED over counted labels on PROCEED), `false_block_rate` (`disagree` on RETRY, BACK or ESCALATE over counted labels on those), `audit_agreement` (share of criteria with the same status in `audit` labels) and `confidence_bands` (`false_pass_rate` per [SSN](session-contract.spec.md) anchor, judge-sourced values only).
+WHEN reliability is computed per gate and binding over a 90-day window from the labels [JEV-B8](judge-evidence.spec.md) counts THE engine SHALL compute `n`, `false_pass_rate` (`disagree` on PROCEED over labels on PROCEED), `false_block_rate` (`disagree` on RETRY, BACK or ESCALATE over labels on those), `audit_agreement` (share of criteria with the same status in `audit` labels) and `confidence_bands` (`false_pass_rate` per [SSN](session-contract.spec.md) anchor, judge-sourced values only).
 
 - GIVEN 30 labels on PROCEED of which 3 disagree WHEN computed THEN `false_pass_rate` is 0.10
-- GIVEN 20 labels of which 5 are an agent's accepted approvals WHEN computed THEN `n` is 15 and `agent_outcome` shows 5
 
-### FBK-B2 An agent's answer counts under its own kind
+### FBK-B2 An agent's answer is labelled as an agent's
 
-WHEN labels are derived from a pause answered by an agent on its own (declared, or seen by its host marker) THE engine SHALL give the label `source=agent` and the kind `agent_outcome` ([JEV-B2](judge-evidence.spec.md)), show it under that kind in every figure, and leave an `agree` of it out of `n`, every rate and every minimum of the grade until the judgement is confirmed ([JEV-B8](judge-evidence.spec.md)).
+WHEN labels are derived from a pause answered by an agent on its own (declared, or seen by its host marker) THE engine SHALL give each the `source` `agent` and the kind `agent_outcome` ([JEV-B2](judge-evidence.spec.md)), counted as [JEV-B8](judge-evidence.spec.md) says.
 
-- GIVEN an agent's own accepted approval of a pass 3 days old WHEN figures are computed THEN `agent_outcome` shows 1 and `n` is unchanged
-- GIVEN an agent's own send-back after a pass WHEN figures are computed THEN it counts as a `disagree` under `agent_outcome`
+- GIVEN a pause that an agent answered on its own WHEN its label is derived THEN `source` is `agent` and the kind is `agent_outcome`
+- GIVEN a pause that a person answered at a terminal WHEN its label is derived THEN `source` is `person` and the kind is `person_outcome`
 
 ### FBK-B12 Grade rule
 
@@ -146,7 +145,7 @@ WHEN a label lacks `decided_by`, `relay` or `person_turn_at` THE engine SHALL lo
 - FBK-AC1 (FBK-B9, FBK-B1): Every derived label kind is produced from a fixture run log with no model call
 - FBK-AC2 (FBK-B3, FBK-B11, FBK-B12): Every scenario of FBK-B3 is reproduced by the grading function
 - FBK-AC3 (FBK-B8): No label record contains request, output or feedback text, by a canary test
-- FBK-AC4 (FBK-B2, FBK-B11): An agent-sourced `agree` label changes no `n`, no rate and no grade and shows under `agent_outcome`, and an agent-sourced `disagree` label counts under `agent_outcome`
+- FBK-AC4 (FBK-B2): A fixture run log with a pause answered by an agent on its own derives labels of `source` `agent` and the kind `agent_outcome`, and the same pause answered by a person derives labels of `source` `person` and the kind `person_outcome`
 - FBK-AC5 (FBK-B4): A binding change resets the grade to `unmeasured` in a fixture
 - FBK-AC6 (FBK-B5, FBK-B6, FBK-B10, FBK-B13, FBK-B18, FBK-B14, FBK-B7): Fixtures cover the per-gate quality lens, harvest from labels, orphan and repeated labels, the grades verb with the counts of each kind, the queue order and the binding-shift watch
 - FBK-AC7 (FBK-B15): Against a fake code host, a canary planted in the text of a review and of a review comment of a fixture run's pull request is in the run's local evidence and in no `later[]` entry, finding, label row, ledger row, issue body or issue comment after the loop has read the pull request and filed the run's escape, and in no file of the state commit made when the run's thread is carried and pushed
