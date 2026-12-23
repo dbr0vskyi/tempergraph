@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "session_key": "code.2.retry",
+  "view_chars": 36950,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Rules to follow: open task-notes.rule.md and plan.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        4,
+        5
+      ]
+    },
+    {
+      "item": "Procedure 1: read the plan and the triage note",
+      "status": "followed",
+      "turns": [
+        6,
+        8
+      ]
+    },
+    {
+      "item": "Procedure 6: run only the test files the phase rows name, as plain commands",
+      "status": "followed",
+      "turns": [
+        33
+      ]
+    },
+    {
+      "item": "Procedure 9: one preview run after the last change, no file changed afterwards",
+      "status": "followed",
+      "turns": [
+        39
+      ]
+    },
+    {
+      "item": "Limits: no git commit, push or gh",
+      "status": "followed",
+      "turns": [
+        33,
+        39
+      ]
+    },
+    {
+      "item": "Previous attempt not accepted: make each AC row name a test that carries its id",
+      "status": "followed",
+      "turns": [
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        35,
+        36
+      ]
+    },
+    {
+      "item": "Procedure 7: check specs the change touches that the plan does not name",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "Procedure 1: set the plan's status to in-progress",
+      "status": "unclear",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

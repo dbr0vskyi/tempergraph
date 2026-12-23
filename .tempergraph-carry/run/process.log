@@ -249,3 +249,188 @@ continue with: tempergraph run temperspec <request> --continues temperspec/jm1 -
 left out: units 2
   next: tempergraph status temperspec/jm1 --detail --unit phase
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "stopped_by_request",
+  "thread_id": "temperspec/jm1",
+  "message": "temperspec/jm1 stopped at a boundary (stopped_by_request); resume continues it",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/jm1",
+    "workflow": "temperspec",
+    "state": "unfinished",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 4,
+    "exit_reason": "stopped_by_request",
+    "unit": "code",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": {
+      "unit": "phase",
+      "item": "p1",
+      "kind": "escalation",
+      "reason": "tool_access"
+    },
+    "attempt": {
+      "number": 2,
+      "check": null,
+      "judge": null,
+      "gate": null,
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-code-named"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 26.504322,
+      "estimated": 21.037363,
+      "incomplete": false,
+      "sessions": 67
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.loops.expand",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "code.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "phase",
+        "figure": 7.499431,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 6.001671,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 5.248921,
+        "completeness": "complete"
+      },
+      {
+        "name": "expand",
+        "figure": 4.109827,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 1,
+      "last_seq": 415
+    },
+    "events": [
+      "411 2026-12-23T02:57:01.328Z stop requested (now)",
+      "395 2026-12-23T01:27:10.193Z budget retries: 1/2 (check_fail)",
+      "394 2026-12-23T01:27:10.191Z gate code: RETRY -> code",
+      "393 2026-12-23T01:27:10.189Z check code: FAIL",
+      "385 2026-12-23T01:21:49.723Z entered code (visit 1, from proceed)",
+      "384 2026-12-23T01:21:49.625Z gate phase[p4]: PROCEED -> code"
+    ],
+    "events_command": "tempergraph events temperspec/jm1 --since 383",
+    "resume": [
+      "tempergraph resume temperspec jm1"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/jm1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {
+      "units": 3
+    }
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/jm1: temperspec/jm1 stopped at a boundary (stopped_by_request); resume continues it
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/jm1 (temperspec)
+state: unfinished
+version: 0.10.0+b961d125b632 registered: 0.10.0+b961d125b632
+exit: 4 reason: stopped_by_request
+stopped at: code
+attempt: 2
+no check recorded
+nothing was judged
+no gate verdict recorded
+earlier attempts:
+  attempt 1: check FAIL, failed ts-code-named, judged not recorded, gate RETRY
+last answered pause: phase item p1, escalation, reason tool_access
+budgets:
+  triage.retries: used 1 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  phase.loops.expand: used 1 of 1, cause upstream_confirmed
+  code.retries: used 1 of 2, cause check_fail
+units by cost:
+  phase: 7.499431 (complete)
+  read_gap: 6.001671 (complete)
+  discovery: 5.248921 (complete)
+  expand: 4.109827 (complete)
+cost: reported 26.504322, estimated 21.037363, incomplete False, sessions 67
+run: engine 0.13.0, segment 1, last seq 415
+last records:
+  411 2026-12-23T02:57:01.328Z stop requested (now)
+  395 2026-12-23T01:27:10.193Z budget retries: 1/2 (check_fail)
+  394 2026-12-23T01:27:10.191Z gate code: RETRY -> code
+  393 2026-12-23T01:27:10.189Z check code: FAIL
+  385 2026-12-23T01:21:49.723Z entered code (visit 1, from proceed)
+  384 2026-12-23T01:21:49.625Z gate phase[p4]: PROCEED -> code
+read on with: tempergraph events temperspec/jm1 --since 383
+resume:
+  tempergraph resume temperspec jm1
+continue with: tempergraph run temperspec <request> --continues temperspec/jm1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 3
