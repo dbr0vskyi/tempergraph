@@ -82,6 +82,25 @@
       "line": "The engine can state what it would give Antigravity for a step and a read-only session in a test only; no user-visible behaviour changes.",
       "group": "Runs",
       "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
+    },
+    {
+      "id": "E0.13.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "When several items of a mapped unit wait for a person, `why` names each with its own blockers and command, and `attention` gives each its waiting time.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a reader of `why --json` sees one new key, `also_pending`, only while more than one gate waits; no setting, declaration or stored document changes"
+      },
+      "proof": [
+        "MAP-AC18"
+      ],
+      "line": "`why` and `attention` now name every mapped item that waits for you, each with its own blockers, command and waiting time.",
+      "group": "Runs",
+      "note": "When two or more items of a mapped unit spend their retries together, `why` showed the first item's place with the blockers of the newest pause in the log, and `attention` listed the other items without a waiting time or age. Now `why` shows the first item with its own blockers and gives each other waiting item in `also_pending` (and in the text form under `also waiting:`) with its own blockers and the resume command that `resume` accepts, cut, and counted in `left_out`, only when the document must be cut to size; `attention` gives every item the time its pause began, its age and its reason. `status` and `facts` already listed every item; an answer for one item still leaves the others pending."
     }
   ],
   "release": {

@@ -33,10 +33,11 @@ def items(state_root: Path, specs: Mapping[str, WorkflowSpec], now: float | None
         gates = row.get("pending_gates") or []
         if row.get("state") == "paused" and gates:
             wf, _, task = str(row["thread_id"]).partition("/")
-            pauses: dict[str, dict[str, Any]] = {}
+            pauses: dict[tuple[str, Any], dict[str, Any]] = {}
             for r in records(run_dir(state_root, wf, task) / "run.jsonl"):
-                if r.get("kind") == "pause" and r.get("unit"):
-                    pauses[str(r["unit"])] = r
+                if r.get("kind") == "pause" and r.get("unit"):  # MAP-B21: the items of a map pause at one unit
+                    pauses[(str(r["unit"]), r.get("item"))] = r
+                    pauses[(str(r["unit"]), None)] = r
             stop: dict[str, Any] | None = None
             try:  # SDD-B4, SDD-B5: one document for the thread, built from files opened read-only
                 import json
@@ -48,7 +49,9 @@ def items(state_root: Path, specs: Mapping[str, WorkflowSpec], now: float | None
             except Exception:  # noqa: BLE001 - a document that cannot be built leaves the item without one
                 stop = None
             for g in gates:
-                p = pauses.get(str(g.get("unit"))) or {}
+                unit = str(g.get("unit"))
+                p = (pauses.get((unit, g.get("item"))) or pauses.get((unit.split(".", 1)[0], g.get("item")))
+                     or pauses.get((unit, None)) or {})
                 since = _since(p.get("ts"))
                 reason = p.get("question") or p.get("reason") or g.get("kind")
                 out.append({"thread_id": row["thread_id"], "workflow": row.get("workflow"), "alias": row.get("alias"),
