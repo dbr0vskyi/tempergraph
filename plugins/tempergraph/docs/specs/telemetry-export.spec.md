@@ -80,6 +80,18 @@ WHEN a receiver answers a request with a redirect THE exporter SHALL follow it t
 
 - GIVEN a loopback receiver that answers with a redirect to a public address WHEN the exporter sends THEN nothing is sent to the public address and the recorded drops show the reason `redirect`
 
+### TEL-B52 No proxy for a local-only sink
+
+WHEN a request is sent to a sink that requires a local receiver (TEL-B6) THE exporter SHALL connect to the resolved address directly and use no proxy that the environment or the exporter's own settings name (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `OTEL_EXPORTER_OTLP_*PROXY*`), so that no proxy forwards the request to another address.
+
+- GIVEN `HTTPS_PROXY` naming a proxy and a sink at `content` `messages` with a loopback endpoint WHEN the exporter sends THEN the connection goes to the loopback address and none goes to the proxy
+
+### TEL-B53 Only the operator's files set a level
+
+WHEN the engine reads `content`, `local_only` or `private_hosts` of a sink THE engine SHALL take them only from `config/sinks.json` of the home folder or the state root (CST-B10), and from no workflow package, no request or `--set` value, no environment variable and no output of a session.
+
+- GIVEN a workflow package that declares a sink or a `content` value, and a run started with `--set content=tools` WHEN the run is preflighted THEN the sink's level, local-only setting and private hosts are those of the two files, or the defaults when they name none
+
 ### TEL-B7 Off without an `otlp` sink
 
 WHEN no sink of kind `otlp` is configured THE exporter SHALL send no span and no metric to any receiver.
@@ -274,6 +286,7 @@ WHEN the engine records why a sink was refused or why spans were dropped THE eng
 - TEL-AC6 (TEL-B7, TEL-B8, TEL-B11): A stub receiver gets no request from a run with no `otlp` sink, and from a run with one gets what the sink's `endpoint` and `signals` select, over gRPC and over HTTP/protobuf
 - TEL-AC7 (TEL-B9, TEL-B10): A stub receiver sees the header lines of the `headers_profile` on every request, and a header value planted there is in no log, record or error text, also when the receiver rejects the request
 - TEL-AC8 (TEL-B5, TEL-B6, TEL-B41): A preflight with a `semconv` other than the engine release's pin, or with an `endpoint` that is not a local receiver under `local_only` `true` or `content` above `none`, refuses the sink with its reason word, starts the run and exports nothing, while the pinned `semconv` and a loopback, private, carrier-grade or listed endpoint are accepted; with `content` `messages` and a public endpoint nothing is sent and the refusal names the reason
+- TEL-AC17 (TEL-B52, TEL-B53): With `HTTPS_PROXY` set, a stub proxy gets no byte of a request to a loopback receiver of a sink that requires a local receiver, and a package declaration or `--set content=tools` leaves a sink at the level its two files give
 - TEL-AC9 (TEL-B38, TEL-B39): A run with an `otlp` sink and no `tempergraph[otel]`, or with a `headers_profile` that names a missing file, starts, exports nothing to that sink and records why, the first warning holding the install command
 - TEL-AC10 (TEL-B34, TEL-B35, TEL-B44, TEL-B45): Against a receiver that answers no request, a run that makes more than 2 048 spans drops the surplus with the reason `full` and records the number, the exporter gives up on a request after 10 seconds and the run's wall time grows by at most `max_wait_s`
 - TEL-AC11 (TEL-B36, TEL-B37): After a run ends against a receiver that refuses connections, its spans are in the sink's outbox as OTLP JSON, and `stats flush` sends them once the receiver is back
