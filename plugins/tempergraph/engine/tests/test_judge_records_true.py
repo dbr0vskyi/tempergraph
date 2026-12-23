@@ -1,4 +1,4 @@
-"""A judge's records say what it ran on (SSN-B14, ECC-B10, JCL-B9, JCL-B26; JRT-AC1 to JRT-AC8).
+"""A judge's records say what it ran on (SSN-B14, ECC-B10, JCL-B9, JCL-B26; SSN-AC11 to SSN-AC13, JCL-AC16, JCL-AC17).
 
 The declared effort reaches every judge-path session of the `claude` executor, and its record says which options were
 applied; the loop's tool-less sessions are held and say so; a score holds the dated model ids and the digest of the
@@ -56,7 +56,7 @@ def flag(argv: list[str], name: str) -> str | None:
 # -- N1: the declared effort reaches the judge-path launch ---------------------------------------------------
 
 @pytest.mark.parametrize("kind", ["judge", "judge_reask", "judge_reread", "reader"])
-def test_jrt_ac1_a_judge_path_launch_sends_the_declared_effort_and_says_so(
+def test_ssn_ac11_a_judge_path_launch_sends_the_declared_effort_and_says_so(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
     argv, res = launched(tmp_path, monkeypatch, req(tmp_path, kind=kind, effort="xhigh"))
     assert flag(argv, "--effort") == "xhigh"
@@ -64,20 +64,20 @@ def test_jrt_ac1_a_judge_path_launch_sends_the_declared_effort_and_says_so(
     assert contracts.effort_facts("xhigh", res) == {"effort": "xhigh", "applied_options": ["effort"]}
 
 
-def test_jrt_ac1_a_judge_with_mcp_views_sends_it_too(tmp_path: Path) -> None:
+def test_ssn_ac11_a_judge_with_mcp_views_sends_it_too(tmp_path: Path) -> None:
     argv = claudemod.judge_argv(ViewSet(tools=("Read", "mcp__tracker__get_issue")), "opus", isolated=False,
                          mcp_config=tmp_path / "mcp.json", effort="max")
     assert flag(argv, "--effort") == "max" and "--mcp-config" in argv
     assert "--effort" not in judge_argv(VIEWS, "opus", isolated=False)  # no effort, no flag
 
 
-def test_jrt_ac1_no_declared_effort_sends_none_and_records_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ssn_ac11_no_declared_effort_sends_none_and_records_none(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     argv, res = launched(tmp_path, monkeypatch, req(tmp_path, effort=None))
     assert "--effort" not in argv and res.applied_options == () and res.effort_not_applied is None
     assert contracts.effort_facts(None, res) == {}
 
 
-def test_jrt_ac2_an_effort_the_cli_does_not_list_is_recorded_by_a_closed_word(
+def test_ssn_ac11_an_effort_the_cli_does_not_list_is_recorded_by_a_closed_word(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     argv, res = launched(tmp_path, monkeypatch, req(tmp_path, effort="ultra"))
     assert "--effort" not in argv and res.applied_options == ()
@@ -87,7 +87,7 @@ def test_jrt_ac2_an_effort_the_cli_does_not_list_is_recorded_by_a_closed_word(
 
 # -- N2: the loop's tool-less sessions are held, and say so --------------------------------------------------
 
-def test_jrt_ac3_a_tool_less_session_sends_no_effort_and_names_the_hold(
+def test_ssn_ac13_a_tool_less_session_sends_no_effort_and_names_the_hold(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     argv, res = launched(tmp_path, monkeypatch, req(tmp_path, effort="max"), ViewSet(tool_less=True))
     assert "--effort" not in argv and flag(argv, "--tools") == ""
@@ -96,7 +96,7 @@ def test_jrt_ac3_a_tool_less_session_sends_no_effort_and_names_the_hold(
     assert claudemod.judge_effort(req(tmp_path, effort="max"), VIEWS) == ("max", ("effort",), None)
 
 
-def test_jrt_ac3_a_session_review_record_says_the_effort_was_declared_and_not_applied(
+def test_ssn_ac13_a_session_review_record_says_the_effort_was_declared_and_not_applied(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     S.fake_claude(tmp_path, monkeypatch, {"lines": [S.init(), S.text("no block"), S.result("no block")]})
     review._ask(ClaudeExecutor(bindings=BindingTable()), tmp_path / "root", "wf", "T-1", "draft.1.step", "view", {})
@@ -106,7 +106,7 @@ def test_jrt_ac3_a_session_review_record_says_the_effort_was_declared_and_not_ap
                             and r["effort_not_applied"] == "held_for_owner" for r in sessions)
 
 
-def test_jrt_ac3_a_friction_judge_record_says_the_same(tmp_path: Path) -> None:
+def test_ssn_ac13_a_friction_judge_record_says_the_same(tmp_path: Path) -> None:
     held = SessionResult(ok=True, text="no block", usage=Usage(reported_cost_usd=0.01), effort_not_applied="held_for_owner")
     root = tmp_path / ".tempergraph"
     child.process(friction_ticket(root, 1), registry(standin("claude", judges=[held])), MemoryCodeHost())
@@ -129,7 +129,7 @@ def applying(text: str) -> SessionResult:
     return dataclasses.replace(judge(text), applied_options=("effort",))
 
 
-def test_jrt_ac4_the_gate_judge_its_reask_and_its_reread_ask_for_the_declared_effort(repo: Path) -> None:
+def test_ssn_ac12_the_gate_judge_its_reask_and_its_reread_ask_for_the_declared_effort(repo: Path) -> None:
     marked = block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True, summary="open notes.md")
     ex = standin("claude", steps=[DRAFT] * 3 + [REVIEW] * 2,
                  judges=[applying("not a verdict block"), applying(marked), applying(CLEAN)] + [judge(CLEAN)] * 3)
@@ -141,7 +141,7 @@ def test_jrt_ac4_the_gate_judge_its_reask_and_its_reread_ask_for_the_declared_ef
     assert not any("effort_not_applied" in r for r in runs)
 
 
-def test_jrt_ac4_an_executor_that_reports_no_option_is_recorded_as_not_reported(repo: Path) -> None:
+def test_ssn_ac12_an_executor_that_reports_no_option_is_recorded_as_not_reported(repo: Path) -> None:
     ex = standin("claude", steps=[DRAFT] * 2 + [REVIEW] * 2, judges=[judge(CLEAN)] * 4)
     go(repo, ex, effort_spec("medium"))
     run = next(r for r in records(repo) if r["kind"] == "agent_run" and r["session_kind"] == "judge")
@@ -149,14 +149,14 @@ def test_jrt_ac4_an_executor_that_reports_no_option_is_recorded_as_not_reported(
     assert "effort" not in next(r for r in records(repo) if r["kind"] == "agent_run" and r["session_kind"] == "step")
 
 
-def test_jrt_ac4_a_judge_that_declares_no_effort_writes_none(repo: Path) -> None:
+def test_ssn_ac12_a_judge_that_declares_no_effort_writes_none(repo: Path) -> None:
     ex = standin("claude", steps=[DRAFT] * 2 + [REVIEW] * 2, judges=[judge(CLEAN)] * 4)
     go(repo, ex, two_blockers())
     run = next(r for r in records(repo) if r["kind"] == "agent_run" and r["session_kind"] == "judge")
     assert "effort" not in run and "applied_options" not in run and "effort_not_applied" not in run
 
 
-def test_jrt_ac4_the_proposal_judge_asks_for_its_effort_and_its_record_says_what_was_applied(
+def test_ssn_ac12_the_proposal_judge_asks_for_its_effort_and_its_record_says_what_was_applied(
         repo: Path, world: Path) -> None:  # noqa: F811
     ex = proposer([answer(MET3, applied_options=("effort",))])
     rec = judged(repo, world, ex)
@@ -172,14 +172,14 @@ def test_jrt_ac4_the_proposal_judge_asks_for_its_effort_and_its_record_says_what
                                   "ANSWER_FORMAT", "READER_HEADING", "READER_DATA_LINE", "RULING_SENTENCE",
                                   "DIRECTION_HEADING", "RECHECK_HEADING", "SENT_BACK_LEAD", "ACCOUNT_HEADING",
                                   "REASK_LEAD", "REASK_ASK", "REREAD_HEADING", "REREAD_ASK"])
-def test_jrt_ac5_each_fixed_instruction_is_in_the_engine_digest(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+def test_jcl_ac16_each_fixed_instruction_is_in_the_engine_digest(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     before = judging.engine_digest()
     assert before == judging.engine_digest() and len(before) == 16
     monkeypatch.setattr(judging, name, getattr(judging, name) + " changed")
     assert judging.engine_digest() != before
 
 
-def test_jrt_ac5_a_judgement_record_carries_the_engine_digest(repo: Path) -> None:
+def test_jcl_ac16_a_judgement_record_carries_the_engine_digest(repo: Path) -> None:
     ex = standin("claude", steps=[DRAFT] * 2 + [REVIEW] * 2, judges=[judge(CLEAN)] * 4)
     go(repo, ex, two_blockers())
     row = next(r for r in records(repo) if r["kind"] == "judgement")
@@ -202,7 +202,7 @@ def scored_gate(tmp_path_factory: pytest.TempPathFactory) -> tuple[Any, dict[str
     return spec, rec
 
 
-def test_jrt_ac6_a_score_holds_the_dated_model_ids_and_the_engine_digest(
+def test_jcl_ac16_a_score_holds_the_dated_model_ids_and_the_engine_digest(
         scored_gate: tuple[Any, dict[str, Any]]) -> None:
     spec, rec = scored_gate
     b = rec["binding"]
@@ -211,7 +211,7 @@ def test_jrt_ac6_a_score_holds_the_dated_model_ids_and_the_engine_digest(
     assert cal.state(spec, "review").changed == []
 
 
-def test_jrt_ac6_a_dated_model_the_score_never_ran_on_reads_stale_with_its_reason(
+def test_jcl_ac16_a_dated_model_the_score_never_ran_on_reads_stale_with_its_reason(
         scored_gate: tuple[Any, dict[str, Any]]) -> None:
     spec, rec = scored_gate
     ids = rec["binding"]["model_ids"]
@@ -226,7 +226,7 @@ def test_jrt_ac6_a_dated_model_the_score_never_ran_on_reads_stale_with_its_reaso
     assert cal.state(spec, "review").changed == []
 
 
-def test_jrt_ac7_a_row_before_the_fields_is_not_made_stale_by_the_model_ids_but_by_the_engine_digest(
+def test_jcl_ac17_a_row_before_the_fields_is_not_made_stale_by_the_model_ids_but_by_the_engine_digest(
         scored_gate: tuple[Any, dict[str, Any]]) -> None:
     spec, rec = scored_gate
     path = cal.calibration_dir(spec.package_root, "review") / "scores.jsonl"
@@ -243,7 +243,7 @@ def test_jrt_ac7_a_row_before_the_fields_is_not_made_stale_by_the_model_ids_but_
     path.write_text(kept)  # the fixture's own score stands for the tests after this one
 
 
-def test_jrt_ac7_an_engine_release_that_changes_the_instructions_marks_the_score_stale(
+def test_jcl_ac17_an_engine_release_that_changes_the_instructions_marks_the_score_stale(
         scored_gate: tuple[Any, dict[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
     spec, _ = scored_gate
     monkeypatch.setattr(judging, "ENGINE_BRIEF", judging.ENGINE_BRIEF + " Be brief.")
@@ -251,13 +251,13 @@ def test_jrt_ac7_an_engine_release_that_changes_the_instructions_marks_the_score
     assert st.state == "stale" and st.changed == ["engine_digest"]
 
 
-def test_jrt_ac8_every_stale_reason_has_plain_words() -> None:
+def test_jcl_ac17_every_stale_reason_has_plain_words() -> None:
     keys = [*cal._STATIC, "executor_version", "model_ids", "case_set_digest"]
     assert all(k in cal.REASONS and cal.REASONS[k] != k for k in keys)
     assert cal.reasons(["engine_digest", "unknown"]) == [cal.REASONS["engine_digest"], "unknown"]
 
 
-def test_jrt_ac8_the_judge_state_of_an_eval_report_names_its_reasons(
+def test_jcl_ac17_the_judge_state_of_an_eval_report_names_its_reasons(
         scored_gate: tuple[Any, dict[str, Any]]) -> None:
     spec, _ = scored_gate
     st = cal.state(spec, "review", observed={"model_ids": ["claude-newer-20990101"]})
@@ -266,6 +266,6 @@ def test_jrt_ac8_the_judge_state_of_an_eval_report_names_its_reasons(
     assert got["state"] == "stale" and got["why"] == ["the dated model the judge ran on changed"]
 
 
-def test_jrt_ac8_the_current_binding_holds_the_engine_digest_and_no_model_ids(tmp_path: Path) -> None:
+def test_jcl_ac17_the_current_binding_holds_the_engine_digest_and_no_model_ids(tmp_path: Path) -> None:
     b = cal.current_binding(spec_at(tmp_path), "review")
     assert b["engine_digest"] == judging.engine_digest() and "model_ids" not in b
