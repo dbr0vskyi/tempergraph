@@ -117,7 +117,7 @@ No default has data behind it:
 
 ## Consequences
 
-A change that halves a cause found in half the runs is kept about 6 times in 10, and one that moves it from 50 to 35 percent about 1 in 4, so most tryouts end with no difference shown. A tryout holds its workflow's slot for about 16 days, and every engine or package change restarts its counts. A cluster whose tryout failed gets no new proposal until a person closes the old one. At `trial` a kept change is offered even where its trial decided `not_shown`, while the loop's own step after a trial opens a request only on `shown_better` (PRP-B23).
+A change that halves a cause found in half the runs is kept about 6 times in 10, and one that moves it from 50 to 35 percent about 1 in 4, so most tryouts end with no difference shown. A tryout holds its workflow's slot for about 16 days, and every engine or package change restarts its counts. A cluster whose tryout failed gets no new proposal until a person closes the old one. At `trial` a kept change is offered even on a `not_shown` trial, which the loop's own step never does (PRP-B23), but not past a trial that bars a request (TCO-B2, STT-B25).
 
 ## Risks
 

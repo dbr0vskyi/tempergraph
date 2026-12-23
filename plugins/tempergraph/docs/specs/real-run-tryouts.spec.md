@@ -119,7 +119,7 @@ WHEN a run of a workflow with a `live` tryout and trying on starts on this machi
 
 ### TRY-B13 Runs that are never drawn
 
-WHEN a run is no real run ([PRO-B12](promotion-check.spec.md): a trial, eval, scenario or dry run), is a rerun or a child workflow's run, or has a caller of kind `pipeline`, `scheduler`, `engine` or `unknown`, THE engine SHALL draw it into no group and give it no tried change.
+WHEN a run is a trial, eval, scenario or dry run ([PRO-B12](promotion-check.spec.md)), is a rerun or a child workflow's run, or has a caller of kind `pipeline`, `scheduler`, `engine` or `unknown`, THE engine SHALL draw it into no group and give it no tried change.
 
 - GIVEN a live tryout WHEN a scheduled tick starts a run THEN it uses no tried change and records `caller`
 - GIVEN a live tryout WHEN `rerun` starts a thread THEN it records `rerun`
@@ -154,11 +154,11 @@ WHEN `run --check` ([CLI-B1](engine-cli.spec.md)), the start of `run` or `status
 
 ### TRY-B18 A run can refuse
 
-WHEN a real run of a workflow with a `live` tryout is started with `--no-tryout`, a spelling ([ROP-B2](run-options.spec.md)) of `--set run.loop_tryout=off`, or with trying off for it (TRY-B9, TRY-B10) THE engine SHALL give it no change and record `refused_option` for that option or its `--set` form, else `refused_setting`, with the group it would have had, counting it in neither group.
+WHEN a run that TRY-B25 records, and that no reason before `refused_option` in TRY-B28 keeps out, is started with `--no-tryout`, a spelling ([ROP-B2](run-options.spec.md)) of `--set run.loop_tryout=off`, or with trying off for it (TRY-B9, TRY-B10) THE engine SHALL give it no change and record `refused_option` for that option or its `--set` form, else `refused_setting`, with the group it would have had, counting it in neither group.
 
-- GIVEN a thread id that draws `with` WHEN it starts with `--no-tryout` THEN it reads the package without the change and records `refused_option` and `with`
+- GIVEN a thread id that draws `with` WHEN it starts with `--no-tryout` THEN it reads the package without the change and records `refused_option` and `with`, and is counted in neither group
 - GIVEN the same thread id WHEN it starts with `--set run.loop_tryout=off` THEN it records `refused_option`
-- GIVEN the first of those runs WHEN the tryout's groups are counted THEN it is in neither
+- GIVEN a live tryout WHEN a scheduled tick starts a run with `--no-tryout` THEN it records `caller` and no refusal
 
 ### TRY-B19 A change is read over the registered content
 
@@ -209,6 +209,14 @@ WHEN a run of a workflow with a `live` tryout starts, and is no trial, eval, sce
 - GIVEN a drawn run WHEN `status --json` runs THEN its row holds `tryout` with the id, the group and a null reason
 - GIVEN a run that was not drawn WHEN its record is read THEN its reason is one of `refused_option`, `refused_setting`, `caller`, `rerun`, `daily_cap`, `does_not_apply`, `carried` or `release_comparison`
 
+### TRY-B28 One reason says why a run has no group
+
+WHEN more than one reason keeps a run out of both groups THE engine SHALL record the first that applies of `rerun`, `caller`, `release_comparison`, `daily_cap`, `carried`, `refused_option`, `refused_setting` and `does_not_apply`.
+
+- GIVEN a scheduled rerun WHEN it starts THEN it records `rerun`
+- GIVEN a merged proposal whose comparison is pending and the day's spend at the limit WHEN a person starts a run THEN it records `release_comparison`
+- GIVEN a live tryout WHEN `run … --carry --no-tryout` starts a run THEN it records `carried`
+
 ### TRY-B26 Every decision is a record with closed words
 
 WHEN a proposal is taken or refused, a tryout changes state or a run is drawn or left out THE engine SHALL append it to `improve/tryouts.jsonl` under the state root and keep the tryout's record in `improve/tryouts/<id>.json`, holding ids, closed words, counts, figures, times and digests only, never text of a change or a request.
@@ -235,7 +243,7 @@ WHEN a change is tried THE engine SHALL send its text to no other machine, save 
 - TRY-AC8 (TRY-B9): A package with no declaration runs unchanged under `tryout.default` `off` and has its proposals considered under `where_proposing` at autonomy `propose`, and one declaring `off` has none considered under either
 - TRY-AC9 (TRY-B10): `loop_tryout: off` in an override file, autonomy `record` and `TEMPERGRAPH_LOOP=off` each keep a workflow declaring `on` from being tried, and `--set run.loop_tryout=on` does not turn on one declaring `off`
 - TRY-AC10 (TRY-B11): `improve backlog` of a fixture workflow with a live tryout shows the switch, what set it and the tryout id beside the autonomy level
-- TRY-AC11 (TRY-B12, TRY-B13): Runs of `person`, `agent` and `orchestrator` callers hold a group, and runs of `pipeline`, `scheduler`, `engine` and `unknown` callers, trials, evals, scenarios, dry runs, reruns and child runs hold none and use no tried change
+- TRY-AC11 (TRY-B12, TRY-B13): Runs of `person`, `agent` and `orchestrator` callers have a group, and runs of `pipeline`, `scheduler`, `engine` and `unknown` callers, trials, evals, scenarios, dry runs, reruns and child runs have none and use no tried change
 - TRY-AC12 (TRY-B14): For 100 fixture thread ids each recorded group equals the one computed from the two ids by TRY-B14, and at `tryout.share` 0 none is `with` and at 1 all are
 - TRY-AC13 (TRY-B15): Paused `with` and `without` runs keep group and content through a resume, a rewind and `--set run.loop_tryout=off` after their tryout ended
 - TRY-AC14 (TRY-B16): A run started while a merged proposal's comparison is pending records `release_comparison` and reads no tried change
@@ -249,3 +257,4 @@ WHEN a change is tried THE engine SHALL send its text to no other machine, save 
 - TRY-AC22 (TRY-B25): The `run_started` record and status row of every run in TRY-AC11, TRY-AC14 and TRY-AC16 that is no trial, eval, scenario, dry run or child run hold `tryout` with the id, the group and the reason
 - TRY-AC23 (TRY-B26): After a fixture tryout from take to end every line of `improve/tryouts.jsonl` has a listed kind and no line holds a sentence of the change or of a request
 - TRY-AC24 (TRY-B27): With a fake remote and code host, a never-opened proposal's tryout that ends `reverted` pushes no branch and sends no text of the change
+- TRY-AC25 (TRY-B28, TRY-B18): A scheduled rerun records `rerun`, a scheduled run with `--no-tryout` records `caller` and no refusal, a start with a pending release comparison and the daily limit reached records `release_comparison`, and `run … --carry --no-tryout` records `carried`

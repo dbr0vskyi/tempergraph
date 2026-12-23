@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A thread of a workflow loaded from a package runs on one package content from its start to its end: the content registered for its workflow when it started. Registering the workflow again changes what new threads start on and nothing in a thread that has started; a thread takes the registered content only when a person asks to move it, or when it holds none. This spec owns which content a thread runs on, the two versions `status` and `why` show, the move and what a thread that holds no content takes ([ADR `a-thread-keeps-the-package-content-it-started-on`](../adr/a-thread-keeps-the-package-content-it-started-on.adr.md)). People who register packages while threads live, people who resume threads and the monitor depend on it.
+A thread of a workflow loaded from a package runs on one package content from its start to its end: the content registered for its workflow when it started, with a tried change over it where the thread takes one (`real-run-tryouts.spec.md`). Registering the workflow again changes what new threads start on and nothing in a thread that has started; a thread takes the registered content only when a person asks to move it, or when it holds none. This spec owns which content a thread runs on, the two versions `status` and `why` show, the move and what a thread that holds no content takes ([ADR `a-thread-keeps-the-package-content-it-started-on`](../adr/a-thread-keeps-the-package-content-it-started-on.adr.md)). People who register packages while threads live, people who resume threads and the monitor depend on it.
 
 ## Depends on
 
