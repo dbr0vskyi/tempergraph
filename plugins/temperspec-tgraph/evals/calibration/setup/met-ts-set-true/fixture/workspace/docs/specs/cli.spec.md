@@ -14,7 +14,7 @@ WHEN the tool is started with `--version` THE tool SHALL print its version and e
 
 ### CLI-B2 A start reports how many settings it read
 
-WHEN the tool is started in a folder with a `tool.toml` THE tool SHALL print the number of settings it read.
+WHEN the tool is started without `--version` in a folder with a `tool.toml` THE tool SHALL print the number of settings it read.
 
 - GIVEN a `tool.toml` with two settings WHEN the tool is started THEN it prints `running with 2 settings`
 

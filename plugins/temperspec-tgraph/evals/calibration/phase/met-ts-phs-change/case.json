@@ -9,7 +9,7 @@
   "seed": {
     "criterion_id": "ts-phs-change",
     "expected": "MET",
-    "reason": "Row 1.1 is asserted in tests/test_config.py lines 6 to 9 and row 1.2 is in src/tool/config.py lines 4 to 9, as the rows say."
+    "reason": "Row 1.1 is asserted in tests/test_config.py lines 6 to 10 and row 1.2 is in src/tool/config.py lines 4 to 9, as the rows say."
   },
   "tuned": {
     "by": "author",

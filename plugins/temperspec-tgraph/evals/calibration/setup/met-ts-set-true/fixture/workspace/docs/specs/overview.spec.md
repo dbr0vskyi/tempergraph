@@ -8,7 +8,7 @@ A small command line tool that reads its settings from `tool.toml` and runs with
 
 ### SYS-B1 The tool runs from the folder it is started in
 
-WHEN the tool is started THE tool SHALL read `tool.toml` from the folder it was started in.
+WHEN the tool is started without `--version` THE tool SHALL read `tool.toml` from the folder it was started in.
 
 - GIVEN two folders with different `tool.toml` files WHEN the tool is started in each THEN each start uses the file of its own folder
 

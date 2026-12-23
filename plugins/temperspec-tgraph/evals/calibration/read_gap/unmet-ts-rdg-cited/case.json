@@ -5,7 +5,7 @@
   "labels": [],
   "provenance": "synthetic",
   "state": "candidate",
-  "split": "holdout",
+  "split": "tune",
   "seed": {
     "criterion_id": "ts-rdg-cited",
     "expected": "UNMET",
@@ -13,7 +13,7 @@
   },
   "tuned": {
     "by": "author",
-    "at": "2026-11-24T10:00:00.000Z"
+    "at": "2026-12-23T21:10:09.189Z"
   },
   "producer_family": "unknown",
   "criteria_digest": null,
