@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.conftest import REPO_ROOT
 from tests.test_ci_suite_source_asks import assert_one_ref_made_and_removed
 from tests.test_ci_suite_source_reads import (
     ENGINE,
@@ -128,3 +129,13 @@ def test_a_hook_of_the_repository_does_not_run_when_the_source_pushes(world: Wor
     expect_exit(world.ask(ENGINE), world, ENGINE, 0)
     assert not marker.exists()
     assert_one_ref_made_and_removed(world)
+
+
+def test_the_guide_says_how_a_ref_that_is_left_is_found_and_removed() -> None:
+    # CIS-B17, AC 8
+    text = (REPO_ROOT / "plugins" / "tempergraph" / "docs" / "guides" / "running-workflows.guide.md").read_text(
+        encoding="utf-8")
+    section = text.split("## Suite results from this repository's CI", 1)[1].split("\n## ", 1)[0]
+    assert "git ls-remote origin 'refs/heads/tg-ask/*'" in section
+    assert "git push origin --delete" in section
+    assert "ended by force" in section or "killed" in section
