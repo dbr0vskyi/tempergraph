@@ -6,14 +6,14 @@ A tryout (`real-run-tryouts.spec.md`) ends by itself. This spec owns what is cou
 
 ## Depends on
 
-- `real-run-tryouts.spec.md`: the switch a setting turns off (TRY-B10)
+- `real-run-tryouts.spec.md`: the switch a setting turns off and the refusal a run records (TRY-B10, TRY-B18)
 - `cause-rates-by-version.spec.md`: how a cause is counted (CRV-B3, CRV-B4)
 - `self-improvement.spec.md`: final exits and the daily cap (SIL-B9, SIL-B20)
 - `run-outcome.spec.md`: outcomes and escapes (OUT-B19, OUT-B26)
 - `observability-and-cost.spec.md`: gate escapes and run cost (OBS-B15)
 - `supervision-metrics.spec.md`: undesigned touches (SUP-B10)
 - `feedback-and-judge-reliability.spec.md`: labels (FBK-B9)
-- `improvement-proposals.spec.md`: the draft pull request and its state (PRP-B8, PRP-B26)
+- `improvement-proposals.spec.md`: the draft pull request, the proposal's state and its request's state (PRP-B8, PRP-B13, PRP-B26)
 - `improvement-data.spec.md`: parameters and the funnel (IMD-B22, IMD-B23)
 - `durability-and-resume.spec.md`: the engine build of a process (DUR-B11)
 - `engine-cli.spec.md`: the caller a verb records (CLI-B16)
@@ -48,24 +48,25 @@ WHEN a comparison is made THE engine SHALL figure per group the median cost per 
 
 ### TRE-B4 The guards on passes, outcomes and later evidence
 
-WHEN a comparison is made THE engine SHALL figure per group the share of each counted run's gates passed on the first attempt, the met rate ([OUT-B19](run-outcome.spec.md)) and the shares of runs holding an escape ([OUT-B26](run-outcome.spec.md)) or a contradicted judged pass, a gate escape ([OBS-B15](observability-and-cost.spec.md)) or a `disagree` label ([FBK-B9](feedback-and-judge-reliability.spec.md)) on it.
+WHEN a comparison is made THE engine SHALL figure per group the share of each counted run's gates passed on the first attempt, the met rate ([OUT-B19](run-outcome.spec.md)), the share of runs holding an escape ([OUT-B26](run-outcome.spec.md)) and the share holding a contradicted judged pass, one that a gate escape ([OBS-B15](observability-and-cost.spec.md)) or a `disagree` label ([FBK-B9](feedback-and-judge-reliability.spec.md)) names.
 
 - GIVEN a `with` run graded `met` and rerun later WHEN the next comparison is made THEN it holds an escape
 - GIVEN a judged pass a person labelled `disagree` WHEN compared THEN the run holds a contradicted pass
 
 ### TRE-B5 The margin of each guard
 
-WHEN a guard is judged THE engine SHALL take as its margin `tryout.guard_cost` (0.15 of the `without` median), `tryout.guard_pauses` and `tryout.guard_touches` (0.25 a run), `tryout.guard_first_try` and `tryout.guard_met` (0.10), and `tryout.guard_defect` (escapes) and `tryout.guard_contradiction` (0.05).
+WHEN a guard is judged THE engine SHALL take as its margin `tryout.guard_cost` (0.15 of the `without` median), `tryout.guard_pauses` and `tryout.guard_touches` (0.25 a run), `tryout.guard_first_try` and `tryout.guard_met` (0.10), `tryout.guard_defect` (0.05, for escapes) and `tryout.guard_contradiction` (0.05, for contradicted passes).
 
 - GIVEN a `without` median cost of 1.00 USD WHEN the `with` median is 1.15 THEN it is within the margin, and at 1.16 past it
+- GIVEN no escape in the `without` group WHEN the `with` share of escapes is 0.05 THEN it is within the margin, and at 0.10 past it
 
 ### TRE-B6 A broken guard reverts at once
 
-WHEN a final exit or later record shows a guard worse with the change by more than its margin, with `tryout.guard_min_runs` (8) runs a group and a one-sided rank-sum test at p ≤ `tryout.guard_alpha` (0.01), THE engine SHALL end as `reverted`, with `guard_` and the guard's name, a tryout `live` or `kept` with its change in use.
+WHEN a final exit or later record shows a guard worse with the change by more than its margin, with `tryout.guard_min_runs` (8) runs a group and a one-sided rank-sum test at p ≤ `tryout.guard_alpha` (0.01), THE engine SHALL end as `reverted`, with `guard_` and the guard's name, a tryout that is `live` or `kept`.
 
 - GIVEN 8 counted runs a group, each `with` run paused once and no `without` run paused, WHEN the eighth is counted THEN it is `reverted` with `guard_pauses`
 - GIVEN the same figures with 7 runs in one group WHEN they are compared THEN it stays `live`
-- GIVEN a change kept in use WHEN a later label breaks the contradiction guard THEN it is `reverted` and later runs do not use it
+- GIVEN a `kept` tryout WHEN a later label breaks the contradiction guard THEN it is `reverted` with `guard_contradiction`
 
 ### TRE-B7 A tryout is looked at twice at most
 
@@ -84,10 +85,11 @@ WHEN a look finds the cause's rate lower with the change, a one-sided Fisher exa
 
 ### TRE-B9 A judged cause needs evidence past the judge
 
-WHEN the cause is a judge block, or a criterion a judge grades left unmet, THE engine SHALL end a tryout `kept` only where, besides TRE-B8, at least `tryout.min_confirmed` (10) `with` runs hold a confirmed pass and the share of judged-pass runs confirmed is lower with the change by at most `tryout.guard_confirmed` (0.10).
+WHEN the cause is a judge block, or a criterion a judge grades left unmet, THE engine SHALL end a tryout `kept` only where, besides TRE-B8, at least `tryout.min_confirmed` (10) `with` runs hold a confirmed pass and the share of judged-pass runs confirmed is not lower with the change than without it by more than `tryout.guard_confirmed` (0.10).
 
 - GIVEN a judge block cut from 20 of 40 to 4 of 40 and 6 `with` runs confirmed WHEN the look is taken THEN it is not `kept`
 - GIVEN the same figures, 14 runs confirmed and the confirmed share no lower WHEN the look is taken THEN it is `kept`
+- GIVEN the same figures, 14 runs confirmed and the confirmed share 0.11 lower with the change WHEN the look is taken THEN it is not `kept`
 
 ### TRE-B10 What confirms a judged pass
 
@@ -98,23 +100,23 @@ WHEN a run's judged pass of the cause's criterion is followed in that run by a p
 
 ### TRE-B11 Only runs on one ground are compared
 
-WHEN the ground of a live tryout's runs changes, ground being the registered content versions, the engine build ([DUR-B11](durability-and-resume.spec.md) `engine_digest`) and the judges' models and efforts, and its change still applies THE engine SHALL restart its counts on the new ground and record `tryout_restarted` with `content`, `engine` or `judge`.
+WHEN the ground of a live tryout's runs changes, ground being the registered content versions, the engine build ([DUR-B11](durability-and-resume.spec.md) `engine_digest`) and the judges' models and efforts, and its change still applies THE engine SHALL restart its counts on the new ground and record `tryout_restarted` with each of `content`, `engine` and `judge` that changed.
 
 - GIVEN 12 counted runs WHEN a criterion is reworded and registered THEN they are left out as `other_ground` and the restart says `content`
 - GIVEN 12 counted runs WHEN another engine build runs the next one THEN the restart says `engine`
 
 ### TRE-B12 A tryout that cannot run stops
 
-WHEN a `live` or `waiting` tryout's change does not apply to the registered content, that content already holds it, its pull request is closed without a merge ([PRP-B26](improvement-proposals.spec.md)) or the content holds no unit or criterion its cluster names THE engine SHALL end it `stopped` with `does_not_apply`, `in_source`, `declined` or `cause_gone`.
+WHEN the registered content holds a `live` or `waiting` tryout's change, the change does not apply to content that does not hold it, its pull request is closed without a merge ([PRP-B26](improvement-proposals.spec.md)) or the content holds no unit or criterion its cluster names THE engine SHALL end it `stopped` with `in_source`, `does_not_apply`, `declined` or `cause_gone`.
 
 - GIVEN a registration that rewrote the change's lines WHEN a final exit is recorded THEN it is `stopped` with `does_not_apply`
 - GIVEN a registration that holds the change WHEN a final exit is recorded THEN it is `stopped` with `in_source`
 
 ### TRE-B13 One setting stops every tryout
 
-WHEN a start or a final exit finds `loop_tryout: off` ([TRY-B10](real-run-tryouts.spec.md)) in a user or project override file THE engine SHALL end every `live` and `waiting` tryout it covers `stopped` with `switched_off`, recording the file.
+WHEN a start or a final exit finds `loop_tryout: off` ([TRY-B10](real-run-tryouts.spec.md)) in a user or project override file THE engine SHALL end every `live` and `waiting` tryout it covers `stopped` with `switched_off`, recording the file, after a run that is starting has recorded its refusal ([TRY-B18](real-run-tryouts.spec.md)).
 
-- GIVEN a live and a waiting tryout and that line in the user's file WHEN a run starts THEN both are `stopped` and the run reads no tried change
+- GIVEN a live and a waiting tryout and that line in the user's file WHEN a run starts THEN it records `refused_setting` for the live one, reads no tried change, and both are then `stopped`
 - GIVEN a live tryout WHEN one run starts with `--no-tryout` THEN no tryout ends
 
 ### TRE-B14 A person can stop a tryout
@@ -131,39 +133,32 @@ WHEN the smaller group has had the look at `tryout.max_runs`, or `tryout.max_day
 - GIVEN a cause in half the runs that the change halves WHEN tryouts run to the end THEN about 6 in 10 are `kept`, and of changes from 50 % to 35 % only about 1 in 4
 - GIVEN 45 days and 12 counted runs per group WHEN the next exit is recorded THEN it is `no_difference` with `max_days`
 
-### TRE-B16 By default a kept change is only offered
+### TRE-B16 A kept change is only offered
 
-WHEN a tryout ends `kept` with `tryout.after_keep` at `offer`, its default, THE engine SHALL give every following run the registered content without the change.
+WHEN a tryout ends `kept` THE engine SHALL apply its change to the content of no run started after it.
 
-- GIVEN a `kept` tryout under `offer` WHEN a run starts THEN it reads the registered content
-
-### TRE-B17 A kept change can stay in use
-
-WHEN a tryout ends `kept` with `tryout.after_keep` at `use` THE engine SHALL apply its change to every run of the workflow later started on this machine, trials, evals and scenarios aside, both groups of a later tryout included, until it is `lapsed` or `reverted`.
-
-- GIVEN a change kept in use WHEN a scheduled tick starts a run THEN the run reads the change
-- GIVEN it and a later live tryout WHEN a `with` and a `without` run start THEN both read the kept change and only the first the new one
+- GIVEN a `kept` tryout and no `live` one WHEN a run starts THEN it reads the registered content
 
 ### TRE-B18 A kept change is offered to the source
 
-WHEN a tryout ends `kept` at effective autonomy `propose` or `trial` THE engine SHALL offer its change as `improve open` does ([PRP-B8](improvement-proposals.spec.md)), merging nothing: a draft pull request where none is open, else a comment on it, with the counts and figures of TRE-B24.
+WHEN a tryout ends `kept` at effective autonomy `propose` or `trial` THE engine SHALL offer its change to the source with the figures of TRE-B24, in a draft pull request opened as `improve open` does ([PRP-B8](improvement-proposals.spec.md)) or as a comment on the open one, whatever a trial of the proposal decided, leaving the proposal `opened` ([PRP-B13](improvement-proposals.spec.md)) and merging nothing.
 
-- GIVEN a kept tryout of a never-opened proposal WHEN it ends THEN one draft pull request holds the rule sentence, the runs per group and each guard's figure, and no text of a run ([SEC-B9](security.spec.md))
-- GIVEN autonomy `file` WHEN it ends THEN nothing is pushed and `improve tryout list` names `improve open` for the proposal
+- GIVEN a kept tryout of a never-opened proposal whose trial decided `not_shown` WHEN it ends THEN the proposal is `opened` and one draft pull request holds the rule sentence, the runs per group and each guard's figure, and no text of a run ([SEC-B9](security.spec.md))
+- GIVEN autonomy `file` WHEN it ends THEN nothing is pushed and the proposal keeps its state
 
-### TRE-B19 A kept change can lapse
+### TRE-B19 A kept tryout can lapse
 
-WHEN a kept change's pull request is closed without a merge, the registered content holds it, it does not apply to that content, or the outcome file or a check, brief, criterion or judge model of a unit it edits changes THE engine SHALL end the tryout `lapsed` with `declined`, `in_source`, `does_not_apply` or `ground_changed`.
+WHEN a `kept` tryout's pull request is closed without a merge, the registered content holds its change, the change does not apply to content that does not hold it, or the outcome file or a check, brief, criterion or judge model of a unit it edits changes THE engine SHALL end it `lapsed` with `declined`, `in_source`, `does_not_apply` or `ground_changed`.
 
-- GIVEN a change kept in use WHEN the merged package is registered THEN it is `lapsed` with `in_source`
+- GIVEN a `kept` tryout WHEN the merged package is registered THEN it is `lapsed` with `in_source`
 - GIVEN the same WHEN a criterion of an edited unit is reworded and registered THEN it is `lapsed` with `ground_changed`
-- GIVEN a change kept in use WHEN a registration changes only another unit's template THEN it stays `kept`
+- GIVEN a `kept` tryout WHEN a registration changes only another unit's template THEN it stays `kept`
 
 ### TRE-B20 A person can drop a kept change
 
 WHEN `improve tryout drop <id>` names a `kept` tryout THE engine SHALL end it at once `lapsed` with `dropped`, needing no code host and recording the caller ([CLI-B16](engine-cli.spec.md)).
 
-- GIVEN a change kept in use WHEN it is dropped THEN the next run reads the registered content
+- GIVEN a `kept` tryout not yet offered for want of a code host WHEN it is dropped THEN no later final exit offers it
 - GIVEN a `live` tryout WHEN `drop` names it THEN it exits 2 naming `stop`
 
 ### TRE-B21 A reverted change is noted on its request
@@ -181,13 +176,13 @@ WHEN the engine figures a UTC day's loop spend against `daily_cap_usd` ([SIL-B20
 
 ### TRE-B23 The daily limit stops drawing
 
-WHEN that spend reaches the limit, where SIL-B20 sets one, THE engine SHALL draw no further run into a group that day, recording `daily_cap`.
+WHEN a UTC day's loop spend, with what TRE-B22 adds, reaches the limit of [SIL-B20](self-improvement.spec.md) THE engine SHALL draw no further run into a group that day, recording `daily_cap`.
 
 - GIVEN stable mode and the day's spend at the limit WHEN a run starts THEN it reads no tried change and records `daily_cap`
 
 ### TRE-B24 Each comparison is a record
 
-WHEN a final exit or a later record about a run of a `live` tryout, or one `kept` in use, is written THE engine SHALL record `tryout_compared` with, per group, the runs counted and left out by reason, the cause's occurrences and denominator and each guard's figure.
+WHEN a final exit or a later record about a run of a `live` or `kept` tryout is written THE engine SHALL record `tryout_compared` with, per group, the runs counted and left out by reason, the cause's occurrences and denominator and each guard's figure.
 
 - GIVEN a `with` run's final exit WHEN the record is read THEN it holds both groups' counts and figures
 - GIVEN a live tryout WHEN a dry run exits THEN no comparison is recorded
@@ -207,19 +202,20 @@ WHEN a comparison or an offer cannot be made THE engine SHALL record `tryout_ski
 
 ### TRE-B27 One verb lists every tryout
 
-WHEN `improve tryout list [<workflow>] [--json]` runs THE engine SHALL print, read-only, every tryout with its state and reason, runs per group, the cause's figures, each guard's figure against its margin, the looks taken and each parameter with its provenance.
+WHEN `improve tryout list [<workflow>] [--json]` runs THE engine SHALL print, read-only, every tryout with its state and reason, runs per group, the cause's figures, each guard's figure against its margin, the looks taken, each parameter with its provenance and, for a `kept` one not yet offered, the `improve open` call that offers it.
 
 - GIVEN a live and two ended tryouts WHEN the verb runs THEN all three are listed, the ended ones with their end and reason
+- GIVEN a `kept` tryout at autonomy `file` WHEN the verb runs THEN its row names `improve open` with the proposal id
 
 ### TRE-B28 The loop report counts tryouts
 
-WHEN `report --loop` prints a workflow's funnel ([IMD-B22](improvement-data.spec.md)) THE engine SHALL add the tryouts tried, those `kept`, `reverted`, `no_difference` and `stopped` in the window, and the runs left out and steps skipped by reason.
+WHEN `report --loop` prints a workflow's funnel ([IMD-B22](improvement-data.spec.md)) THE engine SHALL add the number of tryouts `live` in the window as tried, the numbers that became `kept`, `reverted`, `no_difference` and `stopped` in it, and the runs left out and steps skipped by reason.
 
 - GIVEN two `kept`, one `reverted` and one `no_difference` tryout in the window WHEN `report --loop --json` runs THEN tried is 4, kept 2, reverted 1, no difference 1 and stopped 0
 
 ### TRE-B29 Equal groups check the rule
 
-WHEN `improve tryout aa <workflow> <cluster_id>` runs THE engine SHALL take a tryout whose groups read the same content, compare and end it by these rules, and offer and use nothing from it.
+WHEN `improve tryout aa <workflow> <cluster_id>` runs THE engine SHALL take a tryout whose groups read the same content, compare and end it by these rules, and offer nothing from it.
 
 - GIVEN an equal-groups tryout WHEN it ends `kept` THEN no pull request is opened and no later run changes
 
@@ -242,21 +238,21 @@ WHEN a tryout is compared, ended or offered THE engine SHALL decide it from reco
 - TRE-AC2 (TRE-B2): For a judge-block fixture and another cause the group figures equal what CRV-B3 and CRV-B4 give over the same runs
 - TRE-AC3 (TRE-B3, TRE-B4): Over fixture records each group's guard figures equal hand-figured values, a paused unanswered run counting in pauses and touches only
 - TRE-AC4 (TRE-B5, TRE-B6): A figure past its margin with p ≤ 0.01 and 8 runs a group breaks its guard, and one with 7 runs, a larger p or a difference inside the margin does not
-- TRE-AC5 (TRE-B6): A live tryout and a change kept in use become `reverted` with the guard's name at the exit or label that breaks the guard
+- TRE-AC5 (TRE-B6): A live tryout and a kept one become `reverted` with the guard's name at the exit or label that breaks the guard
 - TRE-AC6 (TRE-B7): Looks are taken at 20 and 40 counted runs of the smaller group, once each in a tryout's life with a restart between them
 - TRE-AC7 (TRE-B8): Over groups of 40, a cause in 20 without is kept at 10 with and not at 11, one in 5 without is not kept at 0, and a figure past a margin or a refused share above 0.2 blocks `kept`
 - TRE-AC8 (TRE-B8): Of 10,000 simulated equal-groups tryouts run by these rules at most 500 end `kept`
-- TRE-AC9 (TRE-B9, TRE-B10): A judge-block tryout whose cause falls with fewer than 10 confirmed `with` runs is not kept, with 14 it is, and a pass followed only by judges' verdicts is not confirmed
+- TRE-AC9 (TRE-B9, TRE-B10): A judge-block tryout whose cause falls with fewer than 10 confirmed `with` runs is not kept, with 14 it is unless the confirmed share is 0.11 lower with the change, and a pass followed only by judges' verdicts is not confirmed
 - TRE-AC10 (TRE-B11): A reworded criterion, another engine build and another judge model each restart the counts with their word, and no figure adds runs of two grounds
 - TRE-AC11 (TRE-B12, TRE-B13): Each loss of TRE-B12 and a `loop_tryout: off` line in a file end a tryout `stopped` with its reason, and `--no-tryout` on a run ends none
 - TRE-AC12 (TRE-B14, TRE-B20): `stop` ends a live tryout and `drop` a kept one with no `gh`, each recording the caller, and each exits 2 writing nothing for another state
 - TRE-AC13 (TRE-B15): A tryout with no keep after its second look, or at 45 days, ends `no_difference` and files nothing
-- TRE-AC14 (TRE-B16, TRE-B17): After `kept`, runs under `offer` read the registered content, and under `use` runs, scheduled ones included, read the change until it lapses, trials and evals never
-- TRE-AC15 (TRE-B18, TRE-B21): Against a fake code host a kept tryout opens or comments one draft pull request with no text of a run and merges nothing, at autonomy `file` opens none, and a reverted opened one gains one comment and stays open
-- TRE-AC16 (TRE-B19): A kept change lapses with `declined`, `in_source`, `does_not_apply` and `ground_changed` at each cause, and a change of another unit's template leaves it `kept`
+- TRE-AC14 (TRE-B16): After `kept` with no `live` tryout, a run of every caller kind, a scheduled one included, reads the registered content
+- TRE-AC15 (TRE-B18, TRE-B21): Against a fake code host a kept tryout, one of a `not_shown` trial included, opens or comments one draft pull request with no text of a run, leaves its proposal `opened` and merges nothing, at autonomy `file` opens none, and a reverted opened one gains one comment and stays open
+- TRE-AC16 (TRE-B19): A kept tryout lapses with `declined`, `in_source`, `does_not_apply` and `ground_changed` at each cause, and a change of another unit's template leaves it `kept`
 - TRE-AC17 (TRE-B22, TRE-B23): Under `daily_cap_usd` the day's spend holds each `with` run's cost above the `without` median, and once at the limit a start records `daily_cap`
 - TRE-AC18 (TRE-B24, TRE-B25, TRE-B26): Each comparison, end and skipped step of a fixture tryout is a record with its figures and a listed reason, none holding text of a run
-- TRE-AC19 (TRE-B27): `improve tryout list --json` over a live, a waiting and two ended tryouts holds all four with states, reasons, counts, figures, looks and parameters, and writes nothing
+- TRE-AC19 (TRE-B27): `improve tryout list --json` over a live, a waiting and two ended tryouts holds all four with states, reasons, counts, figures, looks and parameters, names the `improve open` call for a kept one not yet offered, and writes nothing
 - TRE-AC20 (TRE-B28): `report --loop --json` over fixture tryouts holds the five counts and the reasons of runs left out and steps skipped
 - TRE-AC21 (TRE-B29): An equal-groups tryout is compared and ended by the same rules, and at its end no pull request is opened and no later run reads a change
 - TRE-AC22 (TRE-B30, TRE-B31): A changed `tryout.max_runs` moves the second look, each parameter prints `default_no_data`, and no session starts to compare, end or offer

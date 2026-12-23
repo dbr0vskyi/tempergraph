@@ -10,7 +10,7 @@ A thread of a workflow loaded from a package runs on one package content from it
 - `durability-and-resume.spec.md`: the status row (DUR-B11)
 - `engine-cli.spec.md`: the resume verb (CLI-B10)
 - `local-observability-store.spec.md`: the store verbs (LOS-B15)
-- `real-run-tryouts.spec.md`: the tried or kept change a thread takes, and keeps on a move (TRY-B19, TRY-B22)
+- `real-run-tryouts.spec.md`: the tried change a thread takes, and keeps on a move (TRY-B19, TRY-B22)
 - `run-events.spec.md`: `run_started` and `workflow_changed` (EVT-B10, EVT-B11)
 - `state-and-run-migration.spec.md`: the tests of a move (MIG-B15)
 - `stop-document.spec.md`: the stop document (STD-B1, STD-B19)
@@ -28,7 +28,7 @@ A thread of a workflow loaded from a package runs on one package content from it
 
 ### TPC-B1 A thread starts on the registered content
 
-WHEN a thread of a workflow loaded from a package starts THE engine SHALL take as the thread's content the package content registered at that moment for the workflow and for each child workflow its sub-workflow units run ([SWF-B1](subworkflow-unit.spec.md)), with a tried or kept change over it for a thread that takes one ([TRY-B19](real-run-tryouts.spec.md)), package content being the files that the `content_digest` of [VER-B15](version-metadata.spec.md) covers.
+WHEN a thread of a workflow loaded from a package starts THE engine SHALL take as the thread's content the package content registered at that moment for the workflow and for each child workflow its sub-workflow units run ([SWF-B1](subworkflow-unit.spec.md)), with a tried change over it for a thread that takes one ([TRY-B19](real-run-tryouts.spec.md)), package content being the files that the `content_digest` of [VER-B15](version-metadata.spec.md) covers.
 
 - GIVEN a workflow registered at version `0.1.0+aaaaaaaaaaaa` WHEN a thread starts THEN its `status` row shows `workflow_version` `0.1.0+aaaaaaaaaaaa`
 - GIVEN the same workflow registered again as `0.1.0+bbbbbbbbbbbb` WHEN a second thread starts THEN its row shows `0.1.0+bbbbbbbbbbbb` and the first thread's row shows `0.1.0+aaaaaaaaaaaa`
@@ -52,7 +52,7 @@ WHEN `status` prints a thread ([DUR-B11](durability-and-resume.spec.md)), or `wh
 
 ### TPC-B4 A move is a request on the resume
 
-WHEN a person resumes a thread ([CLI-B10](engine-cli.spec.md)) with `--use-registered` THE engine SHALL make the registered content, and that of each child workflow, the thread's content once the tests of [MIG-B15](state-and-run-migration.spec.md) pass, with the thread's tried or kept change over it ([TRY-B22](real-run-tryouts.spec.md)), so that this resume and every later process of the thread run on it.
+WHEN a person resumes a thread ([CLI-B10](engine-cli.spec.md)) with `--use-registered` THE engine SHALL make the registered content, and that of each child workflow, the thread's content once the tests of [MIG-B15](state-and-run-migration.spec.md) pass, with the thread's tried change over it ([TRY-B22](real-run-tryouts.spec.md)), so that this resume and every later process of the thread run on it.
 
 - GIVEN a thread on version 1, version 2 registered with a changed prompt and the thread's path intact WHEN `resume --use-registered` runs THEN the thread resumes on version 2, its `run_started` holds `moved_from` with version 1 and the caller of the resume, and one `workflow_changed` names the unit
 - GIVEN the same thread WHEN `resume` runs without the option THEN it resumes on version 1

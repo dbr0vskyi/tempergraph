@@ -2,7 +2,7 @@
 
 ## Problem
 
-The owner has not yet chosen what a kept change does or whether the switch is off by default: the documents are written with `tryout.after_keep` `offer` (a kept change is only offered) and `tryout.default` `off`, and both stay the owner's to pick at the landing. The documents specify how the loop tries its own proposed change of a step's prompt text or lessons on a share of the runs that follow, compares it with the rest, and keeps or reverts it by itself. Nothing is built: this route ends after discovery.
+The loop can propose a change of a step's prompt text or lessons, but nothing measures it on the work that follows. The documents specify how it tries such a change on a share of the runs that follow, compares it with the rest, and keeps or reverts it by itself. The owner chose that a kept change is only offered and that trying is off until switched on. Nothing is built: this route ends after discovery.
 
 ## Gaps closed
 
@@ -13,17 +13,17 @@ The owner has not yet chosen what a kept change does or whether the switch is of
 - G7: `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B1 to TRE-B10, TRE-B15, TRE-B30); the worked example is in the scenarios of TRE-B7, TRE-B8 and TRE-B15
 - G8: `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B11 to TRE-B13, TRE-B22, TRE-B23) and TRY-B7 to TRY-B11, TRY-B16
 - G10: `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B13, TRE-B14, TRE-B20, TRE-B24 to TRE-B28) and TRY-B26
-- G12: `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B16 to TRE-B19, TRE-B21)
+- G12: `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B16, TRE-B18, TRE-B19, TRE-B21)
 
 ## Uncertainties closed
 
 - U1: Assumed: a real run is a run on this state root that PRO-B12 (`plugins/tempergraph/docs/specs/promotion-check.spec.md`) counts; a child's run, a rerun and a dry run take no part, a rewind keeps the run's group, another state root is its own, and a pipeline's or a schedule's run is never drawn because nobody there can read the line or refuse (TRY-B13; caller kinds PRV-B11). If wrong: pipeline runs could be drawn and TRY-B12 and TRY-B13 change
-- U3: Assumed: a change is kept in the state root that holds its proposal (PRP-B13); a tryout has seven states of its own and changes no state of the proposal, so PRP-B23 still skips a cluster with a live proposal; a kept change lapses when dropped, declined, in the source, not applying or regraded (TRE-B19); the engine build (`engine_digest`, DUR-B11) is the only observable sign of a changed gate, so any new build restarts the counts. If wrong: restarts are too frequent or a kept change outlives its ground, and TRE-B11 and TRE-B19 change
+- U3: Assumed: a change is kept in the state root that holds its proposal (PRP-B13); a tryout has seven states of its own and changes its proposal's state only when it offers a kept change (`opened`, TRE-B18), so PRP-B23 still skips a cluster with a live proposal; a kept tryout lapses when dropped, declined, in the source, not applying or regraded (TRE-B19, TRE-B20); the engine build (`engine_digest`, DUR-B11) is the only observable sign of a changed gate, so any new build restarts the counts. If wrong: restarts are too frequent or a kept tryout outlives its ground, and TRE-B11 and TRE-B19 change
 - U4: Answered: the classifier compares only template text, tools and command prefixes, timeouts, model and executor, budgets, judge brief, model and views, check, criteria, outcome, declared step files and lessons (`plugins/tempergraph/engine/src/tempergraph/improve/proposals.py`, lines 366-461), so a script, a setting or an undeclared file could change beside a prompt unnoticed; TRY-B3 and TRY-B4 therefore take only a patch that alters nothing but template text and lessons entries
-- U5: Answered: a run that uses a change reads other content, so its version id differs (VER-B15, `version-metadata.spec.md`, covers templates and lessons) and no count by version holds it (CRV-B2); PRP-B9 compares the first 10 final exits after a merge whatever their version, so no tryout draws while such a comparison is pending (TRY-B8, TRY-B16)
+- U5: Answered: a run that uses a change reads other content, so its version id differs (VER-B15, `plugins/tempergraph/docs/specs/version-metadata.spec.md`, covers templates and lessons) and no count by version holds it (CRV-B2); PRP-B9 compares the first 10 final exits after a merge whatever their version, so no tryout draws while such a comparison is pending (TRY-B8, TRY-B16)
 - U7: Assumed: margins, looks and counts are parameters (TRE-B5 to TRE-B9); evidence past a judged pass is a passing later check, an outcome criterion met by a check or a person, or a person's `agree` label (TRE-B10, over OUT-B18 and FBK-B9); a change that cannot be applied lets the run start without it (TRY-B24). If wrong: the values change by configuration and TRE-B10 gains a kind of evidence
-- U11: Owner: answered b; the documents are written with `offer` (TRE-B16) and hold `use` (TRE-B17), and the owner picks at the landing
-- U12: Owner: answered a; the documents are written with `off` (TRY-B9) and hold `where_proposing`, and the owner picks at the landing
+- U11: Owner: answered b: a following run gets the package without the change, which is only offered to the source (TRE-B16, TRE-B18)
+- U12: Owner: answered a: trying is off until switched on (TRY-B9); criterion 9 keeps `where_proposing` as the other value of the same parameter
 
 ## Changed documents
 
@@ -31,13 +31,14 @@ The owner has not yet chosen what a kept change does or whether the switch is of
 - `plugins/tempergraph/docs/specs/tryout-ends.spec.md`: new
 - `plugins/tempergraph/docs/specs/thread-package-content.spec.md`: TPC-B1, TPC-B2 and TPC-B4 name the exception; one `Depends on` row
 - `plugins/tempergraph/docs/specs/run-state-on-a-branch.spec.md`: CAR-B5 names the exception; one `Depends on` row
+- `plugins/tempergraph/docs/specs/run-options.spec.md`: ROP-B2 lists `--no-tryout`
 - `plugins/tempergraph/docs/specs/README.md`: two index rows
 - `plugins/tempergraph/docs/adr/the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md`: new, status `proposed`
 - `plugins/tempergraph/docs/adr/improvement-closes-through-measured-proposals.adr.md`: one pointer line
 - `plugins/tempergraph/docs/adr/paired-trial-on-a-fixed-case-set.adr.md`: one pointer line
 - `plugins/tempergraph/docs/adr/lessons-are-versioned-workflow-content.adr.md`: one pointer line
 - `plugins/tempergraph/docs/adr/a-thread-keeps-the-package-content-it-started-on.adr.md`: one pointer line
-- `plugins/tempergraph/docs/adr/a-run-carries-scrubbed-thread-state-on-its-own-branch.adr.md`: one pointer line, because CAR-B5 now refuses to carry some threads
+- `plugins/tempergraph/docs/adr/a-run-carries-scrubbed-thread-state-on-its-own-branch.adr.md`: one pointer line, because CAR-B5 refuses to carry some threads
 - `plugins/tempergraph/docs/adr/README.md`: one index row
 
 ## Decisions
@@ -47,12 +48,15 @@ The owner has not yet chosen what a kept change does or whether the switch is of
 - U12: answered a
 - The word is "tryout" and the groups are `with` and `without`; "trial", "candidate", "side" and "arm" already mean other things
 - Two specs, `real-run-tryouts` and `tryout-ends`, because one does not fit the 30 KB limit
+- Keeping a change in use on the machine is not specified, because the owner chose the offer; the decision record keeps it as option D with what it gives up
 - Each parameter's one sentence of why is in the decision record, as the engine's documents README says; the specs give names, defaults and `default_no_data`
 - One tryout per workflow at a time; a grader, engine or package change restarts counts, and only a change that cannot run stops
-- A tryout never changes its proposal's state
+- A tryout changes its proposal's state only by offering a kept change, which leaves it `opened` so that PRP-B26 reads its request
 - A thread that uses a change is not carried to a branch (TRY-B23, CAR-B5), since the carried run folder holds the thread's content
-- No line was added to `improvement-proposals.spec.md` or `self-improvement.spec.md`: neither has room for one under the 30 KB limit (at most 47 and about 21 bytes free)
-- CAR-B5's sentence was already over 500 characters and gains one clause; it is not split, because that would rewrite a spec the task does not name
+- PRP-B23 belongs to a run in flight and is not edited: its "only on `shown_better`" is about the loop's own step after a trial, and TRE-B18 offers a kept tryout whatever a trial decided
+- No line was added to `improvement-proposals.spec.md` or `self-improvement.spec.md`: neither has room under the 30 KB limit for a cross-reference with its `Depends on` row
+- CAR-B5's and ROP-B2's sentences were already over 500 characters and each gains one clause
+- The run key `loop_tryout`, its values and default are stated in TRY-B10. `run-settings-and-overrides.spec.md` has 1 byte free under the 30 KB limit, so it gains no row that points there
 
 ## Architectural behaviours
 
@@ -65,10 +69,11 @@ The owner has not yet chosen what a kept change does or whether the switch is of
 - TRY-B5: the refusals `declined` and `trial_against` follow from PRP-B26 and PRP-B19 (`plugins/tempergraph/docs/specs/improvement-proposals.spec.md`)
 - TRY-B6: the refusal `no_measure` follows from CRV-B4 (`plugins/tempergraph/docs/specs/cause-rates-by-version.spec.md`), which counts only a cause at a unit
 - TRY-B16: the draw stops while PRP-B9 waits, because its 10 exits after a merge would hold runs of the tryout
-- TRY-B22: from TPC-B4 (`plugins/tempergraph/docs/specs/thread-package-content.spec.md`): a move replaces the held content, so the change that TRY-B15 keeps would be lost
+- TRY-B22: from TPC-B4 (`plugins/tempergraph/docs/specs/thread-package-content.spec.md`): a move replaces the held content, so the change that TRY-B15 keeps would be lost, unless the new content holds it
 - TRY-B23: from CAR-B7 (`plugins/tempergraph/docs/specs/run-state-on-a-branch.spec.md`) and `plugins/tempergraph/engine/src/tempergraph/package/held.py` (lines 29-31): the held content sits in the carried run folder, so a carried `with` thread would publish the change's text
+- TRY-B24: answers U7 (d) of the triage note, which no criterion names
 - TRE-B19: the lapses `does_not_apply` and `ground_changed` answer U3 (c) of the triage note, which no criterion names
-- TRE-B21: a reverted change is noted on an open draft pull request, as PRP-B8 keeps the request a person's to merge (`plugins/tempergraph/docs/specs/improvement-proposals.spec.md`, line 167)
+- TRE-B21: a reverted change is noted on an open draft pull request, as PRP-B8 keeps the request a person's to merge (`plugins/tempergraph/docs/specs/improvement-proposals.spec.md`, lines 147-151)
 
 ## Open questions
 
@@ -76,23 +81,29 @@ The owner has not yet chosen what a kept change does or whether the switch is of
 
 ## Left to the plan
 
-- Which records hold the extra cost of `with` runs for the day's spend (U10, TRE-B22)
+- Which records hold the extra cost of `with` runs for the day's spend (U10, TRE-B22), and what a `with` run adds before any `without` run is counted
 - Internal names beyond the ones the specs fix: `--no-tryout`, `loop_tryout`, `improvement.tryout`, `improve tryout list|stop|drop|aa` and the reason words (U13)
 - How two runs that start at once read the one live tryout, and how a tryout ending between read and start is handled (U14, TRY-B7)
 - `store prune` may remove the logs of counted runs: the tryout record must keep each counted run's figures as numbers, so that a later comparison and the rank-sum test still have them
 - Whether another worktree of one repository with a state root of its own tries the same proposal apart
 - Which unit a `outcome_unmet:<criterion>` cluster counts as reached (TRY-B6, TRE-B1)
+- `open_pr` takes only a `drafted` or `shown_better` proposal (`improve/proposals.py`, lines 1087-1121): TRE-B18 and `improve open` must offer a kept tryout's proposal from `not_shown` and `aborted` too
+- How the engine sees that registered content holds a change (TRY-B22, TRE-B12, TRE-B19)
+- A live tryout whose workflow's switch turns off by a new declaration draws nothing (`refused_setting`) and stays `live` until `tryout.max_days`: whether it ends at once
+- Which content the equal groups of TRE-B29 both read
+- Criterion 11 asks who did each stop: `stop` and `drop` record the caller, a settings line records its file only (TRE-B13), the engine knowing no author of an edit
+- The literal rules of criterion 13 bind a tried change where it is recorded (PRP-B3, TRY-B2) and where it is loaded (`validate`, TRY-B6 and TRY-B24): no check of its own is needed
+- `drop` on a kept tryout whose request is open leaves the request open: whether it says so there
 - A telemetry sink at content `messages` sends prompt text that holds the change to a local receiver only (TEL-B3, TEL-B6): check that no other export path carries it
-- Change note, not written here because this step writes no data file: add to `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` `{"id": "E0.13.0-15", "audience": "operator", "kind": "changed", "breaking": false, "surface": "document", "subject": "How the loop would try a proposed change of a step's prompt or lessons on real runs and end it by itself is specified: two specs, reworded thread-content and carrying rules and one proposed decision record, and none of it is built yet.", "detect": [], "migrate": {"action": "none", "reason": "documents only; no setting, declaration, verb or stored document changes"}, "proof": [], "line": "Specified, not yet built: the loop tries a proposed prompt or lessons change on a share of real runs and keeps or reverts it by itself.", "group": "Improvement loop", "note": "Two specs state what a tryout is, which runs use it, how a person is told and refuses, what is compared and how it ends; a decision record puts what a kept change does and the switch's default before the owner. They are a specification, not yet built."}`
+- Change note, not written here because this step writes no data file: add to `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` `{"id": "E0.13.0-15", "audience": "operator", "kind": "changed", "breaking": false, "surface": "document", "subject": "How the loop would try a proposed change of a step's prompt or lessons on real runs and end it by itself is specified: two specs, reworded thread-content, carrying and run-option rules and one proposed decision record, and none of it is built yet.", "detect": [], "migrate": {"action": "none", "reason": "documents only; no setting, declaration, verb or stored document changes"}, "proof": [], "line": "Specified, not yet built: the loop tries a proposed prompt or lessons change on a share of real runs and keeps or reverts it by itself.", "group": "Improvement loop", "note": "Two specs state what a tryout is, which runs use it, how a person is told and refuses, what is compared and how it ends; a decision record states that a kept change is only offered and that trying is off until switched on. They are a specification, not yet built."}`
 - Build list, slice 1, useful alone (a change is tried on real runs, a harmful one reverts, the figures are listed): eligibility, switch, draw, content, telling, refusing, carry, records, guards, revert, `no_difference`, `list` and `stop` (TRY-B1 to TRY-B27, TRE-B1 to TRE-B6, TRE-B11 to TRE-B15, TRE-B24, TRE-B25, TRE-B27, TRE-B30, TRE-B31). Source: `proposals.py`, a new module beside `improve/child.py`, `package/held.py`, `run/rerun.py`, `run/runner.py`, `cli/main.py`, `cli/detach_start.py`, `cli/improve.py`, `settings.py`. Skill sentences: `plugins/tempergraph/skills/run/SKILL.md` and `operate/SKILL.md` relay the `tryout` line with `--no-tryout`; `troubleshoot/SKILL.md` reads `improve tryout list`. Tests: new ones for the two specs' criteria, extended `tests/test_held_content.py` (or the TPC tests), `tests/test_carry.py`, `tests/test_rerun.py`, `tests/test_settings.py`
-- Build list, slice 2 (keep): looks, keep rule, confirmed passes and the offered pull request (TRE-B7 to TRE-B10, TRE-B16, TRE-B18, TRE-B19, TRE-B21); source `improve/pr_later.py`, `improve/proposals.py`
-- Build list, slice 3 (limits and reporting): daily limit, skipped steps, funnel and equal groups (TRE-B20, TRE-B22, TRE-B23, TRE-B26, TRE-B28, TRE-B29); source `improve/child.py`, `improve/loop_report.py`, tests `tests/test_loop_report_*.py`
-- Build list, slice 4, only if the owner picks `use`: the kept change in use (TRE-B17, TRE-B20); source `package/held.py`
-- Re-point when the three neighbouring runs land: TRY-B9's `where_proposing` and its second scenario (PRP-B23, PRP-B11's default), TRE-B22 and TRE-B23 (the daily limit of SIL-B20 holds in stable mode at this base), TRE-B10 (a pass right only by survival: not yet specified at this base), TRE-B4 and `tryout.guard_defect` (a defect recorded against the run: not yet specified at this base), and assumption A4 of the decision record
+- Build list, slice 2 (keep): looks, keep rule, confirmed passes, the offered pull request and `drop` (TRE-B7 to TRE-B10, TRE-B16, TRE-B18 to TRE-B21); source `improve/pr_later.py`, `improve/proposals.py`
+- Build list, slice 3 (limits and reporting): daily limit, skipped steps, funnel and equal groups (TRE-B22, TRE-B23, TRE-B26, TRE-B28, TRE-B29); source `improve/child.py`, `improve/loop_report.py`, tests `tests/test_loop_report_*.py`
+- Re-point when the three neighbouring runs land: TRY-B9's `where_proposing` and its second scenario (PRP-B23, PRP-B11's default), TRE-B18 (PRP-B23's "only on `shown_better`"), TRE-B22 and TRE-B23 (the daily limit of SIL-B20 holds in stable mode at this base), TRE-B10 (a pass right only by survival: not yet specified at this base), TRE-B4 and `tryout.guard_defect` (a defect recorded against the run: not yet specified at this base), and assumption A4 of the decision record
 
 ## Reach
 
-- `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` (lines 79-100, 366-461, 534-600): the autonomy level, the classifier and `apply_patch`, which eligibility and the content of a `with` run read
+- `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` (lines 79-100, 366-461, 534-600, 1087-1121): the autonomy level, the classifier, `apply_patch` and `open_pr`, which eligibility, the content of a `with` run and the offer read
 - `plugins/tempergraph/engine/src/tempergraph/package/held.py` (lines 34-180): copies a thread's content at start and reads it at resume
 - `plugins/tempergraph/engine/src/tempergraph/run/rerun.py` (lines 141-310): a rerun takes the registered content and no group
 - `plugins/tempergraph/engine/src/tempergraph/run/runner.py` (lines 640-700): resolves the loop's settings at a final exit
@@ -106,10 +117,12 @@ The owner has not yet chosen what a kept change does or whether the switch is of
 ## Reading list
 
 - `plugins/tempergraph/docs/specs/real-run-tryouts.spec.md` (TRY-B1 to TRY-B27): taking, drawing, content and records
-- `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B1 to TRE-B31): comparing, ending and keeping
+- `plugins/tempergraph/docs/specs/tryout-ends.spec.md` (TRE-B1 to TRE-B31): comparing, ending and offering
 - `plugins/tempergraph/docs/adr/the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md` (Decision rationale): the parameters' reasons and the owner's two choices
 - `plugins/tempergraph/docs/specs/thread-package-content.spec.md` (TPC-B1, TPC-B2, TPC-B4): the exception the content of a `with` run makes
-- `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` (lines 366-461, 534-600): classification and patch application to reuse
+- `plugins/tempergraph/docs/specs/run-options.spec.md` (ROP-B2): the spelling `--no-tryout`
+- `plugins/tempergraph/docs/specs/run-state-on-a-branch.spec.md` (CAR-B5): the carry refusal
+- `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` (lines 366-461, 534-600, 1087-1121): classification, patch application and opening a request
 - `plugins/tempergraph/engine/src/tempergraph/package/held.py` (lines 125-180): where the change is applied over a thread's content
 - `plugins/tempergraph/engine/src/tempergraph/cli/main.py` (lines 792-905): where the line and the refusal option go
 - `plugins/tempergraph/engine/src/tempergraph/settings.py` (line 237): where the run key `loop_tryout` is declared
