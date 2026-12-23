@@ -1,5 +1,7 @@
 # Lessons learned are versioned workflow content, not run-time memory
 
+Stands beside [`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`](the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md), which lets a proposed lesson be read by a share of a machine's runs before it is reviewed, changing no package.
+
 | | |
 |---|---|
 | Status | proposed |
