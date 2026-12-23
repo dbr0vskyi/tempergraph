@@ -15,7 +15,7 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import ScriptedCall, ScriptedExecutor, answer, standin
-from tempergraph.observe.telemetry import delivery, names, spans, wire
+from tempergraph.observe.telemetry import config, delivery, names, spans, wire
 from tempergraph.run.runner import RunSettings, resume
 from tempergraph.store.layout import home_path, run_dir, state_root_path
 
@@ -55,6 +55,14 @@ def outbox_spans(sink: str = "obs") -> int:
 
 def sent_spans(fake: Fake) -> list[dict[str, Any]]:
     return [s for document in fake.sent for s in spans_of(document)]
+
+
+def whole_trace(repo: Path, sink: str = "obs", task: str = "T-1") -> list[spans.Span]:
+    """Every span the run's stored records give, as the builder makes them for this sink."""
+    entry = {"name": sink, "kind": "otlp", "endpoint": "http://127.0.0.1:6006"}
+    folder = run_dir(state_root_path(repo), "demo", task)
+    return spans.build(folder, key=delivery.sink_key(home_path(), sink), sink=config.read(entry, home_path()),
+                       home=home_path()).spans
 
 
 # -- a failure never changes the run, and every span is accounted for (TEL-AC3, TEL-AC10, TEL-AC21, AC 5) --------
@@ -124,8 +132,8 @@ def test_a_silent_receiver_costs_at_most_max_wait_and_the_surplus_is_counted(
     for name, row in rows.items():
         assert row["sent"] == 0 and row["dropped"]["full"] > 0
         assert row["outbox"] == outbox_spans(name) <= 2048
-        assert row["outbox"] + sum(row["dropped"].values()) > 2500
-    assert len({r["outbox"] + sum(r["dropped"].values()) for r in rows.values()}) == 1
+        built = len(whole_trace(repo, name))
+        assert row["outbox"] + sum(row["dropped"].values()) == built > 2500
 
 
 # -- what starts an export and what it records (TEL-AC20, TEL-AC6, TSX-AC1, TEL-AC9, AC 5) ----------------------
@@ -145,13 +153,7 @@ def test_a_sink_alone_sends_the_trace(monkeypatch: pytest.MonkeyPatch,
     assert out.exit_code is ExitCode.FINISHED and out.warnings == []
     assert all(set(d) == {"resourceSpans"} for d in fake.sent)  # spans and no metric
     got = sent_spans(fake)
-    folder = run_dir(state_root_path(repo), "demo", "T-1")
-    sink_key = delivery.sink_key(home_path(), "obs")
-    from tempergraph.observe.telemetry import config
-
-    sink = config.read({"name": "obs", "kind": "otlp", "endpoint": "http://127.0.0.1:6006"}, home_path())
-    whole = spans.build(folder, key=sink_key, sink=sink, home=home_path()).spans
-    assert sorted(s["spanId"] for s in got) == sorted(s.span_id for s in whole)  # each once, the whole trace
+    assert sorted(s["spanId"] for s in got) == sorted(s.span_id for s in whole_trace(repo))  # each once, all
     [row] = exports(repo)
     assert row | {"sent": len(got), "dropped": {}, "outbox": 0, "reason": None, "sink": "obs"} == row
 
