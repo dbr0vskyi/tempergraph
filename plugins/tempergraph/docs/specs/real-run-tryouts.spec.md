@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A tryout is the use of one proposed change of a step's prompt text or lessons on a stated share of a workflow's real runs, beside the runs that do not use it, until it ends. A workflow then gets better by being run, with nobody starting, watching or ending a comparison. The engine decides with no model which proposals may be tried and which run uses the change, tells whoever starts a run, lets them refuse, and leaves the package's source as it was. This spec owns the word, its states, what may be tried, the switch, which runs take part, the content a run reads and what each run records; how a tryout is compared and ended is `tryout-ends.spec.md`. A tryout can fool itself: a prompt can learn to satisfy a weak judge, so fewer judge blocks alone never keep a change. Most tryouts end with no difference shown, which is a result and not a failure. Only a run whose starter can be told and can refuse takes part, so a pipeline's or a schedule's run never does. The person who starts runs and the loop depend on it.
+A tryout is the use of one proposed change of a step's prompt text or lessons on a stated share of a workflow's real runs, beside the runs that do not use it, until it ends. A workflow then gets better by being run, with nobody starting, watching or ending a comparison. The engine decides with no model which proposals may be tried and which run uses the change, tells whoever starts a run, lets them refuse, and leaves the package's source as it was. This spec owns the word, its states, what may be tried, the switch, which runs take part, the content a run reads and what each run records; how a tryout is compared and ended is `tryout-ends.spec.md`. A tryout can fool itself: a prompt can learn to satisfy a weak judge, so fewer judge blocks alone never keep a change. Most tryouts end with no difference shown, which is a result and not a failure. Only a run whose starter can be told and can refuse is drawn into a tryout, so a pipeline's or a schedule's run never is; a kept change that stays in use (`tryout.kept_use` `use`, TRY-B29) is read by any run, and `offer`, the other value and the working default, leaves later runs as they are. The person who starts runs and the loop depend on it.
 
 ## Depends on
 
@@ -75,18 +75,18 @@ WHEN a considered proposal's patch does not apply to the registered content, the
 
 ### TRY-B7 One tryout of a workflow is live at a time
 
-WHEN more than one proposal of a workflow is taken THE engine SHALL keep at most one of their tryouts `live` and the others `waiting`.
+WHEN more than one proposal of a workflow is taken THE engine SHALL keep at most one of their tryouts `live`, or `kept` and in use (TRY-B29), and the others `waiting`.
 
 - GIVEN two taken proposals of one workflow WHEN runs start THEN one tryout is `live` and the other `waiting`
 - GIVEN taken proposals of two workflows WHEN runs start THEN each workflow has its own `live` tryout
 
 ### TRY-B8 The longest waiting tryout goes live
 
-WHEN a workflow has no `live` tryout and no merged proposal of it still waits for its comparison after release ([PRP-B9](improvement-proposals.spec.md)) THE engine SHALL make `live` the `waiting` tryout of it that was taken first.
+WHEN a workflow has no `live` tryout, none `kept` and in use (TRY-B29) and no merged proposal of it still waits for its comparison after release ([PRP-B9](improvement-proposals.spec.md)) THE engine SHALL make `live` the `waiting` tryout of it that was taken first.
 
 - GIVEN two waiting tryouts WHEN the live one ends THEN the one taken first is `live`
 - GIVEN a merged proposal whose comparison is not yet made WHEN a proposal is taken THEN its tryout stays `waiting`
-- GIVEN a `kept` tryout and a `waiting` one and no live one WHEN a final exit is recorded THEN the waiting one is `live`
+- GIVEN a `kept` tryout and a `waiting` one and no live one WHEN a final exit is recorded THEN at `offer` the waiting one is `live`, and at `use` it stays `waiting` until the kept one is `lapsed` or `reverted`
 
 ### TRY-B9 A workflow's switch is declared or defaulted
 
@@ -119,7 +119,7 @@ WHEN a run of a workflow with a `live` tryout and trying on starts on this machi
 
 ### TRY-B13 Runs that are never drawn
 
-WHEN a run is a trial, eval, scenario or dry run ([PRO-B12](promotion-check.spec.md)), is a rerun or a child workflow's run, or has a caller of kind `pipeline`, `scheduler`, `engine` or `unknown`, THE engine SHALL draw it into no group and give it no tried change.
+WHEN a run is a trial, eval, scenario or dry run ([PRO-B12](promotion-check.spec.md)), is a rerun or a child workflow's run, or has a caller of kind `pipeline`, `scheduler`, `engine` or `unknown`, THE engine SHALL draw it into no group and give it no change of a `live` tryout, a `kept` one in use being read by the runs TRY-B29 names.
 
 - GIVEN a live tryout WHEN a scheduled tick starts a run THEN it uses no tried change and records `caller`
 - GIVEN a live tryout WHEN `rerun` starts a thread THEN it records `rerun`
@@ -133,20 +133,20 @@ WHEN a run is drawn THE engine SHALL give it `with` when the first 8 bytes, read
 
 ### TRY-B15 A run keeps its group
 
-WHEN a run that has a group is resumed or rewound, in any process and whatever settings the resume changes, THE engine SHALL keep the run's group, and the change of a `with` run, until the run ends, whatever the tryout's state has become.
+WHEN a run that has a group, `in_use` included, is resumed or rewound, in any process and whatever settings the resume changes, THE engine SHALL keep the run's group, and the change of a `with` or `in_use` run, until the run ends, whatever the tryout's state has become.
 
 - GIVEN a paused `with` run whose tryout has since `reverted` WHEN it is resumed THEN it uses the change
 - GIVEN a paused `without` run whose tryout has since `kept` WHEN it is resumed THEN it uses no change
 
 ### TRY-B16 No run is drawn while a merged change is measured
 
-WHEN a run starts while a merged proposal of its workflow still waits for its comparison after release ([PRP-B9](improvement-proposals.spec.md)) THE engine SHALL draw it into no group of the live tryout, with the reason `release_comparison`.
+WHEN a run starts while a merged proposal of its workflow still waits for its comparison after release ([PRP-B9](improvement-proposals.spec.md)) THE engine SHALL draw it into no group of the live tryout and give it no change of a kept one in use, with the reason `release_comparison`.
 
 - GIVEN a live tryout and a merged proposal whose comparison is not yet made WHEN a person starts a run THEN it uses no tried change and records `release_comparison`
 
 ### TRY-B17 The person starting a run is told
 
-WHEN `run --check` ([CLI-B1](engine-cli.spec.md)), the start of `run` or `status` reports a run that would use or uses a tried change THE engine SHALL say in one line that it does, naming the tryout, the proposal and the units it changes, and that `--no-tryout` starts a run without it.
+WHEN `run --check` ([CLI-B1](engine-cli.spec.md)), the start of `run` or `status` reports a run that would use or uses a tried change, a kept one in use included, THE engine SHALL say in one line that it does, naming the tryout, the proposal and the units it changes, and that `--no-tryout` starts a run without it.
 
 - GIVEN a live tryout and a thread id that draws `with` WHEN `run --check` runs THEN its `warnings` hold one `tryout` line and nothing is created
 - GIVEN that run started in the background with `--json` WHEN the start report is printed THEN it holds the same line
@@ -172,26 +172,27 @@ WHEN a thread starts in group `with` THE engine SHALL take as its content the co
 WHEN a proposal is taken, a run uses its change or its tryout ends THE engine SHALL write no file of the package's source, make no commit in a person's repository and change nothing another machine reads, save the draft pull request of a kept change ([TRE-B18](tryout-ends.spec.md)) and the comment on an open one for a reverted change ([TRE-B21](tryout-ends.spec.md)).
 
 - GIVEN a tryout that ran and was `reverted` WHEN the package's files, the registry and the repository's history are read THEN each holds what it held when the proposal was taken
-- GIVEN a live tryout WHEN the state root is read THEN the change is in the proposal's record ([PRP-B13](improvement-proposals.spec.md)) and in the content of `with` threads only
+- GIVEN a live tryout WHEN the state root is read THEN the change is in the proposal's record ([PRP-B13](improvement-proposals.spec.md)) and in the content of `with` threads only, and at `use` of `in_use` threads too
 
 ### TRY-B21 A run that uses a change has its own version
 
 WHEN a run that uses a change records its content version ([VER-B15](version-metadata.spec.md)) THE engine SHALL record the version id of the content it reads.
 
 - GIVEN a `with` run and a `without` run of one registration WHEN their records are read THEN their `content_version` differ and the `without` run's is the registered one
-- GIVEN a count by the current version, a promotion window among them, WHEN runs are counted THEN no `with` run is in it
+- GIVEN a count by the current version, a promotion window among them, WHEN runs are counted THEN no run that used a change is in it
 
-### TRY-B22 A move takes the change with it
+### TRY-B22 A move takes the change with it while it is tried
 
-WHEN a thread that uses a change is resumed with `--use-registered` ([TPC-B4](thread-package-content.spec.md)) THE engine SHALL apply the change over the content it moves to, or move to that content alone where it holds the change, and exit 2 naming the tryout and writing nothing where that content does not hold the change and the change does not apply to it, or the result fails to load or `validate`.
+WHEN a thread that uses a change is resumed with `--use-registered` ([TPC-B4](thread-package-content.spec.md)) THE engine SHALL, where its tryout is `live`, or `kept` and in use, apply the change over the content it moves to, or move to that content alone where it holds the change, and exit 2 naming the tryout and writing nothing where that content does not hold the change and the change does not apply to it, or the result fails to load or `validate`; where the tryout has `reverted`, `no_difference`, `stopped` or `lapsed`, or is `kept` and not in use, it SHALL move the thread to the registered content alone.
 
 - GIVEN a `with` thread and a registration that rewords another step WHEN it is moved THEN its content holds both that and the change
 - GIVEN a registration that rewrote the changed lines WHEN it is moved THEN it exits 2 and the thread is as it was
 - GIVEN a registration that holds the change WHEN it is moved THEN it resumes on the registered content
+- GIVEN a `with` thread whose tryout has since `reverted` WHEN it is moved THEN it resumes on the registered content, which holds no change
 
 ### TRY-B23 A tried change is not carried
 
-WHEN carrying is asked for ([CAR-B5](run-state-on-a-branch.spec.md)) THE engine SHALL keep a tried change on this machine: `run … --carry` starts without it, recording `carried`, and `resume … --carry` or `carry push` of a thread that uses one exits 2, writing and pushing nothing.
+WHEN carrying is asked for ([CAR-B5](run-state-on-a-branch.spec.md)) THE engine SHALL keep a tried change, a kept one in use included, on this machine: `run … --carry` starts without it, recording `carried`, and `resume … --carry` or `carry push` of a thread that uses one exits 2, writing and pushing nothing.
 
 - GIVEN a live tryout WHEN `run … --carry` starts a run THEN it has no group and records `carried`
 - GIVEN a `with` thread WHEN `resume … --carry` or `carry push` runs THEN it exits 2 naming the tryout
@@ -204,7 +205,7 @@ WHEN a run would use a change that does not apply to the registered content, or 
 
 ### TRY-B25 Each run records its group or why it has none
 
-WHEN a run of a workflow with a `live` tryout starts, and is no trial, eval, scenario, dry run or child's run, THE engine SHALL write `tryout` in its `run_started` record ([EVT-B10](run-events.spec.md)) and status row ([DUR-B11](durability-and-resume.spec.md)): the tryout id, its group or the one it would have had, and why it has none.
+WHEN a run of a workflow with a `live` tryout, or a `kept` one in use, starts, and is no trial, eval, scenario, dry run or child's run, THE engine SHALL write `tryout` in its `run_started` record ([EVT-B10](run-events.spec.md)) and status row ([DUR-B11](durability-and-resume.spec.md)): the tryout id, its group (`with`, `without` or `in_use`) or the one it would have had, and why it has none.
 
 - GIVEN a drawn run WHEN `status --json` runs THEN its row holds `tryout` with the id, the group and a null reason
 - GIVEN a run that was not drawn WHEN its record is read THEN its reason is one of `refused_option`, `refused_setting`, `caller`, `rerun`, `daily_cap`, `does_not_apply`, `carried` or `release_comparison`
@@ -230,6 +231,16 @@ WHEN a proposal is taken or refused, a tryout changes state or a run is drawn or
 WHEN a change is tried THE engine SHALL send its text to no other machine, save as a prompt of the sessions that use it and in the draft pull request of [PRP-B8](improvement-proposals.spec.md) under [SEC-B9](security.spec.md).
 
 - GIVEN a proposal never opened WHEN its tryout ends `reverted` THEN its branch is not pushed and no pull request names it
+
+### TRY-B29 A kept change can stay in use
+
+WHEN a tryout is `kept` and the parameter `tryout.kept_use` (`offer`, the working default; `use`; read as TRE-B30 says) is `use` THE engine SHALL draw every run of its workflow that starts on this machine into the group `in_use`, which reads the content of TRY-B19 with the change, whatever its caller and a rerun included, outside a trial, eval, scenario, dry run and child workflow's run and the reasons `release_comparison`, `daily_cap`, `carried`, `refused_option`, `refused_setting` and `does_not_apply` of TRY-B28, until the tryout is `reverted` or `lapsed` ([TRE-B34](tryout-ends.spec.md)), writing no file of the source (TRY-B20) and holding every other tryout of the workflow `waiting` (TRY-B7).
+
+- GIVEN a `kept` tryout at `use` WHEN a person, a scheduled tick and a rerun each start a run THEN each reads the change and records `in_use`
+- GIVEN that tryout WHEN a run starts with `--no-tryout` THEN it reads the registered content and records `refused_option` and `in_use`
+- GIVEN that tryout WHEN a merged package holds the change, a person drops it or a guard reverts it THEN the next run reads the registered content and a run in flight keeps the change
+- GIVEN that tryout WHEN another engine build runs THEN it stays `kept` and in use
+- GIVEN a `kept` tryout at `offer` WHEN a run starts THEN it has no group and reads the registered content
 
 ## Acceptance criteria
 
@@ -258,3 +269,5 @@ WHEN a change is tried THE engine SHALL send its text to no other machine, save 
 - TRY-AC23 (TRY-B26): After a fixture tryout from take to end every line of `improve/tryouts.jsonl` has a listed kind and no line holds a sentence of the change or of a request
 - TRY-AC24 (TRY-B27): With a fake remote and code host, a never-opened proposal's tryout that ends `reverted` pushes no branch and sends no text of the change
 - TRY-AC25 (TRY-B28, TRY-B18): A scheduled rerun records `rerun`, a scheduled run with `--no-tryout` records `caller` and no refusal, a start with a pending release comparison and the daily limit reached records `release_comparison`, and `run … --carry --no-tryout` records `carried`
+- TRY-AC26 (TRY-B29, TRY-B7, TRY-B8): At `use` every run of a `kept` tryout's workflow, a scheduled tick and a rerun among them, reads the change and records `in_use`, a run with `--no-tryout` or `loop_tryout: off` reads none and records its refusal, a run in flight keeps the change after the use ends, no other tryout of the workflow goes `live`, and at `offer` no later run has a group
+- TRY-AC27 (TRY-B22): `resume --use-registered` of a `with` thread whose tryout is `reverted`, `no_difference`, `stopped` or `lapsed` moves it to the registered content with no change

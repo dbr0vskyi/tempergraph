@@ -2,7 +2,7 @@
 
 ## Problem
 
-The loop can propose a change of a step's prompt text or lessons, but nothing measures it on the work that follows. The documents specify how it tries such a change on a share of the runs that follow, compares it with the rest, and keeps or reverts it by itself. The owner chose that a kept change is only offered and that trying is off until switched on. Nothing is built: this route ends after discovery.
+The loop can propose a change of a step's prompt text or lessons, but nothing measures it on the work that follows. The documents specify how it tries such a change on a share of the runs that follow, compares it with the rest, and keeps or reverts it by itself. The owner has not chosen what a kept change gives a following run or the default of the switch: the documents carry `offer` and `off` as working defaults and specify the other value of each. Nothing is built: this route ends after discovery.
 
 ## Gaps closed
 
@@ -22,8 +22,8 @@ The loop can propose a change of a step's prompt text or lessons, but nothing me
 - U4: Answered: the classifier compares only template text, tools and command prefixes, timeouts, model and executor, budgets, judge brief, model and views, check, criteria, outcome, declared step files and lessons (`plugins/tempergraph/engine/src/tempergraph/improve/proposals.py`, lines 366-461), so a script, a setting or an undeclared file could change beside a prompt unnoticed; TRY-B3 and TRY-B4 therefore take only a patch that alters nothing but template text and lessons entries
 - U5: Answered: a run that uses a change reads other content, so its version id differs (VER-B15, `plugins/tempergraph/docs/specs/version-metadata.spec.md`, covers templates and lessons) and no count by version holds it (CRV-B2); PRP-B9 compares the first 10 final exits after a merge whatever their version, so no tryout draws while such a comparison is pending (TRY-B8, TRY-B16)
 - U7: Assumed: margins, looks and counts are parameters (TRE-B5 to TRE-B9); evidence past a judged pass is a passing later check, an outcome criterion met by a check or a person, or a person's `agree` label (TRE-B10, over OUT-B18 and FBK-B9); a change that cannot be applied lets the run start without it (TRY-B24). If wrong: the values change by configuration and TRE-B10 gains a kind of evidence
-- U11: Owner: answered b: a following run gets the package without the change, which is only offered to the source (TRE-B16, TRE-B18)
-- U12: Owner: answered a: trying is off until switched on (TRY-B9); criterion 9 keeps `where_proposing` as the other value of the same parameter
+- U11: the owner has not chosen. Working default: a following run gets the package without the change, which is only offered to the source (`tryout.kept_use` `offer`, TRE-B16, TRE-B18); the other value, `use`, is specified in TRY-B29 and TRE-B34
+- U12: the owner has not chosen. Working default: trying is off until switched on (`tryout.default` `off`, TRY-B9); `where_proposing` is the other value of the same parameter
 
 ## Changed documents
 
@@ -43,12 +43,12 @@ The loop can propose a change of a step's prompt text or lessons, but nothing me
 
 ## Decisions
 
-- G6: answered a; the new spec states the exception and TPC-B1 and TPC-B2 name it. TPC-B4 names it too, although the answer names only the first two, because a move would otherwise contradict TRY-B22
-- U11: answered b
-- U12: answered a
+- G6: answered a by an operating agent, not the owner, because it follows from the owner's decision that the loop may try a proposal on real runs; the new spec states the exception and TPC-B1 and TPC-B2 name it. TPC-B4 names it too, although the answer names only the first two, because a move would otherwise contradict TRY-B22
+- U11: not chosen by the owner; `offer` is the working default and `use` is specified as the other value of `tryout.kept_use`
+- U12: not chosen by the owner; `off` is the working default and `where_proposing` the other value of `tryout.default`
 - The word is "tryout" and the groups are `with` and `without`; "trial", "candidate", "side" and "arm" already mean other things
 - Two specs, `real-run-tryouts` and `tryout-ends`, because one does not fit the 30 KB limit
-- Keeping a change in use on the machine is not specified, because the owner chose the offer; the decision record keeps it as option D with what it gives up
+- Keeping a change in use on the machine is specified as the value `use` of `tryout.kept_use` (TRY-B29, TRE-B34); the decision record puts both values before the owner with what each gives up
 - Each parameter's one sentence of why is in the decision record, as the engine's documents README says; the specs give names, defaults and `default_no_data`
 - One tryout per workflow at a time; a grader, engine or package change restarts counts, and only a change that cannot run stops
 - A tryout changes its proposal's state only by offering a kept change, which leaves it `opened` so that PRP-B26 reads its request
