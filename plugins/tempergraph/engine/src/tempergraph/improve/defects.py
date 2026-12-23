@@ -65,6 +65,7 @@ class _Names:
         """The units and criterion ids of the version the thread ran on: the package content the thread holds (TPC-B1),
         its sub-workflows' too, else, for what it holds none of, the registered workflow."""
         from tempergraph.improve import child
+        from tempergraph.improve.record import unit_decls
         from tempergraph.model import subworkflow
         from tempergraph.package import held
         from tempergraph.store.layout import run_dir
@@ -74,11 +75,22 @@ class _Names:
         if key not in self._seen:
             try:
                 kept = held.load_held(folder, spec.name)
+                parent = kept.spec if kept is not None else spec
                 with subworkflow.holding({p.name: p for p in (folder / held.CONTENT).glob("[!.]*")}):
-                    names = child.declared_names(kept.spec if kept is not None else spec)
+                    names = child.declared_names(parent)
+                units, criteria = set(map(str, names["units"])), set(map(str, names["criteria"]))
+                for unit in subworkflow.units_of(parent):  # a held child the registry no longer names is declared too
+                    rec = parent.units[unit].subworkflow
+                    kid = held.load_held(folder, rec.workflow) if rec is not None else None
+                    if kid is None:
+                        continue
+                    units |= {f"{unit}/{u}" for u in kid.spec.units}
+                    criteria |= {str(c["id"]) for d in unit_decls(kid.spec).values() for c in d["criteria"]}
+                    if kid.spec.outcome is not None:
+                        criteria |= {str(c.id) for c in kid.spec.outcome.final}
             except Exception as exc:  # noqa: BLE001 - a version that cannot be read refuses, it never writes
                 raise DefectRefused("--thread names a workflow version that cannot be read") from exc
-            self._seen[key] = (set(map(str, names["units"])), set(map(str, names["criteria"])))
+            self._seen[key] = (units, criteria)
         return self._seen[key]
 
 
@@ -99,7 +111,8 @@ def validate(root: Path, specs: Mapping[str, WorkflowSpec], row: Mapping[str, An
     for member, option in (("thread", "--thread"), ("unit", "--unit"), ("criterion", "--criterion")):
         if not isinstance(row.get(member), str) or not row.get(member):
             raise DefectRefused(f"{option} is missing")
-    found = select(root, specs, Selector(value=str(row["thread"])))
+    value = str(row["thread"])
+    found = [] if value in specs else select(root, specs, Selector(value=value))  # a workflow name is no thread
     if len(found) != 1:
         raise DefectRefused("--thread is not a finished thread of the state root")
     spec, thread = found[0]

@@ -17,7 +17,7 @@ from tempergraph.store.layout import state_root_path
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
-from .test_cli import cli
+from .test_cli import cli, happy
 from .test_improve_filed import ran
 
 COMMIT = "a" * 40
@@ -158,7 +158,7 @@ def test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds(repo: Pat
     from tempergraph.package import held
     from tempergraph.store.layout import run_dir
 
-    from .fixtures.subworkflows import home_dir, parent_spec, register_workflow
+    from .fixtures.subworkflows import home_dir, parent_spec, register_workflow, remove_registry
 
     old = register_workflow(home_dir(), tmp_path / "old", "kid", person="ask")  # its child has the unit `details`
     held.hold(old, run_dir(state_root_path(repo), "demo", "T-1"), "kid")  # demo/T-1 ran on this child
@@ -170,6 +170,18 @@ def test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds(repo: Pat
     assert code == 0, err
     code, _, err = cli(repo, None, "improve", "defect", "demo/T-2", *argv, catalog=catalog)  # holds no copy
     assert code == 2 and "--unit" in err
+    remove_registry(home_dir())  # no registry entry names the child: the thread still declares what it holds
+    code, _, err = cli(repo, None, "improve", "defect", "demo/T-1", *argv, catalog=catalog)
+    assert code == 0, err
+    code, _, err = cli(repo, None, "improve", "defect", "demo/T-2", *argv, catalog=catalog)
+    assert code == 2 and "--unit" in err
+
+
+def test_ppd_ac1_a_workflow_name_is_not_a_thread(repo: Path) -> None:  # PPD-AC1, AC 1
+    code, _, err = cli(repo, happy(), "run", "demo", "Release", "1.2", "notes", "--task-id", "T-9", "--json")
+    assert code == 0, err  # `demo` now has exactly one thread a selector of the workflow finds
+    code, _, err = call(repo, "demo", *FIELDS)
+    assert code == 2 and "--thread" in err and stored(repo) == b""
 
 
 def test_ppd_ac2_the_writer_is_person_only_for_a_person_and_no_option_sets_it(repo: Path) -> None:  # PPD-AC2, AC 2
