@@ -24,7 +24,7 @@ Where an operating agent answers every pause, every derived label has the source
 - A score reads only `reviewed` cases, those a person labelled on every criterion (JCL-B23; `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` lines 218-231).
 - A gate is `provisional` above a `synthetic_share` of 0.5, else `accepted`; `stable` and the promotion check read `accepted` (JCL-B17, LIF-B6, PRO-B9).
 - The record of the stages asks at `pipeline` for agreement with a person's labels (its criteria table and C4), and the promotion check reads the grade `reliable` there (PRO-B9).
-- An audit of one machine's records on 2026-12-23 found 78 derived labels, all of source `agent`, and every judged gate `unmeasured` (`batch-queue/tasks/ev1-evidence-about-a-judge-counts-by-kind-and-a-person-is-optional-when-real-runs-exist.md` lines 9-16).
+- An audit of one machine's records on 2026-12-23 found 78 derived labels, all of source `agent`, and every judged gate `unmeasured` (the task of this change).
 
 ## Forces
 
@@ -69,9 +69,11 @@ We will take option B. What still holds of the replaced record is restated.
 - A judge never writes a gold label. Labels come from people, facts, agents, recorded defects and construction, each under its own kind ([JEV-B1](../specs/judge-evidence.spec.md)).
 - A person's label or decision about a judgement counts whenever it exists and is required nowhere: `reliable`, `accepted` and the `pipeline` stage are reachable without one ([JEV-B9](../specs/judge-evidence.spec.md), [PRO-B9](../specs/promotion-check.spec.md)).
 - From run judgements, a judge looks right only after its pass survived a window, its block was fixed by the next attempt or a person agreed, and an agent's say-so about a judgement counts only against it ([JEV-B4](../specs/judge-evidence.spec.md), [JEV-B6](../specs/judge-evidence.spec.md), [JEV-B8](../specs/judge-evidence.spec.md)). A grade that flips with nothing changed counts against it ([JEV-B7](../specs/judge-evidence.spec.md), [JEV-B18](../specs/judge-evidence.spec.md)).
-- A built case's recorded answer counts by construction while its fixture and criterion are unchanged and its reason holds a path of the fixture ([JCL-B29](../specs/judge-calibration.spec.md), [JEV-B10](../specs/judge-evidence.spec.md)). At most half of the known-bad evidence may be built cases, so a gate measured only on built cases stays `provisional` and does not satisfy `stable` ([JCL-B15](../specs/judge-calibration.spec.md)).
+- A built case's recorded answer counts by construction while its fixture and criterion are unchanged and its reason holds a path of the fixture ([JCL-B29](../specs/built-calibration-cases.spec.md), [JEV-B10](../specs/judge-evidence.spec.md)). At most half of the known-bad evidence may be built cases, so a gate measured only on built cases stays `provisional` and does not satisfy `stable` ([JCL-B15](../specs/judge-calibration.spec.md)).
 - Every miss rate from runs is printed as a lower bound ([JEV-B12](../specs/judge-evidence.spec.md)).
-- Each number of the grade, the window and the half limit is a named parameter with a default, no data behind it and a sentence of why ([FBK-B19](../specs/feedback-and-judge-reliability.spec.md), [JEV-B11](../specs/judge-evidence.spec.md), [JCL-B30](../specs/judge-calibration.spec.md)).
+- Each number of the grade, the window and the half limit is a named parameter with a default, no data behind it and a sentence of why ([FBK-B19](../specs/feedback-and-judge-reliability.spec.md), [JEV-B11](../specs/judge-evidence.spec.md), [JCL-B30](../specs/built-calibration-cases.spec.md)).
+
+The owner's decision is the sentence quoted in Context and nothing else: the numbers (the 14-day window, the minimums of the grade, the half limit kept as it was), the conditions of a built answer, the reading of a case whose fixture changed and every rule of what confirms or contradicts a judgement are this design's, set by the run that wrote it, and each stays a default with no data behind it until measured.
 
 Given up: the rule that only a person's label can stand for a case, and the strict stage that a person confirms.
 

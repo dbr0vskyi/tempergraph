@@ -12,7 +12,8 @@ The model-free tooling around the runtime: how the engine and its workflows are 
 - `executor-antigravity.spec.md`: version drift (EAG-B7)
 - `executor-claude-code.spec.md`: probe and preflight (ECC-B13); a step calls only the skills it declares (ECC-B25)
 - `feedback-and-judge-reliability.spec.md`: reliability figures (FBK-B11)
-- `judge-calibration.spec.md`: acceptance state (JCL-B17); the cases a score reads (JCL-B28)
+- `judge-calibration.spec.md`: acceptance state (JCL-B17)
+- `built-calibration-cases.spec.md`: the cases a score reads (JCL-B28)
 - `prompt-audit.spec.md`: prompt audit
 - `run-outcome.spec.md`: the scoring scale (OUT-B11); what counts as an escape (OUT-B26)
 - `state-and-run-migration.spec.md`: state and run migration across releases

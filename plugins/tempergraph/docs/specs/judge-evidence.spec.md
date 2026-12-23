@@ -7,7 +7,8 @@ A judge's grades are trusted only as far as evidence shows them right or wrong, 
 ## Depends on
 
 - `feedback-and-judge-reliability.spec.md`: the label row (FBK-B8), derived labels (FBK-B9), figures (FBK-B11), the grade rule (FBK-B12), the queue (FBK-B18)
-- `judge-calibration.spec.md`: the case set (JCL-B9), stale labels and fixtures (JCL-B12), tune and holdout (JCL-B11), the bar (JCL-B16), the state (JCL-B17), the figures (JCL-B15, JCL-B24), the cases a score reads (JCL-B28), a built answer (JCL-B29)
+- `judge-calibration.spec.md`: the case set (JCL-B9), stale labels and fixtures (JCL-B12), tune and holdout (JCL-B11), the bar (JCL-B16), the state (JCL-B17), the figures (JCL-B15, JCL-B24)
+- `built-calibration-cases.spec.md`: the cases a score reads (JCL-B28), a built answer (JCL-B29)
 - `judge-and-verdict.spec.md`: the re-read of a judgement (JDG-B17)
 - `session-contract.spec.md`: the model family an executor declares for an alias (SSN-B4)
 - `caller-provenance.spec.md`: who decided an answer (PRV-B14)

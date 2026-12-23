@@ -7,7 +7,8 @@ A judge never writes a gold label ([judge-calibration.spec.md](judge-calibration
 ## Depends on
 
 - `caller-provenance.spec.md`: who counts as a person (PRV-B14); when a relayed call is backed by a person turn that names a confirmation or a label (PRV-B24); which person turns a relayed call counts (PRV-B27)
-- `judge-calibration.spec.md`: the case set and its labels (JCL-B9); `tune` (JCL-B11); stale labels (JCL-B12); a case is `reviewed` (JCL-B23); the figures (JCL-B24); the cases a score reads (JCL-B28)
+- `judge-calibration.spec.md`: the case set and its labels (JCL-B9); `tune` (JCL-B11); stale labels (JCL-B12); a case is `reviewed` (JCL-B23); the figures (JCL-B24)
+- `built-calibration-cases.spec.md`: the cases a score reads (JCL-B28)
 - `judge-evidence.spec.md`: a built answer that counts (JEV-B10)
 
 ## Does not own

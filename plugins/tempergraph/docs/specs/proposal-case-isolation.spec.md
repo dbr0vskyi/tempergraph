@@ -8,7 +8,8 @@ What the improvement loop can read and change of the cases a proposal is graded 
 
 - `improvement-proposals.spec.md`: the author of a proposal (PRP-B13), weakening (PRP-B2), the trial of a grader proposal (PRP-B5), the decision rule (PRP-B19), the draft pull request (PRP-B8), the result comment (PRP-B25), showing a record (PRP-B22)
 - `improvement-data.spec.md`: the loop report and its funnel (IMD-B22)
-- `judge-calibration.spec.md`: the calibration cases of a gate and an invalid case (JCL-B9), `tune` and `holdout` (JCL-B11), stale labels (JCL-B12), the score and its case-set digest (JCL-B14), the cases a score reads (JCL-B28)
+- `judge-calibration.spec.md`: the calibration cases of a gate and an invalid case (JCL-B9), `tune` and `holdout` (JCL-B11), stale labels (JCL-B12), the score and its case-set digest (JCL-B14)
+- `built-calibration-cases.spec.md`: the cases a score reads (JCL-B28)
 - `cause-analysis.spec.md`: the analysis and its session (CAN-B1), a changed package refused (CAN-B6)
 - `caller-provenance.spec.md`: a declaration that cannot raise trust (PRV-B5), the read of the caller (PRV-B12), its classification (PRV-B13), the refusal of `--relayed` on a call that decides nothing (PRV-B14), the options (PRV-B18), the phrases of a relay (PRV-B24)
 - `proposer-brief.spec.md`: the cause file the proposer is offered (PBR-B3)
