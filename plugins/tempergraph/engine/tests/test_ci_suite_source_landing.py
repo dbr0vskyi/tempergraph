@@ -1,0 +1,36 @@
+"""Cases the landing review added to the CI source's tests (spec `ci-suite-results`): what is taken as a commit, a job
+with no conclusion in an ended run, the time one call may take, a ref left by a push that did not report back, a
+source that is told to end, a hook of the repository, and the guide's words for a ref that is left.
+
+The stand-in is `World` of `test_ci_suite_source_reads.py`.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.test_ci_suite_source_reads import (
+    ENGINE,
+    World,
+    world,  # noqa: F401  (the fixture)
+)
+
+
+@pytest.mark.parametrize("given", ["HEAD", "main", "--output=x", "-p", ""])
+def test_a_text_that_is_not_a_full_commit_id_is_pushed_nowhere_and_asks_nothing(
+        world: World, given: str) -> None:  # noqa: F811
+    # CIS-B6, CIS-B24 (what is asked is a commit: no name, no option)
+    world.set_ask({})
+    res = world.ask(ENGINE, commit=given or "x" * 3)
+    assert res.answer is not None and res.answer["finished"] is False and res.answer["tail"] in (
+        "other commit", "CI file differs"), res.out
+    assert world.changes() == [] and world.ref_log() == [] and world.made_refs() == []
+    assert not [c for c in world.calls() if c[:2] == ["run", "list"] and given and given in c]
+
+
+def test_an_abbreviated_commit_id_is_pushed_nowhere(world: World) -> None:  # noqa: F811
+    # CIS-B6
+    world.set_ask({})
+    res = world.ask(ENGINE, commit=world.sha[:12])
+    assert res.answer is not None and res.answer["finished"] is False and res.answer["tail"] == "other commit"
+    assert world.changes() == [] and world.ref_log() == []

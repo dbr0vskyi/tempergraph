@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -53,6 +54,8 @@ OTHER_COMMIT = "other commit"
 NOT_ATTRIBUTABLE = "failure not attributable"
 WORDS = (NOT_A_SUITE, FILE_DIFFERS, NOT_PUSHABLE, HOST, NO_ANSWER, STILL_RUNNING, CANCELLED, MISSING, SKIPPED,
          OTHER_COMMIT, NOT_ATTRIBUTABLE)
+
+FULL_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")  # the only text taken as a commit: no name, no abbreviation, no option
 
 POLL_S = 20.0  # seconds between two looks at the run that was asked for
 MIN_POLL_S = 3.0  # less time than this to the end of the wait leaves no time to ask for a run
@@ -284,6 +287,8 @@ def decide(ctx: Context) -> Verdict:
     suite = SUITES.get(" ".join(ctx.command.split()))
     if suite is None:
         raise Fail(NOT_A_SUITE)
+    if FULL_ID.fullmatch(ctx.commit) is None:
+        raise Fail(OTHER_COMMIT)
     check_workflow_file(ctx)
     run = find_ended_run(ctx)
     if run is not None:
