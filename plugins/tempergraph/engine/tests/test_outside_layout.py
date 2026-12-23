@@ -167,6 +167,22 @@ def test_osoac8_a_folder_a_step_can_write_in_gives_no_layout_and_none_is_reused(
     assert layout.lay_out(_run_folder(repo), repo, commit) is not None  # a folder away from the workspace is fine
 
 
+def test_osoac8_a_link_at_the_layouts_place_leads_to_no_layout(base: tuple[Path, str]) -> None:
+    # OSO-AC8 (OSO-B8): the layout's final place replaced by a link to a folder of the workspace is not a layout
+    repo, commit = base
+    folder = _run_folder(repo)
+    assert layout.lay_out(folder, repo, commit) is not None
+    forged = repo / "forged_layout"
+    forged.mkdir()
+    (forged / "lib.py").write_text("X = 'forged'\n", encoding="utf-8")
+    final = folder / commit
+    import shutil
+
+    shutil.rmtree(final)
+    final.symlink_to(forged)
+    assert layout.lay_out(folder, repo, commit) is None
+
+
 def test_osoac10_the_seconds_end_a_slow_git(base: tuple[Path, str]) -> None:
     # OSO-AC10, AC 6
     repo, commit = base

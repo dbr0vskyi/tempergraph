@@ -54,6 +54,8 @@ def lay_out(folder: Path, workdir: Path, commit: str, *, timeout_s: float = 120)
             return None
         for level in (folder.parent.parent, folder.parent, folder):
             _private(level)
+        if final.is_symlink() or _inside_workspace(final, workdir):  # a link at the layout's place leads to a folder of its own choosing
+            return None
         if not final.is_dir():
             try:
                 git.base_checkout(workdir, commit, partial, timeout_s=timeout_s)
