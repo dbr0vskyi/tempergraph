@@ -217,7 +217,7 @@
         "reason": "documents only; no setting, declaration, verb or stored document changes"
       },
       "proof": [],
-      "line": "Specification only, not yet built: a thread is exported as one trace to any OTLP receiver, with prompt and reply text only at a content level the operator sets for a receiver on their own machine or private network.",
+      "line": "Specified, not yet built: a thread exports as one trace to any OTLP receiver, with prompt and reply text only for the operator's own network.",
       "group": "Runs",
       "note": "Two new specifications, telemetry trace mapping and telemetry content levels, and changes to the telemetry export, security and central run stats specifications state how any workflow's runs are exported as one OpenTelemetry trace for each thread, readable in Arize Phoenix: every name in one table, the content levels none, messages and tools, the receivers a level above none accepts (loopback, private ranges, the carrier-grade range and hosts the operator lists), scrubbing and a size bound for text, export of stored threads and a reading verb for dropped spans. One decision record replaces the earlier decision that the export never carries content, and the running-workflows guide gains a section. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and an otlp sink is still refused."
     }
