@@ -1,7 +1,8 @@
 """The git reader: a sanctioned launch site (SEC-B7) for `git` with constant arguments.
 
 Refs travel on stdin where git accepts them; callers pass only constants and refs checked by
-:func:`is_safe_ref` (SEC-B4).
+:func:`is_safe_ref` (SEC-B4). The one exception is :func:`commits_named`: the words of a command travel on stdin as
+names, never as arguments, and a word that starts `-` or holds a line break is not sent (CRR-B12).
 """
 
 from __future__ import annotations
