@@ -2,7 +2,7 @@
 task: ck1
 complexity: complex
 status: planned
-specs: [plugins/tempergraph/docs/specs/command-run-reuse.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/tempergraph/docs/specs/command-run-overlay.spec.md, plugins/tempergraph/docs/specs/killed-commands.spec.md, plugins/tempergraph/docs/specs/outside-command-results.spec.md, plugins/tempergraph/docs/specs/command-turn-short.spec.md, plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md]
+specs: [plugins/tempergraph/docs/specs/command-run-reuse.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/tempergraph/docs/specs/command-run-overlay.spec.md, plugins/tempergraph/docs/specs/killed-commands.spec.md, plugins/tempergraph/docs/specs/outside-command-results.spec.md, plugins/tempergraph/docs/specs/command-turn-short.spec.md, plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 
 # Plan: a stored command run is tied to the commits it reads
@@ -12,7 +12,8 @@ specs: [plugins/tempergraph/docs/specs/command-run-reuse.spec.md, plugins/temper
 - Triage note: `docs/tasks/ck1.triage.md`; hand-off: `docs/tasks/ck1.handoff.md`
 - Specs read: `command-run-reuse`, `check-contract-and-command-runs` in full; the cited ids of `command-run-overlay`, `killed-commands`, `outside-command-results`, `command-turn-short` (TRS-B7)
 - Why this design: the commits join the key, so a moved commit and a row with none are other keys and every untied key stays byte for byte as today. Git is asked about all words of a call in one process. A preview's run of uncommitted work is marked in its row, so previews keep it and no gate takes it.
-- Opened beyond the reading list: `run/check_worker.py` and `run/nodes.py` (how runs alone travel: through `to_json` and `command_run_from`, so neither changes); `tests/test_outside_neutral.py` and `tests/test_outside_base.py` (they pin what the design could break); lines of `verification-commands.spec.md` and the preview's decision record (review notes).
+- Opened beyond the reading list: `run/check_worker.py` and `run/nodes.py` (how runs alone travel: through `to_json` and `command_run_from`, so neither changes); `tests/test_outside_neutral.py` and `tests/test_outside_base.py` (they pin what the design could break); lines of `verification-commands.spec.md` and the preview's decision record (review notes); `package/changelog.py`, `tests/test_stamp.py`, `data/changelog/0.13.0.json` and VER-B9 (which words a change note may hold).
+- The change note's words: the task asks for kind `fixed` for a user, and VER-B9 has neither value (`entry_problems` allows neither, and `tests/test_stamp.py` runs it over every shipped note). The note is kind `behaviour` (the same declaration runs differently) for audience `operator` (the person who runs the engine). No numbered criterion asks for these words.
 
 Design (engine paths are under `plugins/tempergraph/engine/src/tempergraph/`):
 
@@ -63,7 +64,7 @@ The hand-off's `Left to the plan`, line by line, and the review notes:
 | R10 | AC 2 | The guide says in one sentence how to declare a command that reads history | CRR-B14 |
 | R11 | AC 7 | Model-free tests that use only names the base has, each failing at the base: preview fail then gate pass; preview pass then gate fail; a moved remote ref; a range; a declared prefix; a file-reading command reused after a commit, asserted beside a `HEAD` command that starts again; an old row | CRR-AC10, CRR-AC11, CRR-AC12, CRR-AC16, CRR-AC18 |
 | R12 | AC 8 | Each changed behaviour keeps an id with a criterion a test carries, and no document states the rule more widely or narrowly than it is built | CRR-AC1, VCG-B2, VCG-AC1, VCG-AC2 |
-| R13 | AC 1, AC 3 | One `fixed` note for a user in `data/changelog/0.13.0.json`, next free id at the run's base (`E0.13.0-17` as the file stands), `line` within 25 words and 200 characters, no `OCR-AC1` in `proof`, and no test pins its id | CRR-B12, CRR-B18 |
+| R13 | AC 1, AC 3 | One note in `data/changelog/0.13.0.json` of kind `behaviour` for audience `operator`, next free id at the run's base (`E0.13.0-17` as the file stands), `line` within 25 words and 200 characters, no `OCR-AC1` in `proof`, and no test pins its id | CRR-B12, CRR-B18, VER-B9 |
 
 ## 2. Phases
 
@@ -115,6 +116,7 @@ Weight: light
 | 3.2 | docs | R12 | `plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md` | | VCG-AC1 and VCG-AC2 say "tied to no commit" where they say "names no commit"; nothing else changes | | |
 | 3.3 | docs | R12 | `plugins/tempergraph/docs/adr/a-command-that-reads-a-commit-is-keyed-on-that-commit.adr.md` | | Limit C1 to the commits a command's words name and the `HEAD` of a declared prefix, and add the "Stands beside" line that names `a-step-previews-its-own-check-in-the-attempt` | | |
 | 3.4 | docs | R6, R12 | `plugins/tempergraph/docs/adr/a-step-previews-its-own-check-in-the-attempt.adr.md` | | One pointer line directly under the title that names `a-command-that-reads-a-commit-is-keyed-on-that-commit`; the body is unchanged | | |
+| 3.5 | chore | R13 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` | | Append one entry to `entries` with the next free id (`E0.13.0-17` as the file stands): `audience` `operator`, `kind` `behaviour`, `breaking` false, `surface` `cli`, `group` `Runs`, `detect` `[]`, `migrate` action `none` with the reason that no setting or stored document changes, `proof` `CRR-AC10`, `CRR-AC11`, `CRR-AC12`, `CRR-AC16`, `CRR-AC18`; `subject` "a stored command result is tied to the commits the command reads"; `line` "A command that reads a commit is run again when that commit moves, and its preview of uncommitted work never answers a gate."; `note`, one paragraph: the key holds the commit each name in the command's words stands for, and `HEAD` for a prefix listed under `history_commands` in `tempergraph.commands.json`, also at the base commit, for a stored outside answer and for a run alone; a preview of such a command on uncommitted work says it judged the commit before the work and no gate takes its run; a command that names no commit and has no listed prefix is reused as before; history that no word names and no prefix declares is not seen; a tied command runs once more after the upgrade. No other entry and not `release` changes | | |
 
 ## 3. Verification
 
