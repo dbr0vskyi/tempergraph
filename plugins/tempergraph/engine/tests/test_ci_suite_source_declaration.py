@@ -17,7 +17,7 @@ from pathlib import Path
 from types import ModuleType
 
 from tempergraph.run.commands import outside_source_from_text
-from tests.conftest import REPO_ROOT
+from tests.conftest import REPO_ROOT, workflow_packages
 
 PROGRAM = REPO_ROOT / ".github" / "ci-suite-source.py"
 COMMANDS_TEXT = (REPO_ROOT / "tempergraph.commands.json").read_text(encoding="utf-8")
@@ -53,6 +53,17 @@ def site_command() -> str:
     return next(c for c in TEST_FILE_COMMANDS if folder_of(c) == "site")
 
 
+def package_commands() -> list[str]:
+    """The commands whose folder is a workflow package found next to the engine."""
+    folders = {root.relative_to(REPO_ROOT).as_posix() for root in workflow_packages()}
+    return [c for c in TEST_FILE_COMMANDS if folder_of(c) in folders]
+
+
+def package_jobs(command: str) -> list[str]:
+    """The names the code host gives the CI jobs of a package's command."""
+    return [f"package ({Path(folder_of(command)).name}, {python})" for python in ("3.11", "3.12")]
+
+
 # -- the declaration ----------------------------------------------------------------------------------------------
 
 
@@ -76,19 +87,22 @@ def test_the_file_declares_one_source_and_the_engine_selects_it_for_every_suite_
 # -- the table ----------------------------------------------------------------------------------------------------
 
 
-def test_the_table_maps_the_engines_and_the_sites_suite_and_no_package_suite() -> None:
-    # CIS-AC1, AC 1: the evidence is in the program's comment above the table
+def test_the_table_maps_the_engines_the_sites_and_each_packages_suite_to_their_own_jobs() -> None:
+    # CIS-AC15, AC 3: the evidence is in the program's comment above the table
     suites = load_program().SUITES
-    assert set(suites) == {engine_command(), site_command()}
+    packages = package_commands()
+    assert packages
+    assert set(suites) == {engine_command(), site_command(), *packages}
     for command, suite in suites.items():
         assert suite.jobs and suite.alone, command
+        assert suite.package == (command in packages), command
     assert suites[site_command()].jobs == ("site",)
-    packages = [c for c in TEST_FILE_COMMANDS if c not in suites]
-    assert packages and all("plugins/" in c for c in packages)
+    for command in packages:
+        assert list(suites[command].jobs) == package_jobs(command), command
 
 
-def test_the_evidence_for_the_mapped_and_the_unmapped_suites_is_in_the_repository() -> None:
-    # CIS-AC1, AC 2: a green set of jobs is the command's own run only where these hold
+def test_the_evidence_for_the_engines_and_the_sites_rows_is_in_the_repository() -> None:
+    # A green set of jobs is the command's own run only where these hold
     text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "- run: python -m pytest --shard ${{ matrix.shard }}/3 --durations=20" in text  # engine: same command, share K of 3
     assert 'shard: [1, 2, 3]' in text and 'python: ["3.11", "3.12"]' in text
@@ -98,10 +112,6 @@ def test_the_evidence_for_the_mapped_and_the_unmapped_suites_is_in_the_repositor
     conftest = (engine_tests / "conftest.py").read_text(encoding="utf-8")
     assert "rank % count == index" in conftest  # every N-th test by node id: the shares are a partition
     assert "def test_the_shares_run_every_test_once" in (engine_tests / "tests" / "test_suite_runner.py").read_text()
-    # packages: run per file, with another configuration and path than the command on the machine
-    helper = (engine_tests / "tests" / "conftest.py").read_text(encoding="utf-8")
-    assert '"-o", "addopts="' in helper and 'str(root / "workflow")' in helper
-    assert "def test_package_own_tests_pass" in (engine_tests / "tests" / "test_workflow_packages.py").read_text()
 
 
 def ci_jobs(text: str) -> dict[str, list[str]]:
@@ -147,7 +157,7 @@ def suite_jobs(text: str) -> list[str]:
     out: list[str] = []
     for n, i in enumerate(keys):
         block = lines[i + 1:keys[n + 1] if n + 1 < len(keys) else len(lines)]
-        if any(re.search(r"\brun: .*python -m pytest", b) for b in block):
+        if any("python -m pytest" in b and not b.lstrip().startswith("#") for b in block):  # `run: |` lines too
             out.extend(names[lines[i].strip()[:-1]])
     return out
 
@@ -161,9 +171,22 @@ def drift(text: str) -> list[str]:
 
 def test_the_reader_finds_the_jobs_of_the_ci_file() -> None:
     # CIS-AC15, AC 2
-    assert list(ci_jobs(CI_TEXT)) == ["lint", "suite", "engine", "site", "monitor", "versions", "tags"]
+    assert list(ci_jobs(CI_TEXT)) == ["lint", "suite", "engine", "package", "site", "monitor", "versions", "tags"]
     assert sorted(suite_jobs(CI_TEXT)) == sorted(
-        [f"suite ({py}, {n}/3)" for py in ("3.11", "3.12") for n in (1, 2, 3)] + ["site"])
+        [f"suite ({py}, {n}/3)" for py in ("3.11", "3.12") for n in (1, 2, 3)] + ["site"]
+        + [job for command in package_commands() for job in package_jobs(command)])
+
+
+def unlisted(commands: list[str]) -> list[str]:
+    """The commands the table reads jobs for that `commands` does not hold."""
+    return [command for command in load_program().SUITES if command not in commands]
+
+
+def test_a_command_the_table_reads_jobs_for_and_the_file_of_commands_lacks_fails_the_check() -> None:
+    # CIS-AC15, AC 3, AC 6
+    assert unlisted(TEST_FILE_COMMANDS) == []
+    removed = package_commands()[0]
+    assert unlisted([c for c in TEST_FILE_COMMANDS if c != removed]) == [removed]
 
 
 def test_the_ci_file_as_held_agrees_with_the_table() -> None:
@@ -173,10 +196,11 @@ def test_the_ci_file_as_held_agrees_with_the_table() -> None:
 
 def test_a_job_that_runs_the_suite_and_no_row_reads_fails_the_check() -> None:
     # CIS-AC15, AC 2
-    extra = CI_TEXT.replace("  monitor:\n", "  extra:\n    runs-on: ubuntu-latest\n    steps:\n"
-                            "      - run: python -m pytest -q\n  monitor:\n")
-    assert extra != CI_TEXT
-    assert drift(extra) == ["unread: extra"]
+    for step in ("      - run: python -m pytest -q\n", "      - run: |\n          python -m pytest -q\n"):
+        extra = CI_TEXT.replace("  monitor:\n", "  extra:\n    runs-on: ubuntu-latest\n    steps:\n"
+                                + step + "  monitor:\n")
+        assert extra != CI_TEXT
+        assert drift(extra) == ["unread: extra"], step
 
 
 def test_a_matrix_value_that_adds_jobs_fails_the_check() -> None:

@@ -2,6 +2,8 @@
 
 Stands beside [`threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them`](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md), which decides when a changed workflow reaches a thread at its next resume; this record decides what a package registered again does to a thread that lives, and narrows decision 4 and assumption A3 of that record, leaving its other decisions standing.
 
+Stands beside [`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`](the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md), which lets a thread in a tryout take the registered content with a change of prompt text or lessons over it, and keep it the same way.
+
 ## Context
 
 A package is registered as a path and every command loads it afresh, so a change to the registered folder reaches every thread of the workflow at the next command. [The accepted record](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md) lets a changed workflow reach a thread at its next resume, for a person who changes a workflow while a run waits (its decision 4 and assumption A3). It did not address a package registered again by an unrelated change, which issue #480 shows failing threads on a check added after they started. This record narrows decision 4 and assumption A3 and leaves the record's other decisions standing; it draws a boundary beside them: registering a package again changes what new threads start on and nothing in a thread that lives, and a thread takes the registered content when a person asks, under the path tests of decision 4. The rules are in [`thread-package-content.spec.md`](../specs/thread-package-content.spec.md).

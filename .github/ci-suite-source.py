@@ -13,6 +13,9 @@ What it answers:
 - in every other case a fail-safe answer (`finished` false, `exit_code` null, empty `output`, and as `tail` one word
   of `WORDS`), which makes the engine run the command on the machine.
 
+The text of a pass or a fail is one line for each job read, with its conclusion; a fail of a workflow package's command
+ends with one more line, `K failed job of N: <names>`, that counts its jobs that did not succeed (no test is counted).
+
 Where the run comes from: the newest ended run of a push or a manual dispatch that the code host holds for the
 commit. When there is none, the program pushes one ref `tg-ask/<12 characters of the commit>-<8 random hex digits>`
 that names the commit, asks for one manual run of the workflow on that ref, waits for it inside its seconds and removes
@@ -84,13 +87,21 @@ RESERVE_S = 15.0  # the most seconds kept at the end for the removal of the ref 
 
 @dataclass(frozen=True)
 class Suite:
-    """The jobs of the workflow, as the code host names them, that run a command's tests, and whether they run only
-    that command's tests (a failed job is then the command's failure)."""
+    """The jobs of the workflow, as the code host names them, that run a command's tests, whether they run only that
+    command's tests (a failed job is then the command's failure), and whether it is a workflow package's command (the
+    text of its fail then ends with the count of its failed jobs)."""
     jobs: tuple[str, ...]
     alone: bool
+    package: bool = False
 
 
 _SUITE_JOBS = tuple(f"suite ({python}, {share}/3)" for python in ("3.11", "3.12") for share in (1, 2, 3))
+
+
+def _package_suite(folder: str) -> Suite:
+    """The row of a workflow package's command: the `package` jobs of its folder under `plugins/`, one per Python."""
+    return Suite(tuple(f"package ({folder}, {python})" for python in ("3.11", "3.12")), True, True)
+
 
 # The table: each whole-suite command of `tempergraph.commands.json` that the CI runs as it is run on the machine, to
 # the jobs of `.github/workflows/ci.yml` that run its tests.
@@ -99,13 +110,16 @@ _SUITE_JOBS = tuple(f"suite ({python}, {share}/3)" for python in ("3.11", "3.12"
 #   `tests/test_suite_runner.py::test_the_shares_run_every_test_once`), so six green jobs ran every test of the
 #   command, with the same options and folder.
 # - The site's command: the `site` job runs `python -m pytest -q` in `site`.
-# - A workflow package's command is NOT in the table. The CI runs a package's tests only inside the engine suite, one
-#   process for each test file with `-o addopts=`, the package's own folder on the Python path and none of the other
-#   packages' (`tests/test_workflow_packages.py::test_package_own_tests_pass`), which is not the run of the command on
-#   the machine; it is answered `not a suite command` and runs on the machine.
-# A test of the repository fails when the workflow file, this table and that evidence stop agreeing.
+# - A workflow package's command: its `package` jobs run `python -m pytest` in the package's folder as the machine does,
+#   with the options found there and no other, the `python_path` folders of the file of commands first on the Python
+#   path and the engine installed with its `dev` extra (`tests/test_ci_package_suite_jobs.py` holds the workflow file to
+#   that). The engine suite runs a package's tests too, in another way; no `suite` job is read for a package's command.
+# A test of the repository fails when the workflow file, this table and the file of commands stop agreeing.
 SUITES: dict[str, Suite] = {
     "cd plugins/tempergraph/engine && python -m pytest": Suite(_SUITE_JOBS, True),
+    "cd plugins/temperspec-tgraph && python -m pytest": _package_suite("temperspec-tgraph"),
+    "cd plugins/doc-refresh-tgraph && python -m pytest": _package_suite("doc-refresh-tgraph"),
+    "cd plugins/release-notes-tgraph && python -m pytest": _package_suite("release-notes-tgraph"),
     "cd site && python -m pytest": Suite(("site",), True),
 }
 
@@ -310,10 +324,14 @@ def classify(ctx: Context, suite: Suite, view: View) -> Verdict:
     if "skipped" in read.values():
         raise Fail(SKIPPED)
     ok = [f"{name}: {c}" for name, c in read.items() if c == "success"]
-    bad = [f"{name}: {c}" for name, c in read.items() if c != "success"]
+    failed = [name for name, c in read.items() if c != "success"]
+    bad = [f"{name}: {read[name]}" for name in failed]
     if bad and not suite.alone:
         raise Fail(NOT_ATTRIBUTABLE)
-    return Verdict(1 if bad else 0, tuple(ok + bad))
+    if bad and suite.package:
+        count = f"{len(failed)} failed job{'s' if len(failed) > 1 else ''} of {len(read)}"
+        bad.append(f"{count}: {'; '.join(failed)}")
+    return Verdict(1 if failed else 0, tuple(ok + bad))
 
 
 def find_run(ctx: Context) -> tuple[Run | None, Run | None]:

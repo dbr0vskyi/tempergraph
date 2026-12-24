@@ -62,7 +62,7 @@
       "prefix": "python -m pytest",
       "command": "python3 .github/ci-suite-source.py",
       "name": "ci-suite",
-      "bound_s": 3000
+      "bound_s": 5400
     }
   ]
 }

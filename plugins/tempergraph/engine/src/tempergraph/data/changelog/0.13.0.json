@@ -303,6 +303,40 @@
       "line": "A judge runs at its declared effort; a score holds the dated model and the engine's judge instructions, and either changing marks it stale.",
       "group": "Evals",
       "note": "On the claude executor every judge session now starts with the effort its declaration resolves to: a gate's judge, its re-ask and re-read and its readers, the judge of evals score and evals replay, the grading of an authoring seed and a proposal judge. Before, none of them was sent an effort, although a score row said so. The session's record names the declared effort, the options applied and, when it was not sent, why (unsupported_level or not_reported). The loop's own sessions without tools (session review, friction judge, artifact review) are still sent none, so the loop costs what it did; their records say held_for_owner. A score row now holds the dated model ids its sessions ran on and a digest of the engine's own judge instructions, and each judgement record holds that digest. evals bar reads stale, in words, when the engine's instructions change or the judge's latest run reports a dated model the score never ran on; a score written before this release holds no digest and reads stale until it is scored again. Proposal judges declare effort max by default, so they now cost more per proposal."
+    },
+    {
+      "id": "E0.13.0-15",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The specifications say how evidence about a judge counts by its kind, so that real runs can grade a judge with no person's label. None of it is built yet.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documents only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "Specification only, not yet built: judge evidence counts by its kind, and a person's label is welcome but never required when real runs exist.",
+      "group": "Improvement loop",
+      "note": "A new specification of the evidence about a judge's judgements, changes to the specifications of judge labels and reliability, judge calibration, label proposals, evals, trial cases and caller provenance, and a new decision record describe five kinds of evidence and who decided each, when the records of real runs alone confirm or contradict a judged pass or block, how a case built with a known answer counts and the words a person reads for each judged gate. A person's label counts whenever it exists and is required nowhere. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and judges are graded and gates accepted as before."
+    },
+    {
+      "id": "E0.13.0-16",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "How the loop would try a proposed change of a step's prompt or lessons on real runs and end it by itself is specified: two specifications, reworded thread-content, carrying and run-option rules and one proposed decision record, and none of it is built yet.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documents only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "Specified, not yet built: the loop tries a prompt or lessons change on a share of real runs and keeps or reverts it by itself.",
+      "group": "Improvement loop",
+      "note": "Two specifications state what a tryout is, which runs use it, how a person is told and refuses, what is compared and how it ends; a decision record puts before the owner what a kept change gives a following run and the default of the switch. They are a specification, not yet built."
     }
   ],
   "release": {

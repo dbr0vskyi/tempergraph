@@ -10,7 +10,7 @@ The CI source ([ci-suite-results.spec.md](../specs/ci-suite-results.spec.md)) an
 |---|---|---|
 | GitHub Docs, events that trigger workflows | docs | https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows |
 | GitHub CLI manual, `gh workflow run` | docs | https://cli.github.com/manual/gh_workflow_run |
-| The repository's CI workflow file | code | `.github/workflows/ci.yml` (lines 11-20, 30, 55, 100, 118, 131, 164) |
+| The repository's CI workflow file | code | `.github/workflows/ci.yml` (the `on` and `concurrency` keys, and the checkout step of each job that has one) |
 
 ## Key findings
 
@@ -20,7 +20,7 @@ The documentation says: "Note that `GITHUB_SHA` for this event is the last merge
 
 ### F2 The repository's CI checks out with no explicit ref `confirmed`
 
-Each `actions/checkout` step of `.github/workflows/ci.yml` (lines 30, 55, 100, 118, 131 and 164) is read: only the `versions` job (line 133) and the `tags` job (lines 165-167) give it a `with:` block, and neither sets a `ref` for a pull request run; the `suite` and `site` jobs give none. The default of F1 therefore applies to the jobs that run the suites.
+Each `actions/checkout` step of `.github/workflows/ci.yml` (in the jobs `lint`, `suite`, `package`, `site`, `monitor`, `versions` and `tags`) is read: only the `versions` job and the `tags` job give it a `with:` block, and neither sets a `ref` for a pull request run; the `suite`, `package` and `site` jobs give none. The default of F1 therefore applies to the jobs that run the suites.
 
 ### F3 A push and a manual dispatch test the commit the ref names `supported`
 
@@ -28,11 +28,11 @@ The documentation lists `GITHUB_SHA` for `workflow_dispatch` as "Last commit on 
 
 ### F4 A manual dispatch needs the workflow file on the default branch `supported`
 
-The documentation says: "This event will only trigger a workflow run if the workflow file exists on the default branch." `.github/workflows/ci.yml` lists `workflow_dispatch` (line 15) and `push` for the main branch only (lines 13-14), so a ref that is not the main branch starts no run by being pushed.
+The documentation says: "This event will only trigger a workflow run if the workflow file exists on the default branch." The `on` key of `.github/workflows/ci.yml` lists `workflow_dispatch` and `push` for the main branch only, so a ref that is not the main branch starts no run by being pushed.
 
 ### F5 A run's concurrency group cancels the earlier run of the same ref `confirmed`
 
-`.github/workflows/ci.yml` (lines 18-20) sets the group `ci-${{ github.ref }}` and cancels a run in progress unless the ref is the main branch, so two manual runs on one ref cancel each other.
+The `concurrency` key of `.github/workflows/ci.yml` sets the group `ci-${{ github.ref }}` and cancels a run in progress unless the ref is the main branch, so two manual runs on one ref cancel each other.
 
 ### F6 A manual run asked for on a ref follows the workflow file of that ref `supported`
 

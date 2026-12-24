@@ -57,6 +57,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
 - [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
+- [built-calibration-cases.spec.md](built-calibration-cases.spec.md) JCL (split from judge-calibration): seed cases of a scaffolded package, recording a built answer, the cases a score reads, the half limit on built cases.
+- [judge-evidence.spec.md](judge-evidence.spec.md) JEV: the kinds of evidence about a judgement, what confirms or contradicts a judged pass or block, built cases counted by construction, a person optional, the words a person reads.
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
@@ -86,6 +88,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [outside-command-results.spec.md](outside-command-results.spec.md) OCR: a command's result taken from an outside source that a repository declares, only when the answer is tied to the tree, and the fallback to a run on the machine.
 - [outside-source-origin.spec.md](outside-source-origin.spec.md) OSO: an outside source is the run's base commit's declaration and program, never what a step writes: the checks of its program, the operator's folders for programs outside the repository, and what the check's entry says for a run with no base commit or a declaration that differs.
 - [ci-suite-results.spec.md](ci-suite-results.spec.md) CIS: the repository's one outside source that answers a whole-suite command from a run of its CI on exactly the commit, the jobs it reads, its fail-safe answers, and what it leaves on the code host.
+- [ci-package-suite-jobs.spec.md](ci-package-suite-jobs.spec.md) CPJ: what a CI job of a workflow package's whole-suite command runs and imports, when it runs, its shares, and the agreement of these jobs with the file of commands.
 - [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
 - [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
@@ -195,3 +198,5 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [loop-held-findings.spec.md](loop-held-findings.spec.md) HLF: the findings the loop holds instead of filing: a finding that one run saw with no remedy rule, the causes never filed, how runs are counted, the one reason word each carries and the verb that lists them.
 - [loop-seen-again-comment.spec.md](loop-seen-again-comment.spec.md) SAC: the one comment of the loop on an open issue, edited in place at each sighting of its cause to hold the count, the latest thread and the units seen.
 - [filed-finding-recurrence.spec.md](filed-finding-recurrence.spec.md) FFR: the fix of a filed finding that a person or an agent records with one verb, and the read-only verb that lists each finding the loop filed an issue for with its issue, its sightings, the runs since its fix and one state: no fix recorded, fix recorded or seen again after the fix.
+- [real-run-tryouts.spec.md](real-run-tryouts.spec.md) TRY: the tryout of a proposed change of prompt text or lessons on real runs: which proposals may be tried, its states, the switch, which runs use it and how a person refuses, the content they read and what each records.
+- [tryout-ends.spec.md](tryout-ends.spec.md) TRE: how a tryout ends: what is compared from records, the guards, the looks and the keep rule, the restarts and stops, what a kept change gets, the verbs that stop, drop and list, the daily limit and the loop report.
