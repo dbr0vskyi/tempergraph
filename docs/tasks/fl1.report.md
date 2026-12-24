@@ -34,12 +34,14 @@ Two injections differ from the plan's:
 | Run detail leaves the state root unchanged | 50 of 50, 274.43 s (5 batches of 10) | 50 of 50, 397.01 s (5 batches of 10) |
 | Run detail reads the log at most twice, `paused and lengthened` | 50 of 50, 336.49 s (10 batches of 5) | 50 of 50, 304.76 s (10 batches of 5) |
 | Run detail reads the log at most twice, `runner lost` | 50 of 50, 511.33 s (10 batches of 5) | 50 of 50, 514.89 s (10 batches of 5) |
-| Run detail work grows no faster than the log | not run | 25 + 25: rounds 1 to 25 passed, 418.72 s (5 batches of 5); rounds 26 to 50 passed, 298.78 s (5 batches of 5) |
-| Slowest tests (PTS-AC7) | 25 + not run: rounds 1 to 25 passed, 697.88 s (5 batches of 5) | not run |
+| Run detail work grows no faster than the log | 50 of 50, 826.70 s (10 batches of 5) | 25 + 25: rounds 1 to 25 passed, 418.72 s (5 batches of 5); rounds 26 to 50 passed, 298.78 s (5 batches of 5) |
+| Slowest tests (PTS-AC7) | 25 + 25: rounds 1 to 25 passed, 697.88 s (5 batches of 5); rounds 26 to 50 passed, 694.88 s (5 batches of 5) | not run |
 
 The preview's series alone was preceded by one more batch of 10, which passed and whose time was not captured; it is not counted.
 
 In rounds 1 to 25 of the slowest-tests list alone, the batches took 112.40, 110.37, 111.20, 146.43 and 217.48 s. The session ran nothing beside them; the cause of the rise was not looked into.
+
+The series alone of the run detail's work count also took longer (826.70 s) than its loaded series (717.50 s). The session ran nothing beside it; the cause was not looked into.
 
 The `now` stop series took longer alone than under load (the loaded series was run twice, 77.45 s and 77.30 s, the second time checking that every busy process was still running when the last round ended). The cause was not looked into.
 
