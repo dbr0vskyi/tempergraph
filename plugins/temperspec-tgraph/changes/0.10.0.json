@@ -52,7 +52,7 @@
         "action": "none",
         "reason": "a thread in flight at code follows the engine's rule for a changed workflow"
       },
-      "line": "The code gate reads each place over the judge's budget in its own session before the judge, so more of the change is read before grading.",
+      "line": "The code gate reads each place over the judge's budget in its own session first, so more of the change is read before grading.",
       "group": "Code gate",
       "proof": [
         "JPL-AC4",
@@ -140,7 +140,7 @@
         "ids": [
           "E0.10.0-5"
         ],
-        "text": "The saving of suite runs needs engine 0.13.0, whose verification leaves unchanged records alone. The package itself still states `min_engine` 0.12.1, and on an older engine an attempt may still get a regeneration commit as before. Update the plugin and the engine together."
+        "text": "The saving of suite runs needs engine 0.13.0, whose verification leaves unchanged records alone. The package itself still still needs only engine 0.12.1, and on an older engine an attempt may still get a regeneration commit as before. Update the plugin and the engine together."
       },
       {
         "ids": [
