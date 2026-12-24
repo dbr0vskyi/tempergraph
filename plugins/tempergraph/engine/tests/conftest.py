@@ -140,22 +140,40 @@ def hash_tree(root: Path) -> dict[str, str]:
     return out
 
 
+def hash_state(root: Path) -> dict[str, str]:
+    """`hash_tree(root)` less a reader's side files, which are no state (DUR-B24): every `-shm` file, and every
+    `-wal` file of at most 32 bytes, a header with no record in it. The hashes of DUR-AC24 compare this."""
+    out = hash_tree(root)
+    for rel in list(out):
+        if rel.endswith("-shm") or (rel.endswith("-wal") and (root / rel).stat().st_size <= 32):
+            del out[rel]
+    return out
+
+
 CEILING_S = 60.0
 """The one fixed number of seconds a timing test keeps: work that takes this long fails whatever the machine does."""
 
 
 def within_calibration(work: Callable[[], T], calibration: Callable[[], object], *, k: float,
                        ceiling_s: float = CEILING_S, timer: Callable[[], float] = time.perf_counter) -> T:
-    """Run `calibration`, then `work`, each timed with `timer` in this process, and fail unless the work took less
-    than `ceiling_s` and at most `k` times the calibration. A machine that is busy slows the two together, so the
-    ratio holds; code under test that gets slow fails it. Returns what `work` returned. A test hands a scripted
-    timer (`scripted_timer`) to prove the helper without loading the machine."""
-    started = timer()
-    calibration()
-    calibrated = timer() - started
-    started = timer()
-    result = work()
-    took = timer() - started
+    """Run `work`, `calibration`, `calibration` and `work`, in that order, each timed with `timer` in this process,
+    and fail unless the shortest work time is under `ceiling_s` and at most `k` times the shortest calibration time.
+    Two timings of each, so that a burst of load on one of them leaves the other to stand, and a load that starts or
+    stops part way leaves one work timing on the quieter side; a delay that the code under test pays on every run is
+    in both, so it still fails. All four are always timed: this reruns no failed test. Returns what the last `work`
+    returned. A test hands a scripted timer (`scripted_timer`) to prove the helper without loading the machine."""
+
+    def timed(call: Callable[[], Any]) -> tuple[float, Any]:
+        started = timer()
+        got = call()
+        return timer() - started, got
+
+    first_work, _ = timed(work)
+    first_calibration, _ = timed(calibration)
+    second_calibration, _ = timed(calibration)
+    second_work, result = timed(work)
+    took = min(first_work, second_work)
+    calibrated = min(first_calibration, second_calibration)
     assert took < ceiling_s, (f"the work took {took:.3f} s, over the {ceiling_s:g} s ceiling "
                               f"(calibration {calibrated:.3f} s, K {k:g})")
     assert took <= k * calibrated, (f"the work took {took:.3f} s and the calibration {calibrated:.3f} s: "
@@ -165,13 +183,15 @@ def within_calibration(work: Callable[[], T], calibration: Callable[[], object],
 
 def scripted_timer(calibration_s: float, work_s: float) -> Callable[[], float]:
     """A timer for `within_calibration` that reports the calibration as `calibration_s` and the work as `work_s`
-    seconds, whatever the machine does: it answers the helper's four reads of the clock from a script."""
-    clock = iter([100.0, 100.0 + calibration_s, 200.0, 200.0 + work_s])
+    seconds each time, whatever the machine does: it answers the helper's eight reads of the clock from a script,
+    in the helper's order of work, calibration, calibration, work."""
+    clock = iter([100.0, 100.0 + work_s, 200.0, 200.0 + calibration_s,
+                  300.0, 300.0 + calibration_s, 400.0, 400.0 + work_s])
     return lambda: next(clock)
 
 
-# The tests of the helper sit here, beside it; `test_detail.py` imports them so that the suite collects them (pytest
-# collects no test from a conftest itself).
+# The tests of the helper sit here, beside it; `test_supervision_cost.py` imports them so that the suite collects them
+# (pytest collects no test from a conftest itself).
 
 
 def test_ten_times_slower_machine_passes_within_calibration() -> None:  # AC 1 (task i288)
@@ -187,12 +207,11 @@ def test_ten_times_slower_work_fails_within_calibration() -> None:  # AC 2 (task
         within_calibration(lambda: None, lambda: None, k=4.0, timer=scripted_timer(10_000.0, CEILING_S))
 
 
-def test_the_two_criteria_state_a_multiple_and_no_seconds() -> None:  # AC 3 (task i288)
-    for spec, criterion in (("run-detail-document.spec.md", "RDD-AC2"), ("supervision-cost.spec.md", "SCO-AC4")):
-        [line] = [ln for ln in (DOCS / "specs" / spec).read_text(encoding="utf-8").splitlines()
-                  if ln.startswith(f"- {criterion} ")]
-        assert "multiple" in line and "same process" in line
-        assert not re.search(r"\b\d+\s?(?:ms|s)\b", line), line
+def test_the_hook_criterion_states_a_multiple_and_no_seconds() -> None:  # SCO-AC4
+    [line] = [ln for ln in (DOCS / "specs" / "supervision-cost.spec.md").read_text(encoding="utf-8").splitlines()
+              if ln.startswith("- SCO-AC4 ")]
+    assert "multiple" in line and "same process" in line
+    assert not re.search(r"\b\d+\s?(?:ms|s)\b", line), line
 
 
 # --- nested runs and the guard of the real folders (TST-B4, TST-B5) --------------------------------------------

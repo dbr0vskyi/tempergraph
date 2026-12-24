@@ -17,9 +17,10 @@ from tempergraph.durability import alias as aliases
 from tempergraph.durability.checkpoint import open_readonly, open_saver, thread_ids
 from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.durability.status import Selector, classify, status, wait
+from tempergraph.observe.detail import detail
 from tempergraph.store.layout import checkpoint_path, ensure_state_root, lock_path
 
-from .conftest import hash_tree
+from .conftest import hash_state, hash_tree
 from .fixtures.workflows import two_step
 from .test_compiler import Scripted
 
@@ -101,6 +102,35 @@ def test_observers_create_nothing(root: Path) -> None:
     assert paused["pending_gates"][0]["unit"] == "draft"
     assert paused["pending_gates"][0]["resume"].startswith("tempergraph resume demo pause")
     assert paused["alive"] is False and doc["schema_version"] == 1
+
+
+def test_reads_change_only_a_readers_side_files(root: Path) -> None:  # DUR-AC24
+    spec = two_step()
+    path = checkpoint_path(root, spec.name)
+    holder = open_saver(path)  # a second writer: the store stays open, so the drive leaves its records in the `-wal`
+    drive(root, "pause", {"draft": ["ESCALATE"]})
+    assert path.with_name(path.name + "-wal").stat().st_size > 32
+
+    def records() -> list[list[Any]]:
+        with open_readonly(path) as saver:
+            assert saver is not None
+            return [saver.conn.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+                    for table in ("checkpoints", "writes")]
+
+    def read_three_ways() -> None:
+        before, rows = hash_state(root), records()
+        assert rows[0] and rows[1]
+        for read in (lambda: status(root, {spec.name: spec}), lambda: wait(root, spec, "demo/pause", 1),
+                     lambda: detail(root, spec, "demo/pause")):
+            assert read() is not None
+            assert records() == rows
+            assert hash_state(root) == before
+
+    try:
+        read_three_ways()
+    finally:
+        holder.conn.close()
+    read_three_ways()
 
 
 def test_lock_probe_and_exclusion(root: Path) -> None:

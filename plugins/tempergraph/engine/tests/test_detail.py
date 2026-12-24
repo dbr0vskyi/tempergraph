@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+import builtins
 import dataclasses
+import gc
+import io
 import json
+import os
+import sys
+import threading
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -11,23 +18,17 @@ from typing import Any
 import pytest
 
 from tempergraph.constants import ExitCode
+from tempergraph.durability.checkpoint import open_saver
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.standins import standin
 from tempergraph.observe.detail import cut, detail
 from tempergraph.run.log import RunLog
-from tempergraph.store.layout import lock_path, run_dir, session_dir, state_root_path
+from tempergraph.store.layout import checkpoint_path, lock_path, run_dir, session_dir, state_root_path
 
-from .conftest import (  # noqa: F401  (the three tests of the timing helper live in conftest.py; importing collects them)
-    CEILING_S,
-    hash_tree,
-    scripted_timer,
-    test_ten_times_slower_machine_passes_within_calibration,
-    test_ten_times_slower_work_fails_within_calibration,
-    test_the_two_criteria_state_a_multiple_and_no_seconds,
-    within_calibration,
-)
+from .conftest import hash_state, hash_tree
 from .fixtures.workflows import two_step
 from .test_cli import cli
+from .test_lost_runner import kill, spec_of
 from .test_run import DRAFT, REVIEW, go, judge, verdict_block
 
 CANARY = "sk-ant-CANARY0123456789abcdef"
@@ -402,51 +403,151 @@ def test_orphaned_thread(repo: Path) -> None:  # RDD-B5, RDD-B6, SIL-AC22
     assert doc["run"]["state"] in ("unfinished", "stopped")
 
 
-def test_read_only_and_fast(repo: Path) -> None:  # RDD-B6, RDD-AC2
+def test_building_the_detail_leaves_the_state_root_unchanged(repo: Path) -> None:  # RDD-AC2 (RDD-B6), AC 1, AC 2, AC 3
+    root, _ = _running_thread(repo)
+    lock = RunLock(lock_path(root, "demo", "T-1"))
+    lock.acquire()
+    try:
+        writer = open_saver(checkpoint_path(root, "demo"))  # a second writer: the side files are there as it is read
+        try:
+            before = hash_state(root)
+            for _ in range(100):
+                assert detail(root, two_step(), "demo/T-1") is not None
+            assert hash_state(root) == before
+        finally:
+            writer.conn.close()
+    finally:
+        lock.release()
+
+
+def _lengthen(repo: Path, records: int) -> Path:
+    """`records` more `check` records on `review`: they add no unit, visit, attempt, session or pause."""
+    path = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    log = RunLog(path)
+    for i in range(records):
+        log.write("check", unit="review", result="PASS", evidence=f"line {i}")
+    return path
+
+
+def _bytes_read(path: Path, work: Callable[[], object], monkeypatch: pytest.MonkeyPatch) -> int:
+    """The bytes that `work` reads from `path`, counted at the calls that read the file."""
+    got = [0]
+
+    class Counting(io.FileIO):
+        def read(self, size: int | None = -1) -> Any:
+            data = super().read(size)
+            got[0] += len(data or b"")
+            return data
+
+        def readinto(self, buffer: Any) -> Any:
+            n = super().readinto(buffer)
+            got[0] += n or 0
+            return n
+
+        def readall(self) -> Any:
+            data = super().readall()
+            got[0] += len(data or b"")
+            return data
+
+    real_open = io.open
+
+    def counting_open(file: Any, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+        if isinstance(file, (str, os.PathLike)) and os.fspath(file) == str(path) and not set(mode) & set("wax+"):
+            buffered = io.BufferedReader(Counting(file, "r"))
+            if "b" in mode:
+                return buffered
+            return io.TextIOWrapper(buffered, encoding=kwargs.get("encoding"), errors=kwargs.get("errors"),
+                                    newline=kwargs.get("newline"))
+        return real_open(file, mode, *args, **kwargs)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(io, "open", counting_open)
+        patched.setattr(builtins, "open", counting_open)
+        work()
+    return got[0]
+
+
+@pytest.mark.parametrize("thread", ["paused and lengthened", "runner lost"])
+def test_the_detail_reads_the_run_log_at_most_twice(repo: Path, monkeypatch: pytest.MonkeyPatch,
+                                                    thread: str) -> None:  # RDD-AC23 (RDD-B32), AC 1, AC 2, AC 3
+    if thread == "runner lost":
+        kill(repo)
+        spec = spec_of()
+        path = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    else:
+        fixture_run(repo)
+        spec = two_step()
+        path = _lengthen(repo, 5_000)
+    size = path.stat().st_size
+    assert _bytes_read(path, path.read_text, monkeypatch) == size  # the counter sees every byte once
+    read = _bytes_read(path, lambda: detail(state_root_path(repo), spec, "demo/T-1"), monkeypatch)
+    assert size <= read <= 2 * size
+
+
+def _instructions(work: Callable[[], object]) -> int:
+    """The interpreter instructions the calling thread runs in `work`, with the garbage collector off."""
+    count = [0]
+    me = threading.get_ident()
+    enabled = gc.isenabled()
+    gc.disable()
+    try:
+        monitoring = getattr(sys, "monitoring", None)
+        if monitoring is not None:
+            tool = next(i for i in range(6) if monitoring.get_tool(i) is None)
+
+            def on_instruction(code: Any, offset: int) -> None:
+                if threading.get_ident() == me:
+                    count[0] += 1
+
+            monitoring.use_tool_id(tool, "count-instructions")
+            try:
+                monitoring.register_callback(tool, monitoring.events.INSTRUCTION, on_instruction)
+                monitoring.set_events(tool, monitoring.events.INSTRUCTION)
+                work()
+            finally:
+                monitoring.set_events(tool, monitoring.events.NO_EVENTS)
+                monitoring.register_callback(tool, monitoring.events.INSTRUCTION, None)
+                monitoring.free_tool_id(tool)
+        else:
+            def trace(frame: Any, event: str, arg: Any) -> Any:
+                frame.f_trace_opcodes = True
+                if event == "opcode":
+                    count[0] += 1
+                return trace
+
+            previous = sys.gettrace()
+            sys.settrace(trace)  # the calling thread only
+            try:
+                work()
+            finally:
+                sys.settrace(previous)
+    finally:
+        if enabled:
+            gc.enable()
+    return count[0]
+
+
+def _quadratic(n: int) -> None:
+    for i in range(n):
+        for _ in range(i):
+            pass
+
+
+def test_the_detail_work_grows_no_faster_than_the_run_log(repo: Path) -> None:  # RDD-AC24 (RDD-B33), AC 1, AC 2, AC 3
     fixture_run(repo)
     root = state_root_path(repo)
-    log = RunLog(run_dir(root, "demo", "T-1") / "run.jsonl")
-    for i in range(5_000):
-        log.write("check", unit="review", result="PASS", evidence=f"line {i}")
-    before = hash_tree(root)
-    path = run_dir(root, "demo", "T-1") / "run.jsonl"
 
-    def parse_the_log() -> None:  # the calibration: reading the same log, timed beside the work
-        for _ in range(5):
-            assert len([json.loads(line) for line in path.read_text().splitlines()]) >= 5_000
+    def build() -> None:
+        assert detail(root, two_step(), "demo/T-1") is not None
 
-    def build_the_detail() -> dict[str, Any] | None:
-        doc = None
-        for _ in range(5):
-            doc = detail(root, two_step(), "demo/T-1")
-        return doc
-
-    doc = within_calibration(build_the_detail, parse_the_log, k=DETAIL_K)
-    assert hash_tree(root) == before
-    assert doc is not None
-
-
-DETAIL_K = 8.0
-"""How many times the calibration (five parses of the 5 000-record run log) five builds of the detail may take; a
-quiet machine takes about 3.4 times."""
-QUIET_CALIBRATION_S, QUIET_WORK_S = 0.05, 0.17
-"""The two times on a quiet machine, as the scripted timers below report them."""
-
-
-def test_a_machine_ten_times_slower_passes_the_timing() -> None:  # RDD-AC2, AC 1
-    within_calibration(lambda: None, lambda: None, k=DETAIL_K,
-                       timer=scripted_timer(QUIET_CALIBRATION_S, QUIET_WORK_S))
-    within_calibration(lambda: None, lambda: None, k=DETAIL_K,
-                       timer=scripted_timer(10 * QUIET_CALIBRATION_S, 10 * QUIET_WORK_S))
-
-
-def test_code_ten_times_slower_fails_the_timing() -> None:  # RDD-AC2, AC 2
-    with pytest.raises(AssertionError) as slow:
-        within_calibration(lambda: None, lambda: None, k=DETAIL_K,
-                           timer=scripted_timer(QUIET_CALIBRATION_S, 10 * QUIET_WORK_S))
-    assert "1.700 s" in str(slow.value) and "0.050 s" in str(slow.value) and f"K {DETAIL_K:g}" in str(slow.value)
-    with pytest.raises(AssertionError, match="ceiling"):  # whatever the calibration
-        within_calibration(lambda: None, lambda: None, k=DETAIL_K, timer=scripted_timer(10_000.0, CEILING_S))
+    _lengthen(repo, 5_000)
+    build()  # warm up: imports and caches are not the work counted
+    at_5000 = _instructions(build)
+    _lengthen(repo, 5_000)
+    at_10000 = _instructions(build)
+    assert 0 < at_10000 <= 2 * at_5000, f"{at_5000} instructions at 5 000 records, {at_10000} at 10 000"
+    # the same counter sees work that grows faster than its input
+    assert _instructions(lambda: _quadratic(600)) > 2 * _instructions(lambda: _quadratic(300))
 
 
 def leaky(ctx: Any) -> Any:
