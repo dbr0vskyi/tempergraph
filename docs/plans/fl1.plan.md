@@ -1,7 +1,7 @@
 ---
 task: fl1
 complexity: complex
-status: in-progress
+status: stopped-by-operator
 specs: [plugins/tempergraph/docs/specs/run-detail-reading.spec.md, plugins/tempergraph/docs/specs/durability-and-resume.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/temperspec-tgraph/docs/specs/package-test-suite.spec.md, plugins/tempergraph/docs/specs/supervision-cost.spec.md, plugins/tempergraph/docs/specs/run-control.spec.md]
 ---
 
@@ -128,7 +128,7 @@ Weight: heavy (large-context)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 4.1 | docs | R6 | `docs/tasks/fl1.report.md` | | In the search part of `## Evidence`: repeat the search of both test folders; give each upper bound of section 0's list its quiet duration (`-n 0 --durations=0`, a few files per command) beside its reason; class any place the list lacks by the same rule; and for each `hash_tree`, `stat_tree` and `rglob` comparison say whether a database writer is open during it. Where a test's duration is over a quarter of its bound, measure the bounded value itself (a temporary print). A place whose bounded value is over a quarter of the bound, or that compares a folder with an open database, can fail the same way: leave the row unmarked and end with `UPSTREAM plan:` naming it. The hook timing and the `now` stop record are changed places, not judged by the quarter rule: list each with section 0's reason it cannot fail the same way and its quiet figure (the ratio of the shortest timings, and the seconds from request to record). Where the report already holds the rest of the search, do not measure it again: keep it and bring the line numbers of the two changed test files up to date | | |
+| 4.1 | docs | R6 | `docs/tasks/fl1.report.md` | | In the search part of `## Evidence`: repeat the search of both test folders; give each upper bound of section 0's list its quiet duration (`-n 0 --durations=0`, a few files per command) beside its reason; class any place the list lacks by the same rule; and for each `hash_tree`, `stat_tree` and `rglob` comparison say whether a database writer is open during it. Where a test's duration is over a quarter of its bound, measure the bounded value itself (a temporary print). A place whose bounded value is over a quarter of the bound, or that compares a folder with an open database, can fail the same way: leave the row unmarked and end with `UPSTREAM plan:` naming it. The hook timing and the `now` stop record are changed places, not judged by the quarter rule: list each with section 0's reason it cannot fail the same way and its quiet figure (the ratio of the shortest timings, and the seconds from request to record). Where the report already holds the rest of the search, do not measure it again: keep it and bring the line numbers of the two changed test files up to date | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 5: Preview under load, stop and durability
 
@@ -137,7 +137,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 5.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` under load (`B` 5); `test_rct_ac14_a_now_request_is_recorded_when_taken` alone and under load, and the test row 1.3 added to `test_durability.py` alone and under load (`B` 50) | | |
+| 5.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` under load (`B` 5); `test_rct_ac14_a_now_request_is_recorded_when_taken` alone and under load, and the test row 1.3 added to `test_durability.py` alone and under load (`B` 50) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 6: Preview alone, hook under load
 
@@ -146,7 +146,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 6.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` alone (`B` 10); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, both collected from `test_supervision_cost.py`, under load (`B` 10) | | |
+| 6.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` alone (`B` 10); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, both collected from `test_supervision_cost.py`, under load (`B` 10) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 7: Detail leaves the state unchanged
 
@@ -155,7 +155,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 7.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_building_the_detail_leaves_the_state_root_unchanged` alone and under load (`B` 10) | | |
+| 7.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_building_the_detail_leaves_the_state_root_unchanged` alone and under load (`B` 10) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 8: Bytes read, paused thread
 
@@ -164,7 +164,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 8.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: the `paused and lengthened` case of `test_the_detail_reads_the_run_log_at_most_twice` alone and under load (`B` 5) | | |
+| 8.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: the `paused and lengthened` case of `test_the_detail_reads_the_run_log_at_most_twice` alone and under load (`B` 5) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 9: Bytes read, lost runner
 
@@ -173,7 +173,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 9.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: the `runner lost` case of `test_the_detail_reads_the_run_log_at_most_twice` alone and under load (`B` 5) | | |
+| 9.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: the `runner lost` case of `test_the_detail_reads_the_run_log_at_most_twice` alone and under load (`B` 5) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 10: Instruction count under load, first half, and hook alone
 
@@ -182,7 +182,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 10.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, from `test_supervision_cost.py`, alone (`B` 10) | | |
+| 10.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, from `test_supervision_cost.py`, alone (`B` 10) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 11: Instruction count under load, second half, and slowest tests alone
 
@@ -191,7 +191,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 11.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` alone (`B` 5) | | |
+| 11.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` alone (`B` 5) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 12: Instruction count and slowest tests alone
 
@@ -200,7 +200,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 12.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_the_detail_work_grows_no_faster_than_the_run_log` alone (`B` 5); rounds 26 to 50 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` alone (`B` 5) | | |
+| 12.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_the_detail_work_grows_no_faster_than_the_run_log` alone (`B` 5); rounds 26 to 50 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` alone (`B` 5) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 13: Slowest tests under load, first half
 
@@ -209,7 +209,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 13.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5) | | |
+| 13.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5) | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ### Phase 14: Slowest tests under load, second half
 
@@ -218,7 +218,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 14.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5). No cell of the repeats table then reads `not run`; say under the table that the spread series ran in two sessions with no change to the test file between them | | |
+| 14.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5). No cell of the repeats table then reads `not run`; say under the table that the spread series ran in two sessions with no change to the test file between them | dropped 2026-12-24 | The operator ended the run before this phase; the repeats are made in CI by the landing review, not by paid sessions. |
 
 ## 3. Verification
 

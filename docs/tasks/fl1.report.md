@@ -6,7 +6,7 @@
 |---|---|---|
 | AC 1 | done | No test through a public entry point exists, because the criterion asks what this report says about one-off failures made on purpose, which are shown under Evidence and were not committed. |
 | AC 2 | done | `plugins/tempergraph/engine/tests/test_self_check.py::test_a_preview_writes_no_state_and_spends_no_budget` |
-| AC 3 | done | No test exists, because the task asks that the 50 repeats be made once by the step and not by the suite, and their numbers are in the repeats table under Evidence. |
+| AC 3 | partly | No test exists, because the task asks that the 50 repeats be made once and not by the suite. The operator ended the run before its repeat phases (4 to 14, now marked dropped in the plan): the series of the repeats table that read `dropped` were not made by the run, and the landing review made them in CI (section `Repeats in CI`). |
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py::test_rct_ac14_a_now_request_is_recorded_when_taken` |
 
 ## Evidence
@@ -38,10 +38,10 @@ The hook test and the `now` stop record both depended on waiting for a processor
 | Series | Alone | Beside a busy process on every core |
 |---|---|---|
 | Preview writes no state | 50 of 50, 872.80 s (5 batches of 10) | 50 of 50, 1,044.95 s (10 batches of 5) |
-| `now` stop record | not run | not run |
+| `now` stop record | dropped | dropped |
 | `status`, `wait`, detail change nothing | 50 of 50, 23.69 s | 50 of 50, 26.29 s |
-| Hook failure, all five cases | not run | not run |
-| Hook criterion states no seconds | not run | not run |
+| Hook failure, all five cases | dropped | dropped |
+| Hook criterion states no seconds | dropped | dropped |
 | Run detail leaves the state root unchanged | 50 of 50, 274.43 s (5 batches of 10) | 50 of 50, 397.01 s (5 batches of 10) |
 | Run detail reads the log at most twice, `paused and lengthened` | 50 of 50, 336.49 s (10 batches of 5) | 50 of 50, 304.76 s (10 batches of 5) |
 | Run detail reads the log at most twice, `runner lost` | 50 of 50, 511.33 s (10 batches of 5) | 50 of 50, 514.89 s (10 batches of 5) |
@@ -164,4 +164,4 @@ The code step changed no source file, so no spec outside the plan's front matter
 - Rows 7.1 to 9.1: loaded runs added `-rP -s` or an assert at the end to show that the busy processes were still running, and notes were added under the repeats table where a loaded series was no slower than the series alone.
 - Row 10.1: the imported criterion test takes no `_round` argument, so it was repeated through a temporary wrapper in `test_supervision_cost.py`, since removed.
 - Evidence: the phases recorded that the injected causes of the hook test and of the `now` stop test differ from the plan's; the causes used are stated there.
-- No row is left unmarked.
+- Rows 4.1 to 14.1 of the plan are marked dropped, not done: the operator ended the run before them, for the reason that the repeats are made in CI by the landing review. The search and the series of the table above that hold numbers were measured by the run before it ended; a series that reads `dropped` was not. The code gate did not pass on the final form of the tests.
