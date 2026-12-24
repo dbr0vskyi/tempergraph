@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G9",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/fr1.triage.md:71. The conflict claims hold: record lines 54, 56, 58 ('by one more run of it at the run's base commit'; 'a retry ... when one does not'; 'retried when it exits 0 at the base') against task lines 21-22; record lines 25, 33, 67, 77, the spec ranges, task line 5 and the checks.py ranges also hold. One claim is not at its cited line: .claude/rules/temperspec…",
+      "fix": "Cite decision.rule.md:87 instead of :89 for the replace-whole requirement.",
+      "status": "PARTIAL",
+      "place": "gap_finding (G9), the citation `.claude/rules/temperspec/decision.rule.md:89`",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
