@@ -124,12 +124,12 @@ def test_prp_ac16_the_level_is_the_lowest_of_the_declared_the_machine_and_the_se
     # PRP-AC16 (PRP-B31): `prp.autonomy(spec, machine, setting)`
     from .fixtures.workflows import two_step
 
-    spec = two_step()  # declares nothing: `propose` (PRP-AC17)
-    assert prp.autonomy(spec) == "propose" and prp.autonomy(spec, "record") == "record"
+    spec = two_step()  # declares nothing: `file` (PRP-B32)
+    assert prp.autonomy(spec) == "file" and prp.autonomy(spec, "record") == "record"
     assert prp.autonomy(spec, None, "record") == "record" and prp.autonomy(spec, None, "file") == "file"
     assert prp.autonomy(spec, "record", "trial") == "record" and prp.autonomy(spec, "trial", "record") == "record"
-    assert prp.autonomy(spec, None, "trial") == "propose"  # a setting never raises the level
-    assert prp.autonomy(spec, "bogus", "nonsense") == "file" and prp.autonomy(spec, None, None) == "propose"  # LOP-B13
+    assert prp.autonomy(spec, None, "trial") == "file"  # a setting never raises the level
+    assert prp.autonomy(spec, "bogus", "nonsense") == "file" and prp.autonomy(spec, None, None) == "file"
 
 
 def paused_then_resumed(repo: Path, monkeypatch: pytest.MonkeyPatch, task: str, between: Any = None,
@@ -191,7 +191,7 @@ def test_prp_ac16_the_setting_is_read_again_so_a_removed_one_leaves_the_declared
 
     write_setting(repo, loop_autonomy="record")
     t = paused_then_resumed(repo, monkeypatch, "H-2", remove)
-    assert t["autonomy"] == "propose"  # PRP-AC17
+    assert t["autonomy"] == "file"
 
 
 def test_prp_ac16_a_setting_never_raises_a_workflow_declared_at_record(repo: Path,

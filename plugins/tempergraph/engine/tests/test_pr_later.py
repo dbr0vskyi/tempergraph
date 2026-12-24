@@ -148,7 +148,7 @@ def test_a_ticket_is_written_for_a_workflow_with_only_a_recorded_pull_request(tm
     assert hand(root) is None  # nothing recorded, nothing to watch
     segment(root, "T-1", 1)
     t = ticket_of(hand(root))
-    assert t["watch_only"] is True and t["autonomy"] == "propose"  # PRP-AC17: the workflow declares no level
+    assert t["watch_only"] is True and t["autonomy"] == "file"
     later_row(root, "T-1", "merged")
     assert hand(root) is None  # found merged: nothing left to read
 

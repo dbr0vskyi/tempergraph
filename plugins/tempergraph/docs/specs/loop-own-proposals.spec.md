@@ -78,10 +78,11 @@ WHEN the proposal step of a loop child, other than one that only reads pull requ
 
 ### LOP-B15 A cause is proposed again only on new evidence
 
-WHEN a cluster's last proposal was refused by a rule or by its judge, or its trial did not show it better, THE loop SHALL propose for it again only when something its proposer would read or change differs from what that proposal rested on: the package's content, the set of findings of the cluster (a further sighting of a finding is no change) or the version of the proposer's brief and rules; otherwise it SHALL pass the cluster over as `nothing_new`. A proposal that ended for a reason of the environment (`proposer_not_finished`, `judge_not_run`) may be tried again at the next run that sees the cluster.
+WHEN a cluster's last proposal was refused by a rule or by its judge, or its trial did not show it better, THE loop SHALL propose for it again only when something its proposer would read or change differs from what that proposal rested on: what the cluster's unit reads or is judged by (its prompt, tools and limits, judge, check, criteria and lessons, and the files the package declares its steps read; for a cluster whose unit the package does not hold, the whole package, a known coarse point), the set of findings of the cluster (a further sighting of a finding is no change) or the version of the proposer's brief and rules; otherwise it SHALL pass the cluster over as `nothing_new`. A proposal that ended for a reason of the environment (`proposer_not_finished`, `judge_not_run`) may be tried again at the next run that sees the cluster.
 
 - GIVEN a cluster whose proposal the judge refused and a later run with the same findings and package WHEN its final exit is handled THEN no proposer session starts and one record holds `nothing_new` with the cluster
-- GIVEN the same, with one more finding in the cluster, or the package changed, or a new brief WHEN it is handled THEN the proposer runs
+- GIVEN the same, with one more finding in the cluster, or the unit's prompt changed, or a new brief WHEN it is handled THEN the proposer runs
+- GIVEN the same, with only a file changed that no unit reads WHEN it is handled THEN `nothing_new` holds
 - GIVEN a proposal that ended `proposer_not_finished` WHEN the next run sees the cluster THEN the proposer runs
 
 ### LOP-B14 Only a proposal that rests on published work is pushed
@@ -137,17 +138,18 @@ WHEN a proposal of the loop has no judge's pass, because its judge is still read
 - GIVEN a proposal whose judge session is running WHEN `attention` runs and a person runs `improve open` THEN it is not listed and is refused
 - GIVEN a proposal whose judge session raised WHEN a trial is asked for THEN it is refused
 
-### LOP-B13 A level that names none does no more than filing
+### LOP-B13 A level that names none does no more than filing, and none declared is `file`
 
-WHEN a declared level, a `TEMPERGRAPH_AUTONOMY` value or a `loop_autonomy` value names none of `record`, `file`, `propose` and `trial`, or a package's `tempergraph.json` cannot be read, THE engine SHALL read it as `file`, and the loop SHALL write one `loop_skipped` record whose reason is `level` and whose `unreadable` names each such source as `declared`, `machine` or `setting`.
+WHEN a package declares no level THE engine SHALL read `file`, so that the loop proposes where a person set `propose` or `trial`, in any mode; and WHEN a declared level, a `TEMPERGRAPH_AUTONOMY` value or a `loop_autonomy` value names none of `record`, `file`, `propose` and `trial`, or a package's `tempergraph.json` cannot be read, THE engine SHALL read it as `file`, and the loop SHALL write one `loop_skipped` record whose reason is `level` and whose `unreadable` names each such source as `declared`, `machine` or `setting`.
 
+- GIVEN a package that declares no level WHEN the level is read THEN it is `file`
 - GIVEN `improvement.autonomy` of `Propose` WHEN the level is read THEN it is `file`
 - GIVEN `TEMPERGRAPH_AUTONOMY=propoes` and a workflow at `trial` WHEN a run ends THEN issues are filed, no proposer session starts and one record holds `level` and `machine` under `unreadable`
 - GIVEN an empty `TEMPERGRAPH_AUTONOMY` WHEN the level is read THEN the declared level holds
 
 ## Acceptance criteria
 
-- LOP-AC1 (PRP-B23, LOP-B2, LOP-B3): Against a stand-in proposer and a fake code host, the first run of a `dev` workflow that declares no autonomy level, with no `daily_cap_usd`, leaves one proposal with `author` `loop` and one draft pull request, and a second run with the same finding starts no proposer session and records `live_proposal`
+- LOP-AC1 (PRP-B23, LOP-B2, LOP-B3): Against a stand-in proposer and a fake code host, the first run of a `dev` workflow that declares autonomy `propose`, with no `daily_cap_usd`, leaves one proposal with `author` `loop` and one draft pull request, and a second run with the same finding starts no proposer session and records `live_proposal`
 - LOP-AC2 (LOP-B1): With 46 USD of the day spent, a run in `dev` mode with `daily_cap_usd` 50 and a run in `stable` mode with none each start no proposer session and record `daily_cap`, and a `dev` run with none set proposes and passes no cost cap
 - LOP-AC3 (PRP-B23, LOP-B6): A workflow at `file` starts no proposer session and records `level`
 - LOP-AC4 (LOP-B4, LOP-B5): A `dev` workflow at `trial` caps the trial at the lower of the trial cap and what the day leaves, and one with no reviewed case records `refused` and asks for no pull request
@@ -162,7 +164,7 @@ WHEN a declared level, a `TEMPERGRAPH_AUTONOMY` value or a `loop_autonomy` value
 - LOP-AC12 (LOP-B13): A declared level of the wrong spelling or type, a `tempergraph.json` that cannot be read and a `TEMPERGRAPH_AUTONOMY` of `recrod` each give `file`, an empty variable gives the declared level, and the loop records `level` and the source once and starts no proposer session
 
 - LOP-AC15 (LOP-B2): A run with findings of three clusters gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
-- LOP-AC16 (LOP-B15): A cluster whose proposal the judge refused is passed over as `nothing_new` at each later run until a finding joins the cluster, the package changes or the brief changes, and one that ended `proposer_not_finished` is tried again
+- LOP-AC16 (LOP-B15): A cluster whose proposal the judge refused is passed over as `nothing_new` at each later run until a finding joins the cluster, the cluster's unit changes or the brief changes, and one that ended `proposer_not_finished` is tried again
 - LOP-AC13 (LOP-B14): With a bare local remote, the base is the default branch for a checkout at it and the pushed branch for one ahead of it with a diff of one commit; a branch with a local commit, a detached head, an unreachable remote and a stale tracking ref leave every ref of the remote as it was, record `publish_blocked`, list the proposal in `attention`, and leave the loop's exit code; a dirty checkout publishes no uncommitted text
 - LOP-AC14 (LOP-B1): The proposer session of the loop holds, where a limit is in force, a cost cap equal to what the day leaves and none where it is not, its judge session what remains after the sessions before it, a judge with nothing left does not start, an executor that takes no cap starts no session, and a person's proposal holds none
 

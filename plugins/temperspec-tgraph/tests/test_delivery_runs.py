@@ -145,9 +145,7 @@ def _records(repo: Path, task: str, kind: str) -> list[dict[str, Any]]:
 def _drain(home: Path) -> None:
     (path,) = sorted(child.tickets_dir(home).glob("*.json"))
     doc = json.loads(path.read_text(encoding="utf-8"))
-    # PRP-AC17: at `propose` a ticket whose package root is inside this repository would make a git worktree and a
-    # branch here, so the child drains it at `file`
-    path.write_text(json.dumps({**doc, "review": "off", "autonomy": "file"}), encoding="utf-8")
+    path.write_text(json.dumps({**doc, "review": "off"}), encoding="utf-8")
     registry = Registry()
     registry.register(standin("claude", judges=[lambda req: answer("```json\n{\"findings\": []}\n```",
                                                                     session_id="loop")]))

@@ -43,6 +43,9 @@ def pkg(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("TEMPERGRAPH_LOOP", "detached")
     monkeypatch.setattr(detach, "start", lambda *a, **k: True)
     root = minimal_package(repo / "workflows")
+    doc = json.loads((root / "tempergraph.json").read_text())  # the level is set, never taken from the default
+    (root / "tempergraph.json").write_text(json.dumps({**doc, "improvement": {**doc.get("improvement", {}),
+                                                                              "autonomy": "propose"}}))
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "package")
     return root
@@ -422,6 +425,18 @@ def test_lop_ac16_a_cause_refused_is_proposed_again_when_something_it_reads_chan
     assert [c.kind for c in ex.calls].count("step") == 1 and ("propose", "nothing_new") not in skips(recs)
 
 
+def test_lop_ac16_a_change_elsewhere_in_the_package_brings_no_cause_back(repo: Path, pkg: Path) -> None:
+    # LOP-AC16 (LOP-B15): the evidence is what the cause's unit reads, not the whole package
+    refused_by_the_judge(repo, pkg)
+    (pkg / "README.md").write_text("a note that no unit reads\n")
+    (pkg / "other").mkdir()
+    (pkg / "other" / "x.txt").write_text("nor this\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "elsewhere")
+    again = standin("claude")
+    assert skips(act(repo, ticket(repo, pkg), again, name="b.jsonl")) == [("propose", "nothing_new")] and not again.calls
+
+
 def other_cluster(repo: Path, fingerprint: str, cause: str, unit: str = "draft") -> None:
     record.append_findings(state_root_path(repo), WF, "T-1", f"{WF}/T-1", [{
         "kind": "finding", "thread": f"{WF}/T-1", "workflow": WF, "unit": unit, "cause": cause,
@@ -727,6 +742,17 @@ def declare(pkg: Path, level: Any) -> None:
     doc = json.loads((pkg / "tempergraph.json").read_text())
     doc["improvement"] = {**doc.get("improvement", {}), "autonomy": level}
     (pkg / "tempergraph.json").write_text(json.dumps(doc))
+
+
+def test_lop_ac12_a_package_that_declares_no_level_is_at_file(repo: Path, pkg: Path) -> None:
+    # LOP-AC12 (LOP-B13, PRP-B32): the default, kept as released until equal root causes are recognised
+    doc = json.loads((pkg / "tempergraph.json").read_text())
+    doc["improvement"].pop("autonomy")
+    (pkg / "tempergraph.json").write_text(json.dumps(doc))
+    spec = load(pkg)
+    assert prp.autonomy(spec) == "file" and prp.unreadable_level(spec) == []
+    code, out, err = cli(repo, None, "improve", "backlog", WF, "--json", catalog=Catalog(specs={WF: spec}))
+    assert code == 0 and out["autonomy"] == {WF: "file"}, err
 
 
 @pytest.mark.parametrize("level", ["Propose", "proposed", "", 3, ["propose"]])

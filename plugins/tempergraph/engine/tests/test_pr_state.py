@@ -232,7 +232,7 @@ def test_a_clean_final_exit_with_an_opened_proposal_writes_a_watch_only_ticket(t
     # PRP-AC10 (PRP-B26), task AC 2
     opened(tmp_path)
     t = ticket_of(hand(tmp_path))
-    assert t["watch_only"] is True and t["fingerprints"] == [] and t["autonomy"] == "propose"  # PRP-AC17
+    assert t["watch_only"] is True and t["fingerprints"] == [] and t["autonomy"] == "file"
 
 
 def test_a_ticket_with_a_fault_to_judge_is_not_watch_only(tmp_path: Path) -> None:  # PRP-B26, task AC 2

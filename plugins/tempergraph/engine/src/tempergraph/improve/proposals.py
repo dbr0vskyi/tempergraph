@@ -34,7 +34,7 @@ from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import now_iso, run_dir
 
 AUTONOMY = ("record", "file", "propose", "trial")
-DEFAULT_LEVEL = "propose"  # PRP-B11: the level of a package that declares none
+DEFAULT_LEVEL = "file"  # PRP-B32: the level of a package that declares none
 SIDE = {"prompt": "producer", "standard": "producer", "lessons": "producer", "limits": "producer", "model": "producer", "tools": "producer",
         "flow": "producer", "brief": "grader", "criterion": "grader", "check": "grader", "judge_model": "grader",
         "outcome": "grader", "weakening": "grader"}
@@ -609,6 +609,32 @@ def proposal_cluster(rec: Mapping[str, Any]) -> str:
     return str(rec.get("cluster_id") or "")
 
 
+def unit_digest(spec: WorkflowSpec, unit: Any) -> str:
+    """LOP-B15: what a proposer would read or change for the cause of one unit, as the package's structure tells it:
+    the unit's prompt, tools and limits, its judge, its check, its criteria and lessons, and the files the package
+    declares its steps read. A unit the package does not hold, or none, gives the digest of the whole package, a
+    known coarse point."""
+    u = spec.units.get(str(unit)) if unit else None
+    pkg = spec.package_root
+    if u is None or pkg is None:
+        return package_digest(pkg) if pkg is not None else ""
+    from tempergraph.package.manifest import declared_step_files, step_files
+
+    h = hashlib.sha256()
+    step, gate = u.step, u.gate
+    if step is not None:
+        h.update(json.dumps([_text(spec, step.prompt), step.timeout_s, step.idle_s, step.model, step.executor,
+                             list(step.tools), list(step.commands)], default=str).encode())
+    h.update(json.dumps([_judge_text(spec, gate.judge), gate.retry_budget, gate.loop_budget,
+                         _source_digest(spec, gate.check), str(getattr(gate.check, "ref", gate.check)),
+                         [list(_crit(c)) for c in gate.criteria],
+                         [dataclasses.asdict(x) for x in lessonsmod.load(spec, str(unit))]], default=str).encode())
+    patterns = dict.fromkeys(declared_step_files(pkg))
+    for name, data in sorted(step_files(pkg, patterns).items()):
+        h.update(str(name).encode() + b"\0" + data)
+    return h.hexdigest()[:16]
+
+
 def brief_version() -> str:
     """LOP-B15: the version of what the proposer is told: its brief and the gate design rules."""
     return _sha(PROPOSER_BRIEF, gate_design_rules.load().version)[:16]
@@ -616,13 +642,13 @@ def brief_version() -> str:
 
 def evidence_of(rec: Mapping[str, Any]) -> tuple[Any, ...]:
     """LOP-B15: what a proposal's author could read or change: the package, the cause's findings, the brief."""
-    return (rec.get("base_digest"), tuple(sorted(str(f) for f in (rec.get("cluster") or {}).get("findings") or ())),
+    return (rec.get("unit_digest"), tuple(sorted(str(f) for f in (rec.get("cluster") or {}).get("findings") or ())),
             rec.get("brief_version"))
 
 
-def evidence_now(cl: Mapping[str, Any], package_root: Path) -> tuple[Any, ...]:
+def evidence_now(cl: Mapping[str, Any], spec: WorkflowSpec) -> tuple[Any, ...]:
     """LOP-B15: the same, for a proposal made now. A further sighting of a finding is no change."""
-    return (package_digest(package_root), tuple(sorted(str(f) for f in cl.get("findings") or ())), brief_version())
+    return (unit_digest(spec, cl.get("unit")), tuple(sorted(str(f) for f in cl.get("findings") or ())), brief_version())
 
 
 #: What a record holds while no judge has passed it, so that no reader lists, opens or trials it (LOP-B10).
@@ -640,7 +666,7 @@ def _blank(spec: WorkflowSpec, pkg: Path, proposal_id: str, cl: Mapping[str, Any
             "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
             "rules_version": gate_design_rules.load().version,  # PBR-B10
             "untried": True,  # LOP-B7: until a trial of it holds a pair
-            "brief_version": brief_version(),  # LOP-B15
+            "brief_version": brief_version(), "unit_digest": unit_digest(spec, cl.get("unit")),  # LOP-B15
             "at": now_iso()}
 
 

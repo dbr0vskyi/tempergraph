@@ -125,7 +125,7 @@ def unreadable(root: Path) -> int:
     return n
 
 
-def pick(root: Path, workflow: str, fingerprints: set[str], package_root: Path | None, done: set[str]
+def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set[str]
          ) -> tuple[dict[str, Any] | None, list[tuple[str, str]], bool]:
     """The top-ranked workflow-side cluster that a finding of the run belongs to, that is not in `done` and is open
     for a proposal: it has no live proposal, and its last proposal did not end with nothing new to read or change
@@ -151,8 +151,8 @@ def pick(root: Path, workflow: str, fingerprints: set[str], package_root: Path |
             skipped.append(("live_proposal", cid))
             continue
         last = max(had, key=lambda d: str(d.get("at") or ""), default=None)
-        if last is not None and last.get("refusal") not in ENVIRONMENT_REFUSALS and package_root is not None \
-                and prp.evidence_of(last) == prp.evidence_now(c, package_root):
+        if last is not None and last.get("refusal") not in ENVIRONMENT_REFUSALS and spec is not None \
+                and prp.evidence_of(last) == prp.evidence_now(c, spec):
             skipped.append(("nothing_new", cid))
             continue
         return c, skipped, seen
@@ -219,7 +219,8 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
             if short():
                 note("loop_skipped", step="propose", reason="daily_cap")
                 return out
-            cl, passed, seen = pick(root, wf, prints, package, done)
+            spec = load(package)
+            cl, passed, seen = pick(root, wf, prints, spec, done)
             for why, cid in passed:
                 note("loop_skipped", step="propose", reason=why, cluster=cid)
             if cl is None:
@@ -227,7 +228,6 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                     note("loop_skipped", step="propose", reason="no_cluster")
                 return out
             done.add(str(cl["cluster_id"]))
-            spec = load(package)
             ex = registry.get(str(t.get("executor") or spec.default_executor))
             have = left()
             if have is not None and "cost_cap_usd" not in ex.capabilities().session_options:
