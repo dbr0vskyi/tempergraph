@@ -173,30 +173,33 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
     # RCT-AC14, AC 4
     pid_file = tmp_path / "pids" / "draft.1.step.pid.json"
     checks: list[dict[str, Any]] = []
+    group_at_take: dict[int, bool] = {}  # by thread: the run's main thread checks too, and two checks may overlap
+    real_init = StopWatcher.__init__
     real = StopWatcher.check
 
-    def check(watcher: StopWatcher) -> TakenStop | None:
-        began = time.monotonic()
-        group_alive = False
+    def init(watcher: StopWatcher, *args: Any, **kwargs: Any) -> None:
+        real_init(watcher, *args, **kwargs)
         original = watcher.on_take
 
         def on_take(taken: TakenStop) -> None:
             # sampled as the request is recorded, before the session is asked to stop
-            nonlocal group_alive
-            group_alive = pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"])
+            group_at_take[threading.get_ident()] = (
+                pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"]))
             if original is not None:
                 original(taken)
 
-        watcher.on_take = on_take
-        try:
-            got = real(watcher)
-        finally:
-            watcher.on_take = original
+        watcher.on_take = on_take  # once, as the watcher is made: no check swaps it
+
+    def check(watcher: StopWatcher) -> TakenStop | None:
+        began = time.monotonic()
+        got = real(watcher)
         checks.append({"began": began, "took": got is not None, "poll_s": watcher.poll_s,
-                       "thread": threading.current_thread().name, "alive": group_alive,
+                       "thread": threading.current_thread().name,
+                       "alive": group_at_take.pop(threading.get_ident(), False),
                        "recorded": any(r["kind"] == "stop_requested" for r in kinds(repo))})
         return got
 
+    monkeypatch.setattr(StopWatcher, "__init__", init)
     monkeypatch.setattr(StopWatcher, "check", check)
     ex = executor(tmp_path / "pids", hang_step=True, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: pid_file)
