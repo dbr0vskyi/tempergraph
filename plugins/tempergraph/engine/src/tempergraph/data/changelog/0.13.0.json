@@ -79,7 +79,7 @@
         "AGO-AC17",
         "AGO-AC18"
       ],
-      "line": "The engine can state what it would give Antigravity for a step, in a test only; nothing you run changes.",
+      "line": "The engine can state what it would give Antigravity for a step, in a test only; there is no user-visible change.",
       "group": "Groundwork, not built yet",
       "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
     },
