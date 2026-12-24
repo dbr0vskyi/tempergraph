@@ -189,6 +189,17 @@ def test_srv_ac61_show_lists_each_dropped_observation(repo: Path) -> None:  # SR
     assert doc["sessions"][1]["dropped"] == [{"category": "tool_thrash", "turns": [2], "reason": "not_recorded"}]
 
 
+def test_srv_ac61_a_turns_value_that_is_not_a_list_is_listed_and_aborts_nothing(tmp_path: Path) -> None:  # SRV-AC61, AC 4
+    write_session(tmp_path, "draft.1.step")
+    bad = [{**obs("tool_thrash", "prompt"), "turns": t} for t in (3, "12", None)]
+    reviewed(tmp_path, {"draft.1.step": [*bad, obs("tool_thrash", "prompt", [1, CANARY])]})
+    (session,) = review.show(tmp_path, "demo", "T-1")["sessions"]
+    # a value that is not a list cites no turn; a text in a list is no turn, as the citation check reads it
+    assert [(d["turns"], d["reason"]) for d in session["dropped"]] == [
+        ([], "turn_not_in_view"), ([], "turn_not_in_view"), ([], "turn_not_in_view"), ([1], "fact_not_held")]
+    assert CANARY not in json.dumps(session)
+
+
 def test_srv_ac61_show_lists_the_drops_of_a_sub_workflows_session(tmp_path: Path) -> None:  # SRV-AC61, AC 4
     write_session(tmp_path, "setup/draft.1.judge")
     reviewed(tmp_path, {"setup/draft.1.judge": [obs("made_up", "brief")]})

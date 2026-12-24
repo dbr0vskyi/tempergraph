@@ -849,7 +849,7 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
             if not isinstance(o, Mapping):
                 continue
             why = _drop_reason(o, d, kept_turns, beyond_reach=beyond)
-            observations.append({"category": o.get("category"), "turns": list(o.get("turns") or []),
+            observations.append({"category": o.get("category"), "turns": _turns(o),
                                  "remedy_class": o.get("remedy_class"), "confidence": o.get("confidence"),
                                  "check": "kept" if why is None else "unsupported", "corroborated": False,
                                  "note": clip(scrub(str(o.get("note") or "")), 400),
@@ -1044,7 +1044,7 @@ def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str
         if not isinstance(doc, dict) or digestmod.parse_key(str(doc.get("session_key")))[0] != unit:
             continue
         out += [{"run": task, "session_key": str(doc.get("session_key")), "category": str(o.get("category")),
-                 "turns": list(o.get("turns") or []), "note": scrub(str(o.get("note") or ""))}
+                 "turns": _turns(o), "note": scrub(str(o.get("note") or ""))}
                 for o in doc.get("observations") or [] if isinstance(o, dict) and o.get("check") == "kept"]
     return out
 
