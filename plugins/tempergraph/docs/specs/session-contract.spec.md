@@ -75,6 +75,14 @@ WHEN an executor reads its session's stream THE executor SHALL push only these e
 - GIVEN a model reply of 5000 characters WHEN the stream is read THEN `model_delta` events carry counts and no text
 - GIVEN a text line of 300 characters WHEN a `text` event is pushed THEN `last_line` holds 200 characters
 
+### SSN-B17 One `denied` event for each refused call
+
+WHEN a session's stream reports refused calls THE executor SHALL push one `denied` event for each refused call, two reports being of the same call when they carry the same call id.
+
+- GIVEN a `claude` stream that reports one refused call in a `permission_denied` line and in the result's `permission_denials` WHEN it is read THEN one `denied` event is pushed
+- GIVEN two refused calls of one tool, each reported both ways WHEN it is read THEN two `denied` events are pushed
+- GIVEN a refused call reported only in the result's `permission_denials` WHEN it is read THEN one `denied` event is pushed
+
 ### SSN-B8 Judgement block
 
 WHEN the engine reads a judge's answer THE engine SHALL take the last fenced JSON block as the judgement, with `criteria[]` (each `{n, id, status, evidence, place, fix, defect_in, no_change}` and an optional `unread` and `owner_unknown`, `status` one of `MET`, `PARTIAL`, `UNMET`, `N/A` or `UNVERIFIABLE`, `defect_in` an earlier artifact key, `no_change` true when the step's own output cannot fix it, `unread` true when the grade rests on a place the judge itself did not open, [JDG-B15](judge-and-verdict.spec.md), `owner_unknown` true when the judge could not tell whose artifact holds the defect, JBP-B3), `coverage` (`requirements`, `traced`, `orphans`), `gap` (something the judge needed was out of reach) with an optional `gap_unread`, `confidence` (0 to 1, anchors 0.95 verified, 0.85 checked, 0.7 partly inferred, 0.5 contested, with `source` `judge` or `engine_placeholder`), a one-line `summary` and an optional `remarks` (a list of one-line texts that are not grades, RMK-B1).
@@ -151,3 +159,4 @@ WHEN the loop starts a session with no tools (a session review, the friction jud
 - SSN-AC11 (SSN-B14): The launches of a fixture judge, its re-ask, its re-read and a reader on the stand-in CLI each hold the declared `--effort`, and a launch of a judge with no declared effort holds none
 - SSN-AC12 (SSN-B15): A fixture gate run whose judge declares an effort writes an `agent_run` record for each judge-path session with `effort`, `applied_options` and, for an executor that reports none, `not_reported`, and a fixture judge declaring `ultra` is recorded `unsupported_level`
 - SSN-AC13 (SSN-B16): The launch of a fixture session review declaring `max` holds no `--effort`, and its `review_session` record and the friction judge's `loop_judged` record name `held_for_owner`
+- SSN-AC14 (SSN-B17): Fixture streams that report a refused call in both places or in the result only are read to one `denied` event for each refused call, two refused calls of one tool giving two

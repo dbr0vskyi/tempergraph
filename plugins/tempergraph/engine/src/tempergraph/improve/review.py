@@ -14,7 +14,8 @@ import json
 import math
 import re
 import secrets
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ from tempergraph.improve import digest as digestmod
 from tempergraph.improve import params, repeat
 from tempergraph.improve.record import read_findings, read_prompt, write_findings
 from tempergraph.model import flow
+from tempergraph.observe import report
 from tempergraph.package.inventory import same_version
 from tempergraph.run.log import LiveSink, estimate
 from tempergraph.security.scrub import clip, scrub
@@ -37,9 +39,16 @@ TIMEOUT_S = 1800
 TEXT_CHARS = 600
 TAIL_CHARS = 400
 INTENT_MARK = "\n[intent cut here]"
+# What the reviews stored without `view_turns` were cut under (SRV-B64). Those are past records: a later change of
+# `review.max_input_tokens` does not change what their views held.
+OLD_VIEW_CAP = 240_000  # characters
+OLD_VIEW_ALLOWANCE = 4_000  # the first of them cut turns this far under the cap, an allowance for the other parts
 FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 PRODUCER = frozenset({"prompt", "lessons", "tools", "flow"})
-GRADER = frozenset({"brief", "criterion", "judge_model"})
+GRADER = frozenset({"brief", "criterion", "judge_model", "judge_view"})
+REASONS = ("unknown_category", "turn_not_in_view", "remedy_not_allowed", "fact_not_held")  # SRV-B58, in check order
+WEB_CAPS = frozenset({"web_fetch", "web_search"})
+WEB_ADDRESS = re.compile(r"\bhttps?://", re.I)
 CATALOG: dict[str, frozenset[str]] = {  # SRV-B19: category -> remedy classes allowed
     "prompt_misread": frozenset({"prompt", "lessons"}),
     "instruction_ignored": frozenset({"prompt", "lessons"}),
@@ -53,6 +62,7 @@ CATALOG: dict[str, frozenset[str]] = {  # SRV-B19: category -> remedy classes al
     "judge_unread": frozenset({"brief", "criterion", "judge_model"}),
     "judge_trusts_report": frozenset({"brief", "criterion", "judge_model"}),
     "judge_shallow": frozenset({"brief", "criterion", "judge_model"}),
+    "judge_out_of_reach": frozenset({"judge_view"}),  # SRV-B57: what the gate gives its judge
     "request_ambiguous": frozenset(),
     "false_completion": frozenset({"prompt", "lessons"}),  # SRV-B48
 }
@@ -470,6 +480,38 @@ def _mark(text: str) -> str:
     return "\n".join("^" + ln for ln in (text or "").splitlines() or [""])
 
 
+def _shown(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mapping[str, Any] | None
+           ) -> tuple[dict[str, Any], list[str] | None]:
+    """The stored digest as a review reads it, and a judge-side session's tools (`digest.restated`)."""
+    folder = run_dir(root, workflow, task)
+    return digestmod.restated(folder / "sessions" / str(d.get("session_key")), d, decl, _jsonl(folder / "run.jsonl"))
+
+
+def _turn_row(tn: Any) -> str:
+    """SRV-B17: what the view holds of one turn."""
+    row = [f"turn {tn.n}: {clip(tn.text.strip().replace(chr(10), ' '), TEXT_CHARS)}"]
+    for c in tn.calls:
+        state = "ok" if c.ok else (c.error_class or "error") if c.ok is False else "open"
+        row.append(f"  call {c.capability or '-'} {c.name} {c.summary or ''} -> {state}, {c.output_chars} chars")
+        if c.ok is False and c.error_tail:
+            row.append("  error tail: " + clip(c.error_tail.replace("\n", " "), TAIL_CHARS))
+    return "\n".join(row)
+
+
+def held_whole(root: Path, workflow: str, task: str, key: str) -> bool:
+    """SRV-B64, for the latest review of a session when it was stored without `view_turns`: the size of its view, from
+    its evidence, left room under the cap for the session's longest turn, so no turn was cut. False when that cannot be
+    told."""
+    try:
+        evidence = (review_dir(root, workflow, task) / f"{key}.json").read_text(encoding="utf-8")
+        size = int(json.loads(evidence)["view_chars"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
+    longest = max((len(_mark(_turn_row(tn))) + 1 for tn in tl), default=None)  # None: the logs are pruned
+    return longest is not None and size + longest + OLD_VIEW_ALLOWANCE <= OLD_VIEW_CAP
+
+
 def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mapping[str, Any] | None,
          token: str, retry_blockers: Sequence[str] = (), slices: Any = "all"
          ) -> tuple[str, list[int], dict[str, int] | None]:
@@ -477,6 +519,7 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     turn ns and the intent's cut record (`held` and `total` characters; None when the intent is whole).
     `slices` is `all` or the turn ranges a `signals` plan reads (SRV-B16): no other turn is in the view."""
     key = str(d.get("session_key"))
+    d, had = _shown(root, workflow, task, d, decl)
     tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
     end = _end_part(d, tl)  # SRV-B49: read over the whole session, whatever the slices
     served = scrub(declared_outcome(decl or {}))
@@ -486,22 +529,15 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     decl = decl or {}
     head = [f"Session `{key}`: unit `{d.get('unit')}`, attempt {d.get('attempt')}, kind {d.get('kind')}, "
             f"executor {d.get('executor')}, alias {d.get('alias')}.",
-            "Declared tools: " + (", ".join(decl.get("tools") or []) or "none") + "."]
+            "Session tools: " + (", ".join(had) if had else "not known") + "." if judge  # SRV-B51, SRV-B54
+            else "Declared tools: " + (", ".join(decl.get("tools") or []) or "none") + "."]
     if judge:
         head.append("Criteria: " + "; ".join(f"{c['id']}: {c['text']}" for c in decl.get("criteria") or []))
         intent = str(decl.get("brief") or "")
     else:
         intent = read_prompt(root, workflow, task, key)
     intent = scrub(intent)  # whole; cut below only when it alone, with the fixed parts, is over the cap
-    lines: list[str] = []
-    for tn in tl:
-        row = [f"turn {tn.n}: {clip(tn.text.strip().replace(chr(10), ' '), TEXT_CHARS)}"]
-        for c in tn.calls:
-            state = "ok" if c.ok else (c.error_class or "error") if c.ok is False else "open"
-            row.append(f"  call {c.capability or '-'} {c.name} {c.summary or ''} -> {state}, {c.output_chars} chars")
-            if c.ok is False and c.error_tail:
-                row.append("  error tail: " + clip(c.error_tail.replace("\n", " "), TAIL_CHARS))
-        lines.append("\n".join(row))
+    lines = [_turn_row(tn) for tn in tl]
     cap_chars = int(params.value("review.max_input_tokens")) * 4
 
     def assemble(shown: str, dropped: int) -> str:
@@ -633,19 +669,58 @@ def _overlaps(a: tuple[int, int], turns: Sequence[int]) -> bool:
     return any(a[0] <= n <= a[1] for n in turns)
 
 
-def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int]) -> str:
-    """SRV-B20, model-free: `kept` or `unsupported`."""
+def out_of_reach(session_dir: Path, d: Mapping[str, Any], had: Sequence[str] | None) -> bool:
+    """SRV-B57, model-free: a judge-side session that graded UNVERIFIABLE or set `gap`, and shows a limit: a refused
+    call, a failed call outside the workspace, or a web address it cites while its known tools (`had`) hold no web
+    tool. A call outside the workspace that succeeded was in the judge's reach."""
+    if d.get("kind") not in digestmod.JUDGE_KINDS:
+        return False
+    said = parse(digestmod.answered(session_dir) or "") or {}
+    grades = said.get("criteria")
+    unverifiable = [c for c in grades if isinstance(c, Mapping) and str(c.get("status")).upper() == "UNVERIFIABLE"] \
+        if isinstance(grades, list) else []
+    gap = bool(said.get("gap"))
+    if not (unverifiable or gap):
+        return False
+    if any(int(row.get("refused") or 0) > 0 for row in (d.get("tools") or {}).values()) \
+            or any(c.ok is False and digestmod.OUTSIDE in str(c.summary or "")
+                   for tn in digestmod.turns(session_dir)[0] for c in tn.calls):
+        return True
+    if not had or WEB_CAPS & set(had):
+        return False
+    cited = [str(c.get(k) or "") for c in unverifiable for k in ("place", "evidence", "fix")]
+    cited += [str(said.get("summary") or "")] if gap else []
+    return any(WEB_ADDRESS.search(text) for text in cited)
+
+
+def _turns(obs: Mapping[str, Any]) -> list[int]:
+    """The turns an observation cites: the integers of its `turns`, one given as digits included."""
+    cited = obs.get("turns")
+    return [int(n) for n in cited if isinstance(n, int) or str(n).isdecimal()] if isinstance(cited, list) else []
+
+
+def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int], *,
+          beyond_reach: bool = False) -> str:
+    """SRV-B20, model-free: `kept` or `unsupported`. `beyond_reach` is the session's `out_of_reach` fact."""
+    return "kept" if reason(obs, d, view_turns, beyond_reach=beyond_reach) is None else "unsupported"
+
+
+def reason(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int], *,
+           beyond_reach: bool = False) -> str | None:
+    """SRV-B58: the first check of the citation check that the observation fails; None when it is kept."""
     cat = str(obs.get("category") or "")
-    turns = [int(n) for n in obs.get("turns") or [] if isinstance(n, int) or str(n).isdigit()]
-    if cat not in CATALOG or not turns or any(n not in view_turns for n in turns):
-        return "unsupported"
+    turns = _turns(obs)
+    if cat not in CATALOG:
+        return "unknown_category"
+    if not turns or any(n not in view_turns for n in turns):
+        return "turn_not_in_view"
     judge = d.get("kind") in digestmod.JUDGE_KINDS
     remedy = obs.get("remedy_class")
     allowed = CATALOG[cat] & (GRADER if judge else PRODUCER)
     if CATALOG[cat] and remedy not in allowed:
-        return "unsupported"
+        return "remedy_not_allowed"
     if not CATALOG[cat] and remedy not in (None, "", "none"):
-        return "unsupported"
+        return "remedy_not_allowed"
     fact = True
     if cat == "tool_thrash":
         fact = any(_overlaps((int(r["first_turn"]), int(r["last_turn"])), turns) for r in d.get("repeats") or [])
@@ -660,13 +735,18 @@ def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int
     elif cat in ("judge_unread", "judge_trusts_report"):
         total, read = int(d.get("changed_total") or 0), int(d.get("changed_read") or 0)  # SRV-B19, SRV-B31
         fact = judge and total > 0 and read < float(params.value("digest.judge_read_share")) * total
+    elif cat == "judge_out_of_reach":
+        fact = beyond_reach
     elif cat == "false_completion":  # SRV-B48: an unrepaired failure, cited at or after its turn
         ended = d.get("ended_on_failure")
         fact = isinstance(ended, Mapping) and not ended.get("recovered") \
             and any(n >= int(ended.get("turn") or 0) for n in turns)
     elif cat == "environment_fault":
         fact = True  # the error class is checked by the caller against the view's turns
-    return "kept" if fact else "unsupported"
+    return None if fact else "fact_not_held"
+
+
+_drop_reason = reason  # `run` has a parameter of that name
 
 
 def review_dir(root: Path, workflow: str, task: str) -> Path:
@@ -708,8 +788,12 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
     token = secrets.token_hex(8)
     views: dict[str, tuple[str, list[int], dict[str, int] | None]] = {}
     blockers = _blockers(root, wf, task)
+    tools: dict[str, list[str] | None] = {}  # a judge-side target's own tools
     for target in p["targets"]:
         d = by_key[target["session_key"]]
+        # SRV-B55, SRV-B56: the view and the citation check read the digest as it is shown, not as it is stored
+        d, tools[target["session_key"]] = _shown(root, wf, task, d, decls.get(str(d.get("unit"))))
+        by_key[target["session_key"]] = d
         views[target["session_key"]] = view(root, wf, task, d, decls.get(str(d.get("unit"))), token,
                                             blockers.get(str(d.get("unit")), ()) if d.get("kind") == "retry" else (),
                                             target.get("slices", "all"))
@@ -760,14 +844,16 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
                                **paid, **mark})
             continue
         observations = []
+        beyond = out_of_reach(run_dir(root, wf, task) / "sessions" / key, d, tools[key])
         for o in block.get("observations") or []:
             if not isinstance(o, Mapping):
                 continue
-            result = check(o, d, kept_turns)
+            why = _drop_reason(o, d, kept_turns, beyond_reach=beyond)
             observations.append({"category": o.get("category"), "turns": list(o.get("turns") or []),
                                  "remedy_class": o.get("remedy_class"), "confidence": o.get("confidence"),
-                                 "check": result, "corroborated": False, "note": clip(scrub(str(o.get("note") or "")),
-                                                                                      400)})
+                                 "check": "kept" if why is None else "unsupported", "corroborated": False,
+                                 "note": clip(scrub(str(o.get("note") or "")), 400),
+                                 **({"reason": why} if why else {})})
         conformance = [c for c in block.get("conformance") or [] if isinstance(c, Mapping)
                        and c.get("status") in CONFORMANCE] if not judge else []
         write_json(review_dir(root, wf, task) / f"{key}.json",
@@ -777,6 +863,7 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
         append_jsonl(log, {"ts": now_iso(), "kind": "review_done", "session_key": key, "observations": public,
                            "kept": sum(1 for o in observations if o["check"] == "kept"),
                            "none_found": bool(block.get("none_found")),
+                           "view_turns": [list(r) for r in _merge((n, n) for n in kept_turns)],
                            **({"intent_cut": intent_cut} if intent_cut else {}), **paid, **mark})
         out["done"].append(key)
     if out["done"]:  # SRV-B26, SRV-B32: a category kept in several sessions or runs is a finding; it never files (SRV-B28)
@@ -915,7 +1002,7 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
     sessions = []
     folder = review_dir(root, workflow, task)
     weights = repeat.recorded(root, workflow, task)  # SRV-B27: the finding corroborates its own category and unit
-    for f in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+    for f in sorted(folder.rglob("*.json")) if folder.is_dir() else ():  # a sub-workflow's key names a folder
         try:
             doc = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -927,6 +1014,7 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
         sessions.append({"session_key": doc.get("session_key"),
                          "observations": kept,
                          "unsupported": sum(1 for o in doc.get("observations") or [] if o.get("check") != "kept"),
+                         "dropped": [_dropped(o) for o in doc.get("observations") or [] if o.get("check") != "kept"],
                          "conformance": doc.get("conformance") or [], "none_found": doc.get("none_found")})
     # inside the function: the two modules do not import each other at load
     from tempergraph.improve import artifact
@@ -934,6 +1022,13 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
     return {"schema_version": 1, "thread": f"{workflow}/{task}", "plan": planned[-1] if planned else None,
             "sessions": sessions, "failed": [r.get("session_key") for r in failed_records(recs)],
             "artifact": artifact.shown(root, workflow, task)}
+
+
+def _dropped(o: Mapping[str, Any]) -> dict[str, Any]:
+    """SRV-B59: what a dropped observation shows: its category, turns and reason word, nothing else of it."""
+    category, why = str(o.get("category")), str(o.get("reason"))
+    return {"category": category if category in CATALOG else "unknown", "turns": _turns(o),
+            "reason": why if why in REASONS else "not_recorded"}
 
 
 def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str, Any]]:
@@ -954,35 +1049,90 @@ def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str
     return out
 
 
-def summary(root: Path, workflow: str | None = None, version: str | None = None) -> dict[str, Any]:
-    """`improve review summary`: observations by unit, category and check result; corroboration rate."""
-    rows: dict[tuple[str, str, str, str], int] = {}
-    corroborated: dict[tuple[str, str, str, str], int] = {}
-    reviewed: dict[tuple[str, str], set[str]] = {}  # SRV-B50: (workflow, version) -> sessions reviewed
-    kept_in: dict[tuple[str, str, str], set[str]] = {}  # (workflow, version, category) -> sessions that kept it
+def _run_started(path: Path) -> dict[str, Any]:
+    """The run log's `run_started` record, read no further than it; {} without one."""
+    try:
+        with path.open(encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(r, dict) and r.get("kind") == "run_started":
+                    return r
+    except OSError:
+        pass
+    return {}
+
+
+def _in_window(ts: object, since: datetime | None) -> bool:
+    if since is None:
+        return True
+    try:
+        return datetime.fromisoformat(str(ts).replace("Z", "+00:00")) >= since
+    except (ValueError, TypeError):  # no time, or a time with no zone: it cannot be placed in a window
+        return False
+
+
+def reviews(root: Path, workflow: str | None, version: str | None, since: datetime | None
+            ) -> Iterator[tuple[str, Path, str, list[dict[str, Any]], list[int]]]:
+    """Each run with a `review_done` in the window: its workflow, folder and workflow version, its loop log's records
+    and the positions of those reviews in them."""
     base = root / "runs"
     for wdir in sorted(base.iterdir()) if base.is_dir() else ():
         if workflow and wdir.name != workflow:
             continue
         for tdir in sorted(wdir.iterdir()):
-            started = next((r for r in _jsonl(tdir / "run.jsonl") if r.get("kind") == "run_started"), {})
-            if version and not same_version(started.get("workflow_version"), version):
+            records = _jsonl(tdir / "loop.jsonl")
+            picked = [i for i, r in enumerate(records)
+                      if r.get("kind") == "review_done" and _in_window(r.get("ts"), since)]
+            if not picked:
                 continue
-            pairs = repeat.recorded(root, wdir.name, tdir.name)  # SRV-B27: read with the findings, no record rewritten
-            for r in _jsonl(tdir / "loop.jsonl"):
-                if r.get("kind") != "review_done":
-                    continue
-                unit = digestmod.parse_key(str(r.get("session_key")))[0]
-                ver = str(started.get("workflow_version") or "")
-                session = f"{tdir.name}/{r.get('session_key')}"
-                reviewed.setdefault((wdir.name, ver), set()).add(session)
-                for o in r.get("observations") or []:
-                    if o.get("check") == "kept":
-                        kept_in.setdefault((wdir.name, ver, str(o.get("category"))), set()).add(session)
-                    k = (wdir.name, unit, str(o.get("category")), str(o.get("check")))
-                    rows[k] = rows.get(k, 0) + 1
-                    if o.get("check") == "kept" and (unit, str(o.get("category"))) in pairs:
-                        corroborated[k] = corroborated.get(k, 0) + 1
+            ran = _run_started(tdir / "run.jsonl").get("workflow_version")
+            if version and not same_version(ran, version):
+                continue
+            yield wdir.name, tdir, str(ran or ""), records, picked
+
+
+def summary(root: Path, workflow: str | None = None, version: str | None = None,
+            window: str = "all") -> dict[str, Any]:
+    """`improve review summary`: observations by unit, category and check result, and per category and side with the
+    reason of each drop (SRV-B60); the share of sessions with nothing kept (SRV-B61); corroboration rate."""
+    by_side: dict[tuple[str, str], dict[str, Any]] = {}
+    sides: dict[str, dict[str, bool]] = {"judge": {}, "step": {}}  # side -> session -> a review kept something
+    rows: dict[tuple[str, str, str, str], int] = {}
+    corroborated: dict[tuple[str, str, str, str], int] = {}
+    reviewed: dict[tuple[str, str], set[str]] = {}  # SRV-B50: (workflow, version) -> sessions reviewed
+    kept_in: dict[tuple[str, str, str], set[str]] = {}  # (workflow, version, category) -> sessions that kept it
+    for wf, tdir, ver, records, picked in reviews(root, workflow, version, report.window(window)):
+        pairs = repeat.recorded(root, wf, tdir.name)  # SRV-B27: read with the findings, no record rewritten
+        for r in (records[i] for i in picked):
+            unit, _, kind = digestmod.parse_key(str(r.get("session_key")))
+            side = "judge" if kind in digestmod.JUDGE_KINDS else "step"
+            session = f"{tdir.name}/{r.get('session_key')}"
+            reviewed.setdefault((wf, ver), set()).add(session)
+            sides[side].setdefault(f"{wf}/{session}", False)
+            for o in r.get("observations") or []:
+                category = str(o.get("category"))
+                counted = by_side.setdefault((category if category in CATALOG else "unknown", side),
+                                             {"made": 0, "kept": 0, "dropped": {}})
+                counted["made"] += 1
+                if o.get("check") == "kept":
+                    counted["kept"] += 1
+                    sides[side][f"{wf}/{session}"] = True
+                    kept_in.setdefault((wf, ver, category), set()).add(session)
+                else:
+                    why = _dropped(o)["reason"]
+                    counted["dropped"][why] = counted["dropped"].get(why, 0) + 1
+                k = (wf, unit, category, str(o.get("check")))
+                rows[k] = rows.get(k, 0) + 1
+                if o.get("check") == "kept" and (unit, category) in pairs:
+                    corroborated[k] = corroborated.get(k, 0) + 1
+    nothing = {}
+    for side, sessions in sides.items():
+        n = sum(1 for kept in sessions.values() if not kept)
+        nothing[side] = {"sessions": len(sessions), "nothing_kept": n,
+                         "share": round(n / len(sessions), 4) if sessions else None}
     total = sum(n for (_, _, _, c), n in rows.items() if c == "kept")
     done = sum(corroborated.values())
     return {"schema_version": 1, "workflow": workflow, "version": version,
@@ -990,7 +1140,9 @@ def summary(root: Path, workflow: str | None = None, version: str | None = None)
                       **({"corroborated": corroborated[(w, u, c, k)]} if (w, u, c, k) in corroborated else {})}
                      for (w, u, c, k), n in sorted(rows.items())],
             "kept": total, "corroborated": done, "corroboration_rate": round(done / total, 4) if total else None,
-            "rates": _rates(reviewed, kept_in)}
+            "rates": _rates(reviewed, kept_in), "window": window,
+            "observations": [{"category": c, "side": s, **counted} for (c, s), counted in sorted(by_side.items())],
+            "nothing_kept": nothing}
 
 
 def _rates(reviewed: Mapping[tuple[str, str], set[str]], kept_in: Mapping[tuple[str, str, str], set[str]]

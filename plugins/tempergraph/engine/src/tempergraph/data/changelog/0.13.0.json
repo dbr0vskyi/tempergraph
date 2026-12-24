@@ -360,6 +360,32 @@
       "line": "A command that reads a commit is run again when that commit moves, and its preview of uncommitted work never answers a gate.",
       "group": "Runs",
       "note": "The key of a stored command result holds the commit each name in the command's words stands for, and `HEAD` for a prefix listed under `history_commands` in `tempergraph.commands.json`, also at the base commit, for a stored outside answer and for a run alone. A preview of such a command on uncommitted work says it judged the commit before the work, and no gate takes its run. A command that names no commit and has no listed prefix is reused as before. History that no word names and no prefix declares is not seen. A tied command runs once more after the upgrade."
+    },
+    {
+      "id": "E0.13.0-18",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The session review now tells you every observation it drops and why, and judges a judge by its own tools.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new keys and lines are added to the review documents and one verb is added; stored reviews and digests are read as they are and nothing is rewritten"
+      },
+      "proof": [
+        "SRV-AC59",
+        "SRV-AC60",
+        "SRV-AC61",
+        "SRV-AC62",
+        "SRV-AC63",
+        "SRV-AC64",
+        "SRV-AC65",
+        "SSN-AC14"
+      ],
+      "line": "Nothing the session review drops is hidden: `show` lists it with a reason, `summary` counts it and `improve review recheck` checks it again.",
+      "group": "Improvement loop",
+      "note": "`improve review show` now lists every observation the review dropped, with its category, turns and one reason word. `improve review summary` counts made, kept and dropped by reason for judge and step sessions, takes --window, and gives the share of sessions with nothing kept. The new `improve review recheck` applies the current check to stored observations, calls no model and writes nothing. A judge's session is described by its own tools, so none of the step's tools is listed as unused for it, and a judge that could not reach what a grade rests on can now be reported as judge_out_of_reach, with the remedy class judge_view. One refused call counts once. No filing rule and no cause code is added: a kept observation of the new category reaches the loop only as any kept observation does."
     }
   ],
   "release": {
