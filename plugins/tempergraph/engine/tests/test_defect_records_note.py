@@ -25,6 +25,8 @@ from .test_improve_filed import ran
 
 CANARY = "zebra-canary-4471"
 
+pytestmark = pytest.mark.usefixtures("no_real_model")
+
 
 @pytest.fixture(autouse=True)
 def finished(repo: Path) -> None:
@@ -67,6 +69,15 @@ def test_ppd_ac4_a_canary_in_a_note_is_in_the_local_listing_and_nowhere_else(  #
         assert code == 0, (argv, err)
         shown.append([doc, err])
     assert CANARY not in json.dumps(shown)
+
+
+def test_ppd_ac4_a_record_given_no_note_lists_none(repo: Path) -> None:  # PPD-AC4, AC 3
+    code, _, err = cli(repo, None, "improve", "defect", "demo/T-1", *FIELDS)
+    assert code == 0, err
+    code, doc, err = cli(repo, None, "improve", "defects", "demo/T-1", "--json")
+    assert code == 0, err
+    (rec,) = doc["records"]
+    assert rec["note"] is None
 
 
 def test_ppd_ac4_a_carried_thread_holds_no_note(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

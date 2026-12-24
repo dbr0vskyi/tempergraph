@@ -1,29 +1,34 @@
-"""The loop decides the finding of a defect record in a pass of its own, with no model session (PPD-AC11; task le1
-AC 6). Written before the source rows of phase 3 (the parameter, the `agent_record` decision, the ticket's defect lens,
-the pass the verb hands over); the tests fail without them."""
+"""The loop decides the finding of a defect record in a pass of its own, with no model session, and files it with its
+kind and criterion named, to the repository of the workflow it is a finding of (PPD-AC11, PPD-AC12, PPD-AC13; task le1
+AC 6)."""
 
 from __future__ import annotations
 
 import dataclasses
 import json
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tempergraph.catalog import Catalog
+from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import standin
-from tempergraph.improve import child
+from tempergraph.improve import child, defects
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.store.layout import state_root_path
 
 from .fixtures.packages import minimal_package
+from .fixtures.subworkflows import home_dir, parent_spec, register_workflow
 from .fixtures.workflows import two_step
 from .test_autonomy import write_setting
 from .test_cli import cli, happy
 from .test_defect_records_write import AGENT, FIELDS, PERSON
 from .test_improve_filed import ran
+
+pytestmark = pytest.mark.usefixtures("no_real_model")
 
 
 @pytest.fixture(autouse=True)
@@ -149,6 +154,61 @@ def test_ppd_ac11_a_defect_pass_at_autonomy_propose_starts_no_session(
     assert len(host.issues) == 1  # the pass ran at `propose` and filed as any fault does
     log = child.loop_log(state_root_path(repo), "demo", "T-2").read_text()
     assert '"propose"' not in log and "loop_proposed" not in log  # the proposer was not reached
+
+
+def test_ppd_ac12_the_filed_issue_names_the_kind_and_the_criterion(  # PPD-AC12, AC 6
+        repo: Path, monkeypatch: pytest.MonkeyPatch, host: MemoryCodeHost) -> None:
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    record(repo, "demo/T-1")
+    record(repo, "demo/T-2")
+    (issue,) = host.issues
+    for part in ("title", "body"):
+        assert "defect:stray_file:c-file" in issue[part], part
+    spec = dataclasses.replace(two_step(), issue_repository="team/notes")
+    for task in ("T-1", "T-2"):  # a second kind, on two threads: an issue of its own with a title of its own
+        code, _, err = cli(repo, None, "improve", "defect", f"demo/{task}", "--unit", "draft", "--criterion", "c-file",
+                           "--kind", "document_gap", "--severity", "noted", "--decidable", "yes",
+                           catalog=Catalog(specs={"demo": spec}))
+        assert code == 0, err
+    assert len(host.issues) == 2
+    titles = {i["title"] for i in host.issues}
+    assert len(titles) == 2 and any("defect:document_gap:c-file" in t for t in titles)
+
+
+def test_ppd_ac12_a_criterion_nothing_declares_is_redacted_in_the_issue(  # PPD-AC12, AC 6
+        repo: Path, monkeypatch: pytest.MonkeyPatch, host: MemoryCodeHost) -> None:
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    spec = dataclasses.replace(two_step(), issue_repository="team/notes")
+    root = state_root_path(repo)
+    for task in ("T-1", "T-2"):  # past `validate`, which would refuse the criterion
+        thread = f"demo/{task}"
+        rec = defects.record(root, {
+            "thread": thread, "workflow": "demo", "unit": "draft", "criterion": "c-nobody", "defect_kind": "stray_file",
+            "severity": "noted", "decidable": "yes", "fix_commit": None, "note": None,
+            "run_ended_at": datetime.now(UTC).isoformat(timespec="seconds"), "workflow_version": "0.1.0",
+        }, "person", datetime.now(UTC))
+        fingerprint = defects.finding(rec, thread, "demo")["fingerprint"]
+        defects.hand_to_loop(root, spec, task, thread, [fingerprint], Registry())
+    (issue,) = host.issues
+    for part in ("title", "body"):
+        assert "defect:stray_file:redacted" in issue[part], part
+        assert "c-nobody" not in issue[part], part
+
+
+def test_ppd_ac13_a_childs_records_file_to_the_childs_repository(  # PPD-AC13, AC 6
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, host: MemoryCodeHost) -> None:
+    register_workflow(home_dir(), tmp_path / "pkgs", "kid", issue_repository="acme/kid")
+    parent = dataclasses.replace(parent_spec("demo", workflow="kid"), issue_repository="team/notes")
+    catalog = Catalog(specs={"demo": parent})
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    for task in ("T-1", "T-2"):
+        code, _, err = cli(repo, None, "improve", "defect", f"demo/{task}", "--unit", "setup/work", "--criterion",
+                           "c-work", "--kind", "stray_file", "--severity", "noted", "--decidable", "yes",
+                           catalog=catalog)
+        assert code == 0, err
+    (issue,) = host.issues
+    assert issue["repo"] == "acme/kid"
+    assert issue["title"].startswith("[loop] kid: defect:stray_file:c-work")
 
 
 def test_ppd_ac11_the_loop_report_lists_the_parameter_with_its_provenance(repo: Path) -> None:  # PPD-AC11, AC 6

@@ -17,6 +17,8 @@ from tempergraph.constants import EXECUTOR_NAMES
 from tempergraph.contracts import EFFORTS, Decision, ErrorKind, InfraCause, Verdict
 
 NONE_WORD = "-"  # the word for "no pause" and "no unit"
+DEFECT_KINDS = ("built_defect", "trust_boundary", "test_not_proving", "assertion_weakened", "document_gap",
+                "check_not_run", "stray_file", "task_text_fault")  # the kind words of a defect record (PPD-B2)
 
 
 def _both(words: Iterable[str]) -> frozenset[str]:

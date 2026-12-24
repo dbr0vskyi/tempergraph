@@ -20,14 +20,14 @@ from tempergraph.contracts import RunOptions, WorkflowSpec
 from tempergraph.executors.registry import Registry
 from tempergraph.improve.fixes import _COMMIT
 from tempergraph.improve.held import _lines, _when
+from tempergraph.improve.report_sets import DEFECT_KINDS
 
 STORE = "improve/defects.jsonl"
 LOCK = "improve/defects.lock"
 NOTES = "improve/defect-notes.jsonl"
 KIND = "defect_recorded"
 WITHDRAWN = "defect_withdrawn"
-KINDS = ("built_defect", "trust_boundary", "test_not_proving", "assertion_weakened", "document_gap", "check_not_run",
-         "stray_file", "task_text_fault")
+KINDS = DEFECT_KINDS
 SEVERITIES = ("blocked_merge", "fixed_before_merge", "noted")
 DECIDABLE = ("yes", "partly", "no")
 MEMBERS = ("thread", "unit", "criterion", "kind", "severity", "decidable", "fix_commit", "note")
