@@ -6,8 +6,12 @@ import contextlib
 import io
 import json
 import re
+import threading
 from pathlib import Path
 from typing import Any
+
+import pytest
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from tempergraph.api import CheckFinding, CheckResult, Gate, Judge, Routing, Step, Workflow
 from tempergraph.constants import ExitCode
@@ -19,7 +23,7 @@ from tempergraph.run import selfcheck
 from tempergraph.run.runner import RunSettings, start
 from tempergraph.store.layout import run_dir, state_root_path
 
-from .conftest import hash_tree
+from .conftest import hash_state
 from .fixtures.workflows import crit, named
 from .test_run import MET, registry
 
@@ -47,10 +51,13 @@ def wf(self_check: bool = True, check: Any = plan_check) -> Any:
 class Previewing:
     """A stand-in step session that calls the preview the way a model would run the granted command."""
 
-    def __init__(self, repo: Path, calls: int, foreign: str | None = None) -> None:
+    def __init__(self, repo: Path, calls: int, foreign: str | None = None,
+                 saves: threading.RLock | None = None) -> None:
         self.inner = standin("claude")
         self.name = self.inner.name
         self.repo, self.calls, self.foreign = repo, calls, foreign
+        self.saves = saves or threading.RLock()  # held between the two hashes, so no save of the run lands there
+        self.compared: set[str] = set()
         self.seen: list[tuple[int, str]] = []
         self.request: SessionRequest | None = None
         self.state_during: dict[str, str] = {}
@@ -62,16 +69,18 @@ class Previewing:
         self.request = req
         (ticket,) = set(re.findall(r"tempergraph self-check ([0-9a-f]{32})", req.prompt))
         root = state_root_path(self.repo)
-        before = {k: v for k, v in hash_tree(root).items() if "tickets/" not in k and "checks/" not in k
-                  and "command_runs" not in k}
-        for i in range(self.calls):
-            out = io.StringIO()
-            code = selfcheck.run(root, self.foreign or ticket, out)
-            self.seen.append((code, out.getvalue()))
-            if i == 0:
-                (Path(req.workdir) / "plan.md").write_text("done\n")
-        after = {k: v for k, v in hash_tree(root).items() if "tickets/" not in k and "checks/" not in k
-                 and "command_runs" not in k}
+        with self.saves:
+            before = {k: v for k, v in hash_state(root).items() if "tickets/" not in k and "checks/" not in k
+                      and "command_runs" not in k}
+            for i in range(self.calls):
+                out = io.StringIO()
+                code = selfcheck.run(root, self.foreign or ticket, out)
+                self.seen.append((code, out.getvalue()))
+                if i == 0:
+                    (Path(req.workdir) / "plan.md").write_text("done\n")
+            after = {k: v for k, v in hash_state(root).items() if "tickets/" not in k and "checks/" not in k
+                     and "command_runs" not in k}
+        self.compared = set(before)
         changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
         self.state_during = {"same": str(before == after), "changed": ", ".join(changed)}
         return answer("Expanded.", session_id="s")
@@ -107,10 +116,22 @@ def test_two_previews_then_the_gates_own_check(repo: Path) -> None:  # CHK-B7
     assert check["result"] == "PASS" and "preview=False" in check["evidence"]
 
 
-def test_a_preview_writes_no_state_and_spends_no_budget(repo: Path) -> None:  # CHK-AC6
-    ex = Previewing(repo, calls=2)
+def test_a_preview_writes_no_state_and_spends_no_budget(  # CHK-AC6, AC 1, AC 2, AC 3
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    saves = threading.RLock()
+
+    def held(save: Any) -> Any:
+        def locked(*args: Any, **kwargs: Any) -> Any:
+            with saves:  # a write by the preview still shows: this thread may re-enter, its check worker is a process
+                return save(*args, **kwargs)
+        return locked
+
+    for name in ("put", "put_writes"):
+        monkeypatch.setattr(SqliteSaver, name, held(getattr(SqliteSaver, name)))
+    ex = Previewing(repo, calls=2, saves=saves)
     go(repo, ex)
     assert ex.state_during == {"same": "True", "changed": ""}  # a failure names the state files that changed
+    assert str(Path("checkpoints/demo.sqlite")) in ex.compared
     assert recs(repo, "budget") == [] and len(recs(repo, "gate")) == 1
     assert not list((state_root_path(repo) / "tickets").glob("*.json"))  # the ticket ended with the attempt
 

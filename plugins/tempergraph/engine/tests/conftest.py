@@ -140,6 +140,16 @@ def hash_tree(root: Path) -> dict[str, str]:
     return out
 
 
+def hash_state(root: Path) -> dict[str, str]:
+    """`hash_tree(root)` less a reader's side files, which are no state (DUR-B24): every `-shm` file, and every
+    `-wal` file of at most 32 bytes, a header with no record in it."""
+    out = hash_tree(root)
+    for rel in list(out):
+        if rel.endswith("-shm") or (rel.endswith("-wal") and (root / rel).stat().st_size <= 32):
+            del out[rel]
+    return out
+
+
 CEILING_S = 60.0
 """The one fixed number of seconds a timing test keeps: work that takes this long fails whatever the machine does."""
 
