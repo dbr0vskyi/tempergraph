@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/fl1.triage.md:43: 'no behaviour or criterion of the specs states a counted bound. Findable'. Confirmed: run-detail-document.spec.md:238 'takes at most a fixed multiple of the time to parse that same log, timed'; improvement-data.spec.md:209 'at most once' and :243 'counted by wrapping the open and read calls'; detail.py:565 'recs = records(log) if log.exists() else Non…",
+      "fix": "Add that for an unfinished thread with a free lock, status_row (detail.py:559, status.py:184-190) reads and decodes the whole run log again through lost.awaits_hand_over (lost.py:59-70, runner.py:759-767).",
+      "status": "PARTIAL",
+      "place": "gap_finding, the 'Code (read)' sentences on how often the run log is read; plugins/tempergraph/engine/src/tempergraph/durability/status.py:184-190",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

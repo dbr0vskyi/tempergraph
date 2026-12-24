@@ -1,0 +1,38 @@
+{"t": 3.884, "n": 1, "ev": "session_started", "session_id": "e1a73a4e-3453-4767-a96b-5038c9cd907b", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 5.112, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PNF9tdupAGmnkpGRAbMSyu", "capability": "read", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 5.245, "n": 3, "ev": "tool_finished", "call_id": "toolu_01PNF9tdupAGmnkpGRAbMSyu", "ok": true, "duration_s": 0.133}
+{"t": 6.505, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_019JkxGnP6bxtBY8FYDsLXhg", "capability": "read", "subagent": false, "input_summary": "docs/tasks/fl1.triage.md"}
+{"t": 6.566, "n": 5, "ev": "tool_finished", "call_id": "toolu_019JkxGnP6bxtBY8FYDsLXhg", "ok": true, "duration_s": 0.062}
+{"t": 6.937, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Xk1ti4sLEZowmAyBS4mzgR", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detail.py"}
+{"t": 7.003, "n": 7, "ev": "tool_finished", "call_id": "toolu_01Xk1ti4sLEZowmAyBS4mzgR", "ok": true, "duration_s": 0.066}
+{"t": 7.453, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_019brQVtE4ERqKv67HHHShkf", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 7.512, "n": 9, "ev": "tool_finished", "call_id": "toolu_019brQVtE4ERqKv67HHHShkf", "ok": true, "duration_s": 0.059}
+{"t": 7.878, "n": 10, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SCT2MyoZMEh8f1DcdRe9pz", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_supervision_cost.py"}
+{"t": 7.924, "n": 11, "ev": "tool_finished", "call_id": "toolu_01SCT2MyoZMEh8f1DcdRe9pz", "ok": true, "duration_s": 0.046}
+{"t": 8.431, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_01DEH16k7aLHGdi9C2auVXyo", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py"}
+{"t": 8.491, "n": 13, "ev": "tool_finished", "call_id": "toolu_01DEH16k7aLHGdi9C2auVXyo", "ok": true, "duration_s": 0.061}
+{"n": 15, "ev": "resources", "t": 2457463.653, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178272}
+{"t": 13.454, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Bx9pZNJJiscUGGgw1uD8yR", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/control.py"}
+{"t": 13.536, "n": 16, "ev": "tool_finished", "call_id": "toolu_01Bx9pZNJJiscUGGgw1uD8yR", "ok": true, "duration_s": 0.082}
+{"t": 19.434, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01G1wci5rYSdtxegTroLGZrn", "capability": "search", "subagent": false, "input_summary": "\\.check\\(\\)|StopWatcher\\(|on_take"}
+{"t": 19.542, "n": 18, "ev": "tool_finished", "call_id": "toolu_01G1wci5rYSdtxegTroLGZrn", "ok": true, "duration_s": 0.108}
+{"n": 20, "ev": "resources", "t": 2457473.691, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181488}
+{"t": 26.022, "n": 20, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01WeZufgnsCYrsnqCLoHF8MF", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py"}
+{"t": 26.113, "n": 21, "ev": "tool_finished", "call_id": "toolu_01WeZufgnsCYrsnqCLoHF8MF", "ok": true, "duration_s": 0.091}
+{"t": 26.522, "n": 22, "ev": "tool_started", "name": "Bash", "call_id": "toolu_012hwVKe64LFsmWu2d2gaNmY", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_stop_now_reaches_sessions.py tests/test_detail.py tests/test_supervision_cost.py -q"}
+{"n": 24, "ev": "resources", "t": 2457483.73, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183264}
+{"n": 25, "ev": "resources", "t": 2457493.756, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 184688}
+{"n": 26, "ev": "resources", "t": 2457503.803, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 184688}
+{"n": 27, "ev": "resources", "t": 2457513.847, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 184688}
+{"n": 28, "ev": "resources", "t": 2457523.871, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 184688}
+{"n": 29, "ev": "resources", "t": 2457533.898, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 184688}
+{"n": 30, "ev": "resources", "t": 2457543.926, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 184688}
+{"t": 92.63, "n": 30, "ev": "tool_finished", "call_id": "toolu_012hwVKe64LFsmWu2d2gaNmY", "ok": true, "duration_s": 66.108}
+{"t": 93.749, "n": 31, "ev": "text", "last_line": "Row 2.4's test change is in and the phase's three test files pass; I'm running lint and marking the row."}
+{"t": 94.148, "n": 32, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01A5wBym5PaNLH34HALV6Qtm", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && ruff check tests/test_stop_now_reaches_sessions.py"}
+{"t": 95.054, "n": 33, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01AXRXVi7T58ZVHGNyQXywKs", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 95.104, "n": 34, "ev": "tool_finished", "call_id": "toolu_01A5wBym5PaNLH34HALV6Qtm", "ok": true, "duration_s": 0.956}
+{"t": 95.154, "n": 35, "ev": "tool_finished", "call_id": "toolu_01AXRXVi7T58ZVHGNyQXywKs", "ok": true, "duration_s": 0.1}
+{"t": 98.83, "n": 36, "ev": "text", "last_line": "ARTIFACT phase_note: Built row 2.4 (rows 2.1-2.3 already marked): the RCT-AC14 test samples the process group inside watcher.on_take; ran tests/test_stop_now_reaches_sessions.py, tests/test_detail.py…"}
+{"t": 100.086, "n": 37, "ev": "result", "ok": true, "text": "Phase 2 is built. Rows 2.1 to 2.3 were already marked by an earlier visit, so I built only row 2.4.\n\nIn `test_rct_ac14_a_now_request_is_recorded_when_taken`, the test now checks whether the session's process group is alive at the moment the request is recorded (inside `on_take`), not before the watcher's check begins. The row's other assertions were already in place.\n\n`test_stop_now_reaches_sessions.py`, `test_detail.py` and `test_supervision_cost.py` pass together, and `ruff check` is clean on the edited file. I didn't run the full suite or the plan's verification commands, which the code step runs.\n\nFor the pull request, the owner should be told that RCT-AC14 says the record follows within 2 s of the request. The test now proves this through the order of the watcher's checks and a poll interval of at most 1 s, not by timing it. A check that stalls before reading the request would still pass.\n\nARTIFACT phase_note: Built row 2.4 (rows 2.1-2.3 already marked): the RCT-AC14 test samples the process group inside watcher.on_take; ran tests/test_stop_now_reaches_sessions.py, tests/test_detail.py, tests/test_supervision_cost.py (all passed) and ruff check on the edited file; deviations: none. For the PR: RCT-AC14's \"within 2 s\" is now shown by poll order and poll_s <= 1.0, so a check stalling before it reads the request still passes.", "subtype": "success", "is_error": false, "session_id": "e1a73a4e-3453-4767-a96b-5038c9cd907b"}
+{"n": 38, "ev": "resources", "t": 2457553.954, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 188528}

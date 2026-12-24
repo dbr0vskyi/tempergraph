@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row, docs/tasks/fl1.triage.md:36: 'U1 existing behaviour: which process writes the `demo.sqlite-wal` and `demo.sqlite-shm` changes seen between the two hashes, the run's own open checkpoint database or the preview reading it?'. The cited claims hold. selfcheck.py:3-4: 'so the `self-check` verb needs no checkpoint and no catalog'; selfcheck.py:110-156 opens no database. My search of t…",
+      "fix": "Open with 'Not answered:', list the searches made, and keep the elimination (preview opens no database; the run holds a writer) labelled as inference; or cite a file that states the writer changes -wal/-shm during a step.",
+      "status": "PARTIAL",
+      "place": "gap_finding[U1], opening 'Answered: the run's own checkpoint connection ... (by elimination; not reproduced)'",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

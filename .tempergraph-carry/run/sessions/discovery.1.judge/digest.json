@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge",
+  "kind": "judge",
+  "unit": "discovery",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 62,
+  "peak_context": 161578,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": null,
+  "files_reread": 2,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 26,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.424
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 19,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.611
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.108
+    }
+  },
+  "declared_unused": [
+    "edit",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "reads": [
+    "007e7659d932b03e",
+    "0a85493088e40b71",
+    "0fc7ca571a577078",
+    "27809f9b2dee9874",
+    "2a41676bb8a8217a",
+    "2b2161fcb2d2b538",
+    "4442ef8323afd74b",
+    "4c13c178ccc4cd40",
+    "7c12c670cb9197b7",
+    "851bf3aaec1b4852",
+    "86ffb0c606580634",
+    "8b9c0a2efb05b617",
+    "b295be4e653f8ea0",
+    "b62073f4f3f246d5",
+    "be7464d8fbd2f802",
+    "bf87cc58b3255d14",
+    "c0bda3de890f9ef4",
+    "c9ed82c64e964c13",
+    "cb20f9ad6f804e3e",
+    "d3cceb2330243497",
+    "e37853fd71829a88",
+    "ef5379e6afd8779d",
+    "f0357c7ac0a46433",
+    "f5d259ebd876d5b7"
+  ],
+  "changed_total": 6,
+  "changed_read": 5,
+  "_commands": [],
+  "_wrote": []
+}

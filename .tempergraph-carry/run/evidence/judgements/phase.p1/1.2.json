@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "upstream-claim",
+      "evidence": "UNMET: Row 1.1 (docs/plans/fl1.plan.md:79) is `test`, proves DUR-AC24 and asks for `hash_state`; the helper is at plugins/tempergraph/engine/tests/conftest.py:143-150, and its docstring (line 144) names only DUR-B24. The claimed blocker is not there. tempergraph.commands.json (lines 1-68) declares no `collect_commands`, so `read_collection` returns 'no collection command is declared' (traceabilit…",
+      "fix": "Name DUR-AC24 beside DUR-B24 in the docstring of `hash_state` (it is the instrument of that criterion's hash test) and mark row 1.1 again.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/engine/tests/conftest.py:143-145; docs/plans/fl1.plan.md:79 (mark cleared)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,402 @@
+{"t": 4.248, "n": 1, "ev": "session_started", "session_id": "6dc03ba7-9143-434e-ab56-bdbac26be8b0", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "WebFetch", "WebSearch", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 5.427, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01DYpXtQAPiGNJZCS63xRhk1", "capability": "read", "subagent": false, "input_summary": "docs/tasks/fl1.triage.md"}
+{"t": 5.516, "n": 3, "ev": "tool_finished", "call_id": "toolu_01DYpXtQAPiGNJZCS63xRhk1", "ok": true, "duration_s": 0.089}
+{"t": 6.04, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Aa6Fuf7M8yhWgmUxw1j9VH", "capability": "read", "subagent": false, "input_summary": "batch-queue/tasks/fl1-three-tests-that-fail-by-chance-prove-the-same-without-depending-on-time-or-on-a-databases-side-files.md"}
+{"t": 6.115, "n": 5, "ev": "tool_finished", "call_id": "toolu_01Aa6Fuf7M8yhWgmUxw1j9VH", "ok": true, "duration_s": 0.075}
+{"t": 6.509, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01JD5cS7s4a2cLcmuyK3L2Gq", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/spec.rule.md"}
+{"t": 6.571, "n": 7, "ev": "tool_finished", "call_id": "toolu_01JD5cS7s4a2cLcmuyK3L2Gq", "ok": true, "duration_s": 0.062}
+{"t": 6.944, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_01XeEzrqCxA5oNQQP3QgxnxM", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/extraction.rule.md"}
+{"t": 6.974, "n": 9, "ev": "tool_finished", "call_id": "toolu_01XeEzrqCxA5oNQQP3QgxnxM", "ok": true, "duration_s": 0.03}
+{"t": 7.379, "n": 10, "ev": "tool_started", "name": "Read", "call_id": "toolu_013QQoG2mXKb1NHEY5KjVUSG", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/decision.rule.md"}
+{"t": 7.437, "n": 11, "ev": "tool_finished", "call_id": "toolu_013QQoG2mXKb1NHEY5KjVUSG", "ok": true, "duration_s": 0.058}
+{"t": 7.817, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_01APZPAd6YmtGSNeLj7bvD9K", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/research.rule.md"}
+{"t": 7.875, "n": 13, "ev": "tool_finished", "call_id": "toolu_01APZPAd6YmtGSNeLj7bvD9K", "ok": true, "duration_s": 0.059}
+{"t": 8.32, "n": 14, "ev": "tool_started", "name": "Read", "call_id": "toolu_01HxjqfncRpf8xQYb44Uqw5t", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/task-notes.rule.md"}
+{"t": 8.375, "n": 15, "ev": "tool_finished", "call_id": "toolu_01HxjqfncRpf8xQYb44Uqw5t", "ok": true, "duration_s": 0.055}
+{"t": 8.729, "n": 16, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SCRspupbP5XzHEaVfpZkAQ", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/documents.rule.md"}
+{"t": 8.854, "n": 17, "ev": "tool_finished", "call_id": "toolu_01SCRspupbP5XzHEaVfpZkAQ", "ok": true, "duration_s": 0.125}
+{"n": 19, "ev": "resources", "t": 2452279.292, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 179456}
+{"t": 11.323, "n": 19, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EPk6JazcsHcJPboL1N79Jh", "capability": "search", "subagent": false, "input_summary": "RDD-|CHK-B17|CHK-B7|CHK-AC6|DUR-B4|PTS-B7|PTS-AC7|run-detail|package-test-suite|check-contract|durability-and-resume"}
+{"t": 11.427, "n": 20, "ev": "tool_finished", "call_id": "toolu_01EPk6JazcsHcJPboL1N79Jh", "ok": true, "duration_s": 0.104}
+{"t": 11.742, "n": 21, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CDAfZLStEgV4NfCY9RKbbW", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-document.spec.md"}
+{"t": 11.828, "n": 22, "ev": "tool_finished", "call_id": "toolu_01CDAfZLStEgV4NfCY9RKbbW", "ok": true, "duration_s": 0.086}
+{"t": 17.881, "n": 23, "ev": "tool_started", "name": "Read", "call_id": "toolu_01AqQJsU9pasSA5Jnxhg3Z1h", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md"}
+{"t": 17.948, "n": 24, "ev": "tool_finished", "call_id": "toolu_01AqQJsU9pasSA5Jnxhg3Z1h", "ok": true, "duration_s": 0.067}
+{"t": 19.114, "n": 25, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0126GESW3ur6D7DH8f5rCZkA", "capability": "search", "subagent": false, "input_summary": "^### CHK-B(7|17)\\b|^- CHK-AC6\\b|CHK-AC[0-9]+ .*CHK-B17|write no (file|state)|writes no|state digest|read-only|reads and writes nothing"}
+{"t": 19.203, "n": 26, "ev": "tool_finished", "call_id": "toolu_0126GESW3ur6D7DH8f5rCZkA", "ok": true, "duration_s": 0.089}
+{"n": 28, "ev": "resources", "t": 2452289.33, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180736}
+{"t": 20.706, "n": 28, "ev": "tool_started", "name": "Read", "call_id": "toolu_01KdabrcevNpyQiTQrN73GFH", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md"}
+{"t": 20.755, "n": 29, "ev": "tool_finished", "call_id": "toolu_01KdabrcevNpyQiTQrN73GFH", "ok": true, "duration_s": 0.049}
+{"t": 21.583, "n": 30, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01XgXuAbGGXYPCgqUcZFvdLy", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30000}"}
+{"t": 21.713, "n": 31, "ev": "tool_finished", "call_id": "toolu_01XgXuAbGGXYPCgqUcZFvdLy", "ok": true, "duration_s": 0.13}
+{"t": 22.379, "n": 32, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011JiJNJktGXJzvbXPMEXiLh", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){28000}"}
+{"t": 22.504, "n": 33, "ev": "tool_finished", "call_id": "toolu_011JiJNJktGXJzvbXPMEXiLh", "ok": true, "duration_s": 0.125}
+{"t": 25.254, "n": 34, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01CwiHHCt6UUGB1utTcsSngv", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30600}"}
+{"t": 25.391, "n": 35, "ev": "tool_finished", "call_id": "toolu_01CwiHHCt6UUGB1utTcsSngv", "ok": true, "duration_s": 0.137}
+{"t": 26.048, "n": 36, "ev": "tool_started", "name": "Grep", "call_id": "toolu_014sGz16AoHDY7UoaRodZLsv", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30721}"}
+{"t": 26.144, "n": 37, "ev": "tool_finished", "call_id": "toolu_014sGz16AoHDY7UoaRodZLsv", "ok": true, "duration_s": 0.096}
+{"t": 28.364, "n": 38, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Dd4X4YuUaLqyHbrF9za8Q3", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30660}"}
+{"t": 28.467, "n": 39, "ev": "tool_finished", "call_id": "toolu_01Dd4X4YuUaLqyHbrF9za8Q3", "ok": true, "duration_s": 0.103}
+{"t": 29.237, "n": 40, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EFQ6zoyPDB1Ui8QUH7VNt7", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){29000}"}
+{"t": 29.364, "n": 41, "ev": "tool_finished", "call_id": "toolu_01EFQ6zoyPDB1Ui8QUH7VNt7", "ok": true, "duration_s": 0.127}
+{"t": 30.115, "n": 42, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011w4ibu3nBmbJrK67wbEYj4", "capability": "search", "subagent": false, "input_summary": "DUR-B4|^### DUR-B[0-9]+|^##"}
+{"n": 44, "ev": "resources", "t": 2452299.397, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 181328}
+{"t": 30.17, "n": 44, "ev": "tool_finished", "call_id": "toolu_011w4ibu3nBmbJrK67wbEYj4", "ok": true, "duration_s": 0.055}
+{"t": 32.333, "n": 45, "ev": "tool_started", "name": "Grep", "call_id": "toolu_018GsnYaVMPURvFWBbmfTcQ8", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30000}"}
+{"t": 32.445, "n": 46, "ev": "tool_finished", "call_id": "toolu_018GsnYaVMPURvFWBbmfTcQ8", "ok": true, "duration_s": 0.111}
+{"t": 33.007, "n": 47, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EjUc1q5WZcLQjoZk16smgG", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 33.046, "n": 48, "ev": "tool_finished", "call_id": "toolu_01EjUc1q5WZcLQjoZk16smgG", "ok": true, "duration_s": 0.038}
+{"t": 33.691, "n": 49, "ev": "tool_started", "name": "Read", "call_id": "toolu_013HahiKZmy1eg8xauos9F7t", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 33.752, "n": 50, "ev": "tool_finished", "call_id": "toolu_013HahiKZmy1eg8xauos9F7t", "ok": true, "duration_s": 0.06}
+{"t": 34.347, "n": 51, "ev": "tool_started", "name": "Read", "call_id": "toolu_01KkYovBYkmj1DCTJTLq2ov7", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 34.435, "n": 52, "ev": "tool_finished", "call_id": "toolu_01KkYovBYkmj1DCTJTLq2ov7", "ok": true, "duration_s": 0.087}
+{"n": 54, "ev": "resources", "t": 2452309.437, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 185424}
+{"t": 49.782, "n": 54, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01NToX7sz9wLNEmfYHaYUgbu", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30400}"}
+{"t": 49.965, "n": 55, "ev": "tool_finished", "call_id": "toolu_01NToX7sz9wLNEmfYHaYUgbu", "ok": true, "duration_s": 0.183}
+{"n": 57, "ev": "resources", "t": 2452319.464, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 186896}
+{"t": 50.604, "n": 57, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Ltfw8syRXrhMXj61V9MoUQ", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){29000}"}
+{"t": 50.674, "n": 58, "ev": "tool_finished", "call_id": "toolu_01Ltfw8syRXrhMXj61V9MoUQ", "ok": true, "duration_s": 0.07}
+{"t": 51.483, "n": 59, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01PzGnZfid9RAfcRPx85yb2m", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){20000}"}
+{"t": 51.562, "n": 60, "ev": "tool_finished", "call_id": "toolu_01PzGnZfid9RAfcRPx85yb2m", "ok": true, "duration_s": 0.08}
+{"t": 52.199, "n": 61, "ev": "tool_started", "name": "Read", "call_id": "toolu_0126FkjV4gKLEkzhGqByzA84", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/checkpoint.py"}
+{"t": 52.226, "n": 62, "ev": "tool_finished", "call_id": "toolu_0126FkjV4gKLEkzhGqByzA84", "ok": true, "duration_s": 0.027}
+{"t": 52.712, "n": 63, "ev": "tool_started", "name": "Read", "call_id": "toolu_01F7sC1gdwiQAUqaVtGmrrq3", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/selfcheck.py"}
+{"t": 52.796, "n": 64, "ev": "tool_finished", "call_id": "toolu_01F7sC1gdwiQAUqaVtGmrrq3", "ok": true, "duration_s": 0.084}
+{"t": 53.366, "n": 65, "ev": "tool_started", "name": "Read", "call_id": "toolu_01BNirzSa3ra3NydFmNziou1", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 53.409, "n": 66, "ev": "tool_finished", "call_id": "toolu_01BNirzSa3ra3NydFmNziou1", "ok": true, "duration_s": 0.043}
+{"t": 53.987, "n": 67, "ev": "tool_started", "name": "Read", "call_id": "toolu_012jE3Cdf3mA3mQF3JZt8xDF", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 54.075, "n": 68, "ev": "tool_finished", "call_id": "toolu_012jE3Cdf3mA3mQF3JZt8xDF", "ok": true, "duration_s": 0.089}
+{"n": 70, "ev": "resources", "t": 2452329.498, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 188960}
+{"t": 60.53, "n": 70, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0166kb4PqrN1Qg7BYxioYprD", "capability": "search", "subagent": false, "input_summary": "sqlite|open_saver|open_readonly|checkpoint|SqliteSaver"}
+{"t": 60.589, "n": 71, "ev": "tool_finished", "call_id": "toolu_0166kb4PqrN1Qg7BYxioYprD", "ok": true, "duration_s": 0.059}
+{"t": 61.591, "n": 72, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01WsB9UW4XrnjZXC698sQ4ii", "capability": "search", "subagent": false, "input_summary": "self_check|self-check|\\.invoke\\(|durability|open_saver|saver\\.|\\.close\\(\\)"}
+{"t": 61.643, "n": 73, "ev": "tool_finished", "call_id": "toolu_01WsB9UW4XrnjZXC698sQ4ii", "ok": true, "duration_s": 0.052}
+{"t": 62.357, "n": 74, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017FRTUJzvtBPpJnSUbqgxUH", "capability": "search", "subagent": false, "input_summary": "selfcheck\\.|self_check"}
+{"t": 62.436, "n": 75, "ev": "tool_finished", "call_id": "toolu_017FRTUJzvtBPpJnSUbqgxUH", "ok": true, "duration_s": 0.079}
+{"t": 63.732, "n": 76, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Y2Fo9F4TATm3kCRnAUvPJN", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/runner.py"}
+{"t": 63.859, "n": 77, "ev": "tool_finished", "call_id": "toolu_01Y2Fo9F4TATm3kCRnAUvPJN", "ok": true, "duration_s": 0.126}
+{"t": 66.583, "n": 78, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JJPnKhZKRpWfceKWWPHRct", "capability": "search", "subagent": false, "input_summary": "langgraph|pytest|durability"}
+{"t": 66.66, "n": 79, "ev": "tool_finished", "call_id": "toolu_01JJPnKhZKRpWfceKWWPHRct", "ok": true, "duration_s": 0.077}
+{"t": 67.347, "n": 80, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01HhhKUu5NT6Ev6k5Nxmjpaw", "capability": "search", "subagent": false, "input_summary": "durability"}
+{"t": 67.503, "n": 81, "ev": "tool_finished", "call_id": "toolu_01HhhKUu5NT6Ev6k5Nxmjpaw", "ok": true, "duration_s": 0.156}
+{"t": 67.932, "n": 82, "ev": "tool_started", "name": "WebFetch", "call_id": "toolu_01M9LLrJY1RjkL6XqscLYk3V", "capability": "web_fetch", "subagent": false, "input_summary": "docs.langchain.com"}
+{"n": 84, "ev": "resources", "t": 2452339.527, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193632}
+{"t": 71.073, "n": 84, "ev": "tool_finished", "call_id": "toolu_01M9LLrJY1RjkL6XqscLYk3V", "ok": true, "duration_s": 3.141}
+{"t": 73.155, "n": 85, "ev": "tool_started", "name": "WebFetch", "call_id": "toolu_01Woy6GsHuWzZdDKw7jKRk2C", "capability": "web_fetch", "subagent": false, "input_summary": "docs.langchain.com"}
+{"t": 73.702, "n": 86, "ev": "tool_started", "name": "WebSearch", "call_id": "toolu_01B2iKHnGXKF8RCzTkWXPfLt", "capability": "web_search", "subagent": false, "input_summary": "query"}
+{"t": 74.587, "n": 87, "ev": "tool_started", "name": "WebFetch", "call_id": "toolu_01TkrVPNXkSe5Wudj6cTU3LS", "capability": "web_fetch", "subagent": false, "input_summary": "www.sqlite.org"}
+{"t": 77.623, "n": 88, "ev": "tool_finished", "call_id": "toolu_01Woy6GsHuWzZdDKw7jKRk2C", "ok": true, "duration_s": 4.468}
+{"t": 79.06, "n": 89, "ev": "tool_finished", "call_id": "toolu_01B2iKHnGXKF8RCzTkWXPfLt", "ok": true, "duration_s": 5.357}
+{"n": 91, "ev": "resources", "t": 2452349.554, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193632}
+{"t": 82.085, "n": 91, "ev": "tool_finished", "call_id": "toolu_01TkrVPNXkSe5Wudj6cTU3LS", "ok": true, "duration_s": 7.498}
+{"t": 84.443, "n": 92, "ev": "tool_started", "name": "WebFetch", "call_id": "toolu_01Jc5XWDmxuuiqRWa6k49GrC", "capability": "web_fetch", "subagent": false, "input_summary": "www.sqlite.org"}
+{"t": 84.993, "n": 93, "ev": "tool_started", "name": "WebFetch", "call_id": "toolu_016nBGZvHZMKeKcCC8aJ7ryp", "capability": "web_fetch", "subagent": false, "input_summary": "reference.langchain.com"}
+{"t": 88.201, "n": 94, "ev": "tool_finished", "call_id": "toolu_016nBGZvHZMKeKcCC8aJ7ryp", "ok": true, "duration_s": 3.209}
+{"n": 96, "ev": "resources", "t": 2452359.602, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193632}
+{"t": 91.834, "n": 96, "ev": "tool_finished", "call_id": "toolu_01Jc5XWDmxuuiqRWa6k49GrC", "ok": true, "duration_s": 7.392}
+{"n": 98, "ev": "resources", "t": 2452369.654, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193632}
+{"n": 99, "ev": "resources", "t": 2452379.679, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 100, "ev": "resources", "t": 2452389.731, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 101, "ev": "resources", "t": 2452399.773, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 102, "ev": "resources", "t": 2452409.802, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 103, "ev": "resources", "t": 2452419.838, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 104, "ev": "resources", "t": 2452429.864, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 161.148, "n": 104, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01BbQEJQ8Kuotp9nzdsmkPMw", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30500}"}
+{"t": 161.227, "n": 105, "ev": "tool_finished", "call_id": "toolu_01BbQEJQ8Kuotp9nzdsmkPMw", "ok": true, "duration_s": 0.08}
+{"t": 162.027, "n": 106, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JxX69QjstYLGp9mVcLX19J", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30600}"}
+{"t": 162.099, "n": 107, "ev": "tool_finished", "call_id": "toolu_01JxX69QjstYLGp9mVcLX19J", "ok": true, "duration_s": 0.073}
+{"t": 162.826, "n": 108, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01ESy1R3tJh8M8NK6GhocUbY", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){27000}"}
+{"t": 162.936, "n": 109, "ev": "tool_finished", "call_id": "toolu_01ESy1R3tJh8M8NK6GhocUbY", "ok": true, "duration_s": 0.11}
+{"t": 166.753, "n": 110, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01FZyaA9y2rXGdHFuKiPxrS2", "capability": "search", "subagent": false, "input_summary": "DUR-(B(19|20|2[4-9]|3[0-9])|AC(19|20|2[4-9]|3[0-9]))\\b"}
+{"t": 167.625, "n": 111, "ev": "tool_finished", "call_id": "toolu_01FZyaA9y2rXGdHFuKiPxrS2", "ok": true, "duration_s": 0.872}
+{"t": 167.676, "n": 112, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01DVPMAYbRNhbZKFAATSr92V", "capability": "search", "subagent": false, "input_summary": "side file|-shm\\b|shared-memory|wal-index|WAL index|write-ahead"}
+{"t": 167.788, "n": 113, "ev": "tool_finished", "call_id": "toolu_01DVPMAYbRNhbZKFAATSr92V", "ok": true, "duration_s": 0.113}
+{"t": 167.995, "n": 114, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01DXaKZ7xhDH5Qavak3n6jPM", "capability": "list", "subagent": false, "input_summary": "plugins/tempergraph/docs/research/*checkpoint*.md"}
+{"t": 168.074, "n": 115, "ev": "tool_finished", "call_id": "toolu_01DXaKZ7xhDH5Qavak3n6jPM", "ok": true, "duration_s": 0.079}
+{"t": 168.831, "n": 116, "ev": "tool_started", "name": "Grep", "call_id": "toolu_019zLZLLmho8MrVGQf4Xgxcq", "capability": "search", "subagent": false, "input_summary": "WAL|write-ahead|durability=\"|wal-index"}
+{"t": 169.013, "n": 117, "ev": "tool_finished", "call_id": "toolu_019zLZLLmho8MrVGQf4Xgxcq", "ok": true, "duration_s": 0.183}
+{"n": 119, "ev": "resources", "t": 2452439.894, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 173.419, "n": 119, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01ECsaHeVe6UNd8CXr3z8Lyx", "capability": "search", "subagent": false, "input_summary": "write-ahead"}
+{"t": 173.506, "n": 120, "ev": "tool_finished", "call_id": "toolu_01ECsaHeVe6UNd8CXr3z8Lyx", "ok": true, "duration_s": 0.086}
+{"t": 173.714, "n": 121, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01GrjnfALW1ntmYbySA7QPDM", "capability": "list", "subagent": false, "input_summary": "plugins/tempergraph/docs/research/README.md"}
+{"t": 173.805, "n": 122, "ev": "tool_finished", "call_id": "toolu_01GrjnfALW1ntmYbySA7QPDM", "ok": true, "duration_s": 0.091}
+{"t": 174.402, "n": 123, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EzHLLmbxxUYvwB3X4552EL", "capability": "search", "subagent": false, "input_summary": "\\.rsrch\\.md"}
+{"t": 174.473, "n": 124, "ev": "tool_finished", "call_id": "toolu_01EzHLLmbxxUYvwB3X4552EL", "ok": true, "duration_s": 0.071}
+{"t": 175.134, "n": 125, "ev": "tool_started", "name": "Read", "call_id": "toolu_011Twx2E3b1GS6No2fgPmfcp", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/detail.py"}
+{"t": 175.219, "n": 126, "ev": "tool_finished", "call_id": "toolu_011Twx2E3b1GS6No2fgPmfcp", "ok": true, "duration_s": 0.084}
+{"t": 175.819, "n": 127, "ev": "tool_started", "name": "Read", "call_id": "toolu_011koUaEg54F4ocGop7RZ9so", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/events.py"}
+{"t": 175.907, "n": 128, "ev": "tool_finished", "call_id": "toolu_011koUaEg54F4ocGop7RZ9so", "ok": true, "duration_s": 0.088}
+{"t": 176.396, "n": 129, "ev": "tool_started", "name": "Read", "call_id": "toolu_015xHqJ4zbaVuP2ftvQ5kBbg", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detail.py"}
+{"t": 176.612, "n": 130, "ev": "tool_finished", "call_id": "toolu_015xHqJ4zbaVuP2ftvQ5kBbg", "ok": true, "duration_s": 0.216}
+{"t": 180.657, "n": 131, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01X7Y93hNotxdHLiqd56KWsJ", "capability": "search", "subagent": false, "input_summary": "records\\(|_lines\\(|read_text|read_bytes|open\\(|tail|run\\.jsonl|awaits_hand_over|def"}
+{"n": 133, "ev": "resources", "t": 2452449.951, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 180.752, "n": 133, "ev": "tool_finished", "call_id": "toolu_01X7Y93hNotxdHLiqd56KWsJ", "ok": true, "duration_s": 0.095}
+{"t": 181.751, "n": 134, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01F1WbWQ6nXsusc9JxKtdemV", "capability": "search", "subagent": false, "input_summary": "records\\(|_lines\\(|read_text|read_bytes|open\\(|tail|run\\.jsonl|log_path|\\.records|def detail|def _fill_answered|def _add_evidence"}
+{"t": 181.819, "n": 135, "ev": "tool_finished", "call_id": "toolu_01F1WbWQ6nXsusc9JxKtdemV", "ok": true, "duration_s": 0.067}
+{"t": 184.003, "n": 136, "ev": "tool_started", "name": "Read", "call_id": "toolu_01BT18NQr8Npos5Po9PShjNU", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/status.py"}
+{"t": 184.104, "n": 137, "ev": "tool_finished", "call_id": "toolu_01BT18NQr8Npos5Po9PShjNU", "ok": true, "duration_s": 0.101}
+{"t": 184.693, "n": 138, "ev": "tool_started", "name": "Read", "call_id": "toolu_01DCHgFEBKeFpN49aRqWPJn8", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/status.py"}
+{"t": 184.799, "n": 139, "ev": "tool_finished", "call_id": "toolu_01DCHgFEBKeFpN49aRqWPJn8", "ok": true, "duration_s": 0.105}
+{"t": 185.349, "n": 140, "ev": "tool_started", "name": "Read", "call_id": "toolu_018G6wNkMd3Ptd8kF3DpzBvv", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/detail.py"}
+{"t": 185.419, "n": 141, "ev": "tool_finished", "call_id": "toolu_018G6wNkMd3Ptd8kF3DpzBvv", "ok": true, "duration_s": 0.07}
+{"t": 190.303, "n": 142, "ev": "tool_started", "name": "Grep", "call_id": "toolu_018x1BMvgJrfCfuKvwS3svvd", "capability": "search", "subagent": false, "input_summary": "^### IMD-B32|^- IMD-AC10\\b"}
+{"t": 190.35, "n": 143, "ev": "tool_finished", "call_id": "toolu_018x1BMvgJrfCfuKvwS3svvd", "ok": true, "duration_s": 0.047}
+{"n": 145, "ev": "resources", "t": 2452459.979, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 190.991, "n": 145, "ev": "tool_started", "name": "Read", "call_id": "toolu_01B4fMMqeETEVKQvcpJ8Vi4i", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/lost.py"}
+{"t": 191.068, "n": 146, "ev": "tool_finished", "call_id": "toolu_01B4fMMqeETEVKQvcpJ8Vi4i", "ok": true, "duration_s": 0.077}
+{"t": 192.006, "n": 147, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EzmNWhXUJdwWZKFAHNFydk", "capability": "search", "subagent": false, "input_summary": "records\\(|_lines\\(|read_text|read_bytes|open\\(|def open_wait|def thread_newest|def tail\\("}
+{"t": 192.064, "n": 148, "ev": "tool_finished", "call_id": "toolu_01EzmNWhXUJdwWZKFAHNFydk", "ok": true, "duration_s": 0.059}
+{"t": 192.981, "n": 149, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Po4juhAGZBsaMSHfANhbpe", "capability": "search", "subagent": false, "input_summary": "def _closed_cost|def _health|records\\(|run\\.jsonl|_lines\\("}
+{"t": 193.046, "n": 150, "ev": "tool_finished", "call_id": "toolu_01Po4juhAGZBsaMSHfANhbpe", "ok": true, "duration_s": 0.066}
+{"t": 195.063, "n": 151, "ev": "tool_started", "name": "Read", "call_id": "toolu_017seCjPxqYhL16KKMZN9Yr3", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/loop_summary.py"}
+{"t": 195.105, "n": 152, "ev": "tool_finished", "call_id": "toolu_017seCjPxqYhL16KKMZN9Yr3", "ok": true, "duration_s": 0.042}
+{"t": 195.742, "n": 153, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Jaou2rSqHCxV9crizfRgZL", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/runner.py"}
+{"t": 195.805, "n": 154, "ev": "tool_finished", "call_id": "toolu_01Jaou2rSqHCxV9crizfRgZL", "ok": true, "duration_s": 0.063}
+{"t": 196.688, "n": 155, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012aNXupyB1D9peAC95yHw2p", "capability": "search", "subagent": false, "input_summary": "def _log_records|def ledger_rows|_log_records\\("}
+{"t": 196.821, "n": 156, "ev": "tool_finished", "call_id": "toolu_012aNXupyB1D9peAC95yHw2p", "ok": true, "duration_s": 0.133}
+{"n": 158, "ev": "resources", "t": 2452470.01, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 159, "ev": "resources", "t": 2452480.096, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 160, "ev": "resources", "t": 2452490.155, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 224.088, "n": 160, "ev": "tool_started", "name": "Read", "call_id": "toolu_01U1B2r7yqp7fxQ1FyYGyKTT", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/detail.py"}
+{"t": 224.214, "n": 161, "ev": "tool_finished", "call_id": "toolu_01U1B2r7yqp7fxQ1FyYGyKTT", "ok": true, "duration_s": 0.126}
+{"t": 224.738, "n": 162, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WHG71ZKPuBJcSXPhuk5ByT", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/command_turn.py"}
+{"t": 224.839, "n": 163, "ev": "tool_finished", "call_id": "toolu_01WHG71ZKPuBJcSXPhuk5ByT", "ok": true, "duration_s": 0.102}
+{"n": 165, "ev": "resources", "t": 2452500.217, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 240.773, "n": 165, "ev": "tool_started", "name": "Read", "call_id": "toolu_01RwdQaMsR7T2pLfyKfVZCRf", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/status.py"}
+{"t": 240.86, "n": 166, "ev": "tool_finished", "call_id": "toolu_01RwdQaMsR7T2pLfyKfVZCRf", "ok": true, "duration_s": 0.087}
+{"n": 168, "ev": "resources", "t": 2452510.277, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 241.725, "n": 168, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01X9MSQQVnjarmFfKv84JsVH", "capability": "search", "subagent": false, "input_summary": "def fixture_run|def _running_thread"}
+{"t": 241.819, "n": 169, "ev": "tool_finished", "call_id": "toolu_01X9MSQQVnjarmFfKv84JsVH", "ok": true, "duration_s": 0.093}
+{"t": 242.594, "n": 170, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RVAfTbrRgWTkoLTCgTZM2y", "capability": "search", "subagent": false, "input_summary": "run\\.jsonl|records\\(|_log_records|log_path"}
+{"t": 242.686, "n": 171, "ev": "tool_finished", "call_id": "toolu_01RVAfTbrRgWTkoLTCgTZM2y", "ok": true, "duration_s": 0.092}
+{"t": 244.922, "n": 172, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01BnbD6rnEqUP1ESekVWBjJt", "capability": "search", "subagent": false, "input_summary": "def |runs\\.glob|records\\("}
+{"t": 245.099, "n": 173, "ev": "tool_finished", "call_id": "toolu_01BnbD6rnEqUP1ESekVWBjJt", "ok": true, "duration_s": 0.177}
+{"t": 246.544, "n": 174, "ev": "tool_started", "name": "Read", "call_id": "toolu_011aFMPZZ3gZ1rjGZcMuwL6F", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/supervision_cost.py"}
+{"t": 246.671, "n": 175, "ev": "tool_finished", "call_id": "toolu_011aFMPZZ3gZ1rjGZcMuwL6F", "ok": true, "duration_s": 0.127}
+{"n": 177, "ev": "resources", "t": 2452520.362, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 178, "ev": "resources", "t": 2452530.42, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 179, "ev": "resources", "t": 2452540.433, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 273.284, "n": 179, "ev": "text", "last_line": "I'm reading how the detail places each log record. I don't want to write a bound into the spec that the current code would break."}
+{"t": 273.962, "n": 180, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WkV2U8k8LbaYzqHa7RpyEo", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/detail.py"}
+{"t": 274.088, "n": 181, "ev": "tool_finished", "call_id": "toolu_01WkV2U8k8LbaYzqHa7RpyEo", "ok": true, "duration_s": 0.126}
+{"t": 274.815, "n": 182, "ev": "tool_started", "name": "Grep", "call_id": "toolu_015BRGnXfqmvMtzsD9LX77No", "capability": "search", "subagent": false, "input_summary": "def tail\\b"}
+{"t": 274.869, "n": 183, "ev": "tool_finished", "call_id": "toolu_015BRGnXfqmvMtzsD9LX77No", "ok": true, "duration_s": 0.055}
+{"n": 185, "ev": "resources", "t": 2452550.472, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 186, "ev": "resources", "t": 2452560.5, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 187, "ev": "resources", "t": 2452570.527, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 309.781, "n": 187, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01DFUbREV18LcRhkDgpFNQ5K", "capability": "search", "subagent": false, "input_summary": "^- SCO-AC4\\b|^### SCO-B[0-9]+ .*|timed in the same process|multiple of"}
+{"t": 309.869, "n": 188, "ev": "tool_finished", "call_id": "toolu_01DFUbREV18LcRhkDgpFNQ5K", "ok": true, "duration_s": 0.088}
+{"t": 311.091, "n": 189, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011FLQVrgTTSc9b2BGBg9CJL", "capability": "search", "subagent": false, "input_summary": "within_calibration|scripted_timer|perf_counter|time\\.monotonic\\(\\) - |elapsed (<|<=)|took (<|<=)|assert .*(monotonic|perf_counter|elapsed|took|duration)[^=]*(<|<=) ?[0-9]"}
+{"t": 311.252, "n": 190, "ev": "tool_finished", "call_id": "toolu_011FLQVrgTTSc9b2BGBg9CJL", "ok": true, "duration_s": 0.161}
+{"n": 192, "ev": "resources", "t": 2452580.559, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 311.973, "n": 192, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EVBVmvVjQm6bQJy3EQ5jPM", "capability": "search", "subagent": false, "input_summary": "within_calibration|timed in the same process|a fixed multiple"}
+{"t": 312.457, "n": 193, "ev": "tool_finished", "call_id": "toolu_01EVBVmvVjQm6bQJy3EQ5jPM", "ok": true, "duration_s": 0.485}
+{"t": 314.132, "n": 194, "ev": "tool_started", "name": "Read", "call_id": "toolu_015YCN2o9yg3jdSCBjLoeLMv", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_supervision_cost.py"}
+{"t": 314.167, "n": 195, "ev": "tool_finished", "call_id": "toolu_015YCN2o9yg3jdSCBjLoeLMv", "ok": true, "duration_s": 0.035}
+{"t": 315.003, "n": 196, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013WHyjbKwaDJHR1yu4Cm5Q3", "capability": "search", "subagent": false, "input_summary": "^### SCO-B11"}
+{"t": 315.077, "n": 197, "ev": "tool_finished", "call_id": "toolu_013WHyjbKwaDJHR1yu4Cm5Q3", "ok": true, "duration_s": 0.074}
+{"n": 199, "ev": "resources", "t": 2452590.603, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 321.523, "n": 199, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PY9CrA3pgLsjqtfo655Gxb", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/supervision-cost.spec.md"}
+{"t": 321.688, "n": 200, "ev": "tool_finished", "call_id": "toolu_01PY9CrA3pgLsjqtfo655Gxb", "ok": true, "duration_s": 0.165}
+{"t": 323.001, "n": 201, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RbS2k6osmmYcQ94aMBGH3i", "capability": "search", "subagent": false, "input_summary": "perf_counter\\(\\)|time\\.monotonic\\(\\) - \\w+ *(<|<=)|< *[0-9]+(\\.[0-9]+)? *# .*second|(elapsed|took|duration|spent|waited|dt|secs|seconds)\\w* *(<|<=|>|>=) *[0-9]"}
+{"t": 323.164, "n": 202, "ev": "tool_finished", "call_id": "toolu_01RbS2k6osmmYcQ94aMBGH3i", "ok": true, "duration_s": 0.163}
+{"t": 324.127, "n": 203, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01UYHi36W7b2nKFsWeUsC1qm", "capability": "search", "subagent": false, "input_summary": "perf_counter\\(\\)|time\\.monotonic\\(\\) - |(elapsed|took|duration|spent|waited|dt|secs|seconds)\\w* *(<|<=|>|>=) *[0-9]|--durations"}
+{"t": 324.259, "n": 204, "ev": "tool_finished", "call_id": "toolu_01UYHi36W7b2nKFsWeUsC1qm", "ok": true, "duration_s": 0.131}
+{"t": 329.516, "n": 205, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01MoNFanJMjTvemXXAGtFQuT", "capability": "search", "subagent": false, "input_summary": "hash_tree\\("}
+{"t": 329.61, "n": 206, "ev": "tool_finished", "call_id": "toolu_01MoNFanJMjTvemXXAGtFQuT", "ok": true, "duration_s": 0.094}
+{"t": 330.574, "n": 207, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01WWS88383t15sNA4D9MbkMu", "capability": "search", "subagent": false, "input_summary": "hash_tree|sha256\\(p\\.read_bytes|rglob\\(\"\\*\"\\).*read_bytes"}
+{"t": 330.678, "n": 208, "ev": "tool_finished", "call_id": "toolu_01WWS88383t15sNA4D9MbkMu", "ok": true, "duration_s": 0.104}
+{"n": 210, "ev": "resources", "t": 2452600.633, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 211, "ev": "resources", "t": 2452610.675, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 212, "ev": "resources", "t": 2452620.701, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 213, "ev": "resources", "t": 2452630.724, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 214, "ev": "resources", "t": 2452640.752, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 372.78, "n": 214, "ev": "tool_started", "name": "Grep", "call_id": "toolu_014Pr3x9tja135NCoopErwYq", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30450}"}
+{"t": 372.87, "n": 215, "ev": "tool_finished", "call_id": "toolu_014Pr3x9tja135NCoopErwYq", "ok": true, "duration_s": 0.09}
+{"t": 373.611, "n": 216, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EAj8JZ9sYHe8ejzd8VgLCY", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){25000}"}
+{"t": 373.711, "n": 217, "ev": "tool_finished", "call_id": "toolu_01EAj8JZ9sYHe8ejzd8VgLCY", "ok": true, "duration_s": 0.1}
+{"t": 374.448, "n": 218, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Fmwh9VdKs4ddtnZekdwd6c", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30000}"}
+{"t": 374.557, "n": 219, "ev": "tool_finished", "call_id": "toolu_01Fmwh9VdKs4ddtnZekdwd6c", "ok": true, "duration_s": 0.109}
+{"t": 375.466, "n": 220, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01UZwtqgFVDr3vW22KjGQKR7", "capability": "search", "subagent": false, "input_summary": "run-detail-document\\.spec\\.md|RDD-B6\\b|RDD-AC2\\b"}
+{"t": 375.708, "n": 221, "ev": "tool_finished", "call_id": "toolu_01UZwtqgFVDr3vW22KjGQKR7", "ok": true, "duration_s": 0.242}
+{"n": 223, "ev": "resources", "t": 2452650.781, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 382.531, "n": 223, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011JGcJHXQVngWYLNaixk5Qc", "capability": "search", "subagent": false, "input_summary": "research/README|\"research\" / \"README|specs/README|\"README.md\"\\).*(spec|research)|every (research note|spec) .*README"}
+{"t": 382.634, "n": 224, "ev": "tool_finished", "call_id": "toolu_011JGcJHXQVngWYLNaixk5Qc", "ok": true, "duration_s": 0.104}
+{"t": 383.189, "n": 225, "ev": "tool_started", "name": "Read", "call_id": "toolu_015oLyZj7ce3zQj9WkxQ2E1c", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/research/README.md"}
+{"t": 383.298, "n": 226, "ev": "tool_finished", "call_id": "toolu_015oLyZj7ce3zQj9WkxQ2E1c", "ok": true, "duration_s": 0.11}
+{"t": 383.675, "n": 227, "ev": "tool_started", "name": "Read", "call_id": "toolu_01ChBsohvCQKoChZRY3pru9n", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/README.md"}
+{"t": 383.769, "n": 228, "ev": "tool_finished", "call_id": "toolu_01ChBsohvCQKoChZRY3pru9n", "ok": true, "duration_s": 0.094}
+{"t": 384.665, "n": 229, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01AEobAMTX9iC2XB48kymvEW", "capability": "search", "subagent": false, "input_summary": "README\\.md|run-detail-document|names (every|each) component spec"}
+{"t": 384.795, "n": 230, "ev": "tool_finished", "call_id": "toolu_01AEobAMTX9iC2XB48kymvEW", "ok": true, "duration_s": 0.129}
+{"t": 389.961, "n": 231, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013oogVNYNCuAudN6TezgFQF", "capability": "search", "subagent": false, "input_summary": "\\.rsrch\\.md.*README|RESEARCH.*README|\"research\"\\)|/ \"research\"|research.*glob"}
+{"t": 390.098, "n": 232, "ev": "tool_finished", "call_id": "toolu_013oogVNYNCuAudN6TezgFQF", "ok": true, "duration_s": 0.136}
+{"t": 390.606, "n": 233, "ev": "tool_started", "name": "Read", "call_id": "toolu_01HsAbXSHQDY93RAYfYvXhrn", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_spec_form.py"}
+{"t": 390.688, "n": 234, "ev": "tool_finished", "call_id": "toolu_01HsAbXSHQDY93RAYfYvXhrn", "ok": true, "duration_s": 0.082}
+{"n": 236, "ev": "resources", "t": 2452660.811, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 237, "ev": "resources", "t": 2452670.836, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 238, "ev": "resources", "t": 2452680.862, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 239, "ev": "resources", "t": 2452690.89, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 240, "ev": "resources", "t": 2452700.927, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 241, "ev": "resources", "t": 2452710.96, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 242, "ev": "resources", "t": 2452721.003, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 243, "ev": "resources", "t": 2452731.03, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 244, "ev": "resources", "t": 2452741.072, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 479.164, "n": 244, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01Gduwv5ardUPKK5nf1GX8o5", "capability": "list", "subagent": false, "input_summary": "plugins/tempergraph/docs/research/*.rsrch.md"}
+{"t": 479.218, "n": 245, "ev": "tool_finished", "call_id": "toolu_01Gduwv5ardUPKK5nf1GX8o5", "ok": true, "duration_s": 0.054}
+{"t": 479.931, "n": 246, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Mf3rtEMGQFxLQmdzJPPWy3", "capability": "search", "subagent": false, "input_summary": "RDD-(B3[2-9]|AC2[3-9]|AC3[0-9])\\b"}
+{"t": 480.152, "n": 247, "ev": "tool_finished", "call_id": "toolu_01Mf3rtEMGQFxLQmdzJPPWy3", "ok": true, "duration_s": 0.221}
+{"t": 480.974, "n": 248, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01HFZxmxs2AdBJvoLLTYgcF7", "capability": "search", "subagent": false, "input_summary": "research-rules|Research rules|research.*index|README.*research"}
+{"t": 481.107, "n": 249, "ev": "tool_finished", "call_id": "toolu_01HFZxmxs2AdBJvoLLTYgcF7", "ok": true, "duration_s": 0.133}
+{"n": 251, "ev": "resources", "t": 2452751.12, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 488.966, "n": 251, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012ziXr9BpGwc4BjxkeyNXp1", "capability": "search", "subagent": false, "input_summary": "def test_|30720|400|assert"}
+{"t": 489.051, "n": 252, "ev": "tool_finished", "call_id": "toolu_012ziXr9BpGwc4BjxkeyNXp1", "ok": true, "duration_s": 0.085}
+{"t": 489.946, "n": 253, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01YE1wcbBtTsXxTVVHtn4Vxq", "capability": "search", "subagent": false, "input_summary": "RDD-B6\\b|RDD-AC2\\b|run-detail-document|DUR-B4\\b|DUR-AC3\\b"}
+{"t": 490.056, "n": 254, "ev": "tool_finished", "call_id": "toolu_01YE1wcbBtTsXxTVVHtn4Vxq", "ok": true, "duration_s": 0.11}
+{"n": 256, "ev": "resources", "t": 2452761.149, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 492.302, "n": 256, "ev": "tool_started", "name": "Read", "call_id": "toolu_016B2Vd6jJdqVmA7NqwSHrTT", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_read_only_contract.py"}
+{"t": 492.374, "n": 257, "ev": "tool_finished", "call_id": "toolu_016B2Vd6jJdqVmA7NqwSHrTT", "ok": true, "duration_s": 0.073}
+{"t": 492.922, "n": 258, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EH7c3mdnSB8VTDJbHEL19q", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_durability.py"}
+{"t": 493.053, "n": 259, "ev": "tool_finished", "call_id": "toolu_01EH7c3mdnSB8VTDJbHEL19q", "ok": true, "duration_s": 0.132}
+{"t": 495.974, "n": 260, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012xGkHeaXXpURKEunfZYATU", "capability": "search", "subagent": false, "input_summary": "OWNER_CRITERIA"}
+{"t": 496.065, "n": 261, "ev": "tool_finished", "call_id": "toolu_012xGkHeaXXpURKEunfZYATU", "ok": true, "duration_s": 0.09}
+{"t": 497.445, "n": 262, "ev": "text", "last_line": "Writing the documents now: the research note first, then the durability spec, the split run-detail reading spec, and the small edits to the preview spec."}
+{"n": 264, "ev": "resources", "t": 2452771.166, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 505.713, "n": 264, "ev": "tool_started", "name": "Write", "call_id": "toolu_01KzbB7Xqri6gzx2tJt7SePM", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph/docs/research/fl1-who-writes-a-checkpoint-databases-side-files.rsrch.md"}
+{"t": 505.799, "n": 265, "ev": "tool_finished", "call_id": "toolu_01KzbB7Xqri6gzx2tJt7SePM", "ok": true, "duration_s": 0.086}
+{"t": 510.148, "n": 266, "ev": "text", "last_line": "Now the durability spec, which gets the shared rule for what a reader of a checkpoint database may change."}
+{"t": 511.409, "n": 267, "ev": "tool_started", "name": "Edit", "call_id": "toolu_015XvLVKmcseUudA2uaX53D6", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 511.477, "n": 268, "ev": "tool_finished", "call_id": "toolu_015XvLVKmcseUudA2uaX53D6", "ok": true, "duration_s": 0.069}
+{"n": 270, "ev": "resources", "t": 2452781.19, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 514.513, "n": 270, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01LY5E2dYcJhuSMxE9tXjoGe", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 515.37, "n": 271, "ev": "tool_finished", "call_id": "toolu_01LY5E2dYcJhuSMxE9tXjoGe", "ok": true, "duration_s": 0.857}
+{"t": 515.811, "n": 272, "ev": "tool_started", "name": "Edit", "call_id": "toolu_011ZJ3vDf1VxRQ4aNpwZ7qR3", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 516.004, "n": 273, "ev": "tool_finished", "call_id": "toolu_011ZJ3vDf1VxRQ4aNpwZ7qR3", "ok": true, "duration_s": 0.193}
+{"t": 516.727, "n": 274, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01YYbuBx1prmCFV8ddKTPLwq", "capability": "search", "subagent": false, "input_summary": "^- DUR-AC2[0-9]\\b"}
+{"t": 516.933, "n": 275, "ev": "tool_finished", "call_id": "toolu_01YYbuBx1prmCFV8ddKTPLwq", "ok": true, "duration_s": 0.206}
+{"t": 518.649, "n": 276, "ev": "tool_started", "name": "Read", "call_id": "toolu_01BYK8Zy1qVWF7p4nwcBBb6k", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 518.695, "n": 277, "ev": "tool_finished", "call_id": "toolu_01BYK8Zy1qVWF7p4nwcBBb6k", "ok": true, "duration_s": 0.046}
+{"t": 521.65, "n": 278, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01QoZeY3QRirbtXWwnstR9hs", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 521.765, "n": 279, "ev": "tool_finished", "call_id": "toolu_01QoZeY3QRirbtXWwnstR9hs", "ok": true, "duration_s": 0.115}
+{"n": 281, "ev": "resources", "t": 2452791.253, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 525.162, "n": 281, "ev": "text", "last_line": "Now the preview spec: one link at the criterion that compares state, plus its dependency row."}
+{"t": 526.347, "n": 282, "ev": "tool_started", "name": "Edit", "call_id": "toolu_017GQ5LV3k7AhMoDRhHGZ9xm", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md"}
+{"t": 526.407, "n": 283, "ev": "tool_finished", "call_id": "toolu_017GQ5LV3k7AhMoDRhHGZ9xm", "ok": true, "duration_s": 0.06}
+{"t": 527.839, "n": 284, "ev": "tool_started", "name": "Edit", "call_id": "toolu_019iefqTtywH7zrxkLoi2itT", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md"}
+{"t": 527.935, "n": 285, "ev": "tool_finished", "call_id": "toolu_019iefqTtywH7zrxkLoi2itT", "ok": true, "duration_s": 0.096}
+{"t": 528.67, "n": 286, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01ScpaJmXxbvs3gw8WYVLoJZ", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30600}"}
+{"t": 528.729, "n": 287, "ev": "tool_finished", "call_id": "toolu_01ScpaJmXxbvs3gw8WYVLoJZ", "ok": true, "duration_s": 0.06}
+{"n": 289, "ev": "resources", "t": 2452801.284, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 290, "ev": "resources", "t": 2452811.331, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 291, "ev": "resources", "t": 2452821.416, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 554.617, "n": 291, "ev": "text", "last_line": "Now the split: the detail spec is within a few dozen bytes of its limit, so the read-only rule moves to a new spec with the two counted bounds."}
+{"t": 559.718, "n": 292, "ev": "tool_started", "name": "Write", "call_id": "toolu_01WsNHDdschVRZBRgdjR61VM", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-reading.spec.md"}
+{"t": 559.803, "n": 293, "ev": "tool_finished", "call_id": "toolu_01WsNHDdschVRZBRgdjR61VM", "ok": true, "duration_s": 0.085}
+{"t": 560.806, "n": 294, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01MxuLsuKgF8MNdyYPmYiJaZ", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-document.spec.md"}
+{"t": 560.903, "n": 295, "ev": "tool_finished", "call_id": "toolu_01MxuLsuKgF8MNdyYPmYiJaZ", "ok": true, "duration_s": 0.097}
+{"n": 297, "ev": "resources", "t": 2452831.448, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 562.29, "n": 297, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01GpzNSjixTWyKFDD75utFpg", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-document.spec.md"}
+{"t": 562.405, "n": 298, "ev": "tool_finished", "call_id": "toolu_01GpzNSjixTWyKFDD75utFpg", "ok": true, "duration_s": 0.115}
+{"t": 563.342, "n": 299, "ev": "tool_started", "name": "Edit", "call_id": "toolu_0199VrHAhezJhfyhpQriyzmf", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-document.spec.md"}
+{"t": 563.467, "n": 300, "ev": "tool_finished", "call_id": "toolu_0199VrHAhezJhfyhpQriyzmf", "ok": true, "duration_s": 0.125}
+{"t": 564.708, "n": 301, "ev": "tool_started", "name": "Edit", "call_id": "toolu_019U6ELpcRBT5UmNLaXkyjSW", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/README.md"}
+{"t": 564.826, "n": 302, "ev": "tool_finished", "call_id": "toolu_019U6ELpcRBT5UmNLaXkyjSW", "ok": true, "duration_s": 0.118}
+{"t": 565.512, "n": 303, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01VHhKBE7gs43D8KUVfPkTH3", "capability": "search", "subagent": false, "input_summary": "\\A(?s-u:.){30500}"}
+{"t": 565.694, "n": 304, "ev": "tool_finished", "call_id": "toolu_01VHhKBE7gs43D8KUVfPkTH3", "ok": true, "duration_s": 0.182}
+{"n": 306, "ev": "resources", "t": 2452841.491, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 573.601, "n": 306, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JWDFKwFcnnURzeukQi77ew", "capability": "search", "subagent": false, "input_summary": "^### OVR-B15|read-only verb|observe.* create nothing"}
+{"t": 573.736, "n": 307, "ev": "tool_finished", "call_id": "toolu_01JWDFKwFcnnURzeukQi77ew", "ok": true, "duration_s": 0.136}
+{"t": 579.167, "n": 308, "ev": "tool_started", "name": "Read", "call_id": "toolu_01JjVAhZ8kRAYH8jBZoFWfRY", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/runner.py"}
+{"t": 579.236, "n": 309, "ev": "tool_finished", "call_id": "toolu_01JjVAhZ8kRAYH8jBZoFWfRY", "ok": true, "duration_s": 0.069}
+{"t": 579.999, "n": 310, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SB33iLpodaB561Tg7Hv9WV", "capability": "search", "subagent": false, "input_summary": "open_readonly\\(|open_saver\\(|sqlite3\\.connect"}
+{"t": 580.113, "n": 311, "ev": "tool_finished", "call_id": "toolu_01SB33iLpodaB561Tg7Hv9WV", "ok": true, "duration_s": 0.115}
+{"n": 313, "ev": "resources", "t": 2452851.557, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 314, "ev": "resources", "t": 2452861.596, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 315, "ev": "resources", "t": 2452871.628, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 316, "ev": "resources", "t": 2452881.659, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 617.705, "n": 316, "ev": "text", "last_line": "I'm tightening the new durability rule so it can't read as letting a read-only verb create files."}
+{"t": 620.109, "n": 317, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01HJHnm3hAr7AqKmjX8c4eZg", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 620.172, "n": 318, "ev": "tool_finished", "call_id": "toolu_01HJHnm3hAr7AqKmjX8c4eZg", "ok": true, "duration_s": 0.063}
+{"n": 320, "ev": "resources", "t": 2452891.696, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 625.007, "n": 320, "ev": "tool_started", "name": "Write", "call_id": "toolu_01MHoReGw47gp2wgkjSVWVSb", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-reading.spec.md"}
+{"t": 625.122, "n": 321, "ev": "tool_finished", "call_id": "toolu_01MHoReGw47gp2wgkjSVWVSb", "ok": true, "duration_s": 0.115}
+{"t": 630.656, "n": 322, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01R4F1bkHJvn5vJoXQyAs1HY", "capability": "search", "subagent": false, "input_summary": "self.check|selfcheck"}
+{"t": 630.741, "n": 323, "ev": "tool_finished", "call_id": "toolu_01R4F1bkHJvn5vJoXQyAs1HY", "ok": true, "duration_s": 0.085}
+{"n": 325, "ev": "resources", "t": 2452901.742, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 637.239, "n": 325, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0158cLekoyjyDt6VGTQCkts9", "capability": "search", "subagent": false, "input_summary": "PTS-B7|PTS-AC7|durations|slowest"}
+{"t": 637.301, "n": 326, "ev": "tool_finished", "call_id": "toolu_0158cLekoyjyDt6VGTQCkts9", "ok": true, "duration_s": 0.062}
+{"t": 637.965, "n": 327, "ev": "tool_started", "name": "Read", "call_id": "toolu_01LbUTZW9qeY2UavAKH3oB6f", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_package_suite_runner.py"}
+{"t": 638.001, "n": 328, "ev": "tool_finished", "call_id": "toolu_01LbUTZW9qeY2UavAKH3oB6f", "ok": true, "duration_s": 0.036}
+{"t": 638.366, "n": 329, "ev": "tool_started", "name": "Read", "call_id": "toolu_01A6k2ZTdojohcjucXGdFpfv", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/pytest.ini"}
+{"t": 638.438, "n": 330, "ev": "tool_finished", "call_id": "toolu_01A6k2ZTdojohcjucXGdFpfv", "ok": true, "duration_s": 0.072}
+{"n": 332, "ev": "resources", "t": 2452911.772, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 650.619, "n": 332, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017jZv9ECVYiej7mhFTR7Ejj", "capability": "search", "subagent": false, "input_summary": "durations|20 lines|phase"}
+{"t": 650.72, "n": 333, "ev": "tool_finished", "call_id": "toolu_017jZv9ECVYiej7mhFTR7Ejj", "ok": true, "duration_s": 0.102}
+{"t": 651.276, "n": 334, "ev": "tool_started", "name": "Read", "call_id": "toolu_01MQtbdAkdFaFyfSoRyxmheY", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/conftest.py"}
+{"t": 651.368, "n": 335, "ev": "tool_finished", "call_id": "toolu_01MQtbdAkdFaFyfSoRyxmheY", "ok": true, "duration_s": 0.093}
+{"n": 337, "ev": "resources", "t": 2452921.798, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 657.555, "n": 337, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01TdoKCU1DFqfUAN1GZHFqdH", "capability": "search", "subagent": false, "input_summary": "^### PNT-B1|^Kind: architecture"}
+{"t": 657.675, "n": 338, "ev": "tool_finished", "call_id": "toolu_01TdoKCU1DFqfUAN1GZHFqdH", "ok": true, "duration_s": 0.12}
+{"n": 340, "ev": "resources", "t": 2452931.833, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 341, "ev": "resources", "t": 2452941.906, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 342, "ev": "resources", "t": 2452951.942, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 687.327, "n": 342, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01HB6RrGBuZCrWnUtpvmZL9J", "capability": "search", "subagent": false, "input_summary": "from tempergraph\\.observe\\.detail|from tempergraph\\.observe import .*detail|detail\\._Fold|_Fold\\("}
+{"t": 687.455, "n": 343, "ev": "tool_finished", "call_id": "toolu_01HB6RrGBuZCrWnUtpvmZL9J", "ok": true, "duration_s": 0.128}
+{"t": 688.145, "n": 344, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01KMfUUbz1sDNappdLuzP5u1", "capability": "search", "subagent": false, "input_summary": "def kill\\("}
+{"t": 688.211, "n": 345, "ev": "tool_finished", "call_id": "toolu_01KMfUUbz1sDNappdLuzP5u1", "ok": true, "duration_s": 0.066}
+{"t": 689.805, "n": 346, "ev": "text", "last_line": "The specs are written. I'm gathering the last facts for the hand-off the plan step reads, then I'll write it and run the check preview."}
+{"t": 690.591, "n": 347, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Mz36RHsrCNRoZdg242hKdX", "capability": "search", "subagent": false, "input_summary": "RDD-AC2\\b|multiple|same process"}
+{"t": 690.663, "n": 348, "ev": "tool_finished", "call_id": "toolu_01Mz36RHsrCNRoZdg242hKdX", "ok": true, "duration_s": 0.072}
+{"t": 691.778, "n": 349, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01CnHTGUQZWLwZaJ1Ea4tnfh", "capability": "search", "subagent": false, "input_summary": "\\bwaited_s\\b.*==|16 <= t\\.waited_s|def test_waiting|FakeClock|clock="}
+{"t": 691.935, "n": 350, "ev": "tool_finished", "call_id": "toolu_01CnHTGUQZWLwZaJ1Ea4tnfh", "ok": true, "duration_s": 0.157}
+{"n": 352, "ev": "resources", "t": 2452961.974, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 353, "ev": "resources", "t": 2452972.011, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 710.899, "n": 353, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RCZurfHrXzcNypS5h7yL5y", "capability": "search", "subagent": false, "input_summary": "test_the_two_criteria_state_a_multiple_and_no_seconds"}
+{"t": 711.021, "n": 354, "ev": "tool_finished", "call_id": "toolu_01RCZurfHrXzcNypS5h7yL5y", "ok": true, "duration_s": 0.122}
+{"t": 711.479, "n": 355, "ev": "tool_started", "name": "Read", "call_id": "toolu_01UThybyUHd4wb49TmuWbsMk", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detail.py"}
+{"t": 711.561, "n": 356, "ev": "tool_finished", "call_id": "toolu_01UThybyUHd4wb49TmuWbsMk", "ok": true, "duration_s": 0.082}
+{"n": 358, "ev": "resources", "t": 2452982.037, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 722.405, "n": 358, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WeRkTMbzdF6hp9JWTMR99D", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_contract_tables.py"}
+{"t": 722.489, "n": 359, "ev": "tool_finished", "call_id": "toolu_01WeRkTMbzdF6hp9JWTMR99D", "ok": true, "duration_s": 0.084}
+{"n": 361, "ev": "resources", "t": 2452992.096, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 723.283, "n": 361, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0199Jy2wBnz7nfx4tDB1Q4ht", "capability": "search", "subagent": false, "input_summary": "research|rsrch|\\| Source \\|"}
+{"t": 723.408, "n": 362, "ev": "tool_finished", "call_id": "toolu_0199Jy2wBnz7nfx4tDB1Q4ht", "ok": true, "duration_s": 0.126}
+{"n": 364, "ev": "resources", "t": 2453002.131, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 365, "ev": "resources", "t": 2453012.174, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 366, "ev": "resources", "t": 2453022.211, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 754.811, "n": 366, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01ShNSk87x31JbYRF41ZYBk8", "capability": "search", "subagent": false, "input_summary": "^### (SIL-B29|LRH-B1)\\b"}
+{"t": 754.891, "n": 367, "ev": "tool_finished", "call_id": "toolu_01ShNSk87x31JbYRF41ZYBk8", "ok": true, "duration_s": 0.08}
+{"t": 755.827, "n": 368, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RsHWWA3NusNf6CoSx8CfU6", "capability": "search", "subagent": false, "input_summary": "hand_over|hand_to_loop|handover\\(|lost\\."}
+{"t": 755.933, "n": 369, "ev": "tool_finished", "call_id": "toolu_01RsHWWA3NusNf6CoSx8CfU6", "ok": true, "duration_s": 0.106}
+{"t": 760.012, "n": 370, "ev": "text", "last_line": "I'm rewording the new durability rule once more so it states a single result."}
+{"t": 761.382, "n": 371, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01JnySg8ia6LGq5J3E1VKA9n", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 761.559, "n": 372, "ev": "tool_finished", "call_id": "toolu_01JnySg8ia6LGq5J3E1VKA9n", "ok": true, "duration_s": 0.177}
+{"n": 374, "ev": "resources", "t": 2453032.243, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 763.086, "n": 374, "ev": "text", "last_line": "Now the hand-off."}
+{"n": 376, "ev": "resources", "t": 2453042.296, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"n": 377, "ev": "resources", "t": 2453052.348, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 783.327, "n": 377, "ev": "tool_started", "name": "Write", "call_id": "toolu_01CcAFXzWstJbvy1mewWfJFC", "capability": "write", "subagent": false, "input_summary": "docs/tasks/fl1.handoff.md"}
+{"t": 783.413, "n": 378, "ev": "tool_finished", "call_id": "toolu_01CcAFXzWstJbvy1mewWfJFC", "ok": true, "duration_s": 0.086}
+{"t": 783.717, "n": 379, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01T3p4UCKw1xzvCAgUEAReSC", "capability": "shell", "subagent": false, "input_summary": "tempergraph self-check a9a3e201900e929cf799f5aea78706ed"}
+{"n": 381, "ev": "resources", "t": 2453062.377, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 193952}
+{"t": 795.726, "n": 381, "ev": "tool_finished", "call_id": "toolu_01T3p4UCKw1xzvCAgUEAReSC", "ok": true, "duration_s": 12.009}
+{"n": 383, "ev": "resources", "t": 2453072.433, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 194768}
+{"t": 806.368, "n": 383, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Rd2MF69k2cvRqTXxwnMxX3", "capability": "search", "subagent": false, "input_summary": "EXI-B30|executor-interface"}
+{"t": 806.44, "n": 384, "ev": "tool_finished", "call_id": "toolu_01Rd2MF69k2cvRqTXxwnMxX3", "ok": true, "duration_s": 0.073}
+{"t": 807.023, "n": 385, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01G3KYbAgLT93RDokfK2Uys1", "capability": "search", "subagent": false, "input_summary": "^"}
+{"t": 807.059, "n": 386, "ev": "tool_finished", "call_id": "toolu_01G3KYbAgLT93RDokfK2Uys1", "ok": true, "duration_s": 0.036}
+{"t": 808.027, "n": 387, "ev": "tool_started", "name": "Grep", "call_id": "toolu_018CSyhKqrniXQKjwtHVk5oS", "capability": "search", "subagent": false, "input_summary": "limit=600|timeout=600|timeout=900|def test_pts_ac1|len\\(prefixes\\)|len\\(_prefixes"}
+{"t": 808.074, "n": 388, "ev": "tool_finished", "call_id": "toolu_018CSyhKqrniXQKjwtHVk5oS", "ok": true, "duration_s": 0.048}
+{"t": 810.963, "n": 389, "ev": "tool_started", "name": "Read", "call_id": "toolu_01JVnF55g8Qbk2pZC8Kbb3Aa", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 811.033, "n": 390, "ev": "tool_finished", "call_id": "toolu_01JVnF55g8Qbk2pZC8Kbb3Aa", "ok": true, "duration_s": 0.07}
+{"n": 392, "ev": "resources", "t": 2453082.467, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 194768}
+{"n": 393, "ev": "resources", "t": 2453092.492, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 194768}
+{"t": 826.993, "n": 393, "ev": "text", "last_line": "One wording fix in the new spec: the work rule should say what the doubled log is compared with."}
+{"t": 828.289, "n": 394, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01XGLNVZf81dbD6EtSh2z8sh", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/run-detail-reading.spec.md"}
+{"t": 828.327, "n": 395, "ev": "tool_finished", "call_id": "toolu_01XGLNVZf81dbD6EtSh2z8sh", "ok": true, "duration_s": 0.038}
+{"t": 828.695, "n": 396, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01T16sUDDVGFxeRMs3uaqyud", "capability": "shell", "subagent": false, "input_summary": "tempergraph self-check a9a3e201900e929cf799f5aea78706ed"}
+{"n": 398, "ev": "resources", "t": 2453102.525, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 194768}
+{"t": 837.697, "n": 398, "ev": "tool_finished", "call_id": "toolu_01T16sUDDVGFxeRMs3uaqyud", "ok": true, "duration_s": 9.002}
+{"n": 400, "ev": "resources", "t": 2453112.554, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 194768}
+{"t": 851.423, "n": 400, "ev": "text", "last_line": "ARTIFACT handoff: docs/tasks/fl1.handoff.md"}
+{"t": 852.856, "n": 401, "ev": "result", "ok": true, "text": "The discovery documents are written, and the check preview shows no failures.\n\n- **Why the preview test fails:** the preview opens no database. The likely writer is the run itself, saving its previous checkpoint in the background while the step runs. I got this from the code and library docs and did not reproduce it. I found no product defect.\n- **Database side files:** they do not count as state. The log's index (`-shm`) and an empty write-ahead log hold no records. This is now DUR-B24 in the durability spec, linked from the preview and run-detail specs.\n- **Run detail timing:** the timed limit is replaced by two counted ones. Building the detail reads at most twice the run log's bytes. Doubling the records that add nothing to the detail at most doubles the interpreter instructions. Both come from reading the code and have not been measured.\n- **New spec:** those rules are in `run-detail-reading.spec.md`, because the existing detail spec had almost no room left under its size limit.\n- **Slowest-tests list:** the existing spec already covers it. pytest ranks setup, call and teardown separately, so the new test should set all three durations.\n\n**One test should now fail:** `test_the_two_criteria_state_a_multiple_and_no_seconds` still looks for the old timed criterion in the detail spec. The code step needs to update it. I ran no tests, since this step only allows the preview.\n\nThe preview's remaining `maybe` lines concern a dependency row and decision-record links that were there before, so I left them.\n\nSources:\n- [LangGraph `invoke` reference](https://reference.langchain.com/python/langgraph/pregel/main/Pregel/invoke)\n- [SQLite WAL-index format](https://www.sqlite.org/walformat.html)\n- [SQLite write-ahead logging](https://www.sqlite.org/wal.html)\n\nARTIFACT handoff: docs/tasks/fl1.handoff.md", "subtype": "success", "is_error": false, "session_id": "6dc03ba7-9143-434e-ab56-bdbac26be8b0"}
+{"n": 402, "ev": "resources", "t": 2453122.58, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 194768}

@@ -1,0 +1,82 @@
+{"t": 4.972, "n": 1, "ev": "session_started", "session_id": "3f366e69-41b0-4d78-b674-97482a642624", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 6.388, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_013FnZp9RTAq1whCGaqbLsbM", "capability": "read", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 6.452, "n": 3, "ev": "tool_finished", "call_id": "toolu_013FnZp9RTAq1whCGaqbLsbM", "ok": true, "duration_s": 0.063}
+{"t": 6.731, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01APksSFYfvenNi1HqmcLEpR", "capability": "read", "subagent": false, "input_summary": "docs/tasks/fl1.triage.md"}
+{"t": 6.82, "n": 5, "ev": "tool_finished", "call_id": "toolu_01APksSFYfvenNi1HqmcLEpR", "ok": true, "duration_s": 0.089}
+{"t": 8.042, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_013Ec3CLJ1Umrs12t4nFZWQR", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 8.12, "n": 7, "ev": "tool_finished", "call_id": "toolu_013Ec3CLJ1Umrs12t4nFZWQR", "ok": true, "duration_s": 0.078}
+{"t": 8.463, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_01TRPNN5fPGCxi1WqcV9A7dY", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 8.517, "n": 9, "ev": "tool_finished", "call_id": "toolu_01TRPNN5fPGCxi1WqcV9A7dY", "ok": true, "duration_s": 0.054}
+{"t": 9.189, "n": 10, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01MYjezJ56J3YjxbN2RyKeQa", "capability": "search", "subagent": false, "input_summary": "Previewing|hash_tree|hash_state"}
+{"t": 9.328, "n": 11, "ev": "tool_finished", "call_id": "toolu_01MYjezJ56J3YjxbN2RyKeQa", "ok": true, "duration_s": 0.139}
+{"t": 10.014, "n": 12, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01FwdAvMk4WC1ExD4XLb2EGv", "capability": "search", "subagent": false, "input_summary": "def open_saver|def open_readonly|class SqliteSaver|SqliteSaver\\b"}
+{"n": 14, "ev": "resources", "t": 2454027.556, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 182544}
+{"t": 10.097, "n": 14, "ev": "tool_finished", "call_id": "toolu_01FwdAvMk4WC1ExD4XLb2EGv", "ok": true, "duration_s": 0.083}
+{"t": 10.888, "n": 15, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01J78m3wCjFspMuYV7Qxnezh", "capability": "search", "subagent": false, "input_summary": "open_saver|open_readonly|def test_dur_ac|^def _|^from|^import"}
+{"t": 10.951, "n": 16, "ev": "tool_finished", "call_id": "toolu_01J78m3wCjFspMuYV7Qxnezh", "ok": true, "duration_s": 0.063}
+{"t": 12.174, "n": 17, "ev": "tool_started", "name": "Read", "call_id": "toolu_01D7WmNdYi2nPDcoHqmrTa9B", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_durability.py"}
+{"t": 12.228, "n": 18, "ev": "tool_finished", "call_id": "toolu_01D7WmNdYi2nPDcoHqmrTa9B", "ok": true, "duration_s": 0.054}
+{"t": 12.678, "n": 19, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SstGPrcgrD2EaomCvvEA1k", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/checkpoint.py"}
+{"t": 12.75, "n": 20, "ev": "tool_finished", "call_id": "toolu_01SstGPrcgrD2EaomCvvEA1k", "ok": true, "duration_s": 0.072}
+{"t": 13.462, "n": 21, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01KTDuQcw5GUNDqbAqw3izgq", "capability": "search", "subagent": false, "input_summary": "detail"}
+{"t": 13.517, "n": 22, "ev": "tool_finished", "call_id": "toolu_01KTDuQcw5GUNDqbAqw3izgq", "ok": true, "duration_s": 0.056}
+{"t": 14.21, "n": 23, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RSzDWzKra7nhZ4YLM1iTGW", "capability": "search", "subagent": false, "input_summary": "DUR-B24|DUR-AC24|DUR-B4"}
+{"t": 14.327, "n": 24, "ev": "tool_finished", "call_id": "toolu_01RSzDWzKra7nhZ4YLM1iTGW", "ok": true, "duration_s": 0.117}
+{"t": 15.69, "n": 25, "ev": "tool_started", "name": "Read", "call_id": "toolu_0167chYdoLj5US4GV2oVZqXH", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/durability-and-resume.spec.md"}
+{"t": 15.738, "n": 26, "ev": "tool_finished", "call_id": "toolu_0167chYdoLj5US4GV2oVZqXH", "ok": true, "duration_s": 0.048}
+{"t": 16.229, "n": 27, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WdWx2w24Nve9wnZ744TkoQ", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detail.py"}
+{"t": 16.305, "n": 28, "ev": "tool_finished", "call_id": "toolu_01WdWx2w24Nve9wnZ744TkoQ", "ok": true, "duration_s": 0.076}
+{"t": 18.61, "n": 29, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Rh2excG7z4Aj8DvrynutaD", "capability": "search", "subagent": false, "input_summary": "Previewing"}
+{"t": 18.755, "n": 30, "ev": "tool_finished", "call_id": "toolu_01Rh2excG7z4Aj8DvrynutaD", "ok": true, "duration_s": 0.145}
+{"t": 19.487, "n": 31, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01E1S91d1cykNvJKTNZUycb6", "capability": "search", "subagent": false, "input_summary": "def (wait|detail)\\(|def (wait|status)\\b"}
+{"t": 19.607, "n": 32, "ev": "tool_finished", "call_id": "toolu_01E1S91d1cykNvJKTNZUycb6", "ok": true, "duration_s": 0.12}
+{"n": 34, "ev": "resources", "t": 2454037.598, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183888}
+{"t": 20.745, "n": 34, "ev": "text", "last_line": "I'm writing the phase 1 tests now: the `hash_state` helper, the preview comparison with saves held, and the new read-only verbs test."}
+{"t": 22.332, "n": 35, "ev": "tool_started", "name": "Edit", "call_id": "toolu_012t4xFtTNvtkSpcgBU7HkGz", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 22.48, "n": 36, "ev": "tool_finished", "call_id": "toolu_012t4xFtTNvtkSpcgBU7HkGz", "ok": true, "duration_s": 0.148}
+{"t": 24.109, "n": 37, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01TwsPTBrJ9qPymPpfGUqkPN", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 24.183, "n": 38, "ev": "tool_finished", "call_id": "toolu_01TwsPTBrJ9qPymPpfGUqkPN", "ok": true, "duration_s": 0.074}
+{"t": 26.865, "n": 39, "ev": "tool_started", "name": "Edit", "call_id": "toolu_0185sojpe43KstS4euWJ94V3", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 26.927, "n": 40, "ev": "tool_finished", "call_id": "toolu_0185sojpe43KstS4euWJ94V3", "ok": true, "duration_s": 0.062}
+{"t": 29.623, "n": 41, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01LeihjXk9mRAZyPp8zQYT1A", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 29.789, "n": 42, "ev": "tool_finished", "call_id": "toolu_01LeihjXk9mRAZyPp8zQYT1A", "ok": true, "duration_s": 0.166}
+{"n": 44, "ev": "resources", "t": 2454047.636, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 184592}
+{"t": 30.709, "n": 44, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01K3uaooS69M2UZq5iS5Bjpm", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 30.769, "n": 45, "ev": "tool_finished", "call_id": "toolu_01K3uaooS69M2UZq5iS5Bjpm", "ok": true, "duration_s": 0.06}
+{"t": 31.479, "n": 46, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01JBP5zPm7sVUNmcvi1g1P1t", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 31.638, "n": 47, "ev": "tool_finished", "call_id": "toolu_01JBP5zPm7sVUNmcvi1g1P1t", "ok": true, "duration_s": 0.159}
+{"t": 34.579, "n": 48, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01JjxsUXxjxMti2SgJLekHkk", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_durability.py"}
+{"t": 34.661, "n": 49, "ev": "tool_finished", "call_id": "toolu_01JjxsUXxjxMti2SgJLekHkk", "ok": true, "duration_s": 0.081}
+{"t": 35.738, "n": 50, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01PrmXqNcQCfxBHkqWHZLSL8", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_durability.py"}
+{"t": 35.814, "n": 51, "ev": "tool_finished", "call_id": "toolu_01PrmXqNcQCfxBHkqWHZLSL8", "ok": true, "duration_s": 0.076}
+{"t": 36.4, "n": 52, "ev": "tool_started", "name": "Bash", "call_id": "toolu_014y42bgzL9tPe9A8VeMMnw6", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_self_check.py tests/test_durability.py"}
+{"n": 54, "ev": "resources", "t": 2454057.655, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 189648}
+{"n": 55, "ev": "resources", "t": 2454067.678, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 189664}
+{"n": 56, "ev": "resources", "t": 2454077.715, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 192304}
+{"n": 57, "ev": "resources", "t": 2454087.877, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 192304}
+{"n": 58, "ev": "resources", "t": 2454097.952, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 192304}
+{"n": 59, "ev": "resources", "t": 2454107.984, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 192304}
+{"n": 60, "ev": "resources", "t": 2454118.093, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 192304}
+{"t": 103.019, "n": 60, "ev": "tool_finished", "call_id": "toolu_014y42bgzL9tPe9A8VeMMnw6", "ok": true, "duration_s": 66.619}
+{"t": 107.853, "n": 61, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01YSXY17BXCZQNePsKiLR632", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_self_check.py"}
+{"t": 107.895, "n": 62, "ev": "tool_finished", "call_id": "toolu_01YSXY17BXCZQNePsKiLR632", "ok": true, "duration_s": 0.042}
+{"t": 108.333, "n": 63, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01UkuFWqyUSY3MKc18dqzGg8", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && ruff check tests/conftest.py tests/test_self_check.py tests/test_durability.py"}
+{"t": 109.512, "n": 64, "ev": "tool_finished", "call_id": "toolu_01UkuFWqyUSY3MKc18dqzGg8", "ok": true, "duration_s": 1.179}
+{"n": 66, "ev": "resources", "t": 2454128.111, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 192880}
+{"t": 111.155, "n": 66, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01FdgY282YFhqqWDVT6bvUbx", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_self_check.py tests/test_durability.py"}
+{"n": 68, "ev": "resources", "t": 2454138.144, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 194032}
+{"n": 69, "ev": "resources", "t": 2454148.196, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 194032}
+{"n": 70, "ev": "resources", "t": 2454158.229, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 194032}
+{"n": 71, "ev": "resources", "t": 2454168.349, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 194032}
+{"n": 72, "ev": "resources", "t": 2454178.38, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 194032}
+{"n": 73, "ev": "resources", "t": 2454188.401, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 194032}
+{"t": 171.698, "n": 73, "ev": "tool_finished", "call_id": "toolu_01FdgY282YFhqqWDVT6bvUbx", "ok": true, "duration_s": 60.543}
+{"t": 173.032, "n": 74, "ev": "tool_started", "name": "Edit", "call_id": "toolu_017MyLTg1EZmTBZbQbzawTR5", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 173.11, "n": 75, "ev": "tool_finished", "call_id": "toolu_017MyLTg1EZmTBZbQbzawTR5", "ok": true, "duration_s": 0.077}
+{"t": 173.331, "n": 76, "ev": "tool_started", "name": "Bash", "call_id": "toolu_016zyRwd2tgmiMTEEz6K4xhE", "capability": "shell", "subagent": false, "input_summary": "git status"}
+{"t": 174.617, "n": 77, "ev": "tool_finished", "call_id": "toolu_016zyRwd2tgmiMTEEz6K4xhE", "ok": true, "duration_s": 1.286}
+{"n": 79, "ev": "resources", "t": 2454198.425, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 194368}
+{"t": 181.461, "n": 79, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01PgJTJA3Smp1MmUgeuk1sQp", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 181.537, "n": 80, "ev": "tool_finished", "call_id": "toolu_01PgJTJA3Smp1MmUgeuk1sQp", "ok": true, "duration_s": 0.076}
+{"t": 183.512, "n": 81, "ev": "text", "last_line": "ARTIFACT phase_note: Phase 1 rows 1.1-1.3 built (hash_state in conftest.py, preview test with saves held, new DUR-AC24 test); ran tests/test_self_check.py and tests/test_durability.py (16 passed) and…"}
+{"t": 184.188, "n": 82, "ev": "result", "ok": true, "text": "Phase 1 is built: rows 1.1–1.3 are marked and the plan is `in-progress`. `test_self_check.py` and `test_durability.py` ran together with 16 passed, and `ruff check` was clean on the three changed files. All three rows are guard rows, so there was no failing run to see first.\n\nARTIFACT phase_note: Phase 1 rows 1.1-1.3 built (hash_state in conftest.py, preview test with saves held, new DUR-AC24 test); ran tests/test_self_check.py and tests/test_durability.py (16 passed) and ruff check on the three files; test_shared_files.py, which subclasses Previewing, was not run as no row names it; deviations: none.", "subtype": "success", "is_error": false, "session_id": "3f366e69-41b0-4d78-b674-97482a642624"}

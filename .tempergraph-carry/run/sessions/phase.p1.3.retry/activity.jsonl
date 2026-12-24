@@ -1,0 +1,28 @@
+{"t": 4.131, "n": 1, "ev": "session_started", "session_id": "d8e67303-caab-4528-bb09-83258738c56e", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 5.41, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_019r3wStGG4XgckazTGZTotK", "capability": "read", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 5.504, "n": 3, "ev": "tool_finished", "call_id": "toolu_019r3wStGG4XgckazTGZTotK", "ok": true, "duration_s": 0.095}
+{"t": 6.057, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Dw7s4eR3vexQKLpJYK4Fzi", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 6.124, "n": 5, "ev": "tool_finished", "call_id": "toolu_01Dw7s4eR3vexQKLpJYK4Fzi", "ok": true, "duration_s": 0.067}
+{"t": 6.226, "n": 6, "ev": "tool_started", "name": "Bash", "call_id": "toolu_018adNCye1AfzQUs5Z3GqFWj", "capability": "shell", "subagent": false, "input_summary": "git status"}
+{"t": 7.748, "n": 7, "ev": "tool_finished", "call_id": "toolu_018adNCye1AfzQUs5Z3GqFWj", "ok": true, "duration_s": 1.523}
+{"n": 9, "ev": "resources", "t": 2454368.712, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180592}
+{"t": 10.795, "n": 9, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01D7MmV1Tgz9mxHmdgD5oAzY", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 10.868, "n": 10, "ev": "tool_finished", "call_id": "toolu_01D7MmV1Tgz9mxHmdgD5oAzY", "ok": true, "duration_s": 0.073}
+{"t": 11.457, "n": 11, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Eb1Asg5bCsqz4rQJN18QLq", "capability": "search", "subagent": false, "input_summary": "hash_state|DUR-AC24|CHK-AC6|RLock"}
+{"t": 11.571, "n": 12, "ev": "tool_finished", "call_id": "toolu_01Eb1Asg5bCsqz4rQJN18QLq", "ok": true, "duration_s": 0.114}
+{"t": 12.889, "n": 13, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01JyRELMcSqBdDu83EzY47Qq", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_self_check.py tests/test_durability.py"}
+{"t": 13.271, "n": 14, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Tc1oXuZki6LHfrpiyfVqqA", "capability": "shell", "subagent": false, "input_summary": "ruff check plugins/tempergraph/engine/tests/conftest.py plugins/tempergraph/engine/tests/test_self_check.py plugins/tempergraph/engine/tests/test_durability.py"}
+{"n": 16, "ev": "resources", "t": 2454378.746, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181408}
+{"n": 17, "ev": "resources", "t": 2454388.78, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181408}
+{"n": 18, "ev": "resources", "t": 2454398.827, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181776}
+{"n": 19, "ev": "resources", "t": 2454408.927, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181776}
+{"n": 20, "ev": "resources", "t": 2454418.98, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181776}
+{"n": 21, "ev": "resources", "t": 2454429.021, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181776}
+{"n": 22, "ev": "resources", "t": 2454439.056, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181776}
+{"t": 85.563, "n": 22, "ev": "tool_finished", "call_id": "toolu_01JyRELMcSqBdDu83EzY47Qq", "ok": true, "duration_s": 72.674}
+{"t": 87.031, "n": 23, "ev": "tool_finished", "call_id": "toolu_01Tc1oXuZki6LHfrpiyfVqqA", "ok": true, "duration_s": 73.76}
+{"t": 89.038, "n": 24, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Nt2NaiMu99zwG26Zjpf1Lc", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 89.117, "n": 25, "ev": "tool_finished", "call_id": "toolu_01Nt2NaiMu99zwG26Zjpf1Lc", "ok": true, "duration_s": 0.079}
+{"n": 27, "ev": "resources", "t": 2454449.087, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183888}
+{"t": 92.236, "n": 27, "ev": "text", "last_line": "ARTIFACT phase_note: Phase 1 built (rows 1.1-1.3 marked); this attempt named DUR-AC24 beside DUR-B24 in the `hash_state` docstring in tests/conftest.py and marked row 1.1; ran tests/test_self_check.p…"}
+{"t": 92.984, "n": 28, "ev": "result", "ok": true, "text": "Phase 1 is finished: rows 1.1, 1.2 and 1.3 are all marked.\n\n- **Change in this attempt:** I named DUR-AC24 in the docstring of `hash_state` in `conftest.py`, next to DUR-B24, and marked row 1.1 again. Following the review note, I'm not repeating the earlier `UPSTREAM expand` claim. The test that actually exercises DUR-AC24 is still `test_reads_change_only_a_readers_side_files` in `test_durability.py`.\n- **Tests:** `test_self_check.py` and `test_durability.py` gave 16 passed, and `ruff check` passed on those two files and `conftest.py`.\n- **Not run:** `test_shared_files.py`, which subclasses `Previewing`, isn't named by any row in this phase.\n\nARTIFACT phase_note: Phase 1 built (rows 1.1-1.3 marked); this attempt named DUR-AC24 beside DUR-B24 in the `hash_state` docstring in tests/conftest.py and marked row 1.1; ran tests/test_self_check.py and tests/test_durability.py (16 passed), ruff clean on those and conftest.py; test_shared_files.py (subclasses Previewing) not run since no row of the phase names it; deviations: none.", "subtype": "success", "is_error": false, "session_id": "d8e67303-caab-4528-bb09-83258738c56e"}
