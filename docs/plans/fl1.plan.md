@@ -1,7 +1,7 @@
 ---
 task: fl1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/run-detail-reading.spec.md, plugins/tempergraph/docs/specs/durability-and-resume.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/temperspec-tgraph/docs/specs/package-test-suite.spec.md, plugins/tempergraph/docs/specs/supervision-cost.spec.md, plugins/tempergraph/docs/specs/run-control.spec.md]
 ---
 

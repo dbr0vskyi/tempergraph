@@ -1,5 +1,14 @@
 # Code report: fl1
 
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | No test through a public entry point exists, because the criterion asks what this report says about one-off failures made on purpose, which are shown under Evidence and were not committed. |
+| AC 2 | done | `plugins/tempergraph/engine/tests/test_self_check.py::test_a_preview_writes_no_state_and_spends_no_budget` |
+| AC 3 | done | No test exists, because the task asks that the 50 repeats be made once by the step and not by the suite, and their numbers are in the repeats table under Evidence. |
+| AC 4 | done | `plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py::test_rct_ac14_a_now_request_is_recorded_when_taken` |
+
 ## Evidence
 
 Measured on 2026-12-24 on the run's machine (Raspberry Pi, 4 cores, Python 3.13.5, pytest 9.2.0), with `-n 0`. All fault code, old-form copies, repeat parameters and load fixtures were temporary and are not committed.
@@ -136,3 +145,23 @@ The list covers the calls of `hash_tree`, `hash_state`, `stat_tree` and of every
 | package `_digest`: `test_regeneration_declaration.py:145-160`, `test_file_spec_index.py:140-142` | no: repository files | cannot |
 
 The example packages' tests (`release-notes-tgraph`, `doc-refresh-tgraph`) read no folder in these ways.
+
+## Verification
+
+What the phases' own runs showed. No phase ran a verification command of the plan in full; those are run by the final preview and the gate.
+
+- `cd plugins/tempergraph/engine && python -m pytest`: the phases ran only the changed test files, which passed: `test_self_check.py` with `test_durability.py` (16 tests), `test_stop_now_reaches_sessions.py`, `test_detail.py` and `test_supervision_cost.py` together (74 tests), and `test_detail.py` again after the repeats (27 tests).
+- `cd plugins/temperspec-tgraph && python -m pytest`: the phases ran only `tests/test_package_suite_runner.py`, which passed (8 tests).
+- `cd plugins/tempergraph/engine && ruff check src tests`: the phases ran `ruff check` on single changed test files, which passed; on `plugins/temperspec-tgraph/tests/test_package_suite_runner.py`, which this command does not cover, it passed too.
+
+The code step changed no source file, so no spec outside the plan's front matter was read for a behaviour the change could make false.
+
+## Deviations
+
+- Row 4.1: the plan's list of upper bounds lacked `test_schedule_tick.py:104`, `test_commands_left_to_the_gate.py:90`, `test_command_turn_scripts.py:155`, `test_command_turn_worker.py:183` and the package's `test_owner_pause.py:309,311`. All are classed and kept, so section 0's statement that the package's tests hold no such limit is wrong. Some timing commands may have run side by side, which only raises a figure. The verdicts rest on searches and on reading the doubtful tests, not on opening every listed test.
+- Row 5.1: the loaded `now` stop series ran twice, the second time with an added assert that the busy processes were still alive; the later load fixtures carry it too.
+- Row 6.1: one extra batch of 10 of the preview's series alone passed untimed and is not counted.
+- Rows 7.1 to 9.1: loaded runs added `-rP -s` or an assert at the end to show that the busy processes were still running, and notes were added under the repeats table where a loaded series was no slower than the series alone.
+- Row 10.1: the imported criterion test takes no `_round` argument, so it was repeated through a temporary wrapper in `test_supervision_cost.py`, since removed.
+- Evidence: the phases recorded that the injected causes of the hook test and of the `now` stop test differ from the plan's; the causes used are stated there.
+- No row is left unmarked.
