@@ -200,7 +200,7 @@
         "IMD-AC9",
         "IMD-AC10"
       ],
-      "line": "`attention` and `report --loop` say when the loop's hold on findings failed twice in a row; findings with no fix read `no fix recorded yet`.",
+      "line": "`attention` and `report --loop` say when the loop's hold on findings failed two or more times in a row; findings with no fix say so.",
       "group": "Improvement loop",
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
     },
@@ -406,16 +406,16 @@
     }
   ],
   "release": {
-    "title": "Check results tied to the commit, less waiting, judges at declared effort",
-    "intro": "A command that reads a commit runs again when that commit moves, and a result from an outside source such as your CI can stand in for a long test suite. Quick commands start beside another run's suite, every waiting item is named, and judges run at the effort they declare. Some entries are specifications that are not built yet.",
+    "title": "Check results you can trust after a commit, and less waiting for tests",
+    "intro": "A result from before a commit is no longer taken for a result of that commit. Your own CI can stand in for a long test suite, quick commands no longer wait for another run's suite, and judges run at the effort their workflow declares. Some entries are groundwork: specifications that are not built yet.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **stale** judge score is one the engine no longer trusts as current; the **base** is the commit a run's change is measured from.",
-    "summary": "A passed check rests on the tree it judged: a stored command result is not reused after a commit the command reads has moved. A result from an outside source such as your CI can stand in for a long suite, quick commands no longer wait for another run's suite, every waiting item has its own command in `why`, and judges run at the effort their workflow declares.",
+    "summary": "Passed checks mean more: a stored result of a command that reads a commit is not reused once that commit has moved. There is less waiting: a result from an outside source such as your CI can stand in for a long suite, and quick commands start beside another run's suite. `why` gives every waiting item its own command, and judges run at the effort their workflow declares.",
     "highlights": [
-      "A passed check is easier to trust: a stored command result is not reused after a commit the command reads has moved, and a command whose tree changed while it waited is marked `tree_moved`, so no gate passes on it.",
-      "A result from an outside source, such as your CI, can stand in for a long test suite. Off by default: set `run.outside_results` and declare `outside_sources` in `tempergraph.commands.json`. A result is used only when tied to the same tree, and the run needs a worktree.",
+      "A passed check means more: the stored result of a command that reads a commit is not reused once that commit has moved, so a gate no longer takes a result from before a change for a result of the change.",
+      "Your CI can stand in for a long test suite: declare it as an outside source in `tempergraph.commands.json` and switch on `run.outside_results` (off by default). A result is used only when it belongs to exactly the same code, and the run needs its own worktree.",
       "Less waiting: a command that names only test files, or that earlier runs show to be quick, starts at once beside another run's suite. Whole suites still take turns.",
       "Every waiting item is named: when several items of a mapped step wait for you, `why` shows each with its own blockers and resume command, and `attention` gives each its waiting time.",
-      "Judges run at the effort their workflow declares, where before none was sent an effort. `evals bar` now says in words why a score is stale, for example that the engine's judge instructions changed.",
+      "Judges run at the effort their workflow declares; before, no effort was sent to them. When a judge's score is out of date, `evals bar` says why in words.",
       "A new workflow starts with judge cases built from your met and unmet examples, and `author verify` says when the judges were not measured.",
       "One step of a workflow can be tested alone: a step case can hand it the files of earlier steps and expect a stop, `evals run --kind step --unit` runs one unit's cases, and a mapped step's case names the one item it runs on.",
       "Verifying an unchanged package leaves its stamp and authoring files as they are, so a run's tree stays the same and a stored command result stays reusable."
