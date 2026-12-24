@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "UNMET: PPD-B20 wants the record's finding decided as a final exit's findings are, 'with no model session'. (a) defects.py:299-302 takes dry_run only from legacy_dry_run and passes no loop_autonomy, lift or loop_issue_cap. runner.py:643-675 resolves run.loop_dry_run and loop_autonomy from the thread's options and settings. legacy_dry_run (run/log.py:332-334) returns False once a settings_resolved …",
+      "fix": "Resolve dry run, loop_autonomy, lift and issue cap as runner.hand_to_loop does, skip autonomy.act for a ticket with the defect lens, and test both.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/engine/src/tempergraph/improve/defects.py:294-308; plugins/tempergraph/engine/src/tempergraph/improve/child.py:816-825",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-related",
+      "evidence": "PARTIAL: No related behaviour is literally false. PRP-B23 (the loop's own proposer, over 'this run's findings') and PRP-B31 (level and loop_autonomy at a final exit) now depend on a new caller of the loop child (defects.py:300, child.py:822), and no test covers a defect pass at propose/trial or with a settings hold. Read against the diff: FFR-B1/B4/B11/B12, HLF-B1/B7/B11, IMD-B8/B13/B22/B23/B27/B…",
+      "fix": "Add a test of a defect pass at autonomy propose in stable mode and with loop_autonomy=record.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/improve/child.py:816-825",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: PPD-AC4 is asserted weakly. test_defect_records_note.py:39-65 checks the canary in the notes file (line 52), never in the thread listing of a note written by `improve defect`, and never runs `improve defects --workflow` (the aggregate row). The listing test (test_defect_records_read.py:66-67) hand-writes its note. The carried test's state-commit assertion runs only `if code == 0` (note.p…",
+      "fix": "Assert the canary appears in `improve defects <thread>`, is absent from the --workflow table, and that carry push succeeds before grepping.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_defect_records_note.py:39-79",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

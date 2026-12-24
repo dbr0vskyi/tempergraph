@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-code-related",
+      "evidence": "PARTIAL: Statement for decision-reasons.spec.md: 'names none (searched 17 files, 84 modules, 84 identifiers; 4 behaviours)'. I read the reader results for the other specs, and the diff adds a lens, a cause entry, a parameter and a ticket flag with no contradiction found. The report admits that specs outside the plan's list were not searched, and some related behaviours (for example the loop repor…",
+      "fix": "Search the related specs listed in the evidence for behaviours that the new lens and report member make false.",
+      "status": "PARTIAL",
+      "place": "docs/tasks/le1.report.md deviations (specs read for step 7)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

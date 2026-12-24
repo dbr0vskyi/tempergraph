@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-orchestrator-skill.8.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/le1/sessions/code.spec-orchestrator-skill.8.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T10:45:05.457Z",
+  "ended_at": "2026-12-24T10:45:14.012Z",
+  "session_id": "17bad5a2-5d0c-4977-ae6e-47411d4dabf7",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3735653,
+  "cli_version": "2.1.357"
+}

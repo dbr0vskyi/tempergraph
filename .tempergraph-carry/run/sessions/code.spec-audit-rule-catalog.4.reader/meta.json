@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-audit-rule-catalog.4.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/le1/sessions/code.spec-audit-rule-catalog.4.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-23T11:05:46.927Z",
+  "ended_at": "2026-12-23T11:06:01.733Z",
+  "session_id": "2a668562-ece9-4315-ae0f-142055cd995b",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1560904,
+  "cli_version": "2.1.332"
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 8,
+  "blockers": [
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: PPD-AC8 says records that differ in one of workflow, kind and criterion do not share a fingerprint. test_defect_records_finding.py:66-70 varies only kind and criterion (`assert len({...}) == 3`), and no defect test varies the workflow, so a fingerprint that ignored the workflow would pass. SHL-AC10: test_shell_skills.py:160-168 searches the whole skill file, not the exit-0 step, and asse…",
+      "fix": "Assert that two workflows' records of the same kind and criterion have different fingerprints; assert the 'when to record' sentence inside the exit-0 step.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_defect_records_finding.py:45-84; plugins/tempergraph/engine/tests/test_shell_skills.py:157-168",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

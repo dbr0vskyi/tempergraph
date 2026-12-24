@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-security.5.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/le1/sessions/code.spec-security.5.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-23T14:40:49.045Z",
+  "ended_at": "2026-12-23T14:40:58.991Z",
+  "session_id": "3ec5d1ce-9e62-4738-8309-1546b6bbcd83",
+  "model": "claude-sonnet-5-5",
+  "pgid": 3276324,
+  "cli_version": "2.1.332"
+}

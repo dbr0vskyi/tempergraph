@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-examined",
+      "evidence": "PARTIAL: Items 1-8 name files and lines I opened, and each holds what the item says (e.g. defects.py:99 `units, criteria = names.of(spec)`; improve_defects.py:76-77 writer from caller kind; defects.py:255 `if seen[k] > have.get(k, 0):`; filing.py:279-280 agent_record; loop_report.py:158 per_run). Item 9 cites SKILL.md:50, which holds the record call. It also cites post-pass-defect-records.spec.md…",
+      "fix": "Cite the spec behaviour that covers the operate skill's record-a-defect text, with lines that hold it.",
+      "status": "PARTIAL",
+      "place": ".tempergraph/review/findings.md, Examined item 9 (spec citations at post-pass-defect-records.spec.md:166 and plugin-shell.spec.md:109)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

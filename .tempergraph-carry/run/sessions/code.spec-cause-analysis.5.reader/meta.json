@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-cause-analysis.5.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/le1/sessions/code.spec-cause-analysis.5.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-23T14:40:19.921Z",
+  "ended_at": "2026-12-23T14:40:30.658Z",
+  "session_id": "cf855267-ed31-428f-8566-8635cd3b367f",
+  "model": "claude-sonnet-5-5",
+  "pgid": 3269636,
+  "cli_version": "2.1.332"
+}

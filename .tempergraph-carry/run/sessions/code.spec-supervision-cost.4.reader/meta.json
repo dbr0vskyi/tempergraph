@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-supervision-cost.4.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/le1/sessions/code.spec-supervision-cost.4.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-23T11:04:45.768Z",
+  "ended_at": "2026-12-23T11:05:00.865Z",
+  "session_id": "4891f185-7d19-457c-9777-e7b22f5a1e99",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1558034,
+  "cli_version": "2.1.332"
+}

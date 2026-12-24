@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-label-proposals-and-bulk-confirmati.4.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/le1/sessions/code.spec-label-proposals-and-bulk-confirmati.4.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-23T11:07:35.239Z",
+  "ended_at": "2026-12-23T11:07:44.520Z",
+  "session_id": "08694746-2a17-47f3-a0a4-6fbfa3a4762b",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1572278,
+  "cli_version": "2.1.332"
+}
