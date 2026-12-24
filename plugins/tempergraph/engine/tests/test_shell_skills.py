@@ -155,11 +155,14 @@ def test_operator_marks_its_answers_and_waits_once() -> None:
 
 
 def test_operator_records_a_defect_found_after_a_pass() -> None:
-    """SHL-AC10, AC 9: the operator skill names `improve defect` with every option of a record, options the CLI
-    parser builds, as `--as-agent`, and says an agent's record files no issue by default."""
-    text = (PLUGIN / "skills" / "operate" / "SKILL.md").read_text(encoding="utf-8")
+    """SHL-AC10, AC 9: the operator skill's step for exit 0 names `improve defect` with every option of a record,
+    options the CLI parser builds, as `--as-agent`, and says an agent's record files no issue by default."""
+    skill = (PLUGIN / "skills" / "operate" / "SKILL.md").read_text(encoding="utf-8")
+    steps = [s for s in re.split(r"(?m)^(?=\d+\. |## )", skill) if re.match(r"\d+\. \*\*On exit 0\*\*", s)]
+    assert len(steps) == 1, "one numbered step handles exit 0"
+    text = " ".join(steps[0].split())
     calls = [c for c in CALL.findall(text) if c.startswith("improve defect ")]
-    assert calls, "no `improve defect` call"
+    assert calls, "no `improve defect` call in the step for exit 0"
     call = calls[0]
     given = set(re.findall(r"--[a-z-]+", call))
     assert {"--unit", "--criterion", "--kind", "--severity", "--decidable", "--as-agent"} <= given
