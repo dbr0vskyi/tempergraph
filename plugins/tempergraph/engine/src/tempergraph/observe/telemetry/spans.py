@@ -347,7 +347,9 @@ class _Builder:
         _put(span, n.SCORE_LABEL, verdict, event.attributes)
         span.events.append(event)
         visit, parent = self.unit(segment, unit, start)
-        if r.get("token") != "RETRY":
+        token = r.get("token")
+        # the unit goes on after a retry and after a map's item (`NEXT`); an item's pause or stop leaves it to the others
+        if token not in ("RETRY", "NEXT") and (item is None or token == "PROCEED"):
             parent.closed = True
         attempt.span.closed = True
         self.gates[(unit, visit, item)] = self.gates.get((unit, visit, item), 0) + 1

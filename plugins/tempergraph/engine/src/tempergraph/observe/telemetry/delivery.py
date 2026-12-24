@@ -2,12 +2,15 @@
 TEL-B60, CST-B31).
 
 `<sink>.key` is the sink's secret key. `<sink>.otlp/` holds the requests that were not accepted, one whole file of
-OTLP JSON each, so a new one never races a flush. `<sink>.state.json` says since when sending has failed.
+OTLP JSON each, so a new one never races a flush. A request's file name ends in the mark of the state root it came
+from, and `<mark>.root` holds that root's path: a flush sends the request only to the receiver that root's `sinks.json`
+files give the sink's name, as a row's reference does. `<sink>.state.json` says since when sending has failed.
 """
 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import secrets
@@ -20,7 +23,6 @@ from typing import Any
 
 from tempergraph.docs import write_json
 from tempergraph.observe import sinks
-from tempergraph.observe.rows import read_index
 from tempergraph.observe.telemetry import config, wire
 from tempergraph.observe.telemetry.spans import Span
 from tempergraph.store.layout import now_iso
@@ -77,18 +79,28 @@ def outbox(home: Path, name: str) -> Path:
     return home / "outbox" / f"{name}.otlp"
 
 
-def keep(home: Path, name: str, document: Mapping[str, Any]) -> None:
-    """One request into the outbox: written whole, owner-only, then renamed into place."""
-    folder = outbox(home, name)
-    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".", suffix=".tmp")  # mode 0600
+def _write(path: Path, text: str) -> None:
+    """A file of the outbox: written whole, owner-only, then renamed into place."""
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")  # mode 0600
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(document, fh)
-        os.replace(tmp, folder / f"{time.time_ns():020d}-{os.getpid()}-{secrets.token_hex(4)}.json")
+            fh.write(text)
+        os.replace(tmp, path)
     finally:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
+
+
+def keep(home: Path, name: str, document: Mapping[str, Any], state_root: Path | None = None) -> None:
+    """One request into the outbox, marked with the state root whose run made it; None for the home folder's own."""
+    folder = outbox(home, name)
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    mark = ""
+    if state_root is not None:
+        root = str(state_root.resolve())
+        mark = "." + hashlib.sha256(root.encode("utf-8")).hexdigest()[:16]
+        _write(folder / f"{mark[1:]}.root", root)  # before the request, so no request lacks it
+    _write(folder / f"{time.time_ns():020d}-{os.getpid()}-{secrets.token_hex(4)}{mark}.json", json.dumps(document))
 
 
 def note(home: Path, name: str, error: str | None) -> None:
@@ -123,7 +135,8 @@ class Tally:
     failed: int = 0
 
 
-def deliver(home: Path, sink: config.OtlpSink, resource: Mapping[str, Any], found: Sequence[Span]) -> Tally:
+def deliver(home: Path, sink: config.OtlpSink, resource: Mapping[str, Any], found: Sequence[Span],
+            state_root: Path | None = None) -> Tally:
     """Sends `found` batch by batch. What is not accepted goes to the outbox, and after a failed connection or a
     timeout so does all that is left."""
     requests, failed = documents(resource, found)
@@ -140,7 +153,7 @@ def deliver(home: Path, sink: config.OtlpSink, resource: Mapping[str, Any], foun
             tally.sent += wire.count(document)
             continue
         try:
-            keep(home, sink.name, document)
+            keep(home, sink.name, document, state_root)
             tally.queued += wire.count(document)
         except OSError:
             tally.failed += wire.count(document)
@@ -152,21 +165,22 @@ def deliver(home: Path, sink: config.OtlpSink, resource: Mapping[str, Any], foun
 # -- the flush ------------------------------------------------------------------------------------------------
 
 
-def _configured(home: Path, name: str, state_root: Path | None) -> config.OtlpSink | None:
-    """The sink as it is configured now: for the given state root, else for one of the machine's state roots."""
-    roots: list[Path | None] = [state_root]
-    roots += [Path(str(e.get("path"))) for e in read_index(home) if e.get("path")]
-    for index, root in enumerate(roots):
-        try:
-            entries = sinks.otlp_entries(home, root)
-        except sinks.SinkConfigError:
-            if index == 0:
-                raise
-            continue
-        for entry in entries:
-            if str(entry.get("name")) == name:
-                return config.read(entry, home)
-    return None
+def _target(home: Path, name: str, folder: Path, mark: str) -> config.OtlpSink | str:
+    """Where the requests with this mark go as things are configured now, or why they stay. A request of a state root
+    goes where that root's files and the home folder's send the sink's name; of a root that is gone, nowhere, since
+    what it named cannot be read."""
+    try:
+        root = Path((folder / f"{mark}.root").read_text(encoding="utf-8")) if mark else None
+        entries = sinks.otlp_entries(home, root) if root is None or root.is_dir() else []
+    except sinks.SinkConfigError as exc:
+        return str(exc)
+    except OSError:
+        return "failed"
+    for entry in entries:
+        if str(entry.get("name")) == name:
+            sink = config.read(entry, home)
+            return sink.reason or sink
+    return "no longer configured"
 
 
 def _read(path: Path) -> dict[str, Any] | None:
@@ -177,11 +191,24 @@ def _read(path: Path) -> dict[str, Any] | None:
     return doc if isinstance(doc, dict) else None
 
 
-def _send_waiting(home: Path, sink: config.OtlpSink, folder: Path, result: dict[str, Any]) -> None:
-    """In name order; only an accepted file is removed, and a failed connection or a timeout ends it (TEL-B60)."""
-    transport = wire.transport(sink)
-    failed = False
+def _send_waiting(home: Path, name: str, folder: Path, result: dict[str, Any]) -> None:
+    """In name order; only an accepted file is removed, and a failed connection or a timeout ends the sending to that
+    receiver (TEL-B60)."""
+    targets: dict[str, tuple[str, wire.Transport] | str] = {}  # by mark: the receiver and the way to it
+    down: set[str] = set()
+    failure: str | None = None
     for path in sorted(folder.glob("*.json")):
+        mark = path.stem.partition(".")[2]
+        if mark not in targets:
+            found = _target(home, name, folder, mark)
+            targets[mark] = found if isinstance(found, str) else (found.endpoint, wire.transport(found))
+        target = targets[mark]
+        if isinstance(target, str):
+            result["error"] = target
+            continue
+        endpoint, transport = target
+        if endpoint in down:
+            continue
         document = _read(path)
         if document is None:
             result["error"] = "failed"
@@ -193,39 +220,29 @@ def _send_waiting(home: Path, sink: config.OtlpSink, folder: Path, result: dict[
             path.unlink(missing_ok=True)
             result["delivered"] += wire.count(document)
             continue
-        failed, result["error"] = True, str(why)
+        failure = result["error"] = str(why)
         if isinstance(why, wire.Unreachable):
-            break
-    if failed:
-        note(home, sink.name, result["error"])
+            down.add(endpoint)
+    if failure is not None:
+        note(home, name, failure)
     elif result["delivered"]:
-        note(home, sink.name, None)
+        note(home, name, None)
 
 
-def _flush_one(home: Path, name: str, state_root: Path | None) -> dict[str, Any]:
+def _flush_one(home: Path, name: str) -> dict[str, Any]:
     folder = outbox(home, name)
     result: dict[str, Any] = {"name": name, "delivered": 0, "kept": 0, "error": None}
     with sinks._locked(folder / "flush", wait_s=0.5) as got:
         if not got:
             result["error"] = _HELD
         else:
-            try:
-                sink = _configured(home, name, state_root)
-            except sinks.SinkConfigError as exc:
-                result["error"] = str(exc)
-            else:
-                if sink is None:
-                    result["error"] = "no longer configured"
-                elif sink.reason is not None:
-                    result["error"] = sink.reason
-                else:
-                    _send_waiting(home, sink, folder, result)
+            _send_waiting(home, name, folder, result)
         result["kept"] = sum(wire.count(_read(p) or {}) for p in folder.glob("*.json"))
     return result
 
 
-def flush(home: Path, state_root: Path | None = None) -> list[dict[str, Any]]:
+def flush(home: Path) -> list[dict[str, Any]]:
     """Sends every span outbox that holds a request (TEL-B37); one result per sink."""
     box = home / "outbox"
     folders = sorted(box.glob("*.otlp")) if box.is_dir() else []
-    return [_flush_one(home, f.stem, state_root) for f in folders if any(f.glob("*.json"))]
+    return [_flush_one(home, f.stem) for f in folders if any(f.glob("*.json"))]

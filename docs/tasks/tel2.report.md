@@ -43,17 +43,23 @@ Discovery changed these before the code, and the hand-off (`docs/tasks/tel2.hand
 
 The phases ran only the test files of their rows. The gate runs the commands below.
 
-- `cd plugins/tempergraph/engine && python -m pytest`: the gate's run of the previous attempt had 1 failure, `tests/test_spec_form.py::test_every_spec_follows_the_spec_rule` (8512 passed, 26 skipped), fixed as Deviations says. After the fix, `tests/test_spec_form.py`, `tests/test_spec_budget.py`, `tests/test_cause_bindings_documents.py`, `tests/test_check_back_target_documents.py`, `tests/test_contract_tables.py`, `tests/test_engine_names_no_workflow_setting.py`, `tests/test_telemetry_verbs.py`, `tests/test_telemetry_trace.py` and `tests/test_telemetry_extra.py` 87 passed. The phases did not run the whole suite. Their own runs: `tests/test_telemetry_config.py` with `tests/test_sinks.py` 61 passed; `tests/test_telemetry_trace.py` 19 passed; `tests/test_telemetry_delivery.py` 22 passed and 3 skipped; `tests/test_telemetry_live.py` 14 passed; `tests/test_telemetry_verbs.py`, `tests/test_telemetry_live.py` and `tests/test_telemetry_trace.py` 51 passed; `tests/test_telemetry_extra.py` 9 passed. In the join visit `tests/test_telemetry_verbs.py`, `tests/test_telemetry_live.py` and `tests/test_sinks.py` 46 passed.
+In the visit that fixed the review's findings, none of the plan's five commands was seen to finish: the preview was started twice and stopped by the session's tool limit, after 20 and after 40 minutes, with no output. The gate's run is the evidence. What the visit did see:
+
+- `ruff check` on `src/tempergraph/observe`, `tests/test_telemetry_live.py` and `tests/test_telemetry_verbs.py` passed, and `mypy` on the changed source files under `observe/` found no issues.
+
+- The new tests for the four blocking findings failed before the fix (7 failed, 29 passed in `tests/test_telemetry_verbs.py` and `tests/test_telemetry_live.py`).
+- After it, `tests/test_telemetry_verbs.py`, `tests/test_telemetry_live.py`, `tests/test_telemetry_delivery.py`, `tests/test_telemetry_trace.py`, `tests/test_telemetry_config.py`, `tests/test_telemetry_extra.py` and `tests/test_sinks.py`: 147 passed, 3 skipped.
 - The 3 skipped tests need `tempergraph[otel]`, which is not installed here: the real protobuf over HTTP, the real partial-success answer and the gRPC receiver were not exercised on this machine.
-- `cd plugins/tempergraph/engine && ruff check src tests`: passed on the observe code, `observe_cli.py` and the telemetry test files that were checked.
-- `cd plugins/tempergraph/engine && mypy`: not run by the phases.
-- `cd site && python -m pytest`: not run by the phases.
-- `python .github/check-versions.py --base origin/main --head HEAD`: not run by the phases.
 
 Specs outside the plan's front matter read for this change, none made false: `engine-cli.spec.md` (CLI-B8), `observability-and-cost.spec.md` (OBS-B7), `contracts.spec.md` (CON-B14, CON-B1), `run-detail-document.spec.md`, `runs-without-a-final-exit.spec.md`, `promotion-check.spec.md`, `cause-rates-by-version.spec.md`, `improvement-data.spec.md` (the sink key), `supervision-cost.spec.md`, and the monitor's `band-status-and-alerts.spec.md` and `data-sources.spec.md` (`run_exit`).
 
 ## Deviations
 
+- Review finding 1: the plan's hand-off closes a unit span at any gate but `RETRY`. That sent a map's unit after its first item, so `observe/telemetry/spans.py` now leaves it open at `NEXT` too, and at an item's gate that is not `PROCEED`.
+- Review finding 2: the plan keys the span outbox by sink name alone. Each waiting request is now marked in its file name with its state root, whose path is in `<mark>.root` beside it, and a flush sends it only where that root's `sinks.json` files and the home folder's send the sink's name. The requests of a state root that is gone stay in the outbox, reported `no longer configured`.
+- Review finding 3: the `thread` and `segment` spans are offered last, and in a full queue each takes the place of the newest other span, counted `full`; the `segment` span's `tempergraph.spans_dropped` is read after that. A span that fails to be written to the outbox afterwards is counted in the `export` record and not in the attribute.
+- Review finding 4: the plan lists `tempergraph.spans_dropped` as missing for a stored segment with no `export` record. TSX-B1 asks for the live value, so a segment that has a `run_exit` and no record of the sink now sends 0; a killed segment still lists it as missing.
+- The review's findings 5 to 7, which it marks not blocking and the reason of this visit does not list, are not changed: `run --check` says nothing about a refused `otlp` sink; in-process observers do not get the `export` records (EVT-B23); no drift test compares the resource attribute names (TEL-AC4).
 - Phases 1 to 4: the rows' code and tests were already in their files from an earlier visit, so the phases only checked and marked them. Their tests were not seen failing first in those sessions.
 - `observe/telemetry/export.py` (row 4.4's file) was changed in phase 5, as the previous review asked: the `thread` and `segment` spans are offered only in the final build, because `finding_recorded` written after `run_exit` moved their end and broke TSX-B1 with row 5.7's change alone. A process killed between `run_exit` and the end of the export sends those two spans only through `stats export`.
 - Phase 6 added the `telemetry-export.spec.md` row under `Depends on` in `local-observability-store.spec.md`, because LOS-B10 now links it.

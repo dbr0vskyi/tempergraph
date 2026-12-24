@@ -101,8 +101,10 @@ def stats_export(home: Path, root: Path, *, thread: str | None, since: str | Non
             recs = _records(folder)
             if recs is None or since is not None and not _ended_since(recs, since):
                 continue
-            dropped = {r["segment"]: sum((r.get("dropped") or {}).values()) for r in recs
-                       if r.get("kind") == "export" and r.get("sink") == sink.name}
+            # a segment that ended and has no record of this sink dropped nothing for it (TSX-B1)
+            dropped = {r["segment"]: 0 for r in recs if r.get("kind") == "run_exit"}
+            dropped |= {r["segment"]: sum((r.get("dropped") or {}).values()) for r in recs
+                        if r.get("kind") == "export" and r.get("sink") == sink.name}
             trace = spans.build(folder, key=key, sink=sink, home=home, dropped=dropped)
         except Exception:  # one thread that cannot be read does not stop the rest
             unread.append(_thread_id(folder))
@@ -110,7 +112,7 @@ def stats_export(home: Path, root: Path, *, thread: str | None, since: str | Non
         threads += 1
         resource = trace.resource
         found += [s for s in trace.spans if s.closed or not held]  # the live export sends the open ones later
-    tally = delivery.deliver(home, sink, resource, found) if found else delivery.Tally()
+    tally = delivery.deliver(home, sink, resource, found, root) if found else delivery.Tally()
     return {"schema_version": 1, "sink": sink.name, "threads": threads, "spans_sent": tally.sent,
             "spans_queued": tally.queued, "missing": sorted({m for s in found for m in s.missing}),
             "unread": unread}

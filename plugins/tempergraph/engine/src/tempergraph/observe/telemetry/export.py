@@ -30,8 +30,9 @@ TRIGGERS = frozenset({"gate", "unit_entered", "pause", "run_exit"})  # the recor
 class _Lane:
     """One accepted sink: its queue, the thread that sends from it and the counts of the segment."""
 
-    def __init__(self, home: Path, sink: config.OtlpSink, key: bytes) -> None:
+    def __init__(self, home: Path, sink: config.OtlpSink, key: bytes, state_root: Path) -> None:
         self.home, self.sink, self.key = home, sink, key
+        self.state_root = state_root  # whose `sinks.json` named this receiver; kept spans remember it
         self.transport = wire.transport(sink)
         self.resource: Mapping[str, Any] = {}
         self.queue: deque[dict[str, Any]] = deque()
@@ -55,21 +56,33 @@ class _Lane:
         with self.cond:
             return sum(self.dropped.values())
 
-    def offer(self, span: spans.Span) -> None:
+    def offer(self, span: spans.Span, *, outer: bool = False) -> None:
+        """Queues one span once. The `outer` ones, the thread's and the segment's, take the place of the newest span of
+        a full queue, so the trace keeps them; the segment's span then says what was dropped, that one included."""
         if span.span_id in self.seen:
             return
         self.seen.add(span.span_id)
-        try:
-            encoded = wire.span_json(span)
-        except Exception:
-            self.drop("failed")
-            return
         with self.cond:
-            if len(self.queue) + len(self.flight) >= MAX_WAITING:
+            full = len(self.queue) + len(self.flight) >= MAX_WAITING
+            if full and outer and self.queue:
+                self.queue.pop()
                 self.drop("full")
+                full = False
+            if names.SEGMENT in span.attributes:
+                span.attributes[names.SPANS_DROPPED] = self.lost()  # TTM-B2: counted after the other spans are offered
+            try:
+                encoded = wire.span_json(span)
+            except Exception:
+                self.drop("failed")
+                return
+            if full:
+                self.drop("full")
+                return
+            if outer:
+                self.queue.appendleft(encoded)  # the newest ordinary span stays at the end that gives way
             else:
                 self.queue.append(encoded)
-                self.cond.notify_all()
+            self.cond.notify_all()
 
     def _send(self) -> None:
         while True:
@@ -95,7 +108,7 @@ class _Lane:
         for start in range(0, len(encoded), delivery.BATCH):
             chunk = encoded[start:start + delivery.BATCH]
             try:
-                delivery.keep(self.home, self.sink.name, wire.request_json(self.resource, chunk))
+                delivery.keep(self.home, self.sink.name, wire.request_json(self.resource, chunk), self.state_root)
                 self.outbox += len(chunk)
             except Exception:
                 self.drop("failed", len(chunk))
@@ -149,7 +162,8 @@ class LiveExport:
             sink = config.read(entry, self.home)
             self.preflight_s += sink.preflight_s
             if sink.reason is None:
-                self.lanes.append(_Lane(self.home, sink, delivery.sink_key(self.home, sink.name)))
+                key = delivery.sink_key(self.home, sink.name)
+                self.lanes.append(_Lane(self.home, sink, key, self.folder.parents[2]))
                 return
             word, cause = sink.reason, sink.cause
         except delivery.KeyUnavailable as exc:
@@ -182,10 +196,17 @@ class LiveExport:
                 trace = spans.build(self.folder, key=lane.key, sink=lane.sink, home=self.home,
                                     dropped={segment: lane.lost()})
                 lane.resource = trace.resource
+                last: list[spans.Span] = []  # the thread's span and the segment's, in that order
                 for span in trace.spans:
-                    outer = span.parent_id is None or names.SEGMENT in span.attributes  # thread or segment
-                    if span.segment in (None, segment) and (final or span.closed and not outer):
+                    if span.segment not in (None, segment):
+                        continue
+                    if span.parent_id is None or names.SEGMENT in span.attributes:
+                        last.append(span)
+                    elif final or span.closed:
                         lane.offer(span)
+                if final:
+                    for span in last:
+                        lane.offer(span, outer=True)
             except Exception:
                 if final:
                     lane.reason = "failed"

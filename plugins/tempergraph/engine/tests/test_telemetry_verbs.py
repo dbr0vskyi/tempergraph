@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tempergraph.constants import ExitCode
+from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.standins import ScriptedCall, ScriptedExecutor, answer, standin
 from tempergraph.observe.rows import touch_index
@@ -24,9 +26,13 @@ from tempergraph.store.layout import home_path, lock_path, run_dir, state_root_p
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
 from .test_cli import cli
+from .test_map import THREE, item_ok, mapped, planner
+from .test_map import run as run_map
+from .test_map_concurrent import ByItem, concurrent
+from .test_map_concurrent import go as go_map
 from .test_run import DRAFT, go, judge, records, registry, verdict_block
-from .test_telemetry_delivery import Receiver, hanging, recording, refusing, spans_of, stand_in
-from .test_telemetry_live import configure, happy, outbox_spans, sent_spans
+from .test_telemetry_delivery import Fake, Receiver, hanging, recording, refusing, spans_of, stand_in
+from .test_telemetry_live import configure, dropped_attribute, happy, outbox_spans, sent_spans
 
 CANARY = "canary-stored-3"
 INSTALL = "-m pip install 'tempergraph[otel]'"
@@ -108,6 +114,9 @@ def test_a_receiver_started_afterwards_gets_the_thread_as_one_trace_with_no_text
     assert doc["schema_version"] == 1 and len({s["traceId"] for s in got}) == 1
     assert {THREAD, SEGMENT} <= {s["name"] for s in got}
     assert CANARY not in b"".join(data for _, _, data in receiver.requests).decode()
+    # TSX-B1: the run had no sink, so nothing of it was dropped, and no value is missing for that
+    assert dropped_attribute(next(s for s in got if s["name"] == SEGMENT)) == 0
+    assert "tempergraph.spans_dropped" not in doc["missing"]
 
 
 def test_a_window_sends_the_threads_that_ended_in_it(monkeypatch: pytest.MonkeyPatch,
@@ -157,6 +166,47 @@ def test_the_stored_trace_is_the_live_one_and_pruned_values_are_missing(
     for span_id, span in after.items():
         assert (span["name"], span.get("parentSpanId")) == (
             sent_live[span_id]["name"], sent_live[span_id].get("parentSpanId"))
+
+
+class SecondItemLast(ByItem):
+    """A concurrent map's stand-in whose second item starts its step only once the first item's gate has left."""
+
+    def __init__(self, sent: Fake) -> None:
+        super().__init__(THREE[:2])
+        self.fake = sent
+
+    def run_step(self, req: SessionRequest, sink: Any) -> SessionResult:
+        if self.whose(req) == ("phase", "p2"):
+            wait_for_gate(self.fake)
+        return super().run_step(req, sink)
+
+
+def wait_for_gate(fake: Fake) -> None:
+    """Holds the caller until the live export has sent a `gate` span of the map (10 s at most)."""
+    name, deadline = names.ROWS["gate"].name.format(unit="phase"), time.monotonic() + 10
+    while name not in [s["name"] for s in sent_spans(fake)] and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+
+@pytest.mark.parametrize("mode", ["sequential", "concurrent"])
+def test_a_map_sent_live_is_the_stored_trace(monkeypatch: pytest.MonkeyPatch, repo: Path, mode: str) -> None:
+    # TSX-AC2 (TSX-B1), TEL-B15, AC 1, AC 7: a unit that goes on after an item's gate is sent once, when it has ended
+    live = recording(monkeypatch)
+    configure({})
+    if mode == "sequential":
+        def second(req: SessionRequest) -> SessionResult:
+            wait_for_gate(live)
+            return item_ok()
+
+        steps = [planner(THREE[:2]), item_ok(), second, answer("Joined.", session_id="join")]
+        out, _ = run_map(repo, mapped(), steps, [judge(), judge(), judge(), judge()], task="T-1")
+    else:
+        out = go_map(repo, concurrent(concurrency=1), SecondItemLast(live), task="T-1")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    sent = sent_spans(live)
+    stored = recording(monkeypatch)
+    export(repo, "demo/T-1")
+    assert len(sent) == len(by_id(sent)) and by_id(sent) == by_id(sent_spans(stored))
 
 
 def test_a_running_thread_sends_its_closed_spans_only(monkeypatch: pytest.MonkeyPatch,

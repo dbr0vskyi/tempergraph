@@ -460,7 +460,7 @@ def flush(home: Path, state_root: Path | None = None, *, spans: bool = True) -> 
     if spans:
         from tempergraph.observe.telemetry import delivery
 
-        results += delivery.flush(home, state_root)
+        results += delivery.flush(home)  # each waiting request names its own state root
     with contextlib.suppress(SinkConfigError):
         write_heartbeats(home, state_root)
     synced = sync(home, state_root)

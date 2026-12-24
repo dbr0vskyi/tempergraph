@@ -15,6 +15,7 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import ScriptedCall, ScriptedExecutor, answer, standin
+from tempergraph.observe import sinks
 from tempergraph.observe.telemetry import config, delivery, names, spans, wire
 from tempergraph.run.runner import RunSettings, resume
 from tempergraph.store.layout import home_path, run_dir, state_root_path
@@ -57,6 +58,16 @@ def sent_spans(fake: Fake) -> list[dict[str, Any]]:
     return [s for document in fake.sent for s in spans_of(document)]
 
 
+def dropped_attribute(span: dict[str, Any]) -> int | None:
+    """What a `segment` span in OTLP JSON says was dropped."""
+    found = [a["value"] for a in span["attributes"] if a["key"] == "tempergraph.spans_dropped"]
+    return int(found[0]["intValue"]) if found else None
+
+
+def waiting_documents(sink: str = "obs") -> list[dict[str, Any]]:
+    return [json.loads(p.read_text(encoding="utf-8")) for p in delivery.outbox(home_path(), sink).glob("*.json")]
+
+
 def whole_trace(repo: Path, sink: str = "obs", task: str = "T-1") -> list[spans.Span]:
     """Every span the run's stored records give, as the builder makes them for this sink."""
     entry = {"name": sink, "kind": "otlp", "endpoint": "http://127.0.0.1:6006"}
@@ -73,13 +84,15 @@ class Raising:
         raise RuntimeError("boom")
 
 
-@pytest.mark.parametrize("broken", ["transport", "span", "build"])
+@pytest.mark.parametrize("broken", ["transport", "span", "root", "build"])
 def test_an_exporter_that_raises_changes_nothing(monkeypatch: pytest.MonkeyPatch, repo: Path,
                                                  broken: str) -> None:  # TEL-AC3, TEL-AC21, AC 5
     base = go(repo, happy(), task="T-0")
     configure({})
     fake = recording(monkeypatch)
     failing = names.ROWS["gate"].name.format(unit="draft")
+    if broken == "root":  # the thread's span goes last, after the segment's own
+        failing = names.ROWS["thread"].name.format(workflow="demo")
 
     def raise_on_one(span: spans.Span, real: Any = wire.span_json) -> Any:
         if span.name == failing:
@@ -91,7 +104,7 @@ def test_an_exporter_that_raises_changes_nothing(monkeypatch: pytest.MonkeyPatch
 
     if broken == "transport":
         monkeypatch.setattr(wire, "transport", lambda sink: Raising())
-    elif broken == "span":
+    elif broken in ("span", "root"):
         monkeypatch.setattr(wire, "span_json", raise_on_one)
     else:
         monkeypatch.setattr(spans, "build", raise_always)
@@ -102,9 +115,11 @@ def test_an_exporter_that_raises_changes_nothing(monkeypatch: pytest.MonkeyPatch
     [row] = exports(repo)
     if broken == "transport":
         assert (row["sent"], row["outbox"]) == (0, outbox_spans()) and row["outbox"] > 0
-    elif broken == "span":
+    elif broken in ("span", "root"):
         assert row["dropped"] == {"failed": 1} and row["sent"] == len(sent_spans(fake)) > 0
         assert failing not in [s["name"] for s in sent_spans(fake)]
+        [segment] = [s for s in sent_spans(fake) if s["name"] == names.ROWS["segment"].name.format(n=0)]
+        assert dropped_attribute(segment) == 1  # TTM-B2: the trace says what the record says
     else:
         assert (row["sent"], row["outbox"], row["reason"]) == (0, 0, "failed")
 
@@ -134,6 +149,9 @@ def test_a_silent_receiver_costs_at_most_max_wait_and_the_surplus_is_counted(
         assert row["outbox"] == outbox_spans(name) <= 2048
         built = len(whole_trace(repo, name))
         assert row["outbox"] + sum(row["dropped"].values()) == built > 2500
+        [segment] = [s for d in waiting_documents(name) for s in spans_of(d)
+                     if s["name"] == names.ROWS["segment"].name.format(n=0)]
+        assert dropped_attribute(segment) == sum(row["dropped"].values())  # TTM-B2: kept, and it counts them all
 
 
 # -- what starts an export and what it records (TEL-AC20, TEL-AC6, TSX-AC1, TEL-AC9, AC 5) ----------------------
@@ -265,3 +283,34 @@ def test_spans_of_a_refusing_receiver_wait_for_a_flush(monkeypatch: pytest.Monke
     code, doc, err = cli(repo, None, "stats", "flush")
     assert code == 0, err
     assert len(sent_spans(fake)) == row["outbox"] and outbox_spans() == 0
+
+
+def test_waiting_spans_go_only_to_the_receiver_of_their_repository(monkeypatch: pytest.MonkeyPatch,
+                                                                  repo: Path) -> None:  # TEL-AC11, AC 6
+    configure({"endpoint": "http://127.0.0.1:6006"})  # the home folder's `obs`, which this repository replaces
+    own = state_root_path(repo) / "config"
+    own.mkdir(parents=True, exist_ok=True)
+    (own / "sinks.json").write_text(json.dumps({"sinks": [
+        {"name": "obs", "kind": "otlp", "endpoint": "http://127.0.0.1:6007"}]}), encoding="utf-8")
+    refusing(monkeypatch)
+    assert go(repo, happy()).exit_code is ExitCode.FINISHED
+    queued = outbox_spans()
+    assert queued > 0
+    got: list[tuple[str, int]] = []
+
+    class To:
+        def __init__(self, sink: config.OtlpSink) -> None:
+            self.endpoint = sink.endpoint
+
+        def send(self, document: dict[str, Any], timeout_s: float | None = None) -> None:
+            got.append((self.endpoint, len(spans_of(document))))
+
+    monkeypatch.setattr(wire, "transport", To)
+    away = state_root_path(repo).with_name("moved-away")
+    state_root_path(repo).rename(away)  # what this repository named cannot be read: nothing goes anywhere
+    assert sinks.main(["flush"]) == 0
+    assert got == [] and outbox_spans() == queued
+    away.rename(state_root_path(repo))
+    assert sinks.main(["flush"]) == 0  # the background flush, which is given no repository
+    assert {endpoint for endpoint, _ in got} == {"http://127.0.0.1:6007"}
+    assert sum(n for _, n in got) == queued and outbox_spans() == 0
