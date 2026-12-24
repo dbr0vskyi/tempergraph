@@ -18,7 +18,7 @@
 ## Intent
 
 - Goal: a gate's verdict on a command that reads history is a verdict on the commits that stand at the time of the gate, never a stored pass or fail measured on earlier ones
-- In scope: the key of a stored command run for a command that names a commit or is declared to read history; the declaration in `tempergraph.commands.json`; what a preview of such a command says and leaves for the gate; rows written before the change; agreement with the outside-source tie; specs, one guide sentence, tests and the change note
+- In scope: the key of a stored command run for a command that names a commit or is declared to read history; the declaration in `tempergraph.commands.json`; what a preview of such a command says and leaves for the gate; a run alone's result that answers a later check; rows written before the change; agreement with the outside-source tie; specs, one guide sentence, tests and the change note
 - Out of scope: calling a failure environmental because the base fails with the same exit code; which commands a plan names; any change to the reuse of a command that reads files only; recognising by itself a history read that no argument names and no declaration states
 - Assumptions:
   - A1: the measured case is what the task says: `_tree_files` and `reuse_key` hold no history, so the preview's row is found after the commit. If wrong: the fix does not remove the failure that was seen
@@ -28,13 +28,14 @@
 - `plugins/tempergraph/docs/specs/command-run-reuse.spec.md`: the key of a run in the workspace (CRR-B1: "and of nothing else") and the content of the tree (CRR-B2, a commit of unchanged files reuses)
 - `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: command resolution and `tempergraph.commands.json` (CHK-B11), reuse (CHK-B13), the key at the base (CHK-B20), the preview (CHK-B17, CHK-AC12)
 - `plugins/tempergraph/docs/specs/command-run-overlay.spec.md`: the key of a base run with laid files
+- `plugins/tempergraph/docs/specs/killed-commands.spec.md`: a run alone of a killed command answers the next check's call by place, argument list, folder and Python path, whatever the call's `reuse` argument (KIL-B9, KIL-B10)
 - `plugins/tempergraph/docs/specs/outside-command-results.spec.md`: a preview asks no source (OCR-B4), the tie of an answer to the head commit (OCR-B10), a stored answer and a stored machine run (OCR-B19)
 - `plugins/tempergraph/docs/adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md`: accepted; the commit is no part of the key; its Revisit line names a history-reading command that must be reused
 - `plugins/tempergraph/docs/adr/a-stored-command-run-leaves-out-the-paths-a-check-names.adr.md`: accepted; restates the parts of the workspace key
 - `plugins/tempergraph/docs/adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md`: accepted; states the parts of the key at the base
 - `plugins/tempergraph/docs/adr/a-command-result-from-an-outside-source-must-be-tied-to-the-tree.adr.md`: accepted; a used answer is stored under the key of the tree
-- `plugins/tempergraph/docs/adr/a-step-previews-its-own-check-in-the-attempt.adr.md`: the gate "can" reuse the preview's runs on an unchanged tree
-- `plugins/tempergraph/docs/adr/checks-get-a-context-and-an-engine-command-runner.adr.md`: reuse first keyed by head, status and file digests; a workflow passes `reuse=False` for commands that read elsewhere
+- `plugins/tempergraph/docs/adr/a-step-previews-its-own-check-in-the-attempt.adr.md`: proposed; the gate "can" reuse the preview's runs on an unchanged tree
+- `plugins/tempergraph/docs/adr/checks-get-a-context-and-an-engine-command-runner.adr.md`: proposed; reuse first keyed by head, status and file digests; a workflow passes `reuse=False` for commands that read elsewhere
 - `plugins/tempergraph/docs/guides/running-workflows.guide.md`: the guide for running workflows
 
 ## Architectural behaviours
@@ -52,8 +53,8 @@
 - U5 terms: when is the step's work "not committed": any changed, staged or untracked file (the clean workspace of CHK-B10), also in a run in place or outside git? Shapes when the preview says it. Route: docs
 - U6 scope: does "such a command" in criterion 3 cover both a command of criterion 1 and one of criterion 2, including one that names only a fixed commit id or a remote ref that the step's commit cannot move? Shapes the preview behaviour. Route: docs
 - U7 existing behaviour: at the base, is a named ref read in the repository at the time of the call, and what does `HEAD` stand for there (the base checkout's commit or the workspace's head)? Shapes the key at the base and with laid files. Route: code
-- U8 existing behaviour: do an outside source's stored answer and a run alone of a killed command get the same key as a machine run, so that the commits are in it too? Shapes how criterion 6 is stated. Route: code
-- U9 failures: what does a call do when the repository cannot be asked (not a git repository, no commit yet, git fails)? Detail of the fallback. Route: plan
+- U8 existing behaviour: what do an outside source's stored answer and the row of a run alone hold that a later call can compare with the commits that stand then? Shapes how criterion 6 and the run alone's answer are stated. Route: code
+- U9 failures: when the repository cannot be asked (not a git repository, no commit yet, git fails), may a call of a command that names a commit or is declared be answered by a stored row or a run alone, or must it run? Shapes the fallback, since a stored answer there can bring back the wrong verdict. Route: code
 - U10 limits: how is the repository asked for many arguments without a git process for each? Detail. Route: plan
 
 ## Gaps
@@ -67,6 +68,7 @@
 - G7 spec update: the key at the base and with laid files holds the named commits. Owner `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md` (CHK-B20: "never of the workspace's head, status or files"); `plugins/tempergraph/docs/specs/command-run-overlay.spec.md` holds the overlay key. Findable
 - G8 spec gap: a row stored before the change is never returned for a command that names a commit or is declared. Owner `plugins/tempergraph/docs/specs/command-run-reuse.spec.md`. Searched it for older or earlier rows: nothing. Findable
 - G9 spec update: how an outside answer's tie stands beside the tie of a history-reading command. Owner `plugins/tempergraph/docs/specs/outside-command-results.spec.md` (OCR-B10 ties an answer to the head commit; no rule on a command that names another ref). Findable
+- G10 spec update: a run alone answers a command that names a commit, or is declared to read history, only while those commits stand. Owner `plugins/tempergraph/docs/specs/killed-commands.spec.md` (KIL-B10 answers by place, argument list, folder and Python path, with no commit, so a commit made between the run alone and the check leaves the old verdict in use). Findable
 
 ## Owner decisions
 
