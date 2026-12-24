@@ -11,6 +11,8 @@ Known to bear on it, read before the plan: `plugins/temperspec-tgraph/docs/specs
 - 64 answers were given at the owner's pause over all stored runs. All 64 were given by an agent; none by a person. Every one reached the writing step under the heading of the owner's answers.
 - In the run that showed it, the agent's text said which answer followed from the owner's decision and which two were placeholders that the owner must still choose. The documents say "the owner also chose" both.
 
+- The triage note may merge rows to stay within the reading step's limit. No rule says what a merged row keeps: an owner's question merged into a row that a reading can answer could never be put to the owner.
+
 ## Acceptance criteria
 
 1. The step is told who answered. For each question the writing step gets the answer, who gave it (a person; an agent; a deadline's default) and the words given with it, apart from the answers of the others. An answer relayed for a person with the evidence the engine asks for counts as the person's, as the engine's provenance already decides; nothing here invents a second rule.
@@ -18,6 +20,7 @@ Known to bear on it, read before the plan: `plugins/temperspec-tgraph/docs/specs
 3. An open choice stays open. For a question answered by an agent or a deadline the hand-off keeps the question under the open questions with its options, what each gives up and which one the documents are written with; a decision record states it as not yet decided by the owner. Where the operator's words say that both options must stand, the documents hold both, so far as the task asks for them, and the discovery check does not fail them for it.
 4. The checks hold it. OWQ-B12 fails a hand-off that contradicts a PERSON's answer, as today; for an agent's or a default answer the check fails a hand-off that attributes it to the owner, naming the line and the question. The check reads the documents the step changed and not only the hand-off, for the closed list of phrasings the spec gives; what a program cannot decide goes to the judge, whose brief says it in one sentence.
 5. Later gates keep it. The outcome gate and the review read the same source of each answer, so that a document corrected later cannot bring the false attribution back unseen.
+   A row that holds a question for the owner is never merged into a row a reading answers; the rule file, the prompt and the check of the triage note say so.
 6. Nothing changes for a run a person answers: the same prompt text for the answers but for the source, the same checks, the same results.
 7. Tests, each failing at the base: answers by a person, an agent, a deadline and a mix; a hand-off and a decision record that attribute an agent's answer to the owner (fail, named); the same with the right words (pass); a quoted sentence of the owner in the task (passes); a person's answer contradicted (fails as today); the operator's words present in the step's prompt beside the answer they belong to. No test starts a live model session or pins a fixed change note id.
 8. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; each spec stays within 30,720 bytes and 400 lines.
