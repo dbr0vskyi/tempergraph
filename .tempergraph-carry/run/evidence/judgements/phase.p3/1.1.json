@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 3.1 is partial. It asks for 'recording, refusing and hanging transports set on `wire.transport` and `wire.missing_extra`, for later test files to import'. tests/test_telemetry_delivery.py has only `Fake` (:71-83), which records or raises (`raise answer`, :82), plus `recording` (:86-95) and `stand_in` (:98-102). No replaced transport hangs, and a search for 'hang' in the file finds no…",
+      "fix": "Add an importable hanging transport beside `Fake`/`recording`, set on `wire.transport` with `wire.missing_extra`, and use it in a delivery test.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_telemetry_delivery.py:71-102 (row 3.1)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

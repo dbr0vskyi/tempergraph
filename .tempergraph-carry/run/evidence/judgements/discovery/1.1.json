@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: Paths under plugins/tempergraph/docs/specs/. (1) TEL-B6 was 'Local only': refuse with `not_local` a non-local endpoint when `local_only` is `true` or `content` is above `none` (main checkout copy, line 57). It is now, at telemetry-export.spec.md:55, only 'whose host does not resolve only to loopback addresses ... `not_in_release`'. No behaviour now refuses a text level to a non-local recei…",
+      "fix": "Restore TEL-B6's local-receiver refusal (`not_local`), put the loopback-only limit (`not_in_release`) in a new behaviour, list TEL-B6 as not built, and make TEL-B60 except the drops of TEL-B42 and TEL-B43.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/telemetry-export.spec.md:53-59 (TEL-B6), :251, :298-303, :337; security.spec.md:73; telemetry-content-levels.spec.md:5",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

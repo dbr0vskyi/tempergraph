@@ -1,0 +1,60 @@
+{"t": 5.259, "n": 1, "ev": "session_started", "session_id": "eb220e09-d5c0-45ab-9f6d-d13cfa3dcfee", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 6.686, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_013TBV6oto5JhKduH3kdbR2T", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_delivery.py"}
+{"t": 6.861, "n": 3, "ev": "tool_finished", "call_id": "toolu_013TBV6oto5JhKduH3kdbR2T", "ok": true, "duration_s": 0.174}
+{"t": 7.444, "n": 4, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01HreqaVsSUyyPHArBmavVTw", "capability": "search", "subagent": false, "input_summary": "\\| *3\\.[1-7]|Phase 3"}
+{"t": 7.565, "n": 5, "ev": "tool_finished", "call_id": "toolu_01HreqaVsSUyyPHArBmavVTw", "ok": true, "duration_s": 0.121}
+{"n": 7, "ev": "resources", "t": 2433467.663, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 175232}
+{"t": 10.226, "n": 7, "ev": "tool_started", "name": "Read", "call_id": "toolu_01RefLWotW4FntDReTxZxmEc", "capability": "read", "subagent": false, "input_summary": "docs/plans/tel2.plan.md"}
+{"t": 10.36, "n": 8, "ev": "tool_finished", "call_id": "toolu_01RefLWotW4FntDReTxZxmEc", "ok": true, "duration_s": 0.134}
+{"t": 10.854, "n": 9, "ev": "tool_started", "name": "Read", "call_id": "toolu_014PZAu2Mni8qZuv6a8i3NMt", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/wire.py"}
+{"t": 10.919, "n": 10, "ev": "tool_finished", "call_id": "toolu_014PZAu2Mni8qZuv6a8i3NMt", "ok": true, "duration_s": 0.065}
+{"t": 11.348, "n": 11, "ev": "tool_started", "name": "Read", "call_id": "toolu_0136iAhHrXcMUmZuZFmWRaBT", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/delivery.py"}
+{"t": 11.474, "n": 12, "ev": "tool_finished", "call_id": "toolu_0136iAhHrXcMUmZuZFmWRaBT", "ok": true, "duration_s": 0.125}
+{"t": 12.263, "n": 13, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01BbJY55ZDaBGo46ryvNggME", "capability": "search", "subagent": false, "input_summary": "wait in the outbox"}
+{"t": 12.418, "n": 14, "ev": "tool_finished", "call_id": "toolu_01BbJY55ZDaBGo46ryvNggME", "ok": true, "duration_s": 0.155}
+{"n": 16, "ev": "resources", "t": 2433477.698, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 175632}
+{"t": 25.906, "n": 16, "ev": "tool_started", "name": "Edit", "call_id": "toolu_018iwzaAD8QUNTqGnbMVHDeb", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_delivery.py"}
+{"t": 26.008, "n": 17, "ev": "tool_finished", "call_id": "toolu_018iwzaAD8QUNTqGnbMVHDeb", "ok": true, "duration_s": 0.101}
+{"t": 27.144, "n": 18, "ev": "tool_started", "name": "Edit", "call_id": "toolu_014ZVkbGhX3cmJhP6rdGZG17", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_delivery.py"}
+{"t": 27.21, "n": 19, "ev": "tool_finished", "call_id": "toolu_014ZVkbGhX3cmJhP6rdGZG17", "ok": true, "duration_s": 0.065}
+{"t": 29.385, "n": 20, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01H7FSkJSZAU74RJDowiATBA", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_delivery.py"}
+{"t": 29.484, "n": 21, "ev": "tool_finished", "call_id": "toolu_01H7FSkJSZAU74RJDowiATBA", "ok": true, "duration_s": 0.1}
+{"n": 23, "ev": "resources", "t": 2433487.728, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178080}
+{"t": 31.35, "n": 23, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Pnfi7ywqk2EEYFon8aV1Xr", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_delivery.py"}
+{"t": 31.445, "n": 24, "ev": "tool_finished", "call_id": "toolu_01Pnfi7ywqk2EEYFon8aV1Xr", "ok": true, "duration_s": 0.095}
+{"t": 31.962, "n": 25, "ev": "tool_started", "name": "Read", "call_id": "toolu_01UwgjM6twVPuRWWeR6XL4WA", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/sinks.py"}
+{"t": 32.049, "n": 26, "ev": "tool_finished", "call_id": "toolu_01UwgjM6twVPuRWWeR6XL4WA", "ok": true, "duration_s": 0.087}
+{"t": 34.522, "n": 27, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01ArzWNcGTakzkQ6x6G5bQd7", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/sinks.py"}
+{"t": 34.598, "n": 28, "ev": "tool_finished", "call_id": "toolu_01ArzWNcGTakzkQ6x6G5bQd7", "ok": true, "duration_s": 0.076}
+{"t": 35.057, "n": 29, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01H3t6pXEUxfXmnDgsCnxv6e", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_telemetry_delivery.py tests/test_sinks.py -q -rs"}
+{"t": 35.485, "n": 30, "ev": "tool_started", "name": "Bash", "call_id": "toolu_015xRRcmr71gW76ELb6j1YPs", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && ruff check src tests"}
+{"t": 35.895, "n": 31, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01B1u1fFxxhP5vjNzza58Rsq", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && mypy"}
+{"t": 36.796, "n": 32, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01BmPsJrnVr2GUjJkR4YZ9hm", "capability": "search", "subagent": false, "input_summary": "rows wait in the outbox|wait in the outbox|^status:"}
+{"n": 34, "ev": "resources", "t": 2433497.763, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180448}
+{"n": 35, "ev": "resources", "t": 2433507.824, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 36, "ev": "resources", "t": 2433517.866, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 37, "ev": "resources", "t": 2433527.977, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 38, "ev": "resources", "t": 2433538.006, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 39, "ev": "resources", "t": 2433548.1, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 40, "ev": "resources", "t": 2433558.359, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 41, "ev": "resources", "t": 2433568.387, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 42, "ev": "resources", "t": 2433578.427, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 43, "ev": "resources", "t": 2433588.447, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 44, "ev": "resources", "t": 2433598.5, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 45, "ev": "resources", "t": 2433608.553, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"t": 157.518, "n": 45, "ev": "tool_finished", "call_id": "toolu_01H3t6pXEUxfXmnDgsCnxv6e", "ok": true, "duration_s": 122.461}
+{"t": 158.976, "n": 46, "ev": "tool_finished", "call_id": "toolu_015xRRcmr71gW76ELb6j1YPs", "ok": true, "duration_s": 123.492}
+{"n": 48, "ev": "resources", "t": 2433618.59, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 49, "ev": "resources", "t": 2433628.673, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 50, "ev": "resources", "t": 2433638.704, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 51, "ev": "resources", "t": 2433648.745, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 52, "ev": "resources", "t": 2433658.8, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"n": 53, "ev": "resources", "t": 2433668.828, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"t": 219.855, "n": 53, "ev": "tool_finished", "call_id": "toolu_01B1u1fFxxhP5vjNzza58Rsq", "ok": true, "duration_s": 183.96}
+{"t": 220.296, "n": 54, "ev": "tool_finished", "call_id": "toolu_01BmPsJrnVr2GUjJkR4YZ9hm", "ok": true, "duration_s": 183.5}
+{"n": 56, "ev": "resources", "t": 2433678.855, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 180704}
+{"t": 223.814, "n": 56, "ev": "tool_started", "name": "Read", "call_id": "toolu_01NU4zg6TZApXh1ceWkvuaXQ", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 223.932, "n": 57, "ev": "tool_finished", "call_id": "toolu_01NU4zg6TZApXh1ceWkvuaXQ", "ok": true, "duration_s": 0.117}
+{"t": 228.836, "n": 58, "ev": "text", "last_line": "ARTIFACT phase_note: Added the hanging transport row 3.1 lacked (plus a named refusing one) in tests/test_telemetry_delivery.py, used in a new timeout test; status warning says 'spans' for otlp sinks…"}
+{"t": 231.032, "n": 59, "ev": "result", "ok": true, "text": "Row 3.1's missing piece is in place: the delivery tests now have a hanging transport and a refusing one, both set on `wire.transport` and `wire.missing_extra` so later test files can import them.\n\n- **New test:** `test_after_a_timeout_the_rest_waits_without_being_sent` uses the hanging transport. It shows that after one timeout, the remaining spans go to the outbox without each request waiting out its own bound.\n- **Warning wording:** the 7-day sink warning in `sinks.py` now says \"spans\" for an `otlp` sink that has a span outbox, and still says \"rows\" otherwise. This answers the earlier review note. No test checks the word itself.\n- **Plan:** all Phase 3 rows were already marked, so I left the plan unchanged.\n- **Results:** the delivery and sink tests passed with 3 skipped, and `ruff` and `mypy` were clean. I didn't run the whole suite.\n- **Not run here:** `tempergraph[otel]` isn't installed, so the real protobuf encoding, partial-success decoding and gRPC tests were the 3 skipped.\n\nARTIFACT phase_note: Added the hanging transport row 3.1 lacked (plus a named refusing one) in tests/test_telemetry_delivery.py, used in a new timeout test; status warning says 'spans' for otlp sinks (sinks.py, review note). Ran tests/test_telemetry_delivery.py and tests/test_sinks.py: passed, 3 skipped (tempergraph[otel] absent: real protobuf encoding, partial-success decoding, gRPC); ruff and mypy clean. Deviations from the earlier build: wire has seams protobuf(document) and rejected(body) for testing without the extra; flush finds a sink in the given state root then the indexed roots; flush lock is outbox/<sink>.otlp/flush.lock; flush result carries the reason word in `error`.", "subtype": "success", "is_error": false, "session_id": "eb220e09-d5c0-45ab-9f6d-d13cfa3dcfee"}
+{"n": 60, "ev": "resources", "t": 2433688.943, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 180704}

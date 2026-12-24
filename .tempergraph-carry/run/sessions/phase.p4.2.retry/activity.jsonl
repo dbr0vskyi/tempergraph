@@ -1,0 +1,64 @@
+{"t": 5.975, "n": 1, "ev": "session_started", "session_id": "bd794334-25cf-4f1b-a712-e171169a9747", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 7.496, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01NK6s9cHhcSaS7HWqPUttsS", "capability": "read", "subagent": false, "input_summary": "docs/plans/tel2.plan.md"}
+{"t": 7.724, "n": 3, "ev": "tool_finished", "call_id": "toolu_01NK6s9cHhcSaS7HWqPUttsS", "ok": true, "duration_s": 0.228}
+{"t": 8.001, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_016eyHyYxDyZoB45pxWJLcDV", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_live.py"}
+{"t": 8.164, "n": 5, "ev": "tool_finished", "call_id": "toolu_016eyHyYxDyZoB45pxWJLcDV", "ok": true, "duration_s": 0.164}
+{"t": 8.21, "n": 6, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01ME2DKFiFTU3wyUxVASRgHU", "capability": "shell", "subagent": false, "input_summary": "git log --oneline -8"}
+{"n": 8, "ev": "resources", "t": 2434325.681, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 177632}
+{"t": 10.767, "n": 8, "ev": "tool_finished", "call_id": "toolu_01ME2DKFiFTU3wyUxVASRgHU", "ok": true, "duration_s": 2.557}
+{"t": 18.998, "n": 9, "ev": "tool_started", "name": "Edit", "call_id": "toolu_016KNoL9bbiKVSXjTF2vRXFu", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_live.py"}
+{"t": 19.134, "n": 10, "ev": "tool_finished", "call_id": "toolu_016KNoL9bbiKVSXjTF2vRXFu", "ok": true, "duration_s": 0.135}
+{"n": 12, "ev": "resources", "t": 2434335.713, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 177952}
+{"t": 20.272, "n": 12, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01XKW6iRbSUfDfnZdpW9iJK9", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_live.py"}
+{"t": 20.368, "n": 13, "ev": "tool_finished", "call_id": "toolu_01XKW6iRbSUfDfnZdpW9iJK9", "ok": true, "duration_s": 0.096}
+{"t": 22.116, "n": 14, "ev": "tool_started", "name": "Edit", "call_id": "toolu_0187HdFT2ZkutU2HTFZqQUgD", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_live.py"}
+{"t": 22.175, "n": 15, "ev": "tool_finished", "call_id": "toolu_0187HdFT2ZkutU2HTFZqQUgD", "ok": true, "duration_s": 0.059}
+{"t": 23.06, "n": 16, "ev": "tool_started", "name": "Edit", "call_id": "toolu_016uA4t4UhiXdEecPfvRmofB", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_telemetry_live.py"}
+{"t": 23.171, "n": 17, "ev": "tool_finished", "call_id": "toolu_016uA4t4UhiXdEecPfvRmofB", "ok": true, "duration_s": 0.111}
+{"t": 23.43, "n": 18, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01MBrvymF52RCtKZJ5LTyA6F", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_telemetry_live.py"}
+{"t": 23.738, "n": 19, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01XAwRgaEFEiagGwYbid3JHE", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && ruff check src tests"}
+{"t": 23.929, "n": 20, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01HRyRXEUNe88qjiwQqK8Zop", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && mypy"}
+{"n": 22, "ev": "resources", "t": 2434345.755, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 179424}
+{"n": 23, "ev": "resources", "t": 2434355.821, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180688}
+{"n": 24, "ev": "resources", "t": 2434365.847, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 182448}
+{"n": 25, "ev": "resources", "t": 2434375.939, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183296}
+{"n": 26, "ev": "resources", "t": 2434386.038, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183296}
+{"t": 79.879, "n": 26, "ev": "tool_finished", "call_id": "toolu_01MBrvymF52RCtKZJ5LTyA6F", "ok": false, "duration_s": 56.45}
+{"n": 28, "ev": "resources", "t": 2434396.149, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183296}
+{"t": 82.27, "n": 28, "ev": "tool_finished", "call_id": "toolu_01XAwRgaEFEiagGwYbid3JHE", "ok": true, "duration_s": 58.532}
+{"t": 89.206, "n": 29, "ev": "tool_finished", "call_id": "toolu_01HRyRXEUNe88qjiwQqK8Zop", "ok": true, "duration_s": 65.277}
+{"n": 31, "ev": "resources", "t": 2434406.202, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183824}
+{"t": 92.004, "n": 31, "ev": "tool_started", "name": "Read", "call_id": "toolu_01R22UB4X9vVgpVJ6VD63s3k", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/export.py"}
+{"t": 92.053, "n": 32, "ev": "tool_finished", "call_id": "toolu_01R22UB4X9vVgpVJ6VD63s3k", "ok": true, "duration_s": 0.049}
+{"t": 92.35, "n": 33, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01HKZ6DHaEg38Hitenwv8i1G", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest -n 0 tests/test_telemetry_live.py -k silent_receiver --durations=0"}
+{"n": 35, "ev": "resources", "t": 2434416.406, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 36, "ev": "resources", "t": 2434426.485, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 37, "ev": "resources", "t": 2434436.569, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 38, "ev": "resources", "t": 2434446.59, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 39, "ev": "resources", "t": 2434456.688, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 40, "ev": "resources", "t": 2434467.006, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"t": 152.4, "n": 40, "ev": "tool_finished", "call_id": "toolu_01HKZ6DHaEg38Hitenwv8i1G", "ok": true, "duration_s": 60.05}
+{"t": 156.493, "n": 41, "ev": "text", "last_line": "Run alone, both cases pass, so the overrun showed up only with the file's tests running in parallel. I'll run the file again as the phase would to see whether it recurs."}
+{"t": 156.849, "n": 42, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01MAXBfizjZVnMBe157Z3SHM", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_telemetry_live.py --durations=4"}
+{"t": 157.215, "n": 43, "ev": "tool_started", "name": "Bash", "call_id": "toolu_0119jAF2KgGKbRKqvgBs554V", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_telemetry_live.py --durations=4 -q"}
+{"n": 45, "ev": "resources", "t": 2434477.046, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 46, "ev": "resources", "t": 2434487.134, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 47, "ev": "resources", "t": 2434497.291, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 48, "ev": "resources", "t": 2434507.364, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 49, "ev": "resources", "t": 2434517.474, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 50, "ev": "resources", "t": 2434527.667, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 51, "ev": "resources", "t": 2434537.694, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"t": 224.777, "n": 51, "ev": "tool_finished", "call_id": "toolu_01MAXBfizjZVnMBe157Z3SHM", "ok": true, "duration_s": 67.928}
+{"n": 53, "ev": "resources", "t": 2434547.765, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 54, "ev": "resources", "t": 2434557.847, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 55, "ev": "resources", "t": 2434567.868, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 56, "ev": "resources", "t": 2434577.972, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 57, "ev": "resources", "t": 2434588.037, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 183824}
+{"n": 58, "ev": "resources", "t": 2434598.065, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 183824}
+{"t": 288.287, "n": 58, "ev": "tool_finished", "call_id": "toolu_0119jAF2KgGKbRKqvgBs554V", "ok": true, "duration_s": 131.072}
+{"n": 60, "ev": "resources", "t": 2434608.121, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 183824}
+{"t": 294.001, "n": 60, "ev": "tool_started", "name": "Bash", "call_id": "toolu_016RYYNujMTyaetXXQGk6ncq", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"t": 296.425, "n": 61, "ev": "tool_finished", "call_id": "toolu_016RYYNujMTyaetXXQGk6ncq", "ok": true, "duration_s": 2.424}
+{"t": 300.63, "n": 62, "ev": "text", "last_line": "ARTIFACT phase_note: Rows 4.1-4.6 built; 4.1 now asserts outbox + dropped equals spans.build's count per sink. Ran tests/test_telemetry_live.py: first parallel run 13 passed, 1 failed (silent receive…"}
+{"t": 302.008, "n": 63, "ev": "result", "ok": true, "text": "I fixed the one finding on row 4.1. The test now asserts that, for each sink, `outbox` plus `dropped` equals the number of spans `spans.build` gives for the run, and that this is over 2 500. The only file changed is `test_telemetry_live.py`, and the phase's rows keep their marks.\n\n**Timing check can fail under load:** in the first parallel run after the edit, the one-sink \"silent receiver\" case added 7.2 s of wall time, over the 4 s bound plus 3 s of slack. It passed when run with `-n 0` and in the next two parallel runs. I haven't established whether machine load or the exporter caused the overrun. I left the limit as it is, so it could fail again in the full suite.\n\n`ruff check src tests` and `mypy` are clean.\n\nARTIFACT phase_note: Rows 4.1-4.6 built; 4.1 now asserts outbox + dropped equals spans.build's count per sink. Ran tests/test_telemetry_live.py: first parallel run 13 passed, 1 failed (silent receiver, one sink: added 7.2 s vs 4 s + 3 s slack), next two parallel runs passed, both silent-receiver cases passed with -n 0; cause not established. ruff check src tests and mypy clean. Deviations: the drain subtracts the summed preflight time of all sinks; only refused or disabled sinks warn (a build failure shows as reason `failed` in `export`); 4.3's tool canary is in the call's target, ToolCall has no result field. Outside the rows, unchanged: improve/report_sets.py RECORD_KINDS lacks `export`.", "subtype": "success", "is_error": false, "session_id": "bd794334-25cf-4f1b-a712-e171169a9747"}
+{"n": 64, "ev": "resources", "t": 2434618.18, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 183824}

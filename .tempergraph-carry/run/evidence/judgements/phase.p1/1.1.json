@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 1.1 is only partly in its file. The row asks that 'only the two `sinks.json` files set a level (no package, `--set` or environment value)' and lists TEL-AC17. The test at plugins/tempergraph/engine/tests/test_telemetry_config.py:162-163 plants environment values only: `for name in (\"TEMPERGRAPH_CONTENT\", \"CONTENT\", \"OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT\"): monkeypatch.se…",
+      "fix": "Extend test_only_the_two_files_set_a_level with a package declaration that sets a content level and a `--set content=tools` run, and assert the sink keeps the level of its two files.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_telemetry_config.py:156-169 (row 1.1)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

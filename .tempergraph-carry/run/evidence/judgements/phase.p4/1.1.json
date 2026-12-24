@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Rows 4.2-4.6 are in their files: test_telemetry_live.py:137,154,171,197 (4.2); :231,240,253 (4.3); export.py:68,90,205,215 (4.4); log.py:133,178 (4.5); runner.py:460,635,642-645,1017,1458 (4.6). Row 4.1 is partial: the row says 'spans in the outbox and dropped add up to all', but test_telemetry_live.py:127 asserts only `row[\"outbox\"] + sum(row[\"dropped\"].values()) > 2500`, and :128 compa…",
+      "fix": "Assert that each sink's outbox + dropped equals the number of spans spans.build gives for that run and segment.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_telemetry_live.py:124-128 (row 4.1)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

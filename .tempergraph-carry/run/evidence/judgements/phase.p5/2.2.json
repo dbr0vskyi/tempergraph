@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p5",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "upstream-claim",
+      "evidence": "UNMET: The mechanism is real: run/runner.py:622 `log.write(\"finding_recorded\", **summary)` follows run_exit (runner.py:566), and spans.py:213 `if kind != \"export\":` lets it move seg.end. The step could have worked around it: export.py:185 `if span.segment in (None, segment) and (final or span.closed):` queues segment and thread spans early on run_exit; holding those two until final=True (close() …",
+      "fix": "In LiveExport._build, offer the thread and segment spans only in the final build, keep row 5.7's spans.py change, then rerun test_telemetry_verbs.py and test_telemetry_live.py.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/export.py:174-186",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
