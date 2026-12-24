@@ -27,7 +27,7 @@ Known to bear on it, read before the plan: `plugins/tempergraph/docs/specs/gate-
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base. No criterion asks for a whole-suite measurement beyond the repository's declared commands.
 
-Version and notes: the integration branch holds the unreleased engine 0.13.0; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id read at the run's base, written for a user: the run's records now keep what was said at every pause and what a judge said about every criterion it did not pass, on your machine only.
+Version and notes: the integration branch holds the unreleased engine 0.14.0; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id read at the run's base, written for a user: the run's records now keep what was said at every pause and what a judge said about every criterion it did not pass, on your machine only.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

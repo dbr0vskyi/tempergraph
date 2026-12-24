@@ -26,7 +26,7 @@ Known to bear on it: the two specs, `parallel-reading.spec.md`, the code `workfl
 
 After the landing the operator grades the code judge on its cases (paid) and compares with the figures of 2026-12-23.
 
-Version and notes: one note in `plugins/temperspec-tgraph/changes/0.10.0.json`, next free id at the run's base, for a user. Generated files are renewed by the declared regeneration if they change.
+Version and notes: one note in `plugins/temperspec-tgraph/changes/0.11.0.json`, next free id at the run's base, for a user. Generated files are renewed by the declared regeneration if they change.
 
 Verify: the repository's declared commands for this package (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

@@ -27,7 +27,7 @@ Known to bear on it, read before the plan: `plugins/temperspec-tgraph/docs/specs
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
 
-Version and notes: one note in `plugins/temperspec-tgraph/changes/0.10.0.json` (and one in the engine's `0.13.0.json` only if the engine changes), next free id at the run's base, for a user: documents a run writes now say who made a choice and keep a question open until its owner has decided it. The package's generated files are renewed by the declared regeneration if they change.
+Version and notes: one note in `plugins/temperspec-tgraph/changes/0.11.0.json` (and one in the engine's `0.14.0.json` only if the engine changes), next free id at the run's base, for a user: documents a run writes now say who made a choice and keep a question open until its owner has decided it. The package's generated files are renewed by the declared regeneration if they change.
 
 Verify: the repository's declared commands for the folders the change touches (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

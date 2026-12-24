@@ -28,7 +28,7 @@ Known to bear on it, read before the plan: `plugins/tempergraph/docs/specs/execu
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base. No step signs in, signs out, or reads the sign-in state of the machine.
 
-Version and notes: the integration branch holds the unreleased engine 0.13.0; one note of kind `fixed` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id read at the run's base, written for a user: when the sign-in of the model command expires during a run, the run now pauses and says so, and continues with one resume after signing in.
+Version and notes: the integration branch holds the unreleased engine 0.14.0; one note of kind `fixed` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id read at the run's base, written for a user: when the sign-in of the model command expires during a run, the run now pauses and says so, and continues with one resume after signing in.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

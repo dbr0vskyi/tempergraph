@@ -29,7 +29,7 @@ Known to bear on it, read before the plan: `plugins/tempergraph/docs/specs/loop-
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base. No criterion asks for a whole-suite measurement beyond the repository's declared commands.
 
-Version and notes: the integration branch holds the unreleased engine 0.13.0; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id read at the run's base, written for a user: the loop's report now shows every stage with what it dropped and why, and what nothing explains.
+Version and notes: the integration branch holds the unreleased engine 0.14.0; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id read at the run's base, written for a user: the loop's report now shows every stage with what it dropped and why, and what nothing explains.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

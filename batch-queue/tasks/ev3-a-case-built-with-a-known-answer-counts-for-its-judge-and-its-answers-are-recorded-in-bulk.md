@@ -20,7 +20,7 @@ Start note (operator, 2026-12-24). The specification is on trunk: `built-calibra
 
 The fails-on-the-base proof is made at the landing review.
 
-Version and notes: one note in the engine's `0.13.0.json` and one in each package whose files change, next free ids at the run's base; generated files renewed by the declared regeneration.
+Version and notes: one note in the engine's `0.14.0.json` and one in each package whose files change, next free ids at the run's base; generated files renewed by the declared regeneration.
 
 Verify: the repository's declared commands for the folders the change touches, and `python .github/check-versions.py --base origin/main --head HEAD`.
 

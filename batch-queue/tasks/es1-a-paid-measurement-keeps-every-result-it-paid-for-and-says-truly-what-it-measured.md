@@ -33,7 +33,7 @@ Known to bear on it, read before the plan: `plugins/tempergraph/docs/specs/eval-
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
 
-Version and notes: engine 0.13.0 is unreleased; one note in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id at the run's base, for a user: a paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption; `line` within 25 words and 200 characters.
+Version and notes: engine 0.14.0 is unreleased; one note in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id at the run's base, for a user: a paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption; `line` within 25 words and 200 characters.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

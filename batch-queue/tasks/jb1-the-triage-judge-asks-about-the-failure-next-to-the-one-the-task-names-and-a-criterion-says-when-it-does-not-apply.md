@@ -21,7 +21,7 @@ Known to bear on it: `rules` for the triage note (the uncertainty categories, `f
 5. The flagged-test criterion says when it does not apply, in the form the other criteria use; the case's expected grade follows it.
 6. Tests of the package's case and criterion form pass; no live model session in a test. After the landing the operator grades both judges on their cases (paid) and compares.
 
-Version and notes: one note in `plugins/temperspec-tgraph/changes/0.10.0.json`, next free id at the run's base, for a user. Generated files are renewed by the declared regeneration if they change.
+Version and notes: one note in `plugins/temperspec-tgraph/changes/0.11.0.json`, next free id at the run's base, for a user. Generated files are renewed by the declared regeneration if they change.
 
 Verify: the repository's declared commands for this package (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

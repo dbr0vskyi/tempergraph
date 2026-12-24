@@ -28,7 +28,7 @@ Known to bear on it, read before the plan: `session-review.spec.md` (the view, t
 
 The fails-on-the-base proof is made at the landing review.
 
-Version and notes: one note in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id at the run's base, for a user; `line` within 25 words and 200 characters.
+Version and notes: one note in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id at the run's base, for a user; `line` within 25 words and 200 characters.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

@@ -28,7 +28,7 @@ Known to bear on it, read before the plan: `executor-antigravity.spec.md` (EAG-B
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
 
-Version and notes: engine 0.13.0 is unreleased; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id at the run's base, for a user: a read-only step can now run on the Antigravity CLI when you choose it for that step, and what is weaker there; `line` within 25 words and 200 characters.
+Version and notes: engine 0.14.0 is unreleased; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id at the run's base, for a user: a read-only step can now run on the Antigravity CLI when you choose it for that step, and what is weaker there; `line` within 25 words and 200 characters.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 

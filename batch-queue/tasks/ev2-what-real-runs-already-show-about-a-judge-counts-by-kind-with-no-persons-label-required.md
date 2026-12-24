@@ -25,7 +25,7 @@ Known to bear on it: the specs above, the code `improve/reliability.py`, `observ
 
 The fails-on-the-base proof is made at the landing review; no criterion asks a step to run a test at the base.
 
-Version and notes: engine 0.13.0 is unreleased; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`, next free id at the run's base, for a user: how well each judge does is now measured from your own runs, with nobody having to label anything; `line` within 25 words and 200 characters.
+Version and notes: engine 0.14.0 is unreleased; one note of kind `added` in `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json`, next free id at the run's base, for a user: how well each judge does is now measured from your own runs, with nobody having to label anything; `line` within 25 words and 200 characters.
 
 Verify: the repository's declared commands for the engine (`tempergraph.commands.json`), and `python .github/check-versions.py --base origin/main --head HEAD`.
 
