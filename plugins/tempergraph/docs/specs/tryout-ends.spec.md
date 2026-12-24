@@ -140,7 +140,7 @@ WHEN a `live` tryout has had its look at `tryout.max_runs` without ending, or `t
 
 ### TRE-B16 A kept change is offered, and used only at `use`
 
-WHEN a tryout ends `kept` THE engine SHALL, at `tryout.kept_use` `offer` (the working default), apply its change to the content of no run started after it, and at `use` give it to the runs [TRY-B29](real-run-tryouts.spec.md) names.
+WHEN a tryout ends `kept` THE engine SHALL apply its change, at `tryout.kept_use` `offer` (the working default), to the content of no run started after it, and at `use` to the runs [TRY-B29](real-run-tryouts.spec.md) names.
 
 - GIVEN a `kept` tryout at `offer` and no `live` one WHEN a run of any caller starts THEN it reads the registered content
 - GIVEN a `kept` tryout at `use` WHEN a run starts THEN it reads the change and records `in_use`
