@@ -699,6 +699,9 @@ def test_monitor_fixtures_match_the_engine(tmp_path: Path, monkeypatch: pytest.M
         fresh = json.loads((tmp_path / name).read_text())
         held = json.loads((script.parent / name).read_text())
         assert _shape(fresh) == _shape(held), f"{name}: run make_fixtures.py and commit the result"
+    # SDF-AC13: the paused document carries the kept grades
+    pause = json.loads((tmp_path / "detail-paused.json").read_text())["pause"]
+    assert set(pause["grades"][0]) >= {"criterion", "severity", "status", "evidence", "place", "fix"}
     fresh_kinds = [json.loads(line)["kind"] for line in (tmp_path / "run-paused.jsonl").read_text().splitlines()[1:]]
     held_kinds = [json.loads(line)["kind"] for line in (script.parent / "run-paused.jsonl").read_text().splitlines()[1:]]
     assert fresh_kinds == held_kinds

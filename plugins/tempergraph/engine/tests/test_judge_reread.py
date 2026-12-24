@@ -288,7 +288,7 @@ def test_jdg_ac15_the_reread_has_its_own_agent_run_folder_and_cost(repo: Path) -
 def test_jdg_ac15_the_judgement_record_says_reread_with_criteria_and_gap(repo: Path) -> None:  # AC 5
     reread_run(repo)
     first = [r for r in records(repo) if r["kind"] == "judgement"][0]
-    assert first["reread"] == {"criteria": ["c-two"], "gap": True}
+    assert first["reread"] == {"criteria": ["c-two"], "gap": True, "first": {"c-file": "MET", "c-two": "PARTIAL"}}
     assert first["gap"] is False and first["blockers"] == []  # the re-read's judgement fills the other fields
 
 
@@ -303,7 +303,7 @@ def test_jdg_ac15_a_reread_with_a_criterion_without_an_id_names_its_number(repo:
     ex = standin("claude", steps=[DRAFT] * 2 + [REVIEW] * 2, judges=[judge(first), judge(block([("MET", False, "")]))]
                  + [judge(CLEAN)] * 4)
     go(repo, ex, spec)
-    assert [r for r in records(repo) if r["kind"] == "judgement"][0]["reread"] == {"criteria": [1], "gap": False}
+    assert [r for r in records(repo) if r["kind"] == "judgement"][0]["reread"] == {"criteria": [1], "gap": False, "first": {"1": "PARTIAL"}}
 
 
 def test_jdg_ac15_an_attempt_with_no_reread_has_no_reread_key(repo: Path) -> None:  # AC 5

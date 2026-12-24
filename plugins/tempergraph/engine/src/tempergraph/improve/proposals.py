@@ -204,7 +204,13 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
         cost = round(sum(_repeat_cost(root, workflow, t, unit, reads) for t in recent), 6) if unit else 0.0
         weight = sum(1 for lab in labels if lab.get("unit") == unit)
         fps = {str(f.get("fingerprint")) for f in members}
-        out.append({"cluster_id": cid, "workflow": workflow, "side": first.get("side"), "unit": unit or None,
+        facts: dict[str, dict[str, int]] = {}
+        if str(first.get("cause") or "").startswith("judge_repeated_block:"):  # JFF-B9: the sums of the findings' counts
+            for f in members:
+                for name, words in (f.get("repeat_facts") or {}).items() if isinstance(f.get("repeat_facts"), dict) else ():
+                    for word, n in (words or {}).items():
+                        facts.setdefault(str(name), {})[str(word)] = facts.get(str(name), {}).get(str(word), 0) + int(n)
+        out.append({"cluster_id": cid, **({"repeat_facts": facts} if facts else {}), "workflow": workflow, "side": first.get("side"), "unit": unit or None,
                     "cause": first.get("cause"), "first_at": first.get("at"),
                     "findings": sorted(fps), "threads": sorted(threads), "issues": _issues(root, workflow, threads, fps, reads),
                     "runs": len(threads), "distinct_requests": len({f.get("request_digest") for f in members

@@ -48,6 +48,8 @@ def add_parsers(sub: Any) -> None:
     rp.add_argument("--loop", action="store_true", help="the self-improvement loop's own figures")
     rp.add_argument("--switch", metavar="WORKFLOW/SWITCH", help="finished runs per arm and zone of one switch")
     rp.add_argument("--risk", metavar="WORKFLOW", help="judge attempts per gate and risk level of one workflow")
+    rp.add_argument("--judges", metavar="WORKFLOW",
+                    help="how each judged criterion of one workflow behaved, counted from its runs (not a calibration)")
     rp.add_argument("--json", action="store_true", help="print the report as JSON")
     lb = sub.add_parser("label", help="a person's label on a gate judgement: agree or disagree")
     lb.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
@@ -254,6 +256,18 @@ def _risk_report(env: Any, a: argparse.Namespace) -> int:
     return 0
 
 
+def _judges_report(env: Any, a: argparse.Namespace, since: Any) -> int:
+    from tempergraph.cli.main import _emit, _root
+    from tempergraph.improve import judge_counts as jc
+
+    doc = jc.report(_root(env), str(a.judges), str(a.window), since)
+    if a.json:
+        _emit(env, doc)
+    else:
+        env.out.write(jc.text(doc))
+    return 0
+
+
 def _switch_report(env: Any, a: argparse.Namespace, since: Any) -> int:
     from tempergraph.cli.main import UsageError, _emit, _root
     from tempergraph.model import flow
@@ -295,6 +309,8 @@ def cmd_report(env: Any, a: argparse.Namespace) -> int:
         return _loop_report(env, a, since)
     if a.risk:
         return _risk_report(env, a)
+    if a.judges:
+        return _judges_report(env, a, since)
     if a.switch:
         return _switch_report(env, a, since)
     if a.supervision:

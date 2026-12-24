@@ -158,7 +158,10 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
             latest[str(f.get("fingerprint"))] = {"rule": f["rule"], "unit": f.get("unit"), "cause": f.get("cause"),
                                                  "at": f.get("at"), "files": bool(f.get("files")),
                                                  "figures": dict(f.get("figures") or {})}
+    from tempergraph.improve import judge_counts
+
     return {"workflow": workflow, "funnel": funnel,
+            "judge_faults": judge_counts.top_faults(judge_counts.rows(root, workflow, since)),
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
             **_fix_figures(root, workflow, since, reads),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
@@ -233,6 +236,14 @@ def text(doc: Mapping[str, Any]) -> str:
         h = w.get("hold_unavailable")
         if isinstance(h, dict):
             lines.append(f"  hold  {w['workflow']}: unavailable for {h['passes']} consecutive passes since {h['since']}")
+        jf = w.get("judge_faults")
+        if jf is not None and jf["rows"]:
+            for r in jf["rows"]:
+                lines.append(f"  judged {r['gate']} {r['criterion']}: {r['faulted']} of {r['graded']} faulted "
+                             f"({jf['label']})")
+        elif jf is not None:
+            lines.append(f"  judged criteria ({jf['label']}): {NOT_ENOUGH} ({jf['rows_total']} rows, "
+                         f"{jf['rows_at_minimum']} at the minimum)")
         for r in w.get("rules") or ():
             figs = ", ".join(f"{k} {v}" for k, v in sorted(r["figures"].items()))
             lines.append(f"  rule {r['rule']} {r['unit'] or '-'}: {figs or 'no figures'}"

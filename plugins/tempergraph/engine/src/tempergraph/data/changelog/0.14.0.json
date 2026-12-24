@@ -18,6 +18,26 @@
       "line": "The engine version 0.14.0 is opened; its change notes start here.",
       "group": "Release notes",
       "note": "The version is raised from 0.13.0 to 0.14.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+    },
+    {
+      "id": "E0.14.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "A judge's behaviour is counted from ordinary runs, and its faults become findings that name the gate and the criterion.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or stored document of a workflow has to change; records written before this version read as not recorded"
+      },
+      "proof": [
+        "JFF-AC6",
+        "JFF-AC7"
+      ],
+      "line": "A run keeps the reason of every grade not met; report --judges counts how a judge behaves, and judge faults become findings.",
+      "group": "Improvement loop",
+      "note": "A run now keeps the evidence, place and fix of every grade that is not met, and the first grades that a re-read replaced; status --detail and why --full show them, with the words the judge gave none where it left a text empty. The new verb report --judges <workflow> counts, from run records and with no model call, how each judged criterion was graded, paused, re-read, flipped and answered, labelled as a count from runs and not a calibration; report --loop shows the three largest shares. A pause for an unread place, a grade that could not be verified, a repeated block and a flip each make a finding that names the gate and the criterion; such a finding is decided by the program, joins the issue already filed under the pause's general cause, and carries no text a judge wrote."
     }
   ],
   "release": {
