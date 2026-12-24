@@ -225,6 +225,7 @@ Weight: heavy (long-running)
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/temperspec-tgraph && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
+- `ruff check plugins/temperspec-tgraph/tests/test_package_suite_runner.py`
 
 The engine's live checks under `plugins/tempergraph/engine/tests/live`, among them `test_self_check.py` which carries a CHK id, are not run because they need a signed-in `claude` and `tempergraph.commands.json` lists them as never run.
 
