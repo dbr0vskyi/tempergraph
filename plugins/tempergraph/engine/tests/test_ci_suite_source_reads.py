@@ -752,6 +752,32 @@ def test_a_package_command_gets_each_fail_safe_word_it_can(world: World, word: s
     expect_word(world.call_main(asked, 20, FakeClock()), world, asked, word)
 
 
+@pytest.mark.parametrize("command", PACKAGES)
+def test_a_run_made_by_a_workflow_file_without_the_package_jobs_is_job_missing(world: World, command: str) -> None:
+    # CIS-AC18, AC 3, AC 6: the jobs of every other command succeeded, and no job of another package stands in
+    world.add_run(jobs=all_jobs(drop=tuple(PACKAGE_JOBS)))
+    expect_word(world.ask(command), world, command, "job missing")
+    expect_exit(world.ask(ENGINE), world, ENGINE, 0)
+    expect_exit(world.ask(SITE), world, SITE, 0)
+    other = World(world.root / "other")
+    other.add_run(jobs=all_jobs(drop=tuple(package_jobs(command))))
+    expect_word(other.ask(command), other, command, "job missing")
+    only_first = World(world.root / "first")
+    only_first.add_run(jobs=all_jobs(drop=(package_jobs(command)[0],)))
+    expect_word(only_first.ask(command), only_first, command, "job missing")
+
+
+@pytest.mark.parametrize("conclusion", ["neutral", "action_required", "stale", "startup_failure", "timed_out",
+                                        "failure"])
+@pytest.mark.parametrize("command", PACKAGES)
+def test_only_a_success_of_every_job_of_a_package_command_is_a_pass(
+        world: World, command: str, conclusion: str) -> None:
+    # CIS-AC18, AC 3, AC 4, AC 6
+    world.add_run(conclusion="failure", jobs=all_jobs({package_jobs(command)[1]: conclusion}))
+    res = world.ask(command)
+    assert res.answer is not None and res.answer["exit_code"] != 0, res.answer
+
+
 def test_the_words_a_package_command_is_tried_with_are_all_but_the_one_no_job_of_it_can_give() -> None:
     # CIS-AC18, AC 6: each job of a package's command runs that command alone
     assert set(load_program().WORDS) - set(PACKAGE_WORDS) == {"failure not attributable"}
