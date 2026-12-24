@@ -150,13 +150,23 @@ To see how a run's sessions actually went, step by step:
 ```sh
 tempergraph improve review <workflow>/<task> --dry-run   # what the review would read, no spend
 tempergraph improve review <workflow>/<task>
-tempergraph improve review show <workflow>/<task>        # the reviews that failed and why, and the artifact review
+tempergraph improve review show <workflow>/<task>        # kept and dropped observations, failed reviews, the artifact review
+tempergraph improve review summary [workflow]            # counts across runs
+tempergraph improve review recheck [workflow]            # what the current check would change
 ```
+
+**What was dropped.** The engine checks every observation a reviewer returns and keeps only those the session's record bears out. `show` lists each one it dropped under its session, with its category (`unknown` for one outside the catalog), its turns and one reason word, and nothing else of it. The words are `unknown_category`, `turn_not_in_view` (a cited turn the view did not hold, or none cited), `remedy_not_allowed` (a remedy the category or the session's side does not take) and `fact_not_held` (the category's fact did not hold). A review stored without a reason reads `not_recorded`.
+
+**Counts across runs.** `summary` also gives, per category and side (`judge` or `step`), the observations made, kept and dropped for each reason word, and for judge and step sessions apart the share of reviewed sessions with nothing kept. `--window 30d|7d|24h|all` (default `all`) takes the reviews done in that window, and `--version <v>` one workflow version. It reads stored reviews and calls no model.
+
+**Checking stored reviews again.** `tempergraph improve review recheck [workflow] [--version <v>] [--window <w>] [--json]` applies the current check to every stored observation and prints, per category, how many would change from dropped to kept, how many from kept to dropped, and counts apart, as no move, those it cannot check: `not checked` when the session has no digest or the check needs session logs that have been pruned, and `view_unknown` when the observation would be kept only if the review's view held a turn that the stored review cannot show it held (a review stored before the engine kept the turns of its view may have cut the earliest ones for size). It calls no model and writes nothing: `show` still lists the stored result.
+
+**A judge that could not reach.** The category `judge_out_of_reach` is kept for a judge session that graded a criterion UNVERIFIABLE or reported a gap, and whose record shows a limit: a refused call, a call outside its workspace that failed, or a web address it cites while it had no web tool. A call outside the workspace that succeeded, such as a read of a folder the judge was granted, is no limit. Its remedy is what the gate gives its judge: its tools and what it is given to read. A kept one reaches the loop only as any kept observation does, by corroborating a finding of its unit and run or, kept often enough, as a repeat finding; it files nothing on its own, and no filing rule or cause code is specific to it.
 
 A review can fail, for example because the signed-in account has used up its allowance. A failed review is never silent:
 
 - `tempergraph improve review show <workflow>/<task>` lists the reviews that failed. It also lists the artifact review of a final exit (dev mode or probation): its kept observations with citations and notes and the number `unsupported`, or why it was skipped or how it failed. The artifact review files nothing and its notes stay on the machine.
-- `tempergraph attention` shows a loop whose reviews failed, with the failed reviews counted by class (`usage_limit`, `unparsed`, and so on), even when the loop found nothing. A loop that read nothing is not shown as a loop that found nothing.
+- `tempergraph attention` shows a loop whose reviews failed, with the failed reviews counted by class (`usage_limit`, `unparsed`, and so on), even when the loop found nothing. A loop that read nothing is not shown as a loop that found nothing. A workflow whose hold was unavailable on 2 or more passes in a row (counted over all its threads, ended by the first good pass) shows one `hold` line with the count and the time of the oldest of those passes, and `attention --json` carries `hold_unavailable` (`passes`, `since`) in its `loop` entry, never in `items`.
 - When a review failed on a usage limit and the reset the executor reported is within six hours, the background loop waits for the reset and runs that review once more. The retry is recorded, and the loop's summary is written after it.
 - A review that is not retried stays failed: when no reset time was reported, when the reset is more than six hours away, and always when you run `tempergraph improve review` yourself, which never waits. After the reset, run `tempergraph improve review <workflow>/<task>` again.
 
@@ -188,7 +198,7 @@ tempergraph report --loop            # what the self-improvement loop did and sp
 tempergraph supervision show         # the cost of supervising runs
 ```
 
-`report --loop` gives issue precision (filed findings with a recorded fix), the effect of fixes (the share not seen again within `effect.window_runs` real runs, printed with its provenance) and time to fix. A figure with nothing to state says `not enough runs` with its counts and no rate; held after release and estimated saving stay not derived.
+`report --loop` gives issue precision (filed findings with a recorded fix), the effect of fixes (the share not seen again within `effect.window_runs` real runs, printed with its provenance) and time to fix. Filed findings with no fix recorded print `precision: no fix recorded yet (N filed)`, not a percentage. A figure with nothing to state otherwise says `not enough runs` with its counts and no rate (so does precision with no filed finding). The same `hold` line as in `attention` appears under a workflow whose hold failed on 2 or more passes in a row, whatever the window; held after release and estimated saving stay not derived.
 
 Hand over in steps, and only as far as the records support. Automation research describes a range of levels "from fully manual to fully automatic", and notes that automation "changes human activity and can impose new coordination demands on the human operator" ([Parasuraman, Sheridan and Wickens, 2000](https://pubmed.ncbi.nlm.nih.gov/11760769/)). The aim there is reliance that matches how good the automation is, not as much reliance as possible ([Lee and See, 2004](https://pubmed.ncbi.nlm.nih.gov/15151155/)). Lowering supervision because the measured figures say a workflow needs less of it is tempergraph's own approach, not a research finding: the engine gives you the figures above and the switches (the `dev` and `stable` modes, the loop's autonomy levels `record`, `file`, `propose` and `trial`), and the decision to move stays yours.
 
@@ -205,6 +215,40 @@ tempergraph evals report <workflow>
 tempergraph evals harvest <workflow> <gate>          # candidates: label disagreements, trip backs, escapes (ids only, no text)
 tempergraph evals harvest <workflow> outcome         # also a candidate for each escape (no text)
 ```
+
+### Step cases
+
+A step case tries one unit alone, a model step or a script unit: `evals/steps/<unit>/<case>/case.json`, with an
+optional `workspace/` folder beside it that each trial starts from in a fresh repository.
+
+```json
+{"inputs": {"request": "Release 1.2 notes"},
+ "artifacts": {"a": {"notes": "docs/notes.md", "part": {"x": "parts/x.md", "y": "parts/y.md"}}},
+ "expect": [{"path": "out/{task_id}.md"}, {"value": "verdict", "pattern": "^yes$"}],
+ "expect_end": "back:a"}
+```
+
+- `inputs` are the start values.
+- `artifacts` names files of `workspace/` as the artifacts of earlier units, by unit and key; a mapped unit's
+  files are given by item id. The step, its check and its judge read them as in a run.
+- `expect` asserts on the result. `value` reads what the step returned under that key, and `{task_id}` in a
+  `path` is the trial's task id.
+- `expect_end` says the right end is to stop (`blocked`) or to send the work back to an earlier unit
+  (`back:<unit>`, one the unit's gate can reach). `blocked` is not for a script unit.
+
+A script unit whose script declares `side_effects: external` gets no trial. A case that cannot run is listed
+invalid with its reason.
+
+```sh
+tempergraph evals run <workflow> --kind step --cap 5
+tempergraph evals run <workflow> --kind step --unit <unit> --cap 5   # one unit's cases; the record names it
+```
+
+Code alone grades a unit with no judge and a case with `expect_end`. A trial is `paused` when it stops at a pause
+that is no end of its step (fix the case, or have it expect that end), and `infra_failed` when infrastructure
+failed (run it again); neither counts in a rate.
+
+### Judge cases
 
 A candidate is no label and not in the package. The path from a judged visit to a case:
 

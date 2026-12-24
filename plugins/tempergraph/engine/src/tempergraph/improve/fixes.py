@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from tempergraph.improve.held import _lines, _when
+from tempergraph.improve.loop_reads import Reads
 from tempergraph.improve.record import read_findings
 
 STORE = "improve/fixes.jsonl"
@@ -41,9 +42,14 @@ def validate(commit: str | None, version: str | None) -> None:
         raise FixRefused("--version is not a workflow version (N.N.N, or N.N.N+ and 12 lowercase hexadecimal digits)")
 
 
-def _findings(root: Path) -> list[tuple[str, str, dict[str, Any]]]:
+def _findings(root: Path, reads: Reads | None = None) -> list[tuple[str, str, dict[str, Any]]]:
     """Every finding of the state root with the workflow folder and the task folder that hold it."""
     out: list[tuple[str, str, dict[str, Any]]] = []
+    if reads is not None:
+        for name in reads.workflows():
+            for thread in reads.threads(name):
+                out += [(name, thread, f) for f in reads.findings(name, thread)]
+        return out
     base = root / "runs"
     for wf in sorted(base.glob("*")) if base.is_dir() else []:
         for task in sorted(wf.glob("*")) if wf.is_dir() else []:
@@ -104,7 +110,7 @@ def _issue(row: Mapping[str, Any]) -> dict[str, Any]:
     return {"repo": repo, "number": int(m.group(1)) if m else None}
 
 
-def _ended(root: Path, workflow: str) -> dict[str, datetime]:
+def _ended(root: Path, workflow: str, reads: Reads | None = None) -> dict[str, datetime]:
     """PRO-B12: the real runs of the workflow, each with the time of its last `run_exit`; read once per workflow."""
     from tempergraph.improve import promotion
     from tempergraph.observe import report
@@ -112,9 +118,13 @@ def _ended(root: Path, workflow: str) -> dict[str, datetime]:
 
     out: dict[str, datetime] = {}
     base = root / "runs" / workflow
-    for log in sorted(base.glob("*/run.jsonl")) if base.is_dir() else []:
+    if reads is not None:
+        logs = [base / task / "run.jsonl" for task in reads.threads(workflow) if (base / task / "run.jsonl").exists()]
+    else:
+        logs = sorted(base.glob("*/run.jsonl")) if base.is_dir() else []
+    for log in logs:
         try:
-            recs = list(read_records(log))
+            recs = reads.run_records(workflow, log.parent.name) if reads is not None else list(read_records(log))
             t = report.fold(recs, log.parent)
         except OSError:
             continue
@@ -126,20 +136,26 @@ def _ended(root: Path, workflow: str) -> dict[str, datetime]:
     return out
 
 
-def filed(root: Path, now: datetime | None = None) -> list[dict[str, Any]]:
-    """FFR-B7 to FFR-B12: one record per fingerprint with an `issue_filed` row, the latest first filed first."""
+def filed(root: Path, now: datetime | None = None, reads: Reads | None = None) -> list[dict[str, Any]]:
+    """FFR-B7 to FFR-B12: one record per fingerprint with an `issue_filed` row, the latest first filed first. With a
+    holder the loop logs, findings and run logs come from it, each opened once for its call (IMD-B32)."""
     issues: dict[str, tuple[datetime, str, dict[str, Any], str]] = {}  # fingerprint -> earliest row
-    for log in sorted((root / "runs").glob("*/*/loop.jsonl")):
-        for r in _lines(log):
+    logs: list[tuple[str, Iterable[dict[str, Any]]]]
+    if reads is not None:
+        logs = [(wf, rows) for wf, _task, rows in reads.all_loop_logs()]
+    else:
+        logs = [(log.parent.parent.name, _lines(log)) for log in sorted((root / "runs").glob("*/*/loop.jsonl"))]
+    for folder_name, rows_of_log in logs:
+        for r in rows_of_log:
             at, fingerprint = _when(r.get("ts")), str(r.get("fingerprint") or "")
             if r.get("kind") != "issue_filed" or at is None or not fingerprint:
                 continue
             if fingerprint not in issues or at < issues[fingerprint][0]:
-                issues[fingerprint] = (at, str(r.get("ts")), r, log.parent.parent.name)
+                issues[fingerprint] = (at, str(r.get("ts")), r, folder_name)
     if not issues:
         return []
     found: dict[str, list[tuple[str, str, str, Any, str]]] = {}  # fingerprint -> (workflow, folder, task, at, thread)
-    for folder, task, f in _findings(root):
+    for folder, task, f in _findings(root, reads):
         fingerprint = str(f.get("fingerprint") or "")
         if fingerprint in issues and f.get("class") != "designed":
             found.setdefault(fingerprint, []).append((str(f.get("workflow") or folder), folder, task, f.get("at"),
@@ -165,7 +181,7 @@ def filed(root: Path, now: datetime | None = None) -> list[dict[str, Any]]:
         if fix is not None:
             since = _when(fix["recorded_at"])
             assert since is not None
-            real = ends.setdefault(workflow, _ended(root, workflow))
+            real = ends.setdefault(workflow, _ended(root, workflow, reads))
             after = [s for s in mine if s[2] in real and (t := _when(s[3])) is not None and t > since]
             rec.update(fix={"recorded_at": fix["recorded_at"], "commit": fix.get("commit"),
                             "version": fix.get("version")},

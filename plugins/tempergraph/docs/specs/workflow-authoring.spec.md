@@ -73,7 +73,7 @@ WHEN a judged criterion stays vague after two clarifying rounds THE skill SHALL 
 
 ### AUT-B11 Authoring verbs
 
-WHEN an `author` verb runs THE engine CLI SHALL offer, model-free and spending nothing: `author start <name> --from solution|sources|chat [<path>…]` (repeatable `--from` for a mixed session) and `author start <workflow> --revise`, opening `<state root>/authoring/<id>/` with `authoring.json`, the draft `outcome.json` and `blueprint.json`; `author intake <id> <path>… [--kind <kind>] [--artifact <key>] [--unit <unit>] [--outside]`, adding sources and running the inventory; `author check <id>`, checking the drafts (OUT's outcome errors, the blueprint rules of [SCF](blueprint-and-scaffold.spec.md), coverage, trust and the criteria lint), read-only; `author show <id> [--json]`, read-only, printing phase, sources, outcome and verification tables, open decisions, assumptions and cleared approvals; `author list`; `author drop <id>`, removing only that session folder; and `author approve <id> <phase>`, writing only `authoring.json`; `blueprint`, `scaffold`, `author verify` and `literals` being SCF's, `author verify --judge-seeds` and `--trial` the only ones that spend.
+WHEN an `author` verb runs THE engine CLI SHALL offer, model-free and spending nothing: `author start <name> --from solution|sources|chat [<path>…]` (repeatable `--from` for a mixed session) and `author start <workflow> --revise`, opening `<state root>/authoring/<id>/` with `authoring.json`, the draft `outcome.json` and `blueprint.json`; `author intake <id> <path>… [--kind <kind>] [--artifact <key>] [--unit <unit>] [--seed <id>] [--outside]` (`--seed` naming the one `example_good` or `example_bad` file that is the material of a seed of a judged criterion's scale, [JCL-B27](judge-calibration.spec.md)), adding sources and running the inventory; `author check <id>`, checking the drafts (OUT's outcome errors, the blueprint rules of [SCF](blueprint-and-scaffold.spec.md), coverage, trust and the criteria lint), read-only; `author show <id> [--json]`, read-only, printing phase, sources, outcome and verification tables, open decisions, assumptions and cleared approvals; `author list`; `author drop <id>`, removing only that session folder; and `author approve <id> <phase>`, writing only `authoring.json`; `blueprint`, `scaffold`, `author verify` and `literals` being SCF's, `author verify --judge-seeds` and `--trial` the only ones that spend.
 
 - GIVEN a session WHEN `author check` and `author show` run THEN the session folder is unchanged
 
@@ -161,6 +161,13 @@ WHEN a workflow's outcome is revised THE engine SHALL open with `author start <w
 
 - GIVEN a revise session that turns a blocker into a warning WHEN `author check` runs THEN the row is `weakening` and phase 7 needs a yes on the marked table
 
+### AUT-B26 The skill asks for the examples a judge is tested on
+
+WHEN a gate has a judge THE skill SHALL ask for, besides the met and the unmet or partial example of each judged criterion, one example where the right behaviour is to refuse, to ask the person back or to do nothing, and one awkward input (empty, oversized or contradictory), say that the met and unmet examples, saved with `author intake --seed`, become candidate calibration cases at scaffold ([JCL-B27](judge-calibration.spec.md)) and that the other two, saved with `--kind other`, become no case yet (a case's expectation is a criterion's status, which such an example does not give), and SHALL end the verify phase by telling the person that a passing `author verify` means ready to run and be measured, and that the report's `measured` line ([AVR-B4](author-verify-report.spec.md)) says whether the judges were.
+
+- GIVEN a judged gate WHEN the skill reaches its seeds THEN it asks for the refusal example and the awkward input and says what becomes of each
+- GIVEN a passing `author verify` with rungs 8 and 9 skipped WHEN the skill reports it THEN it says the judges were not measured and names `--judge-seeds` and `--trial`
+
 ## Acceptance criteria
 
 - AUT-AC1 (AUT-B1, AUT-B2, AUT-B3, AUT-B4, AUT-B6, AUT-B13, AUT-B16, AUT-B17, AUT-B18): A rubric scenario per entry path reaches an approved blueprint with every criterion classified and every `none` explained
@@ -171,6 +178,7 @@ WHEN a workflow's outcome is revised THE engine SHALL open with `author start <w
 - AUT-AC6 (AUT-B25): Revise mode never writes a weakening without the person's yes on a table that marks it
 - AUT-AC7 (AUT-B9, AUT-B19, AUT-B20): Every lint code has a must-fire and a must-not-fire fixture; phase 2 cannot be approved while the sufficiency check fails
 - AUT-AC8 (AUT-B10, AUT-B21): A rubric scenario per guidance rung reaches an observable criterion or a recorded decision
+- AUT-AC9 (AUT-B26): The author skill and its example reference ask for the refusal and the awkward example of each judged gate, say what happens to them, and tell the person what a passing verification does not mean; a test reads the files
 
 ## Open questions
 

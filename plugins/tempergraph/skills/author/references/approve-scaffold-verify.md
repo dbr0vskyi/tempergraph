@@ -25,7 +25,7 @@ On the yes, run `tempergraph author approve <id> 7`.
 | 5 Coverage and trust | A final criterion uncovered, or a blocker nobody verifies, with no decision. Add a check with fixtures, a sign-off, or record the decision |
 | 6 Audit | Fix each error. Show each warning with its remedy, for the person to fix or ignore with a reason |
 | 7 Register | Show the refusal and follow it |
-| 8 Judge seeds | Each judged criterion's two seeds, graded twice. A flip or a wrong grade names the criterion: go back to the guidance ladder for its text or scale. A missing seed: ask for one example of each |
+| 8 Judge seeds | Each judged criterion's two seeds, graded twice. A flip or a wrong grade names the criterion: go back to the guidance ladder for its text or scale. A missing seed: ask for one example of each, saved with `--seed` |
 | 9 First trial | One run of a case from `evals/cases.json`. A pause goes back to the person through the run driver |
 | 10 Stamp and diagram | Written when every rung passed; a diagram that no longer matches is renewed here, not tested at rung 4 |
 
@@ -34,3 +34,5 @@ Rungs 8 and 9 spend. Before `--judge-seeds`, say how many judge sessions the see
 After the trial, run `tempergraph author trial <workflow>` and show each criterion's status. Ask the person to grade the same output criterion by criterion, without showing them the verifier's status first. Record each grade with `tempergraph author grade <workflow> --unit <unit> --criterion <id> --status <status> --reason "<one sentence>"`, using unit `outcome` for a final criterion. Show the disagreements first: each one is the likeliest place where the outcome or its verification is wrong. If the trial paused, help the person answer it through the run driver, then run `author verify` again without `--trial` to stamp.
 
 Passing means "ready to run and be measured", never "trusted". The workflow stays in `dev` mode.
+
+Before you call the workflow verified, read the last line of the report to the person. It says `not measured` when rungs 8 and 9 did not run: the judges were never graded and no trial ran, and each judged gate is `unscored` until it is measured with `author verify <workflow> --judge-seeds` and `--trial --case <id>` (both spend), and a judge is scored against the bar with `evals score`. Passing never means the judges are right.

@@ -16,6 +16,14 @@ workflow: read the catalog with `tempergraph list`.
 - **Say the cap before a live run.** Step, workflow and judge suites start model sessions. Name the cap and
   ask once; pass it as `--cap <usd>`. Without `--cap` a run stops at $20. A run that reached its cap is
   `partial`: say so and do not read its rates as final.
+- **Re-score a stale judge before a release.** After a change of a step prompt, a judge brief, criteria, or the
+  model or tools of a judged step, read `tempergraph evals bar <workflow>` and re-score each gate it shows as
+  `stale` before the release with `tempergraph evals score <workflow> <gate> --cap <usd>`, naming the cap to the person first. `tempergraph evals bar` with no workflow shows every
+  registered workflow.
+- **Read the session before changing a prompt.** When a case or a trial fails, read what the session did
+  (`tempergraph why <thread>`, `tempergraph status <thread> --detail`, `tempergraph logs <thread>`, and for a
+  judge's disagreement `tempergraph labels queue <workflow>`) before you change a prompt. Never judge a prompt
+  change by the score alone.
 - **A person grades what no grader could.** A `needs_person` result waits for
   `tempergraph evals grade <result> --pass --reason '…'` or `--fail`. Show the person the case and ask; pass
   their words as the reason. Never choose pass or fail yourself.
@@ -39,7 +47,8 @@ workflow: read the catalog with `tempergraph list`.
    passed (check those cases first: they are usually broken).
 2. **Checks.** `tempergraph evals run <workflow> --kind check`. Every check fixture runs with both line-ending
    conventions. A failing case here blocks the workflow's stamp, so fix the check or the fixture first.
-3. **Judges.** For a gate that is `unscored` or `stale`: `tempergraph evals score <workflow> <gate> --cap <usd>`,
+3. **Judges.** Cases must include some where the right behaviour is to refuse, to ask back or to do nothing,
+   and some taken from real failures through `harvest`, `draft` and `add` (step 6). For a gate that is `unscored` or `stale`: `tempergraph evals score <workflow> <gate> --cap <usd>`,
    and `--level <name>` for each risk level `evals bar` lists. A judge needs reviewed cases first; when
    `evals bar` asks for more known-bad or known-good cases, help the person write them and label them with
    `tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'`
@@ -53,6 +62,9 @@ workflow: read the catalog with `tempergraph list`.
 4. **Steps and whole runs.** `tempergraph evals run <workflow> --kind step --cap <usd>` and
    `--kind workflow`. Add `--role regression` to run only what must keep passing. Report `pass^k` (every
    trial of a case passed) beside the plain pass rate: a step that passes once in three is not working.
+   To run one unit's step cases alone, add `--unit <unit>` to `--kind step`; its record names the unit, so do
+   not read it as the whole suite. A step case can name earlier units' files (`artifacts`) and expect a stop or
+   a send-back (`expect_end`).
 5. **Comparing setups.** To compare models, efforts or profiles on the same cases, write a suite
    `evals/suites/<name>.json` and check it with `tempergraph evals suite check <workflow> <suite>` (no model).
    `tempergraph evals bench run <workflow> <suite> --check` lists the cells and an estimate; state the cap
@@ -83,8 +95,8 @@ workflow: read the catalog with `tempergraph list`.
 |---|---|---|
 | `passed`, `failed` | Decided by code, by an accepted judge, or by a person | Report it with who graded |
 | `needs_person` | No grader could decide; counts in no rate | Ask the person, then `evals grade` |
-| `paused` | The trial stopped for a person and the case recorded no answer | Say which case; the author adds an answer or fixes the case |
+| `paused` | The trial stopped for a person and the case recorded no answer; for a step trial, it stopped at a pause that is no end of its step | Say which case; the author adds an answer (a workflow case) or fixes the case, or has it expect that end (a step case records no answer) |
 | `invalid` | The case cannot run (a missing base commit, a check without fixtures) | Report the reason |
-| `infra_failed`, `not_run` | A bench cell that failed for infrastructure, or that the cap left unrun; counts in no rate | Say how many; rerun the bench, which runs only cells without a row |
+| `infra_failed`, `not_run` | A bench cell that failed for infrastructure, or that the cap left unrun; `infra_failed` is also a step trial lost to infrastructure; counts in no rate | Say how many; rerun the bench, which runs only cells without a row; run a lost step trial again with `evals run` |
 | suite `incomplete` | A regression suite with a result still waiting | Not a pass: say what waits |
 | suite `stale` | The prompt, model or judge changed since the run | Offer to run it again |

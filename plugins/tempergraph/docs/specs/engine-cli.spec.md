@@ -33,6 +33,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `lifecycle-and-evals.spec.md`: install (LIF-B7); replay (LIF-B16)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
 - `local-observability-store.spec.md`: the logs verb (LOS-B14); the store verbs (LOS-B15)
+- `loop-held-findings.spec.md`: the hold line and its member of `loop[]` (HLF-B16)
 - `loop-summary-and-review-retries.spec.md`: the loop's summary (SIL-B22); the summary counts the reviews that failed (SIL-B24)
 - `lost-runner-hand-over.spec.md`: the hand-over verb (LRH-B2)
 - `observability-and-cost.spec.md`: model-free reports (OBS-B15)
@@ -62,6 +63,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 ## Does not own
 
 - What `--help` and `help --json` print: `cli-help.spec.md`
+- The hold line of a workflow and its member of `loop[]`: `loop-held-findings.spec.md`
 - Delivering the filing outbox by hand, and the mark a listed entry carries when the daily issue cap kept it: `loop-issue-cap.spec.md`
 - The stop document that `run`, `resume`, `rerun` and `attention` print with a pause or a stop: `stop-document-delivery.spec.md`
 - The options of a start that continues a thread, and the refusal of a changed task by `resume` and `rerun`: `thread-continuation.spec.md`
@@ -221,7 +223,7 @@ WHEN `attention` is given and a workflow's newest `loop_summary` record ([SIL-B2
 - GIVEN a thread whose loop child ended with 3 findings recorded, none filed and two kept observations WHEN `attention` runs THEN after the items it shows that thread, 3 recorded, 0 filed, the two observations as category, unit and confidence and no note text
 - GIVEN two threads of one workflow whose loop children ended one after the other WHEN `attention` runs THEN it shows the later thread's summary only for that workflow, and `status <thread> --detail` of the earlier thread still shows its own
 - GIVEN `--json` WHEN `attention` runs THEN the document holds `loop[]` beside `items` and no summary is among `items`
-- GIVEN a workflow whose newest summary holds no finding, no observation and no failed review WHEN `attention` runs THEN it shows nothing for that workflow
+- GIVEN a workflow whose newest summary holds no finding, no observation and no failed review WHEN `attention` runs THEN it shows no summary of that workflow, and `loop[]` holds an entry for it only when [HLF-B16](loop-held-findings.spec.md) names its hold
 - GIVEN a thread whose loop child ended with no finding, no observation and 16 reviews failed as `usage_limit` WHEN `attention` runs THEN after the items it shows that thread with `usage_limit` 16 and the command, and with `--json` its `loop[]` entry holds `review_failed` with `usage_limit` 16
 
 ### CLI-B21 The filing outbox is listed
@@ -268,7 +270,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC8 (CLI-B15): The JSON output of every verb that has `--json` carries `schema_version`, and the aggregate that `aggregate` writes carries `format` and no `schema_version`
 - CLI-AC9 (CLI-B16): A mutating verb's first record carries a caller block, and a read-only verb writes none
 - CLI-AC10 (CLI-B20): After a fixture loop child has ended, `attention` shows the summary of the newest loop child of each workflow with its counts and at most three observations and no note text, carries it as `loop[]` and not as an item in `--json`, and leaves the state root unchanged
-- CLI-AC11 (CLI-B20): After a fixture loop child that recorded no finding and no observation and whose reviews all failed as `usage_limit` has ended, `attention` shows its thread with the failed reviews counted by error class and `--json` carries `review_failed` in its `loop[]` entry, and a fixture summary with no finding, no observation and no failed review shows nothing
+- CLI-AC11 (CLI-B20): After a fixture loop child that recorded no finding and no observation and whose reviews all failed as `usage_limit` has ended, `attention` shows its thread with the failed reviews counted by error class and `--json` carries `review_failed` in its `loop[]` entry, and, for a fixture summary with no finding, no observation and no failed review, it shows no summary of its workflow and carries an entry in `loop[]` only when [HLF-B16](loop-held-findings.spec.md) names that workflow's hold
 - CLI-AC12 (CLI-B21): `improve outbox list` on a fixture outbox of a payload that opens an issue, a comment and a reopen prints one entry for each, oldest first and any entry with no queue time last, with its op, repository, title or issue number, fingerprint and age in days and no body, leaves the state root's hash unchanged, and prints no entry for an absent outbox
 - CLI-AC13 (CLI-B22, CLI-B23): `improve outbox clear --fingerprint <fp>` on a fixture outbox removes the entries of that fingerprint and keeps the others, `improve outbox clear --all` removes every entry, and `improve outbox clear` with neither option or with both exits 2 and leaves the outbox as it was
 - CLI-AC15 (CLI-B26): `improve outbox --help` names `list`, `clear` and `send`, and `resume --help` names `--reason` and its six words

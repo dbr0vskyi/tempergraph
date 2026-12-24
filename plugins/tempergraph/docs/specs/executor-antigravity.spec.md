@@ -2,11 +2,14 @@
 
 ## Purpose
 
-The `antigravity` executor runs each step attempt as one headless Antigravity CLI session: `agy` in streaming mode, the prompt sent as one `stream-json` user event on standard input and the event stream read from standard output, under the [executor interface](executor-interface.spec.md). Facts about the CLI come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md). `agy` reports tokens but no cost, has no per-invocation flag for settings, permission rules or MCP servers, keeps its config home under `~/.gemini`, and its plan mode is not an enforcement boundary. So the executor restricts a session only through an isolated session home with generated configuration and an engine-owned gatekeeper hook ([ADR `isolated-config-home-for-antigravity`](../adr/isolated-config-home-for-antigravity.adr.md)), and declares judge restriction false until probes P-AG-1 to P-AG-3 confirm that design; until then its steps are judged on an executor that can restrict tools ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)). The probes P-AG-1 to P-AG-10, none run yet, are listed in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md) under EAG. Workflow authors and operators who choose this executor depend on what it declares.
+The `antigravity` executor runs each step attempt as one headless Antigravity CLI session: `agy` in streaming mode, the prompt sent as one `stream-json` user event on standard input and the event stream read from standard output, under the [executor interface](executor-interface.spec.md). Facts about the CLI come from [research `antigravity-cli-headless`](../research/antigravity-cli-headless.rsrch.md). `agy` reports tokens but no cost, takes inline settings for one invocation of which only deny rules were observed to take effect ([AGC](executor-antigravity-command.spec.md)), has no per-invocation flag for hooks or MCP servers, keeps its config home under `~/.gemini`, and its plan mode is not an enforcement boundary. So the executor restricts a session through those deny rules and, for what they cannot do, through an isolated session home with generated configuration and an engine-owned gatekeeper hook ([ADR `isolated-config-home-for-antigravity`](../adr/isolated-config-home-for-antigravity.adr.md)), and declares judge restriction false until probes P-AG-1 to P-AG-3 confirm that design; until then its steps are judged on an executor that can restrict tools ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)). The probes P-AG-1 to P-AG-10, none confirmed, are listed in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md) under EAG. Workflow authors and operators who choose this executor depend on what it declares.
 
 ## Depends on
 
+- `executor-antigravity-command.spec.md`: the arguments, the arguments never given and the working directory of a session (AGC-B3, AGC-B4, AGC-B5), its deny rules (AGC-B6, AGC-B7) and the tool's credentials never handled (AGC-B17)
 - `executor-interface.spec.md`: cross-executor judge (EXI-B10)
+- `gate-and-human.spec.md`: the class of a refused name (HUM-B24)
+- `run-settings-and-overrides.spec.md`: the fix offered for a refused name (RST-B29)
 - `session-contract.spec.md`: the normalized events (SSN-B7) and the mark on cumulative usage (SSN-B13)
 - `self-improvement.spec.md`: a tool name the view catalog does not map (SIL-B4)
 
@@ -15,29 +18,37 @@ The `antigravity` executor runs each step attempt as one headless Antigravity CL
 - The events every executor pushes, and the skipping of a line that cannot be read: `session-contract.spec.md`
 - Keeping every stream line verbatim in the session's raw record: `local-observability-store.spec.md`
 - The outcome of a session from its events, exit code and first error line (the failure classification, the soft denial and the class word): `executor-antigravity-outcome.spec.md`
+- The arguments, working directory and per-session settings that a session is given, and what they leave unenforced: `executor-antigravity-command.spec.md`
 
 ## Behaviours
 
 ### EAG-B8 Declared capabilities
 
-WHEN the `antigravity` executor declares its capabilities THE executor SHALL declare `binds_aliases` (`small`, `medium`, `large`, `inherit` and every `antigravity:<name>` in the binding table), `prompt_off_argv`, `streams_events`, `reports_actions`, `reports_tokens` and `fresh_session` true, `reports_cost` false, `isolates_user_config`, `enforces_step_tools` and `judge_mcp` false until P-AG-1 and P-AG-2 are confirmed, `restricts_judge_tools` false until P-AG-1, P-AG-2 and P-AG-3 are confirmed, `step_allow_rules` true in isolated mode and best effort in user mode, and `session_options` `effort` only.
+WHEN the `antigravity` executor declares its capabilities THE executor SHALL declare `binds_aliases` (`small`, `medium`, `large`, `inherit` and every `antigravity:<name>` in the binding table), `prompt_off_argv`, `streams_events`, `reports_actions`, `reports_tokens` and `fresh_session` true, `reports_cost` false, and `session_options` `effort` only.
 
-- GIVEN no probe confirmed WHEN `executors` lists `antigravity` THEN `restricts_judge_tools` and `enforces_step_tools` are false
 - GIVEN a step with `turn_cap` on `antigravity` WHEN preflighted THEN it exits 2
+
+### EAG-B33 Declarations that rest on an unconfirmed fact
+
+WHEN the `antigravity` executor declares `isolates_user_config`, `enforces_step_tools`, `judge_mcp`, `restricts_judge_tools` and `step_allow_rules` THE executor SHALL declare each false until the probe that confirms it is recorded: P-AG-1 and P-AG-2 for the first three, P-AG-1, P-AG-2 and P-AG-3 for `restricts_judge_tools` and P-AG-8 for `step_allow_rules`, whatever the deny rules of [AGC-B7](executor-antigravity-command.spec.md) were observed to refuse.
+
+- GIVEN no probe confirmed WHEN `executors` lists `antigravity` THEN `isolates_user_config`, `enforces_step_tools`, `judge_mcp`, `restricts_judge_tools` and `step_allow_rules` are all false
+- GIVEN a read-only session whose settings AGC-B7 gives WHEN `executors` lists `antigravity` THEN `restricts_judge_tools` is false
 
 ### EAG-B9 Tool map
 
-WHEN a step declares tools on `antigravity` THE executor SHALL map `read` to `view_file`, `search` to `grep_search`, `list` to `list_dir` and `find_by_name` (each allowed by `read_file(<workdir>/)`), `edit` to `replace_file_content` and `multi_replace_file_content` and `write` to `write_to_file` (allowed by `write_file(<workdir>/)`), `shell` to `run_command` (`command(<prefix>)` per declared prefix), `web_fetch` to `read_url_content` (`read_url(<domain>)` per declared domain), `web_search` to `search_web`, `subagent` to `invoke_subagent` (inheriting) and `mcp:<s>/<t>` by the name P-AG-6 sets (`mcp(<s>/<t>)`), refuse at preflight a step that declares `skill:` until P-AG-9 names the skill tool, and never grant `define_subagent`, `manage_subagents`, `send_message`, `schedule`, `ask_permission` or `ask_question` to any session.
+WHEN a step declares tools on `antigravity` THE executor SHALL map `read` to `view_file`, `search` to `grep_search`, `list` to `list_dir` and `find_by_name`, `edit` to `replace_file_content` and `multi_replace_file_content`, `write` to `write_to_file`, `shell` to `run_command`, `web_fetch` to `read_url_content`, `web_search` to `search_web`, `subagent` to `invoke_subagent` (inheriting) and `mcp:<s>/<t>` by the name P-AG-6 sets, give no allow rule for any of them ([AGC-B6](executor-antigravity-command.spec.md)), refuse at preflight a step that declares `skill:` until P-AG-9 names the skill tool, and never grant `define_subagent`, `manage_subagents`, `send_message`, `schedule`, `ask_permission` or `ask_question` to any session.
 
 - GIVEN a step declaring `skill:docs:review` on `antigravity` WHEN preflighted THEN it exits 2
 - GIVEN any session WHEN its tool set is read THEN `ask_question` is absent, because nobody answers during a run
 
 ### EAG-B10 Isolated session home
 
-WHEN a session runs in isolated mode THE executor SHALL create a private folder with owner-only permissions under the state root's scratch area, point the child's `HOME` (and `USERPROFILE` on Windows) at it, write there only `.gemini/antigravity-cli/settings.json` (`agentMode` `""`, `toolPermission` `request-review`, `allowNonWorkspaceAccess` false, `permissions.allow` from EAG-B9, `permissions.deny` the engine's constant deny list with `write_file(.git/)` and secrets paths, and for a judge a deny of every write and command action), `.gemini/config/hooks.json` (one PreToolUse entry, matcher `*`, running the gatekeeper with a 10 s timeout), `.gemini/config/mcp_config.json` (only the servers the session may use, for a judge each behind the filtering proxy with `enabledTools` set to the view tools) and the credentials of P-AG-1 (API-key mode or a copy of the cached sign-in, never a value on argv), and remove the folder on every exit path.
+WHEN a session runs in isolated mode THE executor SHALL create a private folder with owner-only permissions under the state root's scratch area, point the child's `HOME` (and `USERPROFILE` on Windows) at it, write there only `.gemini/antigravity-cli/settings.json` (`agentMode` `""`, `toolPermission` `request-review`, `allowNonWorkspaceAccess` false, `permissions.deny` the engine's constant deny list with `write_file(.git/)` and secrets paths, and for a judge a deny of every write and command action), `.gemini/config/hooks.json` (one PreToolUse entry, matcher `*`, running the gatekeeper with a 10 s timeout), `.gemini/config/mcp_config.json` (only the servers the session may use, for a judge each behind the filtering proxy with `enabledTools` set to the view tools) and the credentials of P-AG-1 (API-key mode or a sign-in its owner made in that home, never a copy of the operator's cached sign-in and never a value on argv), and remove the folder on every exit path.
 
 - GIVEN an isolated session WHEN it ends by a timeout THEN its session home is gone
 - GIVEN a session home that cannot be made owner-only WHEN the session starts THEN it fails with `spawn_failed` and nothing is launched
+- GIVEN an isolated session WHEN its home is made THEN its `settings.json` holds no allow rule ([AGC-B6](executor-antigravity-command.spec.md)) and the home holds no copy of the operator's cached sign-in ([AGC-B17](executor-antigravity-command.spec.md))
 
 ### EAG-B11 User mode
 
@@ -50,14 +61,15 @@ WHEN isolation is not confirmed THE executor SHALL keep the operator's own home,
 WHEN a model in an isolated session calls a tool outside the session's allow-list THE gatekeeper SHALL answer `deny` with a fixed reason, answer nothing for an allowed call (so `agy`'s own rules decide it), and append one line per decision with the tool name and decision word and no arguments to a decision log the executor reads after the session, each `deny` becoming a `denied` event.
 
 - GIVEN an allow-list of `view_file` and `run_command` WHEN the model calls `write_to_file` THEN the gatekeeper answers `deny`, the log records `write_to_file deny` and a `denied` event is emitted
-- GIVEN that allow-list WHEN the model calls `run_command pytest -q` THEN the gatekeeper answers nothing and `agy`'s `command(pytest)` rule decides
+- GIVEN that allow-list WHEN the model calls `run_command pytest -q` THEN the gatekeeper answers nothing and `agy`'s own settings decide
 - GIVEN any allow-list WHEN the model calls `define_subagent` THEN the gatekeeper answers `deny`
 
 ### EAG-B12 Launch
 
-WHEN a session is launched THE executor SHALL run `agy --input-format stream-json --output-format stream-json --add-dir <workdir> --print-timeout <timeout_s + 30>s`, adding `--model <bound slug>` unless the alias is `inherit`, `--effort <level>` when set, `--mode accept-edits` for a step in an engine worktree that declares `edit` or `write`, and `--disable-slash-commands` for a judge, in the workspace as working directory, and never pass `--dangerously-skip-permissions`, `--mode auto`, `--continue`, `--conversation` or `-p`.
+WHEN a session is launched THE executor SHALL run `agy` in the working directory and with the arguments that [AGC-B5](executor-antigravity-command.spec.md) and [AGC-B3](executor-antigravity-command.spec.md) give, the session's timeout plus 30 seconds being the print timeout, and pass no argument that [AGC-B4](executor-antigravity-command.spec.md) excludes, `--sandbox` only as EAG-B16 says.
 
-- GIVEN a judge session WHEN its argv is read THEN it holds `--disable-slash-commands` and no `--mode accept-edits`
+- GIVEN a judge session WHEN its argv is read THEN it holds no `--mode` and no `--disable-slash-commands`
+- GIVEN a step that declares `write` in an engine worktree WHEN its argv is read THEN it holds no `--add-dir` and no `--mode`
 - GIVEN `timeout_s = 600` WHEN launched THEN `--print-timeout 630s` is passed and the engine's own timeout fires first
 
 ### EAG-B1 Prompt framing
@@ -138,10 +150,17 @@ WHEN a result is read THE executor SHALL mark its usage as cumulative over the c
 
 ### EAG-B26 Soft denial
 
-WHEN a `result` line lists denied actions THE executor SHALL push one `denied` event for each entry, with the entry's `action` and `display_name` as fields and `name` the display name, and leave the result's `ok` as its status gives it.
+WHEN a `result` line lists denied actions THE executor SHALL push one `denied` event for each entry, with the entry's `action` and `display_name` as fields and `name` as EAG-B32 gives it, and leave the result's `ok` as its status gives it.
 
 - GIVEN a result with status SUCCESS and one denied action WHEN it is read THEN one `denied` event is pushed and the `result` event has `ok` true
 - GIVEN a result with status SUCCESS and no denied actions WHEN it is read THEN no `denied` event is pushed
+
+### EAG-B32 A denied action names its tool
+
+WHEN a `denied` event is pushed THE executor SHALL give its `name` as the tool name of EAG-B19 that the pair of `display_name` and `action` stands for, which for `Bash` with `command` is `run_command`, and as the display name unchanged for any other pair.
+
+- GIVEN a denied action of display name `Bash` and action `command` WHEN it is read THEN the `denied` event's `name` is `run_command` and its `display_name` is `Bash`
+- GIVEN a denied action whose display name and action no known pair holds WHEN it is read THEN `name` is the display name unchanged and nothing is raised
 
 ### EAG-B27 Lines that cannot be read
 
@@ -220,13 +239,13 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 ## Acceptance criteria
 
 - EAG-AC1 (EAG-B1, EAG-B12): The prompt is never on argv or in the environment, by a planted-canary test
-- EAG-AC2 (EAG-B10): A session home is owner-only, holds only the files of EAG-B10, and is removed after the session on every exit path
+- EAG-AC2 (EAG-B10): A session home is owner-only, holds only the files of EAG-B10 with no allow rule and no copy of the operator's cached sign-in, and is removed after the session on every exit path
 - EAG-AC3 (EAG-B13, EAG-B18): Each line shape that EAG-B13 maps and the folder check of EAG-B18 are covered by a fixture, with lines recorded from the CLI for a shape that was observed and lines written by hand for one that was not
 - EAG-AC4 (EAG-B2): No record shows a cost of 0 for an `agy` session
 - EAG-AC5 (EAG-B3, EAG-B8): While any of P-AG-1 to P-AG-3 is unconfirmed, a judge on `antigravity` is refused at preflight
 - EAG-AC6 (EAG-B5): The gatekeeper denies every tool outside its allow-list in a stand-in test and writes no argument text to its log
 - EAG-AC7 (EAG-B11, EAG-B7): Every session record carries the `agy` version and the isolation mode
-- EAG-AC8 (EAG-B9): Each declared capability maps to the tool names and rule of EAG-B9, and the never-granted tools are in no session's tool set
+- EAG-AC8 (EAG-B9): Each declared capability maps to the tool names of EAG-B9, no allow rule is given for any of them, and the never-granted tools are in no session's tool set
 - EAG-AC10 (EAG-B4, EAG-B15, EAG-B16): A step on `antigravity` gets its judge on `claude`, each preflight refusal exits 2, and `--sandbox` appears only with the operator's opt-in
 - EAG-AC11 (EAG-B13, EAG-B27, EAG-B28, EAG-B29, EAG-B30): Fixture lines that are empty, not valid UTF-8, over 1 MB long, nested too deep to read, a JSON array, an object with no event name or an unseen one, a step of an unseen type or state, a result of an unseen status or a field of the wrong type raise nothing, give the events the rest of each line allows, give counts per reason equal to the lines of each kind, and put no part of a line's text in a record
 - EAG-AC12 (EAG-B17, EAG-B19): The observed `init` line gives a `session_started` event with the model, the conversation id as `session_id` and the tools, an `init` line with no model gives a null model, and the tool list entry `view_file` and the stream name `read_file` give one name
@@ -234,6 +253,8 @@ WHEN an operator opts in to `--sandbox` for step sessions THE executor SHALL pas
 - EAG-AC14 (EAG-B22, EAG-B31): The observed reply lines give `model_delta` counts and a `text` of at most 200 characters, and a planted API key in a reply line, a response or an error string is scrubbed in every event
 - EAG-AC15 (EAG-B23, EAG-B24, EAG-B25): The observed result lines give `ok`, the status, the response as `text`, the session id and the usage figures, with null for an absent figure and `usage_cumulative` true, an error result with no `init` before it gives `ok` false with the error string and the finished reason, and the plain output of a call reads as a result
 - EAG-AC16 (EAG-B26): The observed result with a denied action gives one `denied` event for it and a `result` event with `ok` true, and the observed result with none gives no `denied` event
+- EAG-AC17 (EAG-B8, EAG-B33): The declared capabilities of `antigravity` hold `step_allow_rules`, `restricts_judge_tools`, `enforces_step_tools`, `isolates_user_config` and `judge_mcp` false, and a test pins all five
+- EAG-AC18 (EAG-B32): The observed soft denial gives a `denied` event named `run_command`, a denial of a pair no row holds gives the display name unchanged, and, with no failed call of either name in the session's call record, a session result built from each and given to the gate lists `run_command` with the capability `shell` and the display name with no capability, each with the class `unclassified` ([HUM-B24](gate-and-human.spec.md)) and a fix that names feedback and offers no grant ([RST-B29](run-settings-and-overrides.spec.md))
 
 ## Open questions
 

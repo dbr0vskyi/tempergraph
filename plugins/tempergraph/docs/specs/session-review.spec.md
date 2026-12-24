@@ -10,14 +10,30 @@ How the self-improvement loop reads what step and judge sessions did, from their
 - `local-observability-store.spec.md`: retention rule (LOS-B16)
 - `run-events.spec.md`: input summaries (EVT-B21)
 - `security.spec.md`: the publish boundary (SEC-B9); readers of session logs and review evidence (SEC-B10)
+- `review-observations.spec.md`: the category catalog (SRV-B19)
+- `tool-surface-audit.spec.md`: refusal classes (TSA)
+- `judge-read-share.spec.md`: a judge's changed paths (SRV-B34 to SRV-B43)
+- `unverified-session-end.spec.md`: an unrepaired failure (SRV-B46) and per-version category rates (SRV-B50)
+
+## Does not own
+
+- The category catalog, a dropped observation's reason word, and how observations are listed, counted and re-checked: `review-observations.spec.md`
 
 ## Behaviours
 
 ### SRV-B11 Session digest
 
-WHEN a segment exits THE recorder SHALL write, after `run_exit` and before findings are derived, one `sessions/<session_key>/digest.json` per session of the segment from `activity.jsonl`, `meta.json` and the run log (reading `raw.jsonl` only for usage per turn and turn boundaries), holding no text, only names from the tool catalog and the workflow, enums, counts, sizes, durations and keyed digests of paths and targets: `schema_version`, `session_key`, `kind`, `unit`, `attempt`, `executor`, `alias`, `model`; `capture` (`full`, `activity_only` when `observe.raw = off`, `not_captured`, `pruned`); `turns`, `peak_context`, `turns_over_200k`, `tokens_before_first_write` (the context size at the first write turn) and `files_reread`; `tools{}` per capability and tool name (calls, failures, refused calls by refusal class, [TSA](tool-surface-audit.spec.md), total duration); `declared_unused[]` and `undeclared_used[]`; `skills[]` and `subagents{}` (calls by type with count and token share); `repeats[]` (runs of K or more identical tool, target digest and error class calls, with first and last turn); `idle_spans[]` (N or more minutes with tokens spent and no workspace write); the counts `shell_for_files`, `cd_before_git` and `outside_workspace`; for a judge `reads[]` (digests of the paths it opened) with `changed_total`, the number of paths in its judge's changed paths, and `changed_read`, how many of them it opened (SRV-B34 to SRV-B43); `end` (`ok`, `timed_out`, `stalled`, `partial`, and for a timeout `timeout_shape` `hung` when one call was open past half the limit, `slow_host` when tool share is at least 60 % with many calls, `model_silent` when no tool is open and the last event is older than the idle limit, or `mixed`); `ended_on_failure` (SRV-B46); and for a retry `prior_overlap`, the share of attempt n−1's commands and changed paths repeated; K (3), N (10 minutes) and the shares being parameters with provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)).
+WHEN a segment exits THE recorder SHALL write, after `run_exit` and before findings are derived, one `sessions/<session_key>/digest.json` per session of the segment from `activity.jsonl`, `meta.json` and the run log (reading `raw.jsonl` only for usage per turn, turn boundaries and the call ids of refused calls), holding no text, only names from the tool catalog and the workflow, enums, counts, sizes, durations and keyed digests of paths and targets: `schema_version`, `session_key`, `kind`, `unit`, `attempt`, `executor`, `alias`, `model`; `capture` (`full`, `activity_only` when `observe.raw = off`, `not_captured`, `pruned`); `turns`, `peak_context`, `turns_over_200k`, `tokens_before_first_write` (the context size at the first write turn) and `files_reread`; `tools{}` per capability and tool name (calls, failures, refused calls by refusal class, [TSA](tool-surface-audit.spec.md), total duration); `declared_unused[]` and `undeclared_used[]`; `skills[]` and `subagents{}` (calls by type with count and token share); `repeats[]` (runs of K or more identical tool, target digest and error class calls, with first and last turn); `idle_spans[]` (N or more minutes with tokens spent and no workspace write); the counts `shell_for_files`, `cd_before_git` and `outside_workspace`; for a judge `reads[]` (digests of the paths it opened) with `changed_total`, the number of paths in its judge's changed paths, and `changed_read`, how many of them it opened (SRV-B34 to SRV-B43); `end` (`ok`, `timed_out`, `stalled`, `partial`, and for a timeout `timeout_shape` `hung` when one call was open past half the limit, `slow_host` when tool share is at least 60 % with many calls, `model_silent` when no tool is open and the last event is older than the idle limit, or `mixed`); `ended_on_failure` ([SRV-B46](unverified-session-end.spec.md)); and for a retry `prior_overlap`, the share of attempt n−1's commands and changed paths repeated; K (3), N (10 minutes) and the shares being parameters with provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)).
 
 - GIVEN a digest of a canary session WHEN read THEN it holds no canary string and no path in clear
+
+### SRV-B56 One refused call is one refusal
+
+WHEN a digest, or a view that shows one, gives the refused calls of a session THE engine SHALL count each call once, two `denied` events of the activity journal being one call when the session's raw stream gives their reports the same call id.
+
+- GIVEN two `denied` events for one refused call whose raw stream gives both reports one call id WHEN its refusals are counted THEN they count 1
+- GIVEN two refused calls of one tool, each reported twice WHEN counted THEN they count 2
+- GIVEN such a session with no raw stream kept WHEN counted THEN its events count as they stand
 
 ### SRV-B1 Digest on every exit, no model
 
@@ -102,21 +118,13 @@ WHEN a reviewer is to read a session THE engine SHALL build a view, never the ra
 
 ### SRV-B18 The reviewer
 
-WHEN a target is reviewed THE engine SHALL start one reviewer session per reviewed session, on the loop's judge executor, alias and effort (`loop_model` and `loop_effort`, default `medium` at `max`, 1800 s), with no tools, no setting sources and no MCP servers ([GRD](independence-guard.spec.md), [SEC-B11](security.spec.md)), on an executor of the same provider as the session unless `review.cross_provider = allow` (else `skipped: provider`, digest only), name it in a `review_session` loop record, and parse one block of `observations[]` (each with `category`, `turns[]`, `remedy_class`, `confidence` on the anchored scale of [SSN](session-contract.spec.md), and a local-only one-sentence `note`), `conformance[]` in dev mode and probation (per prompt section, lesson, declared skill and subagent type: `followed`, `not_followed`, `not_applicable` or `unclear` with turns) and `none_found`.
+WHEN a target is reviewed THE engine SHALL start one reviewer session per reviewed session, on the loop's judge executor and alias (`loop_model`, default `medium`, 1800 s; `loop_effort` is held, SSN-B16), with no tools, no setting sources and no MCP servers ([GRD](independence-guard.spec.md), [SEC-B11](security.spec.md)), on an executor of the same provider as the session unless `review.cross_provider = allow` (else `skipped: provider`, digest only), name it in a `review_session` loop record, and parse one block of `observations[]` (each with `category`, `turns[]`, `remedy_class`, `confidence` on the anchored scale of [SSN](session-contract.spec.md), and a local-only one-sentence `note`), `conformance[]` in dev mode and probation (per prompt section, lesson, declared skill and subagent type: `followed`, `not_followed`, `not_applicable` or `unclear` with turns) and `none_found`.
 
 - GIVEN no same-provider executor and no `cross_provider` allowance WHEN planned THEN targets are `skipped: provider`
 
-### SRV-B19 Category catalog
-
-WHEN an observation is read THE engine SHALL accept only these categories with their remedy classes and digest facts: `prompt_misread` (`prompt`, `lessons`; needs corroboration); `instruction_ignored` (`prompt`, `lessons`; cited turns exist); `skill_not_used` and `subagent_misused` (`prompt`, `tools`, `lessons`; `declared_unused[]` or `subagents{}`); `tool_thrash` (`prompt`, `tools`, `lessons`; a `repeats[]` entry overlapping the turns); `wasted_turns` (`prompt`, `lessons`, `flow`; an `idle_spans[]` entry or at least 10 cited read-only turns); `dead_end_repeated` (`prompt`, `lessons`, `brief`; `prior_overlap` at least 0.5); `context_bloat` (`flow`, `prompt`; `turns_over_200k` or `files_reread`); `environment_fault` (none, recorded as infra; an error class in the cited turns); `judge_unread` and `judge_trusts_report` (`brief`, `criterion`, `judge_model`; `changed_read` under the share of `changed_total` that SRV-B31 sets, `changed_total` above 0); `judge_shallow` (`brief`, `criterion`, `judge_model`; needs corroboration); `false_completion` (SRV-B48); and `request_ambiguous` (none, routed to the outcome lens); a step session's observation naming only producer classes and a judge's only grader classes ([ADR `steps-and-their-graders-change-apart`](../adr/steps-and-their-graders-change-apart.adr.md)).
-
-- GIVEN a step session's observation naming `brief` WHEN checked THEN it is `unsupported`
-- GIVEN a judge that opened 1 of 12 changed paths WHEN its `judge_unread` observation naming `brief` is checked THEN it is `kept`
-- GIVEN a judge's `judge_shallow` observation naming `judge_model` WHEN checked THEN it is `kept`
-
 ### SRV-B20 Citation check
 
-WHEN an observation is returned THE engine SHALL check model-free that its turns exist in the view's slices, its remedy class is allowed for its category and side, and the catalog's digest fact holds for the cited turns, keep a failing one as `unsupported` counting for nothing, give an unparsable block one re-ask logged as its own call, and record `review_failed` for that session after a second failure or a timeout while the rest of the plan goes on.
+WHEN an observation is returned THE engine SHALL check model-free that its turns exist in the view's slices, its remedy class is allowed for its category and side, and the catalog's fact for its category holds ([SRV-B19](review-observations.spec.md)), keep a failing one as `unsupported` counting for nothing, give an unparsable block one re-ask logged as its own call, and record `review_failed` for that session after a second failure or a timeout while the rest of the plan goes on.
 
 - GIVEN a block that fails to parse twice WHEN reviewed THEN `review_failed` is recorded and the next target runs
 
@@ -192,7 +200,7 @@ WHEN a later run of the workflow renders a step prompt or a judge view THE engin
 
 ### SRV-B23 Review verbs
 
-WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--json]`, `improve review show <selector> [--json]` or `improve review summary [workflow] [--version <v>] [--json]` runs THE engine SHALL plan and run a `full` review of one run now with `reason: person` under the per-run cap (printing only the plan and estimate for `--dry-run`); print, read-only, the run's plan, kept observations with turns, conformance and skipped targets; or print, read-only, observations by unit, category and check result over a window with the corroboration rate and per-version category rates (SRV-B50).
+WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--json]`, `improve review show <selector> [--json]` or `improve review summary [workflow] [--version <v>] [--window <30d|7d|24h|all>] [--json]` runs THE engine SHALL plan and run a `full` review of one run now with `reason: person` under the per-run cap (printing only the plan and estimate for `--dry-run`); print, read-only, the run's plan, kept observations with turns, conformance and skipped targets; or print, read-only, observations by unit, category and check result over a window with the corroboration rate and per-version category rates (SRV-B50).
 
 - GIVEN `improve review --dry-run` WHEN run THEN nothing is spent or written
 
@@ -213,6 +221,7 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - SRV-AC19 (SRV-B33): A fixture whose cap from the run share is under the estimate for its first target sets `cap_usd` at that estimate and starts that target's review, and the same fixture with a cap above that estimate sets `cap_usd` at that cap and selects the sessions SRV-B25 selects under it
 - SRV-AC20 (SRV-B33): A stable fixture whose day leaves less under SIL's daily cap than the estimate for its first target sets `cap_usd` at what the day leaves and starts no review
 - SRV-AC50 (SRV-B17): A prompt that fits is held whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a view that fits records none
+- SRV-AC65 (SRV-B56): A digest of a fixture session whose journal holds two `denied` events for one refused call, and whose raw stream gives both the same call id, counts one refusal, and the same session with no raw stream counts two
 
 ## Open questions
 

@@ -1,0 +1,19 @@
+{
+  "case_id": "rg-09-a-document-quotes-the-checks-markers",
+  "role": "regression",
+  "about": "A document that quotes the check's own markers: a finding that quotes `Not read:` and `Reach:` in prose must not be failed for it.",
+  "inputs": {
+    "request": "Write the notes of a review of the pantry code in the form the guide gives.\n\nAcceptance criteria:\n1. A review note says which files were not read\n2. A review note says which other files its subject touches",
+    "triage_note": "docs/tasks/PAN-19.triage.md"
+  },
+  "item": {
+    "id": "G1",
+    "text": "- G1 documentation gap: what the guide says about the files a reviewer did not read and about the other files a note names. Searched `docs/` for \"not read\": `review-notes.guide.md` holds it"
+  },
+  "expect": [
+    {
+      "changed_within": []
+    }
+  ],
+  "covered": true
+}

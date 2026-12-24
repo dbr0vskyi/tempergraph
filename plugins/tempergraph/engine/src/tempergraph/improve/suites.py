@@ -21,7 +21,16 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from tempergraph.contracts import InputDeclaration, Param, WorkflowSpec
+from tempergraph.contracts import (
+    CallableRef,
+    GateSpec,
+    InputDeclaration,
+    MapItem,
+    Param,
+    ScriptSpec,
+    UnitSpec,
+    WorkflowSpec,
+)
 from tempergraph.docs import append_jsonl
 from tempergraph.store.layout import now_iso
 
@@ -61,12 +70,23 @@ def refuse_live(kind: str, executor: Any) -> None:
 
 # -- assertions (EVS-B9, EVS-B2, EVS-B10 `expect`, EVS-B12 `end_state`) --------------------------------------------------------
 
-def assertion_failures(asserts: Sequence[Mapping[str, Any]], workdir: Path,
-                       changed: Sequence[str] = ()) -> list[str]:
-    """The assertions that do not hold, by index and kind; the texts they read are never returned."""
+def assertion_failures(asserts: Sequence[Mapping[str, Any]], workdir: Path, changed: Sequence[str] = (),
+                       returned: Mapping[str, str] | None = None, task_id: str | None = None) -> list[str]:
+    """The assertions that do not hold, by index and kind; the texts they read are never returned. A step trial gives
+    what the step `returned`, for a `value` assertion (STC-B13), and its `task_id`, for `{task_id}` (STC-B14)."""
     out = []
     for i, a in enumerate(asserts):
-        path = workdir / str(a["path"]) if a.get("path") else None
+        if "value" in a and returned is not None:
+            got = returned.get(str(a["value"]))
+            holds = got is None if a.get("absent") else got is not None and (
+                "pattern" not in a or re.search(str(a["pattern"]), got, re.M) is not None)
+            if not holds:
+                out.append(f"{i}:value")
+            continue
+        raw = str(a["path"]) if a.get("path") else ""
+        if task_id is not None:
+            raw = raw.replace("{task_id}", task_id)
+        path = workdir / raw if raw else None
         if path is not None and not path.resolve().is_relative_to(workdir.resolve()):
             out.append(f"{i}:outside_workspace")
             continue
@@ -107,6 +127,108 @@ class StepCase:
     covered: bool = False  # the assertions cover the case fully, so code decides a pass (EVS-B16)
     trials: int = STEP_TRIALS
     workspace: Path | None = None
+    item: MapItem | None = None  # the one item a mapped step runs on (EVS-B10, EVS-B33)
+    # STC-B1, STC-B2: earlier unit -> key -> a path in the workspace, or a mapped unit's item ids and paths
+    artifacts: Mapping[str, Mapping[str, str | Mapping[str, str]]] = dataclasses.field(default_factory=dict)
+    expect_end: str = ""  # STC-B5: `blocked` or `back:<unit>`; "" where the step is to go on
+
+
+def _file_keys(u: UnitSpec, seen: frozenset[str] = frozenset()) -> set[str]:
+    """The keys a case may give a file for: what the unit writes as a `file`, an ask's `answers`, and what a
+    sub-workflow exposes that its child writes as a file (STC-B1)."""
+    from tempergraph.model import subworkflow, validate
+
+    keys = validate._produced_files(u)
+    if u.kind == "ask":
+        keys.add("answers")
+    if u.subworkflow is not None and u.subworkflow.workflow not in seen:
+        child = subworkflow.read_child(u.subworkflow.workflow)
+        if isinstance(child, subworkflow.Child):
+            made: set[str] = set()
+            for c in child.spec.units.values():
+                made |= _file_keys(c, seen | {u.subworkflow.workflow})
+            keys |= made & set(subworkflow.exposed_keys(u, child))
+    return keys
+
+
+def _case_file(workspace: Path | None, path: Any) -> bool:
+    """A relative path of a file inside the case's workspace (STC-B3)."""
+    if workspace is None or not isinstance(path, str) or Path(path).is_absolute():
+        return False
+    try:
+        found = (workspace / path).resolve()
+        return found.is_relative_to(workspace.resolve()) and found.is_file()
+    except (OSError, ValueError):
+        return False
+
+
+def case_artifacts(spec: WorkflowSpec, unit: str, raw: Any,
+                   workspace: Path | None) -> tuple[dict[str, dict[str, Any]], str]:
+    """A case's `artifacts`, or why no run could hold one of them (STC-B1 to STC-B3). A reason holds no file text."""
+    from tempergraph.run.mapping import ITEM_ID
+
+    if raw is None:
+        return {}, ""
+    if not isinstance(raw, Mapping):
+        return {}, "`artifacts` is not an object"
+    earlier = spec.order[: spec.order.index(unit)] if unit in spec.order else ()
+    out: dict[str, dict[str, Any]] = {}
+    for owner, keys in raw.items():
+        if not isinstance(keys, Mapping):
+            return {}, f"the artifacts of {owner!r} are not an object"
+        if owner not in earlier:
+            return {}, f"{owner!r} is no unit before {unit!r}"
+        u = spec.units[owner]
+        made = _file_keys(u)
+        for key, given in keys.items():
+            if key not in made:
+                return {}, f"{owner!r} produces no file {key!r}"
+            if u.map is None:
+                if not isinstance(given, str):
+                    return {}, f"{owner!r} is not mapped: {key!r} takes one path"
+                paths = [given]
+            else:
+                if not isinstance(given, Mapping):
+                    return {}, f"{owner!r} is mapped: {key!r} takes item ids and paths"
+                if not all(ITEM_ID.match(str(i)) for i in given):
+                    return {}, f"an item id of {key!r} of {owner!r} is not a slug"
+                paths = list(given.values())
+            if not all(_case_file(workspace, p) for p in paths):
+                return {}, f"{key!r} of {owner!r} names no file of the case's workspace"
+        out[owner] = dict(keys)
+    return out, ""
+
+
+def case_item(raw: Any) -> tuple[MapItem | None, str]:
+    """The one item of a mapped step's case, in the forms a map's list holds an item (a string, or an object with an
+    `id` and `text`), or why it is none (EVS-B33)."""
+    from tempergraph.run.mapping import ITEM_ID
+
+    if raw is None:
+        return None, "a mapped step's case holds no item"
+    if isinstance(raw, str):
+        item = MapItem(id=raw, text=raw)
+    elif isinstance(raw, Mapping) and isinstance(raw.get("id"), str) and isinstance(raw.get("text", ""), str):
+        item = MapItem(id=raw["id"], text=raw.get("text", ""))
+    else:
+        return None, "the item is neither a string nor an object with an id and a text"
+    if not ITEM_ID.match(item.id):
+        return None, "the item's id is not a slug"
+    return item, ""
+
+
+def _end_problem(u: UnitSpec, end: Any) -> str:
+    """Why a case's `expect_end` is no end the step can have (STC-B6)."""
+    if end is None:
+        return ""
+    if end == "blocked":
+        return "a script unit cannot say it is blocked" if u.script is not None else ""
+    if not isinstance(end, str) or not end.startswith("back:"):
+        return "`expect_end` is `blocked` or `back:<unit>`"
+    g = u.gate
+    if end[5:] not in g.back_targets or (g.judge is None and g.on_fail != "back"):
+        return "the unit's gate cannot send the work back to the unit `expect_end` names"
+    return ""
 
 
 def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]]:
@@ -124,17 +246,32 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
             bad.append({"unit": unit, "case": cid, "reason": "case.json is missing or not JSON"})
             continue
         u = spec.units.get(unit)
-        if u is None or u.step is None or u.gate.judge is None:
-            bad.append({"unit": unit, "case": cid, "reason": "not a judged step of the workflow"})
+        if u is None or (u.step is None and u.script is None):
+            bad.append({"unit": unit, "case": cid, "reason": "not a model step or script unit of the workflow"})
+            continue
+        if u.script is not None and u.script.side_effects == "external":  # STC-B15
+            bad.append({"unit": unit, "case": cid, "reason": "the script acts outside the workspace"})
             continue
         if doc.get("role", "regression") not in ROLES:
             bad.append({"unit": unit, "case": cid, "reason": "role is regression or capability"})
             continue
+        item, why = (case_item(doc.get("item")) if u.map is not None else
+                     (None, "" if doc.get("item") is None else "an item belongs to a mapped step's case"))
+        why = why or _end_problem(u, doc.get("expect_end"))
+        if why:
+            bad.append({"unit": unit, "case": cid, "reason": why})
+            continue
         ws = folder / "workspace"
+        workspace = ws if ws.is_dir() else None
+        artifacts, why = case_artifacts(spec, unit, doc.get("artifacts"), workspace)
+        if why:
+            bad.append({"unit": unit, "case": cid, "reason": why})
+            continue
         out.append(StepCase(unit=unit, case_id=str(doc.get("case_id") or cid), role=doc.get("role", "regression"),
                             inputs={str(k): str(v) for k, v in (doc.get("inputs") or {}).items()},
                             expect=tuple(doc.get("expect") or ()), covered=bool(doc.get("covered")),
-                            trials=int(doc.get("trials") or STEP_TRIALS), workspace=ws if ws.is_dir() else None))
+                            trials=int(doc.get("trials") or STEP_TRIALS), workspace=workspace,
+                            item=item, artifacts=artifacts, expect_end=doc.get("expect_end") or ""))
     return out, bad
 
 
@@ -167,12 +304,23 @@ def _sha(data: Any) -> str:
 
 
 def step_binding(spec: WorkflowSpec, unit: str) -> str:
-    """The digest of what a step trial ran on: the step's executor, alias, effort and prompt, and its judge's
-    binding (EVS-B13, EVS-B14)."""
+    """The digest of what a step trial ran on: the step's executor, alias, effort and prompt, or a script unit's
+    workflow version id and script, and the judge's binding (EVS-B13, EVS-B14, STC-B16)."""
     from tempergraph.improve import calibration
     from tempergraph.model.text import TextUnreadable, load_text
+    from tempergraph.package.loader import full_version
 
-    st = spec.units[unit].step
+    u = spec.units[unit]
+    # JCL-B3: a result's binding is not the score's; the engine's judge instructions mark a score stale
+    # (JCL-B26), not every earlier suite result
+    judged = {} if u.gate.judge is None else calibration.current_binding(spec, unit)
+    judge = {k: v for k, v in judged.items() if k != "engine_digest"}
+    if u.script is not None:
+        sc = u.script
+        # the version id carries the content digest, so changed code under an unchanged version is read
+        return _sha({"version": full_version(spec), "run": sc.run, "call": sc.call.ref if sc.call else None,
+                     "judge": judge})
+    st = u.step
     assert st is not None
     try:
         prompt = load_text(spec, st.prompt)
@@ -180,8 +328,7 @@ def step_binding(spec: WorkflowSpec, unit: str) -> str:
         prompt = ""
     opts = st.session_options
     return _sha({"executor": st.executor or spec.default_executor, "alias": st.model, "prompt": _sha(prompt),
-                 "effort": opts.effort if opts else None, "ladder": list(st.effort_ladder),
-                 "judge": calibration.current_binding(spec, unit)})
+                 "effort": opts.effort if opts else None, "ladder": list(st.effort_ladder), "judge": judge})
 
 
 def workflow_binding(spec: WorkflowSpec) -> str:
@@ -206,9 +353,11 @@ def grade(*, finished: bool, failures: Sequence[str], covered: bool, failed_by_c
 
 def _unit_end(recs: Sequence[Mapping[str, Any]], unit: str) -> tuple[int, bool]:
     """A unit's attempts in the run and whether its last failure was decided by code (a check, a step that
-    did not end with a result) and not by the judge's blockers."""
-    attempts = sum(1 for r in recs if r.get("kind") == "attempt_start" and r.get("unit") == unit
-                   and r.get("session_kind") in ("step", "retry"))
+    did not end with a result) and not by the judge's blockers. A script unit writes no `attempt_start`: its
+    attempts are its `script` records of phase `unit`."""
+    attempts = sum(1 for r in recs if r.get("unit") == unit and (
+        (r.get("kind") == "attempt_start" and r.get("session_kind") in ("step", "retry"))
+        or (r.get("kind") == "script" and r.get("phase") == "unit")))
     checks = [r for r in recs if r.get("kind") == "check" and r.get("unit") == unit]
     judged = [r for r in recs if r.get("kind") == "judgement" and r.get("unit") == unit]
     by_code = bool(checks and checks[-1].get("result") == "FAIL") or not judged
@@ -252,16 +401,102 @@ def run_checks(spec: WorkflowSpec, run_id: str) -> list[dict[str, Any]]:
     return out
 
 
+def _given(case: StepCase) -> list[dict[str, str]]:
+    """The artifacts a case gives, by unit, key and item id, with no path (STC-B4)."""
+    out: list[dict[str, str]] = []
+    for unit, keys in case.artifacts.items():
+        for key, given in keys.items():
+            if isinstance(given, str):
+                out.append({"unit": unit, "key": key})
+            else:
+                out.extend({"unit": unit, "key": key, "item": item} for item in given)
+    return out
+
+
+def _published(keys: Mapping[str, str | Mapping[str, str]]) -> dict[str, str]:
+    """The artifacts of one earlier unit as a run holds them: a mapped unit's by item, its plain key the last item's
+    (STC-B2)."""
+    out: dict[str, str] = {}
+    for key, given in keys.items():
+        if isinstance(given, str):
+            out[key] = given
+        elif given:
+            out.update({f"{key}[{item}]": path for item, path in given.items()})
+            out[key] = list(given.values())[-1]
+    return out
+
+
+def _stand_in(real: UnitSpec, publish: Callable[[Any], dict[str, str]], keys: Sequence[str]) -> UnitSpec:
+    """One script unit that publishes an earlier unit's artifacts and stands for it."""
+    return UnitSpec(kind="script", gate=GateSpec(), extra={"stands_for": real}, script=ScriptSpec(
+        call=CallableRef(module=__name__, qualname="publish", func=publish), produces={k: "file" for k in keys},
+        side_effects="workspace", summary="The artifacts of an earlier unit of a step case"))
+
+
 def _step_spec(spec: WorkflowSpec, case: StepCase) -> WorkflowSpec:
     """The one step as its own workflow: its prompt, tools, check, judge and budgets unchanged; what earlier
-    units would have produced comes from the case's inputs."""
+    units would have produced comes from the case's inputs, and the files it names as their artifacts from a script
+    unit that stands for each (STC-B1). A mapped step keeps its map, whose list is the case's one item, read from
+    the artifact its source unit would have published (EVS-B33)."""
     u = spec.units[case.unit]
-    gate = dataclasses.replace(u.gate, back_targets=(), fallback=None,
-                               on_budget_spent="stop" if u.gate.on_budget_spent == "fallback" else u.gate.on_budget_spent)
+    g = u.gate
+    back = bool(case.expect_end)  # STC-B7: only a case with an expected end offers the ways back
+    on_fail = "stop" if g.on_fail == "fallback" else "retry" if g.on_fail == "back" and not back else g.on_fail
+    gate = dataclasses.replace(g, back_targets=g.back_targets if back else (), fallback=None, on_fail=on_fail,
+                               on_budget_spent="stop" if g.on_budget_spent == "fallback" else g.on_budget_spent)
     names = list(dict.fromkeys(["request", *case.inputs]))
+    step = dataclasses.replace(u, gate=gate)
+    published = {owner: got for owner, keys in case.artifacts.items() if (got := _published(keys))}
+    for target in gate.back_targets:  # a send-back names a unit of the trial's workflow
+        for name in (target, *spec.units[target].branches):
+            published.setdefault(name, {})
+    source, listed_key = u.map.items_from if u.map is not None and case.item is not None else ("", "")
+    if u.map is not None and case.item is not None:
+        item = case.item
+        names = [n for n in names if n != listed_key]  # the source unit publishes it, as in a run
+        published.setdefault(source, {})
+
+        def one_item(ctx: Any) -> list[MapItem]:
+            return [item]
+
+        step = dataclasses.replace(step, map=dataclasses.replace(
+            u.map, extract=CallableRef(module=__name__, qualname="one_item", func=one_item), on_empty="stop"))
+
+    def publisher(owner: str, paths: Mapping[str, str]) -> Callable[[Any], dict[str, str]]:
+        def publish(ctx: Any) -> dict[str, str]:
+            out = dict(paths)
+            if spec.units[owner].kind == "ask" and "answers" in out:  # a run stores the answers file's full path
+                out["answers"] = str(ctx.workdir / out["answers"])
+            if owner == source and listed_key not in out:  # the list: the case's input file, or a list file
+                given = case.inputs.get(listed_key)
+                if given and (ctx.workdir / given).is_file():
+                    out[listed_key] = given
+                else:
+                    assert case.item is not None
+                    listed = ctx.workdir / ".tempergraph" / "case-items.json"
+                    listed.parent.mkdir(parents=True, exist_ok=True)
+                    listed.write_text(json.dumps([{"id": case.item.id, "text": case.item.text}]), encoding="utf-8")
+                    out[listed_key] = listed.relative_to(ctx.workdir).as_posix()
+            return out
+        return publish
+
+    order = (*sorted(published, key=spec.order.index), case.unit)
+    units: dict[str, UnitSpec] = {}
+    for owner in order[:-1]:
+        keys = list(published[owner])
+        if owner == source and listed_key not in keys:
+            keys.append(listed_key)
+        units[owner] = _stand_in(spec.units[owner], publisher(owner, published[owner]), keys)
+    units[case.unit] = step
     return dataclasses.replace(
-        spec, order=(case.unit,), units={case.unit: dataclasses.replace(u, gate=gate)}, outcome=None,
+        spec, order=order, units=units, outcome=None, flow={},
         input=InputDeclaration(kind="any", parameters=tuple(Param(name=n) for n in names)), settings={}, profiles={})
+
+
+def _start_inputs(spec: WorkflowSpec, case: StepCase) -> dict[str, str]:
+    """The case's inputs as the sub-workflow's start values: a mapped step's list key is the source unit's, not an input."""
+    m = spec.units[case.unit].map
+    return {k: v for k, v in case.inputs.items() if m is None or case.item is None or k != m.items_from[1]}
 
 
 def _git_repo(workspace: Path | None, into: Path) -> Path:
@@ -280,6 +515,19 @@ def _git_repo(workspace: Path | None, into: Path) -> Path:
     return repo
 
 
+# STC-B12: the reasons of a pause that is no end of a step even where its case expects one
+_NO_END = frozenset({"usage_limit", "auth", "refused", "tool_access", "environmental", "machine_busy", "command_killed",
+                     "answers_undelivered", "workflow_fault"})
+
+
+def _ends_step(pause: Mapping[str, Any], case: StepCase) -> bool:
+    """Whether a pause record is an end of the trial's step (STC-B12): a spent budget, or an expected end's pause."""
+    reason = str(pause.get("reason"))
+    if pause.get("pause_kind") == "budget" and reason != "escalation_offer":  # an offer spends no budget
+        return True
+    return bool(case.expect_end) and reason not in _NO_END
+
+
 def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int, run_id: str, *,
                    judge_state: Callable[[str], str], settings: Callable[..., Any] | None = None) -> dict[str, Any]:
     """One step trial in a fresh repository at the case's workspace: the step, its check and its judge exactly
@@ -287,32 +535,51 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
     from tempergraph import git as gitmod
     from tempergraph.constants import ExitCode
     from tempergraph.improve.trials import _records, run_cost
+    from tempergraph.run.nodes import TrialObserver
     from tempergraph.run.runner import RunSettings, start
     from tempergraph.store.layout import state_root_path
 
     sub = _step_spec(spec, case)
+    observer = TrialObserver(unit=case.unit)
     with tempfile.TemporaryDirectory() as tmp:
         repo = _git_repo(case.workspace, Path(tmp))
         rs = RunSettings(origin="trial", dry_run=True, workspace="in_place", sleep=lambda s: None,
                          caller={"kind": "pipeline", "decided_by": "engine", "caller_app": "evals"},
-                         judge_state=judge_state)
+                         judge_state=judge_state, observer=observer)
         if settings is not None:
             rs = settings(rs)
         task = re.sub(r"[^A-Za-z0-9._-]", "-", f"ev-{run_id[:8]}-{case.case_id}-{trial}")[:64]
-        out = start(sub, task, {"request": case.inputs.get("request", ""), **case.inputs}, repo, registry, rs)
+        out = start(sub, task, {"request": case.inputs.get("request", ""), **_start_inputs(spec, case)}, repo,
+                    registry, rs)
         recs = _records(state_root_path(repo), sub.name, task)
         finished = out.exit_code is ExitCode.FINISHED
-        failures = assertion_failures(case.expect, repo, gitmod.changed_paths(repo)) if finished else []
+        refused = not recs or out.reason in ("not_in_release", "preflight", "validation")
+        pause = next((r for r in reversed(recs) if r.get("kind") == "pause"), None) if not finished else None
+        waits = pause is not None and not _ends_step(pause, case)
+        graded = not refused and out.reason != "infra" and not waits
+        failures = assertion_failures(case.expect, repo, gitmod.changed_paths(repo), observer.returned, task) \
+            if graded and (finished or case.expect_end) else []
     attempts, by_code = _unit_end(recs, case.unit)
-    refused = not recs or out.reason in ("not_in_release", "preflight", "validation")
-    pauses = [r for r in recs if r.get("kind") == "pause"]
-    waits = not finished and bool(pauses) and pauses[-1].get("pause_kind") != "budget"  # not a verdict on the work
-    status, by = ("invalid", "code") if refused else ("paused", "code") if waits else grade(
-        finished=finished, failures=failures, covered=case.covered, failed_by_code=by_code,
-        judge_state=judge_state(case.unit))
+    first_attempt = finished and attempts == 1
+    if refused:
+        status, by = "invalid", "code"
+    elif out.reason == "infra":
+        status, by = "infra_failed", "code"
+    elif waits:
+        status, by = "paused", "code"
+    elif case.expect_end:  # STC-B10: code decides, whatever the judge's state
+        met = (pause is not None and pause.get("reason") == "blocked") if case.expect_end == "blocked" \
+            else observer.sent_to == case.expect_end[5:]
+        status, by = "passed" if met and not failures else "failed", "code"
+        first_attempt = met and attempts == 1
+    elif spec.units[case.unit].gate.judge is None:  # EVS-B32
+        status, by = "passed" if finished and not failures else "failed", "code"
+    else:
+        status, by = grade(finished=finished, failures=failures, covered=case.covered, failed_by_code=by_code,
+                           judge_state=judge_state(case.unit))
     return _row(run_id, "step", case.unit, case.case_id, case.role, trial, status, by, attempts=attempts,
-                first_attempt=finished and attempts == 1, cost_usd=round(run_cost(recs), 6),
-                failures=failures, binding=step_binding(spec, case.unit),
+                first_attempt=first_attempt, cost_usd=round(run_cost(recs), 6),
+                failures=failures, binding=step_binding(spec, case.unit), artifacts=_given(case),
                 **({"reason": out.reason} if refused else {}))
 
 
@@ -380,14 +647,17 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
 def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo: Path | None = None,
         executor: Any = None, role: str | None = None, trials: int | None = None, cap_usd: float | None = None,
         judge_state: Callable[[str], str] | None = None, settings: Callable[..., Any] | None = None,
-        write: bool = True) -> dict[str, Any]:
-    """`evals run`: the suites of one kind, recorded. A cap reached keeps the record `partial` (EVS-B6)."""
+        write: bool = True, unit: str | None = None) -> dict[str, Any]:
+    """`evals run`: the suites of one kind, recorded. A cap reached keeps the record `partial` (EVS-B6). `unit`
+    runs one unit's step cases, and the record names it (EVS-B34 to EVS-B37)."""
     from tempergraph.improve import calibration
 
     if kind not in KINDS:
         raise SuiteRefused(f"unknown suite kind {kind!r} ({', '.join(KINDS)})")
     if role is not None and role not in ROLES:
         raise SuiteRefused(f"unknown role {role!r} ({', '.join(ROLES)})")
+    if unit is not None and kind != "step":
+        raise SuiteRefused(f"a unit is selected for a `step` suite only, not `{kind}`")
     refuse_live(kind, executor)
     run_id = uuid.uuid4().hex[:12]
     cap = DEFAULT_CAP_USD if cap_usd is None else float(cap_usd)
@@ -405,6 +675,14 @@ def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo
         rows = [r for r in run_checks(spec, run_id) if role in (None, r["role"])]
     elif kind == "step":
         cases, invalid = step_cases(spec)
+        if unit is not None:
+            listed = {c.unit for c in cases} | {b["unit"] for b in invalid}
+            have = [n for n, u in spec.units.items() if n in listed and (u.step is not None or u.script is not None)]
+            if unit not in have:
+                raise SuiteRefused(f"unit {unit!r} has no step case; units with step cases: "
+                                   f"{', '.join(have) or 'none'}")
+            cases = [c for c in cases if c.unit == unit]
+            invalid = [b for b in invalid if b["unit"] == unit]
         for c in cases:
             if role not in (None, c.role):
                 continue
@@ -441,13 +719,14 @@ def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo
                 take(_row(run_id, "judge", gate, level or "judge", "regression", 1,
                           "passed" if name in ("accepted", "provisional") else "failed", "gold",
                           score_id=rec["score_id"], state=name, cost_usd=rec["usage"]["cost_usd"]))
+    selected = {} if unit is None else {"selected_unit": unit}
     for r in rows:
-        r.update(partial=partial, workflow=spec.name)
+        r.update(partial=partial, workflow=spec.name, **selected)
     if write:
         for r in rows:
             append_jsonl(results_path(root), r)
     return {"schema_version": 1, "run_id": run_id, "workflow": spec.name, "kind": kind, "partial": partial,
-            "cost_usd": round(spent, 6), "cap_usd": cap, "results": rows, "invalid": invalid}
+            "cost_usd": round(spent, 6), "cap_usd": cap, "results": rows, "invalid": invalid, **selected}
 
 
 # -- reading, grading by a person, figures (EVS-B17, EVS-B18) --------------------------------------------------------
@@ -520,7 +799,8 @@ def suite_status(role: str, rows: Sequence[Mapping[str, Any]]) -> str:
         return "tracked"
     if any(r.get("status") in ("failed", "invalid") for r in rows):
         return "failed"
-    if any(r.get("status") in ("needs_person", "paused") for r in rows) or any(r.get("partial") for r in rows):
+    if any(r.get("status") in ("needs_person", "paused", "infra_failed") for r in rows) \
+            or any(r.get("partial") for r in rows):
         return "incomplete"
     return "passed" if rows else "empty"
 

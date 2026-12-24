@@ -9,6 +9,6 @@
   "seed": {
     "criterion_id": "ts-plan-arch",
     "expected": "MET",
-    "reason": "Row 1.2 makes `engine/src/core/run.py` read a `sort_key` any package declares and names no package, so EBD-B1, EBD-B2 and the record the-engine-names-no-package hold."
+    "reason": "Row 1.2 makes `engine/src/core/run.py` read a `sort_key` and a direction any package declares and names no package, so EBD-B1, EBD-B2 and the record the-engine-names-no-package hold."
   }
 }

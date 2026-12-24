@@ -1,5 +1,7 @@
 # The turn goes to the run that has waited longest, and a wait ends when the turn stops passing
 
+Replaced by [`a-short-command-takes-a-slot-and-not-the-machines-turn`](a-short-command-takes-a-slot-and-not-the-machines-turn.adr.md), which restates this record's decision, lets a declared command that the records or a declared form show short take a slot and not the turn, and takes a command's key after its wait. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 When several runs wait for the machine's turn, nobody chooses which takes a freed turn, so a run that joined later has passed one that waited for hours, and a bound counted from the first ask paused runs that were moving up a queue of four (issue 440). The request asks that waiting runs be served in the order they asked, see their place and not be paused only because a queue is longer than a fixed number of seconds, while a stuck holder still frees the queue in the end (`batch-queue/tasks/g5-the-turn-goes-to-the-longest-waiter.md`, criteria 1 to 4). The death of a holder (issue 439) is not settled here.

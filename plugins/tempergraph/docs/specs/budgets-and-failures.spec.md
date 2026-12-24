@@ -9,6 +9,7 @@ Every way a run can repeat has a counter with a default, and the cause of a fail
 - `central-run-stats.spec.md`: central run stats
 - `contracts.spec.md`: model aliases and their resolution (CON-B3)
 - `effort-ladder-and-model-escalation.spec.md`: retiring the release 1 model list (LAD-B18)
+- `gate-and-human.spec.md`: a refused name (HUM-B24)
 - `judge-and-verdict.spec.md`: no-change blocker escalates (JDG-B8)
 - `run-events.spec.md`: common record envelope (EVT-B8)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); snapshot and resume (RST-B26); tool grants (RST-B28)
@@ -106,6 +107,14 @@ WHEN a session of a unit's attempt (a step, retry, council member or chair sessi
 - GIVEN a step session that ends not ok with `usage_limit` true and `infra_cause` `throttled` WHEN the attempt ends THEN the session is not rerun after a backoff, no infra try is spent and the run does not end as an infra failure
 - GIVEN a step session that ends not ok with `usage_limit` false and `error_kind` `model` WHEN its gate decides THEN the retry budget is spent as BUD-B1 says
 
+### BUD-B18 A refused name escalates only an attempt that failed or ended blocked
+
+WHEN the gate lists for an attempt a refused name (the name of a `denied` event, or one the executor reports as denied with no event) or a declared tool missing at start ([HUM-B24](gate-and-human.spec.md)) THE gate SHALL escalate the attempt with cause `tool_access` when it failed or ended with a `BLOCKED:` line, and in no other case.
+
+- GIVEN a step session that ended ok with no `BLOCKED:` line, with one refused name and no `denied` event WHEN its gate decides THEN no pause has cause `tool_access`
+- GIVEN the same session whose output ends with a `BLOCKED:` line WHEN its gate decides THEN the run pauses with cause `tool_access` and spends no retry and no infra try
+- GIVEN the same session ended not ok WHEN its gate decides THEN the run pauses with cause `tool_access` and spends no retry and no infra try
+
 ### BUD-B12 Concurrent sessions under one cap
 
 WHEN sessions of one run can be in flight together (parallel branches, a parallel map, contest slots, council members) THE engine SHALL count what is in flight in the check before each attempt, a starting session reserving its per-session cap, or the projection of its unit from the stats ([CST](central-run-stats.spec.md)), or the run's remaining cap divided by the sessions that may run at once, the reservation becoming its real cost when it ends; make an attempt whose reservation would cross the cap wait for a running session, and start none when nothing is running, then drain with `cost_cap`.
@@ -156,6 +165,7 @@ WHEN a session's reservation would take spend plus reservations over the run cos
 - BUD-AC13 (BUD-B12, BUD-B14): A fixture run of a council whose members' reservations together cross the cap writes, for a member that waited, one `waiting` record that lists a running member's `session_key` in `waiting_for` and, after that session's `agent_run` record, a `held` record, and no `held` record of the run has `spent_usd`, `in_flight_usd` and `reserved_usd` adding up to more than `cap_usd`
 - BUD-AC14 (BUD-B15): A fixture run of a council whose next member reservation does not fit while no member session is running writes a `reservation` record with `action` `refused` before the `run_exit` record, which carries exit code 5 and reason `cost_cap`, and starts no later session of the council
 - BUD-AC15 (BUD-B17): A fixture run of a step whose stand-in executor ends every session not ok with `usage_limit` true, resumed until the sessions it has ended that way outnumber the step's retry budget, has its retry counter at 0 and is not ended with exit 5 and reason `budget`, while the same fixture with `usage_limit` false spends the retry budget as BUD-B1 says
+- BUD-AC16 (BUD-B18): A fixture session that ends ok with a refused name the executor reports with no `denied` event and no `BLOCKED:` line leaves no pause with cause `tool_access`, and the same session ending with a `BLOCKED:` line, or ending not ok, pauses with that cause and spends no retry and no infra try
 
 ## Open questions
 

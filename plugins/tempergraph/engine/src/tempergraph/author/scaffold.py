@@ -43,10 +43,12 @@ class ScaffoldReport:
     unchanged: list[str] = field(default_factory=list)
     person_edited: list[str] = field(default_factory=list)
     to_write: list[str] = field(default_factory=list)  # stubs the person writes before verify
+    seeds_not_written: list[dict[str, str]] = field(default_factory=list)  # JCL-B27: {gate, seed, criterion, why}
 
     def to_json(self) -> dict[str, Any]:
         return {"schema_version": 1, "out": str(self.out), "written": self.written, "unchanged": self.unchanged,
-                "person_edited": self.person_edited, "to_write": self.to_write}
+                "person_edited": self.person_edited, "to_write": self.to_write,
+                "seeds_not_written": self.seeds_not_written}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -382,6 +384,91 @@ def _fixtures(s: Session) -> dict[str, bytes]:
     return out
 
 
+SEED_EXPECTED = {"example_good": "MET", "example_bad": "UNMET"}  # JCL-B27: what the person's own word on an example says
+SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+
+
+def _judged_criteria(s: Session) -> list[tuple[str, dict[str, Any], set[str]]]:
+    """(gate, criterion, the artifact keys that gate's judge is given) for each judged criterion of a judged gate."""
+    keys = {str(d.get("key")) for d in s.outcome.get("deliverables") or [] if isinstance(d, dict)}
+    rows = [("outcome", c, keys) for c in s.outcome.get("final") or [] if isinstance(c, dict)]
+    for u in s.blueprint.units:
+        if u.judge:
+            rows += [(u.name, c, set(u.produces)) for c in _unit_criteria(s.outcome, u.name)]
+    return [(g, c, k) for g, c, k in rows if c.get("verified_by") == "judge" and c.get("id")]
+
+
+def _seed_material(s: Session, seed: str, found: list[dict[str, Any]], keys: set[str]) -> dict[str, Any] | str:
+    """The one source that is a seed's example with what a case needs of it, or why the session has none."""
+    if not SAFE_NAME.match(seed):
+        return "the seed id is not usable as a folder name"
+    if not found:
+        return "no source names this seed (`author intake --seed`)"
+    if len(found) > 1:
+        return "several sources name this seed"
+    src = found[0]
+    kind = str(src.get("kind"))
+    if kind not in SEED_EXPECTED:
+        return f"its source is of kind {kind}, not an example_good or example_bad"
+    key = str(src.get("artifact") or "")
+    if not key:
+        return "its source names no artifact (`author intake --artifact`)"
+    if key not in keys or not SAFE_NAME.match(key):
+        return f"its artifact {key} is not one this gate's judge is given"
+    loc = str(src.get("locator") or "")
+    copy = src.get("file") or (loc[len("saved:"):] if loc.startswith("saved:") else None)
+    folder = (s.folder / "sources").resolve()
+    path = (folder / str(copy)).resolve() if copy else None
+    if path is None or not path.is_file() or not path.is_relative_to(folder):
+        return "its saved file is not in the session's sources folder"
+    return {"key": key, "expected": SEED_EXPECTED[kind], "path": path,
+            "reason": f"supplied by the person as a {'good' if kind == 'example_good' else 'bad'} example of {key}"}
+
+
+def seed_cases(s: Session) -> tuple[dict[str, bytes], list[dict[str, str]]]:
+    """JCL-B27: one candidate calibration case per seed of each judged criterion whose scale holds a met and an unmet
+    seed the session has the example of, and the seeds it could not build with why. Nothing is invented: a case
+    holds the person's example file as the subject and the `seed` block that says what it was given as."""
+    named: dict[str, list[dict[str, Any]]] = {}
+    for x in s.authoring.get("sources") or []:
+        if isinstance(x, dict) and x.get("seed"):
+            named.setdefault(str(x["seed"]), []).append(x)
+    plan: dict[tuple[str, str], dict[str, Any]] = {}
+    missed: list[dict[str, str]] = []
+    for gate, c, keys in _judged_criteria(s):
+        scale = (c.get("verifier") or {}).get("scale") or {}
+        ids = list(dict.fromkeys(str(i) for i in scale.get("seeds") or [] if i))
+        if len(ids) < 2:
+            continue  # `criterion-no-seed` already says so
+        built: list[tuple[str, dict[str, Any]]] = []
+        for sid in ids:
+            got = _seed_material(s, sid, named.get(sid, []), keys)
+            if isinstance(got, str):
+                missed.append({"gate": gate, "seed": sid, "criterion": str(c["id"]), "why": got})
+            else:
+                built.append((sid, got))
+        if {b["expected"] for _, b in built} != set(SEED_EXPECTED.values()):
+            missed += [{"gate": gate, "seed": sid, "criterion": str(c["id"]),
+                        "why": "the criterion has no met and unmet pair the session holds examples of"}
+                       for sid, _ in built]
+            continue
+        for sid, b in built:
+            entry = plan.setdefault((gate, sid), {**b, "entries": []})
+            entry["entries"].append({"criterion_id": str(c["id"]), "expected": b["expected"], "reason": b["reason"]})
+    from tempergraph.improve.calibration import Case
+
+    out: dict[str, bytes] = {}
+    for (gate, sid), b in sorted(plan.items()):
+        base = f"evals/calibration/{gate}/{sid}"
+        doc = Case(case_id=sid, gate=gate, folder=Path(base), labels=[]).to_doc()
+        doc["seed"] = b["entries"][0] if len(b["entries"]) == 1 else b["entries"]
+        name = f"{b['key']}{b['path'].suffix}"
+        out[f"{base}/case.json"] = (json.dumps(doc, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        out[f"{base}/fixture/subject.json"] = (json.dumps({b["key"]: name}, indent=2) + "\n").encode("utf-8")
+        out[f"{base}/fixture/workspace/{name}"] = b["path"].read_bytes()
+    return out, missed
+
+
 def _remove_checked(good: bytes) -> bytes:
     """A must-fail fixture from a good one: every heading after the first removed, else an empty file."""
     lines = good.decode("utf-8", "replace").splitlines(keepends=True)
@@ -439,6 +526,7 @@ def files(s: Session) -> dict[str, bytes]:
             put(f"judges/{u.name}.md", _judge(u))
     put_json("evals/cases.json", {"schema_version": 1, "cases": s.cases})
     out.update(_fixtures(s))
+    out.update(seed_cases(s)[0])
     put("README.md", f"# {bp.name}\n\n{o.get('statement', '')}\n\nStart: `tempergraph run {bp.name} <request>`. "
         f"The plugin is `{plugin_name(bp.name)}` (workflow plugins carry the `-tgraph` suffix).\n")
     put("docs/README.md", "# Docs\n\nRules: provisional (the engine's docs README). Criterion text lives in "
@@ -517,6 +605,7 @@ def scaffold(session: Session, out: Path, *, update: bool = False, docs_only: bo
     rep = ScaffoldReport(out=out)
     _, _, todo = _declaration(session, _module(session.blueprint.name))
     rep.to_write = todo
+    rep.seeds_not_written = seed_cases(session)[1]
     recorded: dict[str, str] = {}
     for rel, data in sorted(files(session).items()):
         if docs_only and not rel.startswith("docs/") and rel not in ("outcome.json", "blueprint.json"):

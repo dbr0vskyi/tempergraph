@@ -1303,7 +1303,16 @@ def test_the_gate_takes_the_previews_runs_though_the_files_were_committed_after_
     store = tmp_path_factory.mktemp("store") / "command_runs.jsonl"
     base = _previewed_then_committed(repo, store)
     res = _gate_after(repo, store, base)
-    assert res.runs and all(r["reused"] is True for r in res.runs), res.evidence  # none started again
+    # CHK-AC12: none of the commands tied to no commit is started again
+    untied = [r for r in res.runs if not r.get("commits")]
+    assert untied and all(r["reused"] is True for r in untied), res.evidence
+    # CRR-AC16: a command tied to a commit is not answered by the preview's run of the uncommitted files; only its
+    # first call of the gate says so, a later one is answered by the gate's own run
+    first: dict[tuple[Any, ...], bool] = {}
+    for r in res.runs:
+        if r.get("commits") and not r.get("at_base"):
+            first.setdefault((tuple(r["argv"]), r.get("cwd")), r["reused"])
+    assert first and not any(first.values()), res.evidence
     assert _named(res, "ts-code-verify") == ["pass"] and _named(res, "ts-code-reuse") == [], res.evidence
     assert res.evidence.splitlines()[0] == "`git --version`: reused", res.evidence
 

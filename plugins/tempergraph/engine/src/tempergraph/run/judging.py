@@ -37,6 +37,17 @@ ENGINE_BRIEF = (
     "could not confirm for one criterion does not lower another.")
 CHECK_EVIDENCE = ("Check evidence (the engine ran the workflow's deterministic check after the step; it is not "
                   "the step's claim. Take what it lists as given, and do not count it as out of reach):")
+RULING_SENTENCE = ("Grade one more blocker, `ruling`: the output follows every ruling above. A blocker you "
+                   "cannot fix without breaking a ruling is `no_change`.")
+DIRECTION_HEADING = "## Direction from a person (wins over a reference)"
+RECHECK_HEADING = "## Re-check these blockers first, then grade the full rubric"
+SENT_BACK_LEAD = "## This unit was sent back\nAn extra blocker: every point of this reason is addressed."
+ACCOUNT_HEADING = "## The step's account (claims to verify, not facts)"
+REASK_LEAD = "Your previous review ended without a valid judgement block. Here is its end:"
+REASK_ASK = "Reply with only the fenced JSON block for these criteria:"
+REREAD_HEADING = "## Your first review marked places you did not open"
+REREAD_ASK = ("Open each of these places with the read tool now, then grade every criterion of the gate again "
+              "from what you read. This is the last review: it alone gives the verdict.")
 NOT_DECIDED_SENTENCE = "The check could not decide this criterion; judge it yourself and give the reason for your grade."
 OUT_OF_REACH = ("You cannot read {key} with your tools. Report UNVERIFIABLE for criteria that depend on it; "
                 "do not accept the step's word for it.")
@@ -132,6 +143,18 @@ def brief_digest(stance: str, brief: str) -> str:
     return hashlib.sha256(json.dumps([stance.strip(), brief.strip()]).encode()).hexdigest()[:16]
 
 
+def engine_digest() -> str:
+    """JCL-B25 binding field: the engine's own fixed judge instructions (the brief, the check-evidence line,
+    the out-of-reach line, the answer format, the reader heading and data line and the fixed sentences and headings of
+    a prompt, a re-ask and a re-read). A release that changes one of them changes this digest."""
+    import hashlib
+
+    parts = [ENGINE_BRIEF, CHECK_EVIDENCE, NOT_DECIDED_SENTENCE, OUT_OF_REACH, ANSWER_FORMAT, READER_HEADING,
+             READER_DATA_LINE, RULING_SENTENCE, DIRECTION_HEADING, RECHECK_HEADING, SENT_BACK_LEAD, ACCOUNT_HEADING,
+             REASK_LEAD, REASK_ASK, REREAD_HEADING, REREAD_ASK]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
+
+
 def text_digest(text: str) -> tuple[str, int]:
     """JDG-B29: the first 16 hexadecimal digits of the SHA-256 of `text` after the scrubber, each run of blanks one
     space and the ends trimmed, with the number of characters hashed."""
@@ -218,21 +241,19 @@ def render_judge(inp: JudgeInputs) -> str:
     for key in inp.out_of_reach:
         parts.append(OUT_OF_REACH.format(key=key))
     if inp.step_account:
-        parts.append("## The step's account (claims to verify, not facts)\n" + head_tail(inp.step_account, ACCOUNT_LIMIT))
+        parts.append(ACCOUNT_HEADING + "\n" + head_tail(inp.step_account, ACCOUNT_LIMIT))
     if inp.feedback or inp.rulings:
-        fb = ["## Direction from a person (wins over a reference)"]
+        fb = [DIRECTION_HEADING]
         fb += [inp.feedback] if inp.feedback else []
         fb += [f"- Ruling: {r}" for r in inp.rulings]
         if inp.rulings:  # one engine blocker per attempt (RRN-B14, RRN-B15, JDG-B11, JDG-B12)
-            fb.append("Grade one more blocker, `ruling`: the output follows every ruling above. A blocker you "
-                      "cannot fix without breaking a ruling is `no_change`.")
+            fb.append(RULING_SENTENCE)
         parts.append("\n".join(fb))
     if inp.previous_blockers:
-        parts.append("## Re-check these blockers first, then grade the full rubric\n" + "\n".join(
+        parts.append(RECHECK_HEADING + "\n" + "\n".join(
             f"- {b.get('criterion')}: {b.get('problem', '')}" for b in inp.previous_blockers))
     if inp.visit_reason:
-        parts.append("## This unit was sent back\nAn extra blocker: every point of this reason is addressed.\n"
-                     + inp.visit_reason)
+        parts.append(SENT_BACK_LEAD + "\n" + inp.visit_reason)
     parts.append("## Criteria\n" + "\n".join(_criterion_line(i, c, inp.check)
                                               for i, c in enumerate(inp.gate.criteria, 1)))
     parts.append(ANSWER_FORMAT)
@@ -240,8 +261,8 @@ def render_judge(inp: JudgeInputs) -> str:
 
 
 def reask_prompt(first_answer: str, gate: GateSpec) -> str:
-    return ("Your previous review ended without a valid judgement block. Here is its end:\n\n"
-            + first_answer[-REASK_TAIL:] + "\n\nReply with only the fenced JSON block for these criteria:\n"
+    return (REASK_LEAD + "\n\n"
+            + first_answer[-REASK_TAIL:] + "\n\n" + REASK_ASK + "\n"
             + "\n".join(f"{i}. [{c.id or '-'}] {c.text}" for i, c in enumerate(gate.criteria, 1))
             + "\n\n" + ANSWER_FORMAT + "\n")
 
@@ -429,10 +450,8 @@ def reread_prompt(first_prompt: str, judgement: Judgement, marked: Sequence[int]
             lines.append(f"- {i}. [{c.id or '-'}]: {(f.fix if f else '').strip() or 'open the place it names'}")
     if judgement.gap and judgement.gap_unread:
         lines.append(f"- gap: {judgement.summary}")
-    section = ("## Your first review marked places you did not open\n"
-               f"Your summary: {judgement.summary}\n" + "\n".join(lines)
-               + "\nOpen each of these places with the read tool now, then grade every criterion of the gate again "
-               "from what you read. This is the last review: it alone gives the verdict.")
+    section = (REREAD_HEADING + "\n"
+               f"Your summary: {judgement.summary}\n" + "\n".join(lines) + "\n" + REREAD_ASK)
     head, sep, tail = first_prompt.rpartition(ANSWER_FORMAT)
     if not sep:
         return first_prompt + "\n\n" + section + "\n"

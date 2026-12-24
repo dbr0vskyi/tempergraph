@@ -13,7 +13,7 @@ import json
 import os
 import re
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -230,8 +230,23 @@ def _newest_version(folder: Path, name: str) -> Path | None:
     return next((k for k in kids if _plugin_named(k, name) is not None), None)
 
 
+def judge_effort(req: SessionRequest, views: ViewSet) -> tuple[str | None, tuple[str, ...], str | None]:
+    """SSN-B14, ECC-B10: the effort a judge-path launch sends, the options it applies and the closed word for a
+    declared effort it does not send. A tool-less loop session is held (`held_for_owner`: its declared effort is
+    `max`, and sending it would raise the loop's spend, the owner's decision); a value the CLI does not list is
+    `unsupported_level`."""
+    declared = req.options.effort
+    if declared is None:
+        return None, (), None
+    if views.tool_less:
+        return None, (), "held_for_owner"
+    if declared not in _EFFORTS:
+        return None, (), "unsupported_level"
+    return declared, ("effort",), None
+
+
 def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config: Path | None = None,
-               plugins: Sequence[Path] = (), read_roots: Sequence[Path] = ()) -> list[str]:
+               plugins: Sequence[Path] = (), read_roots: Sequence[Path] = (), effort: str | None = None) -> list[str]:
     """ECC-B10, GRD-B10. With MCP views and a private config (ECC-B3), `--tools` still holds the built-in views only and
     the MCP views are admitted by name from the strict config; without a config the judge gets no MCP tool at all.
     `--allowedTools` holds `Read(./**)`, a path rule for each plugin folder and read root, the built-in views other
@@ -240,6 +255,8 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
     argv += ["--bare"] if isolated else ["--setting-sources", ""]
     if model is not None:
         argv += ["--model", model]
+    if effort is not None and not views.tool_less:  # SSN-B14: a tool-less loop session never sends one
+        argv += ["--effort", effort]
     if views.tool_less:  # SRV-B18, SRV-B19, SRV-B20, SRV-AC6: the session reviewer gets no tool and no MCP server
         return argv + ["--tools", "", "--strict-mcp-config", "--disallowedTools", "mcp__*",
                        "--permission-mode", "dontAsk"]
@@ -310,6 +327,30 @@ def _usage(result: Mapping[str, Any]) -> Usage:
                  by_model=by_model, turns=result.get("num_turns"))
 
 
+def _denied(report: Mapping[str, Any]) -> Event:
+    return Event(kind="denied", data={"name": report.get("tool_name", ""),
+                                      "call_id": str(report.get("tool_use_id") or "")})
+
+
+def _once_per_refused_call(mapper: Callable[[bytes], list[Event]]) -> Callable[[bytes], list[Event]]:
+    """SSN-B17: the CLI reports a refused call in its own line and again in the result; one run passes on one event for
+    each call id. A report with no id cannot be told from another and is kept."""
+    seen: set[str] = set()
+
+    def once(line: bytes) -> list[Event]:
+        out: list[Event] = []
+        for ev in mapper(line):
+            cid = ev.data.get("call_id") if ev.kind == "denied" else None
+            if cid:
+                if cid in seen:
+                    continue
+                seen.add(cid)
+            out.append(ev)
+        return out
+
+    return once
+
+
 def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
     """Map one stream-json line to normalized events; unknown types map to nothing (ECC-B13, ECC-B11).
 
@@ -330,7 +371,7 @@ def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
     if kind == "system" and sub == "api_retry":
         return [Event(kind="retrying", data={"category": msg.get("error")})]
     if kind == "system" and sub == "permission_denied":
-        return [Event(kind="denied", data={"name": msg.get("tool_name", "")})]
+        return [_denied(msg)]
     if kind == "assistant":
         out = []
         for block in (msg.get("message") or {}).get("content") or []:
@@ -361,8 +402,7 @@ def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
             return [Event(kind="model_delta", data={"chars": len(delta.get("text") or "")})]
         return []
     if kind == "result":
-        events = [Event(kind="denied", data={"name": d.get("tool_name", "")})
-                  for d in msg.get("permission_denials") or [] if isinstance(d, dict)]
+        events = [_denied(d) for d in msg.get("permission_denials") or [] if isinstance(d, dict)]
         events.append(Event(kind="result", data={
             "ok": msg.get("subtype") == "success" and not msg.get("is_error", False),
             "usage": _usage(msg), "text": msg.get("result") or "", "subtype": msg.get("subtype"),
@@ -549,16 +589,19 @@ class ClaudeExecutor:
         usable = {s: t for s, t in viewed.items() if mcpconfig.classify(s, servers) == "proxiable"}
         base = mcpconfig.scratch_base(req.session_dir) if usable else None
         plugins, roots = _judge_folders(req)
+        effort, applied, word = judge_effort(req, views)
         if not usable or base is None:  # no proxy can be given: the launch is the read-only one, with no MCP tool
-            argv = judge_argv(views, model, isolated=CLAUDE.isolates_user_config, plugins=plugins, read_roots=roots)
-            return self._run(req, argv, (), env, sink, idle_s=None)  # judges never get an idle limit (EXI-B4)
+            argv = judge_argv(views, model, isolated=CLAUDE.isolates_user_config, plugins=plugins, read_roots=roots,
+                              effort=effort)
+            return replace(self._run(req, argv, applied, env, sink, idle_s=None),  # judges never get an idle limit (EXI-B4)
+                           effort_not_applied=word)
         offered = [t for t in views.tools if not t.startswith("mcp__")]
         offered += [f"mcp__{s}__{t}" for s, tools in usable.items() for t in tools]
         with mcpconfig.private_config(usable, servers, base) as cfg:  # removed on every exit path (SEC-B12)
             argv = judge_argv(replace(views, tools=tuple(offered)), model, isolated=CLAUDE.isolates_user_config,
-                              mcp_config=cfg, plugins=plugins, read_roots=roots)
-            res = self._run(req, argv, (), env, sink, idle_s=None)
-        return _mask_private(res)
+                              mcp_config=cfg, plugins=plugins, read_roots=roots, effort=effort)
+            res = self._run(req, argv, applied, env, sink, idle_s=None)
+        return replace(_mask_private(res), effort_not_applied=word)
 
     def undefined_mcp_servers(self, tools: Sequence[str], workdir: Path | None = None) -> list[str]:
         """ECC-B22: each declared MCP server the operator's own configuration does not define, in first-seen order;
@@ -580,7 +623,7 @@ class ClaudeExecutor:
                           session_dir=req.session_dir, grace_s=self.grace_s)
         # ECC-B17: the last `rate_limit_event` is kept beside the mapping, which still gives it no event (SSN-B7)
         last_limit: dict[str, Any] = {}
-        mapper = functools.partial(parse_line, workdir=req.workdir)
+        mapper = _once_per_refused_call(functools.partial(parse_line, workdir=req.workdir))
 
         def keep_limit(line: bytes) -> list[Event]:
             try:

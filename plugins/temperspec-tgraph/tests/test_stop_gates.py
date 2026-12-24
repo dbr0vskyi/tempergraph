@@ -9,7 +9,7 @@ from tempergraph.package.loader import load_package
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
 
-STOP_UNITS = {"read_component", "setup", "triage", "discovery_short", "read_gap", "discovery"}
+STOP_UNITS = {"read_component", "setup", "triage", "discovery_short", "discovery"}
 
 
 def _gates() -> dict[str, object]:
@@ -29,3 +29,9 @@ def test_ac3_no_gate_that_declares_stop_lists_a_back_target_and_each_gate_with_o
     assert {"review_verdict", "regeneration"} <= listing and "independent_review" not in listing, listing
     for name in listing:
         assert gates[name].on_budget_spent == "ask", name  # type: ignore[attr-defined]
+
+
+# GFC-B13: a reading of a gap whose retries are spent asks a person and does not end the run
+def test_gfc_b13_the_gate_of_a_gaps_reading_asks_when_its_budget_is_spent() -> None:
+    gate = _gates()["read_gap"]
+    assert gate.on_budget_spent == "ask" and not gate.back_targets  # type: ignore[attr-defined]

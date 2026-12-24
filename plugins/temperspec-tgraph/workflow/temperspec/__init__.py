@@ -59,6 +59,7 @@ from tempergraph.api import (
     Judge,
     Map,
     Measure,
+    Readers,
     Route,
     Routing,
     Script,
@@ -86,6 +87,7 @@ from .checks import (
     setup_check,
     triage_check,
 )
+from .places import MAX_ITEMS, READER_INSTRUCTION, reader_items
 from .regeneration import regenerate, regenerate_before_gate, regeneration_check
 from .removal import remove_marked
 from .routing import (
@@ -117,7 +119,7 @@ READ = ["read", "search", "list"]
 # copy a command from a repository's CLAUDE.md as written.
 READ_ONLY_GIT = ["git --version", "git status", "git diff", "git log", "git show"]
 VERIFY = [*READ_ONLY_GIT, "@repository"]
-ALLOW = [*VERIFY, "git remote", "git push -u origin", "git add", "git rev-parse",
+ALLOW = [*VERIFY, "git remote", "git push -u origin", "git add", "git rev-parse", "git ls-files",
          "git -c user.name=temperspec -c user.email=temperspec@localhost commit", "git commit",
          "gh pr list", "gh pr create", "gh pr edit"]
 
@@ -263,7 +265,7 @@ def workflow() -> Any:
                     prompt=text("prompts/read_gap.md"), summary="Read one gap's documents and code; report findings",
                     **_sized("read_gap"), tools=[*READ, "web_search", "web_fetch"], timeout_s=1200,
                     produces={"gap_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
-                    gate=Gate(check=read_gap_check, judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
+                    gate=Gate(check=read_gap_check, judge=_judge("read_gap", ["triage_note"]), on_budget_spent="ask"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
             # takes the defaults at its deadline.
@@ -329,6 +331,9 @@ def workflow() -> Any:
                 # The limit is for the whole check, every verification command together. The engine's own
                 # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
                 gate=Gate(check=code_check, check_timeout_s=3600,
+                          # JPL-B4: one read-only session for each place the check marked for a reader, before the judge
+                          readers=Readers(items_from=("triage", "triage_note"), instruction=READER_INSTRUCTION,
+                                          extract=reader_items, max_items=MAX_ITEMS, timeout_s=300),
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",

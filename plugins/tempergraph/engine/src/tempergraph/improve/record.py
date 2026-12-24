@@ -17,11 +17,15 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph import identity
-from tempergraph.contracts import WorkflowSpec
+from tempergraph.contracts import StepSpec, UnitSpec, WorkflowSpec
+from tempergraph.executors.capabilities import DECLARED
 from tempergraph.improve import causes as causemod
 from tempergraph.improve import digest as digestmod
 from tempergraph.improve import lenses
-from tempergraph.model import flow
+from tempergraph.model import flow, subworkflow
+from tempergraph.run.guard import view_set
+from tempergraph.run.outcome import with_outcome
+from tempergraph.run.tool_access import capability_of
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import run_dir
 
@@ -74,12 +78,45 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
                      "criteria": [{"id": c.id, "text": c.text, **({"serves": list(c.serves)} if c.serves else {})}
                                   for c in u.gate.criteria],
                      "brief": scrub(brief)}  # whole: the session view cuts it only at its cap (SRV-B17)
+        views = _judge_tools(spec, u)
+        if views is not None:
+            out[name]["judge_tools"] = views
         served = _served(spec, name)
         if served is not None:
             out[name]["outcome"] = served
         aim = aims.unit_block(declared, name)  # AIM-B6: the unit's declared purpose and cost share
         if aim:
             out[name]["aim"] = {k: scrub(v) if isinstance(v, str) else v for k, v in aim.items()}
+    out.update(_child_judges(spec))
+    return out
+
+
+def _judge_tools(spec: WorkflowSpec, u: UnitSpec) -> list[str] | None:
+    """SRV-B54: the views the gate of `u` gives its judge (GRD-B1), as capabilities; None for a unit with no judge."""
+    j = u.gate.judge
+    caps = DECLARED.get(j.executor or spec.default_executor) if j is not None else None
+    if j is None or caps is None:
+        return None
+    views = view_set(u.step or StepSpec(), [], caps, j.tools, granted=u.extra.get("views_add") or ())
+    return list(dict.fromkeys(c for t in views.tools if (c := capability_of(caps, t))))
+
+
+def _child_judges(spec: WorkflowSpec, above: str = "", depth: int = 1) -> dict[str, dict[str, Any]]:
+    """SRV-B54, SWF-B8: the judge views of the units of each sub-workflow, under the `<unit>/<child unit>` their
+    session keys carry. Such an entry declares nothing else."""
+    out: dict[str, dict[str, Any]] = {}
+    for name in subworkflow.units_of(spec):
+        rec = spec.units[name].subworkflow
+        child = subworkflow.read_child(rec.workflow) if rec is not None else None
+        if not isinstance(child, subworkflow.Child):
+            continue
+        ran = with_outcome(child.spec)  # as the run executes it: its outcome gate's judge included
+        for unit, u in ran.units.items():
+            views = _judge_tools(ran, u)
+            if views is not None:
+                out[f"{above}{name}/{unit}"] = {"tools": [], "criteria": [], "brief": "", "judge_tools": views}
+        if depth < subworkflow.MAX_DEPTH:
+            out.update(_child_judges(child.spec, f"{above}{name}/", depth + 1))
     return out
 
 
@@ -106,12 +143,21 @@ def read_evidence(root: Path, workflow: str, task_id: str) -> dict[str, Any]:
     return doc if isinstance(doc, dict) else {}
 
 
-def read_findings(root: Path, workflow: str, task_id: str) -> list[dict[str, Any]]:
+def parse_findings(text: str) -> list[dict[str, Any]]:
+    """The findings of a `findings.json` text; a bad document, or one that is no object, holds none."""
     try:
-        doc = json.loads(findings_path(root, workflow, task_id).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        doc = json.loads(text)
+    except ValueError:
         return []
     return [f for f in doc.get("findings") or [] if isinstance(f, dict)] if isinstance(doc, dict) else []
+
+
+def read_findings(root: Path, workflow: str, task_id: str) -> list[dict[str, Any]]:
+    try:
+        text = findings_path(root, workflow, task_id).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return parse_findings(text)
 
 
 def append_findings(root: Path, workflow: str, task_id: str, thread: str, lines: Sequence[Mapping[str, Any]]) -> None:

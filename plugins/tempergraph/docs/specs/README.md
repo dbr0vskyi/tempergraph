@@ -15,6 +15,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [executor-claude-code.spec.md](executor-claude-code.spec.md) ECC: the `claude -p` mapping.
 - [executor-antigravity.spec.md](executor-antigravity.spec.md) EAG: the `agy` mapping.
 - [executor-antigravity-outcome.spec.md](executor-antigravity-outcome.spec.md) AGO (and EAG-B6, EAG-B14 split from executor-antigravity): the outcome of one `agy` session from its events, exit code and first error line, its marks and its class word.
+- [executor-antigravity-command.spec.md](executor-antigravity-command.spec.md) AGC: the arguments, working directory and per-session settings of an `agy` session for a step and for a read-only session, what they leave unenforced, the capabilities with no tool name and the refusal of a confinement the tool cannot give.
 - [workspace-and-concurrency.spec.md](workspace-and-concurrency.spec.md) WSP: state root, shapes of parallel work, writers, batches.
 - [security.spec.md](security.spec.md) SEC: launch rules, scrubbing, publish boundary.
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
@@ -35,10 +36,15 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
 - [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
-- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
+- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: delivery of the `otlp` sink: one trace per thread, the local-receiver rule, the wall-time bound, drops and the outbox, export of stored threads, metrics ([ADR `trace-export-may-carry-text-to-the-operators-own-network`](../adr/trace-export-may-carry-text-to-the-operators-own-network.adr.md)).
+- [telemetry-trace-mapping.spec.md](telemetry-trace-mapping.spec.md) TTM: the one table of names of a trace, the GenAI and OpenInference names, and what a trace cannot show.
+- [telemetry-content-levels.spec.md](telemetry-content-levels.spec.md) TCL: the content levels of an `otlp` sink, scrubbing, the size bound of a text field and where text may be kept.
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [trial-targets.spec.md](trial-targets.spec.md) TGT: the target a trial measures, the targets that wait for a judge graded `reliable` and `accepted`, and the target a trial takes when it is given none.
-- [trial-comparability.spec.md](trial-comparability.spec.md) TCO: the verdict of a grader trial whose patch left a case unscorable, no draft pull request from it, and a new trial of its proposal.
+- [trial-comparability.spec.md](trial-comparability.spec.md) TCO: the verdict of a grader trial whose patch left a case unscorable, or whose arms were graded by different graders, no draft pull request from it, and a new trial of its proposal.
+- [step-level-trials.spec.md](step-level-trials.spec.md) STT: a trial that runs one step and its check on step cases, the two targets graded by the check alone, its guards, estimate and cap, and what a win at one step does and does not show.
+- [step-trial-evidence.spec.md](step-trial-evidence.spec.md) STE: the noise run, the cases that can differ and the cases that count, the refusals before spend that rest on them, and the chance that a trial shows a true improvement.
+- [trial-case-intake-and-review.spec.md](trial-case-intake-and-review.spec.md) TCR: the review that makes a case count in a trial, and how a step case is drawn from a real thread.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
 - [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, which words of a changed file are judged, where a refusal says it hit.
 - [proposal-judge.spec.md](proposal-judge.spec.md) PJG: what the proposal judge opens, its second session and what a proposal keeps of its reading.
@@ -51,7 +57,10 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
 - [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
+- [built-calibration-cases.spec.md](built-calibration-cases.spec.md) JCL (split from judge-calibration): seed cases of a scaffolded package, recording a built answer, the cases a score reads, the half limit on built cases.
+- [judge-evidence.spec.md](judge-evidence.spec.md) JEV: the kinds of evidence about a judgement, what confirms or contradicts a judged pass or block, built cases counted by construction, a person optional, the words a person reads.
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
+- [eval-step-cases.spec.md](eval-step-cases.spec.md) STC (and EVS-B10, EVS-B30 to EVS-B33): what a step case holds, how its trial runs the one step, the end a case may expect and how it is graded.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
 - [gate-design-rules.spec.md](gate-design-rules.spec.md) GDR: the versioned gate design rules, their rendering for the authoring skill and the proposer, and the five that the audit tests at `info`.
@@ -77,6 +86,10 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment a command run starts with and the folders it puts first on the Python import path.
 - [command-run-reuse.spec.md](command-run-reuse.spec.md) CRR: the key of a stored command run in the workspace, the paths a call leaves out of it, and what the stored row and the check record say of a check's commands.
 - [command-run-overlay.spec.md](command-run-overlay.spec.md) CRO: the workspace files a check lays over the base checkout for a command at the base, the paths it refuses, and the key of the stored result of such a run.
+- [outside-command-results.spec.md](outside-command-results.spec.md) OCR: a command's result taken from an outside source that a repository declares, only when the answer is tied to the tree, and the fallback to a run on the machine.
+- [outside-source-origin.spec.md](outside-source-origin.spec.md) OSO: an outside source is the run's base commit's declaration and program, never what a step writes: the checks of its program, the operator's folders for programs outside the repository, and what the check's entry says for a run with no base commit or a declaration that differs.
+- [ci-suite-results.spec.md](ci-suite-results.spec.md) CIS: the repository's one outside source that answers a whole-suite command from a run of its CI on exactly the commit, the jobs it reads, its fail-safe answers, and what it leaves on the code host.
+- [ci-package-suite-jobs.spec.md](ci-package-suite-jobs.spec.md) CPJ: what a CI job of a workflow package's whole-suite command runs and imports, when it runs, its shares, and the agreement of these jobs with the file of commands.
 - [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
 - [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
@@ -120,6 +133,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
 - [review-unit-declaration.spec.md](review-unit-declaration.spec.md) SRV (split from 44): what a session reviewer is told of a unit, with the intermediate outcome it serves.
+- [review-observations.spec.md](review-observations.spec.md) SRV (split from 44): the category catalog, the reason a dropped observation carries, and how observations are listed, counted and re-checked.
 - [unverified-session-end.spec.md](unverified-session-end.spec.md) SRV (split from 44): a step session that ended after a failed write, edit or shell call nothing repaired, its signal and the category `false_completion`.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
@@ -149,6 +163,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
+- [command-turn-short.spec.md](command-turn-short.spec.md) TRS: which declared commands are short and take a slot instead of the machine's turn, the bound on slots, why a command took or did not take the turn, and the key of a stored run taken when the command starts.
 - [command-turn-queue.spec.md](command-turn-queue.spec.md) TRQ: the order in which runs that wait for the machine's turn take it, and where a waiting run stands.
 - [long-commands-warning.spec.md](long-commands-warning.spec.md) LCW: the warning `run --check` gives of a `long_commands` declaration that protects nothing.
 - [command-turn-holds.spec.md](command-turn-holds.spec.md) TRH: how long a hold on the machine's turn lasts: as long as a live command stands behind it.
@@ -185,3 +200,5 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [loop-held-findings.spec.md](loop-held-findings.spec.md) HLF: the findings the loop holds instead of filing: a finding that one run saw with no remedy rule, the causes never filed, how runs are counted, the one reason word each carries and the verb that lists them.
 - [loop-seen-again-comment.spec.md](loop-seen-again-comment.spec.md) SAC: the one comment of the loop on an open issue, edited in place at each sighting of its cause to hold the count, the latest thread and the units seen.
 - [filed-finding-recurrence.spec.md](filed-finding-recurrence.spec.md) FFR: the fix of a filed finding that a person or an agent records with one verb, and the read-only verb that lists each finding the loop filed an issue for with its issue, its sightings, the runs since its fix and one state: no fix recorded, fix recorded or seen again after the fix.
+- [real-run-tryouts.spec.md](real-run-tryouts.spec.md) TRY: the tryout of a proposed change of prompt text or lessons on real runs: which proposals may be tried, its states, the switch, which runs use it and how a person refuses, the content they read and what each records.
+- [tryout-ends.spec.md](tryout-ends.spec.md) TRE: how a tryout ends: what is compared from records, the guards, the looks and the keep rule, the restarts and stops, what a kept change gets, the verbs that stop, drop and list, the daily limit and the loop report.

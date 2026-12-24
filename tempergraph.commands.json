@@ -7,7 +7,8 @@
     "ruff check",
     "ruff format --check",
     "mypy",
-    "claude plugin test"
+    "claude plugin test",
+    "python .github/check-versions.py"
   ],
   "long_commands": [
     "pytest",
@@ -55,5 +56,13 @@
       "exit_codes": [1],
       "pattern": "\\b[1-9]\\d* failed\\b"
     }
-  }
+  },
+  "outside_sources": [
+    {
+      "prefix": "python -m pytest",
+      "command": "python3 .github/ci-suite-source.py",
+      "name": "ci-suite",
+      "bound_s": 5400
+    }
+  ]
 }

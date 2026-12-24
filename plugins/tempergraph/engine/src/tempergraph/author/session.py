@@ -141,11 +141,15 @@ def revise(state_root: Path, package: Path) -> Session:
 
 
 def intake(s: Session, paths: list[Path], workspace: Path | None, *, kind: str | None = None,
-           artifact: str | None = None, unit: str | None = None, outside: bool = False) -> list[dict[str, Any]]:
+           artifact: str | None = None, unit: str | None = None, outside: bool = False,
+           seed: str | None = None) -> list[dict[str, Any]]:
     """AUT-B14, AUT-B15 `author intake`: copy each file into `sources/` and record its inventory."""
     if kind is not None and kind not in KINDS:
         raise AuthorRefused("kind-invalid", f"--kind takes {', '.join(KINDS)}")
     default = "solution" if s.record.get("path") == "solution" else "reference"
+    if seed is not None and (kind or default) not in ("example_good", "example_bad"):  # JCL-B27
+        raise AuthorRefused("seed-needs-example", "--seed names an example: pass --kind example_good or "
+                            "example_bad")
     saved_dir = (s.folder / "sources").resolve()
     plan: list[tuple[Path, str, bool]] = []
     for given in paths:
@@ -160,6 +164,8 @@ def intake(s: Session, paths: list[Path], workspace: Path | None, *, kind: str |
         base = saved_dir if saved else workspace.resolve() if inside and workspace is not None else None
         for f in files(p):
             plan.append((f, f.relative_to(base).as_posix() if base is not None else str(f), saved))
+    if seed is not None and len(plan) != 1:
+        raise AuthorRefused("seed-needs-one-file", "--seed takes exactly one file, the seed's example")
     added = []
     n_src = len(s.record["sources"])
     n_cand = len(s.record["candidates"])
@@ -167,7 +173,7 @@ def intake(s: Session, paths: list[Path], workspace: Path | None, *, kind: str |
         n_src += 1
         sid = f"s{n_src}"
         src = inventory(f, rel, sid, kind=kind or default, saved=saved, first_candidate=n_cand + 1,
-                        artifact=artifact, unit=unit)
+                        artifact=artifact, unit=unit, seed=seed)
         n_cand += len(src.candidates)
         doc = src.to_json()
         if saved:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 46,
+  "revision": 47,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -485,8 +485,8 @@
           "id": "ts-tri-form",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "The triage note has each section the triage rule requires, states the task's intent (goal, in scope, out of scope, assumptions each with what it costs if wrong) and lists each open question as a row with one of the fixed categories, an impact (Blocks, Shapes or Detail) and a route (code, docs, source, owner or plan), a Detail row and no other going to plan",
-          "check_method": "Read the note's headings against the rule's list, and its Intent and Uncertainties sections against the rule's fields, categories, impacts and routes",
+          "text": "The triage note has each section the triage rule requires, states the task's intent (goal, in scope, out of scope, assumptions each with what it costs if wrong) and lists each open question in a row with one of the fixed categories, an impact (Blocks, Shapes or Detail) and a route (code, docs, source, owner or plan), a Detail row and no other going to plan, and holds no more rows to read than the reading step takes, whatever route the note takes (PRL-B16, PRL-B17)",
+          "check_method": "Read the note's headings against the rule's list, and its Intent and Uncertainties sections against the rule's fields, categories, impacts and routes; count the rows to read as the reading step extracts them and compare the count with the number declared for its list",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:triage_check"
@@ -1788,7 +1788,7 @@
           "severity": "blocker",
           "verified_by": "judge",
           "text": "The code change breaks no behaviour of a related spec that the run did not edit",
-          "check_method": "Related specs are those an edited spec links by id plus those the plan references; the check lists them. Read their behaviours against the changed code",
+          "check_method": "Related specs are those an edited spec links by id plus those the plan references; the check lists them and states for each which behaviours name a touched file, module or identifier. A spec the statement says names none is graded from the statement; read the listed behaviours of the others against the changed code",
           "source": "interview",
           "verifier": {
             "references": [
@@ -1796,10 +1796,10 @@
               "triage_note"
             ],
             "scale": {
-              "met": "no behaviour of a related spec is contradicted by the diff",
+              "met": "no behaviour of a related spec is contradicted by the diff: each spec the check's statement says names nothing is graded from that statement, each other spec by its listed behaviours",
               "partial": "no contradiction, but one related behaviour now depends on code the diff changed with no test that covers it",
               "unmet": "the diff makes a behaviour of a related spec false",
-              "evidence": "per related spec: the behaviour ids read, with the diff lines compared",
+              "evidence": "per related spec: the statement quoted for a spec that names nothing, or the behaviour ids read, with the diff lines compared",
               "seeds": [
                 "met-ts-code-related",
                 "unmet-ts-code-related"
@@ -1826,7 +1826,7 @@
               "met": "each row's change is present in its named file",
               "partial": "each row's change exists but one sits in a different file than the row names",
               "unmet": "a row is marked done with no matching change",
-              "evidence": "per row id: the path and line",
+              "evidence": "per row id: the path and line, or the line of a reader's result for the row's file",
               "seeds": [
                 "met-ts-code-change",
                 "unmet-ts-code-change"
@@ -1852,7 +1852,7 @@
               "met": "each such test fails if the criterion's result is absent",
               "partial": "each test exercises the behaviour but one asserts a weaker result than the criterion",
               "unmet": "a test carries a criterion id yet asserts nothing about it, or is skipped",
-              "evidence": "per criterion id: the test name and the asserting line",
+              "evidence": "per criterion id: the test name and the asserting line, or the line of a reader's result for the test",
               "seeds": [
                 "met-ts-code-tests",
                 "unmet-ts-code-tests"
@@ -1988,7 +1988,7 @@
               "met": "each criterion has a named test that starts at a public entry point, or a reason that no entry point contradicts",
               "partial": "a named test was not read to the call it starts at",
               "unmet": "a criterion has no test through a public entry point and no reason that stands",
-              "evidence": "per criterion: the test and the call it starts at, or the reason and the entry point checked",
+              "evidence": "per criterion: the test and the call it starts at (or the call a reader's result reports), or the reason and the entry point checked",
               "seeds": [
                 "met-ts-code-realpath-derived-input",
                 "unmet-ts-code-realpath-derived-input"
@@ -2477,6 +2477,12 @@
       "origin": "authored",
       "at": "2026-12-17T12:00:00.000Z",
       "note": "task v1b: a check-only unit review_verdict decides ts-rev-blockers (check, text unchanged) and names the step; the review unit's judge grades the new criterion ts-rev-examined (judge, blocker) and no blocking finding or step (specs review-verdict, independent-review, judge-reading). The judge of ts-rev-examined has no case a person labelled, so it is unscored and the audit reports outcome-unverified-blocker for it until a person labels cases and scores it outside a run"
+    },
+    {
+      "revision": 47,
+      "origin": "authored",
+      "at": "2026-12-23T12:00:00.000Z",
+      "note": "task wt1: the triage check and its preview fail a note with more rows to read than the reading step takes, with both numbers and the remedy (ts-tri-form; specs parallel-reading, triage)"
     }
   ]
 }

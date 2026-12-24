@@ -62,6 +62,7 @@ class Source:
     candidates: list[Candidate] = field(default_factory=list)
     artifact: str | None = None
     unit: str | None = None
+    seed: str | None = None  # the seed id of a judged criterion's scale this example is the material of
 
     def to_json(self) -> dict[str, Any]:
         doc: dict[str, Any] = {"id": self.id, "kind": self.kind, "locator": self.locator, "digest": self.digest,
@@ -71,6 +72,8 @@ class Source:
             doc["artifact"] = self.artifact
         if self.unit:
             doc["unit"] = self.unit
+        if self.seed:
+            doc["seed"] = self.seed
         return doc
 
 
@@ -189,11 +192,11 @@ def files(path: Path) -> list[Path]:
 
 
 def inventory(path: Path, rel: str, sid: str, *, kind: str, saved: bool, first_candidate: int = 1,
-              artifact: str | None = None, unit: str | None = None) -> Source:
+              artifact: str | None = None, unit: str | None = None, seed: str | None = None) -> Source:
     """One source record for the file at `path` (`rel` is its workspace path, or its name when saved)."""
     data = path.read_bytes()
     src = Source(id=sid, kind=kind, locator=f"saved:{rel}" if saved else rel,
-                 digest=hashlib.sha256(data).hexdigest(), size=len(data), private=saved, artifact=artifact, unit=unit)
+                 digest=hashlib.sha256(data).hexdigest(), size=len(data), private=saved, artifact=artifact, unit=unit, seed=seed)
     if len(data) > MAX_BYTES or b"\0" in data[:8192]:
         src.kind = "other"
         return src

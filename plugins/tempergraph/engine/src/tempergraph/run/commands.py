@@ -65,6 +65,51 @@ def long_commands(workdir: Path) -> list[str]:
     return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
 
 
+def history_commands(workdir: Path) -> list[str]:
+    """CRR-B14: the command prefixes a repository lists under `history_commands` in `tempergraph.commands.json` at its
+    root (list form only); an entry that is not plain words is dropped, a file the engine cannot use gives none."""
+    try:
+        text = (workdir / REPO_FILE).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return history_commands_from_text(text)
+
+
+def history_commands_from_text(text: str) -> list[str]:
+    """CRR-B14: `history_commands` on the text of a `tempergraph.commands.json` read from anywhere."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return []
+    got = doc.get("history_commands") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    items = got if isinstance(got, list) else []
+    return list(dict.fromkeys(" ".join(c.split()) for c in items if isinstance(c, str) and _plain(c)))
+
+
+_REVISION_SUFFIX = re.compile(r"(\^!|\^@|\^-\d*|\^\{[^}]*\})$")
+
+
+def named_revisions(argv: Sequence[str]) -> list[list[str]]:
+    """CRR-B12, CRR-B13: the groups of names git is asked about for the words after the program. A group ties the
+    command only when each of its names is a commit: a word or the text after its first `=`; the revision a
+    `:<path>`, `^!`, `^@`, `^-`, `^{type}` or leading `^` form is written on; the two ends of a range, `HEAD` for an end
+    that is not written."""
+    groups: list[list[str]] = []
+    for word in argv[1:]:
+        texts = [word, word.split("=", 1)[1]] if "=" in word else [word]
+        for text in texts:
+            groups.append([text])
+            revision = _REVISION_SUFFIX.sub("", text.split(":", 1)[0]).removeprefix("^")
+            if revision != text:
+                groups.append([revision])
+            dots = "..." if "..." in text else ".."
+            if dots in text:
+                first, last = text.split(dots, 1)
+                if first or last:
+                    groups.append([first or "HEAD", last or "HEAD"])
+    return groups
+
+
 def long_commands_notice(workdir: Path) -> str | None:
     """TRN-B27: one line saying what of `tempergraph.commands.json` protects nothing, or None when all is used.
     It names a count and a position, never an entry's text; a missing file is not a fault."""
@@ -103,9 +148,143 @@ def long_commands_notice(workdir: Path) -> str | None:
     return f"{REPO_FILE}: " + "; ".join(notes) if notes else None
 
 
+def test_file_forms(workdir: Path) -> list[tuple[str | None, tuple[str, ...]]]:
+    """TRS-B2: the `(folder, words)` of each entry of `test_file_commands` in `tempergraph.commands.json` at the root of
+    the workspace, a leading `cd <folder> &&` read off; an entry that is not plain words is dropped, a file the engine
+    cannot use gives none."""
+    try:
+        doc = json.loads((workdir / REPO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    got = doc.get("test_file_commands") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    out: list[tuple[str | None, tuple[str, ...]]] = []
+    for c in got if isinstance(got, list) else []:
+        if not isinstance(c, str):
+            continue
+        m = _CD_RE.match(" ".join(c.split()))
+        folder, text = (m.group(1), m.group(2)) if m else (None, c)
+        if _plain(text) and (folder is None or _plain(folder)):
+            out.append((folder, tuple(text.split())))
+    return out[:REPO_COMMANDS_MAX]
+
+
+def names_only_files(forms: Sequence[tuple[str | None, tuple[str, ...]]], argv: Sequence[str], cwd: str | None,
+                     workdir: Path, most: int) -> bool:
+    """TRS-B2: whether the command is a declared test-file form followed by one to `most` words that each name a file
+    of the workspace (a `::` suffix cut off), and nothing else: no option, no folder, no word that is not a plain
+    relative path to a file that exists."""
+    for folder, words in forms:
+        if (folder or None) != (cwd or None) or tuple(argv[:len(words)]) != words:
+            continue
+        rest = list(argv[len(words):])
+        if not rest or len(rest) > most:
+            return False
+        base = workdir / cwd if cwd else workdir
+        for w in rest:
+            name = w.split("::", 1)[0]
+            if not name or name.startswith(("-", "/")) or ".." in name.split("/") or not _plain(name):
+                return False
+            try:
+                if not (base / name).resolve().is_relative_to(workdir.resolve()) or not (base / name).is_file():
+                    return False
+            except OSError:
+                return False
+        return True
+    return False
+
+
+def names_a_path(prefixes: Sequence[str], argv: Sequence[str], cwd: str | None, workdir: Path) -> bool:
+    """TRS-B1: whether the words after the longest declared prefix that begins the command name at least one existing
+    path of the workspace (a `::` suffix cut off). A word that starts with `-` is an option and the word after it is
+    taken as its value, so neither names a path; a command of options alone is the whole suite."""
+    matched = [p.split() for p in prefixes if p and tuple(argv[:len(p.split())]) == tuple(p.split())]
+    if not matched:
+        return False
+    rest = list(argv[len(max(matched, key=len)):])
+    base = workdir / cwd if cwd else workdir
+    value = False
+    for w in rest:
+        if w.startswith("-"):
+            value = True
+            continue
+        if value:
+            value = False
+            continue
+        name = w.split("::", 1)[0]
+        try:
+            if name and not name.startswith("/") and ".." not in name.split("/") and _plain(name) \
+                    and (base / name).exists():
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
     """TRN-B27: whether a prefix is whole words at the start of the command's words."""
     return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
+
+
+@dataclass(frozen=True)
+class OutsideSource:
+    """OCR-B1: a repository's declaration of an outside source for a command prefix."""
+    prefix: str
+    command: str
+    name: str
+    bound_s: float
+
+
+_SOURCE_NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
+OUTSIDE_BOUND_MAX = 86_400
+
+
+def _command_plain(text: str) -> bool:
+    """OSO-B5: plain words, except that the first word may be an absolute path (never with a `..` segment)."""
+    words = text.split()
+    return bool(words) and not has_shell_metacharacter(text) and ".." not in words[0].split("/") \
+        and not any(w.startswith("/") or ".." in w.split("/") for w in words[1:])
+
+
+def _source_entry(item: object) -> OutsideSource | None:
+    if not isinstance(item, dict):
+        return None
+    prefix, command, name, bound = item.get("prefix"), item.get("command"), item.get("name"), item.get("bound_s")
+    if not (isinstance(prefix, str) and _plain(prefix) and isinstance(command, str) and _command_plain(command)):
+        return None
+    if not (isinstance(name, str) and _SOURCE_NAME.match(name)):
+        return None
+    if isinstance(bound, bool) or not isinstance(bound, int | float) or not 0 < bound <= OUTSIDE_BOUND_MAX:
+        return None
+    return OutsideSource(prefix=" ".join(prefix.split()), command=" ".join(command.split()), name=name, bound_s=bound)
+
+
+def outside_source(workdir: Path, argv: Sequence[str]) -> OutsideSource | None:
+    """OCR-B1: the entry of `outside_sources` in `tempergraph.commands.json` with the longest prefix that begins the
+    command's words as `declared_long` matches; None when the file, the list or a matching valid entry is missing."""
+    try:
+        text = (workdir / REPO_FILE).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return outside_source_from_text(text, argv)
+
+
+def outside_source_from_text(text: str, argv: Sequence[str]) -> OutsideSource | None:
+    """OCR-B1: `outside_source` on the text of a `tempergraph.commands.json` read from anywhere (OSO-B1)."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None
+    got = doc.get("outside_sources") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    if not isinstance(got, list):
+        return None
+    best: OutsideSource | None = None
+    for item in got[:REPO_COMMANDS_MAX]:
+        entry = _source_entry(item)
+        if entry is None or not declared_long([entry.prefix], argv):
+            continue
+        if best is None or len(entry.prefix.split()) > len(best.prefix.split()):
+            best = entry
+    return best
 
 
 def expand(commands: Sequence[str], workdir: Path) -> tuple[str, ...]:
@@ -149,6 +328,8 @@ class CommandRun:
     limit_s: float | None = None  # KIL-B2: the seconds the command was given
     prefix: str = ""  # KIL-B2: the declared prefix the command was resolved under
     cwd: str | None = None  # KIL-B2: the command's folder, None for none
+    turn: str = ""  # TRS-B6: why the command took or did not take the machine's turn, a word of a closed set; empty if none
+    tree_moved: bool = False  # TRS-B7: the tree changed while the command waited; its row names the tree it ran on
     left_to_gate: bool = False  # LTG-B1: a preview did not start it; the gate runs it
     recorded_s: float | None = None  # LTG-B5: the seconds of the recorded run that left the command
     turn_spent: bool = False  # TRN-B7: the wait for the machine's turn reached its bound; nothing was started
@@ -160,6 +341,14 @@ class CommandRun:
     left_out: list[str] = field(default_factory=list)  # CRR-B4: the paths the call left out of the reuse key, sorted, once
     overlay: list[str] = field(default_factory=list)  # CRO-B1: the workspace paths laid over the base checkout, sorted, once
     reason: str = ""  # CRR-B10: why a run did not run to its end (a word of the closed set), empty for a run that did
+    source: str | None = None  # OCR-B17: the declared outside source a call was left to, None for any other call
+    outside_result: str = ""  # OCR-B16: the word of the closed list for the source's answer
+    commit_asked: str = ""  # OCR-B17: the commit the source was asked about, empty when it was not started
+    reported_s: float | None = None  # OCR-B17: the seconds an answer used reports
+    declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
+    isolation: str = ""  # OSO-B15: `base layout` when the source's process was started in a base layout, else empty
+    commits: list[str] = field(default_factory=list)  # CRR-B12 to CRR-B14: the commits the command is tied to
+    before_work: bool = False  # CRR-B18, CRR-B19: a preview ran or reused it while the workspace was not clean
 
     @property
     def ran_and_failed(self) -> bool:
@@ -179,7 +368,17 @@ class CommandRun:
                 **({"left_out": list(self.left_out)} if self.left_out else {}),
                 **({"overlay": list(self.overlay)} if self.overlay else {}),
                 **({"reason": self.reason} if self.reason else {}),
-                **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
+                **({"source": self.source} if self.source else {}),
+                **({"outside_result": self.outside_result} if self.outside_result else {}),
+                **({"commit_asked": self.commit_asked} if self.commit_asked else {}),
+                **({"isolation": self.isolation} if self.isolation else {}),
+                **({"reported_s": self.reported_s} if self.reported_s is not None else {}),
+                **({"declaration_differs": True} if self.declaration_differs else {}),
+                **({"turn_spent": True} if self.turn_spent else {}),
+                **({"turn": self.turn} if self.turn else {}),
+                **({"tree_moved": True} if self.tree_moved else {}),  # TRN-B7: no key for a run that had its turn
+                **({"commits": list(self.commits)} if self.commits else {}),
+                **({"before_work": True} if self.before_work else {})}
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:
@@ -308,13 +507,18 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
                 env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
                 summary_pattern: str | None = None, on_start: Callable[[int], None] | None = None,
-                clean_for: BaseView | None = None) -> CommandRun:
+                clean_for: BaseView | None = None, confine: Path | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
     run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path),
                      python_path=list(python_path), limit_s=max(0.1, timeout_s), prefix=cmd.prefix, cwd=cmd.cwd)
-    env = {**command_env(), **(env_extra or {})}
+    if confine is not None:  # OSO-B13: nothing of the engine's environment names the workspace `confine`
+        from tempergraph.run.outside_layout import clean_environment
+
+        env = {**clean_environment(command_env(), confine), **(env_extra or {})}
+    else:
+        env = {**command_env(), **(env_extra or {})}
     if clean_for is not None and "PYTHONPATH" in env:  # CRO-B10: a call at the base, after `env_extra` is merged
         cleaned = clean_python_path(env["PYTHONPATH"], clean_for)
         if cleaned is None:

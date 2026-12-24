@@ -121,7 +121,12 @@ def test_ac2_the_record_replaces_one_record_and_leaves_the_other_two_as_accepted
     assert hashlib.sha256(accepted).hexdigest() == REPLACED_ACCEPTED_SHA256
 
     for stem, digest in ((RUN_STORE, RUN_STORE_SHA256), (OBSERVABILITY, OBSERVABILITY_SHA256)):
-        assert hashlib.sha256((DOCS / "adr" / f"{stem}.adr.md").read_bytes()).hexdigest() == digest, stem
+        raw = (DOCS / "adr" / f"{stem}.adr.md").read_bytes()
+        # a pointer paragraph (title, blank, `Stands beside ...`, blank) may be added; the body stays byte for byte
+        head = raw.split(b"\n")
+        if len(head) > 3 and head[2].startswith(b"Stands beside") and head[3] == b"":
+            raw = b"\n".join(head[:2] + head[4:])
+        assert hashlib.sha256(raw).hexdigest() == digest, stem
 
     naming = sorted(
         p.name for p in (DOCS / "adr").iterdir() if p.name != RECORD and RECORD in p.read_text(encoding="utf-8")

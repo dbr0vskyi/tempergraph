@@ -5,6 +5,9 @@ inside a short exclusive lock on `turn.lock` beside it. No socket and no daemon:
 turn is free when there is no file, when the file is unreadable, or when the holder's run lock is not held. Items of
 the holding run itself (same thread, same run lock: map items, contest slots) share the turn and each holds its own
 token; the file goes when the last token is released.
+
+Short commands (TRS-B3 to TRS-B5) do not take the turn. They hold one of a few slots in `short.json` beside it, under
+the same lock, so that only a bounded number of them run beside a long command of another run.
 """
 
 from __future__ import annotations
@@ -403,11 +406,106 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
     return None
 
 
+def _short_path(home: Path) -> Path:
+    return home.joinpath(*_DIR) / "short.json"
+
+
+def _short_entries(home: Path) -> list[dict[str, Any]]:
+    doc = _read(_short_path(home))
+    raw = doc.get("entries") if doc else None
+    return [e for e in raw if isinstance(e, dict) and isinstance(e.get("token"), str)
+            and isinstance(e.get("run_lock"), str) and isinstance(e.get("thread"), str)] if isinstance(raw, list) else []
+
+
+def _short_alive(entry: dict[str, Any]) -> bool:
+    """TRS-B3: a slot is held while its run lives and a live process stands behind it."""
+    return _run_alive(Path(entry["run_lock"]), entry.get("runner_pid")) and _proc_live(entry.get("proc"))
+
+
+def _short_save(home: Path, entries: list[dict[str, Any]]) -> None:
+    path = _short_path(home)
+    if entries:
+        _write(path, {"entries": entries})
+    elif path.exists():
+        path.unlink()
+
+
+def _short_take(home: Path, thread: str, run_lock: Path, slots: int, token: str) -> bool:
+    """One look at the slots under the turn's lock: the slot is taken unless `slots` short commands of other runs hold
+    one now. A command of the caller's own run never waits for a slot (TRN-B18)."""
+    with lock.exclusive(_paths(home)[1], timeout_s=LOCK_WAIT_S):
+        live = [e for e in _short_entries(home) if _short_alive(e)]
+        others = [e for e in live if (e["thread"], e["run_lock"]) != (thread, str(run_lock))]
+        if len(others) >= slots:
+            _short_save(home, live)
+            return False
+        live = [e for e in live if e["token"] != token]
+        live.append({"token": token, "thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
+                     "proc": _proc_entry(os.getpid())})
+        _short_save(home, live)
+        return True
+
+
+def try_short(home: Path, thread: str, run_lock: Path, slots: int, token: str | None = None) -> Turn | None:
+    """TRS-B5: take a short command's slot only if one is free; None when none is. A home folder that cannot be written
+    gives a taken slot with no token (TRN-B17)."""
+    token = token or secrets.token_hex(8)
+    try:
+        return Turn("taken", token) if _short_take(home, thread, run_lock, slots, token) else None
+    except lock.LockHeld:
+        return None
+    except OSError:
+        return Turn("taken", None)
+
+
+def acquire_short(home: Path, thread: str, run_lock: Path, slots: int, wait_s: float,
+                  on_wait: Callable[[str], None] | None = None, clock: Callable[[], float] = time.monotonic,
+                  sleep: Callable[[float], None] = time.sleep, token: str | None = None) -> Turn:
+    """TRS-B3, TRS-B4: take a short command's slot, polling every half second; after `wait_s` seconds returns `spent`
+    and takes nothing. `on_wait("waiting")` is called once, when no slot is free."""
+    token = token or secrets.token_hex(8)
+    t0 = clock()
+    announced = False
+    while True:
+        try:
+            if _short_take(home, thread, run_lock, slots, token):
+                return Turn("taken", token, clock() - t0 if announced else 0.0)
+        except lock.LockHeld:
+            pass
+        except OSError:
+            return Turn("taken", None)
+        if not announced:
+            announced = True
+            if on_wait is not None:
+                on_wait("waiting")
+        left = wait_s - (clock() - t0)
+        if left <= 0:
+            return Turn("spent", None, clock() - t0)
+        sleep(min(POLL_S, left))
+
+
+def _short_edit(home: Path, token: str, change: Callable[[list[dict[str, Any]], dict[str, Any]], list[dict[str, Any]]]) -> None:
+    """Apply `change(entries, the entry of token)` under the lock when the token holds a slot; never raises."""
+    if not _short_path(home).exists():
+        return
+    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(_paths(home)[1], timeout_s=LOCK_WAIT_S):
+        entries = _short_entries(home)
+        mine = next((e for e in entries if e["token"] == token), None)
+        if mine is not None:
+            _short_save(home, change(entries, mine))
+
+
+def _short_proc(home: Path, token: str) -> dict[str, Any] | None:
+    mine = next((e for e in _short_entries(home) if e["token"] == token), None)
+    return mine
+
+
 def attach(home: Path, token: str | None, pid: int) -> None:
     """TRH-B2: name the command's process as the one that stands behind the token, in place of the process that took
     the turn. A missing file, a missing token or a locked file changes nothing; it never raises."""
     if not token:
         return
+    _short_edit(home, token, lambda es, mine: [{**e, "proc": _proc_entry(pid)} if e is mine else e for e in es])
     path, lock_file = _paths(home)
     if not path.exists():
         return
@@ -423,6 +521,9 @@ def release_ended(home: Path, token: str | None) -> None:
     the hold of a command that still lives."""
     if not token:
         return
+    held = _short_proc(home, token)
+    if held is not None and not _proc_live(held.get("proc")):
+        release(home, token)
     state = _read(_paths(home)[0])
     if state is None or token not in _tokens(state):
         return
@@ -438,10 +539,11 @@ def end_commands(home: Path, token: str | None) -> None:
     that is not a group leader is left alone and its token stays. Never raises."""
     if not token:
         return
+    held = _short_proc(home, token)
     state = _read(_paths(home)[0])
-    if state is None or token not in _tokens(state):
+    if held is None and (state is None or token not in _tokens(state)):
         return
-    entry = _procs(state).get(token)
+    entry = held.get("proc") if held is not None else _procs(state or {}).get(token)
     if isinstance(entry, dict) and isinstance(entry.get("pid"), int) and entry["pid"] > 0 and _proc_live(entry):
         pid = int(entry["pid"])
         if sys.platform == "win32":
@@ -460,6 +562,7 @@ def release(home: Path, token: str | None) -> None:
     """Give the turn up, only when the file still holds this token (TRN-B3)."""
     if not token:
         return
+    _short_edit(home, token, lambda es, mine: [e for e in es if e is not mine])
     path, lock_file = _paths(home)
     if not path.exists():
         return  # no turn was taken in this home folder: nothing to give up, and the lock file is not made (LOS-B20)

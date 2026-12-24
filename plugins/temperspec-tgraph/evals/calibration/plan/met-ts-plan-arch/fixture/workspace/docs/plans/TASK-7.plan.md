@@ -19,7 +19,7 @@ specs: [docs/specs/changelog.spec.md, docs/specs/engine-boundary.spec.md]
 | Req | Criteria | Statement | Spec ids |
 |---|---|---|---|
 | R1 | AC 1 | The changelog lists the entries by merge date, newest first | CHL-B2, CHL-AC2 |
-| R2 | AC 1 | The engine sorts a package's entries by the `sort_key` the package declares, a declaration any package may make | EBD-B2 |
+| R2 | AC 1 | The engine sorts a package's entries by the `sort_key` and the direction the package declares, a declaration any package may make | EBD-B2 |
 
 ## 2. Phases
 
@@ -31,7 +31,7 @@ Weight: light
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
 | 1.1 | test | R1 | `packages/changelog/tests/test_entries.py` | CHL-AC2 | Changes merged on two dates are listed with the later one first | |
-| 1.2 | code | R2 | `engine/src/core/run.py` | | Read an optional `sort_key` from any package's declaration and sort the entries by it before the steps run; the engine names no package and no key of one | |
+| 1.2 | code | R2 | `engine/src/core/run.py` | | Read an optional `sort_key` and an optional `descending` flag from any package's declaration and sort the entries by them before the steps run, the direction too being the package's declaration; the engine names no package and no key of one | |
 | 1.3 | code | R1 | `packages/changelog/src/changelog/entries.py` | | Return the entries with their merge date for the sort | |
 
 ## 3. Verification

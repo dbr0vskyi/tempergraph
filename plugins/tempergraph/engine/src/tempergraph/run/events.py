@@ -33,10 +33,18 @@ def _lines(path: Path, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
             data = fh.read()
     except OSError:
         return [], offset
+    end = data.rfind(b"\n")
+    if end < 0:
+        return [], offset
+    return _complete(data), offset + end + 1
+
+
+def _complete(data: bytes) -> list[dict[str, Any]]:
+    """The complete lines of `data` that are JSON objects; a partial last line and a bad line are skipped."""
     out: list[dict[str, Any]] = []
     end = data.rfind(b"\n")
     if end < 0:
-        return out, offset
+        return out
     for line in data[: end + 1].splitlines():
         if not line.strip():
             continue
@@ -46,7 +54,12 @@ def _lines(path: Path, offset: int = 0) -> tuple[list[dict[str, Any]], int]:
             continue
         if isinstance(rec, dict):
             out.append(rec)
-    return out, offset + end + 1
+    return out
+
+
+def parse_records(data: bytes, since: int | None = None) -> list[dict[str, Any]]:
+    """The records of run-log content that `records` reads from a file: those with an integer `seq`."""
+    return [r for r in _complete(data) if isinstance(r.get("seq"), int) and (since is None or r["seq"] > since)]
 
 
 def records(path: Path, since: int | None = None) -> list[dict[str, Any]]:

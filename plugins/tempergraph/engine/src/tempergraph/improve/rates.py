@@ -13,6 +13,7 @@ from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.improve import params, promotion
+from tempergraph.improve.loop_reads import Reads
 
 JUDGE = "judge_blocked:"
 UNKNOWN = "?"  # CRV-B2: the version of a run whose log holds none
@@ -94,24 +95,30 @@ def _parts(recs: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, An
     return parts
 
 
-def scan(root: Path, workflow: str) -> list[RunFacts]:
+def scan(root: Path, workflow: str, reads: Reads | None = None) -> list[RunFacts]:
     """CRV-B1, CRV-B2: the workflow's real runs, each once for every version one of its segments ran on. A log that
-    cannot be read is skipped."""
+    cannot be read is skipped. With a holder the run logs and findings come from it (IMD-B32)."""
     from tempergraph.improve.record import read_findings
     from tempergraph.observe import report
     from tempergraph.run.events import records as read_records
 
     out: list[RunFacts] = []
     base = root / "runs" / workflow
-    for log in sorted(base.glob("*/run.jsonl")) if base.is_dir() else []:
+    if reads is not None:
+        logs = [base / task / "run.jsonl" for task in reads.threads(workflow) if (base / task / "run.jsonl").exists()]
+    else:
+        logs = sorted(base.glob("*/run.jsonl")) if base.is_dir() else []
+    for log in logs:
         try:
-            recs = list(read_records(log))
+            recs = reads.run_records(workflow, log.parent.name) if reads is not None else list(read_records(log))
             t = report.fold(recs, log.parent)
         except OSError:
             continue
         if t is None or not promotion.real_run(recs, t):
             continue
-        for version, p in _parts(recs, read_findings(root, workflow, log.parent.name)).items():
+        found = reads.findings(workflow, log.parent.name) if reads is not None \
+            else read_findings(root, workflow, log.parent.name)
+        for version, p in _parts(recs, found).items():
             out.append(RunFacts(
                 thread=t.thread_id, version=version, ended_at=p.ended or p.last or str(t.started_at or ""),
                 units=frozenset(p.units), judgements=tuple(p.judgements), findings=frozenset(p.findings),
@@ -187,15 +194,15 @@ def rows(root: Path, spec: WorkflowSpec | None, cluster: Mapping[str, Any]) -> l
     return cluster_rows(scan(root, str(cluster["workflow"])), cluster, current_version(spec))
 
 
-def current_rates(root: Path, workflow: str, spec: WorkflowSpec | None, clusters: Sequence[Mapping[str, Any]]
-                  ) -> dict[str, dict[str, Any] | None]:
+def current_rates(root: Path, workflow: str, spec: WorkflowSpec | None, clusters: Sequence[Mapping[str, Any]],
+                  reads: Reads | None = None) -> dict[str, dict[str, Any] | None]:
     """CRV-B14: each cluster's current-version row from one read of the workflow's logs; None for a cluster with no
     unit or a workflow with no current version."""
     current = current_version(spec)
     out: dict[str, dict[str, Any] | None] = {str(c["cluster_id"]): None for c in clusters}
     if current is None or not any(c.get("unit") for c in clusters):
         return out
-    runs = scan(root, workflow)
+    runs = scan(root, workflow, reads)
     for c in clusters:
         out[str(c["cluster_id"])] = next((r for r in cluster_rows(runs, c, current) if r["current"]), None)
     return out

@@ -97,7 +97,7 @@ WHEN the proving test file of a row that is no guard row passes without the chan
 
 ### PTB-B10 A base run is reused when nothing it depends on changed
 
-WHEN the code check asks for a base run whose command, base commit, Python path and laid files, with their bytes, are those of an earlier base run of the run's thread THE code check SHALL start no process for it and take the earlier run's result ([CRO-B5](../../../tempergraph/docs/specs/command-run-overlay.spec.md)).
+WHEN the code check asks for a base run whose command, base commit, Python path, laid files, with their bytes, and commits its words name are those of an earlier base run of the run's thread THE code check SHALL start no process for it and take the earlier run's result ([CRO-B5](../../../tempergraph/docs/specs/command-run-overlay.spec.md)).
 
 - GIVEN a visit of the code gate that made a base run and a later visit with the same test-side files WHEN the code check runs THEN no process starts for the base run
 - GIVEN the same two visits and a test-side file that changed between them WHEN the code check runs THEN a process starts for the base run

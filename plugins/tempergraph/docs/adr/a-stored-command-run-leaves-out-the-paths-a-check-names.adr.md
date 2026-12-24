@@ -2,6 +2,8 @@
 
 Widens [`a-stored-command-run-is-keyed-on-the-trees-content`](a-stored-command-run-is-keyed-on-the-trees-content.adr.md): with no path named, that record's key and rule hold unchanged; with paths named by a check, the key is computed over the tree without them.
 
+Stands beside [`a-command-that-reads-a-commit-is-keyed-on-that-commit`](a-command-that-reads-a-commit-is-keyed-on-that-commit.adr.md): the paths a check names stay out of the tree as this record decides, and the commits a command reads stay in its key.
+
 ## Context
 
 [The accepted record](a-stored-command-run-is-keyed-on-the-trees-content.adr.md) keys a stored command run on every file of the tree outside the state root and allows no exception. The owner decided on 2026-12-01, recorded on issue #189, that a check may name paths that are no part of the question "has the tree changed". This record states that decision. It widens the accepted record and does not replace it: a call that names no path keeps the accepted record's key and rule, and a call that names paths gets the key computed over the tree without them.

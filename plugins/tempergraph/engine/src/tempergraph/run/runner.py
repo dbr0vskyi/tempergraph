@@ -50,8 +50,9 @@ from tempergraph.package.loader import PackageNotLoaded, load_package
 from tempergraph.run import continuation, outcome_record, subrun, supervision
 from tempergraph.run import gate as gatemod
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
-from tempergraph.run.nodes import Drain, EngineNodes, RunContext
+from tempergraph.run.nodes import Drain, EngineNodes, RunContext, TrialObserver
 from tempergraph.run.outcome import with_outcome
+from tempergraph.run.outside_layout import remove_run_layouts
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store import manifest as manifestmod
 from tempergraph.store.layout import (
@@ -128,6 +129,7 @@ class RunSettings:
     use_registered: bool = False  # `resume --use-registered`: move the thread to the registered content (TPC-B4)
     continues: Mapping[str, Any] | None = None  # `run --continues`: the continued thread and the adjustment (CTN-B1)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
+    observer: TrialObserver | None = None  # what a step trial reads of its one unit (STC-B9, STC-B13)
 
     def all_flags(self) -> dict[str, Any]:
         """The named run options are spellings of `--set` (ROP-B1 to ROP-B13)."""
@@ -356,9 +358,13 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      self_check_defer_share=float(rv.get("self_check_defer_share") or 0.8),
                      command_turn_wait_s=int(rv.get("command_turn_wait_s") or 3600),
                      command_turn_short_share=float(rv.get("command_turn_short_share") or 0.25),
+                     command_turn_short_files=int(rv.get("command_turn_short_files") or 40),
+                     command_turn_short_slots=int(rv.get("command_turn_short_slots") or 2),
+                     outside_results=bool(rv.get("outside_results", False)),
+                     outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ()),
                      check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
-                     audit_seed=settings.audit_seed,
+                     audit_seed=settings.audit_seed, observer=settings.observer,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))
     if settings.sleep is not None:
         ctx.sleep = settings.sleep
@@ -446,6 +452,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
     ctx = _context(spec, task_id, root, registry, settings, judges, log, stop, box, main, settled)
     ctx.capture = cap
     saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
+    paused = False
     try:
         cw = compile_workflow(spec, EngineNodes(ctx), saver)
         cfg = cw.config(tid)
@@ -618,8 +625,12 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             log.write("engine_error", scope="improve", error=type(exc).__name__)
         outcome.thread_id = tid
         outcome.auto_reopen = int(settled.run.get("auto_reopen") or 0)
+        paused = outcome.exit_code is ExitCode.PAUSED
         return outcome
     finally:
+        if not paused:  # OSO-B11: a pause keeps the base layout; every other end removes it
+            with contextlib.suppress(Exception):  # a failure to remove never changes the exit
+                remove_run_layouts(root, spec.name, task_id)
         saver.conn.close()
         if hub is not None:
             hub.close()

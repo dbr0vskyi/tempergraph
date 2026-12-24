@@ -25,6 +25,13 @@ Closes #
 - [ ] `mypy`
 - [ ] Live checks run (row ids), or "none needed"
 
+## Judge states
+
+<!-- Needed when this pull request raises a released version, or changes `prompts/`, `judges/` or `outcome.json` of a workflow package; otherwise write "not applicable". Not a CI check: no job reads it and none fails for an unscored judge. -->
+
+- [ ] Pasted: the lines of `tempergraph evals bar <workflow>` (free, no model call; with no workflow it prints every registered one) for each shipped package (a release) or for each gate this change touches, run from a checkout of the head commit
+- [ ] Each gate that is `unscored`, `stale` or `below_bar` is named with one sentence on what is planned for it, or "accepted as is for this release"
+
 ## Left out
 
 <!-- Anything the issue asked for that this PR does not do, each with the follow-up issue number. -->

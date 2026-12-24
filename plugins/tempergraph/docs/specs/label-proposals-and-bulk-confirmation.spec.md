@@ -2,12 +2,14 @@
 
 ## Purpose
 
-A gold label is a person's, never a judge's ([judge-calibration.spec.md](judge-calibration.spec.md)), and a gate that declares many criteria needs a person's label for each criterion of each case. This spec owns how a caller that is no person prepares labels without writing one: its **proposed label** is recorded apart from the case's labels and counts nowhere. It owns the **review sheet**, which lists under one digest the proposed labels of a gate that wait for a person, and the **confirmation**, by which a person turns what a sheet showed into their own labels in one command; a confirmation covers only the sheet whose digest it names, and only a person can run it. Proposing, printing and confirming call no model, make no case `tune` and record no second review. People who calibrate a judge, and the agents that help them, depend on it.
+A judge never writes a gold label ([judge-calibration.spec.md](judge-calibration.spec.md)), and a case that holds no built answer that counts is read only once a person has labelled every criterion, so a gate that declares many criteria asks many labels of a person. This spec owns how a caller that is no person prepares labels without writing one: its **proposed label** is recorded apart from the case's labels and counts nowhere. It owns the **review sheet**, which lists under one digest the proposed labels of a gate that wait for a person, and the **confirmation**, by which a person turns what a sheet showed into their own labels in one command; a confirmation covers only the sheet whose digest it names, and only a person can run it. Proposing, printing and confirming call no model, make no case `tune` and record no second review. People who calibrate a judge, and the agents that help them, depend on it.
 
 ## Depends on
 
 - `caller-provenance.spec.md`: who counts as a person (PRV-B14); when a relayed call is backed by a person turn that names a confirmation or a label (PRV-B24); which person turns a relayed call counts (PRV-B27)
 - `judge-calibration.spec.md`: the case set and its labels (JCL-B9); `tune` (JCL-B11); stale labels (JCL-B12); a case is `reviewed` (JCL-B23); the figures (JCL-B24)
+- `built-calibration-cases.spec.md`: the cases a score reads (JCL-B28)
+- `judge-evidence.spec.md`: a built answer that counts (JEV-B10)
 
 ## Does not own
 
@@ -35,8 +37,9 @@ WHEN a proposed label is recorded for a criterion for which the case already hol
 
 WHEN a case holds a proposed label THE engine SHALL read it as no label: a score reads none of it, and no figure and no state of a gate counts it.
 
-- GIVEN a `candidate` case with a proposed label for every criterion WHEN the gate's cases are listed for a score THEN the case is skipped as a `candidate` and no figure counts it
+- GIVEN a `candidate` case with a proposed label for every criterion and no built answer that counts (JEV-B10) WHEN the gate's cases are listed for a score THEN the case is skipped as a `candidate` and no figure counts it
 - GIVEN a `reviewed` case with a proposed label that differs from a person's label WHEN the case is read for a score THEN the person's label is the one it reads
+- GIVEN a built case whose built answer counts and that holds a proposed label and no person's label for the same criterion WHEN a score reads it (JCL-B28) THEN the built answer is the one it reads and the proposed label counts nowhere
 
 ### LPC-B4 What waits for a person
 
@@ -149,7 +152,7 @@ WHEN `evals confirm` is run as an agent's `--relayed` call THE engine SHALL coun
 
 - LPC-AC1 (LPC-B1): An agent's `evals label` on a fixture case records a proposed label for its criterion and no label, leaves a person's label for that criterion, the case's state and its other labels byte-equal, and a person's call for the same criterion writes that person's label and no proposed label
 - LPC-AC2 (LPC-B2): Two proposed labels recorded one after the other for one criterion of a fixture case leave the later one only, and proposed labels for two criteria of the case leave both
-- LPC-AC3 (LPC-B3): A fixture gate whose cases hold proposed labels and no person's label has no case among those a score reads and no case in any figure, shown with no model call
+- LPC-AC3 (LPC-B3): A fixture gate whose cases hold proposed labels, no person's label and no built answer that counts has no case among those a score reads and no case in any figure, and one whose built case holds a counting built answer beside a proposed label, and no person's label for that criterion, reads the built answer alone, shown with no model call
 - LPC-AC4 (LPC-B4, LPC-B7): A fixture gate with one proposed label answered by a person's label, one made stale by a reworded criterion, one made stale by a changed fixture and one waiting lists the answered one nowhere, the two stale ones apart from the entries and the waiting one as the only entry
 - LPC-AC5 (LPC-B5, LPC-B6): `evals sheet` on a fixture gate prints the entries for the criteria its judge grades before those for the criteria a check verifies, one digest on two prints with nothing recorded between them and another after an entry is added, removed or changed, and its `--json` holds the same entries, stale list and digest
 - LPC-AC6 (LPC-B9, LPC-B15): `evals sheet` on a fixture gate leaves every file of the package byte-equal and ends its text and its `--json` with the fixed line

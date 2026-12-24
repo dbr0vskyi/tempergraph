@@ -11,7 +11,7 @@ What the code gate and the outcome gate do with the verification commands of a r
 - `regeneration.spec.md`: the regenerations commit their files before the code gate reads the tree (RGN-B1)
 - `review-findings.spec.md`: where the findings document is written and how it is named (RVF-B1)
 - `proving-tests-at-the-base.spec.md`: the base run of a proving test file, which the starts and the seconds count (PTB-B1), and the `Base proof:` line (PTB-B21)
-- `../../../tempergraph/docs/specs/command-run-reuse.spec.md`: the paths a call leaves out (CRR-B3), the state of a command and the check record that lists it (CRR-B5, CRR-B6)
+- `../../../tempergraph/docs/specs/command-run-reuse.spec.md`: the key of a call and the commits it holds (CRR-B1), the paths a call leaves out (CRR-B3), the state of a command and the check record that lists it (CRR-B5, CRR-B6)
 - `../../../tempergraph/docs/specs/commands-left-to-the-gate.spec.md`: a command the check preview does not start is marked as left to the gate (LTG-B1)
 
 ## Does not own
@@ -26,13 +26,13 @@ What the code gate and the outcome gate do with the verification commands of a r
 
 WHEN a gate asks for a verification command THE gate SHALL leave the run's notes out of the question whether the tree has changed since the command last ran, the run's notes being the files in the folder that holds the run's triage note that are named by the task id and end `.triage.md`, `.setup.md`, `.handoff.md`, `.report.md` or `.review.md` ([RVF-B1](review-findings.spec.md)), and no other path, whatever a plan, a note, a setting or another file of the workspace says.
 
-- GIVEN a command that ran at the code gate and a change since to the hand-off alone WHEN the outcome gate asks for it THEN the earlier run answers it ([CRR-B3](../../../tempergraph/docs/specs/command-run-reuse.spec.md))
+- GIVEN a command tied to no commit that ran at the code gate and a change since to the hand-off alone WHEN the outcome gate asks for it THEN the earlier run answers it ([CRR-B3](../../../tempergraph/docs/specs/command-run-reuse.spec.md))
 - GIVEN the same command and a change since to a spec, a test, a source file or a generated file WHEN a gate asks for it THEN the command starts
 - GIVEN the same command and a change to a file named by the task id that ends `.report.md` in another folder, or to one in the notes' folder that ends `.report.md` and is named by another task id WHEN a gate asks for it THEN the command starts
 
 ### VCG-B2 A command the code gate ran is answered from that run at the outcome gate
 
-WHEN the outcome gate asks for a verification command that the code gate, or the preview of the code gate, ran to an end on a tree that differs from the outcome gate's tree in no file but the run's notes THE outcome gate SHALL start no process for it.
+WHEN the outcome gate asks for a verification command tied to no commit (CRR-B1) that the code gate, or the preview of the code gate, ran to an end on a tree that differs from the outcome gate's tree in no file but the run's notes THE outcome gate SHALL start no process for it.
 
 - GIVEN a command the code gate ran and a run whose only change since is the findings document WHEN the outcome check runs THEN no process starts for the command
 - GIVEN the same command and a run that changed a source file, a test file or a spec since the code gate WHEN the outcome check runs THEN one process starts for the command
@@ -118,8 +118,8 @@ WHEN a step's report, the plan, a note or a setting states that a verification c
 
 ## Acceptance criteria
 
-- VCG-AC1 (VCG-B1): In a fixture run a verification command asked for a second time after a change to only one of the five notes of the run starts no process, one asked for after a change to a spec, a test, a source file, a generated file, a file named like a note in another folder or one named like a note by another task id starts one process, also when a plan, a note or a setting of the run names that path as one to leave out, and the package's suite fails for a fixed list that holds a path other than the five or that can match a file outside them
-- VCG-AC2 (VCG-B2): A fixture run, on the arm that builds the plan at once and in the quick lane, with a declared script that counts its starts shows 0 starts at the outcome gate when only the findings document changed since the code gate, 1 start when a source, test or spec file changed, and 0 starts when the code step's change made a declared regeneration due and the code gate ran the script after the regeneration committed its files
+- VCG-AC1 (VCG-B1): In a fixture run a verification command that is tied to no commit, asked for a second time after a change to only one of the five notes of the run starts no process, one asked for after a change to a spec, a test, a source file, a generated file, a file named like a note in another folder or one named like a note by another task id starts one process, also when a plan, a note or a setting of the run names that path as one to leave out, and the package's suite fails for a fixed list that holds a path other than the five or that can match a file outside them
+- VCG-AC2 (VCG-B2): A fixture run, on the arm that builds the plan at once and in the quick lane, with a declared script that is tied to no commit and counts its starts shows 0 starts at the outcome gate when only the findings document changed since the code gate, 1 start when a source, test or spec file changed, and 0 starts when the code step's change made a declared regeneration due and the code gate ran the script after the regeneration committed its files
 - VCG-AC3 (VCG-B3): The evidence of the outcome check of a fixture run names a command with `reused` when it was answered from an earlier run, with `run` when it started and with `not run` for every command of a list that holds a refused command, and the check's record holds the states `reused` and `run` with the run's notes as the paths left out
 - VCG-AC4 (VCG-B4): A fixture run whose plan lists one command fewer after the code gate fails `ts-verify` naming the removed command, one that lists a narrower command names it as added and the original as removed, and one whose list differs from the code gate's first pass and not from its last, or only in order or by a repeated command, does not fail for the list
 - VCG-AC5 (VCG-B5): The outcome check's facts of a fixture run with a declared script that counts its starts hold the number of processes started and the seconds they ran, counting a start at the run's base commit and a base run of a proving test file as one start each, and none for a command or base run answered from an earlier run

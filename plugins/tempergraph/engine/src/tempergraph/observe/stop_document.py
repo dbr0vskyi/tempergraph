@@ -91,11 +91,17 @@ def _hand_over(root: Path, recs: list[dict[str, Any]], tid: str, now: datetime) 
 # -- the pause ----------------------------------------------------------------------------------------------
 
 
+def _gate_unit(node: str) -> str:
+    """The unit a pending gate names for an interrupt's node, as the status row names it."""
+    return node.rsplit(".", 1)[0] if node.endswith(".human") else node
+
+
 def _payload(snap: Snapshot, first: Mapping[str, Any], rec: Mapping[str, Any] | None) -> dict[str, Any]:
     """RDD-B23: the pause's facts from the first source that holds it, never merged: the pending payload, the
     checkpoint's pause entry, the last `pause` record, the status row's pending gate."""
-    if snap.interrupts:
-        payload = snap.interrupts[0][1]
+    if snap.interrupts:  # the interrupt of this gate: the pending gates are read from the same list (MAP-B21)
+        _, payload = next(((n, p) for n, p in snap.interrupts if _gate_unit(n) == first.get("unit")),
+                          snap.interrupts[0])
         return dict(payload) if isinstance(payload, Mapping) else {}
     held = (snap.values or {}).get("pause") or {}
     entry = held.get(first.get("unit")) if first.get("unit") else next((v for v in held.values() if v), None)
@@ -448,6 +454,20 @@ def _events(recs: list[dict[str, Any]], tid: str) -> tuple[list[str], str | None
     return lines, f"tempergraph events {tid} --since {int(last[0]['seq']) - 1}"
 
 
+def _pause_rec(recs: list[dict[str, Any]], gate: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The newest `pause` record of this gate's unit and item that no `human` record has answered since (RDD-B23)."""
+    base = str(gate.get("unit") or "").split(".", 1)[0]
+    found = None
+    for r in recs:
+        if r.get("kind") == "pause" and (not gate or (str(r.get("unit")) in (base, str(gate.get("unit")))
+                                                       and r.get("item") == gate.get("item"))):
+            found = r
+        elif r.get("kind") == "human" and (not gate or (str(r.get("unit")) in (base, str(gate.get("unit")))
+                                                         and r.get("item") == gate.get("item"))):
+            found = None
+    return found
+
+
 def _last_pause(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
     """SDR-B8: the pause the newest `human` record answered, paired with the newest earlier pause of its unit (and
     child); a child's unit reads `<child>/<unit>`."""
@@ -530,19 +550,22 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     ended: Mapping[str, Any] = found or {}
     lost = _lost(recs, bool(row.get("alive")))
     unit, item = _unit_item(row, snap, recs, spec)
-    pause_rec = None
-    for r in recs:
-        if r.get("kind") == "pause":
-            pause_rec = r
-        elif r.get("kind") == "human":
-            pause_rec = None
     pause: dict[str, Any] | None = None
     left_out: dict[str, int] = {}
     gates = row.get("pending_gates") or []
+    others: list[dict[str, Any]] = []
     if row.get("state") == "paused":
-        pause, gate_left_out = _pause(gates[0] if gates else {}, snap, pause_rec, full=full, root=root, tid=tid)
+        pause, gate_left_out = _pause(gates[0] if gates else {}, snap, _pause_rec(recs, gates[0] if gates else {}),
+                                      full=full, root=root, tid=tid)
         if gate_left_out:
             left_out["blockers"] = gate_left_out
+        for g in gates[1:]:  # MAP-B21: every other pending gate, with its own blockers and its own command
+            more, cut = _pause(g, snap, _pause_rec(recs, g), full=full, root=root, tid=tid)
+            others.append({"unit": g.get("unit"), "item": g.get("item"), "kind": more.get("kind"),
+                           "reason": more.get("reason"),
+                           "blockers": more.get("blockers") or [], "resume": g.get("resume")})
+            if cut:
+                left_out["blockers"] = left_out.get("blockers", 0) + cut
     last_pause = _last_pause(recs) if row.get("state") != "paused" else None
     whole: dict[str, Any] = {}
     if full and row.get("state") != "paused":  # SDF-B6: the newest answered pause of the unit the stop names
@@ -575,6 +598,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
             "unit": unit, "item": item, "runner_lost": lost,
             "hand_over": _hand_over(root, recs, tid, now) if lost else None,
             "pause": pause,
+            **({"also_pending": others} if others else {}),
             "last_pause": last_pause,
             **whole,
             "attempt": attempt,
@@ -597,14 +621,14 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
 
 BOUND = 4000
 LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions", "block_repeat", "cannot_be_met",
-         "budgets", "earlier", "units", "events")  # the order of STD-B21
+         "also_pending", "budgets", "earlier", "units", "events")  # the order of STD-B21
 COUNTED = LISTS  # every name `left_out` may hold, in that order
 NOT_RECORDED = "not recorded"
 
 
 def _holder(model: Mapping[str, Any], name: str) -> dict[str, Any] | None:
     """The dict that holds the list `name` in the model, or None when the model has no such place."""
-    if name in ("resume", "budgets", "units", "events"):
+    if name in ("resume", "also_pending", "budgets", "units", "events"):
         return model if isinstance(model, dict) else None
     attempt = model.get("attempt") or {}
     place = {"failed": attempt.get("check"), "unmet": attempt.get("judge"),
@@ -636,6 +660,11 @@ def _item(name: str, item: Any) -> str:
     if name == "cannot_be_met":
         return (f"cannot be met, {_shown(item.get('criterion'))}: {_shown(item.get('fact'))} "
                 f"(source {_shown(item.get('source'))})")
+    if name == "also_pending":  # MAP-B21: one waiting gate, its own blockers beneath it
+        head = (f"{_shown(item.get('unit'))}" + (f" item {item['item']}" if item.get("item") else "")
+                + f": {_shown(item.get('kind'))}, reason {_shown(item.get('reason'))}")
+        return "\n    ".join([head, *(f"  {b}" for b in item.get("blockers") or []),
+                              *([f"  resume: {item['resume']}"] if item.get("resume") else [])])
     if name == "tool_access":
         return " ".join(f"{k}={v}" for k, v in item.items())
     if name == "questions":
@@ -705,6 +734,7 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         out += [f"  {_item('block_repeat', e)}" for e in _items(model, "block_repeat")]
         out += [f"  {_item('cannot_be_met', e)}" for e in _items(model, "cannot_be_met")]
         out += listed("questions:", "questions")
+    out += listed("also waiting:", "also_pending")
     if model.get("ruling_words"):
         out.append(f"ruling: {model['ruling_words']}")
     if model.get("unit"):

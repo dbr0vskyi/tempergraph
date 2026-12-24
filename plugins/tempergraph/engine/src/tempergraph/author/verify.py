@@ -47,6 +47,8 @@ class VerifyReport:
     tuned: list[str] = field(default_factory=list)  # rung 8: seeds moved to `tune` after an edit
     seeds_passed: dict[str, dict[str, str]] | None = None  # rung 8: seeds graded as expected, by gate, with key
     carried: list[str] = field(default_factory=list)  # rung 8: seeds whose earlier pass still holds
+    unchanged: list[str] = field(default_factory=list)  # AVR-B3: records that held the same content and were not written
+    measured: dict[str, Any] = field(default_factory=dict)  # AVR-B4: whether the judges were measured, and the gates' states
 
     @property
     def ok(self) -> bool:
@@ -62,7 +64,8 @@ class VerifyReport:
     def to_json(self) -> dict[str, Any]:
         return {"schema_version": 1, "workflow": self.workflow, "ok": self.ok, "refused": self.refused,
                 "rungs": [r.to_json() for r in self.rungs], "warnings": self.warnings, "seeds": self.seeds,
-                "trial": self.trial, "usage": self.usage, "tuned": self.tuned, "carried": self.carried}
+                "trial": self.trial, "usage": self.usage, "tuned": self.tuned, "carried": self.carried,
+                "unchanged": self.unchanged, "measured": self.measured}
 
 
 def _row(code: str, unit: str | None, message: str, remedy: str = "") -> dict[str, Any]:
@@ -215,7 +218,7 @@ def _register(root: Path, caps: Mapping[str, Capabilities], rung: Rung) -> None:
     rung.note = f"entry {state}"
 
 
-def _stamp(root: Path, caps: Mapping[str, Capabilities], rung: Rung) -> None:
+def _stamp(root: Path, caps: Mapping[str, Capabilities], rung: Rung, rep: VerifyReport) -> None:
     from tempergraph.package.stamp import check
 
     got = check(root, caps, stamp=True, accept_revision=True)
@@ -224,6 +227,9 @@ def _stamp(root: Path, caps: Mapping[str, Capabilities], rung: Rung) -> None:
         rung.findings.append(_row("stamp-not-written", None, reason, "`tempergraph upgrade-check <workflow> --stamp`"))
         return
     rung.note = f"docs_digest {got.stamp.get('docs_digest')}"
+    if got.stamp_unchanged:
+        rung.note += "; stamp unchanged"
+        rep.unchanged.append("stamp.json")
 
 
 def _seed_rung(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | None, rung: Rung,
@@ -279,6 +285,44 @@ def _trial_rung(spec: WorkflowSpec, case: str, target: Path, registry: Any, call
         else:
             rec["verdict"] = outcome.get("verdict")
             rung.note = f"{rec['thread']} reached the outcome gate ({rec['verdict']}); {report}"
+
+
+MEASURE_WITH = ("author verify --judge-seeds", "author verify --trial --case <id>")
+
+
+def _measured(spec: WorkflowSpec | None, rungs: list[Rung]) -> dict[str, Any]:
+    """AVR-B4: what the ladder measured of the judges, from rungs 8 and 9 and `evals bar`'s own states (model-free,
+    from the package's own scores, so the record holds nothing that depends on a machine's run history)."""
+    from tempergraph.improve import calibration as cal
+
+    by = {r.name: r.state for r in rungs}
+    seeds, trial = by["judge_seeds"], by["trial"]
+    status = "measured" if seeds == trial == "passed" else "partly_measured" if seeds == "passed" else "not_measured"
+    judges: list[dict[str, str]] = []
+    if spec is not None:
+        try:
+            judges = [{"gate": st.gate, **({"level": st.level} if st.level else {}), "state": st.state}
+                      for st in cal.states(spec, every_level=True)]
+        except (cal.CalibrationError, OSError, ValueError):
+            judges = []
+    return {"status": status, "judge_seeds": seeds, "trial": trial, "judges": judges,
+            "measure_with": list(MEASURE_WITH)}
+
+
+def measured_line(workflow: str, m: Mapping[str, Any]) -> str:
+    """AVR-B4: the closing line of the text report."""
+    names = ", ".join(f"{j['gate']}{' level ' + j['level'] if j.get('level') else ''} {j['state']}"
+                      for j in m.get("judges") or [])
+    states = f"judge state as `evals bar` says: {names}" if names else "no judged gate"
+    if m["status"] == "measured":
+        return (f"measured: the judge seeds were graded and a trial ran; {states}. `tempergraph evals score "
+                f"{workflow} <gate>` scores a judge against the bar")
+    if m["status"] == "partly_measured":
+        return (f"partly measured: the judge seeds were graded, no trial ran (trial {m['trial']}); {states}. "
+                f"Run `tempergraph author verify {workflow} --trial --case <id>` to try one run (spends)")
+    return (f"not measured: the judges were not graded and no trial ran (judge_seeds {m['judge_seeds']}, trial "
+            f"{m['trial']}); {states}. Measure with `tempergraph author verify {workflow} --judge-seeds` and "
+            f"`--trial --case <id>` (both spend)")
 
 
 def verify(root: Path, caps: Mapping[str, Capabilities], *, target: Path,
@@ -337,7 +381,7 @@ def verify(root: Path, caps: Mapping[str, Capabilities], *, target: Path,
         elif ok:
             rungs[8].note = "not asked"
         if ok:
-            run(9, lambda r: _stamp(root, caps, r))
+            run(9, lambda r: _stamp(root, caps, r, rep))
         else:
             rungs[9].note = "not stamped: the ladder did not reach rung 10"
     stopper = next((r for r in rungs if r.state == "failed"), None)  # the ladder stops at the first failed rung
@@ -348,15 +392,22 @@ def verify(root: Path, caps: Mapping[str, Capabilities], *, target: Path,
     for r in rungs:
         if r.state == "skipped" and not r.note:
             r.note = "an earlier rung failed"
+    rep.measured = _measured(spec, rungs)
     if isinstance(authoring, dict) and (root / "authoring.json").is_file():
         authoring = _json(root / "authoring.json") or authoring  # register and stamp do not touch it; re-read
-        authoring["verify"] = {"at": now_iso(), "ok": rep.ok,
-                               "rungs": {r.name: r.state for r in rungs}}
+        held = json.loads(json.dumps(authoring))
+        authoring["verify"] = {"at": (held.get("verify") or {}).get("at") if isinstance(held.get("verify"), dict)
+                               else None, "ok": rep.ok, "rungs": {r.name: r.state for r in rungs},
+                               "measured": rep.measured}
         if rep.trial is not None:
             authoring["trial"] = rep.trial
         if rep.seeds_shown is not None:
             authoring["seeds_shown"] = rep.seeds_shown
         if rep.seeds_passed is not None:
             authoring["seeds_passed"] = rep.seeds_passed
-        write_json(root / "authoring.json", authoring, mode=0o644)
+        if authoring == held and isinstance(held["verify"].get("at"), str):
+            rep.unchanged.append("authoring.json")  # AVR-B3: nothing but the time would differ, so nothing is written
+        else:
+            authoring["verify"]["at"] = now_iso()
+            write_json(root / "authoring.json", authoring, mode=0o644)
     return rep

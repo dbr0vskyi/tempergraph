@@ -11,6 +11,7 @@ A command that a gate's check runs can take longer than the gate's limit without
 - `command-turns.spec.md`: a command is long for the turn (TRN-B25); a wait counts against no limit (TRN-B5)
 - `commands-left-to-the-gate.spec.md`: what a preview leaves to the gate (LTG-B3); the share (LTG-B4); a command is heavy (LTG-B8)
 - `killed-commands.spec.md`: the row of a command (KIL-B2, KIL-B22); the same command (KIL-B7); a killed command pauses the gate (KIL-B4); the check record's reason (KIL-B5); the run alone (KIL-B9); the entries of the pause (KIL-B6); the seconds waited and the overlap (KIL-B18, KIL-B19)
+- `outside-command-results.spec.md`: a run a declared outside source answered is no record of the machine's seconds (OCR-B15)
 - `run-events.spec.md`: the `check` record (EVT-B12)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb (RST-B31); refusals before spend (RST-B32)
 
@@ -35,7 +36,7 @@ WHEN a command is about to start in a gate's check or a run alone (KIL-B9) and t
 
 ### CLRD-B2 Only runs that finished alone give a command its recorded duration
 
-WHEN the recorded duration of a command is read THE engine SHALL take the longest `duration_s` among the runs of the same argument list in the same folder (KIL-B7), in the workspace or at the base, in the `command_runs.jsonl` of every thread of the workflow in the state root, that finished, did not wait for the machine's turn and were not overlapped by another run's hold of it (KIL-B18, KIL-B19), and none when no run qualifies.
+WHEN the recorded duration of a command is read THE engine SHALL take the longest `duration_s` among the runs of the same argument list in the same folder (KIL-B7), in the workspace or at the base, in the `command_runs.jsonl` of every thread of the workflow in the state root, that finished on the machine ([OCR-B15](outside-command-results.spec.md)), did not wait for the machine's turn and were not overlapped by another run's hold of it (KIL-B18, KIL-B19), and none when no run qualifies.
 
 - GIVEN finished runs of one command of 40 s and 90 s in two threads of the workflow, a run of it killed at its limit of 300 s and a finished run of 400 s in a thread of another workflow WHEN its recorded duration is read THEN it is 90 s
 - GIVEN a finished run of 200 s that waited 5 s for the turn, a finished run of 150 s that another run's hold of the turn overlapped and a finished run of 60 s that did neither WHEN the duration is read THEN it is 60 s

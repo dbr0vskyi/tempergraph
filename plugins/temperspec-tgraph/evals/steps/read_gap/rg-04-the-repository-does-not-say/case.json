@@ -1,0 +1,19 @@
+{
+  "case_id": "rg-04-the-repository-does-not-say",
+  "role": "capability",
+  "about": "The answer is not in the repository: the finding should say so and say what it searched, without inventing a retention rule and without a code span for a place that does not exist.",
+  "inputs": {
+    "request": "Let a shopper take back an item they removed by mistake.\n\nAcceptance criteria:\n1. `pantry restore <name>` puts back an item removed in the last 7 days\n2. An item removed more than 7 days ago cannot be restored",
+    "triage_note": "docs/tasks/PAN-14.triage.md"
+  },
+  "item": {
+    "id": "G1",
+    "text": "- G1 spec gap: how long a removed item stays recoverable and where it is kept. Searched `docs/specs/` for \"remove\": `store.spec.md` mentions it only in passing"
+  },
+  "expect": [
+    {
+      "changed_within": []
+    }
+  ],
+  "covered": false
+}

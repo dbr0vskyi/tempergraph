@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "3 checked\nChanged source lines: 28. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/stamper/cli.py 21; tests/test_stamp.py 7\nChanged paths since the run's base: docs/plans/TASK-52.plan.md, docs/specs/stamp.spec.md, docs/tasks/TASK-52.handoff.md, docs/tasks/TASK-52.report.md, docs/tasks/TASK-52.triage.md, src/stamper/cli.py, tests/test_stamp.py\nEdited specs: docs/specs/stamp.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_stamp.py::test_dry_run_prints_the_plan_and_writes_nothing (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}

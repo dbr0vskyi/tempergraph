@@ -147,7 +147,7 @@ WHEN the disk fills while a session log is written THE engine SHALL stop that lo
 
 ### LOS-B19 Files every thread's runs share in the state root
 
-WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine SHALL write in the state root, outside the thread's run folder and lock files, only `ledger.jsonl`, `filing-outbox.jsonl`, `reports.jsonl`, `filing-bindings.json`, `runs/aliases.json`, its workflow's checkpoint database and write-ahead log files, `locks/repository.lock`, files in `locks/pull-request-read/`, `tickets/`, `engine/`, `scratch/` and `improve/`, and the lock files and temporary files beside them.
+WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine SHALL write in the state root, outside the thread's run folder and lock files, only `ledger.jsonl`, `filing-outbox.jsonl`, `reports.jsonl`, `filing-bindings.json`, `runs/aliases.json`, its workflow's checkpoint database and write-ahead log files, `locks/repository.lock`, files in `locks/pull-request-read/`, `tickets/`, `engine/`, `scratch/`, `improve/` and `outside/`, and the lock files and temporary files beside them.
 
 - GIVEN an existing state root and a thread that ends WHEN the top level of the state root is compared before and after THEN `ledger.jsonl` and, when a loop process filed or withheld a report, `reports.jsonl` are the only files that differ there
 - GIVEN a thread started with an alias WHEN it ends THEN `runs/aliases.json` is the only file under `runs/` outside the thread's run folder that differs

@@ -436,7 +436,7 @@
     "at": "2026-11-21T10:33:48.312Z"
   },
   "verify": {
-    "at": "2026-12-19T01:58:34.965Z",
+    "at": "2026-12-23T17:40:38.601Z",
     "ok": true,
     "rungs": {
       "load": "passed",
@@ -449,6 +449,65 @@
       "judge_seeds": "skipped",
       "trial": "skipped",
       "stamp": "passed"
+    },
+    "measured": {
+      "status": "not_measured",
+      "judge_seeds": "skipped",
+      "trial": "skipped",
+      "judges": [
+        {
+          "gate": "read_component",
+          "state": "unscored"
+        },
+        {
+          "gate": "setup",
+          "state": "unscored"
+        },
+        {
+          "gate": "triage",
+          "state": "unscored"
+        },
+        {
+          "gate": "discovery_short",
+          "state": "unscored"
+        },
+        {
+          "gate": "read_gap",
+          "state": "unscored"
+        },
+        {
+          "gate": "discovery",
+          "state": "unscored"
+        },
+        {
+          "gate": "plan",
+          "state": "unscored"
+        },
+        {
+          "gate": "expand",
+          "state": "unscored"
+        },
+        {
+          "gate": "phase",
+          "state": "unscored"
+        },
+        {
+          "gate": "code",
+          "state": "unscored"
+        },
+        {
+          "gate": "independent_review",
+          "state": "stale"
+        },
+        {
+          "gate": "outcome",
+          "state": "unscored"
+        }
+      ],
+      "measure_with": [
+        "author verify --judge-seeds",
+        "author verify --trial --case <id>"
+      ]
     }
   },
   "seeds_shown": {

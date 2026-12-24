@@ -10,6 +10,7 @@ tempergraph runs every step and every judge as a headless agent session started 
 |---|---|---|
 | Claude Code CLI reference | Official documentation | https://code.claude.com/docs/en/CLI-reference (first ~40 KB read verbatim, rest summarized) |
 | Claude Code headless / programmatic use | Official documentation | https://code.claude.com/docs/en/headless.md (read in full) |
+| Claude Agent SDK reference, TypeScript (the message and result types for refused calls) | Official documentation | https://code.claude.com/docs/en/agent-sdk/typescript (read 2026-12-23) |
 
 Read on 2026-11-19. Several flags carry minimum-version notes; the executor must record `claude --version` with every session.
 
@@ -26,6 +27,7 @@ Read on 2026-11-19. Several flags carry minimum-version notes; the executor must
 | F5 | A `system/init` event lists plugins, MCP servers and their errors (`plugin_errors`, `mcp_server_errors`), and may carry a `capabilities` array for feature detection. A `system/api_retry` event names each retry with an error category (`rate_limit`, `overloaded`, `authentication_failed`, `server_error` and others). | confirmed |
 | F6 | `--json-schema` validates a final structured answer into `structured_output` (print mode only); when the session ends without valid output the field is absent. | confirmed |
 | F7 | SIGINT ends the turn cleanly with a result; SIGTERM exits 143 with no result. After the turn a `-p` run waits for background work up to `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` (default 10 minutes). | supported (one doc page) |
+| F23 | Both reports of a refused call name it: the `permission_denied` system message carries `tool_use_id`, and so does each entry of the result's `permission_denials`. Which reports a release sends varies: a refusal on 2.1.330 produced no `permission_denied` event (`plugins/tempergraph/docs/plans/live-checks.plan.md`, line 87). | supported (the SDK reference's types; the release difference observed once) |
 
 ### Limits, cost and models
 
@@ -65,6 +67,7 @@ Read on 2026-11-19. Several flags carry minimum-version notes; the executor must
 4. Cost is reported but is an estimate by the CLI; the engine records it as `reported` and keeps its own price-table estimate apart.
 5. The prompt must go on stdin and the writer must start immediately after spawn, inside the 3 s window.
 6. Because flag defaults move between releases, the executor passes every behaviour-relevant flag explicitly (permission mode, output format, setting sources) and records the CLI version.
+7. A refused call can be reported twice, in a `permission_denied` event and in the result (F4), and both name the call (F23), so the two reports can be told to be one refusal.
 
 ## Open questions
 

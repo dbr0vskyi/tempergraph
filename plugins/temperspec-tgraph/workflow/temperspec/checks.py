@@ -22,6 +22,7 @@ from tempergraph.api import CheckFinding, checks
 from . import (
     continued,
     fileindex,
+    places,
     regeneration,
     removal,
     review,
@@ -534,7 +535,11 @@ def _source_lines(ctx: Any, sources: list[str]) -> dict[str, int] | None:
     """Lines added plus removed since the run's base, per changed source file; None with no base or when git fails."""
     if not ctx.git.base:
         return None
-    run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+    run = getattr(ctx, "_ts_numstat", None)  # one diff for the check, so the gate's own runs hold it once
+    if run is None:
+        run = ctx.run(f"git diff --numstat --no-renames {ctx.git.base}", reuse=True)
+        with contextlib.suppress(AttributeError):
+            ctx._ts_numstat = run
     if run.not_started or run.exit_code != 0:
         return None
     try:
@@ -563,15 +568,91 @@ def _regenerated(ctx: Any) -> list[str]:
             if all(_step_of(subject) == "regeneration" for _, subject, paths in history if p in paths)]
 
 
-def _reading_lines(ctx: Any) -> list[str]:
-    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
-    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+def _changed_sources(ctx: Any) -> list[str]:
+    """The changed source files of the run (JRD-B1)."""
     sources = [p for p in ctx.git.changed_paths
                if not p.startswith((".claude/rules/", traceability.DIRECTORY)) and not p.endswith(".md")]
     if _prepared_commands(ctx):
         sources = [p for p in sources if p != routing.COMMANDS_FILE]
     written = _regenerated(ctx)
-    sources = [p for p in sources if p not in written]
+    return [p for p in sources if p not in written]
+
+
+MAX_PARSED_SOURCES = 200  # the changed Python files whose definitions are compared; the rest are undecided
+
+
+def _touched(ctx: Any) -> places.Touched:
+    """What the run touched, for the statement of each related spec (FSI-B11): the changed source files, their module
+    names and the identifiers whose definition the run added or removed (a removed file's, read at the base). Computed
+    once for a check and kept on the context."""
+    held = getattr(ctx, "_ts_touched", None)
+    if held is not None:
+        return held  # type: ignore[no-any-return]
+    result = _touched_now(ctx)
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute computes again
+        ctx._ts_touched = result
+    return result
+
+
+def _changed_line_numbers(ctx: Any, path: str) -> tuple[set[int], set[int]] | None:
+    """The line numbers the run added (of the new file) and removed (of the old) in one tracked file, from the hunks
+    of one `git diff --unified=0` against the run's base; None when git did not give them."""
+    base = routing.own_base(ctx.git)
+    got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
+    run = ctx.run(replace(got, argv=("git", "diff", "--unified=0", base, "--", path))
+                  if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}", reuse=True)
+    if run.not_started or run.exit_code != 0:
+        return None
+    try:
+        diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    added: set[int] = set()
+    removed: set[int] = set()
+    for ln in diff.splitlines():
+        hunk = re.match(r"@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", ln)
+        if hunk:
+            old_at, old_n, new_at, new_n = (int(hunk.group(1)), int(hunk.group(2) or 1),
+                                            int(hunk.group(3)), int(hunk.group(4) or 1))
+            removed.update(range(old_at, old_at + old_n))
+            added.update(range(new_at, new_at + new_n))
+    return added, removed
+
+
+def _touched_now(ctx: Any) -> places.Touched:
+    sources = _changed_sources(ctx)
+    names: list[str] = []
+    undecided: list[str] = []
+    own = routing.own_base(ctx.git)
+    created: set[str] = set()
+    if own and sources:  # one listing, so a file the run created is not asked of the base (a failed read)
+        listed = _git_lines(ctx, f"git diff --name-only --diff-filter=A {own}", reuse=True)
+        created = set(listed or [])
+    for index, p in enumerate(sources):
+        if places.can_parse(p) and not p.endswith(places.PARSED_SUFFIXES):
+            continue  # a data file defines no identifier
+        if not p.endswith(places.PARSED_SUFFIXES) or index >= MAX_PARSED_SOURCES:
+            undecided.append(p)  # a language the program does not parse, or a file beyond the number it parses
+            continue
+        now = _read_path(ctx, p)
+        fresh = not own or p in created or _untracked(ctx, p, True)
+        base = None if fresh else _at_base(ctx, p)
+        if not fresh and base is None:
+            undecided.append(p)  # tracked at the base but not readable there: nothing to compare with
+            continue
+        lines = _changed_line_numbers(ctx, p) if now is not None and base is not None else (set(), set())
+        got = places.touched_identifiers(now, base, *lines) if lines is not None else None
+        if got is None:
+            undecided.append(p)  # a file that does not parse or is too long to compare
+        else:
+            names += got
+    return places.touched(sources, names, undecided)
+
+
+def _reading_lines(ctx: Any) -> list[str]:
+    """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
+    source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
+    sources = _changed_sources(ctx)
     counts = _source_lines(ctx, sources)
     rule = f"one per {LINES_PER_FILE} lines, floor {READING_FLOOR}, ceiling {READING_CEILING}"
     if counts is None:
@@ -588,10 +669,111 @@ def _reading_lines(ctx: Any) -> list[str]:
 SOURCE_FILES = "Changed source files"
 
 
+def _related_lines(ctx: Any, related: list[str], step: str | None) -> list[str]:
+    """The `Related specs:` line (up to the cap), the count of specs left out beyond it (FSI-B12) and, at the code
+    check, the statement of each listed spec (FSI-B11)."""
+    kept, left = places.cap_related(related)
+    out = ["Related specs: " + (", ".join(kept) or "none")]
+    if left:
+        out.append(places.left_out_line(left, len(related)))
+    if step == "code" and kept and ctx.git is not None:
+        out += places.statements(kept, lambda p: _read_path(ctx, p), _touched(ctx))
+    return out
+
+
+def _related_list(ctx: Any, plan: fmt.Plan | None) -> list[str]:
+    """The related specs of the change: those of the edited specs, or the plan's specs when none was edited."""
+    specs, _ = _edited_specs(ctx)
+    if specs:
+        return _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
+    return list(plan.specs) if plan is not None and plan.specs else []
+
+
+TEST_LINK = re.compile(r"^(.+?) -> (.+?)::(.*?)( \(only proof\))?( \(lead: .*\))?$")
+
+
+def _test_range(text: str | None, name: str) -> str:
+    """The lines of one test: from the comment and decorator lines above its head to the line before the next test's."""
+    lines = (text or "").splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    for k, (_, head) in enumerate(heads):
+        if head == name:
+            end = starts[k + 1] if k + 1 < len(heads) else len(lines)
+            while end > starts[k] + 1 and not lines[end - 1].strip():
+                end -= 1
+            return places.span(starts[k] + 1, end)
+    return places.span(1, max(1, len(lines)))
+
+
+def _place_rows(ctx: Any, plan: fmt.Plan) -> list[tuple[str, str]]:
+    """(file, what the rows say about it) for each existing file a task row names, once; a removal row's file is absent
+    and a test row's file is a place of the tests. The quick lane's rows are the note's `Files:` line."""
+    note = _quick(ctx)
+    if note is not None:
+        raw = [(f, "the file the triage note's Change section names") for f in note.change_files]
+    else:
+        raw = [(r.file.strip("`"), r.change) for r in plan.rows if r.kind not in ("test", "remove") and r.file]
+    said: dict[str, list[str]] = {}
+    for file, change in raw:
+        if _read_path(ctx, file) is not None:
+            said.setdefault(file, [])
+            if change and change not in said[file]:
+                said[file].append(change)
+    return [(f, "; ".join(c)[:600]) for f, c in said.items()]
+
+
+def _place_lines(ctx: Any, plan: fmt.Plan, links: list[str]) -> list[str]:
+    """The evidence lines of the places the judge's grades rest on (JPL-B1 to JPL-B3): related specs that name touched
+    code, files of rows and tests, each with name, path and lines, the budget of each kind and the mark of each place.
+    The full list goes to a document the lines name; a change with no place has none."""
+    used: set[str] = set()
+    related, _ = places.cap_related(_related_list(ctx, plan))
+    spec_places = places.related_places(related, lambda p: _read_path(ctx, p), _touched(ctx), used)
+    wanted = _place_rows(ctx, plan)
+    sources = _changed_sources(ctx)
+    counts = _source_lines(ctx, list(dict.fromkeys(sources + [f for f, _ in wanted])))
+    size, why = places.budget(None if counts is None else sum(counts.get(p, 0) for p in sources))
+    order = sorted(range(len(wanted)), key=lambda i: (
+        (0, -counts[wanted[i][0]], i) if counts is not None and wanted[i][0] in counts else (1, 0, i)))
+    row_places: list[places.Place] = []
+    for i in order:
+        file, said = wanted[i]
+        numbers = [n for n, _ in _added_lines(ctx, file, reuse=True)]
+        total = len((_read_path(ctx, file) or "").splitlines())
+        lines = places.span(min(numbers), max(numbers)) if numbers else places.span(1, max(1, total))
+        row_places.append(places.Place(places.named(f"file-{file.rsplit('/', 1)[-1]}", used), places.ROWS, file, lines,
+                                      said or "the file as a whole"))
+    tests: dict[tuple[str, str], list[Any]] = {}
+    for link in links:
+        m = TEST_LINK.match(link)
+        if m:
+            entry = tests.setdefault((m.group(2), m.group(3)), [[], False, False])
+            entry[0].append(m.group(1))
+            entry[1] = entry[1] or bool(m.group(4))
+            entry[2] = entry[2] or bool(m.group(5))
+    ranked = sorted(enumerate(tests.items()), key=lambda e: (0 if e[1][1][1] else 1 if e[1][1][2] else 2, e[0]))
+    test_places = [places.Place(places.named(f"test-{name.replace('test_', '', 1)}", used), places.TESTS, file,
+                                _test_range(_read_path(ctx, file), name),
+                                "the test's call and the code it calls, for " + ", ".join(entry[0]))
+                   for _, ((file, name), entry) in ranked]
+    found = spec_places + row_places + test_places
+    places.mark(found, size)
+    statements = [ln for ln in _related_lines(ctx, related, "code") if ln.startswith("Statement of ")]
+    places.write_document(Path(ctx.workdir), places.document(found, size, why, statements) if found else None)
+    places.write_readers(Path(ctx.workdir), found)  # the list of the gate's readers, written at each attempt
+    return places.evidence_lines(found, size, why)
+
+
 def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
             links: list[str] | None = None, reading: list[str] | None = None,
             facts: list[str] | None = None, *, commands: list[str] | None = None, step: str | None = None,
-            pause: bool = False, matrix: list[str] | None = None) -> Any:
+            pause: bool = False, matrix: list[str] | None = None, placed: list[str] | None = None) -> Any:
     """The result, with the facts a read-only judge cannot get by itself as its evidence. A command judged
     environmental leads the evidence, and the result is marked environmental when no other finding fails, or with
     `pause` (the outcome check) when any environmental finding fails, beside others. `reading` is the lines a
@@ -638,10 +820,11 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     if specs:
         lines.append("Edited specs: " + ", ".join(specs))
         related = _related(ctx, specs, _spec_index(ctx, _walk(ctx)), plan)
-        lines.append("Related specs: " + (", ".join(related[:40]) or "none"))
+        lines += _related_lines(ctx, related, step)
     elif plan is not None and plan.specs:
-        lines.append("Related specs: " + ", ".join(plan.specs[:40]))
+        lines += _related_lines(ctx, list(plan.specs), step)
     lines += matrix or []
+    lines += placed or []
     if links:
         lines.append("Criterion tests: " + "; ".join(links[:40]))
     res = checks.result(found, evidence="\n".join(lines))
@@ -822,8 +1005,18 @@ def _setup_evidence(ctx: Any, note: str, note_path: str, specs: list[str]) -> li
 # triage
 
 
+def reading_limit() -> int:
+    """How many rows to read the reading step takes: the number declared for the list of `read_gap`, or the engine's
+    default when its declaration gives none."""
+    from . import workflow  # the package imports this module
+
+    return workflow().units["read_gap"].map.max_items
+
+
 def triage_check(ctx: Any) -> Any:
     """ts-tri-form, ts-tri-route, ts-tri-covered, ts-tri-ruleread, ts-tri-owner, ts-tri-commit.
+
+    ts-tri-form fails a note with more rows to read than `reading_limit()`, on every route.
 
     In a preview (the session's own call, before it hands the note over and before the commit that follows it) the
     note is read from `<task id>.triage.md` in the tasks folder and the commit is left out."""
@@ -844,6 +1037,13 @@ def triage_check(ctx: Any) -> Any:
         found.append(_find("fail", "ts-tri-form", path, "the Route section has no `Deliver: code` or `Deliver: docs`",
                            "state what the run delivers"))
     found += [_find("fail", "ts-tri-form", place, message, fix) for place, message, fix in fmt.intent_problems(note)]
+    rows, limit = len(routing.gap_item_texts(text)), reading_limit()
+    if rows > limit:
+        found.append(_find("fail", "ts-tri-form", path,
+                           f"the note lists {rows} rows to read and the reading step takes {limit}",
+                           "merge rows that one reading of the same place answers into one row with one number; mark "
+                           "a row already answered as covered with its place (a covered row still counts); never drop "
+                           "an open question"))
     if not any(f.status == "fail" for f in found):
         found.append(_ok("ts-tri-form", path))
 
@@ -1655,9 +1855,41 @@ def _untracked_paths(ctx: Any, reuse: bool = False) -> frozenset[str]:
     return paths
 
 
+def _tracked_paths(ctx: Any) -> tuple[str, ...]:
+    """Every path `git ls-files` lists in the workspace, sorted; asked once for a check, empty when the run fails."""
+    held = getattr(ctx, "_ts_tracked", None)
+    if isinstance(held, tuple):
+        return held
+    paths: tuple[str, ...] = ()
+    run = ctx.run("git ls-files -z")
+    if not run.not_started and run.exit_code == 0:
+        try:
+            out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            out = ""
+        paths = tuple(sorted(p for p in out.split("\0") if p))
+    with contextlib.suppress(AttributeError):
+        ctx._ts_tracked = paths
+    return paths
+
+
 def _added_lines(ctx: Any, path: str, reuse: bool = False) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare.
     With `reuse` the diff is asked for with reuse, so a second gate run on the same tree starts nothing (CHK-B13)."""
+    held = getattr(ctx, "_ts_added", None) if reuse else None
+    if isinstance(held, dict) and path in held:
+        return list(held[path])  # one diff of the file for the check, so the gate's own runs hold no repeated command
+    got_lines = _added_lines_read(ctx, path, reuse)
+    if reuse:
+        if not isinstance(held, dict):
+            held = {}
+            with contextlib.suppress(AttributeError):
+                ctx._ts_added = held
+        held[path] = got_lines
+    return list(got_lines)
+
+
+def _added_lines_read(ctx: Any, path: str, reuse: bool) -> list[tuple[int, str]]:
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
     if base and not _untracked(ctx, path, reuse):
         got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
@@ -3635,7 +3867,8 @@ def code_check(ctx: Any) -> Any:
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
+    res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines,
+                  placed=_place_lines(ctx, plan, links))
     res.evidence = _with_adjustment(res.evidence, ctx, "code")
     res.facts = _base_facts(ctx, res, found)
     if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed
@@ -4140,9 +4373,14 @@ _WORKFLOW_ID = re.compile(r"(?<![\w-])ts-[a-z]+-[a-z0-9]+(?![\w-])")
 _NUMBERS = r"\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and)\s*\d+(?:\s*[-–]\s*\d+)?)*"
 _LINES_AFTER_WORD = re.compile(rf"\blines?\s+({_NUMBERS})", re.IGNORECASE)
 _PATTERN_CHARS = frozenset("*?{}<>[]$")  # a glob or a placeholder names no one file
-_NOT_READ = re.compile(r"Not read:(.*?)(?=Reach:|\Z)", re.DOTALL)
+_NOT_READ = re.compile(r"Not read:")
+_REACH = re.compile(r"Reach:")
 GAP_PLACES = 6
 NEAR_ID = 10
+MAX_CANDIDATES = 5
+_PATHISH = re.compile(r"[^\s`'\"(),]*/[^\s`'\"(),]*")
+_CLAUSE_END = re.compile(r"(?<=[.;!?])\s+|\s\|\s|\n")
+_TO_BE_MADE = re.compile(r"\b(?:creat(?:e|es|ed|ing)|writ(?:e|es|ten|ing)|add(?:s|ed|ing)?|new)\b", re.IGNORECASE)
 
 
 def _cited_ids(text: str) -> list[str]:
@@ -4175,12 +4413,37 @@ def _held_at(text: str, ident: str) -> list[int]:
 
 
 def _unread_region(text: str) -> list[tuple[int, int]]:
-    return [m.span(1) for m in _NOT_READ.finditer(text)]
+    """The spans of the lists of places not read: each `Not read:` anywhere in the finding except inside a code span
+    or inside double quotes, up to the next `Reach:` (GFC-B19); a marker glued after a word is a list."""
+    spans: list[tuple[int, int]] = []
+    for m in _NOT_READ.finditer(text):
+        if spans and m.start() < spans[-1][1]:
+            continue  # inside the list before it
+        before = text[:m.start()]
+        if before.count("`") % 2 or before.count('"') % 2:
+            continue
+        reach = _REACH.search(text, m.end())
+        spans.append((m.end(), reach.start() if reach else len(text)))
+    return spans
+
+
+def _named_to_be_made(ctx: Any, rel: str) -> bool:
+    """GFC-B12: the text of the gap's item (its row of the triage note) names `rel` in a clause that says the task
+    creates, writes or adds it or calls it new. False when the item or the note cannot be read: nothing is guessed."""
+    if getattr(ctx, "item", None) is None:
+        return False
+    note, _ = _read(ctx, "triage_note")
+    item = routing.gap_item_texts(note).get(str(ctx.item)) if note else None
+    if not item:
+        return False
+    return any(rel in clause and _TO_BE_MADE.search(_PATHISH.sub(" ", clause))  # a word of a path says nothing
+               for clause in _CLAUSE_END.split(item))
 
 
 def read_gap_check(ctx: Any) -> Any:
-    """ts-rdg-cited: each file a finding cites is in the workspace, each cited range ends inside its file and each
-    cited id occurs in its file, near the lines cited with it."""
+    """ts-rdg-cited: each file a finding cites is in the workspace (one the gap's own text says the task creates
+    is not checked), each cited range ends inside its file and each cited id occurs in its file, near the lines
+    cited with it."""
     text, path = _value(ctx, "gap_finding"), "gap_finding"  # a value of the step, in a run
     if text is None:  # an artifact file, as the check's eval fixtures hold it
         text, path = _read(ctx, "gap_finding")
@@ -4190,6 +4453,8 @@ def read_gap_check(ctx: Any) -> Any:
     root = Path(ctx.workdir).resolve()
     unread = _unread_region(text)
     failed: list[CheckFinding] = []
+    to_make: list[str] = []
+    read_as: list[str] = []
 
     def refuse(place: str, message: str, fix: str) -> None:
         if not any(f.place == place and f.message == message for f in failed):
@@ -4205,9 +4470,29 @@ def read_gap_check(ctx: Any) -> Any:
                    "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
             continue
         if not target.exists():
-            refuse(rel, "the finding cites this file but it does not exist in the workspace",
-                   "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span")
-            continue
+            if _named_to_be_made(ctx, rel):  # GFC-B12: a file the task creates is not yet there
+                if rel not in to_make:
+                    to_make.append(rel)
+                continue
+            ends = ([] if ".." in rel.split("/") or "/" not in rel.strip("/") else
+                    [p for p in _tracked_paths(ctx) if p.endswith("/" + rel) and (root / p).is_file()])
+            if len(ends) == 1:  # GFC-B15: the ending of the path of one tracked file is that file
+                found = (root / ends[0]).resolve()
+                if root != found and root not in found.parents:  # GFC-B18: a link out of the workspace is no file in it
+                    refuse(rel, "the finding cites this path but it ends a file whose path leads outside the workspace",
+                           "name only files that exist in the workspace, as a path from its root")
+                    continue
+                read_as.append(f"{rel} as {ends[0]}")
+                rel, target = ends[0], found
+            elif len(ends) > 1:  # GFC-B17
+                refuse(rel, f"the finding cites this path but it ends the paths of {len(ends)} tracked files: "
+                            f"{', '.join(ends[:MAX_CANDIDATES])}",
+                       "cite the full path from the root of the workspace of the file you read")
+                continue
+            else:
+                refuse(rel, "the finding cites this file but it does not exist in the workspace",
+                       "name only files that exist in the workspace, as a path from its root; write a place you searched and did not find as plain text, not in a code span; write a file the task will create as plain text too")
+                continue
         try:  # the whole file: `ctx.read_text` keeps only its first megabyte, and a cited line may lie beyond it
             body: str | None = target.read_bytes().decode("utf-8")
         except (OSError, ValueError):
@@ -4244,9 +4529,15 @@ def read_gap_check(ctx: Any) -> Any:
             if (root == target or root in target.parents) and target.exists():
                 refuse(rel, "the finding lists this file as not read but it exists in the workspace",
                        "read it and answer from it, or say what stops you from reading it")
+    parts = [f"named as to be created: not checked: {', '.join(to_make)}"] if to_make else []
+    if read_as:
+        parts.append(f"short path read as the full path: {', '.join(read_as)}")
+    note = "; ".join(parts)
     if failed:
-        return checks.result(failed[:GAP_PLACES])
-    return checks.result([_ok("ts-rdg-cited", path)])
+        shown = failed[:GAP_PLACES]
+        evidence = "; ".join(f"{f.criterion}: {f.message}" for f in shown)
+        return checks.result(shown, evidence=f"{evidence}; {note}" if note else "")
+    return checks.result([_ok("ts-rdg-cited", path)], evidence=f"1 checked; {note}" if note else "")
 
 
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:

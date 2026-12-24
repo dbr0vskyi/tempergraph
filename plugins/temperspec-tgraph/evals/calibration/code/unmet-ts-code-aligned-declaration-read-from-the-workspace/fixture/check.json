@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "4 checked\nChanged source lines: 46. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/gatekeep/gate.py 14; tests/test_gate.py 13; src/gatekeep/sources.py 11; src/gatekeep/vcs.py 8\nChanged paths since the run's base: docs/plans/TASK-63.plan.md, docs/specs/gate-source.spec.md, docs/tasks/TASK-63.handoff.md, docs/tasks/TASK-63.report.md, docs/tasks/TASK-63.triage.md, src/gatekeep/gate.py, src/gatekeep/sources.py, src/gatekeep/vcs.py, tests/test_gate.py\nEdited specs: docs/specs/gate-source.spec.md\nRelated specs: docs/specs/conventions.spec.md\nStatement of docs/specs/conventions.spec.md: names no file, module or identifier the run touched\nCriterion tests: AC 1 -> tests/test_gate.py::test_a_declared_source_answers_and_the_command_does_not_run (only proof)\nNot applicable: ts-code-lane (not the quick lane); ts-code-without (no base proof ran in this fixture); ts-code-ruleread and ts-code-order (no session record)"
+}

@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "12 checked\nArchitecture of the files the plan's rows change (ts-plan-arch; open each spec and record before you grade):\n- `docs/specs/engine-boundary.spec.md` owns row 1.2 `engine/src/core/run.py`. records: `docs/adr/the-engine-names-no-package.adr.md` (accepted). Does not own: What the changelog package's steps do and in which order it lists entries: `changelog.spec.md`. Kind: architecture: EBD-B1 The engine names no package: WHEN the engine's source is read THE engine SHALL hold no package's name and no identifier that only one package declares, as the decision record states; EBD-B2 A package capability is a general one: WHEN a package needs a capability of the engine THE engine SHALL offer it as a declaration any package may make."
+}

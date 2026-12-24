@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from tempergraph.api import checks as api_checks
+from tempergraph.improve import calibration as cal
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, git_facts
 from tempergraph.run.judging import JudgeInputs, render_judge
@@ -310,8 +311,12 @@ def test_the_code_brief_says_what_a_base_proof_line_states(name: str) -> None:  
 
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
-    # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases
-    assert len(seeds) == 29
+    # the engine's loader reads every case folder that matches, and there are at least as many cases as the bar asks
+    # of a gate's known-bad and known-good cases together (the cases added later from real failures and as contrasts
+    # raise the number; no count of the earlier ones is pinned)
+    loaded = [c.folder.name for c in cal.cases(ROOT, "code") if "-ts-code-" in c.folder.name]
+    assert loaded == [s.name for s in seeds]
+    assert len(loaded) >= cal.BAR["known_bad_cases"] + cal.BAR["known_good_cases"]
     for seed in seeds:
         evidence = json.loads((seed / "fixture" / "check.json").read_text())["evidence"]
         for prefix in ("Changed source lines:", "Reading budget:", SOURCE_LINE):

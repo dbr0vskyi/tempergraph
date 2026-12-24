@@ -1,5 +1,7 @@
 # A workflow graduates from local runs to a pipeline by measured, model-free criteria
 
+Stands beside [`evidence-about-a-judge-counts-by-kind-and-a-person-is-optional`](evidence-about-a-judge-counts-by-kind-and-a-person-is-optional.adr.md), which changes one rule of this record: at the `pipeline` stage no agreement with a person's labels is asked, and a person's labels count where they exist. The rest of this record stands.
+
 | | |
 |---|---|
 | Status | proposed |
