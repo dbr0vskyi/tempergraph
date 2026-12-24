@@ -15,18 +15,16 @@
 
 ## Verification
 
-What the phases' own test runs showed, as their notes report it:
+What the test-file runs showed, after the fixes for the previous review:
 
-- `cd plugins/tempergraph/engine && python -m pytest`: the whole suite was not run by a phase. `tests/test_command_commit_tie.py` passed (45 tests, seen failing before the code change) and `tests/test_command_commit_preview.py` passed (8 tests).
-- `cd plugins/temperspec-tgraph && python -m pytest`: the whole suite was not run by a phase. `tests/test_temperspec.py` passed (119 tests).
-- `cd site && python -m pytest`: not run by a phase.
-- `cd plugins/tempergraph/engine && ruff check src tests`: run in part, on `git.py`, `run/` and `tests/test_command_commit_tie.py`.
-- `cd plugins/tempergraph/engine && mypy`: not run by a phase.
-- `python .github/check-versions.py --base origin/main --head HEAD`: not run by a phase.
+- `cd plugins/tempergraph/engine && python -m pytest`: the whole suite was not run by hand. `tests/test_command_commit_tie.py` passed (49 tests) and `tests/test_command_commit_preview.py` passed (9 tests). `tests/test_check_at_base.py` and `tests/test_command_run_overlay.py` passed in the same run as those two.
+- `cd plugins/temperspec-tgraph && python -m pytest`: the whole suite was not run by hand. `tests/test_temperspec.py` passed (119 tests).
+- `cd site && python -m pytest`: not run by hand.
+- `cd plugins/tempergraph/engine && ruff check src tests`, `cd plugins/tempergraph/engine && mypy` and `python .github/check-versions.py --base origin/main --head HEAD`: run through the check preview.
 
 Each command runs once after this report, through the check preview, and the gate runs them itself.
 
-The proof that the new tests fail at the base is the gate's and the landing review's. Rows 1.3, 2.3 and 2.7 are guards.
+The new tests for a branch that moves between two commands of one check, at the base and as a run alone, were each seen failing before the code change. The proof that the new tests fail at the base commit is the gate's and the landing review's. Rows 1.3, 2.3 and 2.7 are guards.
 
 ## Specs outside the plan's front matter
 
@@ -41,4 +39,9 @@ The proof that the new tests fail at the base is the gate's and the landing revi
 - Row 3.3: C1 also says "of such a command" for the results of a preview and cites criterion 2 as a source, to match what is built.
 - The plan's status was set to `completed` by the session of phase 3, as every row was marked.
 - Phase 1 did not run the existing test suite or mypy.
+- Rows 1.12 to 1.14: after the lookup, git is asked again in the checkout the command runs in, and the context's shared base checkout is made again when it reads other commits than the repository does (CRR-B16). The plan asks only before the lookup. A run alone at the base takes its commits from the checkout it runs in.
+- Rows 1.7 and 1.9: the CRR-AC15 tests also run a word that names no commit, and the OCR-AC8 test also asserts that the source answered and no command ran on the machine.
+- Row 2.3: the CHK-AC6 test also covers a command tied to no commit; that a preview writes no state stays with `tests/test_self_check.py`.
+- Row 2.7: the test also asserts that the first gate call of each command tied to a commit is not answered by the preview (CRR-AC16).
+- The fix visit also ran `tests/test_check_at_base.py` and `tests/test_command_run_overlay.py`, which no row names, to check the change to the base checkout.
 - Row 2.1: the join removed an unused `typing.Any` import from `tests/test_command_commit_preview.py`, which failed `ruff check src tests` in the first check preview. After the removal that command and the test file (8 tests) passed.

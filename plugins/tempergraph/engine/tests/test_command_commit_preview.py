@@ -133,10 +133,12 @@ def test_crr_ac17_no_line_for_a_command_tied_to_no_commit_or_on_a_clean_workspac
     assert SAID not in scratch.preview(f"{PREFIX} file", reuse=False)
 
 
-def test_chk_ac6_a_tied_commands_preview_on_a_clean_workspace_answers_the_gate(scratch: Scratch) -> None:
-    # CHK-AC6, CRR-AC16, AC 3
-    scratch.preview(f"{PREFIX} HEAD")
-    assert scratch.gate(f"{PREFIX} HEAD") == ("FAIL", True)
+@pytest.mark.parametrize("word", ["file", "HEAD"])  # tied to no commit, and tied on a clean workspace
+def test_chk_ac6_a_previews_run_on_an_unchanged_tree_answers_the_gate(scratch: Scratch, word: str) -> None:
+    # CHK-AC6, CRR-AC16, AC 3 (that a preview writes no state: tests/test_self_check.py)
+    scratch.preview(f"{PREFIX} {word}")
+    assert scratch.gate(f"{PREFIX} {word}") == ("FAIL", True)
+    assert scratch.starts() == 1
 
 
 def test_chk_ac12_an_untied_commands_preview_answers_the_gate_once_the_work_is_committed(scratch: Scratch) -> None:

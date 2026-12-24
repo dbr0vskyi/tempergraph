@@ -528,6 +528,17 @@ class CheckContext:
             where = self._overlay_checkout(base, ov, files)[0] if ov else self._checkout(base)
         except (gitmod.GitError, OSError):
             return self._added(self._unstarted(cmd, pp, "checkout failed"))
+        if key is not None:  # CRR-B16: the key holds what the checkout the command runs in reads
+            read = self._commits(cmd, True, self._base_view(where).top)
+            if not ov and read is not None and read != found:  # a ref moved since the context's checkout was made
+                try:
+                    where = self._checkout(base, again=True)
+                except (gitmod.GitError, OSError):
+                    return self._added(self._unstarted(cmd, pp, "checkout failed"))
+                read = self._commits(cmd, True, self._base_view(where).top)
+            if read != found:
+                tied = read or []
+                key = None if read is None else key_at_base()
         if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
             return self._added(self._unstarted(cmd, pp, "python path outside the workspace",
                                                extra={"refused": "python path outside the workspace"}))
@@ -767,10 +778,11 @@ class CheckContext:
             return None
         return next((dataclasses.replace(r, reused=True) for r in matches if list(r.commits) == found), None)
 
-    def _commits(self, cmd: ResolvedCommand, at_base: bool) -> list[str] | None:
+    def _commits(self, cmd: ResolvedCommand, at_base: bool, checkout: Path | None = None) -> list[str] | None:
         """CRR-B12 to CRR-B17: the commits the command is tied to as they stand, in its folder or, `at_base`, in a
-        checkout of the base commit; empty when it is tied to none or its folder is in no repository, None when git
-        cannot say. An entry is `<group number>:<id>` or `head:<id>`, never argument text."""
+        checkout of the base commit (the one whose top folder is `checkout`, when given); empty when it is tied to none
+        or its folder is in no repository, None when git cannot say. An entry is `<group number>:<id>` or `head:<id>`,
+        never argument text."""
         folder = self.workdir / cmd.cwd if cmd.cwd else self.workdir
         try:
             if not gitmod.in_repository(folder):
@@ -780,7 +792,10 @@ class CheckContext:
             if not groups and not declared:
                 return []
             names = [name for group in groups for name in group] + (["HEAD"] if declared else [])
-            found = self._named_at_base(names) if at_base else gitmod.commits_named(folder, names)
+            if checkout is not None:
+                found = gitmod.commits_named(checkout, names)
+            else:
+                found = self._named_at_base(names) if at_base else gitmod.commits_named(folder, names)
         except (gitmod.GitError, OSError):
             return None
         tied: list[str] = []
@@ -823,8 +838,12 @@ class CheckContext:
         self.runs.append(run)
         return run
 
-    def _checkout(self, base: str) -> Path:
-        """The folder of the workspace in the checkout of `base`, made once per context (CHK-B18)."""
+    def _checkout(self, base: str, again: bool = False) -> Path:
+        """The folder of the workspace in the checkout of `base`, made once per context (CHK-B18), and `again` when its
+        refs are no longer the repository's (CRR-B16)."""
+        if again and self.base_checkout is not None:
+            shutil.rmtree(self.base_checkout, ignore_errors=True)
+            self.base_checkout = self._base_workdir = None
         if self._base_workdir is None:
             root = self._checkout_root()
             dest = root / "base"
@@ -1211,7 +1230,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     if spent is not None:
         return spent
     try:
-        found = ctx._commits(cmd, at_base)  # CRR-B17: `?` equals no tie, and such a run is never returned by a key
+        # CRR-B16: at the base, what the checkout it runs in reads; CRR-B17: `?` equals no tie, and no key returns it
+        found = ctx._commits(cmd, at_base, ctx._base_view(where).top if at_base else None)
         tied = found if found is not None else ["?"]
         if ov:  # TRS-B7: the key names the tree the command starts on, after any wait
             key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files, tied)

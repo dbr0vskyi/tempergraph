@@ -231,6 +231,23 @@ def test_crr_ac14_cro_ac5_a_run_at_the_base_is_tied_to_what_the_base_checkout_re
     assert not at_base("origin/feat").reused and scratch.starts() == 3
 
 
+def test_crr_ac14_a_branch_moved_between_two_runs_at_the_base_of_one_check_is_read_by_the_second(
+        scratch: Scratch) -> None:
+    # CRR-AC14, AC 1
+    (scratch.root / "count.py").write_text(
+        "import subprocess, sys\nsubprocess.run(['git', 'rev-parse', sys.argv[1]])\n")
+    base = scratch.commit()
+    ctx = scratch.ctx(base)
+    first = ctx.run(cmd("origin/feat"), reuse=True, at_base=True)
+    scratch.move("refs/heads/feat")
+    second = ctx.run(cmd("origin/feat"), reuse=True, at_base=True)
+    ctx.cleanup()
+    moved = g(scratch.root, "rev-parse", "feat")
+    assert not second.reused and moved in second.tail and moved not in first.tail
+    later = scratch.run("origin/feat", base=base, at_base=True)
+    assert later.reused and moved in later.tail
+
+
 def break_git(monkeypatch: pytest.MonkeyPatch) -> None:
     real = gitmod.git
 
@@ -242,24 +259,26 @@ def break_git(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gitmod, "git", failing)
 
 
+@pytest.mark.parametrize("word", ["HEAD", "docs/a.txt"])  # the second: its stored run holds no commit
 def test_crr_ac15_nothing_stored_or_run_alone_answers_while_git_cannot_say(
-        scratch: Scratch, monkeypatch: pytest.MonkeyPatch) -> None:
+        scratch: Scratch, monkeypatch: pytest.MonkeyPatch, word: str) -> None:
     # CRR-AC15, AC 1
-    held = scratch.run("HEAD")
+    held = scratch.run(word)
     with monkeypatch.context() as broken:
         break_git(broken)
         ctx = scratch.ctx(alone=[held])
-        got = ctx.run(cmd("HEAD"), reuse=True)
+        got = ctx.run(cmd(word), reuse=True)
         assert not got.reused and scratch.starts() == 2
 
 
+@pytest.mark.parametrize("word", ["HEAD", "docs/a.txt"])
 def test_crr_ac15_the_run_of_a_call_git_could_not_answer_is_not_returned_later(
-        scratch: Scratch, monkeypatch: pytest.MonkeyPatch) -> None:
+        scratch: Scratch, monkeypatch: pytest.MonkeyPatch, word: str) -> None:
     # CRR-AC15, AC 1
     with monkeypatch.context() as broken:
         break_git(broken)
-        assert scratch.run("HEAD").finished
-    assert not scratch.run("HEAD").reused and scratch.starts() == 2
+        assert scratch.run(word).finished
+    assert not scratch.run(word).reused and scratch.starts() == 2
 
 
 def test_crr_ac15_outside_git_a_head_command_is_reused(tmp_path: Path) -> None:
@@ -282,6 +301,23 @@ def test_kil_ac7_a_run_alone_of_a_head_command_answers_only_while_head_stands(
     assert scratch.ctx(alone=[got]).run(cmd("HEAD")).reused and scratch.starts() == 1
     scratch.commit()
     assert not scratch.ctx(alone=[got]).run(cmd("HEAD")).reused and scratch.starts() == 2
+
+
+def test_kil_ac7_a_run_alone_at_the_base_on_refs_that_have_since_moved_answers_no_call(
+        scratch: Scratch, tmp_path: Path) -> None:
+    # KIL-AC7, AC 1: the context's checkout is older than the branch's move
+    base = g(scratch.root, "rev-parse", "HEAD")
+    ctx = scratch.ctx(base)
+    ctx.run(cmd("docs/a.txt"), at_base=True)
+    scratch.move("refs/heads/feat")
+    killed = CommandRun(argv=cmd("origin/feat").argv, timed_out=True, outcome="killed", prefix=PREFIX,
+                        at_base=True).to_json()
+    got = run_alone(ctx, killed, tmp_path / "alone" / "1.out", 20)
+    ctx.cleanup()
+    assert got is not None and got.finished
+    later = scratch.ctx(base, alone=[got])
+    assert not later.run(cmd("origin/feat"), at_base=True).reused and scratch.starts() == 3
+    later.cleanup()
 
 
 MOVING_FAKE = FAKE.replace('if mode.get("sleep"):', '''if mode.get("move"):
@@ -323,6 +359,7 @@ def test_ocr_ac8_a_tied_answer_with_a_listed_exit_code_is_not_stored(source_repo
     # OCR-AC8, AC 6
     branch_source(source_repo)
     codes = {COMMAND: (1,)}
-    source_repo.ctx(unit="one", no_reuse_exit_codes=codes).run(NAMED, reuse=True)
-    source_repo.ctx(unit="two", no_reuse_exit_codes=codes).run(NAMED, reuse=True)
-    assert source_repo.starts() == 2
+    first = source_repo.ctx(unit="one", no_reuse_exit_codes=codes).run(NAMED, reuse=True)
+    second = source_repo.ctx(unit="two", no_reuse_exit_codes=codes).run(NAMED, reuse=True)
+    assert first.outside_result == second.outside_result == "answered" and first.exit_code == 1
+    assert source_repo.starts() == 2 and source_repo.machine_runs() == 0
