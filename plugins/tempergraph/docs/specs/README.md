@@ -33,6 +33,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [schedule-timing-formats.spec.md](schedule-timing-formats.spec.md) STM: the exact timing formats of a schedule (`--at`, `--rrule`, `--every`, `--cron`) and their refusals, split from SCH.
 - [run-events.spec.md](run-events.spec.md) EVT: record envelope, observer record kinds, activity journal, `events`, hook events.
 - [run-detail-document.spec.md](run-detail-document.spec.md) RDD: one thread in full, for the monitor and people.
+- [run-detail-reading.spec.md](run-detail-reading.spec.md) RDD (split from run-detail-document): what building that document may change, and how much of the run log it reads and works through.
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
 - [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
