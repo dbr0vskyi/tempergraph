@@ -30,16 +30,22 @@ def _env(**extra: str) -> dict[str, str]:
     return env
 
 
-def _scratch_env() -> dict[str, str]:
+def _scratch_env(plugins: Path | None = None) -> dict[str, str]:
+    """`plugins` is a folder holding `given_durations.py`, loaded after the package's conftest."""
     held = [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
-    return _env(PYTEST_PLUGINS="conftest", PYTHONPATH=os.pathsep.join([str(PACKAGE / "tests"), *held]))
+    names, path = ["conftest"], [str(PACKAGE / "tests"), *held]
+    if plugins is not None:
+        names.append("given_durations")
+        path.append(str(plugins))
+    return _env(PYTEST_PLUGINS=",".join(names), PYTHONPATH=os.pathsep.join(path))
 
 
-def _scratch_start(scratch: Path, *args: str, target: Path | None = None) -> subprocess.CompletedProcess[str]:
+def _scratch_start(scratch: Path, *args: str, target: Path | None = None,
+                   plugins: Path | None = None) -> subprocess.CompletedProcess[str]:
     """The package's own pytest configuration over a folder outside the package."""
     cmd = [sys.executable, "-m", "pytest", "-c", str(PACKAGE / "pytest.ini"), "--rootdir", str(scratch),
            "-p", "no:cacheprovider", *args, str(target or scratch)]
-    return subprocess.run(cmd, cwd=scratch, env=_scratch_env(), capture_output=True, text=True,
+    return subprocess.run(cmd, cwd=scratch, env=_scratch_env(plugins), capture_output=True, text=True,
                           stdin=subprocess.DEVNULL, timeout=600, check=False)
 
 
@@ -149,21 +155,35 @@ def test_pts_ac6_a_failed_test_ends_the_output_with_the_count_and_exit_code_1(tm
     assert _counts(clean.stdout) == {"passed": 5}
 
 
-def _durations_calls(output: str) -> list[str]:
-    return re.findall(r"^\s*\d+\.\d+s call\s+\S+", output, flags=re.M)
+def _durations_calls(output: str) -> list[tuple[str, str]]:
+    return re.findall(r"^\s*(\d+\.\d+)s call\s+(\S+)", output, flags=re.M)
 
 
-def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(tmp_path: Path) -> None:  # PTS-AC7, task AC 5
+GIVEN_DURATIONS = """\
+import pytest
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(item, call):
+    report = yield
+    report.duration = 100 + int(item.name.removeprefix("test_t")) if report.when == "call" else 0
+    return report
+"""
+
+
+def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(  # PTS-AC7, task AC 5, AC 1, AC 2, AC 3
+        tmp_path: Path) -> None:
     folder = tmp_path / "durations"
     for n in range(5):
-        body = "import time\n\n" + "".join(
-            f"def test_t{i}():\n    time.sleep({0.05 + 0.01 * (n * 5 + i)})\n\n" for i in range(5))
-        _write(folder, f"test_d{n}.py", body)
+        _write(folder, f"test_d{n}.py", "".join(f"def test_t{n * 5 + i:02d}():\n    pass\n\n" for i in range(5)))
+    plugins = tmp_path / "plugins"
+    _write(plugins, "given_durations.py", GIVEN_DURATIONS)
+    expected = [(f"{100 + i}.00", f"test_d{i // 5}.py::test_t{i:02d}") for i in range(24, 4, -1)]
     for extra in ((), ("-n", "0")):
-        run = _scratch_start(folder, *extra)
+        run = _scratch_start(folder, *extra, plugins=plugins)
         assert run.returncode == 0, run.stdout + run.stderr
         assert _counts(run.stdout) == {"passed": 25}
-        assert len(_durations_calls(run.stdout)) == 20, run.stdout
+        assert _durations_calls(run.stdout) == expected, run.stdout
 
 
 def test_pts_ac8_a_pytest_child_of_a_test_on_a_worker_is_no_worker(tmp_path: Path) -> None:  # PTS-AC8, task AC 6
