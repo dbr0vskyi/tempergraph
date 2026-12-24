@@ -34,7 +34,7 @@ LENSES = frozenset({"friction", "outcome", "reliability", "pattern", "review", "
 REVIEW_CATEGORIES = frozenset({  # the categories of `review.CATALOG` (a test holds the two together)
     "prompt_misread", "instruction_ignored", "skill_not_used", "subagent_misused", "tool_thrash", "wasted_turns",
     "dead_end_repeated", "context_bloat", "environment_fault", "judge_unread", "judge_trusts_report", "judge_shallow",
-    "request_ambiguous", "false_completion"})
+    "judge_out_of_reach", "request_ambiguous", "false_completion"})
 ARTIFACT_CATEGORIES = frozenset({  # the categories of `artifact.CATEGORIES` (a test holds the two together)
     "output_below_standard", "prompt_gap", "standard_ungraded", "criterion_met_goal_unmet"})
 FIGURE_BASES = frozenset({  # the figure names of a cost rule (`lenses.FIGURE_KEYS` and the arm figures; a test holds them)

@@ -403,6 +403,33 @@
       "line": "A step case can hand a step the files of earlier steps and expect a stop, and one step's cases can run alone.",
       "group": "Judges and evals",
       "note": "A step case's `case.json` now takes `artifacts`, which names files of the case's `workspace/` as the artifacts of earlier units, by item for a mapped one, and `expect_end`, `blocked` or `back:<unit>`, for a step whose right result is to stop or to send the work back. An assertion can read a value the step returned and a path that holds `{task_id}`. A script unit, and a unit with no judge, gets a trial graded by code. A trial that stops at a pause that is no end of its step, such as an offer to escalate, is now recorded `paused` and counts in no rate; before, it was graded. A trial lost to a failure of the machine or the service is now recorded `infra_failed`, as the specification said before the code did. Neither fails the command. `evals run --kind step --unit <name>` runs one unit's cases, and its document and rows name the unit."
+    },
+    {
+      "id": "E0.13.0-19",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The session review now tells you every observation it drops and why, and judges a judge by its own tools.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new keys and lines are added to the review documents and one verb is added; stored reviews and digests are read as they are and nothing is rewritten"
+      },
+      "proof": [
+        "SRV-AC59",
+        "SRV-AC60",
+        "SRV-AC61",
+        "SRV-AC62",
+        "SRV-AC63",
+        "SRV-AC64",
+        "SRV-AC65",
+        "SRV-AC66",
+        "SSN-AC14"
+      ],
+      "line": "The loop's session review now shows everything it drops, with the reason, and describes a judge by the tools it really had.",
+      "group": "Improvement loop",
+      "note": "`improve review show` now lists every observation the review dropped, with its category, turns and one reason word. `improve review summary` counts made, kept and dropped by reason for judge and step sessions, takes --window, and gives the share of sessions with nothing kept. The new `improve review recheck` applies the current check to stored observations, calls no model and writes nothing. A judge's session is described by its own tools, so none of the step's tools is listed as unused for it, and a judge that could not reach what a grade rests on can now be reported as judge_out_of_reach, with the remedy class judge_view. One refused call counts once. No filing rule and no cause code is added: a kept observation of the new category reaches the loop only as any kept observation does."
     }
   ],
   "release": {
@@ -416,6 +443,7 @@
       "Less waiting: a command that names only test files, or that earlier runs show to be quick, starts at once beside another run's suite. Whole suites still take turns.",
       "Every waiting item is named: when several items of a mapped step wait for you, `why` shows each with its own blockers and resume command, and `attention` gives each its waiting time.",
       "Judges run at the effort their workflow declares; before, no effort was sent to them. When a judge's score is out of date, `evals bar` says why in words.",
+      "The improvement loop shows what it leaves out: `improve review show` lists every observation a session review dropped, with the reason, and a judge's session is reviewed by the tools that judge really had.",
       "A new workflow starts with judge cases built from your met and unmet examples, and `author verify` says when the judges were not measured.",
       "One step of a workflow can be tested alone: a step case can hand it the files of earlier steps and expect a stop, `evals run --kind step --unit` runs one unit's cases, and a mapped step's case names the one item it runs on.",
       "Verifying an unchanged package leaves its stamp and authoring files as they are, so a run's tree stays the same and a stored command result stays reusable."
@@ -450,6 +478,12 @@
           "E0.13.0-6"
         ],
         "text": "Nothing to do for quick commands. At most 2 short commands of other runs start at once (`run.command_turn_short_slots`); a command that runs past its share is treated as long from its next start, and nothing is killed for it."
+      },
+      {
+        "ids": [
+          "E0.13.0-19"
+        ],
+        "text": "Observations dropped before the upgrade show the reason `not_recorded`. `improve review recheck` applies today's rules to them without a model call; it reads every stored session, so it can take several minutes on a large store."
       },
       {
         "ids": [

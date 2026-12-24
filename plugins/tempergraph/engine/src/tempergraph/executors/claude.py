@@ -13,7 +13,7 @@ import json
 import os
 import re
 import shutil
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -327,6 +327,30 @@ def _usage(result: Mapping[str, Any]) -> Usage:
                  by_model=by_model, turns=result.get("num_turns"))
 
 
+def _denied(report: Mapping[str, Any]) -> Event:
+    return Event(kind="denied", data={"name": report.get("tool_name", ""),
+                                      "call_id": str(report.get("tool_use_id") or "")})
+
+
+def _once_per_refused_call(mapper: Callable[[bytes], list[Event]]) -> Callable[[bytes], list[Event]]:
+    """SSN-B17: the CLI reports a refused call in its own line and again in the result; one run passes on one event for
+    each call id. A report with no id cannot be told from another and is kept."""
+    seen: set[str] = set()
+
+    def once(line: bytes) -> list[Event]:
+        out: list[Event] = []
+        for ev in mapper(line):
+            cid = ev.data.get("call_id") if ev.kind == "denied" else None
+            if cid:
+                if cid in seen:
+                    continue
+                seen.add(cid)
+            out.append(ev)
+        return out
+
+    return once
+
+
 def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
     """Map one stream-json line to normalized events; unknown types map to nothing (ECC-B13, ECC-B11).
 
@@ -347,7 +371,7 @@ def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
     if kind == "system" and sub == "api_retry":
         return [Event(kind="retrying", data={"category": msg.get("error")})]
     if kind == "system" and sub == "permission_denied":
-        return [Event(kind="denied", data={"name": msg.get("tool_name", "")})]
+        return [_denied(msg)]
     if kind == "assistant":
         out = []
         for block in (msg.get("message") or {}).get("content") or []:
@@ -378,8 +402,7 @@ def parse_line(line: bytes, workdir: Path | None = None) -> list[Event]:
             return [Event(kind="model_delta", data={"chars": len(delta.get("text") or "")})]
         return []
     if kind == "result":
-        events = [Event(kind="denied", data={"name": d.get("tool_name", "")})
-                  for d in msg.get("permission_denials") or [] if isinstance(d, dict)]
+        events = [_denied(d) for d in msg.get("permission_denials") or [] if isinstance(d, dict)]
         events.append(Event(kind="result", data={
             "ok": msg.get("subtype") == "success" and not msg.get("is_error", False),
             "usage": _usage(msg), "text": msg.get("result") or "", "subtype": msg.get("subtype"),
@@ -600,7 +623,7 @@ class ClaudeExecutor:
                           session_dir=req.session_dir, grace_s=self.grace_s)
         # ECC-B17: the last `rate_limit_event` is kept beside the mapping, which still gives it no event (SSN-B7)
         last_limit: dict[str, Any] = {}
-        mapper = functools.partial(parse_line, workdir=req.workdir)
+        mapper = _once_per_refused_call(functools.partial(parse_line, workdir=req.workdir))
 
         def keep_limit(line: bytes) -> list[Event]:
             try:

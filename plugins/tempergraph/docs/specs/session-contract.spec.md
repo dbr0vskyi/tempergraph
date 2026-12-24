@@ -70,10 +70,18 @@ WHEN an executor reports tokens but no cost THE engine SHALL record `reported_co
 
 ### SSN-B7 Normalized session events
 
-WHEN an executor reads its session's stream THE executor SHALL push only these events to the sink: `session_started` (`session_id`, `model`, `cli_version`, `tools` as listed by the CLI), `model_delta` (`chars`, a count only), `tool_started` (`name`, `subagent`, `call_id`, and `input_summary`, a scrubbed one-line summary kept in local records only, [EVT-B21](run-events.spec.md)), `tool_finished` (`call_id`, `ok`, `error_kind`), `text` (`last_line`, scrubbed and clipped to 200 characters), `retrying` (`category` from the CLI's retry event), `denied` (`name` of a refused or soft-denied tool) and `result` (`ok`, `usage`).
+WHEN an executor reads its session's stream THE executor SHALL push only these events to the sink: `session_started` (`session_id`, `model`, `cli_version`, `tools` as listed by the CLI), `model_delta` (`chars`, a count only), `tool_started` (`name`, `subagent`, `call_id`, and `input_summary`, a scrubbed one-line summary kept in local records only, [EVT-B21](run-events.spec.md)), `tool_finished` (`call_id`, `ok`, `error_kind`), `text` (`last_line`, scrubbed and clipped to 200 characters), `retrying` (`category` from the CLI's retry event), `denied` (`name` of a refused or soft-denied tool, and `call_id` when the CLI names the call, SSN-B17) and `result` (`ok`, `usage`).
 
 - GIVEN a model reply of 5000 characters WHEN the stream is read THEN `model_delta` events carry counts and no text
 - GIVEN a text line of 300 characters WHEN a `text` event is pushed THEN `last_line` holds 200 characters
+
+### SSN-B17 One `denied` event for each refused call
+
+WHEN a session's stream reports refused calls THE executor SHALL push one `denied` event for each refused call, two reports being of the same call when they carry the same call id.
+
+- GIVEN a `claude` stream that reports one refused call in a `permission_denied` line and in the result's `permission_denials` WHEN it is read THEN one `denied` event is pushed
+- GIVEN two refused calls of one tool, each reported both ways WHEN it is read THEN two `denied` events are pushed
+- GIVEN a refused call reported only in the result's `permission_denials` WHEN it is read THEN one `denied` event is pushed
 
 ### SSN-B8 Judgement block
 
@@ -151,3 +159,4 @@ WHEN the loop starts a session with no tools (a session review, the friction jud
 - SSN-AC11 (SSN-B14): The launches of a fixture judge, its re-ask, its re-read and a reader on the stand-in CLI each hold the declared `--effort`, and a launch of a judge with no declared effort holds none
 - SSN-AC12 (SSN-B15): A fixture gate run whose judge declares an effort writes an `agent_run` record for each judge-path session with `effort`, `applied_options` and, for an executor that reports none, `not_reported`, and a fixture judge declaring `ultra` is recorded `unsupported_level`
 - SSN-AC13 (SSN-B16): The launch of a fixture session review declaring `max` holds no `--effort`, and its `review_session` record and the friction judge's `loop_judged` record name `held_for_owner`
+- SSN-AC14 (SSN-B17): Fixture streams that report a refused call in both places or in the result only are read to one `denied` event for each refused call, two refused calls of one tool giving two
