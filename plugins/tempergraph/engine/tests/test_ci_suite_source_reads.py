@@ -558,7 +558,10 @@ def test_the_same_run_with_the_shared_job_succeeded_is_a_pass_for_every_command(
 
 def test_a_commit_whose_ci_file_differs_by_one_character_is_left_to_the_machine_with_no_request(world: World) -> None:
     # CIS-AC8, AC 3
-    world.sha = world.commit_with(".github/workflows/ci.yml", CI_TEXT.replace("timeout-minutes: 30", "timeout-minutes: 31"))
+    at = CI_TEXT.index("timeout-minutes: ") + len("timeout-minutes: ")  # whatever number stands there today
+    changed = CI_TEXT[:at] + ("2" if CI_TEXT[at] == "1" else "1") + CI_TEXT[at + 1:]
+    assert sum(a != b for a, b in zip(CI_TEXT, changed, strict=True)) == 1
+    world.sha = world.commit_with(".github/workflows/ci.yml", changed)
     world.add_run()
     expect_word(world.ask(ENGINE), world, ENGINE, "CI file differs")
     assert world.calls() == [] and world.made_refs() == [] and world.ref_log() == []
