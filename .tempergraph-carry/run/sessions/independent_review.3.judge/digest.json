@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "session_key": "independent_review.3.judge",
+  "kind": "judge",
+  "unit": "independent_review",
+  "attempt": 3,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 14,
+  "peak_context": 31069,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": null,
+  "files_reread": 1,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 10,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.124
+    }
+  },
+  "declared_unused": [
+    "list",
+    "search",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "reads": [
+    "1548e87a168a976b",
+    "2b30d3dd9bd1fa1c",
+    "366895b17ea9352f",
+    "4fad20fc5525aedf",
+    "600427aa368c695a",
+    "76eeebab12b06ede",
+    "b6186be5f977e474",
+    "c476babdb9cf3635",
+    "e2501cef00ce842a"
+  ],
+  "changed_total": 1,
+  "changed_read": 0,
+  "_commands": [],
+  "_wrote": []
+}
