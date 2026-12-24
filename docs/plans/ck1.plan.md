@@ -72,23 +72,69 @@ The hand-off's `Left to the plan`, line by line, and the review notes:
 Goal: a call in the workspace, at the base, from an outside answer or from a run alone is answered only while the commits its command reads stand (R1 to R5, R8, R9, R11, R12). Tests go in `plugins/tempergraph/engine/tests/test_command_commit_tie.py`; a git failure is made by patching `tempergraph.git.git` to raise `GitError` for `cat-file`. Code: `git.py`, `run/commands.py`, `run/checks.py`, `run/outside.py`.
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R11 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC10, CRR-AC11 | New module, real runs in a scratch git repository through `CheckContext.run(..., reuse=True)`, names the base has only, fixtures of its own. Each form of CRR-AC10 (a moved remote-tracking ref among them) and each range of CRR-AC11 starts again after what it names moved; file, tree and commit id words and `./...` stay reused across a commit of files already in the tree; the forms `^!`, `^@`, `^-` and `^{type}` go in as a `ResolvedCommand`. Carries AC 1 and AC 7 | | |
+| 1.2 | test | R2 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC12 | A prefix under `history_commands` (also after `cd <folder> &&`, and listed by the base commit's copy alone) starts again after `HEAD` moves; a file that is not JSON, another `schema_version` and an entry that is not plain words declare nothing, asserted beside a listed prefix that starts again. Carries AC 2 and AC 7 | | |
+| 1.3 | test | R2 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC13 | A log read with no revision written, a revision joined to a short option and a declared command after a ref it reads beside `HEAD` moved are reused. Carries AC 2 | | History that nothing names or declares stays out of the key |
+| 1.4 | test | R3, R11 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC18 | A row written with the key `reuse_key(cmd, workdir)`, which holds no commit, is not returned for a `HEAD` command or for a declared command. Carries AC 5 and AC 7 | | |
+| 1.5 | test | R3, R11, R12 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC1 | After one commit of files already in the tree, a file-reading command is reused while a `HEAD` command asked for beside it starts again. Carries AC 4, AC 7 and AC 8 | | |
+| 1.6 | test | R4 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC14, CRO-AC5 | At the base, with and without an overlay: a `HEAD` run is reused after the workspace's `HEAD` moved with no checkout left, and an `origin/<branch>` run starts again after the repository's branch of that name moved. Carries AC 1 | | |
+| 1.7 | test | R5 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | CRR-AC15 | With `tempergraph.git.git` patched to raise `GitError` for `cat-file`, a command starts although the store and `alone` hold its run, and once git answers again the run of that call is not returned; outside git a `HEAD` command is reused. Carries AC 1 | | |
+| 1.8 | test | R8 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | KIL-AC7 | A run alone of a `HEAD` command, made by `run_alone`, answers the next call while `HEAD` stands and not after a commit. Carries AC 1 | | |
+| 1.9 | test | R9 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | OCR-AC14, OCR-AC8 | With a fake declared source and a command that names a branch: a branch moved while the source works gives `changed while asked`; a stored answer is returned while the branch stands and not after it moved; a listed exit code is still not stored. Carries AC 6 | | |
+| 1.10 | code | R1, R4, R5 | `plugins/tempergraph/engine/src/tempergraph/git.py` | | Add `commits_named(folder, names)` (one `cat-file --batch-check`; a name that is empty, starts `-` or holds a newline, CR or NUL is `None` and not sent; a name starting `:/` is written bare; `GitError` when git fails, the line count differs or the input cannot be encoded), `in_repository(folder)` (a `.git` entry in the folder or a parent, read from the file system) and `refs_checkout(workdir, commit, dest)` (`clone --shared --no-checkout` of the top folder, then `update-ref --no-deref HEAD <commit>`), as section 0 states them. No existing signature changes, so no test pins one | | |
+| 1.11 | code | R1, R2, R8 | `plugins/tempergraph/engine/src/tempergraph/run/commands.py` | | Add `history_commands(workdir)` and its text form (list form, `schema_version` 1, plain entries, no cap), the pure function that gives the groups of names of the words after the program (section 0), and `CommandRun.commits: list[str]`, in `to_json` only when set. `CommandRun` is keyword-only and no test compares its whole document, so no test breaks | | |
+| 1.12 | code | R1, R2, R3, R5 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add `CheckContext._commits(cmd, at_base)` as section 0 states it (the declaration read from the workspace's and the base commit's copy, one `commits_named`, entries `<group number>:<id>` and `head:<id>`, `None` when git cannot say). `reuse_key` takes `commits=()` and adds `["commits", [...]]` only when non-empty. `_run_here` finds the commits when the call asked for reuse, keys with them, keeps them on the run and on a hit, has no key for `None` (no lookup, an empty key and `no_reuse`, no source asked), and takes them again with the key after a source gave no answer and after a wait when it had a key; it passes its key function to `outside.ask`. `command_run_from` reads `commits`. The new defaults leave the tests that call `reuse_key` as they are | | |
+| 1.13 | code | R3, R4, R5 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | `base_reuse_key` and `overlay_reuse_key` take `commits=()` and add it only when non-empty; `_run_at_base_here` finds the commits before the lookup, in a `refs_checkout` of the base commit made in a new folder under `_checkout_root()` and removed before it returns, keys with them (the killed row's key too) and has no key for `None`; a base the repository lacks gives `None` and still reads `no base commit` for a command tied to nothing | | |
+| 1.14 | code | R5, R8 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | `_alone_hit` finds the commits only when a run alone matches place, argument list, folder, Python path and overlay, and answers with the latest whose `commits` are equal, none for `None`; `run_alone` finds them after it took the turn, keys with them and sets them on the run (`["?"]` for `None`, stored `no_reuse`) | | |
+| 1.15 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/run/outside.py` | | `ask` gains `key_of: Callable[[], str \| None] \| None = None` (default: `reuse_key` as today) for the key before the source and the comparison after it. The tests that call `ask` pass keywords and are unchanged | | |
+
 ### Phase 2: A preview of uncommitted work
 
 Goal: a preview says it judged the commit before the work and no gate takes that run (R6, R7, R11). Tests go in `plugins/tempergraph/engine/tests/test_command_commit_preview.py`, through `selfcheck.issue` and `selfcheck.run` with a fixture check, as `tests/test_base_head.py` does. Code: `run/checks.py`, `run/selfcheck.py`, `run/commands.py`.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R6, R11 | `plugins/tempergraph/engine/tests/test_command_commit_preview.py` | CRR-AC16 | New module, a scratch git repository and a fixture check run by `selfcheck.issue`, `selfcheck.run` and `run_check` over one reuse store: a preview on uncommitted work that fails is followed, after the commit, by a gate that passes; a preview that passes is followed by a gate that fails; a tied command's preview run is not returned to a gate with no commit since. Carries AC 3 and AC 7 | | |
+| 2.2 | test | R7 | `plugins/tempergraph/engine/tests/test_command_commit_preview.py` | CRR-AC17 | A preview on uncommitted work prints, for a tied command that runs, is reused or asks for no reuse, a line with its prefix, folder and `judged the commit before the work`, and none for a command tied to no commit or on a clean workspace. Carries AC 3 | | |
+| 2.3 | test | R6 | `plugins/tempergraph/engine/tests/test_command_commit_preview.py` | CHK-AC6, CHK-AC12, CRR-AC16 | A tied command's run from a preview on a clean workspace, and an untied command's run from a preview on uncommitted work once committed, are returned to the gate. Carries AC 3 and AC 4 | | A preview on a clean workspace, and of a command tied to no commit, still saves the gate's run |
+| 2.4 | code | R6, R7 | `plugins/tempergraph/engine/src/tempergraph/run/commands.py` | | Add `CommandRun.before_work: bool`, in `to_json` only when set | | |
+| 2.5 | code | R6, R7 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | `_run_here` finds the commits for every call of a preview; for a finished or reused workspace run with non-empty commits in a preview, when `gitmod.fingerprint(workdir)` has no head or a non-empty status at that moment, set `before_work`, and give a finished one's row `preview_only: true`. `_stored(..., preview=False)` skips such a row unless the caller is a preview. `command_run_from` reads `before_work` | | |
+| 2.6 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/run/selfcheck.py` | | `run` prints, once for each prefix and folder among the result's runs with `before_work`, a line that names both and holds `judged the commit before the work` | | |
 
 ### Phase 3: Documents and the change note
 
 Goal: the guide, the documents under section 4 and the change note say what is built (R6, R10, R12, R13).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | docs | R10 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In the paragraph on `long_commands`, add one sentence: list under `history_commands` in `tempergraph.commands.json` a command prefix that reads history without naming it, and its results are tied to `HEAD`. The sentence stays out of any paragraph that names `outside_sources` | | |
+| 3.2 | docs | R12 | `plugins/temperspec-tgraph/docs/specs/verification-commands.spec.md` | | VCG-AC1 and VCG-AC2 say "tied to no commit" where they say "names no commit"; nothing else changes | | |
+| 3.3 | docs | R12 | `plugins/tempergraph/docs/adr/a-command-that-reads-a-commit-is-keyed-on-that-commit.adr.md` | | Limit C1 to the commits a command's words name and the `HEAD` of a declared prefix, and add the "Stands beside" line that names `a-step-previews-its-own-check-in-the-attempt` | | |
+| 3.4 | docs | R6, R12 | `plugins/tempergraph/docs/adr/a-step-previews-its-own-check-in-the-attempt.adr.md` | | One pointer line directly under the title that names `a-command-that-reads-a-commit-is-keyed-on-that-commit`; the body is unchanged | | |
+
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/temperspec-tgraph && python -m pytest`
+- `cd site && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 - `python .github/check-versions.py --base origin/main --head HEAD`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_command_commit_preview.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 6 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 7 | `plugins/tempergraph/engine/tests/test_command_commit_preview.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 8 | `plugins/tempergraph/engine/tests/test_command_commit_tie.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
