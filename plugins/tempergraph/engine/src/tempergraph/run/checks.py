@@ -149,6 +149,7 @@ class CheckContext:
     alone: list[CommandRun] = field(default_factory=list)  # KIL-B9, KIL-B10: the runs alone a `retry` made, answered from
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
+    _base_history: list[str] | None = field(default=None, init=False, repr=False)  # CRR-B14: the base copy's prefixes
     _own_dir: Path | None = field(default=None, init=False, repr=False)
     _overlay_dirs: list[Path] = field(default_factory=list, init=False, repr=False)  # CRO-B4: checkouts with files laid
     # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
@@ -811,18 +812,19 @@ class CheckContext:
 
     def _declares_history(self, cmd: ResolvedCommand) -> bool:
         """CRR-B14: whether the workspace's copy of the commands file, or else the base commit's, lists a prefix of the
-        command under `history_commands`."""
+        command under `history_commands`. The base commit's copy is read once per context; a git failure to read it
+        raises GitError, so that no stored run answers (CRR-B17)."""
         if declared_long(history_commands(self.workdir), cmd.argv):
             return True
-        base = self.git.base if self.git is not None else ""
-        if not gitmod.is_commit_id(base) or gitmod.commits_named(self.workdir, [base])[0] is None:
-            return False
-        try:
-            blob = gitmod.file_at_commit(self.workdir, base, REPO_FILE)
-        except gitmod.GitError:
-            return False
-        return blob is not None and declared_long(
-            history_commands_from_text(blob.decode("utf-8", errors="replace")), cmd.argv)
+        if self._base_history is None:
+            base = self.git.base if self.git is not None else ""
+            if not gitmod.is_commit_id(base) or gitmod.commits_named(self.workdir, [base])[0] is None:
+                self._base_history = []
+            else:
+                blob = gitmod.file_at_commit(self.workdir, base, REPO_FILE)
+                self._base_history = [] if blob is None else history_commands_from_text(
+                    blob.decode("utf-8", errors="replace"))
+        return declared_long(self._base_history, cmd.argv)
 
     def _named_at_base(self, names: list[str]) -> list[str | None]:
         """CRR-B16: `commits_named` as a checkout of the base commit reads the names, in one made for the question and

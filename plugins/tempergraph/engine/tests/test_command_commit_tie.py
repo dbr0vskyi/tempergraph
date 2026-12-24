@@ -110,6 +110,16 @@ def test_crr_ac10_a_word_that_names_a_commit_starts_the_command_again_when_it_mo
     assert_starts_again(scratch, ref, word)
 
 
+def test_crr_ac10_a_word_that_is_also_a_branch_name_is_tied_to_that_branch_only(scratch: Scratch) -> None:
+    # CRR-AC10, AC 1: a branch named like the folder `docs` ties the command to it, and no other commit
+    g(scratch.root, "branch", "docs")
+    scratch.run("docs")
+    scratch.commit()
+    assert scratch.run("docs").reused and scratch.starts() == 1
+    scratch.move("refs/heads/docs")
+    assert not scratch.run("docs").reused and scratch.starts() == 2
+
+
 @pytest.mark.parametrize("words", [("docs/a.txt",), ("docs",), ("TREE",), ("COMMIT",), ("./...",), ("nothing",)])
 def test_crr_ac10_a_word_that_names_no_moving_commit_stays_reused_across_a_commit(
         scratch: Scratch, words: tuple[str, ...]) -> None:
@@ -149,6 +159,30 @@ def test_crr_ac12_a_prefix_the_base_commit_alone_lists_is_tied(scratch: Scratch)
     assert_starts_again(scratch, "HEAD", base=base)
 
 
+def test_crr_ac15_a_base_copy_git_cannot_read_answers_no_call(scratch: Scratch) -> None:
+    # CRR-AC15, AC 1: the base commit's copy of the declaration is over the size the engine reads
+    scratch.declare({"schema_version": 1, "history_commands": [PREFIX], "pad": "x" * 1_100_000})
+    base = scratch.commit()
+    scratch.declare({"schema_version": 1})
+    scratch.commit()
+    scratch.run("docs/a.txt", base=base)
+    assert not scratch.run("docs/a.txt", base=base).reused and scratch.starts() == 2
+
+
+def test_crr_ac12_the_base_copy_is_read_once_for_all_calls_of_a_context(
+        scratch: Scratch, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC12, AC 2: a check with many commands asks git for the base commit's copy once
+    base = scratch.commit()
+    reads: list[str] = []
+    real = gitmod.file_at_commit
+    monkeypatch.setattr(gitmod, "file_at_commit", lambda *a, **k: reads.append(a[2]) or real(*a, **k))
+    ctx = scratch.ctx(base)
+    for word in ("a", "b", "c"):
+        ctx.run(cmd(word), reuse=True)
+    ctx.cleanup()
+    assert reads == [DECLARATION]
+
+
 @pytest.mark.parametrize("doc", [
     "not json", {"schema_version": 2, "history_commands": [PREFIX]},
     {"schema_version": 1, "history_commands": [f"{PREFIX} /x"]},
@@ -165,7 +199,7 @@ def test_crr_ac12_a_declaration_the_engine_cannot_use_ties_nothing(scratch: Scra
     assert_starts_again(scratch, "HEAD", "/x")
 
 
-@pytest.mark.parametrize("words", [("--oneline",), ("-rHEAD",)])
+@pytest.mark.parametrize("words", [("--oneline",), ("-rHEAD",), ("--refs=HEAD,feat",), ("--baseHEAD",), ("$REF",)])
 def test_crr_ac13_history_that_nothing_names_stays_out_of_the_key(
         scratch: Scratch, words: tuple[str, ...]) -> None:
     # CRR-AC13, AC 2
