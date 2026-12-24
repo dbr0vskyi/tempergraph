@@ -791,7 +791,8 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     specs, _ = _edited_specs(ctx)
     stood = [f"{f.criterion}: {f.message}" for f in found if isinstance(f, _Answered)]  # ts-code-answered
     compared = [f.detail for f in found if isinstance(f, (_Environmental, _Named)) and f.detail]  # FTC-B3 to FTC-B5
-    head = [bad or f"{len(found)} checked"] + stood + compared + (facts or [])
+    again = [str(line) for f in found if (line := getattr(f, "again", ""))]  # FTC-B9
+    head = [bad or f"{len(found)} checked"] + stood + compared + again + (facts or [])
     # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview, except
     # at the outcome check (`pause`), whose first line and push line keep their place and the command lines follow
     lines = (head + [*(commands or [])] if lead or pause else [*(commands or []), *head]) + (reading or [])
@@ -3182,14 +3183,16 @@ class _Environmental(CheckFinding):
     record: str = ""
     detail: str = ""  # an extra evidence line (FTC-B3, FTC-B4, FTC-B5)
     answered: str = ""  # the digests of the answered names, for a failure by names that fits the record (FTC-B6)
+    again: str = ""  # the line of the tests that failed once and passed once (FTC-B9)
 
 
 @dataclass(frozen=True, kw_only=True)
 class _Named(CheckFinding):
-    """A command that failed with a declared names reading, judged by the sets of names and not environmental
+    """A command that failed with a declared names reading, judged by its failing tests and not environmental
     (FTC-B3, FTC-B4); `detail` is its extra evidence line."""
 
     detail: str = ""
+    again: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3197,8 +3200,22 @@ class _Answered(CheckFinding):
     """A command judged environmental at a later gate that passes on the code gate's record of the same failure, which
     a person answered `proceed` (ts-code-answered); the evidence names it after its first line."""
 
+    again: str = ""
+
+
+@dataclass(frozen=True, kw_only=True)
+class _Passed(CheckFinding):
+    """A command whose failing tests all passed the second run, or the finding that names those of a command that
+    still fails (FTC-B9, FTC-B10); `again` is its evidence line."""
+
+    again: str = ""
+
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
+FIX_NO_TIME = ("no time was left, so the cause is not known: do not change code for it; retry, or give the check more "
+               "time")
+NO_TIME = "the cause is not known because no time was left"
+NAMED_RUN_MAX = 10  # FTC-B7: more failing tests than this are not run by name
 FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
              "usage line, and fix what it stopped at)")
 FIX_MISSING = ("the code step cannot repair a runner that did not start: install the program or module, or correct "
@@ -3321,38 +3338,174 @@ def _runner_missing(cmd: str, what: str, criterion: str) -> CheckFinding:
                           detail=detail)
 
 
+def _no_time(run: Any) -> bool:
+    """A run not made, or not finished, because no time was left (ts-code-notime)."""
+    return bool(getattr(run, "turn_spent", False) or getattr(run, "timed_out", False)
+                or (run.not_started and getattr(run, "reason", "") == "no time left"))
+
+
+def _preview_left(ctx: Any, run: Any) -> bool:
+    """ts-code-previewed: a run a preview left to the gate, or killed at its limit."""
+    return bool(getattr(ctx, "preview", False) and (getattr(run, "left_to_gate", False)
+                                                    or getattr(run, "timed_out", False)))
+
+
+def _left_to_gate(criterion: str, place: str) -> CheckFinding:
+    return _find("maybe", criterion, place, "the comparison of this failed command was left to the gate, which runs it "
+                 "after the session; it is not previewed again")
+
+
+def _not_started_message(run: Any) -> str:
+    return ("not started because no time was left" if _no_time(run)
+            else "the command did not start (refused, or out of time)")
+
+
+def _names_line(cmd: str, names: list[str], total: int | None = None) -> str:
+    """FTC-B3: the evidence line that names the tests that stay failing; `total` is the number of them, when some are
+    not named."""
+    return f"`{cmd[:60]}`: failing at the gate: {_new_names(names, total)}"
+
+
+def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
+    """FTC-B7: the command that runs the failing tests `names` by name, or `None` when they are not run so."""
+    work = Path(ctx.workdir)
+    if not 1 <= len(names) <= NAMED_RUN_MAX or any(n.split() != [n] or n.startswith("-") for n in names):
+        return None
+    text = traceability.run_named(work, cmd, names)
+    end = traceability.declared_end(work, cmd)
+    if text is None or end is None or _ran_nothing(run.tail):
+        return None
+    if end.exit_codes and run.exit_code not in end.exit_codes:
+        return None
+    if end.pattern is not None and re.search(end.pattern, str(run.tail or "")) is None:
+        return None
+    return None if getattr(ctx.resolve(text), "reason", None) else text
+
+
+def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: list[str],
+             text: str) -> CheckFinding | None:
+    """FTC-B7 to FTC-B11, FTC-B17: the failing tests run a second time, and each that fails again run alone at the
+    base; `None` when the second run counts nothing, so the whole command is compared."""
+    place = cmd[:80]
+    label = f"`{cmd[:60]}`"
+    head = f"{label} exit {run.exit_code} at the gate"
+    second = ctx.run(text, min_start_s=0, leave_out=_left_out(ctx))
+    _tally(ctx, cmd, second)
+    if _preview_left(ctx, second):
+        return _left_to_gate(criterion, place)
+    if second.not_started or second.timed_out or not second.finished:
+        how = "did not start" if second.not_started else "did not finish"
+        cause = f"{NO_TIME}; " if _no_time(second) else ""
+        return _Named(status="fail", criterion=criterion, place=place, detail=_names_line(cmd, gate),
+                      fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
+                      message=f"{head}: {cause}not compared: the second run {how}")
+    named = set(traceability.failing_names(second, pattern))
+    if _ran_nothing(second.tail) or (second.exit_code != 0 and not named.intersection(gate)):
+        return None
+    stays = [n for n in gate if n in named]
+    passed = [n for n in gate if n not in named]
+    again = f"{label} exit {run.exit_code}: failed once and passed once: {_new_names(passed)}" if passed else ""
+    if not stays:
+        return _Passed(status="pass", criterion=criterion, place=place, again=again,
+                       message=f"{head}: passed on the second run; {again}")
+    if not ctx.git.base:
+        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again,
+                      detail=_names_line(cmd, stays), message=f"{head}: not compared: the run has no base commit")
+    at_base, fresh, unmade, left = [], [], [], False
+    for name in stays:
+        alone = traceability.run_named(Path(ctx.workdir), cmd, [name])
+        one = ctx.run(alone, at_base=True, reuse=True, min_start_s=0)
+        _tally(ctx, cmd, one)
+        if _preview_left(ctx, one):
+            left = True
+        elif one.not_started or one.timed_out or not one.finished:
+            unmade.append(one)
+        elif one.exit_code != 0 and name in traceability.failing_names(one, pattern):
+            at_base.append(name)
+        else:
+            fresh.append(name)
+    shown = [n for n in stays if n not in at_base]
+    if fresh:
+        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again,
+                      detail=_names_line(cmd, shown, len(stays)),
+                      message=f"{head}: caused by the change: a failing test does not fail at the base commit")
+    if left:
+        return _left_to_gate(criterion, place)
+    if unmade:
+        how = "did not start" if unmade[0].not_started else "did not finish"
+        cause = f"{NO_TIME}; " if any(map(_no_time, unmade)) else ""
+        return _Named(status="fail", criterion=criterion, place=place, again=again,
+                      fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, shown, len(stays)),
+                      message=f"{head}: {cause}not compared: a run alone at the base commit {how}")
+    return _environmental(
+        ctx, cmd, run, criterion, gate,
+        f"{head}: environmental: every test that stays failing fails alone at the base commit",
+        f"{_names_line(cmd, stays)}; each fails at the base commit", again)
+
+
+def _environmental(ctx: Any, cmd: str, run: Any, criterion: str, gate_names: list[str] | None, message: str,
+                   detail: str, again: str = "") -> CheckFinding:
+    """A failure that no step can change, or the code gate's answered record of it (ts-code-answered)."""
+    place = cmd[:80]
+    signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
+    record = _base_record(cmd, run.exit_code, signature)
+    held = _base_answered(ctx, record, gate_names)
+    if held is not None:
+        return _Answered(status="pass", criterion=criterion, place=place, again=again, message=(
+            f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
+            f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
+    return _Environmental(status="fail", criterion=criterion, place=place, message=message[:MESSAGE_LIMIT],
+                          fix=FIX_STANDS, record=record, detail=detail, again=again,
+                          answered=_answered_names(gate_names) if gate_names is not None else "")
+
+
 def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
-    """A command that finished with a non-zero exit at the gate, compared with the run's base commit. The base run
-    is asked for with reuse, so it is made once per visit (ts-code-spend, CHK-B20)."""
+    """A command that finished with a non-zero exit at the gate. Where its failing tests can be run by name they are
+    run a second time and, if they fail again, alone at the run's base commit; otherwise the whole command is compared
+    with the base. A base run is asked for with reuse, so it is made once per visit (ts-code-spend, CHK-B20)."""
     place = cmd[:80]
     if run.not_started:  # RNS-B1: only a program the machine does not hold is compared
         if getattr(run, "reason", "") != RUNNER_MISSING:
-            return _find("fail", criterion, place, "the command did not start (refused, or out of time)")
+            return _find("fail", criterion, place, _not_started_message(run),
+                         FIX_NO_TIME if _no_time(run) else "")
         if not ctx.git.base:
             return _find("fail", criterion, place, f"`{cmd[:60]}`: not compared: the run has no base commit", FIX_COMMAND)
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
         _tally(ctx, cmd, base)
+        if _preview_left(ctx, base):
+            return _left_to_gate(criterion, place)
         if base.not_started and getattr(base, "reason", "") == RUNNER_MISSING:
             return _runner_missing(cmd, f"program `{_program_of(cmd)}` is not on the machine", criterion)
         why = ("it did not start at the base commit for another reason" if base.not_started
                else "it started at the base commit")
-        return _find("fail", criterion, place, f"`{cmd[:60]}`: not compared: its program is missing at the gate and "
-                     f"{why}", FIX_COMMAND)
+        cause = f"{NO_TIME}; " if base.not_started and _no_time(base) else ""
+        return _find("fail", criterion, place, f"`{cmd[:60]}`: {cause}not compared: its program is missing at the gate "
+                     f"and {why}", FIX_NO_TIME if cause else FIX_COMMAND)
+    pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
+    gate = traceability.failing_names(run, pattern) if pattern is not None else []
+    if pattern is not None and (text := _named_run(ctx, cmd, run, gate)) is not None:
+        settled = _by_name(ctx, cmd, run, criterion, pattern, gate, text)
+        if settled is not None:
+            return settled
     there = "none"
     why = "not compared: the run has no base commit"
     verdict = "fail"
     detail = ""
-    by_names = False
+    by_names = empty = False
+    no_time = False
     if ctx.git.base:
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
         _tally(ctx, cmd, base)
+        if _preview_left(ctx, base):
+            return _left_to_gate(criterion, place)
         there = "none" if base.exit_code is None else str(base.exit_code)
-        pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
         only_codes = f"`{cmd[:60]}`: only exit codes were compared (no failing names are declared for this command)"
+        no_time = (base.not_started or base.timed_out or not base.finished) and _no_time(base)
+        cause = f"{NO_TIME}; " if no_time else ""
         if base.not_started:
-            why = "not compared: the command could not start at the base commit"
+            why = f"{cause}not compared: the command could not start at the base commit"
         elif base.timed_out or not base.finished:
-            why = "not compared: the command did not finish at the base commit"
+            why = f"{cause}not compared: the command did not finish at the base commit"
         elif base.exit_code == 0:
             why = "caused by the change: the command exits 0 at the base commit"
         elif (base.exit_code == run.exit_code and (module := _missing_module(run.tail)) is not None
@@ -3361,6 +3514,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
         elif base.exit_code == run.exit_code and _ran_nothing(run.tail):
             at_base = ", nor at the base commit" if _ran_nothing(base.tail) else ""
             why = f"verified nothing: its last lines show that it ran no test{at_base}"
+            empty = True
         elif pattern is not None:
             why, verdict, detail = _by_names(cmd, pattern, run, base)
             by_names = True
@@ -3371,26 +3525,20 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
         else:
             why, verdict, detail = ("environmental: its output names no file the run changed", "environmental",
                                     only_codes)
-    tail = " ".join(str(run.tail or "").split())[-120:]
+    if not by_names and pattern is not None:  # FTC-B3, FTC-B4: the names whatever the base did
+        if gate:
+            detail = _names_line(cmd, gate)
+        elif not empty:
+            detail = f"`{cmd[:60]}`: no failing test was read at the gate"
     message = f"`{cmd[:60]}` exit {run.exit_code} at the gate, {there} at the base: {why}"
     if by_names:
         message = message[:MESSAGE_LIMIT]
+    elif not gate:  # no output text beside the names
+        message = f"{message}: {' '.join(str(run.tail or '').split())[-120:]}"
     if verdict == "environmental":
-        gate_names = traceability.failing_names(run, pattern) if by_names and pattern is not None else None
-        signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
-        record = _base_record(cmd, run.exit_code, signature)
-        held = _base_answered(ctx, record, gate_names)
-        if held is not None:
-            return _Answered(status="pass", criterion=criterion, place=place, message=(
-                f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
-                f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
-        return _Environmental(status="fail", criterion=criterion, place=place, message=message, fix=FIX_STANDS,
-                              record=record, detail=detail,
-                              answered=_answered_names(gate_names) if gate_names is not None else "")
-    if by_names:
-        return _Named(status="fail", criterion=criterion, place=place, message=message, fix=FIX_COMMAND, detail=detail)
-    return _Named(status="fail", criterion=criterion, place=place, message=f"{message}: {tail}",
-                  fix=FIX_EMPTY if why.startswith("verified nothing") else FIX_COMMAND, detail=detail)
+        return _environmental(ctx, cmd, run, criterion, gate if by_names else None, message, detail)
+    fix = FIX_NO_TIME if no_time else FIX_EMPTY if empty else FIX_COMMAND
+    return _Named(status="fail", criterion=criterion, place=place, message=message, fix=fix, detail=detail)
 
 
 MESSAGE_LIMIT = 200  # the engine clips a finding's message to 200 characters
@@ -3398,10 +3546,12 @@ NAME_LIMIT = 120  # a failing name in the evidence (FTC-B3)
 NAMES_SHOWN = 5
 
 
-def _new_names(names: list[str]) -> str:
-    """FTC-B3: at most 5 names in the order the output first gave them, each clipped, then the count of the others."""
+def _new_names(names: list[str], total: int | None = None) -> str:
+    """FTC-B3: at most 5 names in the order the output first gave them, each clipped, then the count of the others
+    of the `total` (the names given, when no total is)."""
     shown = ", ".join(n[:NAME_LIMIT] for n in names[:NAMES_SHOWN])
-    return shown + (f" and {len(names) - NAMES_SHOWN} others" if len(names) > NAMES_SHOWN else "")
+    others = (len(names) if total is None else total) - min(len(names), NAMES_SHOWN)
+    return shown + (f" and {others} others" if others > 0 else "")
 
 
 def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, str]:
@@ -3415,16 +3565,16 @@ def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, st
                 f"{label}: no failing test was read at the gate")
     if not there:
         return ("no failing test was read: its output at the base commit holds no name the declared reading finds",
-                "fail", f"{label}: no failing test was read at the base commit")
+                "fail", f"{_names_line(cmd, gate)}; no failing test was read at the base commit")
     old = set(there)
     fresh = [n for n in gate if n not in old]
     if fresh:
-        text = f"{len(fresh)} failing at the gate and not at the base: {_new_names(fresh)}"
-        return f"caused by the change: {text}", "fail", f"{label}: {text}"
+        return (f"caused by the change: {len(fresh)} failing at the gate and not at the base", "fail",
+                _names_line(cmd, fresh, len(gate)))
     only = len(old - set(gate))
     return ("environmental: every failing test at the gate also fails at the base commit", "environmental",
             f"{label}: {len(gate)} failing at the gate, {len(there)} at the base; every one at the gate also fails at "
-            f"the base; {only} fail at the base only")
+            f"the base: {_new_names(gate)}; {only} fail at the base only")
 
 
 def _left_out(ctx: Any) -> list[str]:
@@ -3471,16 +3621,34 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
             if compare and getattr(run, "reason", "") == RUNNER_MISSING:  # RNS-B1
                 found.append(_compared(ctx, cmd, run, criterion))
             else:
-                found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
+                found.append(_find("fail", criterion, cmd[:80], _not_started_message(run),
+                                   FIX_NO_TIME if _no_time(run) else ""))
             continue
         lines.append(f"`{cmd}`: {'reused' if run.reused else 'run'}")
         if compare and run.finished and run.exit_code not in (0, None):
-            found.append(_compared(ctx, cmd, run, criterion))
+            verdict = _compared(ctx, cmd, run, criterion)
+            found.append(verdict)
+            if verdict.status != "pass" and getattr(verdict, "again", ""):  # FTC-B9: named apart from the failing ones
+                found.append(_Passed(status="pass", criterion=criterion, place=cmd[:80], message=verdict.again))
         elif run.timed_out or not run.finished or run.exit_code != 0:
-            tail = " ".join(str(run.tail or "").split())[-120:]
-            note = "not compared with the base commit: it did not finish at the gate; " if compare else ""
-            found.append(_find("fail", criterion, cmd[:80], f"{note}exit {run.exit_code}: {tail}", FIX_COMMAND))
+            found.append(_unfinished_at_gate(ctx, cmd, run, criterion, compare))
     return found or [_ok(criterion)], lines
+
+
+def _unfinished_at_gate(ctx: Any, cmd: str, run: Any, criterion: str, compare: bool) -> CheckFinding:
+    """A command that did not finish at the gate, or one that failed where nothing is compared (ts-code-evidence)."""
+    pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
+    names = traceability.failing_names(run, pattern) if pattern is not None else []
+    note = "not compared with the base commit: it did not finish at the gate; " if compare else ""
+    if compare and run.timed_out:
+        note += f"{NO_TIME}; "
+    detail = ""
+    if pattern is not None:
+        detail = (_names_line(cmd, names) if names
+                  else f"`{cmd[:60]}`: no failing test was read at the gate")
+    tail = "" if names else ": " + " ".join(str(run.tail or "").split())[-120:]
+    return _Named(status="fail", criterion=criterion, place=cmd[:80], message=f"{note}exit {run.exit_code}{tail}",
+                  fix=FIX_NO_TIME if run.timed_out else FIX_COMMAND, detail=detail)
 
 
 def _verify(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False) -> list[CheckFinding]:

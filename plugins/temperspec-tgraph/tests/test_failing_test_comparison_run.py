@@ -136,12 +136,12 @@ def test_ftc_ac2_a_base_run_that_names_no_failing_test_fails_the_check(repo: Pat
 
 def test_ftc_ac3_the_evidence_names_at_most_five_new_tests_then_a_count_and_no_output_text(
         repo: Path, tmp_path: Path) -> None:
-    # FTC-AC3
+    # FTC-AC3, AC 1: `old` fails at the base too, so it is counted and not named
     secret = "AssertionError: SECRETTEXT 1 != 2"
     five = [f"t{i}" for i in range(5)]
     got = gate_results(repo, tmp_path, files(["old"], 1), files(["old", *five], 1, secret))
     evidence = got[0]["evidence"]
-    assert all(n in evidence for n in five) and " others" not in evidence, evidence
+    assert all(n in evidence for n in five) and "and 1 others" in evidence, evidence
     assert "SECRETTEXT" not in evidence and all(len(m) <= 200 for m in got[0]["messages"])
 
 
@@ -153,7 +153,21 @@ def test_ftc_ac3_seven_new_tests_name_five_and_count_two(repo: Path, tmp_path: P
     evidence = got[0]["evidence"]
     assert "L" * 120 in evidence and "L" * 121 not in evidence, evidence
     assert "t4" in evidence and "t5" not in evidence and "t6" not in evidence
-    assert "and 2 others" in evidence, evidence
+    assert "and 3 others" in evidence, evidence
+
+
+@pytest.mark.parametrize("base, base_code, named", [
+    ([], 0, ["zq0", "zq1", "zq2", "zq3", "zq4"]),  # the base exits 0: nothing is read there
+    (["zq0", "zq1"], 1, ["zq2", "zq3", "zq4", "zq5", "zq6"]),  # 2 of the 7 fail at the base too
+])
+def test_ftc_ac3_seven_failures_name_five_whatever_the_base_did(
+        repo: Path, tmp_path: Path, base: list[str], base_code: int, named: list[str]) -> None:
+    # FTC-AC3, AC 1: 5 names, the count of the others and no other line of the output
+    seven = [f"zq{i}" for i in range(7)]
+    got = gate_results(repo, tmp_path, files(base, base_code), files(seven, 1, "AssertionError: SECRETTEXT"))
+    evidence = got[0]["evidence"]
+    assert [n for n in seven if n in evidence] == named and "and 2 others" in evidence, evidence
+    assert "SECRETTEXT" not in evidence, evidence
 
 
 def test_ftc_ac4_a_declared_reading_that_names_no_failing_test_at_the_gate_is_a_retry(
@@ -194,9 +208,19 @@ def test_ftc_ac5_the_pause_shows_the_counts_and_names_no_base_only_test(repo: Pa
 
 
 def test_ftc_ac5_two_commands_give_two_count_lines(repo: Path, tmp_path: Path) -> None:
-    # FTC-AC5
-    base = {**files(["a", "b"], 1), "failing2.txt": lines(["x", "y", "z"]), "code2.txt": "1"}
-    gate = {**files(["a"], 1), "failing2.txt": lines(["x", "y"]), "code2.txt": "1"}
+    # FTC-AC5: each command's line names its own stay-failing tests and none of the base-only ones
+    base = {**files(["alpha", "bravo"], 1), "failing2.txt": lines(["xray", "yankee", "zulu"]), "code2.txt": "1"}
+    gate = {**files(["alpha"], 1), "failing2.txt": lines(["xray", "yankee"]), "code2.txt": "1"}
     got = gate_results(repo, tmp_path, base, gate, command=f"{COMMAND}` and `{SECOND}", second=True)
     counts = [ln for ln in got[0]["evidence"].splitlines() if "failing at the gate" in ln]
     assert got[0]["environmental"] is True and len(counts) == 2, got[0]["evidence"]
+    assert "alpha" in counts[0] and "bravo" not in counts[0], counts
+    assert "xray" in counts[1] and "yankee" in counts[1] and "zulu" not in counts[1], counts
+    assert all("fails at the base" in ln or "fails at the base commit" in ln or "fail at the base" in ln
+               for ln in counts), counts
+
+
+def test_ftc_ac4_no_name_at_the_gate_is_said_also_when_the_base_exits_0(repo: Path, tmp_path: Path) -> None:
+    # FTC-AC4, AC 1
+    got = gate_results(repo, tmp_path, files([], 0), {"failing.txt": "boom\n", "code.txt": "1"})
+    assert got[0]["result"] == "FAIL" and "no failing test was read" in got[0]["evidence"], got[0]["evidence"]
