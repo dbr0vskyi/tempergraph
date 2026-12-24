@@ -74,21 +74,48 @@ specs: [plugins/tempergraph/docs/specs/run-detail-reading.spec.md, plugins/tempe
 Goal: the preview and the read-only verbs are compared so that neither a save of the run nor a reader's side file turns a sound tree red.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R2, R6 | `plugins/tempergraph/engine/tests/conftest.py` | DUR-AC24 | Add `hash_state(root)` beside `hash_tree`: the result of `hash_tree(root)` less every `*-shm` file and every `*-wal` file of at most 32 bytes (no frame), as DUR-B24 says, with that id in its docstring. `hash_tree` stays unchanged | | a reader's side files are no state, and every other file and folder of the tree is still compared |
+| 1.2 | test | R1, R6 | `plugins/tempergraph/engine/tests/test_self_check.py` | CHK-AC6 | `Previewing` takes an optional `threading.RLock` argument (its existing subclasses and callers stay valid). `test_a_preview_writes_no_state_and_spends_no_budget` wraps `SqliteSaver.put` and `SqliteSaver.put_writes` with `monkeypatch` so that both take that lock; the stand-in holds it from before its first hash until after its second, so no save of the run lands in between. Both hashes use `hash_state` with today's exclusions (`tickets/`, `checks/`, `command_runs`), and the test asserts that `checkpoints/demo.sqlite` is among the files compared. The comment on the test reads `CHK-AC6, AC 1, AC 2, AC 3` | | a preview writes no state and spends no budget, shown while the run saves nothing |
+| 1.3 | test | R2, R6 | `plugins/tempergraph/engine/tests/test_durability.py` | DUR-AC24 | New test: a paused thread, with a second writer (`open_saver`) opened before the drive and held so that the `-wal` holds records (assert it is over 32 bytes). Run `status`, `wait` and `detail`; after each, the `checkpoints` and `writes` rows read through `open_readonly` and `hash_state(root)` are unchanged. Close the holder and repeat the three reads with the same assertions | | `status`, `wait` and the run detail change nothing but a reader's side files |
+
 ### Phase 2: Counts instead of the clock
 
 Goal: the detail, the hook failure and the `now` stop record are proved by counted bytes, instructions, sleeps and polls, or by processor time.
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R2, R3, R6 | `plugins/tempergraph/engine/tests/test_detail.py` | RDD-AC2, RDD-AC23, RDD-AC24 | Remove `test_read_only_and_fast`, `DETAIL_K`, the `QUIET_*` values, `test_a_machine_ten_times_slower_passes_the_timing`, `test_code_ten_times_slower_fails_the_timing` and the imports then unused (`CEILING_S`, `scripted_timer`, `within_calibration` and the three helper tests of `conftest.py`). Add three tests, each commented with its spec ids and `AC 1, AC 2, AC 3`. RDD-AC2 (RDD-B6): on `_running_thread` with the run lock and a checkpoint writer held, build the detail 100 times and assert `hash_state` unchanged. RDD-AC23 (RDD-B32): for the paused fixture lengthened by 5 000 `check` records, and for `test_lost_runner.kill` with `spec_of()`, patch `io.open` and `builtins.open` so that a read of that `run.jsonl` goes through an `io.FileIO` subclass adding what `read`, `readinto` and `readall` return; assert size <= bytes <= 2 × size, and that one `read_text` counts exactly the size. RDD-AC24 (RDD-B33): count interpreter instructions of the calling thread (`sys.monitoring` `INSTRUCTION` events where it exists, else `sys.settrace` with `f_trace_opcodes`), garbage collection off, one build first to warm up; count at 5 000 added `check` records on `review` and at 10 000; assert the second is at most twice the first, and that the same counter gives a quadratic function a ratio over 2 | | reading the detail changes no state, reads the log at most twice and does work that grows no faster than the log |
+| 2.2 | test | R5, R6 | `plugins/tempergraph/engine/tests/conftest.py` | SCO-AC4 | `test_the_two_criteria_state_a_multiple_and_no_seconds` becomes `test_the_hook_criterion_states_a_multiple_and_no_seconds`, which reads the SCO-AC4 line of `supervision-cost.spec.md` only, with the same two assertions and the comment `SCO-AC4`; the comment above the helper tests names `test_supervision_cost.py` as the file that imports them | | the hook criterion states a multiple in the same process and no seconds |
+| 2.3 | test | R5, R6 | `plugins/tempergraph/engine/tests/test_supervision_cost.py` | SCO-AC4 | Import from `conftest.py` the three helper tests (`test_ten_times_slower_machine_passes_within_calibration`, `test_ten_times_slower_work_fails_within_calibration`, `test_the_hook_criterion_states_a_multiple_and_no_seconds`) so that the suite collects them. `test_hook_failure_is_safe` passes `timer=time.process_time` to `within_calibration`, sums the seconds the failing run asks `time.sleep` for and asserts at most 2.0 (SCO-B11); its comment reads `SCO-AC4, AC 4` | | a failing hook exits 0, says nothing and adds no large delay, by processor time or by sleeping |
+| 2.4 | test | R5, R6 | `plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py` | RCT-AC14 | `test_rct_ac14_a_now_request_is_recorded_when_taken` drops `recorded_after < 2.0`. It wraps `StopWatcher.check` and asserts: the watcher's `poll_s` is at most 1.0; no check that began after `request_stop` returned came back empty before the one that took the request; that one ran on the `stop-watcher` thread, began while the session's process group was alive, and had left the `stop_requested` record when it returned. `stop_when` records when `request_stop` returned; the two drain tests keep their observation window. The comment on the test reads `RCT-AC14, AC 4` | | a `now` request is recorded once, when the engine takes the file and within one poll interval, not at the next boundary |
 
 ### Phase 3: Given durations and the evidence
 
 Goal: the slowest-tests list is proved on durations the test gives, and the report holds the failures on purpose, the repeats and the search.
 Weight: heavy (long-running)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R4, R6 | `plugins/temperspec-tgraph/tests/test_package_suite_runner.py` | PTS-AC7 | `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` writes 25 empty tests and, in a folder of its own, a plugin `given_durations.py` whose `pytest_runtest_makereport` wrapper sets each report's `duration`: a distinct number of seconds per test for `call` (100 and up), 0 for `setup` and `teardown`. The plugin is added to `PYTEST_PLUGINS` after `conftest` and its folder to `PYTHONPATH`. It asserts that the `call` lines are exactly the 20 largest, each with its seconds, in falling order, on workers and with `-n 0`. The scratch files name no spec, record, id or folder of a repository a workflow runs on (PNT-B1). The comment on the test reads `PTS-AC7, task AC 5, AC 1, AC 2, AC 3` | | a run lists its 20 slowest tests with their seconds |
+| 3.2 | docs | R6 | `docs/tasks/fl1.report.md` | | Add a section `## Evidence` to the code report: for each changed test, the dependency of its old form, shown by making it fail on purpose (the preview with `SqliteSaver.put` sleeping 0.5 s; the detail with a 2 s sleep inside each build; PTS-AC7 with a teardown that sleeps 0.5 s; the hook test with a 1 s sleep in the failing run only; the `now` stop test with a 2.5 s delay in the watcher's check) and the new form passing under the same; the numbers of 50 repeats of every changed test alone and beside a process on every core (`-n 0`, temporary `parametrize` and load fixture, nothing of them committed); and the search of both test folders (`monotonic`, `perf_counter`, `duration_s`, `waited`, `hash_tree`, `stat_tree`, `rglob`) with each place of the plan's list, its quiet duration (`--durations=0`) beside its reason, and any place the list lacks classed by the same rule | | |
+
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/temperspec-tgraph && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
+
+The engine's live checks under `plugins/tempergraph/engine/tests/live`, among them `test_self_check.py` which carries a CHK id, are not run because they need a signed-in `claude` and `tempergraph.commands.json` lists them as never run.
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_self_check.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_detail.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/temperspec-tgraph/tests/test_package_suite_runner.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
