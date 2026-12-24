@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "tempergraph/upgrade/temperspec/0.14.0",
-  "base_commit": null,
+  "branch": "tg/temperspec/tel2",
+  "base_commit": "731addc860d6588494d4f8741cded0c20923ebd5",
   "root_kind": "sibling"
 }
