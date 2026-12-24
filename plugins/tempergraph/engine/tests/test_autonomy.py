@@ -37,9 +37,10 @@ def test_day_spend_and_room(tmp_path: Path) -> None:
     assert autonomy.day_spend(tmp_path, "demo") == 37.0
     t = {"workflow": "demo", "mode": "stable", "daily_cap_usd": 50}
     assert autonomy.room(t, tmp_path) == 13.0
-    assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode is not capped
-    assert autonomy.daily_cap("stable", None) == 50 and autonomy.daily_cap("stable", 10) == 10
-    assert autonomy.daily_cap("dev", 10) is None  # dev mode has no daily limit
+    assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode: judges and reviews are not capped
+    assert autonomy.daily_cap(None) == 50 and autonomy.daily_cap(10) == 10
+    # the loop's own proposals and trials hold the day's room in every mode (LOP-B1)
+    assert autonomy.day_room(t, tmp_path) == 13.0 and autonomy.day_room({**t, "mode": "dev"}, tmp_path) == 13.0
 
 
 def test_daily_cap_from_the_workflow_and_the_command_line(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -121,12 +122,12 @@ def test_prp_ac16_the_level_is_the_lowest_of_the_declared_the_machine_and_the_se
     # PRP-AC16 (PRP-B31): `prp.autonomy(spec, machine, setting)`
     from .fixtures.workflows import two_step
 
-    spec = two_step()  # declares nothing: `file`
-    assert prp.autonomy(spec) == "file" and prp.autonomy(spec, "record") == "record"
-    assert prp.autonomy(spec, None, "record") == "record"
+    spec = two_step()  # declares nothing: `propose` (PRP-AC17)
+    assert prp.autonomy(spec) == "propose" and prp.autonomy(spec, "record") == "record"
+    assert prp.autonomy(spec, None, "record") == "record" and prp.autonomy(spec, None, "file") == "file"
     assert prp.autonomy(spec, "record", "trial") == "record" and prp.autonomy(spec, "trial", "record") == "record"
-    assert prp.autonomy(spec, None, "trial") == "file"  # a setting never raises the level
-    assert prp.autonomy(spec, "bogus", "nonsense") == "file" and prp.autonomy(spec, None, None) == "file"
+    assert prp.autonomy(spec, None, "trial") == "propose"  # a setting never raises the level
+    assert prp.autonomy(spec, "bogus", "nonsense") == "propose" and prp.autonomy(spec, None, None) == "propose"
 
 
 def paused_then_resumed(repo: Path, monkeypatch: pytest.MonkeyPatch, task: str, between: Any = None,
@@ -188,7 +189,7 @@ def test_prp_ac16_the_setting_is_read_again_so_a_removed_one_leaves_the_declared
 
     write_setting(repo, loop_autonomy="record")
     t = paused_then_resumed(repo, monkeypatch, "H-2", remove)
-    assert t["autonomy"] == "file"
+    assert t["autonomy"] == "propose"  # PRP-AC17
 
 
 def test_prp_ac16_a_setting_never_raises_a_workflow_declared_at_record(repo: Path,
@@ -234,7 +235,8 @@ def test_prp_ac16_a_lost_runners_exit_reads_the_setting_too(repo: Path, monkeypa
     assert t["trigger"] == "runner_lost" and t["autonomy"] == "record"
 
 
-def test_the_loop_proposes_only_in_stable_mode_and_once_a_day(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_loop_proposes_in_every_mode_and_records_why_not(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-B23, LOP-B6: a `dev` ticket goes on to the proposal step as a `stable` one does
     stable_ticket(repo, "A-3", monkeypatch, autonomy="propose", package_root=None)
     t = json.loads(tickets()[0].read_text())
     log = repo / "loop.jsonl"
@@ -242,7 +244,7 @@ def test_the_loop_proposes_only_in_stable_mode_and_once_a_day(repo: Path, monkey
     assert autonomy.act(t, None, None, log)["proposal"] is None  # no package root
     assert autonomy.act({**t, "package_root": "x", "dry_run": True}, None, None, log)["proposal"] is None
     reasons = [json.loads(ln)["reason"] for ln in log.read_text().splitlines()]
-    assert reasons == ["no_package", "dry_run"]
+    assert reasons == ["no_package", "no_package", "dry_run"]
 
 
 def _fake(monkeypatch: pytest.MonkeyPatch, decision: str | None, issues: list[str] | None = None) -> list[str]:

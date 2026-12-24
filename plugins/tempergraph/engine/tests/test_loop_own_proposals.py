@@ -1,0 +1,608 @@
+"""The loop's own proposals in every mode, under the day's limit (spec `loop-own-proposals`, LOP; PRP-AC17).
+
+Stand-in sessions and `MemoryCodeHost` only: no model session and no real code host."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import re
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph import detach
+from tempergraph.catalog import Catalog
+from tempergraph.contracts import SessionRequest, SessionResult
+from tempergraph.durability import lock as durability_lock
+from tempergraph.executors.standins import answer, standin
+from tempergraph.improve import autonomy, child, record
+from tempergraph.improve import calibration as cal
+from tempergraph.improve import proposals as prp
+from tempergraph.improve import trials as trl
+from tempergraph.improve.codehost import CodeHostError, GhCodeHost, MemoryCodeHost
+from tempergraph.package.loader import load
+from tempergraph.store.layout import home_path, now_iso, state_root_path
+
+from .conftest import SRC
+from .fixtures.packages import minimal_package
+from .test_cli import cli
+from .test_grader_trial_case_set import BRIEF, STANCE, seed
+from .test_proposals import CLUSTER, PROMPT, RULE, git, patch
+from .test_run import registry
+
+WF = "release-notes"
+SPECS = SRC.parents[2] / "docs" / "specs"
+
+
+@pytest.fixture
+def pkg(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "detached")
+    monkeypatch.setattr(detach, "start", lambda *a, **k: True)
+    root = minimal_package(repo / "workflows")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "package")
+    return root
+
+
+def with_origin(repo: Path, tmp_path: Path) -> None:
+    remote = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+
+
+def finding(repo: Path, task: str, cause: str = "retries_spent") -> None:
+    record.append_findings(state_root_path(repo), WF, task, f"{WF}/{task}", [{
+        "kind": "finding", "thread": f"{WF}/{task}", "workflow": WF, "unit": "draft", "cause": cause,
+        "class": "fault", "side": "workflow", "count": 1, "fingerprint": "fp", "at": now_iso()}])
+
+
+def ticket(repo: Path, pkg: Path, **over: Any) -> dict[str, Any]:
+    return {"ticket_id": "t1", "thread": f"{WF}/T-1", "workflow": WF, "task_id": "T-1", "mode": "dev",
+            "state_root": str(state_root_path(repo)), "autonomy": "propose", "dry_run": False,
+            "package_root": str(pkg), "executor": "claude", "fingerprints": ["fp"], **over}
+
+
+def spent(repo: Path, usd: float) -> None:
+    root = state_root_path(repo)
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / "ledger.jsonl").open("a") as fh:
+        fh.write(json.dumps({"ts": now_iso(), "kind": "loop", "workflow": WF, "cost": {"reported": usd}}) + "\n")
+
+
+def judged(cost: float | None = 0.01, **kw: Any) -> SessionResult:
+    block = {"criteria": [{"n": n, "status": "MET", "evidence": "diff:1"} for n in (1, 2, 3)], "gap": False,
+             "confidence": 0.75}
+    return answer("```json\n" + json.dumps(block) + "\n```", tools=("Read",), cost=cost, **kw)
+
+
+def drafting(cost: float | None = 0.01, **kw: Any) -> Any:
+    def step(req: SessionRequest) -> SessionResult:
+        (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+        return answer(f"Changed the template.\nRULE: {RULE}", cost=cost, **kw)
+
+    return step
+
+
+def proposer(*, step: Any = None, judges: list[Any] | None = None) -> Any:
+    return standin("claude", steps=[step or drafting()], judges=judges if judges is not None else [judged()])
+
+
+def rows(path: Path) -> list[dict[str, Any]]:
+    return [json.loads(ln) for ln in path.read_text().splitlines()] if path.is_file() else []
+
+
+def act(repo: Path, t: dict[str, Any], ex: Any, host: Any = None, name: str = "l.jsonl") -> list[dict[str, Any]]:
+    """The proposal step of one ticket; its records."""
+    log = state_root_path(repo) / name
+    autonomy.act(t, registry(ex), host or MemoryCodeHost(), log)
+    return rows(log)
+
+
+def skips(recs: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    return [(r["step"], r["reason"]) for r in recs if r["kind"] == "loop_skipped"]
+
+
+def saved(repo: Path) -> list[dict[str, Any]]:
+    folder = prp.proposals_dir(state_root_path(repo))
+    return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))] if folder.is_dir() else []
+
+
+def finished_run(repo: Path, pkg: Path, task: str, ex: Any, host: MemoryCodeHost, mode: str = "dev",
+                 **hand: Any) -> list[dict[str, Any]]:
+    """A final exit of the package's workflow with one finding, handed to the loop child, which then drains it."""
+    finding(repo, task)
+    summary = {"lenses": {"friction": True}, "fault_fingerprints": ["fp"], "fingerprints": ["fp"],
+               "outcome_fingerprints": []}
+    spec = dataclasses.replace(load(pkg), improvement_mode=mode)
+    path = child.hand_off(state_root_path(repo), spec, task, f"{WF}/{task}", summary, dry_run=False,
+                          judge_executor="claude", home=home_path(), **hand)
+    assert path is not None
+    doc = json.loads(path.read_text())
+    doc.pop("artifact", None)
+    path.write_text(json.dumps({**doc, "review": "off"}))
+    child.drain(registry=registry(ex), host=lambda: host)
+    return rows(child.loop_log(state_root_path(repo), WF, task))
+
+
+def friction(req: Any) -> SessionResult:
+    return answer('```json\n{"findings": []}\n```', session_id="loop")
+
+
+# -- one proposal and one draft pull request a day ---------------------------------------------------------------
+
+def test_lop_ac1_a_dev_run_with_no_level_proposes_once_a_day(repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC1 (PRP-B23, LOP-B2, LOP-B3), AC 1, AC 7
+    with_origin(repo, tmp_path)
+    ex = standin("claude", steps=[drafting()], judges=[friction, judged(), friction])
+    host = MemoryCodeHost()
+    finished_run(repo, pkg, "T-1", ex, host)
+    (rec,) = saved(repo)
+    assert rec["author"] == "loop" and rec["state"] == "opened"
+    assert len(host.pulls) == 1 and host.pulls[0]["draft"] is True
+    second = finished_run(repo, pkg, "T-2", ex, host)
+    assert [c.kind for c in ex.calls].count("step") == 1 and len(host.pulls) == 1 and len(saved(repo)) == 1
+    assert skips(second) == [("propose", "one_per_day")]
+
+
+@pytest.mark.parametrize("how", ["variable", "setting"])
+@pytest.mark.parametrize("level", ["record", "file"])
+def test_prp_ac17_record_and_file_switch_proposing_off(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch,
+                                                       how: str, level: str) -> None:
+    # PRP-AC17 (PRP-B11, PRP-B31, PRP-B32), AC 2
+    spec = load(pkg)
+    code, doc, err = cli(repo, None, "improve", "backlog", WF, "--json", catalog=Catalog(specs={WF: spec}))
+    assert code == 0 and doc["autonomy"] == {WF: "propose"}, err
+    setting: dict[str, Any] = {}
+    if how == "variable":
+        monkeypatch.setenv("TEMPERGRAPH_AUTONOMY", level)
+    else:
+        setting = {"loop_autonomy": level}
+    ex = standin("claude", judges=[friction])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), **setting)
+    assert [c.kind for c in ex.calls if c.kind == "step"] == [] and saved(repo) == []
+    assert ("propose", "level") in skips(recs)
+
+
+# -- the day's limit ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("mode", ["dev", "stable"])
+def test_lop_ac2_a_day_without_room_starts_no_proposer(repo: Path, pkg: Path, mode: str) -> None:
+    # LOP-AC2 (LOP-B1), AC 3: no `daily_cap_usd`, 46 USD of the default 50 spent
+    spent(repo, 46.0)
+    ex = standin("claude", judges=[friction])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost(), mode=mode)
+    assert [s for s in skips(recs) if s[0] == "propose"] == [("propose", "daily_cap")]
+    assert [c.kind for c in ex.calls if c.kind == "step"] == [] and saved(repo) == []
+
+
+def at_trial(repo: Path, pkg: Path) -> None:
+    """The package declares autonomy `trial`."""
+    manifest = pkg / "tempergraph.json"
+    doc = json.loads(manifest.read_text())
+    manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "autonomy": "trial"}}))
+    git(repo, "commit", "-q", "-am", "at trial")
+
+
+@pytest.mark.parametrize(("judge_usd", "trial_cap"), [(46.0, None), (30.0, 20.0)])
+def test_lop_ac2_what_this_loop_child_has_spent_counts_against_the_day(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch, judge_usd: float, trial_cap: float | None) -> None:
+    # LOP-AC2 (LOP-B1, LOP-B5), AC 3: the child's own judge is paid before its ledger row is written
+    at_trial(repo, pkg)
+    seen: list[float] = []
+
+    def trial(root: Path, spec: Any, pid: str, run_arm: Any, **kw: Any) -> dict[str, Any]:
+        seen.append(kw["cap_usd"])
+        return {"trial_id": "tr1", "proposal_id": pid, "workflow": WF, "at": now_iso(), "decision": "not_shown",
+                "spend": {"total": 0.0}}
+
+    monkeypatch.setattr(trl, "trial", trial)
+
+    def dear(req: Any) -> SessionResult:
+        return answer('```json\n{"findings": []}\n```', session_id="loop", cost=judge_usd)
+
+    ex = standin("claude", steps=[drafting(0.0)], judges=[dear, judged(0.0)])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost())
+    if trial_cap is None:  # 4 USD of the default 50 is left
+        assert skips(recs) == [("propose", "daily_cap")] and saved(repo) == []
+        assert [c.kind for c in ex.calls if c.kind == "step"] == []
+    else:
+        assert seen == [pytest.approx(trial_cap)]
+
+
+def test_lop_ac3_a_workflow_at_file_records_level(repo: Path, pkg: Path) -> None:
+    # LOP-AC3 (PRP-B23, LOP-B6), AC 2
+    finding(repo, "T-1")
+    ex = standin("claude")
+    assert skips(act(repo, ticket(repo, pkg, autonomy="file"), ex)) == [("propose", "level")]
+    assert not ex.calls
+
+
+@pytest.mark.parametrize(("cap", "left"), [(50.0, 10.0), (1000.0, None)])
+def test_lop_ac4_the_trial_is_capped_at_the_lower_of_the_trial_cap_and_the_day(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch, cap: float, left: float | None) -> None:
+    # LOP-AC4 (LOP-B4, LOP-B5), AC 6
+    finding(repo, "T-1")
+    spent(repo, 40.0)
+    seen: list[float] = []
+
+    def trial(root: Path, spec: Any, pid: str, run_arm: Any, **kw: Any) -> dict[str, Any]:
+        seen.append(kw["cap_usd"])
+        return {"trial_id": "tr1", "proposal_id": pid, "workflow": WF, "at": now_iso(), "decision": "not_shown",
+                "spend": {"total": 0.0}}
+
+    monkeypatch.setattr(trl, "trial", trial)
+    host = MemoryCodeHost()
+    act(repo, ticket(repo, pkg, autonomy="trial", daily_cap_usd=cap), proposer(step=drafting(0.0),
+                                                                              judges=[judged(0.0)]), host)
+    per = trl.caps(load(pkg), None)[0]
+    assert per > 10 and seen == [pytest.approx(left if left is not None else per)]
+    assert not host.pulls
+
+
+def test_lop_ac4_a_trial_with_no_reviewed_case_is_refused_and_opens_nothing(repo: Path, pkg: Path) -> None:
+    # LOP-AC4 (LOP-B4, LOP-B5), AC 6; LOP-AC5 (LOP-B6): the refused trial's one record
+    (pkg / "evals" / "cases.json").write_text(json.dumps({"schema_version": 1, "cases": []}))
+    manifest = pkg / "tempergraph.json"
+    doc = json.loads(manifest.read_text())
+    manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "autonomy": "trial"}}))
+    git(repo, "commit", "-q", "-am", "no case, at trial")
+    ex = standin("claude", steps=[drafting()], judges=[friction, judged(), friction])
+    host = MemoryCodeHost()
+    recs = finished_run(repo, pkg, "T-1", ex, host)
+    assert [s for s in skips(recs) if s[0] in ("propose", "trial")] == [("trial", "refused")]
+    assert [p["author"] for p in saved(repo)] == ["loop"] and not host.pulls
+
+
+# -- why a run has no proposal (LOP-AC5, AC 5) -------------------------------------------------------------------
+
+def live_proposal(repo: Path) -> None:
+    (cluster,) = prp.clusters(state_root_path(repo), WF)
+    prp.save(state_root_path(repo), {"proposal_id": "p0", "workflow": WF, "state": "drafted", "author": "person",
+                                     "cluster": {"cluster_id": cluster["cluster_id"]}, "at": now_iso()})
+
+
+@pytest.mark.parametrize(("reason", "over"), [
+    ("level", {"autonomy": "record"}),
+    ("dry_run", {"dry_run": True}),
+    ("no_package", {"package_root": None}),
+    ("daily_cap", {"daily_cap_usd": 1.0}),
+    ("one_per_day", {}),
+    ("no_cluster", {"fingerprints": ["another"]}),
+    ("live_proposal", {}),
+    ("refused", {}),
+])
+def test_lop_ac5_each_reason_leaves_one_record(repo: Path, pkg: Path, reason: str, over: dict[str, Any]) -> None:
+    # LOP-AC5 (LOP-B6), AC 5
+    finding(repo, "T-1")
+    if reason == "one_per_day":
+        prp.save(state_root_path(repo), {"proposal_id": "p0", "workflow": WF, "state": "refused", "author": "loop",
+                                         "at": now_iso()})
+    if reason == "live_proposal":
+        live_proposal(repo)
+    ex = standin("claude")
+    if reason == "refused":  # a session that changes nothing: the proposal is not drafted
+        ex = standin("claude", steps=[answer("Nothing to change.\nRULE: " + RULE)])
+    assert skips(act(repo, ticket(repo, pkg, **over), ex)) == [("propose", reason)]
+
+
+def dies(req: SessionRequest) -> SessionResult:
+    raise RuntimeError("the session died")
+
+
+def fails_after_editing(req: SessionRequest) -> SessionResult:
+    """A session that says it failed, with an edit already made."""
+    return dataclasses.replace(drafting(0.5)(req), ok=False)
+
+
+@pytest.mark.parametrize(("step", "counted"), [(dies, 0.0), (fails_after_editing, 0.5)], ids=["raises", "returns"])
+def test_lop_ac5_a_proposer_session_that_fails_records_error(
+        repo: Path, pkg: Path, tmp_path: Path, step: Any, counted: float) -> None:
+    # LOP-AC5 (LOP-B6), AC 5: whether the session raises or returns its failure, nothing is judged or opened
+    with_origin(repo, tmp_path)
+    finding(repo, "T-1")
+    ex, host = standin("claude", steps=[step], judges=[judged()]), MemoryCodeHost()
+    child.process({**ticket(repo, pkg), "issue_repository": "acme/release-notes", "review": "off",
+                   "lenses": {"friction": False, "outcome": False}}, registry(ex), host)
+    assert skips(rows(child.loop_log(state_root_path(repo), WF, "T-1"))) == [("propose", "error")]
+    assert [c.kind for c in ex.calls] == ["step"] and not host.pulls
+    assert [p["state"] for p in saved(repo)] == ["refused"]
+    assert autonomy.day_spend(state_root_path(repo), WF) == counted
+
+
+def test_lop_ac5_a_loop_holding_the_lock_leaves_the_day_to_it(repo: Path, pkg: Path) -> None:
+    # LOP-AC5 (LOP-B2, LOP-B6), AC 1: a second loop child of the workflow starts no proposer
+    finding(repo, "T-1")
+    ex = standin("claude")
+    with durability_lock.exclusive(state_root_path(repo) / "locks" / "loop-proposal" / f"{WF}.lock"):
+        assert skips(act(repo, ticket(repo, pkg), ex)) == [("propose", "one_per_day")]
+    assert not ex.calls
+
+
+# -- what a proposal of the loop spends --------------------------------------------------------------------------
+
+def test_lop_b1_the_days_spend_counts_every_session_of_the_loops_proposal(repo: Path, pkg: Path) -> None:
+    # LOP-B1, AC 3
+    finding(repo, "T-1")
+    ex = proposer(step=drafting(0.5), judges=[judged(None, model="claude-sonnet-4-5", tokens=(1000, 500))])
+    act(repo, ticket(repo, pkg, autonomy="propose"), ex)
+    (rec,) = saved(repo)
+    assert rec["author"] == "loop"
+    assert rec["spend"]["sessions"] == 2 and rec["spend"]["reported"] == 0.5 and rec["spend"]["estimated"] > 0
+    assert autonomy.day_spend(state_root_path(repo), WF) == pytest.approx(0.5 + rec["spend"]["estimated"])
+
+
+def test_lop_b1_a_judge_session_that_fails_leaves_the_spend_counted(repo: Path, pkg: Path) -> None:
+    # LOP-B1, PRP-B23, AC 3
+    finding(repo, "T-1")
+
+    def broken(req: Any) -> Any:
+        raise RuntimeError("the judge died")
+
+    with pytest.raises(RuntimeError):
+        act(repo, ticket(repo, pkg), proposer(step=drafting(0.5), judges=[broken]))
+    (rec,) = saved(repo)
+    assert rec["author"] == "loop" and autonomy.day_spend(state_root_path(repo), WF) == 0.5
+
+
+def not_text(req: SessionRequest) -> SessionResult:
+    (req.workdir / "prompts" / "draft.md").write_bytes(b"\xff\xfe not text\n")  # the diff cannot be read
+    return answer(f"Changed.\nRULE: {RULE}", cost=0.5)
+
+
+@pytest.mark.parametrize(("step", "counted"), [(not_text, 0.5), (dies, 0.0)], ids=["after", "during"])
+def test_lop_b1_a_proposer_that_breaks_leaves_its_spend_and_takes_the_day(
+        repo: Path, pkg: Path, step: Any, counted: float) -> None:
+    # LOP-B1, LOP-B2, AC 3: a raise during or after the proposer session loses neither
+    left = repo.parent / f"{repo.name}.worktrees" / "improve--old.evals"  # PCI-B18: the record names it
+    left.mkdir(parents=True)
+    finding(repo, "T-1")
+    with pytest.raises((RuntimeError, UnicodeDecodeError)):
+        act(repo, ticket(repo, pkg), standin("claude", steps=[step]))
+    assert autonomy.day_spend(state_root_path(repo), WF) == counted
+    (rec,) = saved(repo)
+    assert rec["author"] == "loop" and rec["state"] == "refused"
+    assert [e["path"] for e in rec["leftover_evals"]] == [str(left)]
+    again = standin("claude")
+    assert skips(act(repo, ticket(repo, pkg), again, name="again.jsonl")) == [("propose", "one_per_day")]
+    assert not again.calls
+
+
+@pytest.mark.parametrize("ends", ["passes", "dies"])
+def test_lop_b10_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(repo: Path, pkg: Path,
+                                                                             ends: str) -> None:
+    # LOP-B10, AC 4: while its judge runs, and after a judge session that fails
+    finding(repo, "T-1")
+    root = state_root_path(repo)
+    host = MemoryCodeHost()
+    seen: list[Any] = []
+
+    def look() -> None:
+        code, doc, err = cli(repo, None, "attention", "--json", catalog=Catalog(specs={WF: load(pkg)}))
+        assert code == 0, err
+        (rec,) = saved(repo)
+        with pytest.raises(prp.ProposalError):
+            prp.open_pr(root, load(pkg), rec["proposal_id"], host, push=False)
+        seen.append(doc["proposals"])
+
+    def judge(req: Any) -> SessionResult:
+        look()
+        if ends == "dies":
+            raise RuntimeError("the judge died")
+        return judged()
+
+    ex = proposer(judges=[judge])
+    if ends == "dies":
+        with pytest.raises(RuntimeError):
+            act(repo, ticket(repo, pkg), ex, host)
+        look()  # the record stays as it was while the judge ran
+        assert seen == [[], []]
+    else:
+        act(repo, ticket(repo, pkg), ex, host)  # no origin to push to: the passed proposal stays drafted
+        assert seen == [[]] and saved(repo)[0]["state"] == "drafted"
+    assert not host.pulls
+
+
+def test_lop_b5_a_grader_trial_under_a_cap_shares_it_between_its_arms(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # LOP-B5, AC 6
+    seed(pkg)
+    seen: list[float | None] = []
+
+    def score(spec: Any, gate: str, ex: Any, *, cap_usd: float | None = None, **_kw: Any) -> dict[str, Any]:
+        seen.append(cap_usd)
+        us = cal.usable(spec, gate)[0]
+        return {"results": [{"case": u.case.case_id, "statuses": {c: "MET" for c in u.labels}} for u in us],
+                "usage": {"cost_usd": 12.0}, "partial": len(seen) == 2}
+
+    monkeypatch.setattr(cal, "score", score)
+    root, spec = state_root_path(repo), load(pkg)
+    rec = prp.record(root, spec, CLUSTER, patch(pkg, {BRIEF: STANCE}), author="person", rule=RULE)
+    out = trl.trial(root, spec, rec["proposal_id"], None, cap_usd=30.0, judge_executor=object())  # type: ignore[arg-type]
+    assert seen == [30.0, 18.0] and out["decision"] == "aborted"
+
+
+# -- a pull request that cannot open, and the proposal that waits -----------------------------------------------
+
+class Refusing(MemoryCodeHost):
+    def create_draft_pr(self, repo: str, head: str, base: str, title: str, body: str, labels: list[str]) -> str:
+        raise CodeHostError("no right to open a pull request")
+
+
+@pytest.mark.parametrize("opens", [True, False])
+def test_lop_ac7_the_runs_exit_code_is_the_same_whether_the_pull_request_opens(
+        repo: Path, pkg: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, opens: bool) -> None:
+    # LOP-AC7 (LOP-B9), AC 4: the loop runs inside the command here, so its failure could reach the exit code
+    with_origin(repo, tmp_path)
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    host = MemoryCodeHost() if opens else Refusing()
+
+    def run_step(req: SessionRequest) -> SessionResult:
+        (req.workdir / "notes.md").write_text("# Added\n# Changed\n# Fixed\n# Removed\n")
+        return answer("Wrote notes.md\nARTIFACT notes: notes.md")
+
+    ex = standin("claude", steps=[run_step, drafting()], judges=[judged(), judged(), judged()])
+    drain = child.drain
+
+    def with_a_finding(**kw: Any) -> list[dict[str, Any]]:
+        for path in child.tickets_dir(home_path()).glob("*.json"):  # a clean run has nothing to propose from
+            doc = json.loads(path.read_text())
+            doc.pop("artifact", None)
+            path.write_text(json.dumps({**doc, "review": "off", "fingerprints": ["fp"],
+                                        "lenses": {"friction": False, "outcome": False}}))
+        return drain(**kw, host=lambda: host)
+
+    monkeypatch.setattr(child, "drain", with_a_finding)
+    finding(repo, "T-0")
+    code, _, err = cli(repo, ex, "run", WF, "v1.2", "--task-id", "T-1", catalog=Catalog(specs={WF: load(pkg)}))
+    assert code == 0, err
+    (opened,) = [r for r in rows(child.loop_log(state_root_path(repo), WF, "T-1")) if r["kind"] == "loop_opened"]
+    assert bool(opened["pull_request"]) is opens
+
+
+@pytest.mark.parametrize("how", ["refuses", "unreachable", "no_gh"])
+def test_lop_ac7_a_pull_request_that_cannot_open_fails_nothing(repo: Path, pkg: Path, tmp_path: Path,
+                                                               monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+    # LOP-AC7 (LOP-B9), AC 4
+    with_origin(repo, tmp_path)
+    hosts: dict[str, Any] = {"refuses": Refusing(), "unreachable": MemoryCodeHost(down=True), "no_gh": GhCodeHost()}
+    if how == "no_gh":
+        monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None if name == "gh" else f"/usr/bin/{name}")
+    finding(repo, "T-1")
+    out = child.process({**ticket(repo, pkg), "issue_repository": "acme/release-notes", "review": "off",
+                         "lenses": {"friction": False, "outcome": False}}, registry(proposer()), hosts[how])
+    recs = rows(child.loop_log(state_root_path(repo), WF, "T-1"))
+    (opened,) = [r for r in recs if r["kind"] == "loop_opened"]
+    assert opened["pull_request"] is None and opened["error"]
+    assert [s for s in skips(recs) if s[0] == "propose"] == [] and out["acted"]["pull_request"] is None
+    (rec,) = saved(repo)
+    assert rec["state"] == "drafted" and not rec.get("pull_request")
+
+
+@pytest.mark.parametrize(("how", "says"), [("no_checkout", "git repository"), ("no_repository", "issue_repository")])
+def test_lop_ac7_nowhere_to_open_it_leaves_the_proposal_waiting(
+        repo: Path, pkg: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str, says: str) -> None:
+    # LOP-AC7 (LOP-B9), AC 4: no git checkout to push from, or no repository to open it in. The proposer and the
+    # package's validation need both, so the drafted proposal stands in for one that lost them
+    package = pkg
+    if how == "no_checkout":
+        package = tmp_path / "outside" / pkg.name
+        shutil.copytree(pkg, package)
+
+    def drafted(root: Path, spec: Any, cl: Any, ex: Any, **_kw: Any) -> dict[str, Any]:
+        rec = prp.record(root, spec, cl, patch(package, {"prompts/draft.md": PROMPT}), author="loop", rule=RULE)
+        if how == "no_repository":
+            object.__setattr__(spec, "issue_repository", "")
+        return rec
+
+    monkeypatch.setattr(prp, "propose", drafted)
+    finding(repo, "T-1")
+    recs = act(repo, ticket(repo, package), standin("claude"))
+    (opened,) = [r for r in recs if r["kind"] == "loop_opened"]
+    assert opened["pull_request"] is None and says in opened["error"]
+    (rec,) = saved(repo)
+    assert rec["state"] == "drafted" and not rec.get("pull_request")
+
+
+def waiting(pid: str, at: str, **over: Any) -> dict[str, Any]:
+    return {"schema_version": 1, "proposal_id": pid, "workflow": WF, "state": "drafted", "author": "loop",
+            "at": at, "untried": True, **over}
+
+
+def test_lop_ac8_attention_lists_the_loops_waiting_proposals(repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC8 (LOP-B10), AC 4
+    with_origin(repo, tmp_path)
+    spec = load(pkg)
+    catalog = Catalog(specs={WF: spec})
+    root = state_root_path(repo)
+
+    def listing() -> tuple[dict[str, Any], str]:
+        code, doc, err = cli(repo, None, "attention", "--json", catalog=catalog)
+        assert code == 0, err
+        code, text, err = cli(repo, None, "attention", catalog=catalog)
+        assert code == 0, err
+        return doc, str(text)
+
+    doc, text = listing()
+    assert doc["proposals"] == [] and "Nothing is waiting" in text
+    finding(repo, "T-1")
+    act(repo, ticket(repo, pkg), proposer(), Refusing())
+    (rec,) = saved(repo)
+    pid = rec["proposal_id"]
+    prp.save(root, waiting("p-older", "2026-01-01T00:00:00+00:00", state="shown_better", untried=False))
+    for name, over in (("p-person", {"author": "person"}), ("p-refused", {"state": "refused"}),
+                       ("p-open", {"pull_request": "https://example.test/a/b/pull/1"})):
+        prp.save(root, waiting(name, now_iso(), **over))
+    (prp.proposals_dir(root) / "p-broken.json").write_text("{not json")
+    before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    doc, text = listing()
+    assert {p: p.read_bytes() for p in root.rglob("*") if p.is_file()} == before  # nothing written
+    assert [p["id"] for p in doc["proposals"]] == ["p-older", pid]  # oldest first
+    got = doc["proposals"][1]
+    assert got["workflow"] == WF and got["untried"] is True and got["age_s"] >= 0
+    assert got["command"] == f"tempergraph improve open {pid}" and got["state_root"] == str(root)
+    assert doc["proposals"][0]["untried"] is False
+    assert "Nothing is waiting" not in text and doc["items"] == []
+    for line in (got["command"], "tempergraph improve open p-older", "untried", "shown_better", "drafted"):
+        assert line in text
+    ages = {p: ln for ln in text.splitlines() for p in ("p-older", pid) if ln.split()[1:2] == ["proposal"] and p in ln}
+    assert re.fullmatch(r"\d+h\d\dm", ages["p-older"].split()[0])  # the text form holds the age
+    assert re.fullmatch(r"\d+m", ages[pid].split()[0])
+    prp.save(root, waiting("p-older", "2026-01-01T00:00:00+00:00", state="opened"))
+    assert prp.open_pr(root, spec, pid, MemoryCodeHost())["state"] == "opened"
+    doc, text = listing()
+    assert doc["proposals"] == [] and "improve open" not in text
+
+
+# -- the report counts why nothing was proposed -----------------------------------------------------------------
+
+def test_imd_ac11_the_report_counts_why_the_loop_proposed_nothing(repo: Path, pkg: Path) -> None:
+    # IMD-AC11 (IMD-B22, IMD-B33), AC 5
+    root = state_root_path(repo)
+    catalog = Catalog(specs={WF: load(pkg)})
+    old = "2020-01-01T00:00:00+00:00"
+
+    def report() -> tuple[dict[str, Any], str]:
+        code, doc, err = cli(repo, None, "report", "--loop", "30d", "--json", catalog=catalog)
+        assert code == 0, err
+        code, text, err = cli(repo, None, "report", "--loop", "30d", catalog=catalog)
+        assert code == 0, err
+        (entry,) = [w for w in doc["workflows"] if w["workflow"] == WF]
+        return entry, str(text)
+
+    log = child.loop_log(root, WF, "T-1")
+    log.parent.mkdir(parents=True)
+    log.write_text("")
+    entry, text = report()
+    assert entry["proposal_skips"] == {} and "proposals skipped" not in text
+    lines = [("propose", "one_per_day"), ("propose", "one_per_day"), ("propose", "level"), ("trial", "refused"),
+             ("judges", "daily_cap"), ("trial_comment", "error"), ("pull_request_read", "error")]
+    recs = [{"ts": now_iso(), "kind": "loop_skipped", "step": step, "reason": reason} for step, reason in lines]
+    recs.append({"ts": old, "kind": "loop_skipped", "step": "propose", "reason": "no_cluster"})
+    log.write_text("".join(json.dumps(r) + "\n" for r in recs))
+    for pid, author in (("p1", "loop"), ("p2", "person")):
+        prp.save(root, waiting(pid, now_iso(), author=author))
+    entry, text = report()
+    assert entry["proposal_skips"] == {"level": 1, "one_per_day": 2, "refused": 1}
+    assert entry["funnel"]["proposals"] == 2 and entry["funnel"]["by_loop"] == 1
+    assert "proposals 2 (1 by the loop)" in text
+    assert "  proposals skipped: level 1, one_per_day 2, refused 1\n" in text
+
+
+# -- the spec itself (AC 8) --------------------------------------------------------------------------------------
+
+def test_the_spec_is_within_budget_and_each_behaviour_has_a_criterion() -> None:
+    # AC 8: the spec of the changed behaviours
+    text = (SPECS / "loop-own-proposals.spec.md").read_bytes()
+    assert len(text) <= 30720 and len(text.decode().splitlines()) <= 400
+    body = text.decode()
+    behaviours = re.findall(r"^### (\S+-B\d+)", body, re.M)
+    criteria = re.findall(r"^- (LOP-AC\d+) \(([^)]*)\)", body, re.M)
+    named = {b.strip() for _, ids in criteria for b in ids.split(",")}
+    assert set(behaviours) <= named
+    everywhere = [i for p in SPECS.glob("*.spec.md")
+                  for i in re.findall(r"^(?:### |- )(LOP-(?:B|AC)\d+)\b", p.read_text(), re.M)]
+    assert len(everywhere) == len(set(everywhere))

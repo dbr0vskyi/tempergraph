@@ -9,6 +9,7 @@ reason, never as zero (IMD-B22). Every parameter that decides a figure is printe
 from __future__ import annotations
 
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
@@ -166,7 +167,15 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
             "loop_spend": spend,
             "reviews": sum(1 for r in loop if r.get("kind") == "review_done"),
             "skipped_daily_cap": sum(1 for r in loop if r.get("kind") == "loop_skipped"
-                                     and r.get("reason") == "daily_cap")}
+                                     and r.get("reason") == "daily_cap"),
+            "proposal_skips": _proposal_skips(loop)}
+
+
+def _proposal_skips(loop: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """IMD-B33: how many `loop_skipped` records of the proposal step (LOP-B6) hold each reason."""
+    counts = Counter(str(r.get("reason")) for r in loop
+                     if r.get("kind") == "loop_skipped" and r.get("step") in ("propose", "trial"))
+    return dict(sorted(counts.items()))
 
 
 def cluster_rows(root: Path, workflow: str, spec: Any, reads: Reads | None = None) -> list[dict[str, Any]]:
@@ -221,6 +230,8 @@ def text(doc: Mapping[str, Any]) -> str:
         lines.append("  label coverage: " + (", ".join(f"{k} {v:.0%}" for k, v in cov.items()) if cov else "no gates"))
         lines.append(f"  reviews {w['reviews']}, days capped {w['skipped_daily_cap']}; held "
                      f"after release, saving: not derived ({NOT_DERIVED})")
+        if w["proposal_skips"]:
+            lines.append("  proposals skipped: " + ", ".join(f"{k} {n}" for k, n in w["proposal_skips"].items()))
         p, e, t = w["issue_precision"], w["fix_effect"], w["time_to_fix_days"]
         lines.append("  precision: " + (f"{p['value']:.0%} ({p['with_fix']} with a fix of {p['filed']} filed)"
                                          if p["value"] is not None

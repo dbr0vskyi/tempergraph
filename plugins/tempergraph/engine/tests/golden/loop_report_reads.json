@@ -63,6 +63,7 @@
       },
       "reviews": 0,
       "skipped_daily_cap": 0,
+      "proposal_skips": {},
       "clusters": [
         {
           "cluster_id": "07f7f63494afdaa9",
@@ -192,6 +193,7 @@
       },
       "reviews": 0,
       "skipped_daily_cap": 0,
+      "proposal_skips": {},
       "clusters": [
         {
           "cluster_id": "0c3d843b75c2f49a",
@@ -321,6 +323,7 @@
       },
       "reviews": 0,
       "skipped_daily_cap": 0,
+      "proposal_skips": {},
       "clusters": [
         {
           "cluster_id": "01a783eb3e68fe1f",

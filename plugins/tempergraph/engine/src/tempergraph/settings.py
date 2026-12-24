@@ -231,7 +231,8 @@ CATALOG: dict[str, Entry] = {
     # the share of its seconds a command's last finished run may take before a preview leaves it to the gate (LTG-B4)
     "self_check_defer_share": Entry(RUN, _float(0, 1), 0.8),
     "run_cost_cap_usd": Entry(RUN, _float(0)),
-    "daily_cap_usd": Entry(RUN, _float(0)),  # stable mode's self-improvement budget per day (SIL-B19, SIL-B20)
+    # the loop's budget per day: its own proposals and trials in every mode, its judges and reviews in stable mode
+    "daily_cap_usd": Entry(RUN, _float(0)),  # (SIL-B20, LOP-B1)
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)
     # an operator's hold: lowers the loop's autonomy, read again at each final exit, no default (PRP-B31)
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),

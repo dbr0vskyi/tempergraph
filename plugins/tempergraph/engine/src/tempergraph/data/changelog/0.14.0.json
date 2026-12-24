@@ -18,14 +18,43 @@
       "line": "The engine version 0.14.0 is opened; its change notes start here.",
       "group": "Release notes",
       "note": "The version is raised from 0.13.0 to 0.14.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+    },
+    {
+      "id": "E0.14.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": true,
+      "surface": "capability",
+      "subject": "The loop now drafts a change after a run in any mode, at most one a day per workflow, because a workflow that declares no autonomy level is at `propose`.",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "to keep filing without proposals, put {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} in a settings file"
+      },
+      "proof": [
+        "LOP-AC1",
+        "LOP-AC2",
+        "PRP-AC17"
+      ],
+      "line": "The loop now drafts a change after a run in any mode, at most one a day per workflow; `loop_autonomy` `file` stops it.",
+      "group": "Improvement loop",
+      "note": "The loop now drafts a change after a run in `dev` mode as in `stable`, at most one a day per workflow, and a workflow that declares no autonomy level is at `propose`, so a machine that was never configured starts proposer sessions and opens draft pull requests. No proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number), which now bounds the loop's proposals and trials in every mode. A settings file holding {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} restores filing without proposals. A proposal that no trial measured says so in its record and pull request; one whose pull request cannot open is listed by `attention`; `report --loop` counts why nothing was proposed."
     }
   ],
   "release": {
     "title": "Version 0.14.0 opened",
     "intro": "This version is opened for the next changes; its notes start here.",
-    "summary": "The engine version 0.14.0 is opened. No behaviour of the engine changes yet.",
+    "summary": "The engine version 0.14.0 is opened. The loop now drafts changes in any mode by default; its change notes say what else behaves differently.",
     "highlights": [
       "The change notes of 0.14.0 start here."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.14.0-2"
+        ],
+        "text": "**The loop now drafts a change after a run in any mode**, at most one a day per workflow, for a workflow that declares no autonomy level. To keep filing without proposals, put `{\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}}` in a settings file."
+      }
     ]
   }
 }

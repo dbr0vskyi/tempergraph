@@ -18,6 +18,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 ## Does not own
 
 - What decides whether an exit files, runs dry or is held, and the words that record it: `loop-filing-state.spec.md`
+- The limit on the loop's own proposals, in every mode: `loop-own-proposals.spec.md`
 
 ## Behaviours
 
@@ -189,7 +190,7 @@ WHEN the code host refuses or cannot be reached THE loop SHALL keep the payload,
 
 ### SIL-B20 Daily cap
 
-WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, from the workflow, a settings file or `--daily-cap`, [RST-B18, RST-B19, RST-B20, RST-B21](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records, and write `loop_skipped` with reason `daily_cap`; dev mode has no daily limit.
+WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, from the workflow, a settings file or `--daily-cap`, [RST-B18, RST-B19, RST-B20, RST-B21](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records, and write `loop_skipped` with reason `daily_cap`; dev mode skips no judge.
 
 - GIVEN stable mode and 50 USD spent today WHEN a run exits THEN records are written and `loop_skipped` says `daily_cap`
 

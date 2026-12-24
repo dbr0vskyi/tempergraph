@@ -1,6 +1,6 @@
-"""The loop's filing for this workflow: the package declares no dry run and no autonomy level, so the engine's default
-applies (engine spec loop-filing-state, LFS-B2, LFS-B7) and a final exit of a thread files its findings in the
-workflow's `issue_repository`. `--dry-run` holds one thread, a declared `loop_dry_run` holds the workflow, the
+"""The loop's filing for this workflow: the package declares no dry run and no autonomy level, so filing is the default
+(engine spec loop-filing-state, LFS-B2, LFS-B7), the level is `propose` (PRP-AC17), and a final exit of a thread files
+its findings in the workflow's `issue_repository`. `--dry-run` holds one thread, a declared `loop_dry_run` holds the workflow, the
 operator's hold at `record` holds everything, and `TEMPERGRAPH_LOOP=off` hands nothing to the loop. Each case is a
 fixture run of the package as committed through the engine's CLI, with stand-in sessions and a code host that lives in
 memory: nothing here reaches a real code host."""
@@ -107,7 +107,10 @@ def _exit(repo: Path, task: str, *argv: str, spec: Any = None) -> tuple[dict[str
     assert code == ExitCode.FINISHED, err
     (path,) = sorted(child.tickets_dir(Path(os.environ["TEMPERGRAPH_HOME"])).glob("*.json"))
     doc = json.loads(path.read_text(encoding="utf-8"))
-    path.write_text(json.dumps({**doc, "review": "off"}), encoding="utf-8")
+    # PRP-AC17: the package root is inside this repository, so a proposer at `propose` would make a git worktree and a
+    # branch here; the child drains the ticket at `file` (a ticket at `record` keeps its level)
+    held = {"autonomy": "file"} if doc["autonomy"] == "propose" else {}
+    path.write_text(json.dumps({**doc, "review": "off", **held}), encoding="utf-8")
     _name_a_failing_thing(repo, task)
     _second_thread(repo, task)
     host = MemoryCodeHost()
@@ -153,11 +156,11 @@ def _would_file(repo: Path, task: str, out: dict[str, Any]) -> None:
 
 
 def test_the_package_declares_no_dry_run_and_no_autonomy_level() -> None:
-    # LFS-B2: nothing in the package holds the filing, so the engine's default (file) applies
+    # LFS-B2, PRP-AC17: nothing in the package holds the filing, so filing is the default and the level is `propose`
     manifest = json.loads((ROOT / "tempergraph.json").read_text(encoding="utf-8"))
     assert "autonomy" not in (manifest.get("improvement") or {})
     assert SPEC.loop_dry_run is None
-    assert prp.autonomy(SPEC) == "file"
+    assert prp.autonomy(SPEC) == "propose"
     assert SPEC.issue_repository == "dbr0vskyi/tempergraph"
     assert phc._spec().loop_dry_run is None and phc._spec().package_root == SPEC.package_root
 
@@ -174,7 +177,7 @@ def test_a_final_exit_files_by_default_and_shows_the_source(repo: Path, home: Pa
     # LFS-B2, LFS-B7, HLF-AC1: no argument and no declaration: `filing` is `file` from the source `default`;
     # a second thread recorded the fingerprints, so one issue opens
     doc, out, host = _exit(repo, "H-1")
-    assert doc["dry_run"] is False and doc["autonomy"] == "file"
+    assert doc["dry_run"] is False and doc["autonomy"] == "propose"  # PRP-AC17
     assert (doc["filing"], doc["filing_source"]) == ("file", "default")
     assert "filed" in _ops(out) and host.issues and "would_file" not in _ops(out)
     for issue in host.issues:  # where it goes, its labels and its visible first line

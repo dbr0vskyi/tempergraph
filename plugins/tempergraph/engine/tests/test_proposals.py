@@ -7,6 +7,7 @@ import ast
 import dataclasses
 import difflib
 import json
+import re
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -371,14 +372,25 @@ def test_open_pushes_its_branch_and_opens_a_draft(repo: Path, pkg: Path, tmp_pat
     git(repo, "remote", "add", "origin", str(remote))
     root = state_root_path(repo)
     spec = load(pkg)
+    # LOP-AC6 (LOP-B7, LOP-B8, SEC-B9), AC 4: a canary in the cluster run's request, feedback and finding text
+    canary = "CANARY-7f3a91 orchid ledger quartz"
+    evidence = root / "runs" / "release-notes" / "T-1" / "evidence"
+    evidence.mkdir(parents=True)
+    (evidence / "record.json").write_text(json.dumps({"request": {"request": canary}, "feedback": [canary]}))
+    member_finding(root, "T-1", "fp", note=canary, text=canary)
     rec = prp.propose(root, spec, CLUSTER, proposer_ex({"prompts/draft.md": PROMPT}))
+    assert prp.load_proposal(root, rec["proposal_id"])["untried"] is True
     with pytest.raises(prp.ProposalError):  # a drafted proposal on its trial path is opened once decided
         prp.open_pr(root, spec, "nope", MemoryCodeHost())
     host = MemoryCodeHost()
     out = prp.open_pr(root, spec, rec["proposal_id"], host)
     assert out["state"] == "opened" and host.pulls[0]["draft"] is True
     assert host.pulls[0]["head"] == rec["branch"] and host.pulls[0]["base"] == "main"
-    assert RULE in host.pulls[0]["body"] and "Not trialled" in host.pulls[0]["body"]
+    body = host.pulls[0]["body"]
+    assert RULE in body and "Not trialled: nothing measured this change." in body
+    assert not re.search(r"\b(better|improves|improved)\b", body, re.I)
+    assert "CANARY" not in body + host.pulls[0]["title"] and "quartz" not in body
+    assert out["untried"] is True
     assert git(remote, "branch", "--list").split() == [rec["branch"]]  # only its own branch, never main
     down = MemoryCodeHost(down=True)
     rec2 = prp.propose(root, spec, CLUSTER, proposer_ex({"prompts/draft.md": PROMPT}))
@@ -497,6 +509,61 @@ def test_a_cap_stops_cleanly(repo: Path, pkg: Path) -> None:  # PRP-B7
     out = trl.trial(root, spec, rec["proposal_id"], run, cap_usd=200)
     assert out["decision"] == "aborted" and len(out["pairs"]) == 4  # 4 cases x 2 arms x $25 = $200
     assert len(run.calls) == 8
+
+
+def test_a_proposal_is_untried_until_a_trial_of_it_holds_a_pair(repo: Path, pkg: Path,
+                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    # LOP-AC6 (LOP-B7, LOP-B8), AC 4
+    monkeypatch.setattr(cal, "judged_gates", lambda spec: [])
+    cases(pkg, 3)
+    root, spec, rec = drafted(repo, pkg)
+    pid = rec["proposal_id"]
+    run = fake_runner({"A": [0] * 3, "B": [1] * 3})
+    none = trl.trial(root, spec, pid, run, cap_usd=0)  # aborted before its first pair
+    assert none["decision"] == "aborted" and not none["pairs"]
+    after = prp.load_proposal(root, pid)
+    assert after["untried"] is True
+    body = prp.report_body(after, none)
+    assert "Nothing measured this change: its trial holds no pair." in body
+    assert not re.search(r"\b(better|improves|improved)\b", body, re.I)
+    held = trl.trial(root, spec, pid, run)
+    assert held["pairs"]
+    tried = prp.load_proposal(root, pid)
+    assert tried["untried"] is False and "Nothing measured" not in prp.report_body(tried, held)
+    prp.save(root, {**tried, "state": "aborted"})
+    trl.trial(root, spec, pid, run, cap_usd=0)  # a later trial with no pair takes nothing back
+    assert prp.load_proposal(root, pid)["untried"] is False
+
+
+def test_a_record_written_without_untried_is_filled_from_its_trials(repo: Path, pkg: Path) -> None:
+    # LOP-AC6 (LOP-B7), AC 4
+    root, _spec, rec = drafted(repo, pkg)
+    old = {k: v for k, v in rec.items() if k != "untried"}
+    prp.save(root, old)
+    trl.save(root, {"trial_id": "t-empty", "proposal_id": rec["proposal_id"], "pairs": []})
+    assert prp.load_proposal(root, rec["proposal_id"])["untried"] is True
+    trl.save(root, {"trial_id": "t-pair", "proposal_id": rec["proposal_id"], "pairs": [{"result": "tie"}]})
+    assert prp.load_proposal(root, rec["proposal_id"])["untried"] is False
+
+
+def test_a_grader_trial_that_holds_a_pair_leaves_the_proposal_tried(repo: Path, pkg: Path,
+                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    # LOP-AC6 (LOP-B7), AC 4
+    from .test_grader_trial_case_set import BRIEF, STANCE, seed
+
+    def score(spec: Any, gate: str, ex: Any, **_kw: Any) -> dict[str, Any]:
+        held = cal.usable(spec, gate)[0]
+        return {"results": [{"case": u.case.case_id, "statuses": {c: "MET" for c in u.labels}} for u in held],
+                "usage": {"cost_usd": 0.0}, "partial": False}
+
+    monkeypatch.setattr(cal, "score", score)
+    seed(pkg)
+    root = state_root_path(repo)
+    spec = load(pkg)
+    rec = prp.record(root, spec, CLUSTER, patch(pkg, {BRIEF: STANCE}), author="person", rule=RULE)
+    assert prp.load_proposal(root, rec["proposal_id"])["untried"] is True
+    out = trl.trial_grader(root, spec, rec["proposal_id"], None, gate="draft")
+    assert out["pairs"] and prp.load_proposal(root, rec["proposal_id"])["untried"] is False
 
 
 def test_judge_graded_target_with_an_unmeasured_judge_spends_nothing(repo: Path, pkg: Path) -> None:  # PRP-AC4
