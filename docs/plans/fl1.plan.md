@@ -139,7 +139,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 6.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` alone (`B` 10); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, both collected from `test_supervision_cost.py`, under load (`B` 10) | | |
+| 6.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` alone (`B` 10); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, both collected from `test_supervision_cost.py`, under load (`B` 10) | ✓ 2026-12-24 | |
 
 ### Phase 7: Detail leaves the state unchanged
 

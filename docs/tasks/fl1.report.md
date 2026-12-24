@@ -26,16 +26,18 @@ Two injections differ from the plan's:
 
 | Series | Alone | Beside a busy process on every core |
 |---|---|---|
-| Preview writes no state | not run | 50 of 50, 1,044.95 s (10 batches of 5) |
+| Preview writes no state | 50 of 50, 872.80 s (5 batches of 10) | 50 of 50, 1,044.95 s (10 batches of 5) |
 | `now` stop record | 50 of 50, 220.54 s | 50 of 50, 77.30 s |
 | `status`, `wait`, detail change nothing | 50 of 50, 23.69 s | 50 of 50, 26.29 s |
-| Hook failure, all five cases | not run | not run |
-| Hook criterion states no seconds | not run | not run |
+| Hook failure, all five cases | not run | 50 of 50 for each case, 760.89 s together with the row below (5 batches of 10) |
+| Hook criterion states no seconds | not run | 50 of 50, in the same commands as the row above |
 | Run detail leaves the state root unchanged | not run | not run |
 | Run detail reads the log at most twice, `paused and lengthened` | not run | not run |
 | Run detail reads the log at most twice, `runner lost` | not run | not run |
 | Run detail work grows no faster than the log | not run | not run |
 | Slowest tests (PTS-AC7) | not run | not run |
+
+The preview's series alone was preceded by one more batch of 10, which passed and whose time was not captured; it is not counted.
 
 The `now` stop series took longer alone than under load (the loaded series was run twice, 77.45 s and 77.30 s, the second time checking that every busy process was still running when the last round ended). The cause was not looked into.
 
