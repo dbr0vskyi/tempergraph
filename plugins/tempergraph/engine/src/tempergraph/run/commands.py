@@ -348,6 +348,7 @@ class CommandRun:
     declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
     isolation: str = ""  # OSO-B15: `base layout` when the source's process was started in a base layout, else empty
     commits: list[str] = field(default_factory=list)  # CRR-B12 to CRR-B14: the commits the command is tied to
+    before_work: bool = False  # CRR-B18, CRR-B19: a preview ran or reused it while the workspace was not clean
 
     @property
     def ran_and_failed(self) -> bool:
@@ -376,7 +377,8 @@ class CommandRun:
                 **({"turn_spent": True} if self.turn_spent else {}),
                 **({"turn": self.turn} if self.turn else {}),
                 **({"tree_moved": True} if self.tree_moved else {}),  # TRN-B7: no key for a run that had its turn
-                **({"commits": list(self.commits)} if self.commits else {})}
+                **({"commits": list(self.commits)} if self.commits else {}),
+                **({"before_work": True} if self.before_work else {})}
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:

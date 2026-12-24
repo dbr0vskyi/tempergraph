@@ -331,17 +331,21 @@ class CheckContext:
             return None if found is None else reuse_key(cmd, self.workdir, pp, named, found)
 
         key = key_now() if asked else None
+        if self.preview and not asked:  # CRR-B19: a preview says it of a call that asked for no reuse too
+            tied = self._commits(cmd, False) or []
         org: outside_origin.Origin | None = None
         if key is not None and self.outside_results:  # OSO-B1 to OSO-B4: the base commit's declaration, read once
             org = outside_origin.origin(self.workdir, self.git.base if self.git is not None else "", cmd.argv,
                                         self.outside_program_folders, self.main_checkout)
         differs = org is not None and org.declaration_differs
         if key is not None:
-            hit = _stored(self.reuse_store, key, outside=org is not None and org.source is not None)
+            hit = _stored(self.reuse_store, key, outside=org is not None and org.source is not None,
+                          preview=self.preview)
             if hit is not None:
                 hit.python_path = pp
                 hit.left_out = named
                 hit.commits = list(tied)
+                hit.before_work = self._before_work(tied)
                 hit.declaration_differs = False  # OCR-B4: a stored run carries no mark of this call
                 self.runs.append(hit)
                 return hit
@@ -429,6 +433,7 @@ class CheckContext:
                 store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta(),
                              unit=self._unit())
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
+            r.before_work = self._before_work(tied)
             self._row(key, cmd, r, False)
         r.declaration_differs = differs  # after the row: a stored run carries no mark (OCR-B4)
         return r
@@ -466,7 +471,15 @@ class CheckContext:
             return
         reusable = key is not None and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ())
         _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable,
-               unit=self._unit())
+               meta={"preview_only": True} if r.before_work else None, unit=self._unit())
+
+    def _before_work(self, tied: Sequence[str]) -> bool:
+        """CRR-B18, CRR-B19: whether a preview judged a tied command while the workspace was not clean, or has no
+        commit."""
+        if not self.preview or not tied:
+            return False
+        now = gitmod.fingerprint(self.workdir)
+        return not now.head or bool(now.status)
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
                      pp: list[str], ov: list[str] | None = None) -> CommandRun:
@@ -978,8 +991,10 @@ def _tree_files(workdir: Path) -> list[str]:
     return [p for p in paths if not p.startswith(".tempergraph")]  # not the state root
 
 
-def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool = False) -> CommandRun | None:
-    """The stored run of the key; a row that names an outside source is returned only when `outside` (OCR-B3)."""
+def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool = False,
+            preview: bool = False) -> CommandRun | None:
+    """The stored run of the key; a row that names an outside source is returned only when `outside` (OCR-B3), and a row
+    a preview made of uncommitted work only to a preview (CRR-B18)."""
     if store is None:
         return None
     try:
@@ -993,6 +1008,8 @@ def _stored(store: Path | None, key: str, at_base: bool = False, outside: bool =
             continue
         if row.get("key") == key and bool(row.get("at_base")) == at_base:  # a base key never matches a workspace run
             if row.get("no_reuse"):  # CHK-B13: a run alone whose exit code its prefix never reuses is kept, not returned
+                continue
+            if row.get("preview_only") and not preview:
                 continue
             r = row["run"]
             if r.get("outcome") == "killed":  # KIL-B3: a killed row is never returned as reused
@@ -1141,7 +1158,7 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         isolation=str(doc.get("isolation") or ""),
         reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None,
         turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")),
-        commits=[str(c) for c in doc.get("commits") or []])
+        commits=[str(c) for c in doc.get("commits") or []], before_work=bool(doc.get("before_work")))
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
