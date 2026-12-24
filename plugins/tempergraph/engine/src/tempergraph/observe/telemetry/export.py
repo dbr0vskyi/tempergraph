@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.observe import sinks
-from tempergraph.observe.telemetry import config, delivery, spans, wire
+from tempergraph.observe.telemetry import config, delivery, names, spans, wire
 from tempergraph.run.log import RunLog
 
 MAX_WAITING = 2048  # spans queued or in flight for one sink (TEL-B34)
@@ -172,7 +172,8 @@ class LiveExport:
             self._build(final=False)
 
     def _build(self, *, final: bool) -> None:
-        """Queues the spans of this segment, and the thread's own, that are closed, or all at the end."""
+        """Queues the closed spans of this segment, and at the end all of them and the thread's own. The segment and
+        thread spans wait for the end: records written after `run_exit` still move their end (TSX-B1)."""
         segment = self.log.segment
         if segment is None:
             return
@@ -182,7 +183,8 @@ class LiveExport:
                                     dropped={segment: lane.lost()})
                 lane.resource = trace.resource
                 for span in trace.spans:
-                    if span.segment in (None, segment) and (final or span.closed):
+                    outer = span.parent_id is None or names.SEGMENT in span.attributes  # thread or segment
+                    if span.segment in (None, segment) and (final or span.closed and not outer):
                         lane.offer(span)
             except Exception:
                 if final:
