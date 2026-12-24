@@ -142,7 +142,7 @@ def hash_tree(root: Path) -> dict[str, str]:
 
 def hash_state(root: Path) -> dict[str, str]:
     """`hash_tree(root)` less a reader's side files, which are no state (DUR-B24): every `-shm` file, and every
-    `-wal` file of at most 32 bytes, a header with no record in it."""
+    `-wal` file of at most 32 bytes, a header with no record in it. The hashes of DUR-AC24 compare this."""
     out = hash_tree(root)
     for rel in list(out):
         if rel.endswith("-shm") or (rel.endswith("-wal") and (root / rel).stat().st_size <= 32):
