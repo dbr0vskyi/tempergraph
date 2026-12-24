@@ -128,7 +128,7 @@ def test_a_judged_case_with_no_new_field_keeps_its_row(tmp_path: Path) -> None: 
         "role": "regression", "trial": 1, "status": "passed", "graded_by": "judge", "attempts": 1,
         "first_attempt": True, "cost_usd": 0.02, "failures": [], "binding": suites.step_binding(spec, "j"),
         "artifacts": [], "partial": False, "workflow": spec.name}
-    assert "UPSTREAM a" not in ex.calls[0].request.prompt  # the one step alone, with no way back
+    assert "UPSTREAM <unit>" not in ex.calls[0].request.prompt  # no back target: no upstream claim is offered
     assert ex.calls[0].kind == "step" and len(ex.calls) == 2
 
 

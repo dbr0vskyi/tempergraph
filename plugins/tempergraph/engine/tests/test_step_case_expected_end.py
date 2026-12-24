@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from tempergraph.api import CheckResult, Escalation, Gate, Judge, Map, Routing, Script, Step, Value, Workflow
-from tempergraph.contracts import CheckFinding, InfraCause, SessionRequest, SessionResult
+from tempergraph.contracts import CheckFinding, InfraCause, ProbeReport, SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
 
@@ -61,7 +61,9 @@ def package(root: Path) -> Any:
                   escalation=Escalation(to="large", stages={}),
                   gate=Gate(judge=Judge(stance="V.", model="large"), criteria=[crit("c2"), crit("c5")],
                             retry_budget=3)),
-        "v": Step(prompt="V {request}", tools=["read", "write"], produces={"verdict": Value(optional=True)},
+        "f": judged(on_budget_spent="fallback", fallback="v", retry_budget=1),
+        "h": judged(on_fail="fallback", fallback="v"),
+        "v":Step(prompt="V {request}", tools=["read", "write"], produces={"verdict": Value(optional=True)},
                   gate=Gate(check=moded, judge=Judge(stance="V."), criteria=[crit("c-read")])),
     }
     spec = named(Workflow(order=list(units), units=units, issue_repository="acme/x", improvement_mode="dev",
@@ -203,6 +205,23 @@ def test_an_infrastructure_failure_is_neither_passed_nor_failed(tmp_path: Path) 
     figures = suites.figures([row])
     assert (figures["counted"], figures["pass_at_1"]) == (0, None)
     assert suites.suite_status("regression", [row]) == "incomplete"
+
+
+@pytest.mark.parametrize(("unit", "attempts"), [("f", 2), ("h", 1)])  # on a spent budget, on a failure
+def test_a_trial_takes_no_fallback(tmp_path: Path, unit: str, attempts: int) -> None:  # STC-AC15, AC 3
+    case(tmp_path, unit, mode="fail", covered=False)
+    row, ex = one(tmp_path, [says("Done.")] * attempts)
+    assert (row["status"], row["attempts"], kinds(ex)) == ("failed", attempts, ["step"] * attempts), row
+
+
+def test_a_trial_refused_at_its_start_is_invalid(tmp_path: Path) -> None:  # STC-AC15, AC 3
+    case(tmp_path, "b", expect_end="blocked")
+    ex = standin("claude", probe_report=ProbeReport(ok=False, reason="signed_out"))
+    got = suites.run(package(tmp_path), "step", tmp_path / "state", registry=registry(ex), executor=ex,
+                     judge_state=never)
+    (row,) = got["results"]
+    assert (row["status"], ex.calls) == ("invalid", []), row
+    assert suites.figures([row])["counted"] == 0
 
 
 def test_a_met_end_is_a_first_attempt_pass_and_a_step_that_went_on_is_neither(tmp_path: Path) -> None:

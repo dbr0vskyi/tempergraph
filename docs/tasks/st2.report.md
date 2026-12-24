@@ -22,6 +22,7 @@ What the step's own runs of single test files showed, each from `plugins/temperg
 - Phase 2: the step-case files for artifacts, mapped item, expected end, assertions and no judge: 63 passed.
 - Phase 3: `tests/test_eval_unit_filter.py` (3 passed), `tests/test_shell_skills.py` (passed), `ruff check` on the changed Python files.
 - Final join: `tests/test_step_case_artifacts.py` and `tests/test_step_case_assertions.py`: 25 passed.
+- After the review's finding on STC-AC12 and STC-AC15: `tests/test_step_case_expected_end.py` and `tests/test_step_case_no_judge.py`: 30 passed. The STC-AC12 test now asserts that no upstream claim is offered at all, and new cases cover a gate with a fallback and a trial refused at its start.
 
 The plan's verification commands are run once, through the preview, after this report is written; the gate's run is the evidence:
 
