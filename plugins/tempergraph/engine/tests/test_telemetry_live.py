@@ -22,7 +22,7 @@ from tempergraph.store.layout import home_path, run_dir, state_root_path
 from .fixtures.workflows import two_step
 from .test_cli import cli
 from .test_run import DRAFT, NO_SLEEP, REVIEW, go, judge, records, registry, verdict_block
-from .test_telemetry_delivery import Fake, hanging, recording, refusing, spans_of
+from .test_telemetry_delivery import Fake, Receiver, hanging, recording, refusing, spans_of, stand_in
 
 CANARY = "canary-live-5"
 INSTALL = "-m pip install 'tempergraph[otel]'"
@@ -145,14 +145,26 @@ def test_no_otlp_sink_sends_nothing(monkeypatch: pytest.MonkeyPatch, repo: Path)
     assert fake.sent == [] and fake.schemes == [] and exports(repo) == []
 
 
-def test_a_sink_alone_sends_the_trace(monkeypatch: pytest.MonkeyPatch,
-                                      repo: Path) -> None:  # TEL-AC20, TEL-AC6, AC 5
-    fake = recording(monkeypatch)
-    configure({})
-    out = go(repo, happy())
+def test_a_sink_alone_sends_the_trace(monkeypatch: pytest.MonkeyPatch, repo: Path,
+                                      caplog: pytest.LogCaptureFixture) -> None:  # TEL-AC20, TEL-AC6, AC 3, AC 5
+    caplog.set_level(logging.DEBUG)
+    stand_in(monkeypatch)
+    headers = home_path() / "config" / "headers"
+    headers.mkdir(parents=True)
+    (headers / "obs").write_text(f"x-api-key: {CANARY}\n", encoding="utf-8")
+    receiver = Receiver()
+    try:
+        configure({"endpoint": f"http://127.0.0.1:{receiver.port}", "headers_profile": "obs"})
+        out = go(repo, happy())
+    finally:
+        receiver.close()
     assert out.exit_code is ExitCode.FINISHED and out.warnings == []
-    assert all(set(d) == {"resourceSpans"} for d in fake.sent)  # spans and no metric
-    got = sent_spans(fake)
+    documents = [json.loads(data) for _, _, data in receiver.requests]
+    assert all(set(d) == {"resourceSpans"} for d in documents)  # spans and no metric
+    for path, sent_headers, _ in receiver.requests:
+        assert path == "/v1/traces" and ("x-api-key", CANARY) in sent_headers
+    assert CANARY not in json.dumps(records(repo)) + caplog.text
+    got = [s for d in documents for s in spans_of(d)]
     assert sorted(s["spanId"] for s in got) == sorted(s.span_id for s in whole_trace(repo))  # each once, all
     [row] = exports(repo)
     assert row | {"sent": len(got), "dropped": {}, "outbox": 0, "reason": None, "sink": "obs"} == row

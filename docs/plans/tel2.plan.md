@@ -1,7 +1,7 @@
 ---
 task: tel2
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/telemetry-export.spec.md, plugins/tempergraph/docs/specs/telemetry-stored-export.spec.md, plugins/tempergraph/docs/specs/telemetry-trace-mapping.spec.md, plugins/tempergraph/docs/specs/telemetry-content-levels.spec.md, plugins/tempergraph/docs/specs/central-run-stats.spec.md, plugins/tempergraph/docs/specs/run-events.spec.md, plugins/tempergraph/docs/specs/security.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md]
 ---
 

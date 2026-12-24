@@ -79,7 +79,7 @@ def by_id(found: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def test_a_receiver_started_afterwards_gets_the_thread_as_one_trace_with_no_text(
-        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-AC15, AC 7
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-AC15, AC 1, AC 7
     out = start(two_step(), "T-1", {"request": f"Release notes {CANARY}"}, repo, registry(working()),
                 RunSettings(sleep=lambda s: None))
     assert out.exit_code is ExitCode.FINISHED, out.message
@@ -89,9 +89,19 @@ def test_a_receiver_started_afterwards_gets_the_thread_as_one_trace_with_no_text
         configure({"endpoint": f"http://127.0.0.1:{receiver.port}"})
         before = hash_tree(state_root_path(repo))
         doc = export(repo, "demo/T-1")
+        first = len(receiver.requests)
+        export(repo, "demo/T-1")
     finally:
         receiver.close()
-    got = [s for _, _, data in receiver.requests for s in spans_of(json.loads(data))]
+    got, again = ([s for _, _, data in part for s in spans_of(json.loads(data))]
+                  for part in (receiver.requests[:first], receiver.requests[first:]))
+    assert by_id(again) == by_id(got)  # a repeated export gives the same trace
+    above = next(s for s in got if s["name"] == names.ROWS["gate"].name.format(unit="draft"))
+    nesting = [above["name"]]
+    while above.get("parentSpanId"):
+        above = by_id(got)[above["parentSpanId"]]
+        nesting.append(above["name"])
+    assert nesting == ["gate draft", "attempt 1", "unit draft", SEGMENT, THREAD]
     assert hash_tree(state_root_path(repo)) == before
     assert (doc["sink"], doc["threads"], doc["spans_sent"], doc["spans_queued"], doc["unread"]) == (
         "obs", 1, len(got), 0, [])

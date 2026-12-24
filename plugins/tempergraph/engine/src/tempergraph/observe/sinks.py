@@ -768,7 +768,7 @@ def live(home: Path, source: str | None, state_root: Path | None = None) -> dict
         sink = find(home, source, state_root)
         if sink is None:
             raise SinkConfigError(f"no `directory` sink named {source!r} is configured")
-        folders =[sink.path / "machines"]
+        folders = [sink.path / "machines"]
     else:
         folders = [home / "fleet" / s.name / "machines" for s in load(home, state_root)]
     for f in folders:
