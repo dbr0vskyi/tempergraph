@@ -14,7 +14,7 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionRequest, SessionResult
-from tempergraph.durability.control import NotLive, request_stop
+from tempergraph.durability.control import NotLive, StopWatcher, TakenStop, request_stop
 from tempergraph.executors.standins import DECLARED
 from tempergraph.run.runner import RunSettings, start
 from tempergraph.store.layout import run_dir, state_root_path
@@ -59,9 +59,9 @@ def kinds(repo: Path) -> list[dict[str, Any]]:
 
 def stop_when(repo: Path, pid_file: Callable[[], Path | None], mode: Literal["now", "drain"] = "now",
               watch: bool = False) -> tuple[threading.Thread, dict[str, Any]]:
-    """A thread that writes a request once the pid file holds the process and group of the open launch. With `watch`
-    it then reads the log: when a `stop_requested` record shows (`recorded_after`), and what the log and the process
-    group held 2 s after the request (`at_2s`)."""
+    """A thread that writes a request once the pid file holds the process and group of the open launch, and records
+    when `request_stop` returned (`returned`). With `watch` it then holds for 2 s and reads what the log and the
+    process group hold (`at_2s`)."""
     seen: dict[str, Any] = {}
 
     def run() -> None:
@@ -77,14 +77,12 @@ def stop_when(repo: Path, pid_file: Callable[[], Path | None], mode: Literal["no
                 try:
                     seen["requested"] = time.monotonic()
                     request_stop(state_root_path(repo), "demo", "T-1", mode)
+                    seen["returned"] = time.monotonic()
                 except NotLive:
                     time.sleep(0.05)
                     continue
-                while watch and time.monotonic() - seen["requested"] < 2.0:
-                    if "recorded_after" not in seen and any(r["kind"] == "stop_requested" for r in kinds(repo)):
-                        seen["recorded_after"] = time.monotonic() - seen["requested"]
-                    time.sleep(0.05)
                 if watch:
+                    time.sleep(max(0.0, seen["requested"] + 2.0 - time.monotonic()))
                     seen["at_2s"] = {"records": [r["kind"] for r in kinds(repo)], "alive": alive(seen["pgid"])}
                 return
             time.sleep(0.05)
@@ -170,14 +168,36 @@ def test_rct_ac16_now_in_the_check_worker_leaves_no_check_record(repo: Path, tmp
     assert not [r for r in recs if r["kind"] in ("check", "gate")], [r["kind"] for r in recs]
 
 
-def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Path) -> None:
-    # RCT-AC14
+def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Path,
+                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    # RCT-AC14, AC 4
+    pid_file = tmp_path / "pids" / "draft.1.step.pid.json"
+    checks: list[dict[str, Any]] = []
+    real = StopWatcher.check
+
+    def check(watcher: StopWatcher) -> TakenStop | None:
+        began = time.monotonic()
+        group_alive = pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"])
+        got = real(watcher)
+        checks.append({"began": began, "took": got is not None, "poll_s": watcher.poll_s,
+                       "thread": threading.current_thread().name, "alive": group_alive,
+                       "recorded": any(r["kind"] == "stop_requested" for r in kinds(repo))})
+        return got
+
+    monkeypatch.setattr(StopWatcher, "check", check)
     ex = executor(tmp_path / "pids", hang_step=True, steps=[writes_notes], judges=[judge()])
-    t, seen = stop_when(repo, lambda: tmp_path / "pids" / "draft.1.step.pid.json", watch=True)
+    t, seen = stop_when(repo, lambda: pid_file)
     start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
     t.join(10)
-    assert "recorded_after" in seen, "no stop_requested record"
-    assert seen["recorded_after"] < 2.0  # RCT-B7: when the engine takes the file, not at the next boundary
+    assert "returned" in seen, "no request was written"
+    first = next((i for i, c in enumerate(checks) if c["took"]), None)
+    assert first is not None, "no check took the request"
+    took = checks[first]
+    assert took["poll_s"] <= 1.0
+    # no check that began after the request was there came back empty: the record follows within one poll interval
+    assert not [c for c in checks[:first] if c["began"] > seen["returned"]]
+    # RCT-B7: the watcher takes it while the session runs, and records it then, not at the next boundary
+    assert took["thread"] == "stop-watcher" and took["alive"] and took["recorded"]
     taken = [r for r in kinds(repo) if r["kind"] == "stop_requested"]
     assert len(taken) == 1 and taken[0]["mode"] == "now"
 

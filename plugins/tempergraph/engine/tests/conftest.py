@@ -180,8 +180,8 @@ def scripted_timer(calibration_s: float, work_s: float) -> Callable[[], float]:
     return lambda: next(clock)
 
 
-# The tests of the helper sit here, beside it; `test_detail.py` imports them so that the suite collects them (pytest
-# collects no test from a conftest itself).
+# The tests of the helper sit here, beside it; `test_supervision_cost.py` imports them so that the suite collects them
+# (pytest collects no test from a conftest itself).
 
 
 def test_ten_times_slower_machine_passes_within_calibration() -> None:  # AC 1 (task i288)
@@ -197,12 +197,11 @@ def test_ten_times_slower_work_fails_within_calibration() -> None:  # AC 2 (task
         within_calibration(lambda: None, lambda: None, k=4.0, timer=scripted_timer(10_000.0, CEILING_S))
 
 
-def test_the_two_criteria_state_a_multiple_and_no_seconds() -> None:  # AC 3 (task i288)
-    for spec, criterion in (("run-detail-document.spec.md", "RDD-AC2"), ("supervision-cost.spec.md", "SCO-AC4")):
-        [line] = [ln for ln in (DOCS / "specs" / spec).read_text(encoding="utf-8").splitlines()
-                  if ln.startswith(f"- {criterion} ")]
-        assert "multiple" in line and "same process" in line
-        assert not re.search(r"\b\d+\s?(?:ms|s)\b", line), line
+def test_the_hook_criterion_states_a_multiple_and_no_seconds() -> None:  # SCO-AC4
+    [line] = [ln for ln in (DOCS / "specs" / "supervision-cost.spec.md").read_text(encoding="utf-8").splitlines()
+              if ln.startswith("- SCO-AC4 ")]
+    assert "multiple" in line and "same process" in line
+    assert not re.search(r"\b\d+\s?(?:ms|s)\b", line), line
 
 
 # --- nested runs and the guard of the real folders (TST-B4, TST-B5) --------------------------------------------

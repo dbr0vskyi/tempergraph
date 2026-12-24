@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -17,7 +18,15 @@ from tempergraph.observe import supervision_cost as sco
 from tempergraph.observe import supervision_report as sup
 from tempergraph.store.layout import home_path, state_root_path
 
-from .conftest import CEILING_S, hash_tree, scripted_timer, within_calibration
+from .conftest import (  # noqa: F401  (three tests of the helper live in conftest.py; importing collects them)
+    CEILING_S,
+    hash_tree,
+    scripted_timer,
+    test_ten_times_slower_machine_passes_within_calibration,
+    test_ten_times_slower_work_fails_within_calibration,
+    test_the_hook_criterion_states_a_multiple_and_no_seconds,
+    within_calibration,
+)
 from .test_cli import cli
 from .test_run import DRAFT, REVIEW, go, judge
 
@@ -281,7 +290,7 @@ def test_engine_sessions_write_nothing(repo: Path, tmp_path: Path, monkeypatch: 
 
 
 @pytest.mark.parametrize("kind", ["session", "person_turn", "engine_call", "usage", "end"])
-def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind: str) -> None:  # SCO-AC4
+def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind: str) -> None:  # SCO-AC4, AC 4
     transcript = tmp_path / "t.jsonl"
     _transcript(transcript)
     real = sco.append
@@ -305,13 +314,23 @@ def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind
         # journal and its saved transcript offset (the `Stop` hook writes one) are not the failing run's.
         hooks("S8")
 
+    slept: list[float] = []  # the seconds the failing run asks to sleep: processor time does not count them
+    real_sleep = time.sleep
+
+    def sleep(seconds: float) -> None:
+        slept.append(seconds)
+        real_sleep(seconds)
+
     def failing_hooks() -> None:
         monkeypatch.setattr(sco, "append", broken)
+        monkeypatch.setattr(time, "sleep", sleep)
         hooks("S9")
         monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
         assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
 
-    within_calibration(failing_hooks, healthy_hooks, k=HOOK_K)
+    # processor time: waiting for a processor on a busy machine does not count
+    within_calibration(failing_hooks, healthy_hooks, k=HOOK_K, timer=time.process_time)
+    assert sum(slept) <= 2.0, f"the failing run asked to sleep {sum(slept):g} s"  # SCO-B11
     assert injected and set(injected) == {"S9"}, f"no {kind} entry was written in the failing run"
 
 
