@@ -1,0 +1,6 @@
+{
+  "mode": "worktree",
+  "branch": "tg/temperspec/es1",
+  "base_commit": "9ac6be0ed077a0d6ab1d5cbd04f155099bc35098",
+  "root_kind": "sibling"
+}

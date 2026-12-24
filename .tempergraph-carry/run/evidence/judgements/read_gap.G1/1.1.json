@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/es1.triage.md:69 is answered and the other checked claims hold (spec 81, 87; suites.py:690-727, 798-804, 832-840; cli/improve.py:276-279; calibration.py:635; bench.py:323). One claim is wrong: the finding says a suite entry has no 'finished count', but suites.py:785 returns \"trials\": len(rows) and suites.py:836,840 put it in the entry as figures; each row is taken only…",
+      "fix": "Say the entry already counts the run's recorded rows as figures.trials (and counted), and lacks only a planned count, a total cost and a partial flag.",
+      "status": "PARTIAL",
+      "place": "gap_finding G1, the sentence 'a suite entry has no planned count, finished count, total cost or partial flag'; plugins/tempergraph/engine/src/tempergraph/improve/suites.py:785",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

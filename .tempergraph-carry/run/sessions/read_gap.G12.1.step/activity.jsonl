@@ -1,0 +1,96 @@
+{"t": 5.56, "n": 1, "ev": "session_started", "session_id": "01e3595e-01e3-40a5-9b74-dab978f31da2", "model": "claude-sonnet-5-6", "tools": ["Glob", "Grep", "Read", "WebFetch", "WebSearch"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 6.811, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_013GYh7ZjyW5vD2h7qePJ9p3", "capability": "read", "subagent": false, "input_summary": "docs/tasks/es1.triage.md"}
+{"t": 6.89, "n": 3, "ev": "tool_finished", "call_id": "toolu_013GYh7ZjyW5vD2h7qePJ9p3", "ok": true, "duration_s": 0.079}
+{"t": 7.318, "n": 4, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Hv67mnZuP2p17cNj1JpPir", "capability": "search", "subagent": false, "input_summary": "judge-calibration\\.spec|eval-step-cases\\.spec|workflow-package\\.spec"}
+{"t": 7.606, "n": 5, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01TPoBUbfs2vSYAzwD4gpM7q", "capability": "list", "subagent": false, "input_summary": "**/{judge-calibration,eval-step-cases,workflow-package}.spec.md"}
+{"t": 7.778, "n": 6, "ev": "tool_finished", "call_id": "toolu_01Hv67mnZuP2p17cNj1JpPir", "ok": true, "duration_s": 0.46}
+{"t": 7.873, "n": 7, "ev": "tool_finished", "call_id": "toolu_01TPoBUbfs2vSYAzwD4gpM7q", "ok": true, "duration_s": 0.266}
+{"t": 9.338, "n": 8, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01S1vTEJsdu1ykjr1R781GLy", "capability": "search", "subagent": false, "input_summary": "rule file|rules/|\\.claude/rules|rule\\.md"}
+{"t": 9.417, "n": 9, "ev": "tool_finished", "call_id": "toolu_01S1vTEJsdu1ykjr1R781GLy", "ok": true, "duration_s": 0.08}
+{"n": 11, "ev": "resources", "t": 2513821.0, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180480}
+{"t": 10.226, "n": 11, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01DpBDoJLJmwamEoAJQLYnzA", "capability": "search", "subagent": false, "input_summary": "rules|setting_sources|setting-sources|step_files"}
+{"t": 10.355, "n": 12, "ev": "tool_finished", "call_id": "toolu_01DpBDoJLJmwamEoAJQLYnzA", "ok": true, "duration_s": 0.129}
+{"t": 11.105, "n": 13, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JKZuQQyAyD3wq6c7FTrV2m", "capability": "search", "subagent": false, "input_summary": "workspace|fresh repository|fixture repo"}
+{"t": 11.24, "n": 14, "ev": "tool_finished", "call_id": "toolu_01JKZuQQyAyD3wq6c7FTrV2m", "ok": true, "duration_s": 0.135}
+{"t": 12.816, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CkD7JD2tcdA7FYNDc4YC1W", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/workflow-package.spec.md"}
+{"t": 12.898, "n": 16, "ev": "tool_finished", "call_id": "toolu_01CkD7JD2tcdA7FYNDc4YC1W", "ok": true, "duration_s": 0.082}
+{"t": 13.476, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01W7ausUBQ8eeLVkiTmzsChd", "capability": "search", "subagent": false, "input_summary": "workspace|package_files|step_files|fresh repository"}
+{"t": 13.565, "n": 18, "ev": "tool_finished", "call_id": "toolu_01W7ausUBQ8eeLVkiTmzsChd", "ok": true, "duration_s": 0.089}
+{"t": 14.067, "n": 19, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Q8XruX1ME1Uv4LZH981SHy", "capability": "search", "subagent": false, "input_summary": "workspace|fresh repository"}
+{"t": 14.143, "n": 20, "ev": "tool_finished", "call_id": "toolu_01Q8XruX1ME1Uv4LZH981SHy", "ok": true, "duration_s": 0.076}
+{"t": 15.164, "n": 21, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017mCzKQSAvuG4TAiFWqZKHE", "capability": "search", "subagent": false, "input_summary": "workspace|git init|\\.claude"}
+{"t": 15.261, "n": 22, "ev": "tool_finished", "call_id": "toolu_017mCzKQSAvuG4TAiFWqZKHE", "ok": true, "duration_s": 0.097}
+{"t": 15.54, "n": 23, "ev": "tool_started", "name": "Glob", "call_id": "toolu_015nqK4GqPwsK8tfyvK1W5wJ", "capability": "list", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/**/*{calib,case,seed,scor,eval,judge}*.py"}
+{"t": 15.627, "n": 24, "ev": "tool_finished", "call_id": "toolu_015nqK4GqPwsK8tfyvK1W5wJ", "ok": true, "duration_s": 0.086}
+{"t": 17.128, "n": 25, "ev": "tool_started", "name": "Read", "call_id": "toolu_01E1Q7kGKQHVoPCqe8URSTE6", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/calibration.py"}
+{"t": 17.196, "n": 26, "ev": "tool_finished", "call_id": "toolu_01E1Q7kGKQHVoPCqe8URSTE6", "ok": true, "duration_s": 0.069}
+{"t": 18.215, "n": 27, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01GnZwyqmMCeRqU17L3idzsb", "capability": "search", "subagent": false, "input_summary": "\\.claude/rules|rules/|rule\\.md|install_rules"}
+{"t": 18.359, "n": 28, "ev": "tool_finished", "call_id": "toolu_01GnZwyqmMCeRqU17L3idzsb", "ok": true, "duration_s": 0.144}
+{"t": 19.006, "n": 29, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01YA8tZQcKTJ4wK8cZcYKqmj", "capability": "search", "subagent": false, "input_summary": "tree_digest|calibration\\.(scenario|cases|run|score)|from tempergraph\\.improve\\.calibration|from tempergraph\\.improve import .*calibration"}
+{"t": 19.066, "n": 30, "ev": "tool_finished", "call_id": "toolu_01YA8tZQcKTJ4wK8cZcYKqmj", "ok": true, "duration_s": 0.061}
+{"t": 19.701, "n": 31, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Xq7KNQKsNGhN42yu34w4JP", "capability": "search", "subagent": false, "input_summary": "\"workspace\"|/ ?\"workspace\"|git.*init|copytree"}
+{"t": 19.817, "n": 32, "ev": "tool_finished", "call_id": "toolu_01Xq7KNQKsNGhN42yu34w4JP", "ok": true, "duration_s": 0.116}
+{"n": 34, "ev": "resources", "t": 2513831.053, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183440}
+{"t": 21.404, "n": 34, "ev": "tool_started", "name": "Read", "call_id": "toolu_01BMwCBDsdAK5kYkujWMrZkV", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 21.521, "n": 35, "ev": "tool_finished", "call_id": "toolu_01BMwCBDsdAK5kYkujWMrZkV", "ok": true, "duration_s": 0.117}
+{"t": 22.02, "n": 36, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01AgpBm9K3P1UrBoEADbXx5K", "capability": "search", "subagent": false, "input_summary": "JCL-B25|JCL-B26|engine_digest"}
+{"t": 22.143, "n": 37, "ev": "tool_finished", "call_id": "toolu_01AgpBm9K3P1UrBoEADbXx5K", "ok": true, "duration_s": 0.123}
+{"t": 22.701, "n": 38, "ev": "tool_started", "name": "Read", "call_id": "toolu_012vKVUx4d4NeZTTXqi8eqS1", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/workflow/temperspec/routing.py"}
+{"t": 22.787, "n": 39, "ev": "tool_finished", "call_id": "toolu_012vKVUx4d4NeZTTXqi8eqS1", "ok": true, "duration_s": 0.086}
+{"t": 23.372, "n": 40, "ev": "tool_started", "name": "Grep", "call_id": "toolu_015UrERJCpUUL4AxgP8K2v45", "capability": "search", "subagent": false, "input_summary": "judge_once|_git_init|base_subject"}
+{"t": 23.508, "n": 41, "ev": "tool_finished", "call_id": "toolu_015UrERJCpUUL4AxgP8K2v45", "ok": true, "duration_s": 0.136}
+{"t": 24.03, "n": 42, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0129LeXcmk39c3x4jktbFV1Y", "capability": "search", "subagent": false, "input_summary": "def engine_digest"}
+{"t": 24.107, "n": 43, "ev": "tool_finished", "call_id": "toolu_0129LeXcmk39c3x4jktbFV1Y", "ok": true, "duration_s": 0.077}
+{"t": 24.688, "n": 44, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01UhDmmsNfVqt5Ger1UwFR8A", "capability": "search", "subagent": false, "input_summary": "setting_sources|settingSources|--setting-sources|CLAUDE\\.md|--bare|claudeMd"}
+{"t": 24.835, "n": 45, "ev": "tool_finished", "call_id": "toolu_01UhDmmsNfVqt5Ger1UwFR8A", "ok": true, "duration_s": 0.147}
+{"t": 26.049, "n": 46, "ev": "text", "last_line": "Still on row G12: I've found how a judge's scratch workspace and a step trial's repository are built, and I'm now comparing what a judge session gets there with what it gets in a run."}
+{"t": 26.727, "n": 47, "ev": "tool_started", "name": "Read", "call_id": "toolu_01QMH2BwELFse6gk8UsYyxsK", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/executors/claude.py"}
+{"t": 26.81, "n": 48, "ev": "tool_finished", "call_id": "toolu_01QMH2BwELFse6gk8UsYyxsK", "ok": true, "duration_s": 0.083}
+{"t": 27.756, "n": 49, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Lx9hLiazTSXyiwUVSE1STB", "capability": "search", "subagent": false, "input_summary": "STEP_SETTING_SOURCES =|setting.sources|CLAUDE\\.md|\\.claude/rules"}
+{"t": 27.954, "n": 50, "ev": "tool_finished", "call_id": "toolu_01Lx9hLiazTSXyiwUVSE1STB", "ok": true, "duration_s": 0.198}
+{"t": 28.472, "n": 51, "ev": "tool_started", "name": "Read", "call_id": "toolu_01QCbKMqVDcSue72sSfNfHQN", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/author/verify.py"}
+{"t": 28.524, "n": 52, "ev": "tool_finished", "call_id": "toolu_01QCbKMqVDcSue72sSfNfHQN", "ok": true, "duration_s": 0.052}
+{"t": 29.122, "n": 53, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SdCbNkw8vFiWYwrKZThHjr", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/author/trial.py"}
+{"t": 29.194, "n": 54, "ev": "tool_finished", "call_id": "toolu_01SdCbNkw8vFiWYwrKZThHjr", "ok": true, "duration_s": 0.072}
+{"t": 29.62, "n": 55, "ev": "tool_started", "name": "Read", "call_id": "toolu_0195FKEAGAxXNWFXArjpmYP3", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tempergraph.json"}
+{"t": 29.698, "n": 56, "ev": "tool_finished", "call_id": "toolu_0195FKEAGAxXNWFXArjpmYP3", "ok": true, "duration_s": 0.078}
+{"n": 58, "ev": "resources", "t": 2513841.076, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 183856}
+{"t": 30.347, "n": 58, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01AT4R6wVKhmAmxDFMUYDy7z", "capability": "search", "subagent": false, "input_summary": "\\.claude/rules|rule\\.md"}
+{"t": 30.456, "n": 59, "ev": "tool_finished", "call_id": "toolu_01AT4R6wVKhmAmxDFMUYDy7z", "ok": true, "duration_s": 0.108}
+{"t": 30.748, "n": 60, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01PFVLdedwFHZxuzGrHZoopf", "capability": "list", "subagent": false, "input_summary": "plugins/temperspec-tgraph/evals/**/.claude/**/*.rule.md"}
+{"t": 30.863, "n": 61, "ev": "tool_finished", "call_id": "toolu_01PFVLdedwFHZxuzGrHZoopf", "ok": true, "duration_s": 0.115}
+{"t": 31.518, "n": 62, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SxwvpWAzkXAn4S54bT4gQm", "capability": "search", "subagent": false, "input_summary": "install_rules|\"prepare\"|id=\"prepare\"|mark|origin == \"trial\"|_step_spec\\("}
+{"t": 31.584, "n": 63, "ev": "tool_finished", "call_id": "toolu_01SxwvpWAzkXAn4S54bT4gQm", "ok": true, "duration_s": 0.066}
+{"t": 34.336, "n": 64, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SRcEGzXVbQBQtsB6ydy2yE", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 34.427, "n": 65, "ev": "tool_finished", "call_id": "toolu_01SRcEGzXVbQBQtsB6ydy2yE", "ok": true, "duration_s": 0.091}
+{"t": 35.1, "n": 66, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Vtth8hrLY3bq4gNAes8SwZ", "capability": "search", "subagent": false, "input_summary": "SessionRequest\\(|kind=\"judge\"|plugin_dir=|read_roots="}
+{"t": 35.265, "n": 67, "ev": "tool_finished", "call_id": "toolu_01Vtth8hrLY3bq4gNAes8SwZ", "ok": true, "duration_s": 0.165}
+{"t": 35.797, "n": 68, "ev": "tool_started", "name": "Read", "call_id": "toolu_01L3dmcygU89L3V8s9CjiEzZ", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/executors/claude.py"}
+{"t": 35.868, "n": 69, "ev": "tool_finished", "call_id": "toolu_01L3dmcygU89L3V8s9CjiEzZ", "ok": true, "duration_s": 0.071}
+{"t": 36.487, "n": 70, "ev": "tool_started", "name": "Read", "call_id": "toolu_019NARGaUxCUAdKdE6JhTWCw", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/judge-calibration.spec.md"}
+{"t": 36.548, "n": 71, "ev": "tool_finished", "call_id": "toolu_019NARGaUxCUAdKdE6JhTWCw", "ok": true, "duration_s": 0.061}
+{"t": 37.174, "n": 72, "ev": "tool_started", "name": "Read", "call_id": "toolu_013RBPiUrCAj4zBVazrFRiho", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/judge-calibration.spec.md"}
+{"t": 37.256, "n": 73, "ev": "tool_finished", "call_id": "toolu_013RBPiUrCAj4zBVazrFRiho", "ok": true, "duration_s": 0.082}
+{"t": 37.926, "n": 74, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01UPmvTrKf9fnGtKZ771LYtN", "capability": "search", "subagent": false, "input_summary": "\\.claude/rules|step_files|rules"}
+{"t": 37.982, "n": 75, "ev": "tool_finished", "call_id": "toolu_01UPmvTrKf9fnGtKZ771LYtN", "ok": true, "duration_s": 0.056}
+{"t": 38.358, "n": 76, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01G68vh5whggUceqAGVWQwz7", "capability": "search", "subagent": false, "input_summary": "step_files"}
+{"t": 38.454, "n": 77, "ev": "tool_finished", "call_id": "toolu_01G68vh5whggUceqAGVWQwz7", "ok": true, "duration_s": 0.096}
+{"n": 79, "ev": "resources", "t": 2513851.104, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 189056}
+{"t": 43.567, "n": 79, "ev": "tool_started", "name": "Read", "call_id": "toolu_01R6oXMYqVf9wWebXsDoNcH4", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 43.675, "n": 80, "ev": "tool_finished", "call_id": "toolu_01R6oXMYqVf9wWebXsDoNcH4", "ok": true, "duration_s": 0.109}
+{"t": 44.236, "n": 81, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Jk77HvqJfQe2Wq8DS8CrqS", "capability": "search", "subagent": false, "input_summary": "def _judge_plugin_dir"}
+{"t": 44.306, "n": 82, "ev": "tool_finished", "call_id": "toolu_01Jk77HvqJfQe2Wq8DS8CrqS", "ok": true, "duration_s": 0.07}
+{"t": 44.582, "n": 83, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01URAUaB6pvjZb3pCWpx5oEt", "capability": "list", "subagent": false, "input_summary": "plugins/*/evals/**/*.rule.md"}
+{"t": 44.722, "n": 84, "ev": "tool_finished", "call_id": "toolu_01URAUaB6pvjZb3pCWpx5oEt", "ok": true, "duration_s": 0.141}
+{"t": 45.252, "n": 85, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011xzCaKTiZcaxLqxqVURmhA", "capability": "search", "subagent": false, "input_summary": "\\.claude/rules"}
+{"t": 45.305, "n": 86, "ev": "tool_finished", "call_id": "toolu_011xzCaKTiZcaxLqxqVURmhA", "ok": true, "duration_s": 0.053}
+{"t": 46.036, "n": 87, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01NYQoZx5AGWAW1FvEoWgMDr", "capability": "search", "subagent": false, "input_summary": "judge's (working|workspace)|scratch|fixture repository|copy of the (case|fixture)"}
+{"t": 46.156, "n": 88, "ev": "tool_finished", "call_id": "toolu_01NYQoZx5AGWAW1FvEoWgMDr", "ok": true, "duration_s": 0.12}
+{"t": 48.71, "n": 89, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01VfSeD8yfKmrGKDHDNVuQST", "capability": "search", "subagent": false, "input_summary": ".{0,80}(rule file|rule\\.md|\\.claude).{0,80}"}
+{"t": 48.8, "n": 90, "ev": "tool_finished", "call_id": "toolu_01VfSeD8yfKmrGKDHDNVuQST", "ok": true, "duration_s": 0.09}
+{"t": 49.279, "n": 91, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013vCAn8RECftsyw8PTeRq7c", "capability": "search", "subagent": false, "input_summary": "\"prepare\"|install_rules|prepare\\)"}
+{"t": 49.403, "n": 92, "ev": "tool_finished", "call_id": "toolu_013vCAn8RECftsyw8PTeRq7c", "ok": true, "duration_s": 0.124}
+{"n": 94, "ev": "resources", "t": 2513861.136, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 191632}
+{"n": 95, "ev": "resources", "t": 2513871.179, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 191632}
+{"t": 63.347, "n": 95, "ev": "text", "last_line": "ARTIFACT gap_finding: No spec places rule files in a case's workspace: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (lines 32-36, JCL-B9) gives `fixture/workspace/` as what the judge se…"}
+{"t": 64.71, "n": 96, "ev": "result", "ok": true, "text": "I found no spec that says whether a case's workspace gets the package's rule files, and the code places none in calibration scoring, seed grading or step trials. The finding also lists what else differs from a run. The \"why\" behind those differences isn't stated in anything I read.\n\nARTIFACT gap_finding: No spec places rule files in a case's workspace: `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (lines 32-36, JCL-B9) gives `fixture/workspace/` as what the judge sees; `plugins/tempergraph/docs/specs/eval-step-cases.spec.md` (line 197, STC-AC15) a repository made from `workspace/`; `plugins/tempergraph/docs/specs/workflow-package.spec.md` (lines 108-112, PKG-B13) `step_files` with no target folder. Code (read): scoring copies only the fixture workspace plus variant files and commits it, and its request has no `plugin_dir` or `session_dir` (`improve/calibration.py:534-545`), while a run's judge works in the repository and is given the readable package folder (`run/nodes.py:2463-2466`, `run/nodes.py:262-274`). Both runs and scoring can launch a judge with no setting sources (`executors/claude.py:254-255`, bare or empty), so it sees files by reading them. The scoring prompt also omits workspace facts, feedback, rulings, visit reason, earlier blockers and readers (`improve/calibration.py:530-533` vs `run/nodes.py:2439-2449`); an unparsed answer is discarded, no re-ask (`improve/calibration.py:549-567`); no risk-based alias/effort (`run/nodes.py:2454-2461`); default timeout is literal 600. Seed grading uses the same session (`author/trial.py:171-180`). A step trial copies the case workspace, adds `.gitignore`, commits (`improve/suites.py:502-515`) and keeps only the case's unit and stand-ins (`improve/suites.py:483-493`), so an installing first unit never runs. The one install seen is a package's own script, which skips a repository already holding the rules (`temperspec/routing.py:500-512`, `temperspec/routing.py:554-568`). The score binding has no rule-file field (`improve/calibration.py:462-465`). Reach: `author/trial.py:171-180` (uses judge_once); `improve/harvest.py:214` (uses it); `improve/suites.py:713` (uses score); `improve/suites.py:542-552` (run_step_trial, uses the step repository).", "subtype": "success", "is_error": false, "session_id": "01e3595e-01e3-40a5-9b74-dab978f31da2"}
