@@ -134,6 +134,7 @@ def _threads(root: Path, workflow: str, reads: Any = None) -> Iterator[tuple[str
     """Each thread that can hold a grade of `workflow`, its own and each of another workflow that ran it as a
     sub-workflow, with the records that are `workflow`'s: `(line, child path, record)`. With `reads` (IMD-B25) a run
     log is read once however many workflows ask."""
+    logs: list[tuple[str, str, Path | None]]
     if reads is not None:
         logs = [(w, t, None) for w in reads.workflows() for t in reads.threads(w)]
     else:
@@ -141,14 +142,14 @@ def _threads(root: Path, workflow: str, reads: Any = None) -> Iterator[tuple[str
     for folder, task, log in logs:
         if reads is None and folder != workflow:
             try:
-                text = log.read_text(encoding="utf-8")
+                text = log.read_text(encoding="utf-8") if log is not None else ""
             except OSError:
                 continue
             if '"children"' not in text or f'"{workflow}"' not in text:
                 continue
         children: dict[str, str] = {}
         mine: list[tuple[int, str, dict[str, Any]]] = []
-        for n, rec in enumerate(reads.run_lines(folder, task) if reads is not None else _records(log)):
+        for n, rec in enumerate(reads.run_lines(folder, task) if reads is not None else _records(log) if log is not None else []):
             if rec.get("kind") == "run_started":  # SWF-B9: the child's name as the run started it
                 children.update({str(path): str(kid.get("workflow"))
                                  for path, kid in (rec.get("children") or {}).items() if isinstance(kid, dict)})
