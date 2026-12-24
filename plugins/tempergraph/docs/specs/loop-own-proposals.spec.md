@@ -72,7 +72,6 @@ WHEN the proposal step of a loop child, other than one that only reads pull requ
 - GIVEN a workflow at `file` WHEN a run with a finding ends THEN one record holds `level` and no proposer session starts
 - GIVEN every workflow-side cluster of the run's findings holds a live proposal WHEN the run ends THEN one record holds `live_proposal`
 - GIVEN a proposer session that fails WHEN the loop child ends THEN one record holds `error` and the run's exit code is unchanged
-- GIVEN a level that a variable or a package spells wrongly ([PRP-B32](improvement-proposals.spec.md)) WHEN a run ends THEN the one record holds `level` and names `declared`, `machine` or `setting` under `unreadable`
 
 ### LOP-B7 A proposal nothing measured says so on its record
 
@@ -118,6 +117,14 @@ WHEN a proposal of the loop has no judge's pass, because its judge is still read
 - GIVEN a proposal whose judge session is running WHEN `attention` runs and a person runs `improve open` THEN it is not listed and is refused
 - GIVEN a proposal whose judge session raised WHEN a trial is asked for THEN it is refused
 
+### LOP-B13 A level that names none does no more than filing
+
+WHEN a declared level, a `TEMPERGRAPH_AUTONOMY` value or a `loop_autonomy` value names none of `record`, `file`, `propose` and `trial`, or a package's `tempergraph.json` cannot be read, THE engine SHALL read it as `file`, and the loop SHALL write one `loop_skipped` record whose reason is `level` and whose `unreadable` names each such source as `declared`, `machine` or `setting`.
+
+- GIVEN `improvement.autonomy` of `Propose` WHEN the level is read THEN it is `file`
+- GIVEN `TEMPERGRAPH_AUTONOMY=propoes` and a workflow at `trial` WHEN a run ends THEN issues are filed, no proposer session starts and one record holds `level` and `machine` under `unreadable`
+- GIVEN an empty `TEMPERGRAPH_AUTONOMY` WHEN the level is read THEN the declared level holds
+
 ## Acceptance criteria
 
 - LOP-AC1 (PRP-B23, LOP-B2, LOP-B3): Against a stand-in proposer and a fake code host, the first run of a `dev` workflow that declares no autonomy level leaves one proposal with `author` `loop` and one draft pull request, and a second run that day starts no proposer session and records `one_per_day`
@@ -132,6 +139,7 @@ WHEN a proposal of the loop has no judge's pass, because its judge is still read
 - LOP-AC9 (LOP-B1, LOP-B2, LOP-B10): A proposal record that cannot be read or that a newer engine wrote holds the day of its workflow, one of another workflow does not, a proposal dated the day before leaves the UTC day free and its spend uncounted, and `attention` leaves such a record out
 - LOP-AC10 (LOP-B11): A rule sentence that repeats four words of a member run's request is refused `literal` at `rule` with an empty rule on the record, and one that does not is drafted
 - LOP-AC11 (LOP-B12): While its judge runs, and after its judge session raised, a proposal of the loop is not in `attention`, is refused by `improve open` and by a trial
+- LOP-AC12 (LOP-B13): A declared level of the wrong spelling or type, a `tempergraph.json` that cannot be read and a `TEMPERGRAPH_AUTONOMY` of `recrod` each give `file`, an empty variable gives the declared level, and the loop records `level` and the source once and starts no proposer session
 
 ## Open questions
 

@@ -603,24 +603,24 @@ def declare(pkg: Path, level: Any) -> None:
 
 
 @pytest.mark.parametrize("level", ["Propose", "proposed", "", 3, ["propose"]])
-def test_prp_ac18_a_declared_level_that_names_none_is_file(pkg: Path, level: Any) -> None:
-    # PRP-AC18 (PRP-B32): the spelling of a level never does more than filing
+def test_lop_ac12_a_declared_level_that_names_none_is_file(pkg: Path, level: Any) -> None:
+    # LOP-AC12 (LOP-B13): the spelling of a level never does more than filing
     declare(pkg, level)
     spec = load(pkg)
     assert prp.autonomy(spec) == "file" and prp.unreadable_level(spec) == ["declared"]
     assert prp.autonomy(spec, "trial") == "file"  # a machine never raises it
 
 
-def test_prp_ac18_a_package_file_that_cannot_be_read_is_file(pkg: Path) -> None:
-    # PRP-AC18 (PRP-B32)
+def test_lop_ac12_a_package_file_that_cannot_be_read_is_file(pkg: Path) -> None:
+    # LOP-AC12 (LOP-B13)
     spec = load(pkg)
     (pkg / "tempergraph.json").write_text("{not json")
     assert prp.autonomy(spec) == "file" and prp.unreadable_level(spec) == ["declared"]
 
 
 @pytest.mark.parametrize("declared", [None, "trial", "propose", "file"])
-def test_prp_ac18_a_machine_value_that_names_none_lowers_to_file(pkg: Path, declared: str | None) -> None:
-    # PRP-AC18 (PRP-B32): a misspelled `TEMPERGRAPH_AUTONOMY`
+def test_lop_ac12_a_machine_value_that_names_none_lowers_to_file(pkg: Path, declared: str | None) -> None:
+    # LOP-AC12 (LOP-B13): a misspelled `TEMPERGRAPH_AUTONOMY`
     if declared:
         declare(pkg, declared)
     spec = load(pkg)
@@ -629,8 +629,8 @@ def test_prp_ac18_a_machine_value_that_names_none_lowers_to_file(pkg: Path, decl
     assert prp.autonomy(spec, "") == (declared or "propose")  # an empty variable is no variable
 
 
-def test_prp_ac18_the_loop_says_once_that_it_read_file(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PRP-AC18 (PRP-B32, LOP-B6): one record of the step, naming the source, and no proposer session
+def test_lop_ac12_the_loop_says_once_that_it_read_file(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # LOP-AC12 (LOP-B13): one record of the step, naming the source, and no proposer session
     monkeypatch.setenv("TEMPERGRAPH_AUTONOMY", "propoes")
     ex = standin("claude", judges=[friction])
     recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost())

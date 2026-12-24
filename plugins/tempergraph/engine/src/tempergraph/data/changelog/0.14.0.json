@@ -35,7 +35,7 @@
         "LOP-AC1",
         "LOP-AC2",
         "PRP-AC17",
-        "PRP-AC18"
+        "LOP-AC12"
       ],
       "line": "The loop now drafts a change after a run in any mode, at most one a day per workflow; `loop_autonomy` `file` stops it.",
       "group": "Improvement loop",

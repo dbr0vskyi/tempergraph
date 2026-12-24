@@ -127,7 +127,7 @@ def test_prp_ac16_the_level_is_the_lowest_of_the_declared_the_machine_and_the_se
     assert prp.autonomy(spec, None, "record") == "record" and prp.autonomy(spec, None, "file") == "file"
     assert prp.autonomy(spec, "record", "trial") == "record" and prp.autonomy(spec, "trial", "record") == "record"
     assert prp.autonomy(spec, None, "trial") == "propose"  # a setting never raises the level
-    assert prp.autonomy(spec, "bogus", "nonsense") == "propose" and prp.autonomy(spec, None, None) == "propose"
+    assert prp.autonomy(spec, "bogus", "nonsense") == "file" and prp.autonomy(spec, None, None) == "propose"  # LOP-B13
 
 
 def paused_then_resumed(repo: Path, monkeypatch: pytest.MonkeyPatch, task: str, between: Any = None,
