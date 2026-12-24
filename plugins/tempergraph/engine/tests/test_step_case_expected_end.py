@@ -63,6 +63,7 @@ def package(root: Path) -> Any:
                             retry_budget=3)),
         "f": judged(on_budget_spent="fallback", fallback="v", retry_budget=1),
         "h": judged(on_fail="fallback", fallback="v"),
+        "ap": judged(approval=True),
         "v":Step(prompt="V {request}", tools=["read", "write"], produces={"verdict": Value(optional=True)},
                   gate=Gate(check=moded, judge=Judge(stance="V."), criteria=[crit("c-read")])),
     }
@@ -186,9 +187,15 @@ def test_only_a_pause_that_ends_the_step_is_graded(tmp_path: Path, doc: dict[str
     assert suites.figures([row])["counted"] == (1 if status == "failed" else 0)
 
 
+def test_a_gate_with_approval_stops_the_trial_at_its_approval_pause(tmp_path: Path) -> None:  # STC-AC7, AC 3
+    case(tmp_path, "ap", covered=False)
+    row, _ = one(tmp_path, [says("Done.")], [verdict_block("MET")])
+    assert row["status"] == "paused", row
+
+
 @pytest.mark.parametrize(("doc", "status"), [({}, "paused"), ({"expect_end": "blocked"}, "failed")])
 def test_an_escalation_offer_is_no_spent_budget(tmp_path: Path, doc: dict[str, Any], status: str) -> None:
-    # STC-AC7, STC-AC15, AC 3
+    # STC-AC7, EVS-AC16, AC 3
     case(tmp_path, "e", covered=False, **doc)
     blocker = verdict_block("UNMET", "MET")
     row, ex = one(tmp_path, [says("Done.")] * 3, [blocker] * 3)
@@ -197,7 +204,7 @@ def test_an_escalation_offer_is_no_spent_budget(tmp_path: Path, doc: dict[str, A
 
 
 def test_an_infrastructure_failure_is_neither_passed_nor_failed(tmp_path: Path) -> None:
-    # STC-AC7, STC-AC15, EVS-AC22, AC 3
+    # STC-AC7, EVS-AC16, EVS-AC22, AC 3
     case(tmp_path, "b", "met", expect_end="blocked")
     case(tmp_path, "b", "one", expect_end="blocked")
     lost = dataclasses.replace(says(""), ok=False, infra_cause=InfraCause.CONNECTION)
@@ -216,7 +223,7 @@ def test_a_trial_takes_no_fallback(tmp_path: Path, unit: str, attempts: int) -> 
     assert (row["status"], row["attempts"], kinds(ex)) == ("failed", attempts, ["step"] * attempts), row
 
 
-def test_a_trial_refused_at_its_start_is_invalid(tmp_path: Path) -> None:  # STC-AC15, AC 3
+def test_a_trial_refused_at_its_start_is_invalid(tmp_path: Path) -> None:  # EVS-AC16, AC 3
     case(tmp_path, "b", expect_end="blocked")
     ex = standin("claude", probe_report=ProbeReport(ok=False, reason="signed_out"))
     got = suites.run(package(tmp_path), "step", tmp_path / "state", registry=registry(ex), executor=ex,
@@ -242,7 +249,7 @@ def test_a_met_end_is_a_first_attempt_pass_and_a_step_that_went_on_is_neither(tm
     assert (figures["first_attempt_pass"], figures["mean_attempts"]) == (0.5, 1.0)
 
 
-def test_a_case_runs_as_many_times_as_it_says(tmp_path: Path) -> None:  # STC-AC15, AC 3
+def test_a_case_runs_as_many_times_as_it_says(tmp_path: Path) -> None:  # EVS-AC16, AC 3
     case(tmp_path, "b", expect_end="blocked", trials=2)
     got, _ = run(tmp_path, [says(STOP)] * 2)
     assert [(r["trial"], r["status"]) for r in got["results"]] == [(1, "passed"), (2, "passed")]

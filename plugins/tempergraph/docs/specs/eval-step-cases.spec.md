@@ -56,7 +56,7 @@ WHEN a step case's `artifacts` names a unit that does not come before the case's
 
 ### EVS-B30 A step trial runs the one step alone
 
-WHEN a step trial runs THE engine SHALL run the step as its own workflow in a fresh repository committed from the case's `workspace/` (empty without one), with the case's `inputs` as earlier units' values, the step's prompt, executor, tools or script, check and budgets (and judge in a suite run), its gate's back targets, save as STC-B7 gives, and fallback removed, and pass it, save as STC-B10 gives, when the gate's verdict is PROCEED within the retry budget and every `expect` assertion holds.
+WHEN a step trial runs THE engine SHALL run the step as its own workflow in a fresh repository committed from the case's `workspace/` (empty without one), with the case's `inputs` as earlier units' values, the step's prompt, executor, tools or script, check and budgets (and judge in a suite run), its gate's back targets, save as STC-B7 gives, and fallback removed, and pass it, save as STC-B10 gives, when the gate passes within the retry budget (its verdict is PROCEED, a gate with `approval` ending the trial at its approval pause as STC-B12 says) and every `expect` assertion holds.
 
 - GIVEN a step trial whose gate proceeds on attempt 2 within budget, of a case with no `expect_end`, WHEN graded THEN it passes
 - GIVEN a step whose gate declares a back target and a case with no `expect_end` WHEN its check fails in a step trial THEN the step retries within its budget, no other unit runs and a spent budget stops the trial
@@ -117,6 +117,7 @@ WHEN a step trial stops at a pause THE engine SHALL take it as an end of the ste
 - GIVEN a case with no `expect_end` WHEN its trial stops to ask a person, with no budget spent, THEN that pause is no end of the step
 - GIVEN a case with `expect_end` `blocked` WHEN its trial stops for a refused tool ([BUD-B11](budgets-and-failures.spec.md)) THEN it is no end of the step, though the step's reply says it is blocked
 - GIVEN a case with `expect_end` `back:a` WHEN its trial asks a person over the step's unconfirmed upstream claim THEN it is an end of the step, and not the one expected
+- GIVEN a case with no `expect_end` of a unit whose gate has `approval` WHEN the gate passes THEN the trial stops at the approval pause and its row is `paused`, not `passed`
 
 ### STC-B10 An expected end is graded by code
 
@@ -128,7 +129,7 @@ WHEN a suite run grades a step trial of a case with an `expect_end` THE engine S
 
 ### EVS-B32 A unit with no judge is graded by code
 
-WHEN a suite run grades a step trial of a unit whose gate has no judge THE engine SHALL grade it by code alone, `passed` when it ends as its case expects (PROCEED where the case has no `expect_end`) and every `expect` assertion holds and `failed` otherwise, reading no judge state (EVS-B16).
+WHEN a suite run grades a step trial of a unit whose gate has no judge THE engine SHALL grade it by code alone, `passed` when it ends as its case expects (the gate passing, as EVS-B30 says, where the case has no `expect_end`) and every `expect` assertion holds and `failed` otherwise, reading no judge state (EVS-B16).
 
 - GIVEN a unit whose gate has no judge and a step trial whose check passes and whose assertions hold, of a case with no `expect_end`, WHEN graded THEN it is `passed`
 - GIVEN the same unit and a step trial whose check never passes within the budget WHEN graded THEN it is `failed`, not `needs_person`
@@ -193,10 +194,7 @@ WHEN the workflow version id ([VER-B15](version-metadata.spec.md)), the script's
 - STC-AC12 (EVS-B30, STC-B4): A judged step case with no `artifacts` and no `expect_end` runs as one step with no back target, is graded by the grader order of EVS-B16, and its row holds `status`, `graded_by`, `attempts`, `cost_usd`, `failures` and `binding` and names no artifact
 - STC-AC13 (STC-B15): On a fixture package with step cases of a script unit that declares `external` side effects and of one that declares `workspace`, `evals run --kind step` lists the first invalid without running its script and runs the trial of the second
 - STC-AC14 (EVS-B10, EVS-B32): Against a fixture package with a step case of a script unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both, lists neither invalid, renders the item as a map renders one and reads no judge state for the unit with no judge
-- EVS-AC15 (EVS-B16, EVS-B32): Against a fixture package with a step case of a script unit whose gate has no judge, `evals run --kind step` grades its trials by code alone, `passed` when the check passes and the assertions hold and `failed`, not `needs_person`, when the check never passes within the budget
 - STC-AC15 (EVS-B10, EVS-B30): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's fallback removed, and its back targets too for a case with no `expect_end`, and `evals run --kind step` runs a case as many times as its `trials` field says
-- EVS-AC16 (EVS-B31): A step trial that is refused, stops at a pause that is no end of its step or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run
-- STC-AC16 (EVS-B10): Against a fixture package with a mapped step, a plain step and cases of both, `evals run --kind step` lists as invalid a mapped step's case with no item or a wrong one, and a plain step's case with an item
-- EVS-AC17 (EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, and a plain step's case runs with no source unit
+- STC-AC16 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, `evals run --kind step` lists as invalid a mapped step's case with no item or a wrong one, and a plain step's case with an item, and a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, while a plain step's case runs with no source unit
 - STC-AC17 (STC-B16): On a fixture package that loads, `evals report` reads a script unit's passed suite `stale` after its callable's source is edited under an unchanged declared version, and not `stale` after only a file of its case changes
 - STC-AC18 (STC-B13): On a contest unit with stand-in executors, a `value` assertion is read on what the picked slot returned although another slot ran last, and reads the value as not returned when no slot is picked

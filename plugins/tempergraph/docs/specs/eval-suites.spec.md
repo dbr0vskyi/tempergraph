@@ -109,7 +109,7 @@ WHEN a suite run grades a step or workflow case THE engine SHALL take the first 
 
 ### EVS-B4 Unaccepted judge defers to a person
 
-WHEN a trial of a step case with no `expect` assertions and no `expect_end`, whose gate judge is `below_bar`, ends with PROCEED THE engine SHALL record `needs_person`, not `passed`, and read a regression suite holding it `incomplete`.
+WHEN a suite run grades a trial of a step case with no `expect` assertions and no `expect_end`, whose gate judge is `below_bar`, and the gate passes (PROCEED) THE engine SHALL record `needs_person`, not `passed`, and read a regression suite holding it `incomplete`.
 
 - GIVEN a `below_bar` judge and PROCEED WHEN graded THEN the result is `needs_person`
 
@@ -263,6 +263,9 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC12 (EVS-B22, EVS-B18): No bench row holds the case's request, by a canary test, and `evals report` lists no bench row as a suite
 - EVS-AC13 (EVS-B27, EVS-B29): On an engine fixture suite of three setups run by `evals bench run`, `evals bench report` prints each figure of EVS-B27 per setup, lists the `infra_failed` cells apart from every rate, calls no executor and prints the same text and JSON when run twice
 - EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
+- EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades a step trial of the first by code alone with no judge state read, `passed` when its check passes and its assertions hold and `failed`, not `needs_person`, when its check never passes within the budget; [the step-case spec](eval-step-cases.spec.md) owns the behaviours
+- EVS-AC16 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's fallback removed, and its back targets too for a case with no `expect_end`, one that is refused, stops at a pause that is no end of its step or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
+- EVS-AC17 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs with no source unit, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid
 - EVS-AC18 (EVS-B34, EVS-B37): On a fixture package with step cases of two units, `evals run --kind step --unit` runs only the named unit's cases, under `--role` and `--trials`, and its `--json` document and every row name the unit, while a run with no `--unit` names none
 - EVS-AC19 (EVS-B35, EVS-B36): `--unit` naming a unit with no step case exits 2 naming the units that have cases, and `--unit` with `--kind check` exits 2, and neither starts a session or writes a row
 - EVS-AC20 (EVS-B38): `evals run` exits 1 when a `regression` row is `failed` or `invalid`, and 0 when the rows are `passed`, `needs_person` or `paused`, a `capability` row is `failed` or a step case is only listed invalid
