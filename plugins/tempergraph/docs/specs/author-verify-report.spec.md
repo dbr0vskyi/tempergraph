@@ -48,18 +48,20 @@ WHEN `author verify` ends, with any result, THE engine SHALL state in the `--jso
 - GIVEN a package that passes with rungs 8 and 9 skipped WHEN `author verify` runs THEN it exits 0 and each judged gate of `measured` is listed `unscored`
 - GIVEN that package verified once more with nothing changed WHEN it runs THEN `authoring.json` keeps its bytes, the object holding no time (AVR-B3)
 
-### AVR-B5 A verification that graded no seed reads not measured
+### AVR-B5 A verification with no seed pair to grade reads not measured
 
-WHEN a verification ends with rung 8 skipped, or with no seed pair graded or carried, THE engine SHALL give `measured` the status `not_measured`.
+WHEN a verification ends with no grading of seeds, or with a grading that has no seed pair to grade or carry, THE engine SHALL give `measured` the status `not_measured`.
 
 - GIVEN `author verify` run without `--judge-seeds` WHEN it ends THEN the status is `not_measured`
+- GIVEN a package whose judged criteria have no seed WHEN `author verify --judge-seeds` ends THEN the status is `not_measured`
 
-### AVR-B6 A passed seed rung reads measured
+### AVR-B6 A grading with every pair as expected reads measured
 
-WHEN rung 8 passes, each seed pair given its expected status in both gradings, THE engine SHALL give `measured` the status `measured` where rung 9 passed too and else `partly_measured`.
+WHEN a grading of one or more seed pairs reaches them all and each gets its expected status in both gradings THE engine SHALL give `measured` the status `measured` where rungs 8 and 9 passed and else `partly_measured`.
 
-- GIVEN every pair with its expected status and rung 9 passed WHEN it ends THEN the status is `measured`
+- GIVEN every pair with its expected status and rungs 8 and 9 passed WHEN it ends THEN the status is `measured`
 - GIVEN every pair with its expected status and rung 9 not asked WHEN it ends THEN the status is `partly_measured`
+- GIVEN a criterion with no seed, so that rung 8 fails, and every other pair with its expected status WHEN it ends THEN the status is `partly_measured`
 
 ### AVR-B7 A pair graded otherwise has a status of its own
 
@@ -90,7 +92,7 @@ WHEN `author verify` prints its text THE engine SHALL end it with a line that sa
 - AVR-AC5 (AVR-B3): An engine fixture package verified twice with no change in between keeps the bytes and modification times of `stamp.json`, `authoring.json` and both diagram files, keeps the first `stamped_at` and `verify.at`, and the second `--json` report lists `stamp.json` and `authoring.json` in `unchanged` and the first lists none
 - AVR-AC6 (AVR-B3): An engine fixture package whose shape changes after a verification has its `stamp.json` rewritten by the next one with a new `stamped_at` and `authoring.json` kept with its `verify.at`, and one whose `verify` record alone holds another rung state has `authoring.json` rewritten with a new `verify.at` while `stamp.json` keeps its bytes
 - AVR-AC7 (AVR-B4, AVR-B5, AVR-B9): An engine fixture package verified without `--judge-seeds` or `--trial` exits 0, holds `measured` in its report and its record with status `not_measured` and each judged gate `unscored`, and prints the closing line naming both flags
-- AVR-AC8 (AVR-B6, AVR-B9): The status is `measured` for rungs 8 and 9 passed and `partly_measured` for rung 8 passed alone (the trial skipped or waiting), and the closing line differs for each
+- AVR-AC8 (AVR-B6, AVR-B9): The status is `measured` for rungs 8 and 9 passed and `partly_measured` where every pair got its expected status and either the trial did not pass (skipped or waiting) or rung 8 failed for a criterion with no seed, and the closing line differs for each status
 - AVR-AC9 (AVR-B4): A second verification of that package keeps the bytes of `authoring.json` and `stamp.json`, and a record whose `measured` differs is rewritten with a new `verify.at`
 - AVR-AC10 (AVR-B7, AVR-B9): An engine fixture whose stand-in judge grades one seed pair wrong gives a status of its own with both counts in the report, the record and the closing line, and the exit code of a failed rung
-- AVR-AC11 (AVR-B8): An engine fixture whose grading is stopped by its cap, and one whose process is killed during it, leave the record reading `interrupted`
+- AVR-AC11 (AVR-B5, AVR-B8): An engine fixture whose grading is stopped by its cap, one stopped before its first pair and one whose process is killed during it leave the record reading `interrupted`, and one with no seed pair reads `not_measured`

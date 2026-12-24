@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A live measurement is a command that pays for model sessions to measure a workflow package: a live suite run (`evals run` of kind `judge`, `step` or `workflow`), a scoring of a gate's judge (`evals score`) and a grading of judge seeds. This spec covers what a measurement keeps and tells while it runs, so that no result paid for is lost and none is read for more than it is. A suite run plans its trials when it starts, a trial of a `judge` suite being one judge session; it is finished when each planned trial has a result. What a measurement decides is owned by the specs below.
+A live measurement is a command that pays for model sessions to measure a workflow package: a live suite run (`evals run` of kind `judge`, `step` or `workflow`), a scoring of a gate's judge (`evals score`) and a grading of judge seeds. This spec covers what a measurement keeps and tells while it runs, so that no result paid for is lost and none is read for more than it is. A suite run plans its trials when it starts, a trial of a `judge` suite being one judge session; a suite is finished in a run when each trial the run planned for it has a result. What a measurement decides is owned by the specs below.
 
 ## Depends on
 
@@ -21,7 +21,7 @@ WHEN a trial of a `step` or `workflow` suite run ends THE engine SHALL record it
 
 ### LVM-B2 Each judge session of a grading is kept
 
-WHEN a judge session of a scoring, of a `judge` suite run or of a seed grading ends THE engine SHALL keep in the state root, before it starts the next session, the grade of each criterion with the judge's evidence, place and fix, its confidence and remarks, the case, the round, the model, the session's cost and the digests its score binds to ([JCL-B14](judge-calibration.spec.md)).
+WHEN a judge session of a scoring, of a `judge` suite run or of a seed grading ends THE engine SHALL keep in the state root, before it starts the next session, the grade of each criterion with the judge's evidence, place and fix, its confidence and remarks, the case, the round, the model, the session's cost and the digests that a score of its gate binds to ([JCL-B14](judge-calibration.spec.md)).
 
 - GIVEN a scoring of two repeats WHEN its first session has ended THEN the state root holds that session's grades and reasons, its case and its round
 - GIVEN a session whose answer cannot be read WHEN it ends THEN its record says so beside the status that each criterion counts as
@@ -34,29 +34,30 @@ WHEN the engine writes to a workflow package, files an issue or opens a pull req
 
 ### LVM-B4 The reasons of a pair graded otherwise can be read
 
-WHEN a person asks for the reasons of a gate's gradings THE engine SHALL print, with no model call, each pair of a case and a criterion that the latest scoring, or the latest seed grading, gave a status other than the one expected of it, with the case, the round, both statuses and the judge's evidence, place, fix, confidence and remarks.
+WHEN a person asks for the reasons of a gate's gradings THE engine SHALL print, with no model call, each pair of a case and a criterion that the gate's latest scoring gave a status other than its expected one, and each that its latest seed grading did, with the case, the round, the expected and the given status and the judge's evidence, place, fix, confidence and remarks.
 
 - GIVEN a seed expected `UNMET` and graded `MET` in one of its two rounds WHEN asked THEN that pair and round are printed with the judge's reasons
 - GIVEN a scoring whose judge gave a case's label ([JCL-B9](judge-calibration.spec.md)) in every round WHEN asked THEN no pair of that case is printed
 - GIVEN a variant of a case judged against what the variant expects ([JCL-B13](judge-calibration.spec.md)) WHEN asked THEN that pair is printed
 
-### LVM-B5 An unfinished run reads as interrupted
+### LVM-B5 A suite a stopped run did not finish reads as interrupted
 
-WHEN `evals report` reads a live suite run that is not finished and that no process is running THE engine SHALL show the suite as `interrupted`, with its finished trials, their number out of the planned number and its cost.
+WHEN `evals report` reads a live suite run that no process is running THE engine SHALL show each suite not finished in it as `interrupted`, with its finished trials, their number out of the number planned for it and the run's cost.
 
 - GIVEN a run of three trials whose process was killed after the second WHEN reported THEN it reads `interrupted`, two of three, with the cost of those two
 - GIVEN a run killed during its first trial WHEN reported THEN it reads `interrupted`, none of three
+- GIVEN a `step` run of units `a` and `b` killed after every trial of `a` ended WHEN reported THEN `b` reads `interrupted` and `a` shows its result
 
-### LVM-B6 Rates of an unfinished run are partial
+### LVM-B6 Rates of an unfinished suite are partial
 
-WHEN `evals report` shows a rate of a live suite run that is not finished THE engine SHALL show it as a partial rate, never as the suite's result.
+WHEN `evals report` shows a rate of a suite that is not finished in its latest run THE engine SHALL show it as a partial rate, never as the suite's result.
 
-- GIVEN a `regression` run cut short by its cap with every finished trial `passed` WHEN reported THEN its rate is labelled partial and the suite is not `passed`
-- GIVEN a `regression` run cut short after a `failed` trial WHEN reported THEN the suite is `interrupted`, not `failed`
+- GIVEN a `regression` suite cut short by its cap with every finished trial `passed` WHEN reported THEN its rate is labelled partial and the suite is not `passed`
+- GIVEN a `regression` suite cut short after a `failed` trial WHEN reported THEN it reads `interrupted`, not `failed`
 
-### LVM-B7 A run in progress reads as running
+### LVM-B7 A suite of a run in progress reads as running
 
-WHEN `evals report` reads a live suite run that a process is running THE engine SHALL show the suite as `running`, with its finished trials, their number out of the planned number and its cost so far.
+WHEN `evals report` reads a live suite run that a process is running THE engine SHALL show each suite not finished in it as `running`, with its finished trials, their number out of the number planned for it and the run's cost so far.
 
 - GIVEN a run whose second of three trials is under way WHEN reported THEN it reads `running`, one of three
 
@@ -72,6 +73,7 @@ WHEN a person continues an interrupted suite run THE engine SHALL run only the p
 
 - GIVEN a run of three trials killed after the second WHEN continued THEN only the third runs and the run holds three results under its id
 - GIVEN an interrupted `judge` run WHEN continued THEN no judge session it already holds is run a second time
+- GIVEN a case added to the package since the run started WHEN the run is continued THEN its planned trials run and the added case does not
 
 ### LVM-B10 The cap covers both parts of a run
 
@@ -82,10 +84,11 @@ WHEN a run is continued THE engine SHALL count what the run already spent agains
 
 ### LVM-B11 A changed subject is not continued
 
-WHEN a run is continued after a planned case, the step's prompt, the model (executor, alias, the model it names or effort) or the judge (prompt, model, effort, criteria or the engine's judge instructions) changed THE engine SHALL refuse with exit 2, starting no session and naming what changed.
+WHEN a run is continued after a change to a planned case, or to the prompt, model (executor, alias, model named or effort) or judge (brief, model, effort, criteria or the engine's judge instructions) of what it measures (each planned unit of a `step` run, each unit and the outcome judge of a `workflow` run, each planned gate's judge alone of a `judge` run) THE engine SHALL refuse with exit 2, starting no session and naming what changed.
 
-- GIVEN an interrupted step run WHEN the step's prompt is edited and the run is continued THEN it exits 2 naming the prompt
-- GIVEN a case added to the package since the run started WHEN the run is continued THEN its planned trials run and the added case does not
+- GIVEN an interrupted `step` run WHEN the step's prompt is edited and the run is continued THEN it exits 2 naming the prompt
+- GIVEN an interrupted `workflow` run WHEN a criterion of its outcome judge is edited and the run is continued THEN it exits 2 naming that judge
+- GIVEN an interrupted `judge` run WHEN a step's prompt is edited and the run is continued THEN its planned judge sessions run
 
 ### LVM-B12 A run in progress is not continued
 
@@ -114,7 +117,7 @@ WHEN both gradings of a seed pair give it its expected status ([SCF-B19](bluepri
 
 ### LVM-B16 An early end keeps earlier passes
 
-WHEN a seed grading ends before it reached every pair THE engine SHALL keep the earlier pass of each pair it did not reach, as long as that pass still holds for the gate and its judge.
+WHEN a seed grading ends before it reached every pair THE engine SHALL keep the earlier pass of each pair it did not reach, as long as what that pass is keyed by ([SCF-B19](blueprint-and-scaffold.spec.md)) is unchanged.
 
 - GIVEN two pairs with a recorded pass WHEN a grading stops at its cap before reaching them THEN both passes remain recorded
 - GIVEN a pair whose seed changed since its pass WHEN a grading stops before reaching it THEN that pair holds no pass
@@ -127,13 +130,13 @@ WHEN a trial of a suite run ends `needs_person` ([EVS-B16](eval-suites.spec.md))
 
 ### LVM-B18 The waiting trial says where to read it
 
-WHEN `evals report` or `evals grade` shows a `needs_person` trial ([EVS-B18](eval-suites.spec.md)) THE engine SHALL say where a person can read what the trial kept.
+WHEN `evals report` lists a `needs_person` trial or `evals grade` is given one ([EVS-B18](eval-suites.spec.md)) THE engine SHALL say where a person can read what the trial kept.
 
 - GIVEN a waiting trial WHEN `evals report` lists it THEN the report says where its kept material is
 
 ### LVM-B19 A waiting trial with nothing left to read is not offered
 
-WHEN what a `needs_person` trial kept is gone THE engine SHALL say so in `evals report` and `evals grade` and list no grade command for that trial.
+WHEN what a `needs_person` trial kept is gone THE engine SHALL show that trial in `evals report` and `evals grade` as gone, with no grade command for it.
 
 - GIVEN a waiting trial whose kept material was deleted WHEN `evals report` runs THEN it says the material is gone and shows no grade command for it
 
@@ -141,7 +144,7 @@ WHEN what a `needs_person` trial kept is gone THE engine SHALL say so in `evals 
 
 - LVM-AC1 (LVM-B1, LVM-B5, LVM-B6): On a fixture package with a stand-in executor, a step suite run of three trials killed after the second holds two result rows with their costs, and `evals report` shows it `interrupted`, two of three, with that cost, its rates labelled partial and no suite result
 - LVM-AC2 (LVM-B9, LVM-B10): Continuing that run runs the third trial only and leaves three results under its run id, and a continuation of a run whose cap is spent starts no session
-- LVM-AC3 (LVM-B11): Continuing an interrupted run after the step's prompt changed exits 2 naming the prompt and starts no session, as does a changed case, model or judge, each named
+- LVM-AC3 (LVM-B11): Continuing an interrupted `step` run after the step's prompt changed exits 2 naming the prompt and starts no session, as does a changed case, model or judge, each named; a `workflow` run is refused after its outcome judge changed, and a `judge` run whose package's step prompt changed runs its planned sessions
 - LVM-AC4 (LVM-B7, LVM-B12): While a run's process is running, `evals report` shows the suite `running` and continuing the run exits 2 with no session started
 - LVM-AC5 (LVM-B8, LVM-B9): A `judge` suite run killed during its second gate reads that gate partial, and continuing it repeats no judge session
 - LVM-AC6 (LVM-B2, LVM-B3): After a scoring with a stand-in judge each judge session is readable in the state root with its evidence, place, fix, confidence and remarks, and no file of the package holds a marker text of the judge's words

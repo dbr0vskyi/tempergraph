@@ -198,9 +198,15 @@ WHEN the figures of a gate are computed, for a score or for `evals bar`, THE eng
 WHEN a score is recorded THE engine SHALL hold in its `binding` `model_ids`, the sorted dated model ids its judge sessions reported at their start, beside `alias` and `model_slug` (the short name the alias is bound to), and `engine_digest`, a digest of the engine's own fixed judge instructions (the brief, the check-evidence line, the out-of-reach line, the answer format, the reader heading and data line, and the fixed headings and sentences of a prompt, a re-ask and a re-read), and SHALL write the same `engine_digest` in each `judgement` record of a run.
 
 - GIVEN a score whose sessions reported one dated model id WHEN it is recorded THEN `model_ids` holds that id and `model_slug` holds the short name
-- GIVEN a package that declares installed files ([CWS-B1](case-workspaces.spec.md)) WHEN it is scored THEN the `binding` holds `files_digest`, a digest of those files
 - GIVEN a run whose gate judges WHEN a `judgement` record is read THEN it holds `brief_digest`, `criteria_digest` and `engine_digest`
 - GIVEN a score or a record written before these fields WHEN it is read THEN it loads as written, the missing fields read as absent and nothing is rewritten
+
+### JCL-B32 A score holds the digest of the installed files
+
+WHEN a score is recorded for a package that declares installed files ([CWS-B1](case-workspaces.spec.md)) THE engine SHALL hold in its `binding` `files_digest`, a digest of those files.
+
+- GIVEN a package that declares a rule file WHEN it is scored, the file is edited and it is scored once more THEN the two `files_digest` values differ
+- GIVEN a package that declares no installed files WHEN it is scored THEN its `binding` holds no `files_digest`
 
 ### JCL-B26 Each reason a score is stale is named
 
@@ -230,7 +236,7 @@ WHEN a gate reads `stale` THE engine SHALL name each reason in plain words in `e
 - JCL-AC15 (JCL-B24): A fixture gate whose reviewed cases hold labels confirmed in bulk and labels a person wrote singly shows `labels_read` and `labels_bulk_confirmed` in `evals score --json` and in `evals bar --json`, counts a label that a person rewrote singly as not confirmed in bulk, and counts no label that a score does not read
 - JCL-AC16 (JCL-B25): A fixture score holds sorted `model_ids` and the `engine_digest` of the engine's fixed judge instructions, each of them changes the digest when it changes, and a fixture run's `judgement` record holds it
 - JCL-AC17 (JCL-B26): A fixture gate turns `stale` with the named reason for a changed engine instruction and for a new dated model id, does not for an absent observation or a score with no `model_ids`, and the text of `evals bar` and of `evals report` names each reason in words
-- JCL-AC26 (JCL-B25, JCL-B26): A score of a fixture package that declares installed files holds `files_digest` and reads `stale`, naming those files, after one is edited or where it holds none, and a package that declares none keeps the state its score had
+- JCL-AC26 (JCL-B32, JCL-B26): A score of a fixture package that declares installed files holds `files_digest` and reads `stale`, naming those files, after one is edited or where it holds none, and a package that declares none keeps the state its score had
 - JCL-AC21 (JCL-B9, JCL-B15, JCL-B18): A fixture gate of built cases alone, scored with no label of a person and passing every rule, is `provisional` at a `synthetic_share` of 1.0 and, once the ledger holds as many known-bad run judgements as its cases hold known-bad findings, `accepted` at 0.5 with no new score; 20 `synthetic` and 5 `harvested` known-bad findings beside 15 run judgements give 0.5; and `evals bar` on an `unscored` fixture gate names `evals score` as the next act, or adding a built case where a score would read none
 
 ## Open questions

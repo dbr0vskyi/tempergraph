@@ -26,7 +26,7 @@ WHEN the engine builds the workspace of a calibration case, a seed or a step cas
 
 ### CWS-B2 An entry that leads outside is refused
 
-WHEN an entry of `installed_files` holds an absolute path, a `..`, or a folder under `.git` or `.tempergraph` THE engine SHALL report the error `manifest` naming the entry.
+WHEN an entry of `installed_files` holds an absolute path or a `..`, or its folder `into` is or lies under `.git` or `.tempergraph`, THE engine SHALL report the error `manifest` naming the entry.
 
 - GIVEN `into` `../conventions` WHEN the package is validated THEN `manifest` names that entry
 - GIVEN `into` `.claude/rules/pkg` WHEN the package is validated THEN the entry is accepted
@@ -78,6 +78,6 @@ WHEN the installed files differ from those that a recorded seed pass ([SCF-B19](
 
 - CWS-AC1 (CWS-B1, CWS-B3, CWS-B4): On a fixture package that declares rule files, a calibration case's judge session and a step trial find each declared file in its folder, a file that the case holds itself is kept, and no installed file is listed as changed
 - CWS-AC2 (CWS-B1): On a fixture package that declares none, a judge session of a case finds only the case's own files
-- CWS-AC3 (CWS-B2): An entry with `..`, an absolute path or a folder under `.git` makes validation report `manifest` naming the entry
+- CWS-AC3 (CWS-B2): An entry with `..`, an absolute path or a folder that is `.git` or lies under `.tempergraph` makes validation report `manifest` naming the entry
 - CWS-AC4 (CWS-B5, CWS-B6, CWS-B7, CWS-B8): On a stand-in executor that records its requests, a judge session of a calibration case reads no package folder, holds nothing of a run, runs at the level scored, and an unreadable answer starts no second session
 - CWS-AC5 (CWS-B9): After a declared file is edited a grading of seeds grades a pair that had a pass, and on a package that declares none the recorded pass is carried

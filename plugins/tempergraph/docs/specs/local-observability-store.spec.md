@@ -169,10 +169,11 @@ WHEN `logs <selector> --kind process` is given THE engine SHALL print `process.l
 
 ### LOS-B22 What a measurement keeps is pruned like evidence
 
-WHEN `store prune` applies the retention rule THE engine SHALL remove what a live measurement kept of judge sessions and waiting trials ([LVM-B2, LVM-B17](live-measurements.spec.md)) 90 days after the measurement ended, as long as evidence is kept (IMD-B14), leaving its result rows.
+WHEN `store prune` applies the retention rule THE engine SHALL remove each record that a live measurement kept of a judge session or a waiting trial ([LVM-B2, LVM-B17](live-measurements.spec.md)) once it was written longer ago than evidence files are kept ([IMD-B14](improvement-data.spec.md)), leaving the result rows.
 
-- GIVEN kept judge records of a measurement that ended 91 days ago WHEN pruned THEN they are removed and the result rows remain
-- GIVEN kept records of a measurement that ended 89 days ago WHEN pruned THEN they remain
+- GIVEN a record written 91 days ago and the default period WHEN pruned THEN it is removed and the result rows remain
+- GIVEN a record written 89 days ago WHEN pruned THEN it remains
+- GIVEN a record written 91 days ago WHEN `store prune --older-than 200` runs THEN it remains
 
 ## Acceptance criteria
 
@@ -183,7 +184,7 @@ WHEN `store prune` applies the retention rule THE engine SHALL remove what a liv
 - LOS-AC5 (LOS-B3, LOS-B4, LOS-B5, LOS-B12, LOS-B16, LOS-B17): Fixtures of a failing check, a repository without an ignore rule, a 40-day-old thread, a newer manifest and each lowered capture item give the stated results
 - LOS-AC6 (LOS-B19, LOS-B20): A fixture run started in a created state root and home folder changes, outside its run folder and lock files, only files that LOS-B19 and LOS-B20 name, by tree comparison before and after
 - LOS-AC7 (LOS-B21, LOS-B14): `logs <thread> --kind process` on a fixture detached run that paused prints the text of its `process.log` and leaves the state root unchanged, and `logs --kind process` is one of the kinds `logs` names
-- LOS-AC8 (LOS-B22, LOS-B7): On a fixture state root, `store prune` removes kept judge records and waiting-trial material older than the evidence period, keeps the younger ones and the result rows, and every kept file is owner-only on POSIX
+- LOS-AC8 (LOS-B22, LOS-B7): On a fixture state root, `store prune` removes kept judge records and waiting-trial material written longer ago than evidence files are kept, those of an interrupted measurement among them, keeps the younger ones, those that `--older-than` protects and the result rows, and every kept file is owner-only on POSIX
 
 ## Open questions
 

@@ -131,9 +131,9 @@ WHEN the loop child binds a finding to the segment it was made in, for the frict
 - GIVEN a finding made in the whole second in which its segment exited, the `run_exit` record being timed 0.7 seconds into that second WHEN it is bound THEN it belongs to that segment and not to the one before
 - GIVEN a finding that records no segment start and whose time cannot be read WHEN the judge is asked about it THEN it has no row (SIL-B40)
 
-### SIL-B29 A lost runner is a final exit
+### SIL-B29 A lost runner is an exit
 
-WHEN `handover` (LRH-B2) selects a thread whose lock is not held, whose newest segment started and wrote no `run_exit` (a runner killed, crashed or timed out, [RDD-B14](run-detail-document.spec.md)) and whose newest record is at most `lost_runner.window_days` ([IMD-B23](improvement-data.spec.md)) days old, THE engine SHALL treat that segment as a final exit with exit code 5 and reason `runner_lost`, writing the records of SIL-B8 and starting the loop under SIL-B1, SIL-B10 and SIL-B31.
+WHEN `handover` (LRH-B2) selects a thread whose lock is not held, whose newest segment started and wrote no `run_exit` (a runner killed, crashed or timed out, [RDD-B14](run-detail-document.spec.md)) and whose newest record is at most `lost_runner.window_days` ([IMD-B23](improvement-data.spec.md)) days old, THE engine SHALL treat that segment as an exit with exit code 5 and reason `runner_lost`, writing the records of SIL-B8 and starting the loop under SIL-B1, SIL-B10 and SIL-B31.
 
 - GIVEN a dev-mode run whose process was killed in unit `code` after its check failed once WHEN `handover` runs THEN one ledger row with exit code 5 and reason `runner_lost`, a `check_fail:code` finding in `findings.json` and a hand-off ticket exist, and `status --detail` still shows `health.orphaned` true and the thread resumable ([DUR-B2](durability-and-resume.spec.md))
 - GIVEN a thread whose newest record is 8 days old WHEN `handover` runs THEN nothing is written
