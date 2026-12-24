@@ -735,8 +735,11 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             else:
                 for c in doc["clusters"]:
                     now_row = c["current_rate"]
+                    by = c.get("writer")
                     env.out.write(f"{c['cluster_id']} {c['workflow']} {c['side']} {c['unit'] or '-'} {c['cause']}: "
-                                  f"score {c['score']:.2f}, {c['runs']} runs" + (" (twin folded)" if c["twin_of"] else "")
+                                  f"score {c['score']:.2f}, {c['runs']} runs"
+                                  + (f", person {by['person']}, agent {by['agent']}" if by else "")
+                                  + (" (twin folded)" if c["twin_of"] else "")
                                   + ", " + (f"current {rates.row_text(now_row)}" if now_row else "no current rate")
                                   + "\n")
                 if doc["clusters"]:

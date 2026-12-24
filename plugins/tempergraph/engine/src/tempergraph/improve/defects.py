@@ -192,17 +192,26 @@ def _task_of(thread: str) -> str:
 
 
 def finding(rec: Mapping[str, Any], thread: str, workflow: str) -> dict[str, Any]:
-    """PPD-B15 to PPD-B17: the one fault finding of a record. The fingerprint reads workflow, kind and criterion alone
-    (the unit slot is fixed empty); the time is the record's, so a record written after a fix is a sighting since it."""
+    """PPD-B15 to PPD-B17, PPD-B23, PPD-B25: the one fault finding of a record. The fingerprint reads workflow, kind and
+    criterion alone (the unit slot is fixed empty); the time is that of the recorded run, so a record written after a fix
+    about an earlier run is no sighting since it. A record on a sub-workflow's unit is the child workflow's."""
     from tempergraph.improve import causes
-    from tempergraph.improve.record import fingerprint
+    from tempergraph.improve.record import child_owner, fingerprint
 
+    owner: dict[str, Any] = {}
+    unit = rec.get("unit")
+    path = rec.get("child")
+    if path:
+        kid = {"workflow": rec.get("child_workflow"), "workflow_version": rec.get("child_version")}
+        owner = child_owner(workflow, path, {str(path): kid})
+        unit = str(unit).removeprefix(f"{path}/")
+    name = str(owner.get("workflow") or workflow)
     cause = f"defect:{rec.get('defect_kind')}:{rec.get('criterion') or 'none'}"
     c = causes.cause_of(cause)
-    return {"kind": "finding", "thread": thread, "unit": rec.get("unit"), "cause": cause, "class": c.klass,
-            "side": c.side, "count": 1, "remedy": c.remedy, "fingerprint": fingerprint("workflow", workflow, cause, ""),
-            "at": rec.get("recorded_at"), "lens": "defect", "writer": rec.get("writer"), "defect_id": rec.get("id"),
-            "workflow": workflow, "workflow_version": rec.get("workflow_version")}
+    return {"kind": "finding", "thread": thread, "unit": unit, "cause": cause, "class": c.klass,
+            "side": c.side, "count": 1, "remedy": c.remedy, "fingerprint": fingerprint("workflow", name, cause, ""),
+            "at": rec.get("run_ended_at"), "lens": "defect", "writer": rec.get("writer"), "defect_id": rec.get("id"),
+            "workflow": name, "workflow_version": rec.get("workflow_version"), **owner}
 
 
 def _keep_findings(root: Path, rows: Sequence[Mapping[str, Any]]) -> None:
