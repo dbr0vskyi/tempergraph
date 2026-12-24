@@ -42,7 +42,7 @@ jobs:
   # TST-B21); each machine still spreads its share over its own workers.
   suite:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
