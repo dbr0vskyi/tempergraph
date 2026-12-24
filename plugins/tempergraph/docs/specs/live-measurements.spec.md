@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A live measurement is a command that pays for model sessions to measure a workflow package: a live suite run (`evals run` of kind `judge`, `step` or `workflow`), a scoring of a gate's judge (`evals score`) and a grading of judge seeds. This spec covers what a measurement keeps and tells while it runs, so that no result paid for is lost and none is read for more than it is. A suite run plans its trials when it starts, a trial of a `judge` suite being one judge session; a suite is finished in a run when each trial the run planned for it has a result. What a measurement decides is owned by the specs below.
+A live measurement is a command that pays for model sessions to measure a workflow package: a live suite run (`evals run` of kind `judge`, `step` or `workflow`), a scoring of a gate's judge (`evals score`) and a seed grading (`author verify --judge-seeds`). This spec covers what a measurement keeps and tells while it runs, so that no result paid for is lost and none is read for more than it is. A suite run plans its trials when it starts, a trial of a `judge` suite being one judge session; a suite is finished in a run when each trial the run planned for it has a result. A round is one judge session that a scoring or a seed grading runs on a case: a repeat, a variant or one of a seed's two. What a measurement decides is owned by the specs below.
 
 ## Depends on
 
@@ -19,7 +19,7 @@ WHEN a trial of a `step` or `workflow` suite run ends THE engine SHALL record it
 
 - GIVEN a suite run of three trials WHEN the second has ended and the third has not started THEN the results hold two rows, each with its cost
 
-### LVM-B2 Each judge session of a grading is kept
+### LVM-B2 Each judge session that grades a case is kept
 
 WHEN a judge session of a scoring, of a `judge` suite run or of a seed grading ends THE engine SHALL keep in the state root, before it starts the next session, the grade of each criterion with the judge's evidence, place and fix, its confidence and remarks, the case, the round, the model, the session's cost and the digests that a score of its gate binds to ([JCL-B14](judge-calibration.spec.md)).
 
@@ -34,7 +34,7 @@ WHEN the engine writes to a workflow package, files an issue or opens a pull req
 
 ### LVM-B4 The reasons of a pair graded otherwise can be read
 
-WHEN a person asks for the reasons of a gate's gradings THE engine SHALL print, with no model call, each pair of a case and a criterion that the gate's latest scoring gave a status other than its expected one, and each that its latest seed grading did, with the case, the round, the expected and the given status and the judge's evidence, place, fix, confidence and remarks.
+WHEN a person asks for the reasons behind a gate's gradings THE engine SHALL print, with no model call, each pair of a case and a criterion that got a status other than its expected one in the gate's latest scoring of each risk level or in its latest seed grading, finished or not, with the case, the round, the expected and the given status and the judge's evidence, place, fix, confidence and remarks.
 
 - GIVEN a seed expected `UNMET` and graded `MET` in one of its two rounds WHEN asked THEN that pair and round are printed with the judge's reasons
 - GIVEN a scoring whose judge gave a case's label ([JCL-B9](judge-calibration.spec.md)) in every round WHEN asked THEN no pair of that case is printed
@@ -84,7 +84,7 @@ WHEN a run is continued THE engine SHALL count what the run already spent agains
 
 ### LVM-B11 A changed subject is not continued
 
-WHEN a run is continued after a change to a planned case, or to the prompt, model (executor, alias, model named or effort) or judge (brief, model, effort, criteria or the engine's judge instructions) of what it measures (each planned unit of a `step` run, each unit and the outcome judge of a `workflow` run, each planned gate's judge alone of a `judge` run) THE engine SHALL refuse with exit 2, starting no session and naming what changed.
+WHEN a run is continued after a change to a planned case, or to the prompt, model (executor, alias, the model the alias names or effort) or judge (brief, model, effort, criteria or the engine's judge instructions) of what it measures (each planned unit of a `step` run, each unit and the outcome judge of a `workflow` run, each planned gate's judge alone of a `judge` run) THE engine SHALL refuse with exit 2, starting no session and naming what changed.
 
 - GIVEN an interrupted `step` run WHEN the step's prompt is edited and the run is continued THEN it exits 2 naming the prompt
 - GIVEN an interrupted `workflow` run WHEN a criterion of its outcome judge is edited and the run is continued THEN it exits 2 naming that judge
@@ -98,10 +98,11 @@ WHEN a run that a process is running is continued THE engine SHALL refuse with e
 
 ### LVM-B13 A measurement says where it is
 
-WHEN a trial or a grading of a live measurement ends and the command prints text THE engine SHALL write one line on the error output with which one it is, out of how many, its status and the cost so far.
+WHEN a trial of a live suite run, or a judge session of a scoring or a seed grading, ends and the command prints text THE engine SHALL write one line on the error output with which one it is, out of how many the measurement planned, the cost so far and its status, which for a judge session is the status it gave each criterion.
 
 - GIVEN a step suite of three trials run for text output WHEN the second ends THEN a line on the error output names it as two of three with its status and the cost so far
-- GIVEN the same run with `--json` WHEN it ends THEN no such line was written and the JSON holds none
+- GIVEN a seed grading of three seeds, two of them carried from recorded passes, WHEN its first judge session ends THEN the line names it as one of two
+- GIVEN that step suite run with `--json` WHEN it ends THEN no such line was written and the JSON holds none
 
 ### LVM-B14 A run's cost holds every session
 
@@ -111,18 +112,19 @@ WHEN the cost of a live suite run is shown THE engine SHALL count in it every mo
 
 ### LVM-B15 A seed pass is recorded as it is earned
 
-WHEN both gradings of a seed pair give it its expected status ([SCF-B19](blueprint-and-scaffold.spec.md)) THE engine SHALL record the pass before it starts the next grading.
+WHEN both judge sessions of a seed give every status that the seed expects ([SCF-B19](blueprint-and-scaffold.spec.md)) THE engine SHALL record the seed's pass before it starts the next judge session.
 
-- GIVEN a seed grading killed after its first pair passed WHEN seeds are graded once more THEN that pair is not graded and each pair without a pass is
+- GIVEN a seed grading killed after its first seed passed WHEN seeds are graded once more THEN that seed starts no session and each seed without a pass does
+- GIVEN a seed that expects `MET` on two criteria WHEN both its sessions give the first `MET` and the second `UNMET` THEN no pass is recorded for it
 
 ### LVM-B16 An early end keeps earlier passes
 
-WHEN a seed grading ends before it reached every pair THE engine SHALL keep the earlier pass of each pair it did not reach, as long as what that pass is keyed by ([SCF-B19](blueprint-and-scaffold.spec.md)) is unchanged.
+WHEN a seed grading ends before its last judge session THE engine SHALL keep the earlier pass of each seed it started no session for, as long as what that pass is keyed by ([SCF-B19](blueprint-and-scaffold.spec.md)) is unchanged.
 
-- GIVEN two pairs with a recorded pass WHEN a grading stops at its cap before reaching them THEN both passes remain recorded
-- GIVEN a pair whose seed changed since its pass WHEN a grading stops before reaching it THEN that pair holds no pass
+- GIVEN two seeds with a recorded pass that come last in a grading WHEN its cap stops it before them THEN both passes remain recorded
+- GIVEN a seed changed since its pass WHEN a grading stops before its sessions start THEN it holds no pass
 
-### LVM-B17 A trial that waits for a person keeps what grading needs
+### LVM-B17 A trial that waits for a person keeps its material
 
 WHEN a trial of a suite run ends `needs_person` ([EVS-B16](eval-suites.spec.md)) THE engine SHALL keep in the state root what a person needs to grade it: what the trial was given, what it returned, the files it changed and the judge's words.
 
@@ -148,8 +150,8 @@ WHEN what a `needs_person` trial kept is gone THE engine SHALL show that trial i
 - LVM-AC4 (LVM-B7, LVM-B12): While a run's process is running, `evals report` shows the suite `running` and continuing the run exits 2 with no session started
 - LVM-AC5 (LVM-B8, LVM-B9): A `judge` suite run killed during its second gate reads that gate partial, and continuing it repeats no judge session
 - LVM-AC6 (LVM-B2, LVM-B3): After a scoring with a stand-in judge each judge session is readable in the state root with its evidence, place, fix, confidence and remarks, and no file of the package holds a marker text of the judge's words
-- LVM-AC7 (LVM-B4): With one seed pair graded wrong, the reading command prints that pair with its case, round, both statuses and the judge's reasons, and calls no executor
-- LVM-AC8 (LVM-B13): A live measurement of three trials writes three progress lines to the error output in the text form and none with `--json`, whose document holds none
+- LVM-AC7 (LVM-B4): With a seed graded wrong on one criterion in one round, the reading command prints that case and criterion with the round, both statuses and the judge's reasons, also after that grading was killed, and calls no executor
+- LVM-AC8 (LVM-B13): A step suite run of three trials and a scoring of three judge sessions each write three progress lines to the error output in the text form, the scoring's with the status of each criterion, and none with `--json`, whose document holds none
 - LVM-AC9 (LVM-B14): The cost of a run stopped between a judge session and the end of its trial holds that session's cost
-- LVM-AC10 (LVM-B15, LVM-B16): A seed grading killed after one pair passed has recorded that pass, the next grading grades only pairs with no pass, and a grading stopped at its cap removes no earlier pass of a pair it did not reach
+- LVM-AC10 (LVM-B15, LVM-B16): A seed grading killed after one seed passed has recorded that pass, the next seed grading starts sessions only for seeds with no pass, a seed with one of its criteria graded otherwise records none, and a grading stopped at its cap removes no earlier pass of a seed it started no session for
 - LVM-AC11 (LVM-B17, LVM-B18, LVM-B19): For a step trial that ends `needs_person`, `evals report` says where to read what it was given, returned, changed and the judge's words, and after that material is deleted the report says it is gone and lists no grade command

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A workflow package can install files, such as rules, into the repository a run works on, where a judge of a run finds them. A calibration case, a seed and a step case bring only their own workspace. This spec covers how a package declares the files it installs, how a case's workspace holds them, and where a judge session on a calibration case or a seed still differs from a judge of a run. Each difference follows from what a case is. No run stands behind it, so it has no facts of a run's workspace, no earlier rounds, rulings or readers. The package folder holds the labels of the cases, which a judge of one must not read. A round of a grading is one session, so that an answer that cannot be read is counted and not asked for a second time.
+A workflow package can install files, such as rules, into the repository a run works on, where a judge of a run finds them. A calibration case, a seed and a step case bring only their own workspace. This spec covers how a package declares the files it installs, how a case's workspace holds them, and where a judge session on a calibration case or a seed still differs from a judge of a run. Each difference follows from what a case is. No run stands behind it, so it has no facts of a run's workspace, no earlier rounds, rulings or readers. The package folder holds the labels of the cases, which a judge of one must not read. A round of a case is one session, so that an answer that cannot be read is counted and not asked for a second time.
 
 ## Depends on
 
@@ -71,7 +71,7 @@ WHEN a judge session on a calibration case or a seed returns an answer that cann
 
 WHEN the installed files differ from those that a recorded seed pass ([SCF-B19](blueprint-and-scaffold.spec.md)) was graded with THE engine SHALL treat that pass as not recorded.
 
-- GIVEN a recorded pass and an installed rule file edited since WHEN seeds are graded THEN that pair is graded
+- GIVEN a recorded pass and an installed rule file edited since WHEN seeds are graded THEN that seed is graded
 - GIVEN a package that declares no installed files WHEN its seeds are graded THEN each recorded pass that its key still matches is carried
 
 ## Acceptance criteria
@@ -80,4 +80,4 @@ WHEN the installed files differ from those that a recorded seed pass ([SCF-B19](
 - CWS-AC2 (CWS-B1): On a fixture package that declares none, a judge session of a case finds only the case's own files
 - CWS-AC3 (CWS-B2): An entry with `..`, an absolute path or a folder that is `.git` or lies under `.tempergraph` makes validation report `manifest` naming the entry
 - CWS-AC4 (CWS-B5, CWS-B6, CWS-B7, CWS-B8): On a stand-in executor that records its requests, a judge session of a calibration case reads no package folder, holds nothing of a run, runs at the level scored, and an unreadable answer starts no second session
-- CWS-AC5 (CWS-B9): After a declared file is edited a grading of seeds grades a pair that had a pass, and on a package that declares none the recorded pass is carried
+- CWS-AC5 (CWS-B9): After a declared file is edited a seed grading grades a seed that had a pass, and on a package that declares none the recorded pass is carried

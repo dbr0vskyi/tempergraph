@@ -2,11 +2,11 @@
 
 ## Purpose
 
-A person, a test and a reader of a log have only the report of `author verify` to go on when a rung of the ladder did not run. This spec owns what the report says about such a rung: which rung stopped the ladder and the codes of its findings, in the `--json` document and in the person's text, so that a skipped rung is understood from the report alone. It also owns which records the ladder leaves untouched when nothing in them changed, and what it says about how far it measured the judges.
+A person, a test and a reader of a log have only the report of `author verify` to go on when a rung of the ladder did not run. This spec owns what the report says about such a rung: which rung stopped the ladder and the codes of its findings, in the `--json` document and in the person's text, so that a skipped rung is understood from the report alone. It also owns which records the ladder leaves untouched when nothing in them changed, and what it says about how far it measured the judges. A seed pair is one seed and one criterion the seed has an expected status for. A seed grading reaches a pair by the two judge sessions of its seed, or by carrying the seed's recorded pass, and the pair got its expected status when both sessions gave it or the pass was carried.
 
 ## Depends on
 
-- `blueprint-and-scaffold.spec.md`: the ladder, its rungs, their states and findings (SCF-B18), the stamp and the `verify` record of rung 10 (SCF-B21)
+- `blueprint-and-scaffold.spec.md`: the ladder, its rungs, their states and findings (SCF-B18), the seeds of rung 8 and their recorded passes (SCF-B19), the stamp and the `verify` record of rung 10 (SCF-B21)
 - `version-metadata.spec.md`: the stamp and its `stamped_at` (VER-B16)
 - `judge-calibration.spec.md`: the state of a judged gate (JCL-B17), as `evals bar` reports it
 - `command-run-reuse.spec.md`: a command's earlier result is reused only on a tree of the same content (CRR-B1)
@@ -50,31 +50,31 @@ WHEN `author verify` ends, with any result, THE engine SHALL state in the `--jso
 
 ### AVR-B5 A verification with no seed pair to grade reads not measured
 
-WHEN a verification ends with no grading of seeds, or with a grading that has no seed pair to grade or carry, THE engine SHALL give `measured` the status `not_measured`.
+WHEN a verification ends with no seed grading, or with one that has no seed pair to reach, THE engine SHALL give `measured` the status `not_measured`.
 
 - GIVEN `author verify` run without `--judge-seeds` WHEN it ends THEN the status is `not_measured`
 - GIVEN a package whose judged criteria have no seed WHEN `author verify --judge-seeds` ends THEN the status is `not_measured`
 
-### AVR-B6 A grading with every pair as expected reads measured
+### AVR-B6 A grading with every pair at its expected status reads measured
 
-WHEN a grading of one or more seed pairs reaches them all and each gets its expected status in both gradings THE engine SHALL give `measured` the status `measured` where rungs 8 and 9 passed and else `partly_measured`.
+WHEN a seed grading of one or more seed pairs reaches them all and each got its expected status THE engine SHALL give `measured` the status `measured` where rungs 8 and 9 passed and else `partly_measured`.
 
 - GIVEN every pair with its expected status and rungs 8 and 9 passed WHEN it ends THEN the status is `measured`
 - GIVEN every pair with its expected status and rung 9 not asked WHEN it ends THEN the status is `partly_measured`
 - GIVEN a criterion with no seed, so that rung 8 fails, and every other pair with its expected status WHEN it ends THEN the status is `partly_measured`
 
-### AVR-B7 A pair graded otherwise has a status of its own
+### AVR-B7 A grading with a pair graded otherwise has a status of its own
 
-WHEN a grading of seeds that reached every pair gave one of them a status other than its expected one THE engine SHALL give `measured` a status of its own, with the number of pairs that got their expected status and the number that did not.
+WHEN a seed grading reaches every seed pair and one of them did not get its expected status THE engine SHALL give `measured` a status of its own, with the number of pairs that got their expected status and the number that did not.
 
 - GIVEN eight pairs of which one is graded `MET` where `UNMET` is expected WHEN the grading ends THEN the status is neither `measured`, `partly_measured`, `not_measured` nor `interrupted`, and the counts are 7 and 1
 
 ### AVR-B8 A grading that did not finish reads interrupted
 
-WHEN a grading of seeds stops before it graded every pair it had to, by its cap, a killed process or an error, THE engine SHALL leave `measured.status` as `interrupted` in the `verify` record and in any report it still prints.
+WHEN a seed grading stops before it reached every seed pair, by its cap, a killed process or an error, THE engine SHALL leave `measured.status` as `interrupted` in the `verify` record and in any report it still prints.
 
 - GIVEN a grading killed after its first gate WHEN the record is read THEN `measured.status` is `interrupted`
-- GIVEN a cap that stops the grading before its last pair WHEN `author verify --judge-seeds` ends THEN the report and the record read `interrupted`
+- GIVEN a cap that stops the grading before its last pair is reached WHEN `author verify --judge-seeds` ends THEN the report and the record read `interrupted`
 
 ### AVR-B9 The closing line follows the status
 
