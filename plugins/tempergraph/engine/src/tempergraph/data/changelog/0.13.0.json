@@ -332,8 +332,11 @@
         "STC-AC13",
         "STC-AC14",
         "STC-AC15",
+        "STC-AC17",
+        "STC-AC18",
         "EVS-AC18",
-        "EVS-AC19"
+        "EVS-AC19",
+        "EVS-AC22"
       ],
       "line": "A step case can hand a step the files earlier steps wrote and expect a stop, and one step's cases can be run alone.",
       "group": "Evals",

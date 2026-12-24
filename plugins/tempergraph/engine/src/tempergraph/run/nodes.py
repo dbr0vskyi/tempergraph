@@ -181,11 +181,12 @@ class Drain(Exception):
 @dataclass(kw_only=True)
 class TrialObserver:
     """What a step trial reads of its one unit (STC-B9, STC-B13): what the last attempt returned, and where the gate
-    decided to send the work back."""
+    decided to send the work back. A contest's slots each return their own; the picked slot's is the unit's."""
 
     unit: str
     returned: dict[str, str] = field(default_factory=dict)
     sent_to: str | None = None
+    slots: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 @dataclass(kw_only=True)
@@ -676,9 +677,9 @@ class EngineNodes:
         else:
             self.ctx.count_attempt(unit, iid, attempt, visit)
         observer = self.ctx.observer if self.ctx.observer is not None and self.ctx.observer.unit == unit else None
-        if observer is not None:  # an attempt that starts no session returns nothing (STC-B13)
+        if observer is not None and u.contest is None:  # an attempt that starts no session returns nothing (STC-B13)
             observer.returned = {}
-        ov, layer = gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
+        ov, layer =gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
         ov = {k: v for k, v in ov.items() if k in ("model", "timeout_s", "idle_s", "effort")
               and k not in (u.extra.get("operator_set") or ())}
         sources = {k: layer for k in ov}
@@ -842,7 +843,11 @@ class EngineNodes:
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
         parsed = parse_output(res.text, st.produces, tuple(u.gate.back_targets))
         if observer is not None:
-            observer.returned = {**parsed.artifacts, **parsed.values}
+            got = {**parsed.artifacts, **parsed.values}
+            if u.contest is None:
+                observer.returned = got
+            else:  # the pick says which slot's is the unit's
+                observer.slots[str(iid)] = got
         if res.ok:  # VAL-B12: a session that did not end with a value has no over-size value to record
             for ov in parsed.overflows:
                 self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
@@ -1001,6 +1006,9 @@ class EngineNodes:
         if flow.writer_contest(spec, unit):  # WSP-B19, WSP-B11, WSP-B20: the checkpoint, then a worktree per slot run
             writes["workspace"] = self._enter_writer_contest(unit, state, running, attempt)
         self._boundary(state)
+        observer = self.ctx.observer
+        if observer is not None and observer.unit == unit:  # nothing is returned until this attempt's pick (STC-B13)
+            observer.returned, observer.slots = {}, {}
         start = fold(dict(state), writes)
         cap = c.cost_cap_usd
         lock = threading.Lock()
@@ -1110,6 +1118,9 @@ class EngineNodes:
                     check=(atts[n].get("check") or {}).get("result"), verdict=None if gone else judged[n].get("verdict"),
                     keys=None if gone else contestmod.keys_of(judged[n]), cost=costs[n]))
         place = names.index(winner.slot) + 1 if winner is not None else None
+        observer = self.ctx.observer
+        if observer is not None and observer.unit == unit and winner is not None:  # STC-B13
+            observer.returned = observer.slots.get(winner.slot, {})
         self.ctx.log.write("contest", unit=unit, visit=visit, attempt=attempt, winner=place, slots=rows)
         live = [n for n in ran if n not in infra]
         chosen = winner.slot if winner is not None else None

@@ -165,6 +165,13 @@ WHEN `evals run` has recorded its rows THE engine SHALL exit 1 when a row of rol
 - GIVEN rows `passed`, `needs_person` and `paused` and a step case that is only listed invalid WHEN the run ends THEN it exits 0
 - GIVEN a `capability` case graded `failed` WHEN the run ends THEN it exits 0
 
+### EVS-B40 A trial lost to infrastructure leaves a regression suite incomplete
+
+WHEN a `regression` suite whose latest run holds a trial `infra_failed` and none `failed` or `invalid` is reported THE engine SHALL show it `incomplete`, never `passed`.
+
+- GIVEN a `regression` step suite with one trial `passed` and one `infra_failed` WHEN `evals report` runs THEN the suite is `incomplete`
+- GIVEN one trial `failed` and one `infra_failed` WHEN `evals report` runs THEN the suite is `failed`
+
 ### EVS-B19 Bench suites
 
 WHEN a workflow package holds `evals/suites/<name>.json` THE engine SHALL read it as one bench suite: `cases` (ids of the workflow cases of EVS-B12), `setups` (each a `name` and any of a `profile`, a `settings` map of setting keys to values, an `executor`, a `model` and an `effort`, the last three being the settings `steps.executor`, `steps.model` and `steps.effort`, [RST-B8, RST-B17](run-settings-and-overrides.spec.md)) and `k` (repetitions of each case under each setup, 1 by default), one case under one setup once being a cell.
@@ -260,6 +267,7 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC19 (EVS-B35, EVS-B36): `--unit` naming a unit with no step case exits 2 naming the units that have cases, and `--unit` with `--kind check` exits 2, and neither starts a session or writes a row
 - EVS-AC20 (EVS-B38): `evals run` exits 1 when a `regression` row is `failed` or `invalid`, and 0 when the rows are `passed`, `needs_person` or `paused`, a `capability` row is `failed` or a step case is only listed invalid
 - EVS-AC21 (EVS-B39): An assertion whose `path` leads outside the workspace and one that names no form both fail, although the file that each means exists
+- EVS-AC22 (EVS-B40): On a fixture package, `evals report` shows a regression step suite that holds a `passed` trial and an `infra_failed` trial as `incomplete`
 
 ## Open questions
 

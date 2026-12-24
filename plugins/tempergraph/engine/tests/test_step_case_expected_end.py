@@ -197,14 +197,16 @@ def test_an_escalation_offer_is_no_spent_budget(tmp_path: Path, doc: dict[str, A
 
 
 def test_an_infrastructure_failure_is_neither_passed_nor_failed(tmp_path: Path) -> None:
-    # STC-AC7, STC-AC15, AC 3
-    case(tmp_path, "b", expect_end="blocked")
+    # STC-AC7, STC-AC15, EVS-AC22, AC 3
+    case(tmp_path, "b", "met", expect_end="blocked")
+    case(tmp_path, "b", "one", expect_end="blocked")
     lost = dataclasses.replace(says(""), ok=False, infra_cause=InfraCause.CONNECTION)
-    row, _ = one(tmp_path, [lost] * 3)
-    assert row["status"] == "infra_failed", row
-    figures = suites.figures([row])
-    assert (figures["counted"], figures["pass_at_1"]) == (0, None)
-    assert suites.suite_status("regression", [row]) == "incomplete"
+    got, _ = run(tmp_path, [says(STOP), *[lost] * 3])
+    assert [r["status"] for r in got["results"]] == ["passed", "infra_failed"], got["results"]
+    figures = suites.figures(got["results"])
+    assert (figures["counted"], figures["pass_at_1"]) == (1, 1.0)
+    (shown,) = suites.report(package(tmp_path), tmp_path / "state")["suites"]
+    assert shown["status"] == "incomplete"
 
 
 @pytest.mark.parametrize(("unit", "attempts"), [("f", 2), ("h", 1)])  # on a spent budget, on a failure

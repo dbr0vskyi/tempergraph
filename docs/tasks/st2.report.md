@@ -24,6 +24,8 @@ What the step's own runs of single test files showed, each from `plugins/temperg
 - Final join: `tests/test_step_case_artifacts.py` and `tests/test_step_case_assertions.py`: 25 passed.
 - After the review's finding on STC-AC12 and STC-AC15: `tests/test_step_case_expected_end.py` and `tests/test_step_case_no_judge.py`: 30 passed. The STC-AC12 test now asserts that no upstream claim is offered at all, and new cases cover a gate with a fallback and a trial refused at its start.
 
+- After the review's three blocking findings: `tests/test_step_case_no_judge.py`, `tests/test_step_case_assertions.py`, `tests/test_step_case_expected_end.py` and `tests/test_contest_run.py`: 47 passed. The new tests for the script unit's stale result and the two contest assertions failed before the code change. `tests/test_outside_neutral.py`, `tests/test_shell_skills.py`, `tests/test_step_case_artifacts.py`, `tests/test_step_case_mapped_item.py` and `tests/test_eval_unit_filter.py`: 74 passed.
+
 The plan's verification commands are run once, through the preview, after this report is written; the gate's run is the evidence:
 
 - `cd plugins/tempergraph/engine && python -m pytest`
@@ -40,3 +42,7 @@ The plan's verification commands are run once, through the preview, after this r
 ## Deviations
 
 - The `trial` helper in `test_step_case_artifacts.py` and `test_step_case_assertions.py` now runs the case through `suites.run`, which `evals run` calls, instead of handing `run_step_trial` an already-read case, so that the tests named for AC 2 and AC 4 start at a public entry point. No assertion changed.
+- Review finding 1: no plan row named a spec for the suite status of an `infra_failed` trial, so `eval-suites.spec.md` gained EVS-B40 and EVS-AC22, and the test of that status now reads it through `suites.report`.
+- Review finding 2: a script unit's binding now holds the workflow version id with its content digest, not the declared version. `eval-step-cases.spec.md` gained STC-B16 and STC-AC17. A script file that `run` names enters that digest only when the package declares it in `step_files` or it is Python under `workflow/` (VER-B15).
+- Review finding 3: the trial now keeps what each contest slot returned and reads `value` assertions on the picked slot's (`run/nodes.py`). STC-B13 says so, with the new criterion STC-AC18.
+- The change note's `proof` also lists STC-AC17, STC-AC18 and EVS-AC22.

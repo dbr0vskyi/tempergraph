@@ -8,11 +8,12 @@ A step case evaluates one step of a workflow on its own: a model step or a scrip
 
 - `ask-unit.spec.md`: the answers of an ask unit reach a step as text (ASK-B3)
 - `budgets-and-failures.spec.md`: an infrastructure failure (BUD-B8) and the causes that escalate at once (BUD-B11)
-- `eval-suites.spec.md`: assertion forms (EVS-B11), grader order (EVS-B16) and figures (EVS-B17)
+- `eval-suites.spec.md`: assertion forms (EVS-B11), stale results (EVS-B14), grader order (EVS-B16) and figures (EVS-B17)
 - `map-unit.spec.md`: the item of a mapped step and the keys of its artifacts (MAP-B9)
 - `script-units-and-hybrid-steps.spec.md`: the side effects a script declares (SCR-B5)
 - `step-values-and-template-keys.spec.md`: how a map's keys render in a later prompt (VAL-B9)
 - `trial-case-intake-and-review.spec.md`: the review of a case (TCR-B1)
+- `version-metadata.spec.md`: the workflow version id (VER-B15)
 
 ## Does not own
 
@@ -149,10 +150,11 @@ WHEN `first_attempt_pass` or `mean_attempts` ([EVS-B17](eval-suites.spec.md)) co
 
 ### STC-B13 An assertion reads a value the step returned
 
-WHEN an `expect` assertion of a step case names a `value` THE engine SHALL read, calling no model, what the trial's last step attempt returned under that key, as `{value}` (returned), `{value, absent}` (not returned) or `{value, pattern}` (the pattern is found in it).
+WHEN an `expect` assertion of a step case names a `value` THE engine SHALL read, calling no model, what the trial's last step attempt returned under that key, of a contest what the picked slot returned, as `{value}` (returned), `{value, absent}` (not returned) or `{value, pattern}` (the pattern is found in it).
 
 - GIVEN a step that returns the value `verdict` as `yes` WHEN `{"value": "verdict", "pattern": "^yes$"}` is read THEN it holds, and a step that returns `yesterday` fails it
 - GIVEN a step that returns no value `verdict` WHEN `{"value": "verdict"}` is read THEN it fails, and `{"value": "verdict", "absent": true}` holds
+- GIVEN a contest whose picked slot is not the last to run WHEN a `value` assertion is read THEN it is read on the picked slot's value, and on nothing when no slot is picked
 
 ### STC-B14 The task id in an assertion's path
 
@@ -167,6 +169,13 @@ WHEN a step trial writes its result row THE engine SHALL name in it, by unit, ke
 
 - GIVEN a case that gives the artifact `notes` of `a` WHEN its trial ends THEN its row names `a` and `notes` and holds neither the path nor any text of the file
 - GIVEN a case with no `artifacts` WHEN its trial ends THEN its row names no artifact
+
+### STC-B16 A script unit's result is bound to the code it ran
+
+WHEN the workflow version id ([VER-B15](version-metadata.spec.md)), the script's declared command or callable, or the binding of its gate's judge changes after a step trial of a script unit THE engine SHALL read that trial's result `stale` ([EVS-B14](eval-suites.spec.md)).
+
+- GIVEN a `passed` trial of a script unit WHEN its code is edited under an unchanged declared version and `evals report` runs THEN the suite reads `stale`
+- GIVEN the same trial WHEN only a case file changes and `evals report` runs THEN the suite does not read `stale`
 
 ## Acceptance criteria
 
@@ -186,3 +195,5 @@ WHEN a step trial writes its result row THE engine SHALL name in it, by unit, ke
 - STC-AC14 (EVS-B10, EVS-B32): Against a fixture package with a step case of a script unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades the trials of the first by code alone with no judge state read, `passed` when the check passes and the assertions hold and `failed`, not `needs_person`, when the check never passes within the budget
 - STC-AC15 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's fallback removed, and its back targets too for a case with no `expect_end`, one that is refused, stops at a pause that is no end of its step or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
 - STC-AC16 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs with no source unit, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid
+- STC-AC17 (STC-B16): On a fixture package that loads, `evals report` reads a script unit's passed suite `stale` after its callable's source is edited under an unchanged declared version, and not `stale` after only a file of its case changes
+- STC-AC18 (STC-B13): On a contest unit with stand-in executors, a `value` assertion is read on what the picked slot returned although another slot ran last, and reads the value as not returned when no slot is picked

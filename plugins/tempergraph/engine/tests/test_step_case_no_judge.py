@@ -11,7 +11,9 @@ from tempergraph.api import CheckResult, Gate, Judge, Map, Routing, Script, Step
 from tempergraph.contracts import CheckFinding, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
+from tempergraph.package.loader import load_package
 
+from .fixtures.packages import OUTCOME
 from .fixtures.workflows import crit, named
 from .test_run import judge, registry
 
@@ -87,6 +89,66 @@ def test_a_script_unit_with_no_judge_is_graded_by_code(tmp_path: Path) -> None: 
     shown = suites.report(package(tmp_path), tmp_path / "state")["suites"]
     assert [(s["subject"], s["status"]) for s in shown] == [("s", "failed")]  # its binding is read, and not stale
     assert all(r["binding"] for r in got["results"])
+
+
+LOADABLE = """from tempergraph.api import CheckFinding, CheckResult, Gate, Routing, Script, Value, Workflow
+
+
+def check(ctx):
+    return CheckResult(result="PASS", evidence="read",
+                       findings=[CheckFinding(status="pass", criterion="s-read", message="")])
+
+
+def answers(ctx):
+    return {"verdict": "yes"}
+
+
+def workflow():
+    unit = Script(call=answers, produces={"verdict": Value()}, summary="Answer", gate=Gate(check=check))
+    return Workflow(order=["s"], units={"s": unit}, issue_repository="acme/x",
+                    routing=Routing(description="One script"))
+"""
+
+
+def loadable(root: Path) -> Path:
+    """A package that loads, so it has a version id with its content digest."""
+    criterion = {"severity": "blocker", "verified_by": "check", "text": "The answer is read",
+                 "verifier": {"check": "check"}}
+    outcome_doc = {**OUTCOME, "deliverables": [], "final": [{**criterion, "id": "c-done"}],
+                   "intermediate": {"s": {"statement": "An answer", "criteria": [
+                       {**criterion, "id": "s-read", "serves": ["c-done"]}]}}}
+    files = {
+        "outcome.json": json.dumps(outcome_doc),
+        ".claude-plugin/plugin.json": json.dumps({"name": "one-script-tgraph", "version": "0.1.0",
+                                                  "description": "fixture", "dependencies": ["tempergraph"]}),
+        "tempergraph.json": json.dumps({"schema_version": 1, "name": "one-script", "entry": "one_script:workflow",
+                                        "workflow_api": 1}),
+        "workflow/pyproject.toml": '[project]\nname = "tgwf-one-script"\nrequires-python = ">=3.11"\n'
+                                   "dependencies = []\n",
+        "workflow/one_script/__init__.py": LOADABLE,
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    return root
+
+
+def test_a_script_units_result_goes_stale_with_its_code(tmp_path: Path) -> None:  # STC-AC17, AC 6
+    root = loadable(tmp_path / "pkg")
+    case(root, "s")
+    state = tmp_path / "state"
+    ex = standin("claude")
+    got = suites.run(load_package(root).spec, "step", state, registry=registry(ex), executor=ex, judge_state=never)
+    assert [r["status"] for r in got["results"]] == ["passed"], [r.get("reason") for r in got["results"]]
+
+    def shown() -> str:
+        (suite,) = suites.report(load_package(root).spec, state)["suites"]
+        return str(suite["status"])
+
+    (root / "evals" / "steps" / "s" / "one" / "workspace" / "notes.md").write_text("other notes")
+    assert shown() == "passed"  # no part of the workflow's version id changed
+    (root / "workflow" / "one_script" / "__init__.py").write_text(LOADABLE.replace('"yes"', '"no"'), encoding="utf-8")
+    assert shown() == "stale"  # the version is not raised, the script's code is changed
 
 
 def test_a_value_assertion_reads_what_a_script_returned(tmp_path: Path) -> None:  # STC-AC11, AC 6

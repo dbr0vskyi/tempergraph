@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.api import CheckResult, Gate, Judge, Routing, Script, Step, Value, Workflow
+from tempergraph.api import CheckResult, Contest, Gate, Judge, Routing, Script, Slot, Step, Value, Workflow
 from tempergraph.contracts import CheckFinding, SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
@@ -33,7 +33,8 @@ def package(root: Path) -> Any:
                     gate=Gate(check=outcome, judge=Judge(stance="V."), criteria=[crit("c-read")], retry_budget=1), **kw)
 
     once = Script(run=["git", "rm", "-q", "--cached", "docs/notes.md"])  # fails the second time: no session starts
-    units = {"v": step(), "s": step(before=[once])}
+    units = {"v": step(), "s": step(before=[once]),
+             "k": Contest(step=step(), slots=[Slot("first"), Slot("last")], concurrency=1)}
     spec = named(Workflow(order=list(units), units=units, issue_repository="acme/x", allow_commands=["git"],
                           routing=Routing(description="A step that answers")))
     return dataclasses.replace(spec, package_root=root)
@@ -101,6 +102,21 @@ def test_a_last_attempt_with_no_session_returns_nothing(tmp_path: Path) -> None:
     row, ex = trial(tmp_path, [says("ARTIFACT verdict: yes")], judges=0)
     assert (row["status"], row["failures"]) == ("failed", ["0:value"]), row
     assert [c.kind for c in ex.calls] == ["step"]
+
+
+def test_a_contest_is_read_on_what_the_picked_slot_returned(tmp_path: Path) -> None:  # STC-AC18, AC 4
+    case(tmp_path, "k", expect=[{"value": "verdict", "pattern": "^yes$"}])
+    # both slots pass and the earlier one is picked, though the later one is the last to run
+    row, ex = trial(tmp_path, [says("ARTIFACT verdict: yes"), says("ARTIFACT verdict: no")], judges=2)
+    assert (row["status"], row["failures"]) == ("passed", []), row
+    assert [c.kind for c in ex.calls] == ["step", "step", "judge", "judge"]
+
+
+def test_a_contest_with_no_slot_picked_returns_nothing(tmp_path: Path) -> None:  # STC-AC18, AC 4
+    case(tmp_path, "k", fail=True, expect_end="blocked",
+         expect=[{"value": "verdict"}, {"value": "verdict", "absent": True}])
+    row, _ = trial(tmp_path, [says("ARTIFACT verdict: yes")] * 4, judges=0)
+    assert (row["status"], row["failures"]) == ("failed", ["0:value"]), row
 
 
 def test_an_assertion_that_cannot_be_checked_fails(tmp_path: Path) -> None:  # EVS-AC21 (guard)

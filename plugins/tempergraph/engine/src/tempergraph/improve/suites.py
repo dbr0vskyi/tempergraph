@@ -305,9 +305,10 @@ def _sha(data: Any) -> str:
 
 def step_binding(spec: WorkflowSpec, unit: str) -> str:
     """The digest of what a step trial ran on: the step's executor, alias, effort and prompt, or a script unit's
-    workflow version and script, and the judge's binding (EVS-B13, EVS-B14)."""
+    workflow version id and script, and the judge's binding (EVS-B13, EVS-B14, STC-B16)."""
     from tempergraph.improve import calibration
     from tempergraph.model.text import TextUnreadable, load_text
+    from tempergraph.package.loader import full_version
 
     u = spec.units[unit]
     # JCL-B3: a result's binding is not the score's; the engine's judge instructions mark a score stale
@@ -316,7 +317,8 @@ def step_binding(spec: WorkflowSpec, unit: str) -> str:
     judge = {k: v for k, v in judged.items() if k != "engine_digest"}
     if u.script is not None:
         sc = u.script
-        return _sha({"version": spec.version, "run": sc.run, "call": sc.call.ref if sc.call else None,
+        # the version id carries the content digest, so changed code under an unchanged version is read
+        return _sha({"version": full_version(spec), "run": sc.run, "call": sc.call.ref if sc.call else None,
                      "judge": judge})
     st = u.step
     assert st is not None
