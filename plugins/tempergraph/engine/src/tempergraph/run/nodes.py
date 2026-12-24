@@ -679,7 +679,7 @@ class EngineNodes:
         observer = self.ctx.observer if self.ctx.observer is not None and self.ctx.observer.unit == unit else None
         if observer is not None and u.contest is None:  # an attempt that starts no session returns nothing (STC-B13)
             observer.returned = {}
-        ov, layer =gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
+        ov, layer = gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
         ov = {k: v for k, v in ov.items() if k in ("model", "timeout_s", "idle_s", "effort")
               and k not in (u.extra.get("operator_set") or ())}
         sources = {k: layer for k in ov}

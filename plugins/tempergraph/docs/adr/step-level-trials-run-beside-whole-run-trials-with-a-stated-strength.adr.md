@@ -12,7 +12,7 @@ This record replaces [`step-level-trials-run-beside-whole-run-trials`](step-leve
 
 - Each arm of a trial runs a whole workflow per case at the case's base, and a trial stops at its cap ([PRP-B18](../specs/improvement-proposals.spec.md), [PRP-B7](../specs/improvement-proposals.spec.md)).
 - A whole run costs 19 to 37 USD and 14 cases on two arms about 520 USD, against the cap of 200 USD ([PRP-B7](../specs/improvement-proposals.spec.md)), in the owner's measurement in the analysis titled "Spec a trial can run one step on step cases and score the first attempt of its check", section "Measured".
-- A runner for one step and its gate exists and no trial uses it ([EVS-B30](../specs/eval-suites.spec.md)).
+- A runner for one step and its gate exists and no trial uses it ([EVS-B30](../specs/eval-step-cases.spec.md)).
 - A trial is decided on out-of-sample non-tied pairs by a sign test, with at least 8 such pairs ([PRP-B19](../specs/improvement-proposals.spec.md)).
 - A step trial counts a pause against its arm, grades a first attempt with the case's `expect` assertions and reads cost only as a guard ([STT-B4, STT-B10, STT-B12](../specs/step-level-trials.spec.md)).
 - A trial on a step target needs an A/A record of the current version and cases that can differ, and states its chance of showing a true improvement ([STT-B8, STE-B4, STE-B7](../specs/step-trial-evidence.spec.md)).
