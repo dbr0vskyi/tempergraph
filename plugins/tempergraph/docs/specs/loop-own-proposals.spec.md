@@ -41,6 +41,8 @@ WHEN the loop has made a proposal for a workflow on a UTC day THE loop SHALL sta
 
 - GIVEN a proposal the loop made this morning WHEN a later run of the workflow ends with a finding THEN no proposer session starts
 - GIVEN only a proposal that a person started today WHEN such a run ends THEN the proposer runs
+- GIVEN two loop children of the workflow whose runs ended together WHEN both reach the proposal step THEN one proposer session starts and the other records `one_per_day`
+- GIVEN a proposal record of today that cannot be read, or that a newer engine wrote, and does not name another workflow WHEN such a run ends THEN no proposer session starts, since what it spent is not known
 
 ### LOP-B3 At propose the pull request opens without a trial
 
@@ -70,6 +72,7 @@ WHEN the proposal step of a loop child, other than one that only reads pull requ
 - GIVEN a workflow at `file` WHEN a run with a finding ends THEN one record holds `level` and no proposer session starts
 - GIVEN every workflow-side cluster of the run's findings holds a live proposal WHEN the run ends THEN one record holds `live_proposal`
 - GIVEN a proposer session that fails WHEN the loop child ends THEN one record holds `error` and the run's exit code is unchanged
+- GIVEN a level that a variable or a package spells wrongly ([PRP-B32](improvement-proposals.spec.md)) WHEN a run ends THEN the one record holds `level` and names `declared`, `machine` or `setting` under `unreadable`
 
 ### LOP-B7 A proposal nothing measured says so on its record
 
@@ -101,6 +104,20 @@ WHEN `attention` runs THE engine SHALL list in its text and under `proposals` in
 - GIVEN that proposal after its pull request opens WHEN `attention` runs THEN it is not listed
 - GIVEN a proposal that a person started WHEN `attention` runs THEN it is not listed
 
+### LOP-B11 The rule sentence leaves no run text
+
+WHEN the engine records a proposal of the loop whose rule sentence holds four consecutive words of a request of a run of its cluster THE engine SHALL refuse it `literal`, name `rule` as the place and keep no word of the sentence on the record.
+
+- GIVEN a rule sentence that repeats five words of a member run's request WHEN the proposal is recorded THEN it is `refused` `literal` and its record holds an empty rule
+- GIVEN a rule sentence that shares no four words with a request WHEN the proposal is recorded THEN it is `drafted`
+
+### LOP-B12 A proposal no judge has passed is taken by nothing
+
+WHEN a proposal of the loop has no judge's pass, because its judge is still reading it, its judge session failed or the child that made it was stopped, THE engine SHALL hold it `refused` with `judge_not_run`, so that `attention` does not list it, `improve open` does not open it and no trial starts on it.
+
+- GIVEN a proposal whose judge session is running WHEN `attention` runs and a person runs `improve open` THEN it is not listed and is refused
+- GIVEN a proposal whose judge session raised WHEN a trial is asked for THEN it is refused
+
 ## Acceptance criteria
 
 - LOP-AC1 (PRP-B23, LOP-B2, LOP-B3): Against a stand-in proposer and a fake code host, the first run of a `dev` workflow that declares no autonomy level leaves one proposal with `author` `loop` and one draft pull request, and a second run that day starts no proposer session and records `one_per_day`
@@ -111,6 +128,10 @@ WHEN `attention` runs THE engine SHALL list in its text and under `proposals` in
 - LOP-AC6 (LOP-B7, LOP-B8): An untried proposal's record holds `untried` `true`, and the body of its draft pull request says that nothing measured the change, claims no improvement and holds none of a canary text planted in the run ([SEC-B9](security.spec.md))
 - LOP-AC7 (LOP-B9): With a code host that refuses or cannot be reached, and with no `gh`, the loop's proposal stays `drafted` with no pull request and the run's exit code is unchanged
 - LOP-AC8 (LOP-B10): `attention --json` holds the waiting proposal under `proposals` with `untried` and its `improve open` command, drops it once its pull request has opened, and holds no proposal of a person
+
+- LOP-AC9 (LOP-B1, LOP-B2, LOP-B10): A proposal record that cannot be read or that a newer engine wrote holds the day of its workflow, one of another workflow does not, a proposal dated the day before leaves the UTC day free and its spend uncounted, and `attention` leaves such a record out
+- LOP-AC10 (LOP-B11): A rule sentence that repeats four words of a member run's request is refused `literal` at `rule` with an empty rule on the record, and one that does not is drafted
+- LOP-AC11 (LOP-B12): While its judge runs, and after its judge session raised, a proposal of the loop is not in `attention`, is refused by `improve open` and by a trial
 
 ## Open questions
 

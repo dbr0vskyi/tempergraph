@@ -93,7 +93,7 @@ WHEN a workflow has no `live` tryout, none `kept` and in use (TRY-B29) and no me
 WHEN the engine decides whether a workflow tries THE engine SHALL read `on` or `off` from `improvement.tryout` in its `tempergraph.json` and, where it declares none, take the parameter `tryout.default`: `off`, its other value `where_proposing` being on where the loop may propose its own ([PRP-B23](improvement-proposals.spec.md)).
 
 - GIVEN a package that declares nothing and `tryout.default` `off` WHEN a loop proposal is recorded THEN no tryout is taken and runs start as the package is
-- GIVEN that package with `tryout.default` `where_proposing`, at autonomy `propose` in stable mode WHEN a final exit is recorded THEN the proposal is considered
+- GIVEN that package with `tryout.default` `where_proposing`, at autonomy `propose`, in either mode, WHEN a final exit is recorded THEN the proposal is considered
 - GIVEN a package that declares `off` at autonomy `trial` WHEN a final exit is recorded THEN no tryout is taken
 
 ### TRY-B10 A machine can switch trying off and never on

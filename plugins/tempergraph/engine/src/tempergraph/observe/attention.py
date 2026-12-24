@@ -195,7 +195,7 @@ def waiting_proposals(state_root: Path, now: float) -> list[dict[str, Any]]:
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
         try:
             rec = prp.load_proposal(state_root, path.stem)
-        except (OSError, ValueError):
+        except Exception:  # noqa: BLE001 - a record that cannot be read, a newer schema included, is left out
             continue
         if rec.get("author") != "loop" or rec.get("state") not in ("drafted", "shown_better") \
                 or rec.get("pull_request"):

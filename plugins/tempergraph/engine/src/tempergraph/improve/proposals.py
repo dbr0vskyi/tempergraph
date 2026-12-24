@@ -77,23 +77,44 @@ def _ts(text: Any) -> datetime | None:
 
 # -- autonomy (PRP-B11) -------------------------------------------------------------------------------------
 
-def autonomy(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None) -> str:
-    """The declared level (`improvement.autonomy` in the package's `tempergraph.json`; `DEFAULT_LEVEL` for a package
-    that declares none or a value not in `AUTONOMY`), lowered, never raised, by the machine's `TEMPERGRAPH_AUTONOMY`
-    and the run setting `loop_autonomy`: the lowest of the three (PRP-B31)."""
+def _read_levels(spec: WorkflowSpec, machine: str | None, setting: str | None) -> tuple[str, list[str]]:
+    """The level and the sources that held a value it cannot read (`declared`, `machine`, `setting`), each read as
+    `file` (PRP-B32): a package that declares no level is at `DEFAULT_LEVEL`, one whose declaration is unreadable or
+    names no level is at `file`, and a machine or setting value that names no level lowers to `file` at most."""
     declared = DEFAULT_LEVEL
+    bad: list[str] = []
     if spec.package_root is not None:
         try:
             doc = json.loads((spec.package_root / "tempergraph.json").read_text(encoding="utf-8"))
             got = ((doc.get("improvement") or {}).get("autonomy")) if isinstance(doc, dict) else None
-            if got in AUTONOMY:
-                declared = str(got)
-        except (OSError, ValueError):
-            pass
-    for other in (machine, setting):
-        if other in AUTONOMY and AUTONOMY.index(str(other)) < AUTONOMY.index(declared):
+            if got is not None:
+                declared = str(got) if got in AUTONOMY else "file"
+                if got not in AUTONOMY:
+                    bad.append("declared")
+        except (OSError, ValueError, AttributeError):
+            declared = "file"
+            bad.append("declared")
+    for name, other in (("machine", machine), ("setting", setting)):
+        if other is None or other == "":
+            continue
+        if other not in AUTONOMY:
+            bad.append(name)
+            other = "file"
+        if AUTONOMY.index(str(other)) < AUTONOMY.index(declared):
             declared = str(other)
-    return declared
+    return declared, bad
+
+
+def autonomy(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None) -> str:
+    """The declared level (`improvement.autonomy` in the package's `tempergraph.json`; `DEFAULT_LEVEL` for a package
+    that declares none), lowered, never raised, by the machine's `TEMPERGRAPH_AUTONOMY` and the run setting
+    `loop_autonomy`: the lowest of the three (PRP-B31). A value that names no level is read as `file` (PRP-B32)."""
+    return _read_levels(spec, machine, setting)[0]
+
+
+def unreadable_level(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None) -> list[str]:
+    """The sources (`declared`, `machine`, `setting`) whose value names no level and was read as `file` (PRP-B32)."""
+    return _read_levels(spec, machine, setting)[1]
 
 
 def filing_level(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None,
@@ -666,7 +687,12 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("weakening")  # PRP-B2: weakening is a person's act
     if c.lessons_refusal:
         return refuse(c.lessons_refusal)
-    hits = literal_hits(c.added_text, _request_shingles(root, spec.name, cl.get("threads") or ()))
+    shingles = _request_shingles(root, spec.name, cl.get("threads") or ())
+    hits = literal_hits(c.added_text, shingles)
+    words = [m.group().lower() for m in _WORDS.finditer(rule)]  # LOP-B11: the rule sentence leaves the machine too
+    if any(" ".join(words[i:i + 4]) in shingles for i in range(max(0, len(words) - 3))):
+        hits.append({"kind": "request_words", "file": "rule", "line": 1, "length": len(rule)})
+        rec["rule"] = ""  # none of its text stays on the record
     if hits:  # PRP-B3, PLC-B7, PLC-B8: where each literal is, and none of its text
         rec["patch"] = ""
         return refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)

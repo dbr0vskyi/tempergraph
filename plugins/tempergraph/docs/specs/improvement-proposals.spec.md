@@ -36,10 +36,12 @@ WHEN a workflow declares `improvement.autonomy` in its `tempergraph.json` THE en
 
 ### PRP-B32 The level in force
 
-WHEN the engine reads a workflow's autonomy level THE engine SHALL take the level its `tempergraph.json` declares, or `propose` when it declares none, lowered and never raised by `TEMPERGRAPH_AUTONOMY`.
+WHEN the engine reads a workflow's autonomy level THE engine SHALL take the level its `tempergraph.json` declares, or `propose` when it declares none, lowered and never raised by `TEMPERGRAPH_AUTONOMY`; a declared level, a variable or a setting that names none of the four is read as `file`, so a spelling mistake never does more than filing.
 
 - GIVEN a workflow that declares no level WHEN `improve backlog` runs THEN it shows `propose`
 - GIVEN a workflow at `trial` and `TEMPERGRAPH_AUTONOMY=file` WHEN the loop runs THEN it files issues and proposes nothing
+- GIVEN a `tempergraph.json` whose `improvement.autonomy` is `Propose`, or cannot be read, WHEN the level is read THEN it is `file`, never more
+- GIVEN `TEMPERGRAPH_AUTONOMY=propoes` and a workflow at `trial` WHEN the loop runs THEN it files issues, proposes nothing and its one `loop_skipped` record names `machine` under `unreadable`
 
 ### PRP-B12 Clusters and the ranked backlog
 
@@ -264,6 +266,7 @@ WHEN a thread reaches a final exit ([SIL-B9](self-improvement.spec.md)) THE engi
 - PRP-AC14 (PRP-B14, PRP-B1, PRP-B3): In a fixture package that declares `step_files`, a patch to a declared file is drafted with the one class `standard` on the producer side, the same patch with a criterion change is refused `mixed_sides`, one that adds a literal path is refused `literal`, and a patch to an undeclared file is refused `no_change`
 - PRP-AC15 (PRP-B30): The URL of a pull request gives its code host, repository and number, and the URL of an issue, a URL with a path after the number and a text that is no URL give no pull request
 - PRP-AC16 (PRP-B31): Against a fake code host, a fixture thread started with no `loop_autonomy` in any settings file and ending after `record` is written to the user settings file files nothing, comments on nothing and records every finding it decides with the reason `autonomy_record`, the setting `trial` leaves a workflow declared at `record` at `record`, and removing the setting before the exit leaves the workflow's declared level
+- PRP-AC18 (PRP-B32): A level declared as `Propose` or a value of no type, a `tempergraph.json` that cannot be read and a `TEMPERGRAPH_AUTONOMY` of `recrod` each give `file` whatever else is set, an empty variable gives the declared level, and the loop records `level` with the source once and starts no proposer session
 - PRP-AC17 (PRP-B11, PRP-B31, PRP-B32): A fixture workflow that declares no autonomy level shows `propose` in `improve backlog`, and with `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` set to `record` or `file` the loop starts no proposer session for it
 
 ## Open questions

@@ -102,9 +102,36 @@ def day_room(t: Mapping[str, Any], root: Path, now: datetime | None = None) -> f
 
 
 def _proposed_today(root: Path, workflow: str, now: datetime | None) -> bool:
+    """A proposal of the loop for the workflow is dated today. A record that cannot be read, or that a newer engine
+    wrote, and was last written today holds the day too, unless it names another workflow: what it spent is not
+    known, so the loop starts no second proposer session on it (LOP-B2)."""
+    from tempergraph.constants import SCHEMA
+
     day = _day(now)
-    return any(d.get("workflow") == workflow and d.get("author") == "loop" and str(d.get("at") or "")[:10] == day
-               for d in _records(root / "improve" / "proposals"))
+    folder = root / "improve" / "proposals"
+    for p in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        try:
+            doc = json.loads(p.read_text(encoding="utf-8"))
+            if not isinstance(doc, dict):
+                raise ValueError("not an object")
+        except (OSError, ValueError):
+            doc = None
+        if doc is not None:
+            found = doc.get("schema_version")
+            if not (isinstance(found, int) and found > SCHEMA["proposal"]):
+                if doc.get("workflow") == workflow and doc.get("author") == "loop" \
+                        and str(doc.get("at") or "")[:10] == day:
+                    return True
+                continue
+            if isinstance(doc.get("workflow"), str) and doc["workflow"] != workflow:
+                continue
+        try:
+            when = datetime.fromtimestamp(p.stat().st_mtime, UTC).date().isoformat()
+        except OSError:
+            continue
+        if when == day:
+            return True
+    return False
 
 
 def pick(root: Path, workflow: str, fingerprints: set[str]) -> tuple[dict[str, Any] | None, str]:
@@ -158,7 +185,8 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         else "no_package" if not t.get("package_root") \
         else "daily_cap" if left() < float(params.value("autonomy.min_room_usd")) else None
     if skip:  # LOP-B6: the first reason that holds
-        note("loop_skipped", step="propose", reason=skip)
+        bad = [str(b) for b in t.get("level_unreadable") or ()]
+        note("loop_skipped", step="propose", reason=skip, **({"unreadable": bad} if bad and skip == "level" else {}))
         return out
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl

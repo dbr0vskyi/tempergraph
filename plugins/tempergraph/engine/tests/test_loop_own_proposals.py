@@ -372,9 +372,9 @@ def test_lop_b1_a_proposer_that_breaks_leaves_its_spend_and_takes_the_day(
 
 
 @pytest.mark.parametrize("ends", ["passes", "dies"])
-def test_lop_b10_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(repo: Path, pkg: Path,
+def test_lop_ac11_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened_nor_trialled(repo: Path, pkg: Path,
                                                                              ends: str) -> None:
-    # LOP-B10, AC 4: while its judge runs, and after a judge session that fails
+    # LOP-AC11 (LOP-B12), AC 4: while its judge runs, and after a judge session that fails
     finding(repo, "T-1")
     root = state_root_path(repo)
     host = MemoryCodeHost()
@@ -386,6 +386,8 @@ def test_lop_b10_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(rep
         (rec,) = saved(repo)
         with pytest.raises(prp.ProposalError):
             prp.open_pr(root, load(pkg), rec["proposal_id"], host, push=False)
+        with pytest.raises(trl.TrialRefused):
+            trl.trial(root, load(pkg), rec["proposal_id"], trl.ChildRuns(repo=root.parent, registry=registry(ex)))
         seen.append(doc["proposals"])
 
     def judge(req: Any) -> SessionResult:
@@ -590,6 +592,108 @@ def test_imd_ac11_the_report_counts_why_the_loop_proposed_nothing(repo: Path, pk
     assert entry["funnel"]["proposals"] == 2 and entry["funnel"]["by_loop"] == 1
     assert "proposals 2 (1 by the loop)" in text
     assert "  proposals skipped: level 1, one_per_day 2, refused 1\n" in text
+
+
+# -- a level that cannot be read does no more than file (PRP-B32), what leaves the machine (LOP-B11) -------------
+
+def declare(pkg: Path, level: Any) -> None:
+    doc = json.loads((pkg / "tempergraph.json").read_text())
+    doc["improvement"] = {**doc.get("improvement", {}), "autonomy": level}
+    (pkg / "tempergraph.json").write_text(json.dumps(doc))
+
+
+@pytest.mark.parametrize("level", ["Propose", "proposed", "", 3, ["propose"]])
+def test_prp_ac18_a_declared_level_that_names_none_is_file(pkg: Path, level: Any) -> None:
+    # PRP-AC18 (PRP-B32): the spelling of a level never does more than filing
+    declare(pkg, level)
+    spec = load(pkg)
+    assert prp.autonomy(spec) == "file" and prp.unreadable_level(spec) == ["declared"]
+    assert prp.autonomy(spec, "trial") == "file"  # a machine never raises it
+
+
+def test_prp_ac18_a_package_file_that_cannot_be_read_is_file(pkg: Path) -> None:
+    # PRP-AC18 (PRP-B32)
+    spec = load(pkg)
+    (pkg / "tempergraph.json").write_text("{not json")
+    assert prp.autonomy(spec) == "file" and prp.unreadable_level(spec) == ["declared"]
+
+
+@pytest.mark.parametrize("declared", [None, "trial", "propose", "file"])
+def test_prp_ac18_a_machine_value_that_names_none_lowers_to_file(pkg: Path, declared: str | None) -> None:
+    # PRP-AC18 (PRP-B32): a misspelled `TEMPERGRAPH_AUTONOMY`
+    if declared:
+        declare(pkg, declared)
+    spec = load(pkg)
+    assert prp.autonomy(spec, "recrod") == "file" and prp.unreadable_level(spec, "recrod") == ["machine"]
+    assert prp.unreadable_level(spec, "record") == [] and prp.unreadable_level(spec, "") == []
+    assert prp.autonomy(spec, "") == (declared or "propose")  # an empty variable is no variable
+
+
+def test_prp_ac18_the_loop_says_once_that_it_read_file(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-AC18 (PRP-B32, LOP-B6): one record of the step, naming the source, and no proposer session
+    monkeypatch.setenv("TEMPERGRAPH_AUTONOMY", "propoes")
+    ex = standin("claude", judges=[friction])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost())
+    assert [c.kind for c in ex.calls if c.kind == "step"] == [] and saved(repo) == []
+    (one,) = [r for r in recs if r["kind"] == "loop_skipped" and r.get("step") == "propose"]
+    assert one["reason"] == "level" and one["unreadable"] == ["machine"]
+
+
+def test_lop_ac9_a_record_that_cannot_be_read_holds_the_day(repo: Path, pkg: Path) -> None:
+    # LOP-AC9 (LOP-B2): what a proposal record of today spent is not known, so no second session starts on it
+    finding(repo, "T-1")
+    folder = prp.proposals_dir(state_root_path(repo))
+    folder.mkdir(parents=True)
+    ex = standin("claude")
+    (folder / "broken.json").write_text("{not json")
+    assert skips(act(repo, ticket(repo, pkg), ex, name="a.jsonl")) == [("propose", "one_per_day")]
+    (folder / "broken.json").unlink()
+    newer = {"schema_version": 99, "proposal_id": "n1", "workflow": WF}
+    (folder / "newer.json").write_text(json.dumps(newer))
+    assert skips(act(repo, ticket(repo, pkg), ex, name="b.jsonl")) == [("propose", "one_per_day")]
+    (folder / "newer.json").write_text(json.dumps({**newer, "workflow": "another"}))  # another workflow's day
+    assert ("propose", "one_per_day") not in skips(act(repo, ticket(repo, pkg), proposer(), name="c.jsonl"))
+    assert [r for r in saved(repo) if r.get("author") == "loop"]
+
+
+def test_lop_ac9_a_proposal_of_yesterday_leaves_today_free(repo: Path, pkg: Path) -> None:
+    # LOP-AC9 (LOP-B1, LOP-B2): the day is the UTC date, whatever the machine's own clock says
+    import datetime as dt
+
+    root = state_root_path(repo)
+    prp.save(root, {"schema_version": 1, "proposal_id": "old", "workflow": WF, "author": "loop", "state": "refused",
+                    "at": "2026-12-23T23:59:59.000Z", "spend": {"sessions": 1, "reported": 49.0, "estimated": 0.0}})
+    now = dt.datetime(2026, 12, 24, 0, 0, 1, tzinfo=dt.UTC)
+    assert autonomy.day_spend(root, WF, now) == 0.0 and not autonomy._proposed_today(root, WF, now)
+    before = now - dt.timedelta(seconds=5)
+    assert autonomy.day_spend(root, WF, before) == 49.0 and autonomy._proposed_today(root, WF, before)
+
+
+def test_lop_ac9_attention_survives_a_proposal_written_by_a_newer_engine(repo: Path, pkg: Path) -> None:
+    # LOP-AC9 (LOP-B10): a record that cannot be read is left out, it does not stop `attention`
+    from tempergraph.observe.attention import waiting_proposals
+
+    root = state_root_path(repo)
+    folder = prp.proposals_dir(root)
+    folder.mkdir(parents=True)
+    (folder / "n1.json").write_text(json.dumps({"schema_version": 99, "proposal_id": "n1"}))
+    (folder / "n2.json").write_text("{not json")
+    assert waiting_proposals(root, 0.0) == []
+
+
+def test_lop_ac10_a_rule_that_copies_the_runs_words_is_refused_literal(repo: Path, pkg: Path) -> None:
+    # LOP-AC10 (LOP-B11, SEC-B9): the rule sentence is in the pull request's text and the commit message
+    root = state_root_path(repo)
+    evidence = root / "runs" / WF / "T-1" / "evidence"
+    evidence.mkdir(parents=True)
+    (evidence / "record.json").write_text(json.dumps({"request": {"request": "orchid ledger quartz velvet harbor"}}))
+    spec = load(pkg)
+    ok = prp.record(root, spec, CLUSTER, patch(pkg, {"prompts/draft.md": PROMPT}), author="loop", rule=RULE)
+    assert ok["state"] == "drafted"
+    bad = prp.record(root, spec, CLUSTER, patch(pkg, {"prompts/draft.md": PROMPT}), author="loop",
+                     rule="Never repeat the orchid ledger quartz velvet again.")
+    assert bad["state"] == "refused" and bad["refusal"] == "literal"
+    assert bad["literal_hits"][0]["file"] == "rule" and "orchid" not in json.dumps(bad)
 
 
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------

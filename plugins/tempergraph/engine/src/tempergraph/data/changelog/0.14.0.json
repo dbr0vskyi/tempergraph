@@ -34,11 +34,12 @@
       "proof": [
         "LOP-AC1",
         "LOP-AC2",
-        "PRP-AC17"
+        "PRP-AC17",
+        "PRP-AC18"
       ],
       "line": "The loop now drafts a change after a run in any mode, at most one a day per workflow; `loop_autonomy` `file` stops it.",
       "group": "Improvement loop",
-      "note": "The loop now drafts a change after a run in `dev` mode as in `stable`, at most one a day per workflow, and a workflow that declares no autonomy level is at `propose`, so a machine that was never configured starts proposer sessions and opens draft pull requests. No proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number), which now bounds the loop's proposals and trials in every mode. A settings file holding {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} restores filing without proposals. A proposal that no trial measured says so in its record and pull request; one whose pull request cannot open is listed by `attention`; `report --loop` counts why nothing was proposed."
+      "note": "The loop now drafts a change after a run in `dev` mode as in `stable`, at most one a day per workflow, and a workflow that declares no autonomy level is at `propose`, so a machine that was never configured starts proposer sessions and opens draft pull requests. No proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number), which now bounds the loop's proposals and trials in every mode. A settings file holding {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} restores filing without proposals, and a level that is misspelled, in a package or in `TEMPERGRAPH_AUTONOMY`, is read as `file`, never as `propose`. A proposal that no trial measured says so in its record and pull request; one whose pull request cannot open is listed by `attention`; `report --loop` counts why nothing was proposed."
     }
   ],
   "release": {

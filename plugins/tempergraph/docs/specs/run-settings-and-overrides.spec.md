@@ -2,26 +2,19 @@
 
 ## Purpose
 
-Every value that decides how much a run may spend, how long it may take, how often it may repeat, which executor and model do the work, and which workflow-declared switch is taken is a run setting: a key in one engine catalog, set at a scope on one of fixed layers, from a flag to a machine default. The engine resolves every key alike, validates every override before spend, snapshots the result on the thread, reapplies it on resume, and records each value with its source ([ADR `one-catalog-of-run-settings-over-fixed-layers`](../adr/one-catalog-of-run-settings-over-fixed-layers.adr.md), [ADR `threads-snapshot-settings-and-reapply-them-on-resume`](../adr/threads-snapshot-settings-and-reapply-them-on-resume.adr.md), [research `config-overrides-and-reruns-gaps`](../research/config-overrides-and-reruns-gaps.rsrch.md)). What verifies the work is not a setting: criteria, checks, the presence of a judge, the judge's independence, flow targets, back targets and prompts cannot be overridden ([ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md)). Declared tools are the one part of a step a person may widen for a run, by a recorded tool grant, instead of editing the package ([ADR `a-person-may-grant-a-step-tools-for-a-run`](../adr/a-person-may-grant-a-step-tools-for-a-run.adr.md)). The model and timeout orders of [CON](contracts.spec.md) and [BUD](budgets-and-failures.spec.md) are instances of this spec's order. Design notes: [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+Every value that decides how much a run may spend, how long it may take, how often it may repeat, which executor and model do the work, and which workflow-declared switch is taken is a run setting: a key in one engine catalog, set at a scope (the run, all steps, all judges, one unit, one judge, one council member, chair or contest slot, one script) on one of fixed layers, from a flag to a machine default. The engine resolves every key alike, validates every override before spend, snapshots the result on the thread, reapplies it on resume, and records each value with its source ([ADR `one-catalog-of-run-settings-over-fixed-layers`](../adr/one-catalog-of-run-settings-over-fixed-layers.adr.md), [ADR `threads-snapshot-settings-and-reapply-them-on-resume`](../adr/threads-snapshot-settings-and-reapply-them-on-resume.adr.md), [research `config-overrides-and-reruns-gaps`](../research/config-overrides-and-reruns-gaps.rsrch.md)). What verifies the work is not a setting: criteria, checks, the presence of a judge, the judge's independence, flow targets, back targets and prompts cannot be overridden ([ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md)). Declared tools are the one part of a step a person may widen for a run, by a recorded tool grant, instead of editing the package ([ADR `a-person-may-grant-a-step-tools-for-a-run`](../adr/a-person-may-grant-a-step-tools-for-a-run.adr.md)). The model and timeout orders of [CON](contracts.spec.md) and [BUD](budgets-and-failures.spec.md) are instances of this spec's order. Operators, the CLI ([ROP](run-options.spec.md)), reruns ([RRN](reruns-and-feedback.spec.md)), orchestration, schedules and the improvement loop depend on it; design notes: [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
 ## Depends on
 
-- `check-contract-and-command-runs.spec.md`: previews
-- `compiler-and-flow.spec.md`: attempts
 - `contest-unit.spec.md`: slots (CTS)
 - `council-unit.spec.md`: members and chair (CNL)
 - `executor-interface.spec.md`: no environment layer (EXI)
 - `gate-and-human.spec.md`: a refused tool's class (HUM-B24, HUM-B25)
-- `improvement-proposals.spec.md`: autonomy
-- `judge-and-verdict.spec.md`: audits
 - `map-unit.spec.md`: items (MAP)
 - `measured-switches.spec.md`: arms (SWM)
 - `run-options.spec.md`: flag-only options (ROP)
 - `schedules.spec.md`: schedule options (SCH)
 - `script-units-and-hybrid-steps.spec.md`: hybrid scripts (SCR)
-- `self-improvement.spec.md`: the loop
-- `session-review.spec.md`: the review
-- `worktree-mode.spec.md`: workspaces
 
 ## Does not own
 

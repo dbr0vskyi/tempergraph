@@ -199,7 +199,7 @@ WHEN the engine figures a UTC day's loop spend against `daily_cap_usd` ([SIL-B20
 
 WHEN a UTC day's loop spend, with what TRE-B22 adds, reaches the limit of [SIL-B20](self-improvement.spec.md) THE engine SHALL draw no further run into a group that day and give no `in_use` run its change, recording `daily_cap`.
 
-- GIVEN stable mode and the day's spend at the limit WHEN a run starts THEN it reads no tried change and records `daily_cap`
+- GIVEN the day's spend at the limit, in `dev` mode or in `stable` mode, WHEN a run starts THEN it reads no tried change and records `daily_cap`
 
 ### TRE-B24 Each comparison is a record
 
