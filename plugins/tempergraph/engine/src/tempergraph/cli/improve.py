@@ -34,8 +34,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--relayed", action="store_true",
                     help="the decision is a person's, carried by an agent; checked against the person's turns after what was shown, in the agent's session")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
-    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, suite, bench, harvest, "
-                                     "draft, add, reach, label, sheet, confirm")
+    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, reasons, bar, run, report, suite, bench, "
+                                     "harvest, draft, add, reach, label, sheet, confirm")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -48,6 +48,11 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                     help="the most the scoring may spend, in USD")
     sc.add_argument("--level", help="score the judge of this risk level")
     sc.add_argument("--json", action="store_true", help="print the score as JSON")
+    rs_ = esub.add_parser("reasons", help="the pairs a gate's judge graded otherwise than expected, with its "
+                                          "reasons, from the latest gradings (no model call)")
+    rs_.add_argument("workflow", help="the workflow")
+    rs_.add_argument("gate", help="the gate whose judge's reasons are printed")
+    rs_.add_argument("--json", action="store_true", help="print the pairs as JSON")
     ba = esub.add_parser("bar", help="each gate's acceptance state, figures and failing rules")
     ba.add_argument("workflow", nargs="?", help="one workflow; with none, every registered workflow")
     ba.add_argument("--json", action="store_true", help="print the bar as JSON")
@@ -530,8 +535,16 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
             name = a.executor or (g.judge.executor if g.judge else None) or env.registry.judge_executor(
                 step_ex, None, None)
             ex = env.registry.get(name)
+            from tempergraph.improve import measurements
+
+            root = _root_or_none(env)
+            keeper = None
+            if root is None:
+                env.err.write("evals score: this folder has no state root, so the judge's reasons are not kept\n")
+            else:
+                keeper = measurements.JudgeKeeper(root, "score", spec.name)
             rec = cal.score(spec, a.gate, ex, repeats=a.repeat, variants=kinds, cap_usd=a.cap,
-                            run_by="person", level=a.level)
+                            run_by="person", level=a.level, keeper=keeper)
             st = cal.state(spec, a.gate, level=a.level)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
@@ -546,7 +559,41 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, suite, bench, harvest, draft, add, reach, replay, label, sheet or confirm")
+    if a.action == "reasons":
+        return _reasons(env, a)
+    raise _usage("evals needs score, reasons, bar,run, report, grade, suite, bench, harvest, draft, add, reach, replay, label, sheet or confirm")
+
+
+def _reasons(env: Any, a: argparse.Namespace) -> int:
+    """`evals reasons` (LVM-B4): read from the state root, with no model call."""
+    from tempergraph.cli.main import _emit, _root_or_none, _spec
+    from tempergraph.improve import calibration as cal
+    from tempergraph.improve import measurements
+
+    spec = _spec(env, a.workflow)
+    try:
+        cal.gate_spec(spec, a.gate)
+    except cal.CalibrationError as exc:
+        raise _usage(str(exc)) from exc
+    root = _root_or_none(env)
+    kept, pairs = measurements.graded_otherwise(root, spec.name, a.gate) if root is not None else (False, [])
+    if a.json:
+        _emit(env, {"schema_version": 1, "workflow": spec.name, "gate": a.gate, "kept": kept, "pairs": pairs})
+        return 0
+    if not kept:
+        env.out.write(f"{a.gate}: nothing is kept (never graded, or pruned)\n")
+        return 0
+    lines = []
+    for p in pairs:
+        lines.append(f"{p['case']} {p['criterion']}: expected {p['expected']}, given {p['given']} (split "
+                     f"{p['split']}, round {p['round']}, {p['variant']}, {p['source']}"
+                     + (f", level {p['level']}" if p["level"] else "") + ")")
+        if p["unread"]:
+            lines.append(f"  the answer was {p['unread']}")
+        lines += [f"  {k}: {p[k]}" for k in ("evidence", "place", "fix", "confidence") if p[k] not in (None, "")]
+        lines += [f"  remark: {r}" for r in p["remarks"]]
+    env.out.write("\n".join(lines or [f"{a.gate}: no pair was graded otherwise than expected"]) + "\n")
+    return 0
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:

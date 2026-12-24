@@ -26,7 +26,7 @@ import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tempergraph.contracts import (
     CheckFinding,
@@ -46,6 +46,9 @@ from tempergraph.model import flow
 from tempergraph.package import installed
 from tempergraph.package.held import registered_root
 from tempergraph.store.layout import now_iso
+
+if TYPE_CHECKING:
+    from tempergraph.improve.measurements import JudgeKeeper
 
 STATUSES = ("MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE")
 PASS = frozenset({"MET", "N/A"})
@@ -494,6 +497,9 @@ class Judged:
     model: str | None = None
     version: str = ""
     models: tuple[str, ...] = ()  # JCL-B9: every dated model id the session reported, sorted
+    criteria: dict[str, dict[str, str]] = field(default_factory=dict)  # LVM-B2: id -> evidence, place, fix
+    remarks: tuple[str, ...] = ()
+    unread: str | None = None  # why the answer counts as DISCARDED: `unparsed` or `discarded`
 
 
 def _model_ids(res: Any) -> tuple[str, ...]:
@@ -564,22 +570,29 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
         estimate(res.usage, model) or 0.0)
     usage = {"input_tokens": res.usage.input_tokens, "output_tokens": res.usage.output_tokens,
              "reported_cost_usd": res.usage.reported_cost_usd, "turns": res.usage.turns}
+    said: dict[str, dict[str, str]] = {}
+    if judgement is not None:  # by the number in the order shown, which the reordered variant changes
+        said = {str(shown.criteria[f.n - 1].id): {"evidence": f.evidence, "place": f.place, "fix": f.fix}
+                for f in judgement.criteria if 0 < f.n <= len(shown.criteria)}
+    remarks = judgement.remarks if judgement is not None else ()
     if judgement is None or gr.status == "discarded":  # a fail for every criterion, never dropped (JCL-B1)
-        return Judged(statuses={str(c.id): DISCARDED for c in g.criteria}, verdict="ESCALATE",
+        return Judged(criteria=said, remarks=remarks, unread="unparsed" if judgement is None else "discarded",statuses={str(c.id): DISCARDED for c in g.criteria}, verdict="ESCALATE",
                       guard=gr.status if judgement is not None else "unparsed", usage=usage, cost=float(cost),
                       confidence=None, confidence_source="engine_placeholder", model=model, version=res.cli_version,
                       models=_model_ids(res))
     out = derive(judgement, shown, check)
-    return Judged(statuses={str(st["id"]): str(st["status"]) for st in out.statuses}, verdict=str(out.verdict),
+    return Judged(criteria=said, remarks=remarks,
+                  statuses={str(st["id"]): str(st["status"]) for st in out.statuses}, verdict=str(out.verdict),
                   gap=out.gap, confidence=out.confidence, confidence_source=out.confidence_source, guard=gr.status,
                   usage=usage, cost=float(cost), model=model, version=res.cli_version, models=_model_ids(res))
 
 
 def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS,
           cap_usd: float | None = None, run_by: str = "person", write: bool = True,
-          split: str = "all", level: str | None = None) -> dict[str, Any]:
+          split: str = "all", level: str | None = None, keeper: JudgeKeeper | None = None) -> dict[str, Any]:
     """`evals score`: the gate's judge on each reviewed case `repeats` times and on each variant once. The
-    record keeps ids and statuses only (JCL-AC6); a cap reached mid-score keeps it `partial` (JCL-B9, JCL-B12, JCL-B14)."""
+    record keeps ids and statuses only (JCL-AC6); a cap reached mid-score keeps it `partial` (JCL-B9, JCL-B12, JCL-B14).
+    With a `keeper`, each session's grades and reasons are kept before the next one starts (LVM-B2)."""
     if repeats < 1:
         raise CalibrationError("--repeat must be at least 1")
     for k in variants:
@@ -609,6 +622,11 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
             v = variant(base, k, g.criteria, u.case.reach)
             if v is not None:
                 plan.append((u, v, 1))
+    own = _base_level(spec, gate, level)
+    bound: dict[str, Any] = {}
+    if keeper is not None:
+        bound = current_binding(spec, gate, ex.name, level=own)  # refuses an unknown level before anything is kept
+        keeper.start([(gate, own)])
     for i, (u, s, r) in enumerate(plan):
         if cap_usd is not None and spent >= cap_usd:
             partial = True
@@ -625,6 +643,15 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
                         "statuses": jd.statuses, "verdict": jd.verdict, "gap": jd.gap, "confidence": jd.confidence,
                         "confidence_source": jd.confidence_source, "guard": jd.guard,
                         **({"removed_for": s.removed_for} if s.removed_for else {})})
+        if keeper is not None:
+            digests = {**bound, "executor_version": jd.version or bound.get("executor_version"),
+                       "model_slug": bound.get("model_slug") or jd.model, "model_ids": list(jd.models),
+                       **({"files_digest": files} if files else {})}
+            keeper({"gate": gate, "level": own, "case": u.case.case_id, "variant": s.variant, "round": r,
+                    "split": u.case.split, "expected": u.labels, "removed_for": s.removed_for,
+                    "statuses": jd.statuses, "criteria": jd.criteria, "confidence": jd.confidence,
+                    "remarks": list(jd.remarks), "unread": jd.unread, "model": jd.model, "cost_usd": jd.cost,
+                    "digests": digests})
     usage["cost_usd"] = round(spent, 6)
     level = _base_level(spec, gate, level)
     b = current_binding(spec, gate, ex.name, level=level)
