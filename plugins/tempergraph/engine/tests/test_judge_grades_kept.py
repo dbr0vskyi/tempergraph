@@ -7,12 +7,16 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tempergraph.catalog import Catalog
 from tempergraph.constants import ExitCode
-from tempergraph.executors.standins import ScriptedExecutor, standin
+from tempergraph.contracts import InfraCause
+from tempergraph.executors.standins import ScriptedExecutor, answer, standin
+from tempergraph.run.runner import resume
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import crit, two_step
-from .test_run import DRAFT, REVIEW, go, judge, records
+from .test_cli import cli
+from .test_run import DRAFT, NO_SLEEP, REVIEW, go, judge, records, registry
 
 LONG = "e" * 500
 
@@ -113,6 +117,31 @@ def test_gjf_ac6_a_marked_gap_with_every_grade_met_keeps_nothing(repo: Path) -> 
     assert kept(repo) is None
     rec = [r for r in records(repo) if r["kind"] == "judgement"][0]
     assert set(rec["reread"]["first"].values()) == {"MET"}
+
+
+def test_gjf_ac6_a_reread_that_failed_on_infrastructure_keeps_the_first_grades(repo: Path) -> None:  # GJF-AC6
+    """The re-read ran and gave no judgement: the first grades are kept, and `status --detail` shows them on that
+    attempt and none on the next one, which grades every criterion MET."""
+    unread = {"status": "PARTIAL", "unread": True, "evidence": "not opened", "place": "notes.md", "fix": "open it"}
+    lost = answer("", infra_cause=InfraCause.CONNECTION)
+    ex = standin("claude", steps=[DRAFT] * 3 + [REVIEW] * 2,
+                 judges=[judge(block([unread, met(), met()]))] + [lost] * 8)
+    out = go(repo, ex, three())
+    assert out.exit_code is ExitCode.BUDGET_OR_INFRA, out.message
+    doc = kept(repo)
+    assert doc is not None
+    assert [(g["criterion"], g["evidence"], g.get("replaced")) for g in doc["grades"]] == [("c-file", "not opened", True)]
+    ex.judges[:] = [judge(CLEAN)] * 4
+    out = resume(three(), "T-1", repo, registry(ex), decision="retry",
+                 settings=dataclasses.replace(NO_SLEEP, operator_reason="environment"))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    cat = Catalog(specs={"demo": three()})
+    code, shown, err = cli(repo, None, "status", "demo/T-1", "--detail", "--json", "--unit", "draft", catalog=cat)
+    assert code == 0, err
+    attempts = [a for v in shown["units"][0]["visits"] for a in v["attempts"]]
+    last = attempts[-1]["judge"]
+    assert [(g["criterion"], g.get("replaced")) for g in attempts[0]["judge"]["grades"]] == [("c-file", True)]
+    assert len(attempts) == 2 and last["met"] == last["total"] == 3 and "grades" not in last, last
 
 
 def test_jdg_ac15_a_judgement_with_no_reread_holds_no_first_statuses(repo: Path) -> None:  # JDG-AC15

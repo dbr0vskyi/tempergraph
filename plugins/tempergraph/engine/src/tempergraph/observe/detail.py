@@ -759,8 +759,10 @@ def _artifact_path(spec: WorkflowSpec, values: Mapping[str, Any], unit: Any, key
 
 
 def _grade_view(g: Mapping[str, Any]) -> dict[str, Any]:
-    """GJF-B12: one kept grade as the detail document shows it, scrubbed."""
-    return {**{k: scrub(str(g.get(k))) for k in ("criterion", "severity", "status", "evidence", "place", "fix")},
+    """GJF-B12: one kept grade as the detail document shows it, scrubbed and clipped as RDD-B15 says: an evidence and a
+    fix to 400 characters, every other text to 200."""
+    return {**{k: clip(scrub(str(g.get(k))), EVIDENCE_CLIP if k in ("evidence", "fix") else TEXT_CLIP)
+               for k in ("criterion", "severity", "status", "evidence", "place", "fix")},
             **({"replaced": True} if g.get("replaced") else {})}
 
 

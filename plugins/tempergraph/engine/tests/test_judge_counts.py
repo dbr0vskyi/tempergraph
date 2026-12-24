@@ -1,4 +1,4 @@
-"""The pure reader that counts how each judge behaves from run logs (JBC-AC1 to JBC-AC5, JBC-AC8).
+"""How each judge behaves, counted from run logs and printed by `report --judges` (JBC-AC1 to JBC-AC5, JBC-AC8).
 
 Run logs are written by hand in the real line shape; no model is called and no code host is read."""
 
@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import judge_counts
+from tempergraph.store.layout import state_root_path
+
+from .test_cli import cli
 
 WF = "demo"
 NOW = datetime.now(UTC)
@@ -56,15 +59,27 @@ def fig(row: dict[str, Any], name: str) -> tuple[int, int]:
     return row[name]["count"], row[name]["of"]
 
 
-def test_one_row_per_gate_and_criterion_with_graded_and_statuses_jbc_ac1(tmp_path: Path) -> None:
+def report(repo: Path, *window: str, workflow: str = WF) -> dict[str, Any]:
+    """`report --judges <workflow> [window] --json` over the repository's state root."""
+    code, doc, err = cli(repo, None, "report", "--judges", workflow, *window, "--json")
+    assert code == 0, err
+    return dict(doc)
+
+
+def test_one_row_per_gate_and_criterion_with_graded_and_statuses_jbc_ac1(repo: Path) -> None:
     """JBC-AC1: rows of two gates, a check-decided criterion in none, the window, a re-read counted once."""
+    root = state_root_path(repo)
     for i, s in enumerate(["MET", "MET", "UNMET", "PARTIAL", "N/A"]):
-        thread(tmp_path, f"t{i}", judgement("a", {"c1": s}, decided=("chk",)))
-    thread(tmp_path, "tb", judgement("b", {"c1": "MET"}))
-    thread(tmp_path, "old", judgement("a", {"c1": "UNMET"}, days=8))
-    thread(tmp_path, "rr", judgement("a", {"c2": "MET"}, reread={"criteria": ["c2"], "gap": False,
-                                                                   "first": {"c2": "PARTIAL"}}))
-    got = by(judge_counts.rows(tmp_path, WF, NOW - timedelta(days=30)))
+        thread(root, f"t{i}", judgement("a", {"c1": s}, decided=("chk",)))
+    thread(root, "tb", judgement("b", {"c1": "MET"}))
+    thread(root, "old", judgement("a", {"c1": "UNMET"}, days=8))
+    thread(root, "rr", judgement("a", {"c2": "MET"}, reread={"criteria": ["c2"], "gap": False,
+                                                              "first": {"c2": "PARTIAL"}}))
+    doc = report(repo)
+    assert doc["window"] == "30d"
+    (p,) = [p for p in doc["params"] if p["name"] == "judge_counts.min_cases"]
+    assert (p["value"], p["provenance"]) == (10, "default_no_data")
+    got = by(doc["rows"])
     assert set(got) == {("a", "c1"), ("a", "c2"), ("b", "c1")}  # no row for the criterion only the check decided
     a1 = got[("a", "c1")]
     assert a1["graded"] == 6
@@ -72,24 +87,24 @@ def test_one_row_per_gate_and_criterion_with_graded_and_statuses_jbc_ac1(tmp_pat
     assert fig(a1, "unsure") == (1, 6)
     c2 = got[("a", "c2")]  # the attempt counts once, as the re-read's
     assert c2["graded"] == 1 and c2["statuses"]["MET"] == 1 and c2["statuses"]["PARTIAL"] == 0
-    week = by(judge_counts.rows(tmp_path, WF, NOW - timedelta(days=7)))  # the judgement 8 days old is left out
-    assert week[("a", "c1")]["graded"] == 5
-    assert by(judge_counts.rows(tmp_path, WF, None))[("a", "c1")]["graded"] == 6
-    assert judge_counts.rows(tmp_path, "nothing", None) == []
+    assert by(report(repo, "7d")["rows"])[("a", "c1")]["graded"] == 5  # the judgement 8 days old is left out
+    assert by(report(repo, "all")["rows"])[("a", "c1")]["graded"] == 6
+    assert report(repo, workflow="nothing")["rows"] == []
 
 
-def test_unread_place_pauses_and_rereads_jbc_ac2_jbc_ac8(tmp_path: Path) -> None:
+def test_unread_place_pauses_and_rereads_jbc_ac2_jbc_ac8(repo: Path) -> None:
     """JBC-AC2, JBC-AC8: a pause for an unread place counts in each listed blocker's row, not a `no_place` one; a
     re-read counts a change out of the re-reads that record first statuses and the others as not recorded."""
-    thread(tmp_path, "u", judgement("a", {"c1": "PARTIAL", "c2": "UNMET", "c3": "MET"}, blockers=("c1", "c2")),
+    root = state_root_path(repo)
+    thread(root, "u", judgement("a", {"c1": "PARTIAL", "c2": "UNMET", "c3": "MET"}, blockers=("c1", "c2")),
            pause("a", "unread_place"))
-    thread(tmp_path, "n", judgement("a", {"c1": "PARTIAL", "c2": "MET", "c3": "MET"}, blockers=("c1",)),
+    thread(root, "n", judgement("a", {"c1": "PARTIAL", "c2": "MET", "c3": "MET"}, blockers=("c1",)),
            pause("a", "no_place"))
-    thread(tmp_path, "r1", judgement("a", {"c1": "MET", "c2": "MET"},
-                                     reread={"criteria": ["c1"], "gap": False, "first": {"c1": "PARTIAL", "c2": "MET"}}))
-    thread(tmp_path, "r2", judgement("a", {"c1": "MET"}, reread={"criteria": ["c1"], "gap": False}))  # no `first`
-    thread(tmp_path, "plain", judgement("a", {"c1": "MET", "c2": "MET"}))
-    got = by(judge_counts.rows(tmp_path, WF, None))
+    thread(root, "r1", judgement("a", {"c1": "MET", "c2": "MET"},
+                                 reread={"criteria": ["c1"], "gap": False, "first": {"c1": "PARTIAL", "c2": "MET"}}))
+    thread(root, "r2", judgement("a", {"c1": "MET"}, reread={"criteria": ["c1"], "gap": False}))  # no `first`
+    thread(root, "plain", judgement("a", {"c1": "MET", "c2": "MET"}))
+    got = by(report(repo, "all")["rows"])
     assert fig(got[("a", "c1")], "unread_pause") == (1, 5) and fig(got[("a", "c2")], "unread_pause") == (1, 4)
     assert fig(got[("a", "c3")], "unread_pause") == (0, 2)
     assert fig(got[("a", "c1")], "reread_changed") == (1, 1) and got[("a", "c1")]["reread_changed"]["not_recorded"] == 1
@@ -114,6 +129,23 @@ def test_a_flip_needs_a_cited_file_that_did_not_change_jbc_ac3_jbc_ac8(tmp_path:
     assert fig(got[("a", "f2")], "flip") == (0, 1)
     assert fig(got[("a", "f3")], "flip") == (0, 0)
     assert fig(got[("a", "f4")], "flip") == (0, 0) and got[("a", "f4")]["flip"]["not_recorded"] == 1
+
+
+def test_a_flip_is_a_met_grade_at_the_next_attempt_of_the_same_visit_jbc_ac3(tmp_path: Path) -> None:
+    """JBC-AC3 (JBC-B6): a MET two attempts later, after one no judge graded, is no flip though the grade was followed
+    by a next attempt; an attempt of a later visit follows none."""
+    since = {"c1": {"cited": 1, "changed": 0}}
+    thread(tmp_path, "gap", judgement("a", {"c1": "PARTIAL"}, attempt=1, blockers=("c1",)),
+           judgement("a", {"c1": "MET"}, attempt=3, files_since=since))
+    entered = [{"kind": "unit_entered", "unit": "b", "visit": v, "ts": ts(0)} for v in (1, 2)]
+    thread(tmp_path, "visits", entered[0], judgement("b", {"c1": "PARTIAL"}, attempt=1, blockers=("c1",)),
+           entered[1], judgement("b", {"c1": "MET"}, attempt=2, files_since=since))
+    got = by(judge_counts.rows(tmp_path, WF, None))
+    assert fig(got[("a", "c1")], "flip") == (0, 1)
+    assert fig(got[("b", "c1")], "flip") == (0, 0)
+    for task in ("gap", "visits"):
+        log = tmp_path / "runs" / WF / task / "run.jsonl"
+        assert judge_counts.flips([json.loads(ln) for ln in log.read_text(encoding="utf-8").splitlines()]) == []
 
 
 def test_answers_and_contradicted_grades_jbc_ac4(tmp_path: Path) -> None:
@@ -189,16 +221,17 @@ def grade_many(root: Path, gate: str, cid: str, faulted: int, total: int, *, dou
         thread(root, f"{gate}{cid}{i}", judgement(gate, {cid: status}, **extra))
 
 
-def test_too_few_cases_shares_and_order_jbc_ac5(tmp_path: Path) -> None:
+def test_too_few_cases_shares_and_order_jbc_ac5(repo: Path) -> None:
     """JBC-AC5: 3 of 9 is too few and shows no rate, 3 of 10 is 30%, a judgement two figures count counts once, and
     rows order by share, then faulted count, then the rows under the minimum."""
-    grade_many(tmp_path, "x", "c", 10, 20, doubled=2)
-    grade_many(tmp_path, "w", "c", 10, 40)
-    grade_many(tmp_path, "y", "c", 3, 12)
-    grade_many(tmp_path, "z", "c", 5, 5)
-    grade_many(tmp_path, "nine", "c", 3, 9)
-    grade_many(tmp_path, "ten", "c", 3, 10)
-    rows = judge_counts.rows(tmp_path, WF, None)
+    root = state_root_path(repo)
+    grade_many(root, "x", "c", 10, 20, doubled=2)
+    grade_many(root, "w", "c", 10, 40)
+    grade_many(root, "y", "c", 3, 12)
+    grade_many(root, "z", "c", 5, 5)
+    grade_many(root, "nine", "c", 3, 9)
+    grade_many(root, "ten", "c", 3, 10)
+    rows = report(repo, "all")["rows"]
     got = by(rows)
     assert fig(got[("nine", "c")], "unsure") == (3, 9) and got[("nine", "c")]["unsure"]["too_few"] is True
     assert got[("nine", "c")]["unsure"]["rate"] is None and got[("nine", "c")]["fault_share"]["rate"] is None

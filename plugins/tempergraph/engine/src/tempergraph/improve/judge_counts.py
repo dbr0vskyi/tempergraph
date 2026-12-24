@@ -59,6 +59,7 @@ class _Judged:
     rec: dict[str, Any]
     unit: str
     child: str  # the sub-workflow unit's path, empty for the workflow's own unit
+    visit: int  # the unit's visit, as its last `unit_entered` record holds it
     grades: dict[str, str]
     unnamed: set[str]  # the criteria with no id: their key is a number that means nothing at another gate
     counted: bool  # inside the window
@@ -180,17 +181,20 @@ def _count_thread(table: _Table, thread: str, records: Sequence[tuple[int, str, 
     fresh: set[tuple[str, str, str]] = set()  # judged since the unit's last gate record
     asked: dict[tuple[str, str, str], _Judged] = {}  # a pause waiting for its answer
     mets: dict[tuple[str, str], list[_Judged]] = {}  # the MET grades of a child's criterion, by the judgement
+    visits: dict[tuple[str, str], int] = {}
     for n, child, rec in records:
         kind, unit = rec.get("kind"), str(rec.get("unit"))
         key = (child, unit, _item(rec))
-        if kind == "judgement":
+        if kind == "unit_entered":
+            visits[(child, unit)] = _visit(rec)
+        elif kind == "judgement":
             grades = _grades(rec)
             if not grades:
                 continue
             at = _when(rec.get("ts"))
             unnamed = {str(s["n"]) for s in rec.get("statuses") or ()
                        if isinstance(s, dict) and s.get("n") is not None and s.get("id") is None}
-            j = _Judged((thread, n), rec, unit, child, grades, unnamed,
+            j = _Judged((thread, n), rec, unit, child, visits.get((child, unit), 0), grades, unnamed,
                         since is None or (at is not None and at >= since))
             _judgement(table, j, last.get(key), mets)
             last[key] = pending[key] = j
@@ -262,8 +266,10 @@ def _judgement(table: _Table, j: _Judged, before: _Judged | None, mets: dict[tup
     for crit, status in j.grades.items():
         if status == "MET" and j.counted and crit not in j.unnamed:
             mets.setdefault((j.child, crit), []).append(j)
-    # JBC-B6: the previous judgement of this unit and item of the same visit, and the next attempt that followed it
-    if before is not None and before.counted and int(j.rec.get("attempt") or 0) > int(before.rec.get("attempt") or 0):
+    # JBC-B6: the previous judgement of this unit and item of the same visit, and the next attempt that followed it;
+    # a MET grade is a flip only when that next attempt is the one that gave it
+    if before is not None and before.counted and before.visit == j.visit and _attempt(j.rec) > _attempt(before.rec):
+        next_one = _attempt(j.rec) == _attempt(before.rec) + 1
         since = j.rec.get("files_since")
         for crit, status in before.grades.items():
             if status not in NOT_MET:
@@ -274,13 +280,22 @@ def _judgement(table: _Table, j: _Judged, before: _Judged | None, mets: dict[tup
                 f.not_recorded += 1
             elif int(fact.get("cited") or 0) > 0:
                 f.of += 1
-                if j.grades.get(crit) == "MET" and int(fact.get("changed") or 0) == 0:
+                if next_one and j.grades.get(crit) == "MET" and int(fact.get("changed") or 0) == 0:
                     f.count += 1
                     table.row(before.unit, crit).faulted.add(before.jid)
 
 
 def _item(r: Mapping[str, Any]) -> str:
     return "" if r.get("item") in (None, "", "none") else str(r["item"])
+
+
+def _attempt(r: Mapping[str, Any]) -> int:
+    return int(r.get("attempt") or 0)
+
+
+def _visit(entered: Mapping[str, Any]) -> int:
+    """The visit a `unit_entered` record names."""
+    return int(entered.get("visit") or 0)
 
 
 def pause_criteria(pause: Mapping[str, Any], judged: Mapping[str, Any] | None) -> list[str]:
@@ -305,17 +320,21 @@ def flips(log: Sequence[Mapping[str, Any]], start: int = 0) -> list[tuple[str, s
     """JFF-B2: one `(child, unit, item, criterion)` for each flip (JBC-B6) whose second judgement sits at `start` or
     later in `log`: a grade not met whose cited files are as they were at the next attempt's MET."""
     out: list[tuple[str, str, str, str]] = []
-    last: dict[tuple[str, str, str], tuple[Mapping[str, Any], dict[str, str]]] = {}
+    last: dict[tuple[str, str, str], tuple[Mapping[str, Any], dict[str, str], int]] = {}
+    visits: dict[tuple[str, str], int] = {}
     for n, rec in enumerate(log):
+        unit = (str(rec.get("child") or ""), str(rec.get("unit")))
+        if rec.get("kind") == "unit_entered":
+            visits[unit] = _visit(rec)
         if rec.get("kind") != "judgement":
             continue
         grades = _grades(rec)
         if not grades:
             continue
-        key = (str(rec.get("child") or ""), str(rec.get("unit")), _item(rec))
+        key, visit = (*unit, _item(rec)), visits.get(unit, 0)
         before = last.get(key)
-        last[key] = (rec, grades)
-        if before is None or n < start or int(rec.get("attempt") or 0) <= int(before[0].get("attempt") or 0):
+        last[key] = (rec, grades, visit)
+        if before is None or n < start or before[2] != visit or _attempt(rec) != _attempt(before[0]) + 1:
             continue
         since = rec.get("files_since")
         for crit, status in before[1].items():

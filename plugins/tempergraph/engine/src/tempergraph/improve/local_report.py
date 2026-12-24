@@ -12,6 +12,7 @@ from typing import Any
 from tempergraph import identity
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.improve import record
+from tempergraph.improve.judgement_files import kept_folder
 from tempergraph.store.layout import run_dir
 
 NOT_RECORDED = "not recorded"
@@ -51,8 +52,8 @@ def _fold(spec: WorkflowSpec, recs: list[dict[str, Any]], child: Any) -> Any:
     return fold
 
 
-def _judge_file(run: Path, unit: str, item: Any, visit: Any, attempt: Any) -> dict[str, dict[str, Any]]:
-    path = run / "evidence" / "judgements" / _slot(unit, item) / f"{visit}.{attempt}.json"
+def _judge_file(run: Path, unit: str, item: Any, visit: Any, attempt: Any, child: Any) -> dict[str, dict[str, Any]]:
+    path = kept_folder(run / "evidence" / "judgements", unit, item, str(child or "")) / f"{visit}.{attempt}.json"
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
         rows = doc.get("blockers") or []
@@ -61,14 +62,14 @@ def _judge_file(run: Path, unit: str, item: Any, visit: Any, attempt: Any) -> di
         return {}
 
 
-def _judge_part(run: Path, unit: str, fold: Any) -> list[dict[str, Any]]:
+def _judge_part(run: Path, unit: str, fold: Any, child: Any = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     for v in (fold.units.get(unit) or {"visits": []})["visits"]:
         for a in v["attempts"]:
             ids = [str(b["id"]) for b in ((a.get("judge") or {}).get("blockers") or [])]
             if not ids:
                 continue
-            kept = _judge_file(run, unit, a.get("item"), v["visit"], a.get("attempt"))
+            kept = _judge_file(run, unit, a.get("item"), v["visit"], a.get("attempt"), child)
             rows = []
             for cid in ids:
                 src = kept.get(cid) or {}
@@ -149,7 +150,7 @@ def build(root: Path, spec: WorkflowSpec, thread: str, fingerprint: str) -> dict
         judge = check = NOT_RECORDED
     else:
         fold = _fold(spec, recs, rec.get("child"))
-        judge = _judge_part(run, unit, fold) or NONE
+        judge = _judge_part(run, unit, fold, rec.get("child")) or NONE
         check = _check_part(spec, root, thread, unit, fold) or NONE
     return {"schema_version": 1, "thread": thread, "finding": fingerprint, "facts": facts, "judge": judge,
             "check": check}

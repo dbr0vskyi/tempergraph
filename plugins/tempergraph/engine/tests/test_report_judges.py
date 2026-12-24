@@ -1,5 +1,5 @@
-"""`report --judges` and the judged criteria of `report --loop` (JBC-AC6, JBC-AC7, JBC-AC9). Run logs are written by
-hand; no model is called, no session starts and no code host is reached."""
+"""`report --judges` and the judged criteria of `report --loop` (JBC-AC6, JBC-AC7, JBC-AC9). Runs use stand-in
+executors and the large stores are run logs written by hand; no model is called and no code host is reached."""
 
 from __future__ import annotations
 
@@ -15,11 +15,12 @@ import pytest
 from tempergraph.catalog import Catalog
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import standin
-from tempergraph.store.layout import state_root_path
+from tempergraph.store.layout import run_dir, state_root_path
 
 from .test_cli import cli
 from .test_judge_counts import WF, grade_many, judgement, thread
 from .test_judge_grades_kept import block, met, three
+from .test_judge_text_canary import CANARY, unread_pause
 from .test_run import DRAFT, REVIEW, go, judge
 
 LABEL = "count from runs, not a calibration"
@@ -108,12 +109,12 @@ def test_loop_report_shows_the_three_largest_shares_jbc_ac7_jbc_ac6(repo: Path) 
 
 
 def test_report_judges_asks_nothing_and_prints_no_text_of_a_run_jbc_ac9(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """JBC-AC9: no process starts and no request is made; a canary in the evidence, place and fix of the records is
-    in no line, with and without `--json`."""
-    root = state_root_path(repo)
-    for i in range(12):
-        thread(root, f"c{i}", judgement("gate", {"c1": "PARTIAL"}, blockers=("c1",), evidence="CANARYWORD",
-                                        place="CANARYWORD/x.py", fix="CANARYWORD", summary="CANARYWORD"))
+    """JBC-AC9: no process starts and no request is made; a canary in the evidence, place and fix a scripted judge gave
+    in a real run is in no line, with and without `--json`."""
+    unread_pause(repo)
+    held = run_dir(state_root_path(repo), "demo", "T-1") / "evidence" / "judgements" / "draft" / "1.1.json"
+    grades = json.loads(held.read_text(encoding="utf-8"))["grades"]
+    assert grades and all(CANARY in g[k] for g in grades for k in ("evidence", "place", "fix"))  # the texts are held
 
     def refuse(*_a: Any, **_k: Any) -> None:
         raise AssertionError("a process or a request started")
@@ -133,7 +134,8 @@ def test_report_judges_asks_nothing_and_prints_no_text_of_a_run_jbc_ac9(repo: Pa
     assert code == 0, err
     code, loop, err = cli(repo, None, "report", "--loop", "all")
     assert code == 0, err
-    assert "CANARYWORD" not in text and "CANARYWORD" not in json.dumps(raw) and "CANARYWORD" not in loop
+    assert [r["criterion"] for r in raw["rows"]] == ["c-file"]
+    assert CANARY not in text and CANARY not in json.dumps(raw) and CANARY not in loop
 
 
 def test_five_thousand_judgements_read_within_five_seconds_jbc_ac9(repo: Path) -> None:

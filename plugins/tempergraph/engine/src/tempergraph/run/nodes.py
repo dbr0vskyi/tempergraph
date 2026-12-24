@@ -2482,15 +2482,18 @@ class EngineNodes:
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
             res3, r3 = session(creq)
             all_results += r3
+            first_rows, first_statuses = first_grades(judgement, g, cres)  # GJF-B10, JDG-B19
             if not res3.ok and res3.usage_limit:
                 return self._judge_limited(out, res3, state, all_results)
             if res3.infra_cause is not None:  # JDG-B5: the attempt ends as for any judge session
+                # GJF-B10: the re-read ran and gave no judgement: the first grades stay kept
+                self._keep_evidence(unit, att, [], [{**r, "replaced": True} for r in first_rows], workdir,
+                                    tuple(getattr(g, "judge_may_skip", ()) or ()))
                 out.update(verdict=str(Verdict.ESCALATE), infra_spent=True, reason="judge_infra")
                 out["_cost"] = self._cost(state, all_results)
                 return out
             gkey = ckey
             opened = self._judge_opened(ckey, views, caps, workdir, counted)  # the verdict rests on the re-read's reads
-            first_rows, first_statuses = first_grades(judgement, g, cres)  # GJF-B10, JDG-B19
             reread = {"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked,  # JDG-B22
                       "first": first_statuses}
             judgement = None  # JDG-B19: the verdict comes from the re-read's judgement alone
@@ -2700,10 +2703,11 @@ class EngineNodes:
                                producer_rank=riskmod.rank(att.get("alias")) if escalated else None)
 
     def _judgement_folder(self, unit: str, att: Mapping[str, Any]) -> Path:
+        from tempergraph.improve.judgement_files import kept_folder
         from tempergraph.store.layout import run_dir
 
-        return (run_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id) / "evidence" / "judgements"
-                / (f"{unit}.{att['item']}" if att.get("item") else unit))
+        return kept_folder(run_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id) / "evidence"
+                           / "judgements", unit, att.get("item"), self.ctx.child or "")
 
     @staticmethod
     def _digests(grade: Mapping[str, Any], workdir: Path, skip: Sequence[str]) -> dict[str, str]:
@@ -2720,7 +2724,7 @@ class EngineNodes:
         """JBC-B6, JBC-B15: for each criterion the previous judgement of this unit and item graded other than MET or
         N/A, the number of files its kept grade cited and how many of them differ now or cannot be read now. Empty
         when the previous judgement kept no file, or a file with no digests. A child's judgements and its parent's
-        share the log and the folder: each reads its own (SWF-B9)."""
+        share the log: each reads its own (SWF-B9)."""
         iid = att.get("item")
         child = self.ctx.child or ""
         previous: dict[str, Any] | None = None
@@ -2751,8 +2755,6 @@ class EngineNodes:
         try:
             doc = json.loads(best[1].read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {}
-        if (doc.get("child") or "") != child:
             return {}
         out: dict[str, dict[str, int]] = {}
         for row in doc.get("grades") or []:
@@ -2807,8 +2809,7 @@ class EngineNodes:
         with contextlib.suppress(OSError):
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             write_json(path, {"schema_version": 2, "unit": unit, "item": att.get("item"), "visit": visit,
-                              "attempt": attempt, "blockers": rows, "grades": kept_grades,
-                              **({"child": self.ctx.child} if self.ctx.child else {})}, mode=0o600)
+                              "attempt": attempt, "blockers": rows, "grades": kept_grades}, mode=0o600)
 
     # -- gate, human, finalizer --------------------------------------------------------------------
 

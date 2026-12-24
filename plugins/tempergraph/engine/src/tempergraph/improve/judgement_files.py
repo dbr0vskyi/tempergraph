@@ -1,7 +1,7 @@
 """A run's gate judgements as scrubbed, data-marked files of a session's reading folder (GJF-B2 to GJF-B5).
 
 The run keeps each blocking judgement under `evidence/judgements/<unit>[.<item>]/<visit>.<attempt>.json`
-(GJF-B1). For one analysis or proposer session this module copies them, one file for each, with an index of one
+(GJF-B1), a sub-workflow child's under the child's path below that folder.For one analysis or proposer session this module copies them, one file for each, with an index of one
 line for each file, into a folder of that session's own: `<session's folder>/<run>/judgements/`. No run's own
 folder is written.
 """
@@ -96,6 +96,13 @@ def grade_rows(data: Any) -> list[dict[str, Any]]:
     return out
 
 
+def kept_folder(judgements: Path, unit: str, item: Any = None, child: str = "") -> Path:
+    """GJF-B1: where a unit's kept files lie under a run's `evidence/judgements`: `<unit>[.<item>]`, and for a unit of
+    a sub-workflow child the same under the child's path, so that a child's files never take the place of its
+    parent's."""
+    return judgements.joinpath(*child.split("/") if child else (), f"{unit}.{item}" if item else unit)
+
+
 def paused_grades(records: Sequence[Mapping[str, Any]], folder: Path, unit: Any,
                   item: Any = None) -> list[dict[str, Any]]:
     """GJF-B12, SDF-B12: the grade rows that the gate's last judgement in `records` (the run log) kept under `folder`,
@@ -113,14 +120,12 @@ def paused_grades(records: Sequence[Mapping[str, Any]], folder: Path, unit: Any,
             last = r
     if last is None:
         return []
-    of = last.get("item")
-    path = folder / (f"{name}.{of}" if of else name) / f"{visit}.{last.get('attempt')}.json"
+    path = kept_folder(folder, name, last.get("item"), child) / f"{visit}.{last.get('attempt')}.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    # a child's unit and a parent's unit of one name share a folder: the file says whose it is
-    return grade_rows(data) if isinstance(data, dict) and (data.get("child") or "") == child else []
+    return grade_rows(data)
 
 
 def _body(unit: str, item: str | None, visit: int, attempt: int, rows: list[dict[str, Any]]) -> list[str]:
@@ -180,7 +185,7 @@ def build_judgement_files(run: Path, reading: Path) -> list[IndexEntry]:
     if not source.is_dir():
         return []
     entries: list[IndexEntry] = []
-    for path in sorted(source.glob("*/*.json")):
+    for path in sorted(source.glob("**/*.json")):
         try:
             data = json.loads(path.read_text())
             visit, attempt = (int(x) for x in path.stem.split(".", 1))
@@ -191,13 +196,17 @@ def build_judgement_files(run: Path, reading: Path) -> list[IndexEntry]:
             continue  # GJF-B2: an attempt that blocked; a first grade a re-read replaced blocked nothing
         unit = str(data.get("unit") or path.parent.name.split(".", 1)[0])
         item = _item_of(data, path.parent.name, unit)
+        # a sub-workflow child's unit is named by its path, `<unit>/<child unit>`
+        unit = "/".join((*path.parent.relative_to(source).parts[:-1], unit))
         rel = f"judgements/{unit}/{f'{item}.' if item else ''}{visit}.{attempt}.md"
         text = "\n".join(_body(unit, item, visit, attempt, rows)) + "\n"
         target = reading / rel
         with contextlib.suppress(OSError):
             reading.mkdir(parents=True, exist_ok=True, mode=0o700)
-            for d in (reading / "judgements", target.parent):
-                d.mkdir(exist_ok=True, mode=0o700)
+            folder = reading
+            for part in Path(rel).parts[:-1]:
+                folder = folder / part
+                folder.mkdir(exist_ok=True, mode=0o700)
             fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w") as fh:
                 fh.write(text)
