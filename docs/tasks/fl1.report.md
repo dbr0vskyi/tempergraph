@@ -165,3 +165,41 @@ The code step changed no source file, so no spec outside the plan's front matter
 - Row 10.1: the imported criterion test takes no `_round` argument, so it was repeated through a temporary wrapper in `test_supervision_cost.py`, since removed.
 - Evidence: the phases recorded that the injected causes of the hook test and of the `now` stop test differ from the plan's; the causes used are stated there.
 - Rows 4.1 to 14.1 of the plan are marked dropped, not done: the operator ended the run before them, for the reason that the repeats are made in CI by the landing review. The search and the series of the table above that hold numbers were measured by the run before it ended; a series that reads `dropped` was not. The code gate did not pass on the final form of the tests.
+
+## Repeats in CI
+
+Made by the landing review on `ubuntu-latest` (4 cores), Python 3.12, installed as the `suite` job of `ci.yml` is, from a temporary branch that is deleted: each changed test 50 rounds in a loop, one pytest process per round, alone and beside one busy process per core (`nproc`). These stand for the repeats of the dropped phases 4 to 14. Run 51592423722, head of `land/fl1` at the time `4211d63b3` plus the one temporary workflow commit.
+
+| Test | New form, alone | New form, loaded | Old form (trunk), alone | Old form, loaded |
+|---|---|---|---|---|
+| Preview writes no state | 0 of 50 failed | 0 of 50 | 1 of 50 (`demo.sqlite-shm`, `demo.sqlite-wal` differ) | 0 of 50 |
+| Reads change only side files (new test) | 0 of 50 | 0 of 50 | no old form | no old form |
+| `now` stop record | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 |
+| Detail leaves state unchanged (new) / `test_read_only_and_fast` (old) | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 |
+| Detail reads the log at most twice, both cases | 0 of 50 each | 0 of 50 each | no old form | no old form |
+| Detail work grows no faster than the log | 0 of 50 | 0 of 50 | no old form | no old form |
+| Hook failure, five cases | 0 of 50 each | 0 of 50 each | 0 of 50 each | 0 of 50 each |
+| Hook helper tests and the criterion text test | 0 of 50 each | 0 of 50 each | not in the old form | not in the old form |
+| Slowest tests (PTS-AC7) | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 |
+
+On the CI machine the old forms failed once in 400 rounds of the five old tests (the preview, alone); the busy processes did not make any old form fail there. The new forms failed in none of 50 rounds of any of their tests, alone or loaded.
+
+## Deliberate faults, new form against old (landing review)
+
+One small fault at a time in a scratch copy of the source, never committed; each test file run alone with `-n 0`.
+
+| Fault | Old form | New form |
+|---|---|---|
+| The preview writes a file into the state root | fails | fails |
+| The preview writes a row into the checkpoint database | fails | fails |
+| The detail writes a file into the state root | fails | fails (and the durability test fails) |
+| The detail reads the run log 5 times | passes | fails (bytes read over 2n) |
+| The detail does work that grows with the square of the log | passes | fails (instruction count over 2x) |
+| The detail waits 2 s in every build | fails (34 times the calibration) | passes: not caught, see below |
+| The `now` stop is recorded 2.5 s late | fails | fails |
+| The stop watcher polls three times as slowly | fails | fails (wait of 3.0 s) |
+| The suite lists 10 slowest tests | fails | fails |
+| The suite lists none | fails | fails |
+| A failing hook blocks 30 s on an event, or 3 s | not run on the old form | fails (58 times and 6.0 times the calibration, over K 5) |
+
+A detail build that waits a constant time, or does work that grows only as fast as the log, is no longer caught: RDD-AC2 and RDD-B33 state read-only and growth, and the task asked for work counted and not timed. This is a narrower guard than the old multiple of a parse time.
