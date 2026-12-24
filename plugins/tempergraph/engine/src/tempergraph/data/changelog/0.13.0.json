@@ -483,7 +483,7 @@
         "ids": [
           "E0.13.0-19"
         ],
-        "text": "Observations dropped before the upgrade show the reason `not_recorded`. `improve review recheck` applies today's rules to them without a model call; it reads every stored session, so it can take several minutes on a large store."
+        "text": "Observations dropped before the upgrade are listed with no reason recorded. `improve review recheck` applies today's rules to them without a model call; it reads every stored session, so it can take several minutes on a large store."
       },
       {
         "ids": [
