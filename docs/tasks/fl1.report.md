@@ -39,9 +39,73 @@ Two injections differ from the plan's:
 
 ### Search of both test folders
 
-Searched for `monotonic`, `perf_counter`, `duration_s`, `waited`, `hash_tree`, `stat_tree`, `rglob`, and for calls of `within_calibration`.
+Searched both folders for `monotonic`, `perf_counter`, `process_time`, `time.time`, `duration_s`, `waited`, `limit_s`, `deadline`, `timedelta`, `hash_tree`, `stat_tree`, `rglob`, for calls of `within_calibration`, and for assertions that bound the seconds left from below (which bounds the seconds spent from above).
 
-- Upper bounds on measured seconds: the places of the plan's list were found again. `plugins/temperspec-tgraph/tests` holds none.
-- Not in the plan's list: `test_command_turn_queue.py:334` (`16 <= waited_s <= 17`) runs on a fake clock, so it is no limit. `test_command_turn_worker.py:183` (`waited_s < turn_wait_s`) has a bound of 3600 s, which only tells a finished wait from a hung one: kept.
-- Folder comparisons: `stat_tree` in the package is the guard of the real folders (`test_package_suite_isolation.py`). The `hash_tree` sites of the engine were not audited one by one again; the plan's classing is relied on.
-- The quiet duration of each place in the plan's list (`--durations=0`) was not measured.
+Result: every bounded value found is under a quarter of its bound on the quiet machine, and no comparison outside the tests already changed or named can turn on an open database. No further place is changed.
+
+#### Upper bounds on measured seconds
+
+Quiet figures: `-n 0 --durations=0`, a few files per command. Where the whole test is under a quarter of the bound, the test's duration is given: the bounded value is part of it. Where it is not, the bounded value was measured with a temporary print, since removed (marked "value"). The commands of one group may have run side by side, which only raises a figure. Engine files are under `plugins/tempergraph/engine/tests/`.
+
+All kept. "Hung" means the bound only tells a finished thing from a hung one.
+
+| Place | Bound (s) | Quiet (s) | Why it cannot fail the same way |
+|---|---|---|---|
+| `test_calibration_case_intake.py:836` | 30 | under 4.9 (slowest test of the file) | hung |
+| `test_central_stats_forget.py:143` | 15 | 2.38 (test) | hung |
+| `test_checks.py:69` | 30 | under 3.4 (slowest of the file) | hung |
+| `test_command_turn_checks.py:108,109,112` | 5 | under 0.5 (test) | over 10 times the quiet time |
+| `test_command_turn_declared.py:153` | 5 | 1.08 (value) | over 4 times the quiet time |
+| `test_command_turn_holds.py:91` | 5 | under 0.3 (test) | over 16 times |
+| `test_command_turn_holds.py:282` | 5 | under 0.1 (value) | the waiter has the turn by the time the holder's process has ended |
+| `test_command_turn_overlap.py:113` | 8 or more | 1.12 (value) | over 4 times, and the bound grows with the measured start cost |
+| `test_command_turn_runs.py:210` | 120 | under 9.3 (slowest of the file) | hung |
+| `test_command_turn_worker.py:287` | 5 | under 0.1 (value) | as `holds.py:282` |
+| `test_control.py:70` | 15 | 1.77 (test) | hung |
+| `test_detached_cli.py:249` | 30 | under 0.3 (test) | hung |
+| `test_detached_cli.py:266` | 60 | 0.37 (test) | hung |
+| `test_gate_normalising_step.py:368` | 30 | 2.03 (test) | hung |
+| `test_launcher.py:139` | 10 | 1.75 (test) | over 5 times |
+| `test_launcher.py:163` | 5 | 0.61 (test) | over 8 times |
+| `test_outside_calls.py:182` | 20 | 0.54 (test) | hung |
+| `test_repository_versions.py:594` | 10 | 0.82 (test) | over 12 times |
+| `test_reservations.py:184` | 5 | 1.00 (test) | 5 times |
+| `test_script_cache.py:190` | 5 | 0.001 (value) | a restored script runs nothing |
+| `test_stop_now_claude.py:94` | 15 | 0.50 (value) | hung |
+| `test_stop_now_cost.py:104` | 30 | under 4.7 (slowest of the file's tests) | hung |
+| `test_stop_now_reaches_sessions.py:99-136` | 15 | under 1.5 (tests) | hung |
+| `test_workspace.py:340` | 30 | under 0.6 (slowest of the file) | hung |
+
+Places the plan's list lacks, classed by the same rule, all kept:
+
+| Place | Bound (s) | Quiet (s) | Why it cannot fail the same way |
+|---|---|---|---|
+| `test_schedule_tick.py:104` | 1 | 0.0004 (value) | a held lock returns at once |
+| `test_commands_left_to_the_gate.py:90` (`2 < limit_s` of 3 s left) | 1 spent | 0.0002 (value) | over 4,000 times |
+| `test_command_turn_scripts.py:155` | 0.25 unexplained | under 0.001 (value) | the command and the wait are subtracted; only the gap between two clock reads is left |
+| `plugins/temperspec-tgraph/tests/test_owner_pause.py:309,311` (seconds left of a deadline) | 120 spent | 1.12 and 0.26 (value) | hung |
+| `test_command_turn_worker.py:183` (`waited_s < turn_wait_s`) | 3600 | under 4.4 (slowest of the file's tests) | hung |
+
+No limit: `test_command_turn_queue.py:334` and `test_ci_suite_source_asks.py:96,107,127` run on a fake clock; `limit_s <=` in `test_check_time_limit.py` and `test_command_limit_from_recorded_durations.py` bounds a limit the engine gives, not seconds that passed. The package's only upper bound on seconds that passed is the deadline above (the plan's list said it holds none).
+
+#### Folder comparisons
+
+A writer of a state database is open while a run is inside it (the runner closes it in a `finally`, also when the run dies of an exception) and while a test holds a saver of `open_saver`. A comparison can turn on it only when its two looks are taken in that time, or the look and a later one straddle it.
+
+| `hash_tree`, `stat_tree`, `rglob` comparisons | Writer open | Verdict |
+|---|---|---|
+| `test_self_check.py:73,81` (`hash_state`) | yes, the run's | changed: the saves are held by a lock |
+| `test_durability.py:121,127` (`hash_state`) | yes, a held saver | changed test: side files left out |
+| `test_detail.py:413,416` (`hash_state`) | yes, a held saver | changed test: side files left out |
+| `test_shared_files.py:83-90` | yes, the run's | asks only that each changed file is a shared one; all of `checkpoints/` is |
+| `test_wait_lock_release.py:66-119`, `test_wait_verb.py:76-323`, `test_wait_runner_frees_lock.py:100-105` | no: a run lock is held or released by the test, the runs have returned | cannot |
+| `test_lost_runner.py:130-357`, `test_durability.py:82-85` | no: the run that "died" raised in process and closed its saver | cannot |
+| `test_durability.py:95-98` | no: `drive` closes its saver | cannot |
+| every other `hash_tree` comparison of the engine's tests (the read-only, `--check`, dry-run and refusal tests) | no: both looks are around a verb or a call, after any run has returned or before any run | cannot |
+| engine `rglob` helpers (`tree`, `_tree`, `_snapshot`, `snapshot`, `hashes`, `tree_hash`) | no: package, repository, evals, home or finished-run folders | cannot |
+| real-folder guards: `conftest.py` `compare_real_folders`, package `test_package_suite_isolation.py` | possibly, a live run beside the suite | while its run lock is held the shared files, databases among them, are excused |
+| package `test_delivery_runs.py:222-231` | no: the run is refused before it starts | cannot |
+| package `test_reading_first_attempt_count.py:94-98` | no: the thread's runs have returned | cannot |
+| package `test_regeneration_declaration.py` (`_digest`) | no: repository files | cannot |
+
+The other `rglob` uses of the package copy fixtures or look a file up and compare no folder.

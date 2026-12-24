@@ -121,7 +121,7 @@ Weight: heavy (large-context)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 4.1 | docs | R6 | `docs/tasks/fl1.report.md` | | In the search part of `## Evidence`: repeat the search of both test folders; give each upper bound of section 0's list its quiet duration (`-n 0 --durations=0`, a few files per command) beside its reason; class any place the list lacks by the same rule; and for each `hash_tree`, `stat_tree` and `rglob` comparison say whether a database writer is open during it. Where a test's duration is over a quarter of its bound, measure the bounded value itself (a temporary print). A place whose bounded value is over a quarter of the bound, or that compares a folder with an open database, can fail the same way: leave the row unmarked and end with `UPSTREAM plan:` naming it | | |
+| 4.1 | docs | R6 | `docs/tasks/fl1.report.md` | | In the search part of `## Evidence`: repeat the search of both test folders; give each upper bound of section 0's list its quiet duration (`-n 0 --durations=0`, a few files per command) beside its reason; class any place the list lacks by the same rule; and for each `hash_tree`, `stat_tree` and `rglob` comparison say whether a database writer is open during it. Where a test's duration is over a quarter of its bound, measure the bounded value itself (a temporary print). A place whose bounded value is over a quarter of the bound, or that compares a folder with an open database, can fail the same way: leave the row unmarked and end with `UPSTREAM plan:` naming it | ✓ 2026-12-24 | |
 
 ### Phase 5: Preview under load, stop and durability
 
