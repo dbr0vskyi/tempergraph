@@ -201,6 +201,11 @@ def fingerprint(side: str, workflow: str, cause: str, unit: str) -> str:
 
 
 def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict[str, Any]:
+    """`child_owner` for a finding of a run of `spec`."""
+    return child_owner(spec.name, path, kids)
+
+
+def child_owner(parent: str, path: Any, kids: Mapping[str, Any]) -> dict[str, Any]:
     """SWF-B9: the fields that make a finding about a sub-workflow child's unit the child workflow's: its name and
     version as the run started it (`run_started.children`), the parent, the unit's path, and the child's own
     `issue_repository` (none when the child declares none: a child's finding never files to its parent's repository).
@@ -223,7 +228,7 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
             labels = declared if isinstance(declared, list) else None
         except (OSError, ValueError, AttributeError):
             labels = None
-    return {"workflow": name, "workflow_version": held.get("workflow_version"), "parent": spec.name,
+    return {"workflow": name, "workflow_version": held.get("workflow_version"), "parent": parent,
             "child": str(path), "issue_repository": repo, "issue_labels": labels}
 
 

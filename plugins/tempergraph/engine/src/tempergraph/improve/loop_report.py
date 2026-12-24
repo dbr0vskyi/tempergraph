@@ -14,12 +14,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import loop_summary, params
+from tempergraph.improve import defect_figures, loop_summary, params
 from tempergraph.improve.loop_reads import Reads
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
-                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs")
+                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs", "effect.window_runs",
+                 "defects.agent_may_file")
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
@@ -161,6 +162,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
     return {"workflow": workflow, "funnel": funnel,
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
             **_fix_figures(root, workflow, since, reads),
+            "defect_records": defect_figures.per_run(root, workflow, since),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": NOT_DERIVED},
             "loop_spend": spend,
@@ -233,6 +235,8 @@ def text(doc: Mapping[str, Any]) -> str:
         h = w.get("hold_unavailable")
         if isinstance(h, dict):
             lines.append(f"  hold  {w['workflow']}: unavailable for {h['passes']} consecutive passes since {h['since']}")
+        if w.get("defect_records") is not None:
+            lines.append("  defect records: " + defect_figures.per_run_text(w["defect_records"]))
         for r in w.get("rules") or ():
             figs = ", ".join(f"{k} {v}" for k, v in sorted(r["figures"].items()))
             lines.append(f"  rule {r['rule']} {r['unit'] or '-'}: {figs or 'no figures'}"

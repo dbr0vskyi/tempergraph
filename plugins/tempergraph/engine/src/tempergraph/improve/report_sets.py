@@ -17,6 +17,8 @@ from tempergraph.constants import EXECUTOR_NAMES
 from tempergraph.contracts import EFFORTS, Decision, ErrorKind, InfraCause, Verdict
 
 NONE_WORD = "-"  # the word for "no pause" and "no unit"
+DEFECT_KINDS = ("built_defect", "trust_boundary", "test_not_proving", "assertion_weakened", "document_gap",
+                "check_not_run", "stray_file", "task_text_fault")  # the kind words of a defect record (PPD-B2)
 
 
 def _both(words: Iterable[str]) -> frozenset[str]:
@@ -30,7 +32,7 @@ EFFORT_WORDS = frozenset(EFFORTS)
 VERDICTS = frozenset(v.value for v in Verdict)
 CLASSES = frozenset({"fault", "infra", "designed"})
 SIDES = frozenset({"engine", "workflow", "executor", "host", *(f"executor:{n}" for n in EXECUTOR_NAMES)})
-LENSES = frozenset({"friction", "outcome", "reliability", "pattern", "review", "artifact", "cost"})
+LENSES = frozenset({"friction", "outcome", "reliability", "pattern", "review", "artifact", "cost", "defect"})
 REVIEW_CATEGORIES = frozenset({  # the categories of `review.CATALOG` (a test holds the two together)
     "prompt_misread", "instruction_ignored", "skill_not_used", "subagent_misused", "tool_thrash", "wasted_turns",
     "dead_end_repeated", "context_bloat", "environment_fault", "judge_unread", "judge_trusts_report", "judge_shallow",

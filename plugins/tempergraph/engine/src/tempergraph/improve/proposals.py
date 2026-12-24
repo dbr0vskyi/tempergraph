@@ -213,6 +213,9 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
                     "repeat_cost_usd": cost, "label_weight": weight,
                     "review_weight": sum(int(f.get("review_weight") or 0) for f in members),  # SRV-B27
                     "score": round(cost + params.value("proposals.label_value") * weight, 6), "twin_of": None})
+        writers = [f.get("writer") for f in members if f.get("lens") == "defect"]
+        if writers:  # PPD-B22: the person's and the agent's records apart
+            out[-1]["writer"] = {w: writers.count(w) for w in ("person", "agent")}
     by_twin: dict[tuple[Any, Any], list[dict[str, Any]]] = {}
     for c in out:
         if c["side"] in ("engine", "workflow"):
