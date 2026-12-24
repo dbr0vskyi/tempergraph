@@ -1166,3 +1166,332 @@ continue with: tempergraph run temperspec <request> --continues temperspec/jm1 -
 left out: earlier 2, units 3
   next: tempergraph status temperspec/jm1 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/jm1",
+  "message": "temperspec/jm1 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "plan",
+    "item": null,
+    "reason": "no_place",
+    "artifacts": [
+      "complexity",
+      "plan"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-plan-form",
+        "text": "The plan has each section the plan rule requires, with the status `planned` and a completed mark only on a row that kept its mark through a trip back (KMK-B1 to KMK-B4), and every task row of a simple plan passes the row rules of PRW-B1 to PRW-B5",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-plan-trace",
+        "text": "Every acceptance criterion in the triage note that the thread's adjustment does not leave out (CTD-B10) is named by at least one plan requirement, and in a simple plan by a proof row with its test file and command",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-plan-links",
+        "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document that an item under Docs to update begins with is the file of a docs row, so that a document made false by the work is not left as it was (PDL-B1 to PDL-B3)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-plan-size",
+        "text": "The complexity value matches the plan's measured signs",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-plan-scope",
+        "text": "No requirement or task row says it does less than asked (a stub, a placeholder, for now, a later task)",
+        "severity": "warning"
+      },
+      {
+        "n": 6,
+        "id": "ts-plan-ruleread",
+        "text": "Each rule file the plan prompt names (plan.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-plan-commit",
+        "text": "Every file the plan step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-plan-spec",
+        "text": "No plan requirement contradicts a behaviour of a spec the plan references",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-plan-pins",
+        "text": "The verification list of a simple plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B1 to VFL-B4, VFL-B7)",
+        "severity": "blocker"
+      },
+      {
+        "n": 10,
+        "id": "ts-plan-budget",
+        "text": "No spec the plan edits is over 400 lines or 30,720 bytes when the plan check runs (VFL-B5)",
+        "severity": "blocker"
+      },
+      {
+        "n": 11,
+        "id": "ts-plan-arch",
+        "text": "No plan row contradicts an architectural behaviour, a `Does not own` row or an accepted decision record of a spec that owns the file the row changes, as the plan check gives them from the file-to-spec index (ABH-B23 to ABH-B25)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-plan-spec",
+        "place": "discovery output: judge-fault-findings.spec.md JFF-B12 (line 117) and JFF-AC7 (line 130) against loop-report-requirement-and-place.spec.md LRRP-B3 (line 45); in the plan, R11 (line 53), row 4.5 (line 123) and row 4.2 (line 120)",
+        "problem": "UNMET: R11 (docs/plans/jm1.plan.md:53): 'No text a judge wrote (evidence, place, fix, reason, summary, a cited file's name) reaches a finding, an issue, a comment...'; it follows JFF-B12 (judge-fault-findings.spec.md:117). LRRP-B3 (loop-report-requirement-and-place.spec.md:45) says the opposite for these issues: 'THE loop SHALL write the place as a `path` and its line when the report goes to the repository the run worked in', for a criterion the requirement answer names. LRF-B13 (loop-report-fields.spec.md:130) names each `failed` criterion, and JFF-B1 gives these findings `failed`. The code does this: improve/issue_context.py:808-817 adds `_place_part` for those ids, and :746-748 writes `path` line N when own; the path comes from the judge's `place` (run/nodes.py:137-140). So row 4.5 (plan:123), 'only ids and closed words are written', does not hold. No row withholds the place for the judge causes or edits LRRP. The canary test (tests/test_judge_text_canary.py:84-85) files to team/no\u2026",
+        "fix": "Settle which holds; to keep AC 8, add rows that except the JFF-B1/B2 causes from LRRP-B3 (spec, listed under Docs to update), skip `_place_part` for JUDGE_FAULT_CAUSES in issue_context.py, and make the canary test also file into the run's own repository; otherwise narrow JFF-B12, JFF-AC7 and R11.",
+        "owner_unknown": true
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:discovery",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--jm1",
+    "resume": "tempergraph resume temperspec jm1 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/jm1 --detail --unit plan",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/jm1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "plan",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "no_place",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:discovery",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-plan-spec] discovery output: judge-fault-findings.spec.md JFF-B12 (line 117) and JFF-AC7 (line 130) against loop-report-requirement-and-place.spec.md LRRP-B3 (line 45); in the plan, R11 (line 53)\u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 2,
+      "check": {
+        "result": "PASS",
+        "environmental": false,
+        "failed": [],
+        "evidence": "9 checked 9 checked Architecture of the files the plan's rows change (ts-plan-arch; open each spec and record before you grade): - `plugins/tempergraph/docs/specs/artifact-lens.spec.md` owns row 2.3 \u2026",
+        "output": "tempergraph logs temperspec/jm1 --kind check --session plan.2",
+        "commands": {
+          "count": 18,
+          "run": 18,
+          "reused": 0,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": {
+        "met": 8,
+        "total": 11,
+        "not_applicable": 2,
+        "unmet": [
+          {
+            "id": "ts-plan-spec",
+            "status": "UNMET"
+          }
+        ]
+      },
+      "gate": {
+        "verdict": "ESCALATE",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 45.016486,
+      "estimated": 32.1535,
+      "incomplete": false,
+      "sessions": 100
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.loops.expand",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "code.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "code.loops.plan",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "independent_review.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "review_verdict.loops.code",
+        "used": 1,
+        "limit": 1,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "code",
+        "figure": 13.005551,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 7.499431,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 6.001671,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 5.248921,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 4,
+      "last_seq": 691
+    },
+    "events": [
+      "688 2026-12-24T21:41:20.650Z paused at plan (escalation): tempergraph resume temperspec jm1 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request\u2026",
+      "687 2026-12-24T21:41:20.648Z gate plan: ESCALATE -> human",
+      "682 2026-12-24T21:36:52.851Z check plan: PASS",
+      "677 2026-12-24T21:31:46.468Z entered plan (visit 2, from back:code)",
+      "676 2026-12-24T21:31:46.357Z budget loops:plan: 1/1 (upstream_confirmed)",
+      "675 2026-12-24T21:31:46.355Z gate code: BACK -> plan"
+    ],
+    "events_command": "tempergraph events temperspec/jm1 --since 674",
+    "resume": [
+      "tempergraph resume temperspec jm1 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/jm1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 4
+    }
+  }
+}
+temperspec/jm1: temperspec/jm1 is waiting for a person
+  tempergraph resume temperspec jm1 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/jm1 (temperspec)
+state: paused
+version: 0.10.0+b961d125b632 registered: 0.10.0+b961d125b632
+exit: 3 reason: escalation
+stopped at: plan
+pause: escalation, reason no_place
+decisions: proceed, retry, back:discovery, stop
+blockers:
+  1. [ts-plan-spec] discovery output: judge-fault-findings.spec.md JFF-B12 (line 117) and JFF-AC7 (line 130) against loop-report-requirement-and-place.spec.md LRRP-B3 (line 45); in the plan, R11 (line 53)…
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 2
+check: PASS, environmental False
+commands: 18 (18 run)
+evidence: 9 checked 9 checked Architecture of the files the plan's rows change (ts-plan-arch; open each spec and record before you grade): - `plugins/tempergraph/docs/specs/artifact-lens.spec.md` owns row 2.3 …
+output: tempergraph logs temperspec/jm1 --kind check --session plan.2
+judged: 8 of 11 met, 2 not applicable
+unmet criteria:
+  ts-plan-spec UNMET
+gate: ESCALATE -> human
+budgets:
+  triage.retries: used 1 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  phase.loops.expand: used 1 of 1, cause upstream_confirmed
+  code.retries: used 1 of 2, cause blockers
+  code.loops.plan: used 1 of 1, cause upstream_confirmed
+  independent_review.retries: used 1 of 2, cause blockers
+  review_verdict.loops.code: used 1 of 1, cause check_fail
+units by cost:
+  code: 13.005551 (complete)
+  phase: 7.499431 (complete)
+  read_gap: 6.001671 (complete)
+  discovery: 5.248921 (complete)
+cost: reported 45.016486, estimated 32.1535, incomplete False, sessions 100
+run: engine 0.13.0, segment 4, last seq 691
+last records:
+  688 2026-12-24T21:41:20.650Z paused at plan (escalation): tempergraph resume temperspec jm1 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request…
+  687 2026-12-24T21:41:20.648Z gate plan: ESCALATE -> human
+  682 2026-12-24T21:36:52.851Z check plan: PASS
+  677 2026-12-24T21:31:46.468Z entered plan (visit 2, from back:code)
+  676 2026-12-24T21:31:46.357Z budget loops:plan: 1/1 (upstream_confirmed)
+  675 2026-12-24T21:31:46.355Z gate code: BACK -> plan
+read on with: tempergraph events temperspec/jm1 --since 674
+resume:
+  tempergraph resume temperspec jm1 --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/jm1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 4
+  next: tempergraph status temperspec/jm1 --detail --unit plan
+        tempergraph attention
