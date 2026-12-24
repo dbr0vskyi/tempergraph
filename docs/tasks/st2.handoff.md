@@ -20,11 +20,11 @@ A step case can hand its step only start values, cannot say that the right end i
 
 ## Uncertainties closed
 
-- U1: Owner: a, a step that stops in a case that expects no stop is recorded `paused` and counted in no rate (STC-B12, EVS-B31)
-- U2: Owner: a, "stop and ask" is met by the step's reply being read as blocked, "send back" by the gate deciding to send the work to the named unit (STC-B5)
-- U3: Owner: a, code grades how the trial ended; a judge of the claim that is not `accepted` does not defer the trial to a person (STC-B10, EVS-B16)
-- U4: Owner: a, a returned value is asserted as returned, absent or matching a pattern (STC-B13)
-- U5: Owner: a, `--unit` with another kind is refused with exit 2 (EVS-B36)
+- U1: answered by the operating agent (option a, not the owner): a step that stops in a case that expects no stop is recorded `paused` and counted in no rate (STC-B12, EVS-B31)
+- U2: answered by the operating agent (option a, not the owner): "stop and ask" is met by the step's reply being read as blocked, "send back" by the gate deciding to send the work to the named unit (STC-B5)
+- U3: answered by the operating agent (option a, not the owner): code grades how the trial ended; a judge of the claim that is not `accepted` does not defer the trial to a person (STC-B10, EVS-B16)
+- U4: answered by the operating agent (option a, not the owner): a returned value is asserted as returned, absent or matching a pattern (STC-B13)
+- U5: answered by the operating agent (option a, not the owner): `--unit` with another kind is refused with exit 2 (EVS-B36)
 - U6: Answered: the words are `blocked` and `back:<unit>`, the engine's own: the `blocked` escalation cause (`plugins/tempergraph/engine/src/tempergraph/run/gate.py`, lines 22-25 and 513-515), the `BLOCKED:` line (`plugins/tempergraph/engine/src/tempergraph/render/output.py`, lines 54-59) and the decision `back:<unit>` (`plugins/tempergraph/engine/src/tempergraph/contracts.py`, lines 939-942)
 - U7: Assumed: each of them makes the case invalid (STC-B3). Criterion 1 names a file of the workspace and an earlier unit, the reader refuses a bad case before any spend (`plugins/tempergraph/engine/src/tempergraph/improve/suites.py`, lines 232-270) and a map's source must come before it (`plugins/tempergraph/engine/src/tempergraph/model/validate.py`, lines 614-617). If wrong: a case that could have run is listed invalid
 - U8: Assumed: an object of item ids and paths, in the order written (STC-B2); a run holds one artifact for each item and the plain key is the last item's (`plugins/tempergraph/engine/src/tempergraph/run/nodes.py`, lines 932-936 and 1310-1315; MAP-B9). If wrong: cases are written in another form and the reader changes
