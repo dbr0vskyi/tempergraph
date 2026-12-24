@@ -7,8 +7,12 @@
   "task_id": "tel2",
   "workflow_version": "0.10.0+b961d125b632",
   "seq": 572,
-  "lease": null,
-  "pushed_at": "2026-12-24T23:33:59.265Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 1497409,
+    "since": "2026-12-24T23:34:41.572Z"
+  },
+  "pushed_at": "2026-12-24T23:34:44.576Z",
   "scrubbed": {
     "run/evidence/record.json": 1,
     "run/sessions/read_gap.G11.1.step/activity.jsonl": 1,
@@ -89,7 +93,7 @@
     "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
     "run/findings.json": "ac791d16f7f6a2aa385a6cacf1d8ab2d5a91399a79b07d04a4e39423ba580b8d",
     "run/pause-workspace.json": "178a71ad96d94b9ec1346c5c95c58a0dc40fc73b7f6131e4dbed49adec08881e",
-    "run/process.log": "40e6b0ab3c0c05e6515657e7dbd666a8046b77812b973f6acbc0696ff6da0603",
+    "run/process.log": "81e701926431add92f609f0c32b78e995d90206f8335d12814f27300d9c7d073",
     "run/run.jsonl": "6830f3f5f8de6f7f054d75276a5e261cfd5b7e83783f15793fa78f8bdd5bf419",
     "run/sessions/code.1.step/activity.jsonl": "6f0d956937c6a0aea2aceb7f369a68172c9d002a7cb6555d2f3af8f76799b7e2",
     "run/sessions/code.1.step/digest.json": "7c783b3472f522640ed8d6b1d0682206d98e76c199fe6708d5fec55e0dcdc3d7",
