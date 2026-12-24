@@ -12,8 +12,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import test_code_base as tcb
 from tempergraph.package.loader import load_package
-from tempergraph.run.checks import CheckContext, GitFacts
+from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.run.commands import CommandRun
 
 SPEC = load_package(Path(__file__).resolve().parents[1]).spec
@@ -226,6 +227,17 @@ def test_ts_code_previewed_a_test_found_not_failing_at_the_base_still_fails(tmp_
         (f"{CMD} alpha", True): stand.run([], 0, at_base=True),
         (f"{CMD} bravo", True): stand.run([], at_base=True, not_started=True, left_to_gate=True)}, preview=True)
     assert fails(found), evidence
+
+
+def test_ts_code_notime_the_code_gate_says_that_no_time_was_left(tmp_path: Path) -> None:
+    # ts-code-notime, AC 5: through the gate's own check, with the engine's answer for a base run that found no turn
+    root, base = tcb._repo(tmp_path / "repo", tcb.PYTEST)
+    script = {(tcb.PYTEST, False): tcb._run(tcb.PYTEST, 1, at_base=False, tail="boom"),
+              (tcb.PYTEST, True): tcb._run(tcb.PYTEST, None, at_base=True, not_started=True, turn_spent=True)}
+    res, _ = run_check(tcb.GATE, tcb._ctx(root, base, script=script))
+    found = tcb._verify_finding(res)
+    assert res.result == "FAIL" and "the cause is not known because no time was left" in found.message, found
+    assert found.fix and "do not change code" in found.fix, found.fix
 
 
 def test_ts_code_evidence_a_gate_run_that_did_not_finish_names_the_tests_with_no_output(tmp_path: Path) -> None:
