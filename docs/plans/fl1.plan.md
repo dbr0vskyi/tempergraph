@@ -211,7 +211,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 14.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5). No cell of the repeats table then reads `not run`; say under the table that the spread series ran in two sessions with no change to the test file between them | | |
+| 14.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5). No cell of the repeats table then reads `not run`; say under the table that the spread series ran in two sessions with no change to the test file between them | ✓ 2026-12-24 | |
 
 ## 3. Verification
 
