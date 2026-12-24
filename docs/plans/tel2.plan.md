@@ -1,7 +1,7 @@
 ---
 task: tel2
 complexity: complex
-status: in-progress
+status: planned
 specs: [plugins/tempergraph/docs/specs/telemetry-export.spec.md, plugins/tempergraph/docs/specs/telemetry-stored-export.spec.md, plugins/tempergraph/docs/specs/telemetry-trace-mapping.spec.md, plugins/tempergraph/docs/specs/telemetry-content-levels.spec.md, plugins/tempergraph/docs/specs/central-run-stats.spec.md, plugins/tempergraph/docs/specs/run-events.spec.md, plugins/tempergraph/docs/specs/security.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md]
 ---
 
@@ -190,6 +190,7 @@ Weight: light
 | 5.4 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/observe/telemetry/verbs.py` | | `stats export`: thread or window and sink resolution with the exit 2 causes, batch by batch with no queue, the outbox at failure, closed spans only for a held lock (`is_held`), and the output `schema_version`, `sink`, `threads`, `spans_sent`, `spans_queued`, `missing`, `unread` | | |
 | 5.5 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/observe/telemetry/verbs.py` | | `stats --drops`: the rows from the `export` records of every state root, read only | | |
 | 5.6 | code | R9, R10 | `plugins/tempergraph/engine/src/tempergraph/cli/observe_cli.py` | | Add `export` to the `choices` and `help` of `action`; one block after the last `stats` argument (`thread`, `--sink`, `--drops`) and one branch after `home = home_path()` that hands over to `verbs.py`; nothing reordered or reformatted | | |
+| 5.7 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py` | | An `export` record moves no segment's end, and so not the thread's end: the live export writes it after its last build, and without this a stored export gives other times than the live one (TSX-B1); every other record extends its segment as before, and no signature changes | | |
 
 ### Phase 6: Extra, CI and documents
 
