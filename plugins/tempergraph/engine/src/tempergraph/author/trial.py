@@ -79,9 +79,11 @@ def seed_key(spec: WorkflowSpec, gate: str, folder: Path, pairs: list[tuple[str,
     from tempergraph.improve import calibration as cal
 
     binding = cal.current_binding(spec, gate)
+    files = binding.get("files_digest")  # CWS-B9; absent for a package that installs none, whose keys stay as they are
     body = json.dumps([gate_digest(spec, gate), {k: binding.get(k) for k in ("executor", "alias", "model_slug",
                                                                            "engine_digest", "sampling")},
-                       cal.tree_digest(folder), sorted(pairs)], sort_keys=True, default=str)
+                       cal.tree_digest(folder), sorted(pairs), *([files] if files else [])], sort_keys=True,
+                      default=str)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 

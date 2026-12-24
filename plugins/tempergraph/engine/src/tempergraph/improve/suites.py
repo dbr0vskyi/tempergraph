@@ -499,8 +499,9 @@ def _start_inputs(spec: WorkflowSpec, case: StepCase) -> dict[str, str]:
     return {k: v for k, v in case.inputs.items() if m is None or case.item is None or k != m.items_from[1]}
 
 
-def _git_repo(workspace: Path | None, into: Path) -> Path:
+def _git_repo(workspace: Path | None, into: Path, package: Path | None) -> Path:
     from tempergraph import git as gitmod
+    from tempergraph.package import installed
 
     repo = into / "repo"
     if workspace is not None:
@@ -508,6 +509,7 @@ def _git_repo(workspace: Path | None, into: Path) -> Path:
     else:
         repo.mkdir(parents=True)
     (repo / ".gitignore").write_text(".tempergraph/\n", encoding="utf-8") if not (repo / ".gitignore").exists() else None
+    installed.place(package, repo)  # before the base commit: an installed file is no change of the case (CWS-B4)
     gitmod.git(["init", "-q"], repo)
     gitmod.git(["add", "-A"], repo)
     gitmod.git(["-c", "user.email=evals@example.invalid", "-c", "user.name=evals", "commit", "-q", "--allow-empty",
@@ -535,6 +537,7 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
     from tempergraph import git as gitmod
     from tempergraph.constants import ExitCode
     from tempergraph.improve.trials import _records, run_cost
+    from tempergraph.package.held import registered_root
     from tempergraph.run.nodes import TrialObserver
     from tempergraph.run.runner import RunSettings, start
     from tempergraph.store.layout import state_root_path
@@ -542,7 +545,7 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
     sub = _step_spec(spec, case)
     observer = TrialObserver(unit=case.unit)
     with tempfile.TemporaryDirectory() as tmp:
-        repo = _git_repo(case.workspace, Path(tmp))
+        repo = _git_repo(case.workspace, Path(tmp), registered_root(spec))
         rs = RunSettings(origin="trial", dry_run=True, workspace="in_place", sleep=lambda s: None,
                          caller={"kind": "pipeline", "decided_by": "engine", "caller_app": "evals"},
                          judge_state=judge_state, observer=observer)

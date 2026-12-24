@@ -43,6 +43,7 @@ from tempergraph.contracts import (
 )
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.model import flow
+from tempergraph.package import installed
 from tempergraph.package.held import registered_root
 from tempergraph.store.layout import now_iso
 
@@ -459,10 +460,12 @@ def current_binding(spec: WorkflowSpec, gate: str, executor: str | None = None,
     except bindings.BindingError:
         slug = None
     opts = j.session_options
+    files = installed.digest(registered_root(spec))  # JCL-B32: held only where the package declares installed files
     return {"executor": name, "executor_version": (observed or {}).get("executor_version"), "alias": alias,
             "model_slug": slug or (observed or {}).get("model_slug"), "brief_digest": brief_digest(stance, brief),
             "criteria_digest": criteria_digest(g.criteria), "engine_digest": engine_digest(),
-            "sampling": {"effort": opts.effort} if opts and opts.effort else "not_exposed"}
+            "sampling": {"effort": opts.effort} if opts and opts.effort else "not_exposed",
+            **({"files_digest": files} if files else {})}
 
 
 def _git_init(d: Path) -> None:
@@ -539,6 +542,7 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
             work.mkdir()
         for name, text in s.extra_files.items():
             (work / name).write_text(text, encoding="utf-8")
+        installed.place(registered_root(spec), work)  # CWS-B1; the session is given no package folder (CWS-B5)
         _git_init(work)
         req = SessionRequest(kind="judge", prompt=prompt, workdir=work, alias=j.model or "inherit", session_key=key,
                              timeout_s=j.timeout_s or 600, idle_s=j.idle_s,
@@ -596,6 +600,7 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
     seen_model: str | None = None
     seen_ids: set[str] = set()
     version = ""
+    files = installed.digest(registered_root(spec))  # as the sessions start: a later edit reads the score stale
     plan: list[tuple[Usable, Subject, int]] = []
     for u in us:
         base = base_subject(u.case, g.criteria)
@@ -626,6 +631,8 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
     b["executor_version"] = version or b.get("executor_version")
     b["model_slug"] = b.get("model_slug") or seen_model
     b["model_ids"] = sorted(seen_ids)  # JCL-B9: what the sessions reported, beside the alias and the short name
+    if files:
+        b["files_digest"] = files
     rec = {"schema_version": 1, "score_id": uuid.uuid4().hex[:16], "at": now_iso(), "run_by": run_by,
            "workflow": spec.name, "workflow_version": spec.version, "gate": gate, "case_set_digest": case_set_digest(us),
            "split": split, "binding": b, "repeats": repeats, "variants": list(variants), "partial": partial,
@@ -874,7 +881,8 @@ def scores(root: Path, gate: str) -> list[dict[str, Any]]:
     return out
 
 
-_STATIC = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling")
+_STATIC = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling",
+           "files_digest")
 
 # JCL-B3, JCL-B26: each reason a score reads `stale`, in the words `evals bar` and `evals report` use
 REASONS = {
@@ -885,6 +893,7 @@ REASONS = {
     "criteria_digest": "the criteria changed",
     "engine_digest": "the engine's own judge instructions changed, or the score predates the record of them",
     "sampling": "the judge's effort changed",
+    "files_digest": "the package's installed files changed",
     "executor_version": "the executor's version changed",
     "model_ids": "the dated model the judge ran on changed",
     "case_set_digest": "the set of calibration cases changed",
