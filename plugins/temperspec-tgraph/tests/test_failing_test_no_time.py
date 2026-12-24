@@ -108,11 +108,13 @@ def test_ftc_ac17_a_second_run_that_finds_no_time_fails_the_check_and_starts_not
 
 
 def test_ftc_ac17_a_second_run_ended_at_its_limit_counts_no_test_as_passed(tmp_path: Path) -> None:
-    # FTC-AC17
+    # FTC-AC17, ts-code-nobase, AC 4
     stand = _Stand(tmp_path, DECLARED)
     found, evidence, ctx = judge(stand, {(CMD, False): stand.run(["alpha"]),
                                          (f"{CMD} alpha", False): _killed(stand)})
-    assert fails(found) and "passed once" not in evidence and not [a for a in ctx.asked if a[1]], evidence
+    assert fails(found) and not isinstance(fails(found)[0], checks._Environmental), evidence
+    assert "not compared: the second run did not finish" in evidence, evidence
+    assert "passed once" not in evidence and not [a for a in ctx.asked if a[1]], evidence
 
 
 @pytest.mark.parametrize("how", list(NOT_MADE))
