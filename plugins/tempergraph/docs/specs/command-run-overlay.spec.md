@@ -54,7 +54,7 @@ WHEN the engine lays the files of an overlay over the checkout THE engine SHALL 
 
 ### CRO-B5 The key of a run with an overlay
 
-WHEN `run` is called with `at_base=True`, `reuse=True`, an `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run of this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, working folder, resolved program path, `python_path`, the base commit, each named path with the bytes and executable bit of its file as the workspace holds it when the call is made and the commits of CRR-B16, and of nothing else.
+WHEN `run` is called with `at_base=True`, `reuse=True`, an `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run of this thread with the same key, marked `reused: true` and making no checkout of the base commit's files (CHK-B20), the key a digest of argv, working folder, resolved program path, `python_path`, the base commit, each named path with the bytes and executable bit of its file as the workspace holds it when the call is made and the commits of CRR-B16, and of nothing else.
 
 - GIVEN a run stored with the overlay `a.py` and `b.py` WHEN the same command is asked for at the same base commit with the overlay `b.py`, `a.py` and `b.py`, after another file of the workspace changed, THEN no process starts, no checkout is made and the run reads `reused: true`
 - GIVEN a run stored with the overlay `a.py` WHEN `a.py` holds other bytes or the other executable bit and the same call is made THEN the command runs

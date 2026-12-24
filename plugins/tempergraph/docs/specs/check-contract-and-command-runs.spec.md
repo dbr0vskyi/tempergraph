@@ -94,7 +94,7 @@ WHEN `run` is called with `at_base=True` and the run has no base commit, or the 
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True`, `reuse=True`, no `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, base commit and CRR-B16 commits, never of the workspace's head, status or files, unit or visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
+WHEN `run` is called with `at_base=True`, `reuse=True`, no `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true` and making no checkout of the base commit's files (a call with words after the program asks git about them in a clone that holds no file, CRR-B16), the key a digest of argv, resolved program path, `python_path`, base commit and CRR-B16 commits, never of the workspace's head, status or files, unit or visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
 
 - GIVEN a run at the base by one unit WHEN another unit of the thread asks for the same command at the same base commit after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN a run at the base WHEN the same command is asked for at another base commit THEN it starts
