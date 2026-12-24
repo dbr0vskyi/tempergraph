@@ -108,6 +108,7 @@ WHEN the reading verb is given a thread THE engine CLI SHALL print, read-only, e
 
 - GIVEN a thread with two records, a person's withdrawn and then an agent's WHEN it is listed THEN both show, the first marked withdrawn, `count` is 2 and `writer` holds `person` 1 and `agent` 1 with `--json`
 - GIVEN a thread with no record WHEN it is listed THEN the output says 0 records, 0 of each writer, and lists none
+- GIVEN a thread whose run folder was removed and that records name WHEN it is listed THEN its records show, as the table counts them
 
 ### PPD-B11 The criteria are tabled, the largest first
 
@@ -182,13 +183,13 @@ WHEN a record is stored and `TEMPERGRAPH_LOOP` is not `off` THE loop SHALL decid
 - GIVEN a person's record on a second thread of the same workflow, kind and criterion inside `pattern_rule.window_days` WHEN the loop decides it THEN one issue opens for the fingerprint
 - GIVEN `TEMPERGRAPH_LOOP` set to `off` WHEN a record is stored THEN the loop decides nothing
 
-### PPD-B21 An agent's records are not filed unless the switch is on
+### PPD-B21 An agent's records follow the rules of a person's unless the switch is off
 
-WHEN the loop decides a finding made from a record whose writer is `agent` THE loop SHALL file nothing for it and record it with the reason `agent_record` while the parameter `defects.agent_may_file` is 0, its default with the provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)), and decide it as PPD-B20 says when the parameter is 1.
+WHEN the loop decides a finding made from a record whose writer is `agent` THE loop SHALL decide it as PPD-B20 says while the parameter `defects.agent_may_file` is 1, its default with the provenance `owner_decision` ([IMD-B23](improvement-data.spec.md)), and file nothing for it and record it with the reason `agent_record` when the parameter is 0.
 
-- GIVEN agents' records on two threads and the parameter at its default WHEN the loop decides them THEN each finding is recorded `agent_record`, no issue opens and `improve backlog` lists their cluster
-- GIVEN the same records and the parameter at 1 WHEN the loop decides them THEN one issue opens as PPD-B20 says
-- GIVEN a person's record and the parameter at its default WHEN the loop decides it THEN the parameter has no part in the decision
+- GIVEN agents' records on two threads and the parameter at its default WHEN the loop decides them THEN the first is held `one_run` and the second opens one issue, as a person's records do
+- GIVEN the same records and the parameter at 0 WHEN the loop decides them THEN each finding is recorded `agent_record`, no issue opens and `improve backlog` lists their cluster
+- GIVEN a person's record and the parameter at 0 WHEN the loop decides it THEN the parameter has no part in the decision
 
 ### PPD-B22 The backlog shows the two writers apart
 
@@ -218,6 +219,26 @@ WHEN a record names a unit of a sub-workflow THE engine SHALL make its finding a
 - GIVEN a parent and a child that declare different repositories WHEN the loop files records on the child's unit THEN the issue opens in the child's repository under the child's name and none in the parent's
 - GIVEN such a record WHEN the thread is listed and the parent's table is printed THEN both count it
 
+### PPD-B26 An issue says who wrote the records that led to it
+
+WHEN an issue is filed from the findings of records THE loop SHALL show in its summary, by a closed word of its own type, `person` or `agent` for the writer of the records that led to the filing, and show it in no title ([LRF-B4](loop-report-fields.spec.md), [LIT-B3](loop-issue-text.spec.md)).
+
+- GIVEN a person's record on one thread and an agent's on a second WHEN the second leads to the issue THEN its summary says `agent` and its title says neither word
+- GIVEN the same two records with the person's second WHEN the issue is filed THEN its summary says `person`
+
+### PPD-B27 A finding of a record is not lost
+
+WHEN a record is written while a pass of the loop or a review writes the findings of the same thread THE engine SHALL keep the finding of the record and the findings of the other writer, and WHEN a record is in the store with no finding THE engine SHALL give it its finding at the next write or import that names its thread, unless the record was withdrawn.
+
+- GIVEN a record in the store with no finding and a withdrawn record in the store with none WHEN a second import of its thread runs THEN the first has its finding and the second has none
+- GIVEN a pass that appends findings to a thread while records of it are written WHEN both end THEN every finding of both is in the document
+
+### PPD-B28 One start of the loop for an import
+
+WHEN a file of records of several threads is imported THE engine CLI SHALL give the loop one start for the whole import and not one for each thread.
+
+- GIVEN an import of records of three threads in the detached mode WHEN it ends THEN the loop was started once
+
 ## Acceptance criteria
 
 - PPD-AC1 (PPD-B1, PPD-B2, PPD-B3): On a fixture state root with a finished thread, one call of the record verb stores one record that holds the ids and words given and starts no session, and each of a word outside its list, a thread that is unknown, paused or running again, a unit or a criterion that the thread's workflow version does not declare and a commit that is not a full commit id exits 2, names the option, prints none of the values and leaves the store unchanged, as does a thread argument and a `--thread` that name different threads, naming both
@@ -225,11 +246,13 @@ WHEN a record names a unit of a sub-workflow THE engine SHALL make its finding a
 - PPD-AC3 (PPD-B5, PPD-B6): After each write and each withdrawal on a fixture store the lines already there are unchanged, byte for byte, a withdrawn record is listed marked withdrawn, and a withdrawal of an id that no record holds or of a record already withdrawn exits 2 and leaves the store unchanged
 - PPD-AC4 (PPD-B7): A canary planted in a note is in the listing of its thread's records and in no finding, issue body, comment, report to a fake code host, cluster name, `report --loop` line or aggregate row, and in no file of the state commit made when the thread is carried and pushed
 - PPD-AC5 (PPD-B8, PPD-B9): A fixture file with a bad line exits 2 naming its number and writes nothing, a valid file adds its records with the writer of the call, a second import of the same file adds none, a file of two identical lines adds two once, and a record withdrawn after its import is not added by a second import
-- PPD-AC6 (PPD-B10, PPD-B11): On fixture records the listing of a thread shows each record oldest first with a mark on a withdrawn one and the counts of `person` and `agent` records, and the table of a workflow lists each criterion, `none` included, with the most records first and a tie by id and with the counts by severity, decidability and writer, leaving out a withdrawn record and counting one whose thread was removed
+- PPD-AC6 (PPD-B10, PPD-B11): On fixture records the listing of a thread shows each record oldest first with a mark on a withdrawn one and the counts of `person` and `agent` records, and the table of a workflow lists each criterion, `none` included, with the most records first and a tie by id and with the counts by severity, decidability and writer, leaving out a withdrawn record and counting one whose thread was removed, and the listing of a thread whose folder was removed shows its records
 - PPD-AC7 (PPD-B12, PPD-B13, PPD-B14): `report --loop` on fixture runs and records prints the quotient with its counts and the two writers' counts, in JSON with `value` and `not_derived`, and prints `not enough runs` when no real run finished inside the window; with the reading verb it makes no host call, starts no session and leaves the state root unchanged; and the table, the listing and the figure each end within 5 seconds on 600 finished runs and 400 records
 - PPD-AC8 (PPD-B15, PPD-B16, PPD-B17, PPD-B18): A fixture record gives its thread one finding of class `fault` that holds its cause code, unit and thread and starts no session, records of one workflow, kind and criterion on two threads share a fingerprint and records that differ in one of the three do not, an escape finding of the same thread differs in cause code and lens, and a withdrawn record gives none
 - PPD-AC9 (PPD-B19, PPD-B22): `improve backlog` on fixture records lists a cluster for a record of one thread and one cluster of two runs for two threads' records of one workflow, unit, kind and criterion, each cluster of records showing the counts of `person` and `agent` apart, and `improve analyse` with a stand-in executor is not refused for that cluster
 - PPD-AC10 (PPD-B15, PPD-B16, PPD-B23): `improve fix` naming the fingerprint of a fixture record's finding records the fix, and once an issue is filed for the fingerprint `improve filed` shows its runs since the fix and one sighting since it for a record of another real run that ended after the fix, with no sighting for a record about a run that ended before it ([FFR-B1, FFR-B4, FFR-B11, FFR-B12](filed-finding-recurrence.spec.md))
-- PPD-AC11 (PPD-B20, PPD-B21): Against a fake code host and a stand-in executor that fails on any call, a person's record is held `one_run` and a second thread's record of its fingerprint opens one issue, `TEMPERGRAPH_LOOP` set to `off` decides nothing, an agent's records are recorded `agent_record` and open no issue while `defects.agent_may_file` is at its default 0 and open one at 1, and `report --loop` lists the parameter with its provenance
+- PPD-AC11 (PPD-B20, PPD-B21): Against a fake code host and a stand-in executor that fails on any call, a person's record is held `one_run` and a second thread's record of its fingerprint opens one issue, `TEMPERGRAPH_LOOP` set to `off` decides nothing, an agent's records are decided the same way while `defects.agent_may_file` is at its default 1, are recorded `agent_record` and open no issue at 0, and `report --loop` lists the parameter with its provenance
 - PPD-AC12 (PPD-B24): The title and the text of an issue filed for a fixture record to a fake code host show its kind and its declared criterion, records of two kinds give two different titles, and a criterion that nothing declares is in neither, a fixed word standing for it
 - PPD-AC13 (PPD-B25): A record on a fixture child's unit gives a finding of the child workflow that names the parent, and the loop files it to the child's repository under the child's name and files nothing to the parent's
+- PPD-AC14 (PPD-B26): The text of an issue filed for fixture records to a fake code host says in one line which of `person` and `agent` wrote the record that led to it, and its title names neither
+- PPD-AC15 (PPD-B27, PPD-B28): With a record whose store line was written and whose finding was not, a second import or another record of its thread gives it its finding again and a withdrawn record gets none, a pass of the loop that writes findings of the thread meanwhile loses none, and an import of records of many threads gives the loop one start

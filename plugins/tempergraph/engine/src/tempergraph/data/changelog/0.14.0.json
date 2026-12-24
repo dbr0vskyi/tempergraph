@@ -18,6 +18,23 @@
       "line": "The engine version 0.14.0 is opened; its change notes start here.",
       "group": "Release notes",
       "note": "The version is raised from 0.13.0 to 0.14.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+    },
+    {
+      "id": "E0.14.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A defect found after a run passed can be recorded with improve defect, read with improve defects and counted per run on report --loop.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs only; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "Record a defect found after a run passed with improve defect and read it with improve defects; report --loop counts defects per run.",
+      "group": "Improvement loop",
+      "note": "improve defect records a defect found after a run passed, against a thread, unit and criterion, with closed words for kind, severity and decidability; improve defect-withdraw withdraws a record and improve defects reads them. Each record is a finding of its run that the loop files by the rules of any fault finding, an agent's included, and an issue says by a closed word who wrote the record that led to it. report --loop gives the defects per run."
     }
   ],
   "release": {
