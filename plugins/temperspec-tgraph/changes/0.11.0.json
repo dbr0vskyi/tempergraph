@@ -18,12 +18,41 @@
       "line": "The package version 0.11.0 is opened; its change notes start here.",
       "group": "Release notes",
       "note": "The version is raised from 0.10.0 to 0.11.0 so that the next changes land in a new notes file. No behaviour of the package changes."
+    },
+    {
+      "id": "E0.11.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a failed test suite is settled by running its failing tests again, the step is told their names, and a repository can declare a short command that runs before a long one",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "every new declaration is optional: a command with no `names` pattern is judged and reported as before, save the wording for a run that found no time left"
+      },
+      "proof": [
+        "FTC-AC3",
+        "FTC-AC7",
+        "FTC-AC8",
+        "FTC-AC10",
+        "FTC-AC12",
+        "VCG-AC15",
+        "VCG-AC16",
+        "RCM-AC19",
+        "RCM-AC21"
+      ],
+      "line": "A failed test suite now runs only its failing tests again, here and at the base commit, and tells the step their names; a declared short command runs before the long ones of its folder.",
+      "group": "Code gate and outcome gate",
+      "note": "Where a `test_file_failures` entry of `tempergraph.commands.json` declares `names` and `run_named`, a command that fails 1 to 10 tests has those tests run a second time by name. A test that passes then is named as failed once and passed once, and a command whose tests all do passes. A test that fails again is run alone at the base commit; the whole command runs there only where the names cannot be used. The evidence names up to 5 failing tests. A comparison or command not made for lack of time says that the cause is not known and does not ask for a code change. The check keeps the counts of failed, passed-again and failing-at-base tests. A command listed in `run_first` runs before the `long_commands` of its folder, and while it fails they are not started."
     }
   ],
   "release": {
-    "summary": "The package version 0.11.0 is opened. No behaviour of the package changes yet.",
+    "summary": "A failed test suite is settled by its failing tests: they run again by name, on the machine and at the base commit, and the step is told which they are. A short command can run before a long one.",
     "highlights": [
-      "The change notes of 0.11.0 start here."
+      "A test that fails once and passes once no longer costs a retry; it is named and counted.",
+      "The evidence of a failed command names the failing tests.",
+      "A repository can declare a short command that must pass before the long commands of its folder start."
     ]
   }
 }

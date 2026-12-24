@@ -67,6 +67,22 @@ def test_n6c_ac1_a_failed_test_file_run_is_told_by_exit_code_one(file: str) -> N
     assert 1 in got.exit_codes
 
 
+@pytest.mark.parametrize("file", TEST_FILES)
+def test_ac_6_a_failed_test_of_every_test_file_is_named_and_can_be_run_by_name(file: str) -> None:  # AC 6
+    """The `names` pattern reads a failed test and a file that does not load, and `run_named` runs a name."""
+    command = trace.test_file_command(ROOT, file).command  # type: ignore[union-attr]
+    pattern = trace.names_pattern(ROOT, command)
+    assert pattern is not None, file
+    output = "FAILED tests/test_x.py::test_a[1-b c] - assert 1 == 2\nERROR tests/test_y.py\n1 failed, 1 error\n"
+    assert [m.group(1) for m in pattern.finditer(output)] == ["tests/test_x.py::test_a[1-b c]", "tests/test_y.py"]
+    built = trace.run_named(ROOT, command, ["tests/test_x.py::test_a"])
+    assert built is not None and built.endswith(" tests/test_x.py::test_a"), file
+
+
+def test_ac_6_one_short_command_of_the_engine_folder_runs_first() -> None:  # AC 6
+    assert [c.folder for c in trace.run_first(ROOT)] == ["plugins/tempergraph/engine"]
+
+
 def test_n6c_ac1_the_source_folders_are_listed_and_tracked() -> None:
     """AC 1: the engine's source folder is listed and every listed folder holds tracked files."""
     got = trace.python_path(ROOT)

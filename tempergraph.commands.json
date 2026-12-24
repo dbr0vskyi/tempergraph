@@ -38,25 +38,38 @@
   "test_file_failures": {
     "cd plugins/tempergraph/engine && python -m pytest": {
       "exit_codes": [1],
-      "pattern": "\\b[1-9]\\d* failed\\b"
+      "pattern": "\\b[1-9]\\d* failed\\b",
+      "names": "^(?:FAILED|ERROR) ([^\\s:]+\\.py(?:::.+?)?)(?: - |$)",
+      "run_named": "{command} {names}"
     },
     "cd plugins/temperspec-tgraph && python -m pytest": {
       "exit_codes": [1],
-      "pattern": "\\b[1-9]\\d* failed\\b"
+      "pattern": "\\b[1-9]\\d* failed\\b",
+      "names": "^(?:FAILED|ERROR) ([^\\s:]+\\.py(?:::.+?)?)(?: - |$)",
+      "run_named": "{command} {names}"
     },
     "cd plugins/doc-refresh-tgraph && python -m pytest": {
       "exit_codes": [1],
-      "pattern": "\\b[1-9]\\d* failed\\b"
+      "pattern": "\\b[1-9]\\d* failed\\b",
+      "names": "^(?:FAILED|ERROR) ([^\\s:]+\\.py(?:::.+?)?)(?: - |$)",
+      "run_named": "{command} {names}"
     },
     "cd plugins/release-notes-tgraph && python -m pytest": {
       "exit_codes": [1],
-      "pattern": "\\b[1-9]\\d* failed\\b"
+      "pattern": "\\b[1-9]\\d* failed\\b",
+      "names": "^(?:FAILED|ERROR) ([^\\s:]+\\.py(?:::.+?)?)(?: - |$)",
+      "run_named": "{command} {names}"
     },
     "cd site && python -m pytest": {
       "exit_codes": [1],
-      "pattern": "\\b[1-9]\\d* failed\\b"
+      "pattern": "\\b[1-9]\\d* failed\\b",
+      "names": "^(?:FAILED|ERROR) ([^\\s:]+\\.py(?:::.+?)?)(?: - |$)",
+      "run_named": "{command} {names}"
     }
   },
+  "run_first": [
+    "cd plugins/tempergraph/engine && python -m pytest tests/test_repository_forms.py tests/test_spec_form.py tests/test_spec_budget.py tests/test_version_places.py tests/test_release_content.py tests/test_workflow_packages.py::test_package_loads_and_passes_its_generated_tests tests/test_workflow_packages.py::test_package_is_in_the_marketplace"
+  ],
   "outside_sources": [
     {
       "prefix": "python -m pytest",
