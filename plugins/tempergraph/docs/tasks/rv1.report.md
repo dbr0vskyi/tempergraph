@@ -41,6 +41,8 @@ The review sent three blocking findings back. Each new or changed case was seen 
 
 Findings 4 and 5 do not block and are not changed. Finding 4: `outside_workspace` also counts a served call into a folder granted to the judge, as SRV-B57 words it. Finding 5: SRV-B57 does not say why only web addresses are read as the sign of a missing kind of tool.
 
+A further limit of criterion 1, noted by the review and not changed: `run/tool_access.py::capability_of` does not match an MCP server name that holds `_`, so such a view is left out of a judge's listed tools.
+
 One more limit of the same kind, not changed: the kept notes the proposer reads (`review.kept_notes`) still skip the review of a sub-workflow child's session, as they did before this task.
 
 ## Verification
@@ -54,6 +56,7 @@ The four commands of the plan are run through the preview after this report is w
 - After the second attempt's review, the tag `AC 1` was removed from the view's refusal test, and the out-of-reach test gained a case where a refused call is the only limit. `test_review_refusals.py` and `test_review_observations.py` then ran: 19 passed.
 - After the review findings were fixed, `test_review_unit_declaration.py`, `test_review_observations.py`, `test_review_refusals.py` and `test_review_recheck.py` ran together: 45 passed. No other test file was run for those fixes, although they touch `improve/record.py`, which every run's exit calls.
 - The gate then failed `ts-code-realpath` on two fixtures that no writer produces. The path outside the workspace is now the one `input_summary` gives. The stored reviews written by hand now have one of two shapes: with reason words and view turns, or with neither, after their `review_planned`. In the re-check test the kept observation that moves to dropped is stored by a real `review.run`, and its fact stops holding because the test then lowers `digest.judge_read_share`. After this, with one spacing fix in `improve/review.py`, the same four files ran again: 45 passed.
+- The gate's next attempt failed `ts-code-realpath` on the AC 9 test, which wrote a finding by hand with the cause `tool_access`, a form no writer produces. The finding now comes from a stand-in run whose step is refused a tool and ends `BLOCKED`, so the run's exit writes `tool_access:undeclared_tool` itself. `test_review_observations.py` then ran: 13 passed.
 - `cd site && python -m pytest`: not run before the gate.
 - `python .github/check-versions.py --base origin/main --head HEAD` (named by the request, not by the plan): passed for 5 plugins, over the committed phases.
 

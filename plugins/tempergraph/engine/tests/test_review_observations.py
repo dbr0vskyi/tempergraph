@@ -14,7 +14,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.executors.summary import input_summary
 from tempergraph.improve import digest, report_sets, review
-from tempergraph.improve.record import append_findings, read_findings
+from tempergraph.improve.record import read_findings
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import two_step
@@ -188,19 +188,20 @@ def test_srv_ac61_show_lists_the_drops_of_a_sub_workflows_session(tmp_path: Path
     assert shown(tmp_path)["setup/draft.1.judge"] == ([], [("unknown", "unknown_category")])
 
 
-def test_a_kept_out_of_reach_observation_reaches_the_loop_as_any_other(tmp_path: Path) -> None:  # AC 9
+def test_a_kept_out_of_reach_observation_reaches_the_loop_as_any_other(repo: Path) -> None:  # AC 9
+    root = state_root_path(repo)
     said = graded("UNVERIFIABLE", evidence=WEB)
-    write_session(tmp_path, "draft.1.judge", said=said, task="A-1")
-    reviewed(tmp_path, {"draft.1.judge": [OUT_OF_REACH]}, task="A-1")
-    assert read_findings(tmp_path, "demo", "A-1") == []  # an observation alone files nothing
+    write_session(root, "draft.1.judge", said=said, task="A-1")
+    reviewed(root, {"draft.1.judge": [OUT_OF_REACH]}, task="A-1")
+    assert read_findings(root, "demo", "A-1") == []  # an observation alone files nothing
 
+    # a run whose step is refused a tool writes the model-free finding of its unit
+    blocked = answer("Could not read the tracker\nBLOCKED: tracker tool refused", denied=("mcp__tracker__get_issue",))
+    assert go(repo, standin("claude", steps=[blocked]), task="B-1").exit_code is ExitCode.PAUSED
     for attempt in (1, 2, 3):
-        write_session(tmp_path, f"draft.{attempt}.judge", said=said, task="B-1")
-    append_findings(tmp_path, "demo", "B-1", "demo/B-1", [
-        {"kind": "finding", "unit": "draft", "cause": "tool_access", "class": "fault", "side": "workflow",
-         "workflow": "demo", "fingerprint": "f1", "lens": "friction"}])
-    reviewed(tmp_path, {f"draft.{n}.judge": [OUT_OF_REACH] for n in (1, 2, 3)}, task="B-1")
-    found = {f["cause"]: f for f in read_findings(tmp_path, "demo", "B-1")}
-    assert found["tool_access"]["review"] == "review:judge_out_of_reach"
+        write_session(root, f"draft.{attempt}.judge", said=said, task="B-1")
+    reviewed(root, {f"draft.{n}.judge": [OUT_OF_REACH] for n in (1, 2, 3)}, task="B-1")
+    found = {f["cause"]: f for f in read_findings(root, "demo", "B-1")}
+    assert found["tool_access:undeclared_tool"]["review"] == "review:judge_out_of_reach"
     assert found["review_repeat:judge_out_of_reach"]["class"] == "fault"
     assert "judge_out_of_reach" in report_sets.closed("review_category")
