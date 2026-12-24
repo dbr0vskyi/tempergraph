@@ -8,7 +8,7 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 
 - `budgets-and-failures.spec.md`: an infrastructure failure ends a run with exit 5 reason `infra` (BUD-B8)
 - `caller-provenance.spec.md`: caller provenance
-- `eval-step-cases.spec.md`: step cases, step trials and their expected ends (EVS-B10, STC-B10, STC-B13)
+- `eval-step-cases.spec.md`: step cases, step trials, their expected ends and the grading of a unit with no judge (EVS-B10, EVS-B32, STC-B10, STC-B13)
 - `executor-interface.spec.md`: executor interface
 - `improvement-proposals.spec.md`: the paired trial's decision rule (PRP-B19)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
@@ -103,7 +103,7 @@ WHEN the per-criterion report runs for a criterion with a raw pass rate of 0.80 
 
 ### EVS-B16 Grader order
 
-WHEN a step or workflow case is graded THE engine SHALL take the first grader that can decide it: code (`expect`, `end_state`, the gate's check) when an assertion or check fails or the case is `covered` or has an `expect_end` (STC-B10); then the gate's judge or the outcome judge when its state is `accepted`; otherwise a person, the result being `needs_person` listed with its grade command, counted in no rate until graded, and leaving a regression suite `incomplete`, never `passed`.
+WHEN a suite run grades a step or workflow case THE engine SHALL take the first grader that can decide it: code (`expect`, `end_state`, the gate's check) when an assertion or check fails, or the case is `covered`, has an `expect_end` (STC-B10) or is of a unit with no judge (EVS-B32); then the gate's judge or the outcome judge when `accepted`; otherwise a person, the result `needs_person`, listed with its grade command, counted in no rate until graded and leaving a regression suite `incomplete`.
 
 - GIVEN a failing assertion WHEN graded THEN code decides and no judge is read
 
