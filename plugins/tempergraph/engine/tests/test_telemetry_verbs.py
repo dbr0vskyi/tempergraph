@@ -111,7 +111,7 @@ def test_a_receiver_started_afterwards_gets_the_thread_as_one_trace_with_no_text
 
 
 def test_a_window_sends_the_threads_that_ended_in_it(monkeypatch: pytest.MonkeyPatch,
-                                                    repo: Path) -> None:  # TEL-AC15, AC 7
+                                                    repo: Path) -> None:  # TEL-AC15, TSX-AC6, AC 7
     assert go(repo, happy()).exit_code is ExitCode.FINISHED
     assert go(repo, paused(), task="T-2").exit_code is ExitCode.PAUSED
     copy_thread(repo, "T-3", exit_code=1)  # stopped
@@ -283,7 +283,7 @@ def test_drops_shows_the_counts_of_every_root_and_changes_nothing(
     assert [hash_tree(p) for p in (state_root_path(repo), other, home_path())] == before
 
 
-def test_drops_says_that_no_sink_exports(repo: Path) -> None:  # TEL-AC14, AC 6
+def test_drops_says_that_no_sink_exports(repo: Path) -> None:  # TEL-AC14, TSX-AC5, AC 6
     assert go(repo, happy()).exit_code is ExitCode.FINISHED
     before = [hash_tree(p) for p in (state_root_path(repo), home_path())]
     code, doc, err = cli(repo, None, "stats", "--drops")

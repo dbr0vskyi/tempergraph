@@ -8,6 +8,7 @@ The `otlp` sink ([CST](central-run-stats.spec.md), [ADR `cross-machine-stats-thr
 
 - `central-run-stats.spec.md`: central run stats, the sink settings (CST-B10), the outbox and the sink's key (CST-B32)
 - `run-events.spec.md`: run events for observers
+- `telemetry-stored-export.spec.md`: `stats --drops` and stored export (TEL-B46 to TEL-B48)
 
 ## Does not own
 
@@ -333,6 +334,8 @@ WHEN `tempergraph[otel]` is not installed THE engine SHALL behave in every verb 
 - TEL-AC11 (TEL-B36, TEL-B37, TEL-B60): After a run ends against a receiver that refuses connections, its spans are in the sink's outbox as OTLP JSON, and `stats flush` sends them once the receiver is back, keeping those the receiver did not accept
 - TEL-AC12 (TEL-B40): An attribute value of 300 characters that is not a text field reaches the receiver as at most 256 characters
 - TEL-AC13 (TEL-B42, TEL-B43): A host that resolves to a public address at send time receives no byte, and a redirect to a public address is not followed, each with its reason word in the recorded drops
+- TEL-AC14 (TEL-B46): After a fixture run that dropped spans, `stats --drops` shows their number and reason word for that run and sink and changes no file
+- TEL-AC15 (TEL-B47, TEL-B48): A fixture state root holding a finished thread and a receiver started afterwards gets the thread as one trace from `stats export`, and the threads of a window from `stats export --since`, with no text in either
 - TEL-AC16 (TEL-B49, TEL-B50, TEL-B51): A sink that sets only `endpoint` takes the defaults the behaviour lists; a value outside its set and an `endpoint` with no host or another scheme are refused with `bad_setting`; every recorded reason is one of the words of TEL-B51
 - TEL-AC18 (TEL-B41): A loopback, private, carrier-grade and listed host are each decided as a local receiver, and a host that resolves to a public address is not
 - TEL-AC19 (TEL-B55): With `HTTPS_PROXY` naming a stub proxy, and with a loopback receiver that redirects to a public address, no byte reaches the proxy and no connection is made to that address

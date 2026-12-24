@@ -20,18 +20,18 @@ A person can send a stored thread, or the threads that finished since a date, to
 
 ## Behaviours
 
+### TSX-B3 A refusal is recorded once
+
+WHEN an `otlp` sink is refused or disabled for a segment THE engine SHALL record the reason word once, in that segment's `export` record for the sink.
+
+- GIVEN a sink refused with `not_in_release` WHEN the segment ends THEN its one `export` record for the sink holds that word
+
 ### TEL-B45 Counts are recorded
 
 WHEN a segment of a run with an `otlp` sink ends THE exporter SHALL record for each such sink, in one `export` record of the run log ([EVT-B8](run-events.spec.md)), the number of spans it sent, the number it dropped for each reason word and the number it wrote to the outbox.
 
 - GIVEN a run of 3 000 spans against a receiver that answers no request WHEN it ends THEN the record holds the spans dropped for `full` and the spans written to the outbox
 - GIVEN a thread that paused once and was resumed WHEN both segments have ended THEN its run log holds one `export` record of each segment for the sink
-
-### TSX-B3 A refusal is recorded once
-
-WHEN an `otlp` sink is refused or disabled for a segment THE engine SHALL record the reason word once, in that segment's `export` record for the sink.
-
-- GIVEN a sink refused with `not_in_release` WHEN the segment ends THEN its one `export` record for the sink holds that word
 
 ### TEL-B46 A verb shows what was dropped
 
@@ -86,9 +86,9 @@ WHEN a receiver refuses, rejects or does not answer the requests of `stats expor
 
 ## Acceptance criteria
 
-- TEL-AC14 (TEL-B46): After a fixture run that dropped spans, `stats --drops` shows their number and reason word for that run and sink and changes no file
-- TEL-AC15 (TEL-B47, TEL-B48): A fixture state root holding a finished thread and a receiver started afterwards gets the thread as one trace from `stats export`, and the threads of a window from `stats export --since`, with no text in either
 - TSX-AC1 (TEL-B45, TSX-B3): A fixture run with an accepted sink and a refused one leaves one `export` record for each segment and sink, the first with its counts and the second with its reason word
 - TSX-AC2 (TSX-B1): An in-memory exporter test sends one fixture thread live and then from the store and finds the same spans, and with its session logs pruned finds the pruned values listed in `missing`
 - TSX-AC3 (TSX-B2): `stats export` with no `otlp` sink, with two and no `--sink`, with a refused sink and without the extra exits 2 naming the cause and sends nothing
 - TSX-AC4 (TSX-B4, TSX-B5): `stats export` against a receiver that refuses connections prints 0 spans sent, the number written to the outbox and the missing names, exits 0 and changes nothing in the state root
+- TSX-AC5 (TEL-B46): With no `otlp` sink, `stats --drops` says that no sink exports, exits 0 and changes no file
+- TSX-AC6 (TEL-B47, TEL-B48): `stats export --since` leaves a paused thread out and `stats export` naming that thread sends it, both leaving the state root as it was
