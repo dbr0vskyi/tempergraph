@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: Most behaviours hold in code: LOP-B1 autonomy.py:159; LOP-B2 autonomy.py:168-184; PRP-B23 autonomy.py:172-181; LOP-B3/B4 autonomy.py:191-212; LOP-B5 autonomy.py:195; LOP-B7 proposals.py:600 and trials.py:406-407, 490-491; LOP-B8 proposals.py:1123-1126; LOP-B9 autonomy.py:147-155; LOP-B10 attention.py:188-207 and observe_cli.py:508-509; PRP-B32 proposals.py:84-96; IMD-B33 loop_report.py:1…",
+      "fix": "When the proposer's result is not ok, keep the saved record with its spend and raise ProposalError so the step records `error`; test it with a stand-in result with ok=False.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/improve/proposals.py:910-957",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "UNMET: Two tests carry an id and assert nothing about it. (a) test_loop_own_proposals.py:590-601, `test_lop_ac1_the_spec_is_within_budget...`, only reads the spec file (`assert len(text) <= 30720 ...`). It passes with no proposal, pull request or `one_per_day` record. (b) test_autonomy.py:238-247, tagged PRP-AC17 at line 239, sets `autonomy='propose'` itself and asserts `reasons == ['no_package',…",
+      "fix": "Drop LOP-AC1 from the spec-budget test's name and comment (keep AC 8), and drop or re-point the PRP-AC17 comment at test_autonomy.py:239.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/engine/tests/test_loop_own_proposals.py:590-591; plugins/tempergraph/engine/tests/test_autonomy.py:238-239",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

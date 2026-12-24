@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-budgets-and-failures.2.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/pa1/sessions/code.spec-budgets-and-failures.2.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T09:30:42.618Z",
+  "ended_at": "2026-12-24T09:30:52.154Z",
+  "session_id": "679e6ae6-3d07-47f4-8d84-2fff96e33b5c",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3333887,
+  "cli_version": "2.1.357"
+}

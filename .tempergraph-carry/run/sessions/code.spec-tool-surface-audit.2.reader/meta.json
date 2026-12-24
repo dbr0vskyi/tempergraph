@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-tool-surface-audit.2.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/pa1/sessions/code.spec-tool-surface-audit.2.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T09:30:32.085Z",
+  "ended_at": "2026-12-24T09:30:42.448Z",
+  "session_id": "79180e66-1de3-4d7e-a1b8-9db6e01c5e47",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3333641,
+  "cli_version": "2.1.357"
+}
