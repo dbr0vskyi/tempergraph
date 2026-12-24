@@ -210,7 +210,8 @@ class _Builder:
             if segment not in self.segments:
                 continue
             seg = self.segments[segment]
-            seg.end = max(seg.end, at)
+            if kind != "export":  # written after the live export's last build, so it moves no end (TSX-B1)
+                seg.end = max(seg.end, at)
             handler = getattr(self, f"on_{kind}", None)
             if handler is not None:
                 handler(r, segment, at, _name(r, r.get("unit")))
