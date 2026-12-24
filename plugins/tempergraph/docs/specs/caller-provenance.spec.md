@@ -10,7 +10,7 @@ Most runs are not started or resumed by a person typing `tempergraph`. A Claude 
 - `central-run-stats.spec.md`: central run stats
 - `engine-cli.spec.md`: executors verb (CLI-B3)
 - `executor-interface.spec.md`: executor interface
-- `feedback-and-judge-reliability.spec.md`: agent answers do not grade judges (FBK-B2)
+- `feedback-and-judge-reliability.spec.md`: a label's source follows who decided the answer (FBK-B2)
 - `gate-and-human.spec.md`: intervention row (HUM-B6)
 - `label-proposals-and-bulk-confirmation.spec.md`: the calls that need `turn_named` (LPC-B13, LPC-B16); the moment a relayed confirmation counts turns from (LPC-B17)
 - `orchestration.spec.md`: answering a node (ORC-B6); the supervisor's mark (ORC-B17)
@@ -163,7 +163,7 @@ WHEN a call widens tools, commands or views on a resume ([RST](run-settings-and-
 
 ### PRV-B22 Other uses of provenance
 
-WHEN provenance is used elsewhere THE engine SHALL record, never refuse, a decision at a pause on provenance (a delegation policy is out of scope, [HUM](gate-and-human.spec.md)); make a `person` judge label only from `decided_by = person`, every other label being `agent` or `unknown` and kept out of judge figures ([FBK-B2](feedback-and-judge-reliability.spec.md)); record rulings with the block ([RRN](reruns-and-feedback.spec.md)); count every touch by `kind` and `decided_by` in supervision ([SUP](supervision-metrics.spec.md)); and refuse `schedule add`, `edit`, `resume` and `fire` `schedule_not_by_person` unless `decided_by` is `person` within the relay window ([TCK-B22](schedule-ticks-and-unattended-fires.spec.md)).
+WHEN provenance is used elsewhere THE engine SHALL record, never refuse, a decision at a pause on provenance (a delegation policy is out of scope, [HUM](gate-and-human.spec.md)); give a judge label made from a decision at a pause the `source` `person` only from `decided_by = person` and `agent` otherwise, unknown callers included ([FBK-B8](feedback-and-judge-reliability.spec.md)); record rulings with the block ([RRN](reruns-and-feedback.spec.md)); count every touch by `kind` and `decided_by` in supervision ([SUP](supervision-metrics.spec.md)); and refuse `schedule add`, `edit`, `resume` and `fire` `schedule_not_by_person` unless `decided_by` is `person` within the relay window ([TCK-B22](schedule-ticks-and-unattended-fires.spec.md)).
 
 - GIVEN an agent's own decision at an undesigned pause WHEN it is applied THEN it is recorded with `decided_by: agent` and not refused
 

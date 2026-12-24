@@ -9,7 +9,9 @@ Every signal of the self-improvement loop rests on judges, and a judge is only a
 - `blueprint-and-scaffold.spec.md`: blueprint, scaffold and authoring checks
 - `caller-provenance.spec.md`: caller provenance
 - `gate-and-human.spec.md`: gate and human nodes
+- `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `judge-calibration.spec.md`: judge calibration and acceptance
+- `judge-evidence.spec.md`: the kinds of evidence and how they count (JEV-B2, JEV-B3, JEV-B8, JEV-B19, JEV-B21); when an audit contradicts a pass (JEV-B5); the lines a listing prints (JEV-B12, JEV-B14)
 - `lifecycle-and-evals.spec.md`: harvest (LIF-B14); suggested statuses (LIF-B22)
 - `pull-request-read.spec.md`: only a person's work is counted (OUT-B25)
 - `run-events.spec.md`: findings and outcome (EVT-B14)
@@ -29,7 +31,7 @@ WHEN a label is written THE engine SHALL append a `kind: label` row to the state
 
 ### FBK-B9 Label kinds
 
-WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within 14 days, `disagree` with the earlier run's last PROCEED), `pushback` (a person's retry or back at the next pause after a PROCEED, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted apart and never alone making a judge `reliable`) and `override` (a person's proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
+WHEN a run exits THE engine SHALL derive, from the run log and the ledger, `approval` (an answer at a final approval pause: accepted `agree` with the last gate, declined or reworked `disagree`), `rerun` (a new run of the same task key within the 14 days of `labels.rerun_days`, `disagree` with the earlier run's last PROCEED), `pushback` (a retry or back at the next pause after a PROCEED that sends that unit's work back, a gate escape, `disagree` with it per named criterion), `audit` (an `audit_judge` record: per criterion the same status `agree`, MET against UNMET `disagree`, counted as [JEV-B19](judge-evidence.spec.md) says, a `disagree` of a judge on another executor about a PROCEED also contradicting that pass, [JEV-B5](judge-evidence.spec.md)) and `override` (a proceed on an ESCALATE whose check ran and passed, `disagree`), a second derivation of one judgement writing nothing; and `explicit` from `label <thread> <unit> --value agree|disagree [--criterion id] [--attempt n]`.
 
 - GIVEN a run derived twice WHEN labels are counted THEN each judgement has one label per kind
 
@@ -41,25 +43,27 @@ WHEN a run whose final approval was answered "reworked" is recorded THE engine S
 
 ### FBK-B10 Label errors
 
-WHEN a label names a gate record that does not exist, or two labels of one kind speak about one judgement THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one win while keeping both.
+WHEN a label names a gate record that does not exist, or two labels of one `label_kind` speak about one judgement, both naming the same criterion or neither naming any, THE engine SHALL keep the label with `gate_record` null counted under `orphan_labels` and in no figure, or let the later one replace the earlier while keeping both, a `person_outcome` one replacing an `agent_outcome` one whichever is later.
 
 - GIVEN a label naming a missing gate record WHEN figures are computed THEN it is in `orphan_labels` only
+- GIVEN a person's `disagree` and then an agent's `agree`, both of one `label_kind` about one judgement WHEN figures are computed THEN the person's `disagree` counts and the agent's label does not
 
 ### FBK-B11 Reliability figures
 
-WHEN reliability is computed per gate and binding over a 90-day window from labels with `source` `person` or `fact` only THE engine SHALL compute `n` (labels valued `agree` or `disagree`), `false_pass_rate` (`disagree` on PROCEED judgements over labels on PROCEED), `false_block_rate` (`disagree` on RETRY, BACK or ESCALATE over labels on those), `audit_agreement` (share of criteria with the same status in `audit` labels) and `confidence_bands` (`false_pass_rate` per confidence anchor of [SSN](session-contract.spec.md), judge-sourced values only).
+WHEN reliability is computed per gate and binding from its labels of the last `reliability.window_days` days, counted as JEV-B8, JEV-B19 and JEV-B21 say, THE engine SHALL compute `n`, `false_pass_rate` (`disagree` on PROCEED over labels on PROCEED), `false_block_rate` (the same on RETRY, BACK or ESCALATE), `audit_agreement` (share of criteria with the same status in `audit` labels) and `confidence_bands` (`false_pass_rate` per [SSN](session-contract.spec.md) anchor, judge-sourced values only).
 
 - GIVEN 30 labels on PROCEED of which 3 disagree WHEN computed THEN `false_pass_rate` is 0.10
 
-### FBK-B2 Agent answers do not grade judges
+### FBK-B2 An agent's answer is labelled as an agent's
 
-WHEN labels are derived from a pause answered by an agent on its own (declared, or seen by its host marker) THE engine SHALL give the label `source=agent` and exclude it from every reliability figure.
+WHEN labels are derived from a pause answered by an agent on its own (declared, or seen by its host marker) THE engine SHALL give each the `source` `agent` and the kind `agent_outcome` ([JEV-B2](judge-evidence.spec.md)), counted as [JEV-B8](judge-evidence.spec.md) says.
 
-- GIVEN an agent's own answer WHEN figures are computed THEN they are unchanged
+- GIVEN a pause that an agent answered on its own WHEN its label is derived THEN `source` is `agent` and the kind is `agent_outcome`
+- GIVEN a pause that a person answered at a terminal WHEN its label is derived THEN `source` is `person` and the kind is `person_outcome`
 
 ### FBK-B12 Grade rule
 
-WHEN a binding is graded THE engine SHALL apply in order: `n` below 20 gives `unmeasured`; `false_pass_rate` above 0.15, or `audit_agreement` below 0.8 with at least 30 audited criteria, gives `unreliable`; no label in the last 30 days, fewer than 5 labelled judgements where the work was known bad (a `disagree` on a PROCEED or an `agree` on a block), or no live score `accepted` or `provisional` on a case set with known-bad cases ([JCL](judge-calibration.spec.md)) gives `unmeasured`; otherwise `reliable`; so a `false_pass_rate` of 0 with no known-bad evidence never grades `reliable` on its own (research `self-improving-agent-systems` F5).
+WHEN a binding is graded THE engine SHALL apply in order, reading for each number the parameter of FBK-B19 whose default it is: `n` below 20 gives `unmeasured`; `false_pass_rate` above 0.15, or `audit_agreement` below 0.8 with at least 30 audited criteria (`reliability.min_audited`), gives `unreliable`; no label in the last 30 days (`reliability.recent_days`), fewer than 5 labelled judgements where the work was known bad (a `disagree` on a PROCEED or an `agree` on a block), or no live score `accepted` or `provisional` on a case set with known-bad cases ([JCL](judge-calibration.spec.md)) gives `unmeasured`; otherwise `reliable`; so a `false_pass_rate` of 0 with no known-bad evidence never grades `reliable` on its own (research `self-improving-agent-systems` F5).
 
 - GIVEN `n` 40, false pass rate 0.0 and no known-bad label WHEN graded THEN it is `unmeasured`
 
@@ -84,11 +88,18 @@ WHEN the quality lens of [SIL](self-improvement.spec.md) runs THE engine SHALL l
 
 - GIVEN a gate whose binding is `unmeasured` WHEN the lens runs THEN its rows are reported and file nothing
 
-### FBK-B13 Grades and queue verbs
+### FBK-B13 The grades verb
 
-WHEN `labels grades <workflow>` or `labels queue <workflow>` runs THE engine SHALL print, read-only, the figures and grade per gate and binding, or the gate judgements a person should label in this order (gate escapes without a label, audit disagreements, judge-sourced confidence at or below 0.5, PROCEEDs of an `unmeasured` binding, then a 5 % random sample of PROCEEDs seeded per day), each row carrying the exact `label` command; the monitor may render the queue.
+WHEN `labels grades <workflow>` runs THE engine SHALL print, read-only, for each gate and binding the figures with the count of every kind of evidence beside each, the miss rates as lower bounds ([JEV-B12](judge-evidence.spec.md)), the lines of [JEV-B14](judge-evidence.spec.md) and the grade.
+
+- GIVEN a workflow of two gates with one binding each WHEN `labels grades` runs THEN each binding prints its figures with the counts of the five kinds and its grade
+
+### FBK-B18 The queue is optional reading
+
+WHEN `labels queue <workflow>` runs THE engine SHALL print, read-only and as optional reading, the gate judgements a person may label in this order (gate escapes without a person's label, audit disagreements, judge-sourced confidence at or below 0.5, PROCEEDs of an `unmeasured` binding, then a 5 % random sample of PROCEEDs seeded per day), each row carrying the exact `label` command; the monitor may render the queue.
 
 - GIVEN a gate escape and an audit disagreement WHEN the queue is listed THEN the escape comes first with its `label` command
+- GIVEN a binding whose evidence meets every minimum and a queue that was never listed WHEN it is graded THEN it is `reliable`
 
 ### FBK-B6 Harvest from labels
 
@@ -131,17 +142,35 @@ WHEN a label lacks `decided_by`, `relay` or `person_turn_at` THE engine SHALL lo
 - GIVEN a case whose reviewed labels hold none of the three WHEN `evals score` or `evals bar` reads the gate THEN both read the labels and the figures count them
 - GIVEN a ledger label row with `source` `person` that holds `decided_by` and `relay` and no `person_turn_at` WHEN reliability is computed THEN the row counts toward `n` as it does with the field
 
+### FBK-B19 The numbers of the grade are named parameters
+
+WHEN reliability is computed or graded (FBK-B11, FBK-B12) THE engine SHALL take each of its thresholds and windows from the parameter of that name in the table below ([IMD-B23](improvement-data.spec.md)), each a default with no data behind it and kept with its sentence of why.
+
+| Parameter | Default | Why |
+|---|---|---|
+| `reliability.window_days` | 90 | a judge and the work it grades drift, so evidence older than a quarter does not count |
+| `reliability.recent_days` | 30 | a grade rests on at least one label of the last month |
+| `reliability.min_labels` | 20 | as many labels as the bar asks of known-bad findings (JCL-B16) |
+| `reliability.min_known_bad` | 5 | with fewer, one wrong judgement is more than a fifth of the known-bad evidence |
+| `reliability.max_false_pass` | 0.15 | a false pass is the error that ships, so at most 3 in 20 are tolerated |
+| `reliability.min_audit_agreement` | 0.8 | judges that differ on more than one criterion in five are not judging alike |
+| `reliability.min_audited` | 30 | over fewer audited criteria the share of agreement is too unsure to refuse a judge |
+
+- GIVEN no configuration WHEN the parameters are read THEN each has the default of the table and the provenance `default_no_data`
+- GIVEN a binding with 19 counted labels WHEN it is graded THEN it is `unmeasured`, because `reliability.min_labels` is 20
+
 ## Acceptance criteria
 
 - FBK-AC1 (FBK-B9, FBK-B1): Every derived label kind is produced from a fixture run log with no model call
 - FBK-AC2 (FBK-B3, FBK-B11, FBK-B12): Every scenario of FBK-B3 is reproduced by the grading function
 - FBK-AC3 (FBK-B8): No label record contains request, output or feedback text, by a canary test
-- FBK-AC4 (FBK-B2): Agent-sourced labels change no reliability figure
+- FBK-AC4 (FBK-B2): A fixture run log with a pause answered by an agent on its own derives labels of `source` `agent` and the kind `agent_outcome`, and the same pause answered by a person derives labels of `source` `person` and the kind `person_outcome`
 - FBK-AC5 (FBK-B4): A binding change resets the grade to `unmeasured` in a fixture
-- FBK-AC6 (FBK-B5, FBK-B6, FBK-B10, FBK-B13, FBK-B14, FBK-B7): Fixtures cover the per-gate quality lens, harvest from labels, orphan and repeated labels, the queue order and the binding-shift watch
+- FBK-AC6 (FBK-B5, FBK-B6, FBK-B10, FBK-B13, FBK-B18, FBK-B14, FBK-B7): Fixtures cover the per-gate quality lens, harvest from labels, orphan and repeated labels (a person's `disagree` outlasting an agent's later `agree`), the grades verb with the counts of each kind, the queue order and the binding-shift watch
 - FBK-AC7 (FBK-B15): Against a fake code host, a canary planted in the text of a review and of a review comment of a fixture run's pull request is in the run's local evidence and in no `later[]` entry, finding, label row, ledger row, issue body or issue comment after the loop has read the pull request and filed the run's escape, and in no file of the state commit made when the run's thread is carried and pushed
 - FBK-AC8 (FBK-B16): `label`, `evals label` as an agent's `--relayed` call over a fixture host-session journal, and `evals confirm` each write labels that hold `decided_by`, `relay` and `person_turn_at`, the time being the one of the person turn that named the decision for `turn_named` and null for a person at a terminal
 - FBK-AC9 (FBK-B17): A fixture case whose labels hold none of the three fields and a fixture ledger row that holds `decided_by` and `relay` only are loaded, scored and counted in the figures of `evals score`, `evals bar` and the reliability report like labels that hold all three
+- FBK-AC10 (FBK-B19): The parameter records of the grade hold the defaults of the table of FBK-B19, `default_no_data` and a sentence of why each, `labels grades` prints the provenance beside the figures they decide, a fixture binding one counted label below `reliability.min_labels` is graded `unmeasured`, and a configuration that raises `reliability.min_labels` above a `reliable` binding's count grades it `unmeasured`
 
 ## Open questions
 
