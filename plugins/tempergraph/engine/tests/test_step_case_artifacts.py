@@ -9,7 +9,19 @@ from typing import Any
 
 import pytest
 
-from tempergraph.api import Ask, CheckResult, Gate, Judge, Map, Question, Routing, Step, Subworkflow, Value, Workflow
+from tempergraph.api import (
+    Ask,
+    CheckResult,
+    Gate,
+    Judge,
+    Map,
+    Question,
+    Routing,
+    Step,
+    Subworkflow,
+    Value,
+    Workflow,
+)
 from tempergraph.contracts import CheckFinding, SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
@@ -95,11 +107,11 @@ def done(req: SessionRequest) -> SessionResult:
 
 
 def trial(root: Path) -> tuple[dict[str, Any], Any]:
-    spec = package(root)
-    (listed,), bad = suites.step_cases(spec)
-    assert bad == []
     ex = standin("claude", steps=[done] * 4, judges=[judge()] * 4)
-    row = suites.run_step_trial(spec, listed, registry(ex), 1, "run1", judge_state=lambda u: "accepted")
+    got = suites.run(package(root), "step", root / "state", registry=registry(ex), executor=ex,
+                     judge_state=lambda u: "accepted")
+    assert got["invalid"] == []
+    (row,) = got["results"]
     return row, ex
 
 

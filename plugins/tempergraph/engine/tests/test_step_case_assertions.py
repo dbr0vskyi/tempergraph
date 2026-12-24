@@ -63,11 +63,11 @@ def writes(name: str | None = None) -> Any:
 
 
 def trial(root: Path, steps: list[Any], judges: int = 1) -> tuple[dict[str, Any], Any]:
-    spec = package(root)
-    (listed,), bad = suites.step_cases(spec)
-    assert bad == []
     ex = standin("claude", steps=steps, judges=[judge()] * judges)
-    row = suites.run_step_trial(spec, listed, registry(ex), 1, "run1", judge_state=lambda u: "accepted")
+    got = suites.run(package(root), "step", root / "state", registry=registry(ex), executor=ex,
+                     judge_state=lambda u: "accepted")
+    assert got["invalid"] == []
+    (row,) = got["results"]
     return row, ex
 
 
