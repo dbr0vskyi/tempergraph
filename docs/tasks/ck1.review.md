@@ -1,0 +1,21 @@
+# Review: ck1
+
+## Findings
+
+1. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:798` not blocking: every call at the base with reuse whose command has any word after the program now makes a shared clone to ask git about the words, including a command that only reads files and a call that the store then answers (temperspec reads files at the base this way); CHK-B20 and CRO-B5 still say such a hit makes "no checkout", and no test or spec line bounds the added time
+2. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:822` not blocking: when git fails to read the base commit's `tempergraph.commands.json` (also a file over the 1 MiB limit), `_declares_history` answers "not declared" instead of "git cannot say", so a command that only the base copy declares is keyed with no commit and can be answered from a stored run, a row written before this change included
+3. `plugins/tempergraph/engine/src/tempergraph/run/commands.py:78` not blocking: a misspelled `history_commands` key, a value that is not a list or an entry that is not plain words ties nothing and nothing says so (`long_commands_notice` covers only `long_commands`), so a repository can believe its command is tied to `HEAD` while an old pass is still reused
+4. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:535` not blocking: when a ref named by a later command differs from the one in the context's base checkout, the checkout is deleted and cloned again, so files that an earlier command of the same check left in it (build output, installed packages) are gone for the later command; no test or spec line says this
+5. `plugins/tempergraph/engine/src/tempergraph/git.py:3` not blocking: the module docstring says callers pass only constants and refs checked by `is_safe_ref`, but `commits_named` now sends arbitrary words of a command to git on standard input
+
+## Examined
+
+
+1. `plugins/tempergraph/engine/src/tempergraph/run/commands.py:92` read how words, `=` values, revision suffixes and ranges are grouped, and how `commits_named` (`git.py:404`) asks git once and `_commits` (`checks.py:781`) puts the commits in the key; the tests are `test_command_commit_tie.py:107` (words, remote ref) and `:129` (ranges)
+2. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:812` a prefix under `history_commands` in the workspace's or the base commit's copy ties the command to `HEAD`; CRR-B14 and CRR-B15 name what is and is not recognised, and the guide says it in one sentence (`running-workflows.guide.md:101`); tests at `test_command_commit_tie.py:135`, `:149`, `:169`
+3. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:1031` a row marked `preview_only` is skipped for a gate; the mark is set from the workspace's state at `checks.py:476` and the line is printed at `selfcheck.py:153`; tests at `test_command_commit_preview.py:94`, `:106`, `:117`
+4. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:982` a command tied to no commit adds nothing to the digest, so its key is the earlier one; `test_command_commit_tie.py:113` and `:200` show the reuse after a commit (the added cost at the base is finding 1)
+5. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:982` a tied command's key holds the commits, so a row without them does not match; `test_command_commit_tie.py:188` proves it for a `HEAD` command and a declared one
+6. `plugins/tempergraph/engine/src/tempergraph/run/outside.py:191` the source's answer is still tied to the head commit, and the key with the commits is compared before and after the source works; `test_command_commit_tie.py:337` and `:346`
+7. `plugins/tempergraph/engine/tests/test_command_commit_preview.py:91` read both new test files: both preview directions, the remote ref, ranges, the declared prefix, the reuse of a file-reading command and the old row are there, and no change note id is asserted; no test was run, so "each failing at the base" was judged by reading only
+8. `plugins/tempergraph/docs/specs/command-run-reuse.spec.md:121` CRR-B12 to CRR-B19 with CRR-AC10 to CRR-AC18, and the edited lines of CHK, CRO, KIL, OCR and the temperspec specs, read against the code; the gap found is the unsaid replacement of the base checkout (finding 4)
