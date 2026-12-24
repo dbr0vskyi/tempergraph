@@ -13,7 +13,7 @@ import pytest
 
 from tempergraph.executors.standins import standin
 from tempergraph.improve import defects
-from tempergraph.store.layout import state_root_path
+from tempergraph.store.layout import run_dir, state_root_path
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
@@ -166,8 +166,20 @@ def test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds(repo: Pat
     catalog = Catalog(specs={"demo": parent_spec("demo", workflow="kid")})
     argv = ["--unit", "setup/details", "--criterion", "c-work", "--kind", "stray_file", "--severity", "noted",
             "--decidable", "yes"]
-    code, _, err = cli(repo, None, "improve", "defect", "demo/T-1", *argv, catalog=catalog)
+    code, doc, err = cli(repo, None, "improve", "defect", "demo/T-1", *argv, "--json", catalog=catalog)
     assert code == 0, err
+    (rec,) = doc["records"]  # its run started no child in the log: the held parent names the child, with no version
+    assert (rec["unit"], rec["child"], rec["child_workflow"], rec["child_version"]) == (
+        "setup/details", "setup", "kid", None)
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    with log.open("a", encoding="utf-8") as fh:  # a later segment that names the child it started
+        for row in ({"kind": "run_started", "seq": 3, "workflow_version": "0.1.0",
+                     "children": {"setup": {"workflow": "kid", "workflow_version": "0.3.1"}}},
+                    {"kind": "run_exit", "seq": 4, "exit_code": 0}):
+            fh.write(json.dumps({"ts": datetime.now(UTC).isoformat(), **row}) + "\n")
+    code, doc, err = cli(repo, None, "improve", "defect", "demo/T-1", *argv, "--json", catalog=catalog)
+    assert code == 0, err
+    assert (doc["records"][0]["child_workflow"], doc["records"][0]["child_version"]) == ("kid", "0.3.1")
     code, _, err = cli(repo, None, "improve", "defect", "demo/T-2", *argv, catalog=catalog)  # holds no copy
     assert code == 2 and "--unit" in err
     remove_registry(home_dir())  # no registry entry names the child: the thread still declares what it holds
@@ -175,6 +187,35 @@ def test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds(repo: Pat
     assert code == 0, err
     code, _, err = cli(repo, None, "improve", "defect", "demo/T-2", *argv, catalog=catalog)
     assert code == 2 and "--unit" in err
+
+
+def test_ppd_ac1_a_thread_running_again_is_not_finished(repo: Path) -> None:  # PPD-AC1, AC 1
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    with log.open("a", encoding="utf-8") as fh:
+        for seq, kind, extra in ((3, "run_exit", {"exit_code": 5}), (4, "run_started", {"workflow_version": "0.2.0"})):
+            fh.write(json.dumps({"kind": kind, "seq": seq, "ts": datetime.now(UTC).isoformat(), **extra}) + "\n")
+    code, _, err = call(repo, "demo/T-1", *FIELDS)
+    assert code == 2 and "--thread" in err and stored(repo) == b""
+
+
+def test_ppd_ac1_a_thread_argument_and_a_different_thread_option_are_refused(repo: Path) -> None:  # PPD-AC1, AC 1
+    tree = hash_tree(state_root_path(repo))
+    code, out, err = call(repo, "demo/T-1", "--thread", "demo/T-2", *FIELDS)
+    assert code == 2 and "thread argument" in err and "--thread" in err
+    for value in ("T-1", "T-2"):
+        assert value not in err and value not in str(out)
+    assert stored(repo) == b"" and hash_tree(state_root_path(repo)) == tree
+    code, doc, err = call(repo, "demo/T-1", "--thread", "demo/T-1", *FIELDS)
+    assert code == 0, err
+    assert doc["records"][0]["thread"] == "demo/T-1"
+
+
+def test_ppd_ac1_a_record_keeps_when_the_run_ended_and_the_version_it_ran(repo: Path) -> None:  # PPD-AC1, AC 1
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "run.jsonl"
+    ended = [json.loads(ln) for ln in log.read_text(encoding="utf-8").splitlines()][-1]["ts"]
+    rec = one(repo)
+    assert (rec["run_ended_at"], rec["workflow_version"]) == (ended, "0.1.0")
+    assert rec["recorded_at"] != ended and "child" not in rec
 
 
 def test_ppd_ac1_a_workflow_name_is_not_a_thread(repo: Path) -> None:  # PPD-AC1, AC 1

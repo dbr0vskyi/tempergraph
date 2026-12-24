@@ -42,28 +42,34 @@ class DefectRefused(ValueError):
     """A refusal that names an option or a line and never prints a value; the verb turns it into exit 2."""
 
 
-def _finished(root: Path, workflow: str, task: str) -> bool:
-    """A thread of the state root whose last `run_exit` is not a pause."""
+def _finished(root: Path, workflow: str, task: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """The last `run_started` and the closing `run_exit` of a finished thread of the state root: one whose last
+    segment record is a `run_exit` that is not a pause. None for any other."""
     from tempergraph.run.events import records
     from tempergraph.store.layout import run_dir
 
     log = run_dir(root, workflow, task) / "run.jsonl"
     try:
-        exits = [r for r in records(log) if r.get("kind") == "run_exit"]
+        segments = [r for r in records(log) if r.get("kind") in ("run_started", "run_exit")]
     except OSError:
-        return False
-    return bool(exits) and exits[-1].get("exit_code") != PAUSED
+        return None
+    if not segments or segments[-1]["kind"] != "run_exit" or segments[-1].get("exit_code") == PAUSED:
+        return None
+    started = next((r for r in reversed(segments) if r["kind"] == "run_started"), {})
+    return dict(started), dict(segments[-1])
 
 
 class _Names:
     """What the workflow version of each thread declares, read once for a call."""
 
     def __init__(self) -> None:
-        self._seen: dict[str, tuple[set[str], set[str]]] = {}
+        self._seen: dict[str, tuple[set[str], set[str], dict[str, str]]] = {}
 
-    def of(self, root: Path, spec: WorkflowSpec, workflow: str, task: str) -> tuple[set[str], set[str]]:
+    def of(self, root: Path, spec: WorkflowSpec, workflow: str, task: str
+           ) -> tuple[set[str], set[str], dict[str, str]]:
         """The units and criterion ids of the version the thread ran on: the package content the thread holds (TPC-B1),
-        its sub-workflows' too, else, for what it holds none of, the registered workflow."""
+        its sub-workflows' too, else, for what it holds none of, the registered workflow. With them, the workflow each
+        sub-workflow unit of the parent declares."""
         from tempergraph.improve import child
         from tempergraph.improve.record import unit_decls
         from tempergraph.model import subworkflow
@@ -79,8 +85,11 @@ class _Names:
                 with subworkflow.holding({p.name: p for p in (folder / held.CONTENT).glob("[!.]*")}):
                     names = child.declared_names(parent)
                 units, criteria = set(map(str, names["units"])), set(map(str, names["criteria"]))
+                children: dict[str, str] = {}
                 for unit in subworkflow.units_of(parent):  # a held child the registry no longer names is declared too
                     rec = parent.units[unit].subworkflow
+                    if rec is not None:
+                        children[unit] = rec.workflow
                     kid = held.load_held(folder, rec.workflow) if rec is not None else None
                     if kid is None:
                         continue
@@ -90,7 +99,7 @@ class _Names:
                         criteria |= {str(c.id) for c in kid.spec.outcome.final}
             except Exception as exc:  # noqa: BLE001 - a version that cannot be read refuses, it never writes
                 raise DefectRefused("--thread names a workflow version that cannot be read") from exc
-            self._seen[key] = (units, criteria)
+            self._seen[key] = (units, criteria, children)
         return self._seen[key]
 
 
@@ -117,9 +126,11 @@ def validate(root: Path, specs: Mapping[str, WorkflowSpec], row: Mapping[str, An
         raise DefectRefused("--thread is not a finished thread of the state root")
     spec, thread = found[0]
     workflow, task = split_thread(thread)
-    if not _finished(root, workflow, task):
+    segment = _finished(root, workflow, task)
+    if segment is None:
         raise DefectRefused("--thread is not a finished thread of the state root")
-    units, criteria = names.of(root, spec, workflow, task)
+    started, ended = segment
+    units, criteria, children = names.of(root, spec, workflow, task)
     if row["unit"] not in units:
         raise DefectRefused("--unit is not a unit of the thread's workflow version")
     if row["criterion"] != "none" and row["criterion"] not in criteria:
@@ -130,9 +141,16 @@ def validate(root: Path, specs: Mapping[str, WorkflowSpec], row: Mapping[str, An
     note = row.get("note")
     if note is not None and not isinstance(note, str):
         raise DefectRefused("--note is not text")
+    child: dict[str, Any] = {}
+    path = str(row["unit"]).rpartition("/")[0]
+    if path in children:  # `<child>/<unit>`: the child as the run started it, else as the parent declares it
+        kid = (started.get("children") or {}).get(path) or {}
+        child = {"child": path, "child_workflow": kid.get("workflow") or children[path],
+                 "child_version": kid.get("workflow_version")}
     return {"thread": thread, "workflow": workflow, "unit": row["unit"], "criterion": row["criterion"],
             "defect_kind": row["kind"], "severity": row["severity"], "decidable": row["decidable"],
-            "fix_commit": commit, "note": note}
+            "fix_commit": commit, "note": note, "run_ended_at": ended.get("ts"),
+            "workflow_version": started.get("workflow_version"), **child}
 
 
 def _stamp(now: datetime) -> str:

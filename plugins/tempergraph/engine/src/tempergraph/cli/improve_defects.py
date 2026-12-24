@@ -83,6 +83,8 @@ def cmd_defect(env: Any, a: argparse.Namespace) -> int:
                 raise defects.DefectRefused("--file cannot be combined with the options of one record")
             rows = defects.import_lines(root, env.catalog.specs, Path(a.file), writer, now)
         else:
+            if a.thread is not None and a.thread_opt is not None and a.thread != a.thread_opt:
+                raise defects.DefectRefused("the thread argument and --thread name different threads")
             fields = defects.validate(root, env.catalog.specs, {
                 "thread": a.thread_opt if a.thread_opt is not None else a.thread, "unit": a.unit,
                 "criterion": a.criterion, "kind": a.kind, "severity": a.severity, "decidable": a.decidable,
