@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.artifact.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 8016,
+  "turns_so_far": 1,
+  "pgid": 1340683,
+  "last_event_at": "2026-12-24T04:36:01.980Z",
+  "updated_at": "2026-12-24T04:36:01.981Z",
+  "pid": 1271896,
+  "ended": false
+}

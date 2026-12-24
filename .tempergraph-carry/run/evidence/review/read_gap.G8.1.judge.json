@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G8.1.judge",
+  "view_chars": 6246,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge reports that \"What to grade\" also indexed G1–G6 entries although the reading covered one gap, so it had to choose to grade only G8; list only the graded gap's findings there."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

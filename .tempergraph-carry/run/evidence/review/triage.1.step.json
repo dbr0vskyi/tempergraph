@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.step",
+  "view_chars": 27060,
+  "observations": [
+    {
+      "category": "environment_fault",
+      "turns": [
+        1,
+        53
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The step prompt gave the conversation value as the unrendered placeholder ⟨missing:settings.conversation⟩, so the session started without knowing which conversation setting the run uses."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Triage (role introduction)",
+      "status": "followed",
+      "turns": [
+        1,
+        50
+      ]
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        50,
+        53
+      ]
+    },
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        1,
+        4,
+        5,
+        11,
+        12,
+        45,
+        50,
+        51
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        50,
+        51
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        53
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        51
+      ]
+    },
+    {
+      "item": "Check your work before you end",
+      "status": "followed",
+      "turns": [
+        51,
+        53
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        50,
+        51
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        53
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        50,
+        51
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

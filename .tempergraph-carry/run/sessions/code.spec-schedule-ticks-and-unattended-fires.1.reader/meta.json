@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-schedule-ticks-and-unattended-fires.1.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/st2/sessions/code.spec-schedule-ticks-and-unattended-fires.1.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T05:03:17.107Z",
+  "ended_at": "2026-12-24T05:03:30.079Z",
+  "session_id": "4374e565-99ad-4f69-8f25-e7ef770c8841",
+  "model": "claude-sonnet-5-6",
+  "pgid": 1504583,
+  "cli_version": "2.1.357"
+}

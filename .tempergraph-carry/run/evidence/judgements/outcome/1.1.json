@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "outcome",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-spec-sync",
+      "evidence": "PARTIAL: Pair 1: STC-B10 (eval-step-cases.spec.md:123) `SHALL grade it by code alone, `passed` when the trial ended as `expect_end` says` against STT-B9 (step-level-trials.spec.md:73) `SHALL grade each step trial by the unit's check alone` and STT-B10 (:80) `the unit's check passes at the first attempt`. A met `blocked` case never passes the check. STT-B11 (:88) takes the pass from EVS-B30, which…",
+      "fix": "State in STT-B9 to B11 how a case with `expect_end` is valued (by STC-B10/B11, or not counted in a step-target trial), and name the EVS-B32 exception in EVS-B16.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/docs/specs/step-level-trials.spec.md:71-92; plugins/tempergraph/docs/specs/eval-suites.spec.md:104-108",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

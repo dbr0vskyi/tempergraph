@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.1.step",
+  "view_chars": 11297,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Gap reading (role: read and report, say when files do not show it)",
+      "status": "followed",
+      "turns": [
+        1,
+        5,
+        21
+      ]
+    },
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "What is yours (no writes, no commands, own row only, no decision)",
+      "status": "followed",
+      "turns": [
+        1,
+        21
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        9,
+        14,
+        21
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        4,
+        5,
+        21
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

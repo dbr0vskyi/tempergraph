@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: test_step_case_no_judge.py:131 `assert 'UPSTREAM a' not in ex.calls[0].request.prompt` holds whatever the code does, because the prompt line is `UPSTREAM <unit>: <defect>` (render/prompt.py:109). So the STC-AC12 test does not assert 'no back target' (eval-step-cases.spec.md:184). STC-AC15 (spec:187) also says the gate's fallback is removed and a refused trial is `invalid`. A search of te…",
+      "fix": "Assert `UPSTREAM <unit>` is absent at no_judge:131, and add STC-AC15 cases for a gate with a fallback and for a refused trial recorded `invalid`.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_step_case_no_judge.py:131; plugins/tempergraph/engine/tests/test_step_case_expected_end.py:189-227",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-calibration-case-intake.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/st2/sessions/code.spec-calibration-case-intake.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T09:58:17.941Z",
+  "ended_at": "2026-12-24T09:58:32.434Z",
+  "session_id": "4acc8a9d-0eef-4a6d-bc69-dce0241eec25",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3522660,
+  "cli_version": "2.1.357"
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-caller-provenance.3.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/st2/sessions/code.spec-caller-provenance.3.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T10:00:35.516Z",
+  "ended_at": "2026-12-24T10:00:50.294Z",
+  "session_id": "c6deaece-adc9-4900-a401-4aed9738e045",
+  "model": "claude-sonnet-5-6",
+  "pgid": 3535926,
+  "cli_version": "2.1.357"
+}

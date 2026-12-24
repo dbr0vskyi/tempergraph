@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G7.1.step",
+  "view_chars": 11490,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        5,
+        7
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Two reads returned about 23k characters each, apparently whole files, although the brief asked for searches followed by narrow line-range reads."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Gap reading (role and task row)",
+      "status": "followed",
+      "turns": [
+        1,
+        23
+      ]
+    },
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        1,
+        2,
+        5,
+        7,
+        23
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        7,
+        20
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        2
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

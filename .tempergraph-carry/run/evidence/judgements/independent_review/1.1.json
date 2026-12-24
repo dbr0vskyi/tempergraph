@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-examined",
+      "evidence": "PARTIAL: Findings document .tempergraph/review/findings.md, Examined section, checked against the 9 criteria of docs/tasks/st2.triage.md. 1: engine/src/tempergraph/improve/suites.py:165 holds `def case_artifacts(spec: WorkflowSpec, unit: str, raw: Any,`; counted. 2: engine/tests/test_step_case_artifacts.py:122 holds `def test_a_check_reads_an_earlier_units_file_given_as_its_artifact`, with the co…",
+      "fix": "Point item 9 at a line that exists in eval-step-cases.spec.md (188 lines), for example where the new behaviours start (line 25) or the acceptance criteria (line 171), matching what was examined.",
+      "status": "PARTIAL",
+      "place": ".tempergraph/review/findings.md:23 (Examined item 9)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

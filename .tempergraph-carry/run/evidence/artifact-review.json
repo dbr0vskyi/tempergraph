@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "thread": "temperspec/st2",
+  "base_commit": "abbc007a4a29087526da6db5993466f39c0ce927",
+  "end_commit": "4d59cca250124ce0e8928cf50eb10120bfc38f14",
+  "view_chars": 237754,
+  "left_out": {
+    "diff": [
+      "docs/plans/st2.plan.md"
+    ],
+    "prompts": [
+      "code",
+      "discovery",
+      "expand",
+      "plan",
+      "triage"
+    ],
+    "prompts_cut": [],
+    "standards": []
+  },
+  "none_found": false,
+  "observations": [
+    {
+      "category": "output_below_standard",
+      "remedy_class": "lessons",
+      "confidence": 0.7,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/eval-suites.spec.md",
+          "line": 106
+        },
+        {
+          "file": "plugins/tempergraph/docs/specs/eval-step-cases.spec.md",
+          "line": 130
+        }
+      ],
+      "standard": {
+        "file": "rules/spec.rule.md",
+        "line": 77
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "The edited EVS-B16 sends a passing trial of a unit with no judge to a person, while EVS-B32 grades it `passed` by code, so the two specs disagree."
+    },
+    {
+      "category": "criterion_met_goal_unmet",
+      "remedy_class": "criterion",
+      "confidence": 0.5,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/eval-step-cases.spec.md",
+          "line": 58
+        }
+      ],
+      "standard": null,
+      "prompt": null,
+      "request": null,
+      "criterion": "ts-dis-general",
+      "note": "EVS-B30 can be read as keeping or removing the gate's back targets, although the criterion that each behaviour reads only one way was recorded MET."
+    },
+    {
+      "category": "output_below_standard",
+      "remedy_class": "lessons",
+      "confidence": 0.4,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/eval-step-cases.spec.md",
+          "line": 137
+        }
+      ],
+      "standard": {
+        "file": "rules/spec.rule.md",
+        "line": 66
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "EVS-B31 lists three events and three recorded statuses in one sentence, which the spec rule asks to be split into behaviours."
+    },
+    {
+      "category": "output_below_standard",
+      "remedy_class": "standard",
+      "confidence": 0.4,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "docs/tasks/st2.report.md",
+          "line": 26
+        }
+      ],
+      "standard": {
+        "file": "rules/task-notes.rule.md",
+        "line": 222
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "The code report lists the verification commands with no results because they run after it is written, so either the rule or the step order needs to change."
+    }
+  ]
+}
