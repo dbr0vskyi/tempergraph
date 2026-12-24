@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/es1",
+  "message": "temperspec/es1 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--es1",
+    "resume": "tempergraph resume temperspec es1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g9",
+        "text": "G9: Criterion 4 says a trial of an eval suite starts no session of the improvement loop. The accepted record `review-depth-follows-the-improvement-mode-and-named-signals.adr.md` reads every session of each final exit in dev mode and on probation. What holds? a) follow criterion 4 and, in the same run, replace the record with a new one that restates what still holds and excepts eval suite trials b) keep the record and stop the run for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u3",
+        "text": "U3: In a `judge` suite, what is the finished trial that is recorded at once and not run again on a continuation? a) one gate and level's whole scoring, as the suite's rows are today b) one judge session, so a continued scoring repeats none",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u4",
+        "text": "U4: How does the engine learn which rule files a package installs, and where a repository holds them? a) a new general declaration in the package's manifest (files and target folder), with no package changed in this run b) the engine runs the package's own installing unit in the case's workspace, when the package marks one c) place every `step_files` rule file at its package path",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u5",
+        "text": "U5: Which earlier scores read stale, and do the rule files' contents belong to what a score binds to? a) every score recorded before the change reads stale once, and later rule edits do not stale it b) every earlier score reads stale, and later rule edits stale it too c) only scores of packages that install rule files read stale, and later rule edits stale them",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-25T22:08:46+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "executor-version-untested: claude 2.1.357 is outside the versions its facts were recorded for (>=2.1.329,<=2.1.332); capabilities are projected"
+  ],
+  "next": [
+    "tempergraph status temperspec/es1 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/es1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g9",
+          "text": "G9: Criterion 4 says a trial of an eval suite starts no session of the improvement loop. The accepted record `review-depth-follows-the-improvement-mode-and-named-signals.adr.md` reads every session o\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u3",
+          "text": "U3: In a `judge` suite, what is the finished trial that is recorded at once and not run again on a continuation? a) one gate and level's whole scoring, as the suite's rows are today b) one judge sess\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u4",
+          "text": "U4: How does the engine learn which rule files a package installs, and where a repository holds them? a) a new general declaration in the package's manifest (files and target folder), with no package\u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u5",
+          "text": "U5: Which earlier scores read stale, and do the rule files' contents belong to what a score binds to? a) every score recorded before the change reads stale once, and later rule edits do not stale it \u2026",
+          "choices": [
+            "a",
+            "b",
+            "c"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 17.145646,
+      "estimated": 12.388516,
+      "incomplete": false,
+      "sessions": 44
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 15.44329,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 1.702356,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 0,
+      "last_seq": 233
+    },
+    "events": [
+      "230 2026-12-24T22:08:46.477Z paused at ask_owner (input): tempergraph resume temperspec es1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge\u2026",
+      "229 2026-12-24T22:08:46.474Z gate ask_owner: ESCALATE -> human",
+      "228 2026-12-24T22:08:46.460Z entered ask_owner (visit 1, from proceed)",
+      "227 2026-12-24T22:08:46.319Z route ask_route -> ask_owner",
+      "226 2026-12-24T22:08:46.319Z gate ask_route: PROCEED -> ask_owner",
+      "225 2026-12-24T22:08:46.309Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/es1 --since 224",
+    "resume": [
+      "tempergraph resume temperspec es1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/es1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/es1: temperspec/es1 is waiting for a person
+  tempergraph resume temperspec es1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/es1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g9: G9: Criterion 4 says a trial of an eval suite starts no session of the improvement loop. The accepted record `review-depth-follows-the-improvement-mode-and-named-signals.adr.md` reads every session o…; choices: a, b; default: b; required
+  u3: U3: In a `judge` suite, what is the finished trial that is recorded at once and not run again on a continuation? a) one gate and level's whole scoring, as the suite's rows are today b) one judge sess…; choices: a, b; default: a; required
+  u4: U4: How does the engine learn which rule files a package installs, and where a repository holds them? a) a new general declaration in the package's manifest (files and target folder), with no package…; choices: a, b, c; default: a; required
+  u5: U5: Which earlier scores read stale, and do the rule files' contents belong to what a score binds to? a) every score recorded before the change reads stale once, and later rule edits do not stale it …; choices: a, b, c; default: a; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets:
+  read_gap.retries: used 1 of 2, cause check_fail
+units by cost:
+  read_gap: 15.44329 (complete)
+  triage: 1.702356 (complete)
+cost: reported 17.145646, estimated 12.388516, incomplete False, sessions 44
+run: engine 0.14.0, segment 0, last seq 233
+last records:
+  230 2026-12-24T22:08:46.477Z paused at ask_owner (input): tempergraph resume temperspec es1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge…
+  229 2026-12-24T22:08:46.474Z gate ask_owner: ESCALATE -> human
+  228 2026-12-24T22:08:46.460Z entered ask_owner (visit 1, from proceed)
+  227 2026-12-24T22:08:46.319Z route ask_route -> ask_owner
+  226 2026-12-24T22:08:46.319Z gate ask_route: PROCEED -> ask_owner
+  225 2026-12-24T22:08:46.309Z check ask_route: PASS
+read on with: tempergraph events temperspec/es1 --since 224
+resume:
+  tempergraph resume temperspec es1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/es1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/es1 --detail --unit ask_owner
+        tempergraph attention
