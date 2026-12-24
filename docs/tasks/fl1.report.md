@@ -35,7 +35,7 @@ Two injections differ from the plan's:
 | Run detail reads the log at most twice, `paused and lengthened` | 50 of 50, 336.49 s (10 batches of 5) | 50 of 50, 304.76 s (10 batches of 5) |
 | Run detail reads the log at most twice, `runner lost` | 50 of 50, 511.33 s (10 batches of 5) | 50 of 50, 514.89 s (10 batches of 5) |
 | Run detail work grows no faster than the log | 50 of 50, 826.70 s (10 batches of 5) | 25 + 25: rounds 1 to 25 passed, 418.72 s (5 batches of 5); rounds 26 to 50 passed, 298.78 s (5 batches of 5) |
-| Slowest tests (PTS-AC7) | 25 + 25: rounds 1 to 25 passed, 697.88 s (5 batches of 5); rounds 26 to 50 passed, 694.88 s (5 batches of 5) | not run |
+| Slowest tests (PTS-AC7) | 25 + 25: rounds 1 to 25 passed, 697.88 s (5 batches of 5); rounds 26 to 50 passed, 694.88 s (5 batches of 5) | 25 + 25: rounds 1 to 25 passed, 873.65 s (5 batches of 5); rounds 26 to 50 not run |
 
 The preview's series alone was preceded by one more batch of 10, which passed and whose time was not captured; it is not counted.
 

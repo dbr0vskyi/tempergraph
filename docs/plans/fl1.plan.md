@@ -202,7 +202,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 13.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5) | | |
+| 13.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` under load (`B` 5) | ✓ 2026-12-24 | |
 
 ### Phase 14: Slowest tests under load, second half
 
