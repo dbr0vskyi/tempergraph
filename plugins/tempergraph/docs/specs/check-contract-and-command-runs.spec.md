@@ -7,7 +7,7 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 ## Depends on
 
 - `budgets-and-failures.spec.md`: cause picks the counter (BUD-B1); trip back clears (BUD-B4)
-- `command-run-reuse.spec.md`: the key of a stored run (CRR-B1)
+- `command-run-reuse.spec.md`: the key of a stored run (CRR-B1, CRR-B16 to CRR-B18)
 - `command-run-overlay.spec.md`: files laid over the base checkout (CRO-B1), the refusal of a call (CRO-B8)
 - `contracts.spec.md`: unit fields (CON-B5); input and routing declarations (CON-B9)
 - `finalizer-contract.spec.md`: finalizer contract
@@ -71,7 +71,7 @@ WHEN `run` starts a resolved command through the engine's check launch site ([SE
 
 ### CHK-B13 Reuse of command runs
 
-WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key ([CRR-B1](command-run-reuse.spec.md), CHK-B20 at the base), marked `reused: true`, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
+WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key ([CRR-B1](command-run-reuse.spec.md), CHK-B20 at the base), marked `reused: true`, unless CRR-B17 or CRR-B18 forbids it, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
 
 - GIVEN an earlier run that exited 0 or 1 WHEN the key matches THEN it is reused
 - GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes` WHEN the key matches THEN it is never returned as reused and runs again
@@ -94,7 +94,7 @@ WHEN `run` is called with `at_base=True` and the run has no base commit, or the 
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True`, `reuse=True`, no `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path` and the base commit and never of the workspace's head, status or files, the unit or the visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
+WHEN `run` is called with `at_base=True`, `reuse=True`, no `overlay` and no CRO-B8 refusal THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, base commit and CRR-B16 commits, never of the workspace's head, status or files, unit or visit, and SHALL store what CHK-B13 stores ([decision](../adr/a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md)).
 
 - GIVEN a run at the base by one unit WHEN another unit of the thread asks for the same command at the same base commit after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN a run at the base WHEN the same command is asked for at another base commit THEN it starts
@@ -171,7 +171,7 @@ WHEN a check resolves and runs a plan's verification items THE engine SHALL repo
 
 ### CHK-B5 Reuse after a judge-only failure
 
-WHEN a check runs again with `reuse=True` after a judge-only failure and nothing in the tree ([CRR-B2](command-run-reuse.spec.md)) changed THE engine SHALL not run the command, mark it `reused: true` and say so in the evidence, and SHALL run it again when one file of the tree changed.
+WHEN a check runs again with `reuse=True` after a judge-only failure and nothing its key holds ([CRR-B1](command-run-reuse.spec.md)) changed THE engine SHALL not run the command, mark it `reused: true` and say so in the evidence, and SHALL run it again when one file of the tree changed.
 
 - GIVEN a 25-minute suite that passed and a judge RETRY WHEN the next attempt changes nothing THEN the suite is not run and the run is `reused: true`
 - GIVEN one file changed WHEN the check runs THEN the suite runs again
@@ -184,7 +184,7 @@ WHEN a check records a fact THE engine SHALL give it to later checks on the path
 
 ### CHK-B17 The check preview
 
-WHEN a step declares `self_check: true` ([CON-B5](contracts.spec.md)) on a unit whose gate has a check THE engine SHALL add `tempergraph self-check <ticket>` to its commands block, the ticket random, naming thread, unit, item and attempt, and kept as `<state root>/tickets/<ticket>.json` for the session's length; grant it as a command prefix even when the step declares no `shell` (an allow rule `Bash(<command>)` on `claude`); add the fixed prompt section "Check your work before you end" naming the command and saying it reports what the gate's check would find, and on a step with no `shell` say in the tools section that there is no shell except this one command and name the tool that runs it; run the unit's check on the current workspace in the check worker with `preview = true`, the artifacts as state held them when the attempt began, printing the result, the findings (status, criterion, place, fix, message) and at most 2,000 characters of evidence; write no verdict, fact, artifact or state, run no judge and spend no budget, the gate's own check always running after the session; store its command runs for reuse; allow `self_check_limit` calls per attempt (default 3, a run setting of [RST](run-settings-and-overrides.spec.md)), the next printing that the limit is reached and exiting 2; exit 2 running nothing for an unknown, expired or other attempt's ticket; and record one `self_check` run event per call with unit, item, attempt, result, finding counts and duration.
+WHEN a step declares `self_check: true` ([CON-B5](contracts.spec.md)) on a unit whose gate has a check THE engine SHALL add `tempergraph self-check <ticket>` to its commands block, the ticket random, naming thread, unit, item and attempt, and kept as `<state root>/tickets/<ticket>.json` for the session's length; grant it as a command prefix even when the step declares no `shell` (an allow rule `Bash(<command>)` on `claude`); add the fixed prompt section "Check your work before you end" naming the command and saying it reports what the gate's check would find, and on a step with no `shell` say in the tools section that there is no shell except this one command and name the tool that runs it; run the unit's check on the current workspace in the check worker with `preview = true`, the artifacts as state held them when the attempt began, printing the result, the findings (status, criterion, place, fix, message) and at most 2,000 characters of evidence; write no verdict, fact, artifact or state, run no judge and spend no budget, the gate's own check always running after the session; store its command runs for reuse (but see CRR-B18); allow `self_check_limit` calls per attempt (default 3, a run setting of [RST](run-settings-and-overrides.spec.md)), the next printing that the limit is reached and exiting 2; exit 2 running nothing for an unknown, expired or other attempt's ticket; and record one `self_check` run event per call with unit, item, attempt, result, finding counts and duration.
 
 - GIVEN a step with no `shell` and `self_check: true` WHEN prompted THEN the tools section names the one command it may run
 
@@ -213,13 +213,13 @@ WHEN a gate's check runs on the same workspace in workflows whose steps use diff
 - CHK-AC3 (CHK-B11, CHK-B9): `resolve_command` gives the same answer to a check, the tool host and the commands block for every fixture command (one shared function, source-scan test)
 - CHK-AC4 (CHK-B8, CHK-B12): No `CommandRun.tail` or `program_path` in any record contains the workspace, main checkout or home path (canary test)
 - CHK-AC5 (CHK-B1, CHK-B2, CHK-B3, CHK-B14): A FAIL with findings renders every finding's criterion, place and fix in the retry prompt, and starts no judge session
-- CHK-AC6 (CHK-B17, CHK-B7): `self-check` writes no state, verdict, fact or budget change (state digest before and after), and its runs are reused by the gate's check on an unchanged tree
+- CHK-AC6 (CHK-B17, CHK-B7): `self-check` writes no state, verdict, fact or budget change (state digest before and after), and its runs of commands tied to no commit are reused by the gate's check on an unchanged tree
 - CHK-AC7 (CHK-B6, CHK-B10, CHK-B14): Facts survive a resume and are cleared by a trip back exactly as artifacts are
 - CHK-AC8 (CHK-B18, CHK-B19): In a scratch git repository with a commit and an uncommitted edit after the base, a command run at the base prints the base commit's files, starts in its folder of the base checkout, reads `at_base: true` and changes no file of the workspace; with no base commit, or with no such folder in the base commit, the run is `not_started`
 - CHK-AC9 (CHK-B20): A command asked for at the base by two units of one thread starts once and the second run is `reused: true` although the workspace changed between them; it starts at another base commit and after a run killed at the limit
 - CHK-AC10 (CHK-B21): After a check that ran a command at the base returns, and after one whose worker was ended at its limit, the base checkout's folder is gone and the scratch repository's worktree list, branch list and status are as before
 - CHK-AC11 (CHK-B14): A check FAIL marked `environmental` whose `runs` hold a workspace run and a run `at_base: true` escalates with no judge and no retry, and the check record holds its evidence and both runs
-- CHK-AC12 (CHK-B13, CHK-B17): A command run by the check preview while a step's files are not yet committed is reused by the gate's check once those files are committed with no other change, and runs again at the gate when one file changed after the preview (a scratch git repository, offline)
+- CHK-AC12 (CHK-B13, CHK-B17): A command tied to no commit, run by the check preview while a step's files are not yet committed is reused by the gate's check once those files are committed with no other change, and runs again at the gate when one file changed after the preview (a scratch git repository, offline)
 - CHK-AC13 (CHK-B22): In a scratch git repository with a worktree run started at a commit of `main`, a commit added to `main` afterwards is `git.base_head` while `git.base` is still the starting commit; a run in place has an empty `git.base_head`; with only `origin/main` present it is that remote-tracking branch's commit (offline)
 - CHK-AC14 (CHK-B10, CHK-B24): A check run after a stand-in session that reported a read, a search, an edit and a write, in that order, sees `session` with those four calls in that order, each with its name, capability, target and `ok`
 - CHK-AC15 (CHK-B24): A call that ended with an error reads `ok` false; the check run after a retry attempt sees only the retry session's calls in `session`; the check run after a session that started twice sees only the calls since the second start in `session`

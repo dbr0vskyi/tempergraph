@@ -142,7 +142,7 @@ WHEN a verification command fails at the outcome gate THE outcome check SHALL co
 
 ### OGT-B17 A verification command is run at the base only when it fails, once in a visit
 
-WHEN the outcome check runs a verification command THE outcome check SHALL start it at the run's base commit only when it fails at the gate, and at most once in a visit of the outcome gate however many times the check runs in that visit ([CHK-B20](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)).
+WHEN the outcome check runs a verification command THE outcome check SHALL start it at the run's base commit only when it fails at the gate, and at most once in a visit of the outcome gate while the commits its words name stand, however many times the check runs in that visit ([CHK-B20](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)).
 
 - GIVEN a verification command that exits 0 at the gate WHEN the outcome check runs THEN the command is not started at the run's base commit
 - GIVEN a verification command that fails at the gate and a pause that an operator answers with `retry` WHEN the check runs a second time in the same visit THEN the command has been started at the run's base commit once in all

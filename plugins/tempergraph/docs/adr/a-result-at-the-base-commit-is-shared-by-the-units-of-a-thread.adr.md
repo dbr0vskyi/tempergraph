@@ -2,6 +2,8 @@
 
 Widens [`a-check-runs-a-command-at-the-runs-base-in-a-checkout-the-engine-makes`](a-check-runs-a-command-at-the-runs-base-in-a-checkout-the-engine-makes.adr.md): with the same unit and visit, that record's reuse of the result holds unchanged; for another unit or visit of the thread at the same base commit, the result is returned too.
 
+Stands beside [`a-command-that-reads-a-commit-is-keyed-on-that-commit`](a-command-that-reads-a-commit-is-keyed-on-that-commit.adr.md): a result at the base is still shared as this record decides, under a key that also holds the commits the command reads there.
+
 ## Context
 
 [The accepted record](a-check-runs-a-command-at-the-runs-base-in-a-checkout-the-engine-makes.adr.md) lets a check run a command at the run's base commit and reuses the result for the rest of the visit. Criterion 3 of `batch-queue/tasks/r3e-a-stored-command-result-survives-changes-a-check-names.md` asks that a result recorded at the base by one unit's check be returned to another unit's check of the same thread that asks for the same command at the same base commit. This record states that decision. It widens the accepted record and does not replace it: the checkout, the refusals and the clean-up it decides stand, and its reuse holds for the unit and visit that made the run; the result is returned to the other units and visits of the thread as well.
