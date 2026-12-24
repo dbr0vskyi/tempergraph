@@ -13,14 +13,14 @@ Measured on 2026-12-24 on the run's machine (Raspberry Pi, 4 cores, Python 3.13.
 | Slowest tests (`test_package_suite_runner.py`) | 0.5 s teardown after every test | failed: all 20 listed lines were `teardown`, no `call` line (real durations) | passed |
 | Hook failure (`test_supervision_cost.py`), `end` case | 30 s wait in the failing run only, not through `time.sleep` | failed: 31.994 s against 2.095 s, 15.3 times, over K 5 (the clock) | passed |
 | `now` stop record (`test_stop_now_reaches_sessions.py`) | 2.5 s delay in the watcher's check, after the request is taken and before it is recorded | failed: no `stop_requested` record within the 2 s window (the clock) | passed |
-| `now` stop record, same test | 2.5 s delay in the watcher's check, before the request is taken | passed by chance (a check already stalled took the request soon after it was written) | **failed**: "found the session's process group alive" was false (a race in the test's wrapper, see below) |
+| `now` stop record, same test | 2.5 s delay in the watcher's check, before the request is taken | passed by chance (a check already stalled took the request soon after it was written) | passed |
 | `status`, `wait`, detail change nothing (`test_durability.py`) | none | new test, no old form | |
 | Hook criterion states no seconds (`conftest.py`) | none | a text test; its old form also read RDD-AC2, no dependency on time or side files | |
 
 Two injections differ from the plan's:
 
 - Hook: with the plan's 1 s sleep the old form passed, since a healthy run takes about 2 s here and K is 5. The 30 s wait stands for waiting for a processor.
-- Stop, the delay after the take: the new form passed. Delay before the take: the new form failed, so a check that stalls before it reads the request can still turn it red. A temporary print showed why. The run's main thread also calls `StopWatcher.check` at a boundary (`run/runner.py:342`), and the test's wrapper swaps `watcher.on_take` for the length of each check. When a watcher check begins during a main-thread check and ends after it, the main thread restores the real `on_take` first, so the watcher records the request without the wrapper sampling the group. The product recorded the request; the fault is in the test.
+- Stop: the new form passed under both delays, each a temporary 2.5 s sleep in `StopWatcher.check`, one ahead of `take_stop` (the call took 7.66 s) and one after `take_stop` returns the request and before `on_take` records it (4.19 s); without a delay it took 1.74 s.
 
 ### Repeats
 

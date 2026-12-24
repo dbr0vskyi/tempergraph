@@ -171,7 +171,7 @@ def pytest_runtest_makereport(item, call):
 """
 
 
-def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(  # PTS-AC7, task AC 5, AC 1, AC 2, AC 3
+def test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds(  # PTS-AC7, AC 1, AC 2, AC 3
         tmp_path: Path) -> None:
     folder = tmp_path / "durations"
     for n in range(5):
