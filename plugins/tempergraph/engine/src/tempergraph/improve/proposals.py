@@ -931,6 +931,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
 
     count(res)
     save(root, unfinished)  # with what the session cost
+    if not res.ok:  # LOP-B6: a failed session, partial edits or none, is an error: nothing is judged
+        raise ProposalError("the proposer session failed")
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
     changed = [ln for ln in git(["diff", "--cached", "--name-only"], wt).splitlines() if ln]

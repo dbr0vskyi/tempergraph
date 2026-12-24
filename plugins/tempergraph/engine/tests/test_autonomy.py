@@ -236,7 +236,7 @@ def test_prp_ac16_a_lost_runners_exit_reads_the_setting_too(repo: Path, monkeypa
 
 
 def test_the_loop_proposes_in_every_mode_and_records_why_not(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PRP-AC17: a `dev` ticket goes on to the proposal step as a `stable` one does
+    # PRP-B23, LOP-B6: a `dev` ticket goes on to the proposal step as a `stable` one does
     stable_ticket(repo, "A-3", monkeypatch, autonomy="propose", package_root=None)
     t = json.loads(tickets()[0].read_text())
     log = repo / "loop.jsonl"

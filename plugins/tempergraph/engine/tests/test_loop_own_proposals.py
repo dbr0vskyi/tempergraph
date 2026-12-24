@@ -289,17 +289,28 @@ def test_lop_ac5_each_reason_leaves_one_record(repo: Path, pkg: Path, reason: st
     assert skips(act(repo, ticket(repo, pkg, **over), ex)) == [("propose", reason)]
 
 
-def test_lop_ac5_a_proposer_session_that_fails_records_error(repo: Path, pkg: Path) -> None:
-    # LOP-AC5 (LOP-B6), AC 5
+def dies(req: SessionRequest) -> SessionResult:
+    raise RuntimeError("the session died")
+
+
+def fails_after_editing(req: SessionRequest) -> SessionResult:
+    """A session that says it failed, with an edit already made."""
+    return dataclasses.replace(drafting(0.5)(req), ok=False)
+
+
+@pytest.mark.parametrize(("step", "counted"), [(dies, 0.0), (fails_after_editing, 0.5)], ids=["raises", "returns"])
+def test_lop_ac5_a_proposer_session_that_fails_records_error(
+        repo: Path, pkg: Path, tmp_path: Path, step: Any, counted: float) -> None:
+    # LOP-AC5 (LOP-B6), AC 5: whether the session raises or returns its failure, nothing is judged or opened
+    with_origin(repo, tmp_path)
     finding(repo, "T-1")
-
-    def broken(req: Any) -> Any:
-        raise RuntimeError("the session died")
-
+    ex, host = standin("claude", steps=[step], judges=[judged()]), MemoryCodeHost()
     child.process({**ticket(repo, pkg), "issue_repository": "acme/release-notes", "review": "off",
-                   "lenses": {"friction": False, "outcome": False}},
-                  registry(standin("claude", steps=[broken])), MemoryCodeHost())
+                   "lenses": {"friction": False, "outcome": False}}, registry(ex), host)
     assert skips(rows(child.loop_log(state_root_path(repo), WF, "T-1"))) == [("propose", "error")]
+    assert [c.kind for c in ex.calls] == ["step"] and not host.pulls
+    assert [p["state"] for p in saved(repo)] == ["refused"]
+    assert autonomy.day_spend(state_root_path(repo), WF) == counted
 
 
 def test_lop_ac5_a_loop_holding_the_lock_leaves_the_day_to_it(repo: Path, pkg: Path) -> None:
@@ -313,8 +324,8 @@ def test_lop_ac5_a_loop_holding_the_lock_leaves_the_day_to_it(repo: Path, pkg: P
 
 # -- what a proposal of the loop spends --------------------------------------------------------------------------
 
-def test_lop_ac2_the_days_spend_counts_every_session_of_the_loops_proposal(repo: Path, pkg: Path) -> None:
-    # LOP-AC2 (LOP-B1), AC 3
+def test_lop_b1_the_days_spend_counts_every_session_of_the_loops_proposal(repo: Path, pkg: Path) -> None:
+    # LOP-B1, AC 3
     finding(repo, "T-1")
     ex = proposer(step=drafting(0.5), judges=[judged(None, model="claude-sonnet-4-5", tokens=(1000, 500))])
     act(repo, ticket(repo, pkg, autonomy="propose"), ex)
@@ -324,8 +335,8 @@ def test_lop_ac2_the_days_spend_counts_every_session_of_the_loops_proposal(repo:
     assert autonomy.day_spend(state_root_path(repo), WF) == pytest.approx(0.5 + rec["spend"]["estimated"])
 
 
-def test_lop_ac2_a_judge_session_that_fails_leaves_the_spend_counted(repo: Path, pkg: Path) -> None:
-    # LOP-AC2 (LOP-B1, PRP-B23), AC 3
+def test_lop_b1_a_judge_session_that_fails_leaves_the_spend_counted(repo: Path, pkg: Path) -> None:
+    # LOP-B1, PRP-B23, AC 3
     finding(repo, "T-1")
 
     def broken(req: Any) -> Any:
@@ -342,14 +353,10 @@ def not_text(req: SessionRequest) -> SessionResult:
     return answer(f"Changed.\nRULE: {RULE}", cost=0.5)
 
 
-def dies(req: SessionRequest) -> SessionResult:
-    raise RuntimeError("the session died")
-
-
 @pytest.mark.parametrize(("step", "counted"), [(not_text, 0.5), (dies, 0.0)], ids=["after", "during"])
-def test_lop_ac2_a_proposer_that_breaks_leaves_its_spend_and_takes_the_day(
+def test_lop_b1_a_proposer_that_breaks_leaves_its_spend_and_takes_the_day(
         repo: Path, pkg: Path, step: Any, counted: float) -> None:
-    # LOP-AC2 (LOP-B1, LOP-B2), AC 3: a raise during or after the proposer session loses neither
+    # LOP-B1, LOP-B2, AC 3: a raise during or after the proposer session loses neither
     left = repo.parent / f"{repo.name}.worktrees" / "improve--old.evals"  # PCI-B18: the record names it
     left.mkdir(parents=True)
     finding(repo, "T-1")
@@ -365,9 +372,9 @@ def test_lop_ac2_a_proposer_that_breaks_leaves_its_spend_and_takes_the_day(
 
 
 @pytest.mark.parametrize("ends", ["passes", "dies"])
-def test_lop_ac8_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(repo: Path, pkg: Path,
+def test_lop_b10_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(repo: Path, pkg: Path,
                                                                              ends: str) -> None:
-    # LOP-AC8 (LOP-B10), AC 4: while its judge runs, and after a judge session that fails
+    # LOP-B10, AC 4: while its judge runs, and after a judge session that fails
     finding(repo, "T-1")
     root = state_root_path(repo)
     host = MemoryCodeHost()
@@ -399,9 +406,9 @@ def test_lop_ac8_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(rep
     assert not host.pulls
 
 
-def test_lop_ac4_a_grader_trial_under_a_cap_shares_it_between_its_arms(
+def test_lop_b5_a_grader_trial_under_a_cap_shares_it_between_its_arms(
         repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # LOP-AC4 (LOP-B5), AC 6
+    # LOP-B5, AC 6
     seed(pkg)
     seen: list[float | None] = []
 
@@ -587,8 +594,8 @@ def test_imd_ac11_the_report_counts_why_the_loop_proposed_nothing(repo: Path, pk
 
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------
 
-def test_lop_ac1_the_spec_is_within_budget_and_each_behaviour_has_a_criterion() -> None:
-    # AC 8 (LOP-AC1): the spec of the changed behaviours
+def test_the_spec_is_within_budget_and_each_behaviour_has_a_criterion() -> None:
+    # AC 8: the spec of the changed behaviours
     text = (SPECS / "loop-own-proposals.spec.md").read_bytes()
     assert len(text) <= 30720 and len(text.decode().splitlines()) <= 400
     body = text.decode()
