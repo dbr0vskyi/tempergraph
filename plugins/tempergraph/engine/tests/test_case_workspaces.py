@@ -19,16 +19,17 @@ from tempergraph.improve import calibration as cal
 from tempergraph.improve import suites
 from tempergraph.package.loader import load
 from tempergraph.package.manifest import read_manifest
+from tempergraph.run import judging
 
 from .fixtures.packages import DECLARATION, OUTCOME, minimal_package, write
 from .test_run import judge, verdict_block
 
 NOTES = "# Added\n\n# Changed\n\n# Fixed\n\n# Removed\n"
 ENTRIES = [{"files": "rules/*.md", "into": "conventions"},
-           {"files": "other/a.md", "into": "conventions"},  # a second file for `conventions/a.md`: the first wins
+           {"files": "other/*.md", "into": "conventions"},  # second files for `a.md` and `b.md`: the first entry wins
            {"files": "nothing/*.md", "into": "nowhere"},  # matches nothing
            {"files": "rules/b.md", "into": "blocked"}]  # the case holds a file called `blocked`
-RULES = {"rules/a.md": "package a\n", "rules/b.md": "package b\n", "other/a.md": "other a\n"}
+RULES = {"rules/a.md": "package a\n", "rules/b.md": "package b\n", "other/a.md": "other a\n", "other/b.md": "other b\n"}
 CASE_FILES = {"notes.md": NOTES, "conventions/a.md": "the case's own a\n", "blocked": "a file\n"}
 
 
@@ -158,7 +159,17 @@ def test_a_judge_of_a_case_reads_no_package_and_runs_at_the_level_scored(tmp_pat
                                       "effort=\"high\")], rule=base_level, mode=\"route\"))")
     declaration = declaration.replace("Gate, Judge,", "Gate, Judge, Level, Risk,")
     declaration = declaration.replace("def workflow():", "def base_level(ctx):\n    return \"base\"\n\n\ndef workflow():")
+    # the draft gate declares readers of an earlier unit's list: a run would give its judge their lines
+    declaration = declaration.replace("Gate, Judge,", "Gate, Judge, Readers,")
+    declaration = declaration.replace("order=[\"draft\"]", "order=[\"plan\", \"draft\"]")
+    declaration = declaration.replace("units={", "units={\"plan\": Step(prompt=\"Plan {request}\", "
+                                      "tools=[\"read\", \"write\"], produces={\"phases\": \"file\"}, "
+                                          "gate=Gate(check=draft_check)), ")
+    declaration = declaration.replace("gate=Gate(check=draft_check,", "gate=Gate(readers=Readers("
+                                      "items_from=(\"plan\", \"phases\"), instruction=\"Read the item.\"), "
+                                      "check=draft_check,")
     pkg = package(tmp_path, declaration=declaration)
+    assert load(pkg).units["draft"].gate.readers is not None
     ex = standin("claude", judges=[judge("not a verdict block"), judge("not a verdict block")])
     rec = cal.score(load(pkg), "draft", ex, variants=(), repeats=2, level="code")
     assert len(ex.calls) == 2  # one session per round, the unreadable answer asked no second time
@@ -169,6 +180,10 @@ def test_a_judge_of_a_case_reads_no_package_and_runs_at_the_level_scored(tmp_pat
         assert not req.workdir.resolve().is_relative_to(pkg.resolve())
         assert (req.alias, req.options.effort) == ("large", "high")
         assert str(pkg) not in req.prompt
+        # CWS-B6: no facts of a workspace, direction or rulings, reason for a visit, earlier blockers or reader lines
+        for part in ("## Workspace facts", judging.DIRECTION_HEADING, judging.SENT_BACK_LEAD, judging.RECHECK_HEADING,
+                     judging.READER_HEADING):
+            assert part not in req.prompt
 
 
 def seeded_package(base: Path, entries: list[Any] | None) -> Path:
