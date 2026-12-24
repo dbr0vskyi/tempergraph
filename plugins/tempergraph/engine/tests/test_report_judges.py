@@ -12,10 +12,15 @@ from typing import Any
 
 import pytest
 
+from tempergraph.catalog import Catalog
+from tempergraph.constants import ExitCode
+from tempergraph.executors.standins import standin
 from tempergraph.store.layout import state_root_path
 
 from .test_cli import cli
 from .test_judge_counts import WF, grade_many, judgement, thread
+from .test_judge_grades_kept import block, met, three
+from .test_run import DRAFT, REVIEW, go, judge
 
 LABEL = "count from runs, not a calibration"
 
@@ -50,6 +55,28 @@ def test_evals_bar_prints_the_same_after_report_judges_jbc_ac6(repo: Path) -> No
     assert cli(repo, None, "report", "--judges", WF)[0] == 0
     assert cli(repo, None, "evals", "bar", "demo", "--json") == before
     assert cli(repo, None, "evals", "bar", "demo") == plain
+
+
+def test_a_pass_a_person_labelled_wrong_is_contradicted_jbc_ac4(repo: Path) -> None:
+    """AC 3, JBC-AC4 (JBC-B8): a real run whose draft gate passed two blockers, then a person's `label disagree` on
+    that gate: the label that names a criterion contradicts that one, the one that names none every met grade."""
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(block([met(), met(), met()])), judge()])
+    assert go(repo, ex, three()).exit_code is ExitCode.FINISHED
+
+    def contradicted() -> dict[str, tuple[int, int]]:
+        code, doc, err = cli(repo, None, "report", "--judges", "demo", "--json")
+        assert code == 0, err
+        return {r["criterion"]: (r["contradicted"]["count"], r["contradicted"]["of"]) for r in doc["rows"]
+                if r["gate"] == "draft"}
+
+    assert contradicted() == {"c-file": (0, 1), "c-two": (0, 1), "w1": (0, 1)}
+    cat = Catalog(specs={"demo": three()})
+    code, _doc, err = cli(repo, None, "label", "demo/T-1", "draft", "--value", "disagree", "--criterion", "c-two",
+                          catalog=cat)
+    assert code == 0, err
+    assert contradicted() == {"c-file": (0, 1), "c-two": (1, 1), "w1": (0, 1)}
+    assert cli(repo, None, "label", "demo/T-1", "draft", "--value", "disagree", catalog=cat)[0] == 0
+    assert contradicted() == {"c-file": (1, 1), "c-two": (1, 1), "w1": (1, 1)}
 
 
 def test_loop_report_shows_the_three_largest_shares_jbc_ac7_jbc_ac6(repo: Path) -> None:

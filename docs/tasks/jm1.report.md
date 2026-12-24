@@ -6,10 +6,10 @@
 |---|---|---|
 | AC 1 | done | `plugins/tempergraph/engine/tests/test_judge_grades_shown.py::test_gjf_ac7_a_paused_thread_shows_each_grade_not_met` |
 | AC 2 | done | `plugins/tempergraph/engine/tests/test_judge_grades_kept.py::test_gjf_ac6_a_reread_keeps_the_first_grades_it_replaced` |
-| AC 3 | done | `plugins/tempergraph/engine/tests/test_judge_counts.py::test_a_flip_needs_a_cited_file_that_did_not_change_jbc_ac3_jbc_ac8` |
+| AC 3 | done | `plugins/tempergraph/engine/tests/test_report_judges.py::test_a_pass_a_person_labelled_wrong_is_contradicted_jbc_ac4` |
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_report_judges.py::test_report_judges_is_labelled_and_states_its_window_jbc_ac6` |
 | AC 5 | done | `plugins/tempergraph/engine/tests/test_judge_fault_findings.py::test_jff_ac1_a_pause_names_the_criteria_it_pauses_for` |
-| AC 6 | done | `plugins/tempergraph/engine/tests/test_judge_fault_backlog.py::test_jff_ac5_a_cluster_holds_the_sums_of_its_findings_facts_and_another_cause_holds_none` |
+| AC 6 | done | `plugins/tempergraph/engine/tests/test_judge_fault_findings.py::test_jff_ac4_the_answer_reaches_the_finding_once_the_pause_is_answered` |
 | AC 7 | done | `plugins/tempergraph/engine/tests/test_judge_fault_matching.py::test_jff_ac6_a_named_finding_comments_on_the_open_issue_of_its_catch_all` |
 | AC 8 | done | `plugins/tempergraph/engine/tests/test_judge_text_canary.py::test_jff_ac7_no_canary_reaches_a_finding_an_issue_a_comment_or_a_report` |
 | AC 9 | done | `plugins/tempergraph/engine/tests/test_judge_fault_filing.py::test_jff_ac3_three_runs_under_three_requests_file_one_issue_with_no_judge_asked` |
@@ -23,6 +23,36 @@ Each phase ran only the test files its rows name, as the phase notes say. This v
 - Phase 3: `tests/test_judge_fault_findings.py`, `test_judge_fault_filing.py`, `test_judge_fault_backlog.py`, `test_judge_counts.py` passed. `test_friction_causes.py`, `test_friction_rate_causes.py`, `test_loop_report_closed_sets.py`, `test_loop_child.py`, `test_filing_rule_from_runs.py`, `test_improve.py` passed before a typing-only edit to `judge_counts.py`, and were not rerun. `ruff check src tests` and `mypy` were clean at the end of the phase.
 - Phase 4: `tests/test_judge_fault_matching.py` and `tests/test_judge_text_canary.py` passed (8 tests, `-n 0`).
 - The plan's verification commands (`cd plugins/tempergraph/engine && python -m pytest`, `ruff check src tests`, `cd plugins/temperspec-tgraph && python -m pytest`, `cd plugins/doc-refresh-tgraph && python -m pytest`, `cd plugins/tempergraph/engine && mypy`) run once through `tempergraph self-check` at the end of this visit; the gate runs them itself.
+
+## Review visit
+
+The ten blocking findings of `docs/tasks/jm1.review.md` are fixed. Each got a test that was seen to fail before its fix, in a test file a row names.
+
+1. A repeated block's finding now holds the numbers of its pause records, and each later exit rewrites its `repeat_facts` from the log, so the answer reaches it.
+2. A pause shows the grades of the gate's last judgement, not of the newest kept file.
+3. `status --detail` reads a mapped item's kept files.
+4. A blocker with no evidence reads `UNMET: the judge gave none` (or its grade word) in every pause text. The evidence digest is as before.
+5. An answer counts only at a pause a gate's blockers caused.
+6. A person's `disagree` label on a passed gate, send-back included, contradicts its met grades.
+7. A later PARTIAL contradicts as UNMET does.
+8. A criterion with no id is matched across no gates.
+9. A child's flip and a child's grades belong to the child workflow.
+10. A passing attempt after a re-read gets no judgement file.
+
+The preview then found that the AC 8 test (`test_judge_text_canary.py`) passed without the change. It was rewritten: its findings now come from two real runs, an unread-place pause and a repeated block whose cited file is named by the canary, and it requires both findings by cause. The canary file is committed in the scratch repository, because a run's workspace holds committed files only.
+
+The review's findings 11 to 13 are marked not blocking and are unchanged.
+
+This visit ran the judge test files, `tests/test_detail.py`, `tests/test_stop_document_full_local.py`, `ruff check src tests` and `mypy`; all passed.
+
+Choices and limits:
+
+- A label that names no criterion contradicts every met grade of that judgement. One that names a criterion contradicts that one.
+- The pauses counted for finding 5 are every spent budget and the reasons `cannot_be_met`, `unresolved_gap`, `unread_place`, `no_place`, `no_change`, `block_repeat` and `back_target_not_allowed`.
+- A finding gains the field `pause_seqs` (record numbers), and a child's kept file the field `child`. No spec names either.
+- A child's unit and a parent's unit of one name still share one folder of kept files. The file of one is not read as the other's, so the overwritten one shows no grades.
+- The child filter of the cited-file digests has no test of its own.
+- `tests/test_judge_counts.py` wrote its pauses with the reason `gate`, which no run records. They now use `retry_budget` after a gate record; the assertions are unchanged.
 
 ## Deviations
 

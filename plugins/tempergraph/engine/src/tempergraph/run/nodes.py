@@ -45,6 +45,7 @@ from tempergraph.executors.launcher import StopRequest
 from tempergraph.executors.registry import Registry
 from tempergraph.improve import lessons as lessonsmod
 from tempergraph.improve.causes import ID_SHAPE
+from tempergraph.improve.judgement_files import GAVE_NONE
 from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
@@ -131,7 +132,7 @@ def _blocker_digests(blockers: Sequence[Mapping[str, Any]], workdir: Path) -> di
         cid = str(b["criterion"])
         # the evidence the judge gave: a blocker of `derive` holds it as `problem`, led by its grade word (`UNMET: …`)
         text = b.get("evidence") or _GRADE_LEAD.sub("", str(b.get("problem") or ""))
-        digest, chars = text_digest(str(text))
+        digest, chars = text_digest("" if text == GAVE_NONE else str(text))  # the engine's words are no evidence
         digests[cid] = {"digest": digest, "chars": chars}
         found = gitmod.tracked_place(workdir, str(b.get("place") or ""))
         if found is not None:
@@ -2718,15 +2719,18 @@ class EngineNodes:
     def _files_since(self, unit: str, att: Mapping[str, Any], workdir: Path) -> dict[str, dict[str, int]]:
         """JBC-B6, JBC-B15: for each criterion the previous judgement of this unit and item graded other than MET or
         N/A, the number of files its kept grade cited and how many of them differ now or cannot be read now. Empty
-        when the previous judgement kept no file, or a file with no digests."""
+        when the previous judgement kept no file, or a file with no digests. A child's judgements and its parent's
+        share the log and the folder: each reads its own (SWF-B9)."""
         iid = att.get("item")
+        child = self.ctx.child or ""
         previous: dict[str, Any] | None = None
         try:
             for line in Path(self.ctx.log.path).read_text(encoding="utf-8").splitlines():
                 if '"judgement"' not in line:
                     continue
                 r = json.loads(line)
-                if r.get("kind") == "judgement" and r.get("unit") == unit and r.get("item") == iid:
+                if r.get("kind") == "judgement" and r.get("unit") == unit and r.get("item") == iid \
+                        and (r.get("child") or "") == child:
                     previous = r
         except (OSError, ValueError):
             return {}
@@ -2747,6 +2751,8 @@ class EngineNodes:
         try:
             doc = json.loads(best[1].read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            return {}
+        if (doc.get("child") or "") != child:
             return {}
         out: dict[str, dict[str, int]] = {}
         for row in doc.get("grades") or []:
@@ -2801,7 +2807,8 @@ class EngineNodes:
         with contextlib.suppress(OSError):
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             write_json(path, {"schema_version": 2, "unit": unit, "item": att.get("item"), "visit": visit,
-                              "attempt": attempt, "blockers": rows, "grades": kept_grades}, mode=0o600)
+                              "attempt": attempt, "blockers": rows, "grades": kept_grades,
+                              **({"child": self.ctx.child} if self.ctx.child else {})}, mode=0o600)
 
     # -- gate, human, finalizer --------------------------------------------------------------------
 

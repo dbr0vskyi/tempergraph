@@ -182,8 +182,9 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
 
 
 ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "repeat_class", "signals",
-                 "failed", "errors", "sessions", "repeat_facts")  # ids only: `repeat_class` and `signals` (RPC-B1:
-# words and numbers), `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2), `repeat_facts` (JFF-B5: counts)
+                 "failed", "errors", "sessions", "repeat_facts", "pause_seqs")  # ids only: `repeat_class` and `signals`
+# (RPC-B1: words and numbers), `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2), `repeat_facts` (JFF-B5:
+# counts) and `pause_seqs` (JFF-B7: the record numbers of the pauses those count)
 
 
 def _side(code: str, executor: str | None) -> str:
@@ -255,6 +256,22 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
     return out
 
 
+def _answer_repeats(root: Path, workflow: str, task_id: str, thread: str,
+                    records: Sequence[Mapping[str, Any]]) -> None:
+    """JFF-B7: a repeated block's finding is made at the exit that pauses, before any decision; a later exit gives the
+    held finding its facts as the log then shows them."""
+    held = read_findings(root, workflow, task_id)
+    changed = False
+    for f in held:
+        if not f.get("pause_seqs"):
+            continue
+        facts = judge_counts.repeat_totals(records, f["pause_seqs"], str(f.get("cause") or "").partition(":")[2])
+        if facts and facts != f.get("repeat_facts"):
+            f["repeat_facts"], changed = facts, True
+    if changed:
+        write_findings(root, workflow, task_id, thread, held)
+
+
 def judged_units(seg: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     """SRV-B12, SRV-B31, SRV-B44: per `unit.item` (the bare unit when the record has no `item`) with a `judgement`
     record, `passed` (its last record has no blockers) and `gave` (the attempts with a record whose
@@ -292,11 +309,12 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
         seg, records[len(records) - len(seg):], strict=True)))
     history = records if own else list(seg)  # the thread's records up to this segment's end (JFF-B5)
     found = causemod.derive(seg, ivs, row.get("grants") or (), starter=starter, history=history if own else None)
-    flipped: dict[tuple[str, str], int] = {}
-    for unit, _item, crit in judge_counts.flips(history, len(history) - len(seg)):  # JFF-B2: the segment's flips
+    flipped: dict[tuple[str, str, str], int] = {}
+    for child, unit, _item, crit in judge_counts.flips(history, len(history) - len(seg)):  # JFF-B2: the segment's flips
         if causemod.ID_SHAPE.match(crit):
-            flipped[(unit, crit)] = flipped.get((unit, crit), 0) + 1
-    found += [{"unit": u, "cause": f"judge_flip:{c}", "count": n, "failed": [c]} for (u, c), n in flipped.items()]
+            flipped[(child, unit, crit)] = flipped.get((child, unit, crit), 0) + 1
+    found += [{"unit": u, "cause": f"judge_flip:{c}", "count": n, "failed": [c], **({"child": ch} if ch else {})}
+              for (ch, u, c), n in flipped.items()]  # SWF-B9: a child's flip is the child workflow's
     decls = unit_decls(spec)
     try:  # SRV-B11, SRV-B12: digests first, their causes join the findings; never changes the exit (OVR-B4)
         digests = digestmod.write_segment(root, spec.name, task_id, seg, decls)
@@ -335,6 +353,7 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
                       **({"rerun_of": rerun_of} if rerun_of else {})})
     final = int(row.get("exit_code") or 0) in FINAL_EXITS
     stop = int(row.get("exit_code") or 0) == 4 and row.get("reason") == "person"
+    _answer_repeats(root, spec.name, task_id, thread, records)  # before the held findings are read again
     earlier = unjudged_pause_findings(root, spec.name, task_id, thread) if final else []  # SIL-B28
     append_findings(root, spec.name, task_id, thread, lines)  # one document per thread; each segment appends (SIL-B8)
     _write_private(evidence_path(root, spec.name, task_id), json.dumps(evidence(values), default=str))

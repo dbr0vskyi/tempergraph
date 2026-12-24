@@ -485,6 +485,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     out: dict[tuple[str, str, str, str], int] = {}
     last_judged: dict[tuple[str, str, str], Mapping[str, Any]] = {}  # the unit's last judgement record, by item
     repeat_facts: dict[tuple[str, str, str, str], dict[str, dict[str, int]]] = {}
+    repeat_seqs: dict[tuple[str, str, str, str], list[int]] = {}  # the pauses those facts are of (JFF-B7)
     classes: dict[tuple[str, str, str, str], str] = {}
     versions: dict[tuple[str, str, str, str], str] = {}  # executor causes carry the CLI version (SIL-AC4)
     child = ""  # the path of the child the record being read belongs to; empty for the run's own units
@@ -584,6 +585,8 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 add(unit, code)
                 failed_ids.setdefault((child, unit, code, ""), set()).add(cid)
                 if base == "judge_repeated_block" and id(r) in where:
+                    if isinstance(r.get("seq"), int):
+                        repeat_seqs.setdefault((child, unit, code, ""), []).append(r["seq"])
                     facts = repeat_facts.setdefault((child, unit, code, ""), {})
                     for name, words in judge_counts.repeat_facts(log, where[id(r)], cid).items():
                         for w, n in words.items():
@@ -683,6 +686,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                else {"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
                else {}),
             **({"repeat_facts": repeat_facts[(ch, u, code, ex)]} if (ch, u, code, ex) in repeat_facts else {}),
+            **({"pause_seqs": repeat_seqs[(ch, u, code, ex)]} if (ch, u, code, ex) in repeat_seqs else {}),
             **({"errors": sorted(error_classes[(ch, u, code, ex)])[:MAX_FAILED]}
                if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),

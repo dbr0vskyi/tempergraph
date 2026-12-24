@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import CheckResult, Criterion, CriterionFinding, GateSpec, Judgement, Verdict
+from tempergraph.improve.judgement_files import GAVE_NONE
 from tempergraph.security.scrub import clip, head_tail
 
 REMARK_COUNT = 10  # RMK-B1
@@ -474,7 +475,9 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
         if status == "UNVERIFIABLE":
             escalate = True
         failing.append((c, f or CriterionFinding(n=i, status="UNMET"), status))
-    out.blockers = [{"criterion": c.id or str(f.n), "place": f.place, "problem": f"{status}: {f.evidence}".strip(),
+    out.blockers = [{"criterion": c.id or str(f.n), "place": f.place,
+                     # GJF-B11: every pause text shows `problem`, so a grade with no evidence says so there
+                     "problem": f"{status}: {f.evidence if f.evidence.strip() else GAVE_NONE}".strip(),
                      "fix": f.fix, **({"no_change": True} if f.no_change else {}),
                      **({"defect_in": f.defect_in} if f.defect_in else {}),
                      **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {}),

@@ -28,7 +28,12 @@ def judgement(unit: str, grades: dict[str, str], *, attempt: int = 1, item: str 
 
 
 def pause(unit: str, reason: str, *, item: str | None = None, days: float = 0.0) -> dict[str, Any]:
-    return {"kind": "pause", "unit": unit, "item": item, "pause_kind": "gate", "reason": reason, "ts": ts(days)}
+    kind = "budget" if reason == "retry_budget" else "breakpoint" if reason == "breakpoint" else "escalation"
+    return {"kind": "pause", "unit": unit, "item": item, "pause_kind": kind, "reason": reason, "ts": ts(days)}
+
+
+def gate(unit: str) -> dict[str, Any]:
+    return {"kind": "gate", "unit": unit, "item": None, "verdict": "RETRY", "token": "RETRY", "ts": ts(0)}
 
 
 def human(unit: str, reason: str | None, *, item: str | None = None, days: float = 0.0) -> dict[str, Any]:
@@ -116,8 +121,10 @@ def test_answers_and_contradicted_grades_jbc_ac4(tmp_path: Path) -> None:
     pause is in neither count, and a MET grade failed by a later gate of the same thread is contradicted."""
     steps: list[dict[str, Any]] = []
     for n, reason in enumerate(["judge_error", "plan", None], 1):
-        steps += [judgement("a", {"c1": "UNMET"}, attempt=n, blockers=("c1",)), pause("a", "gate"), human("a", reason)]
-    steps += [judgement("a", {"c1": "UNMET"}, attempt=4, blockers=("c1",)), pause("a", "gate")]  # never answered
+        steps += [judgement("a", {"c1": "UNMET"}, attempt=n, blockers=("c1",)), gate("a"), pause("a", "retry_budget"),
+                  human("a", reason)]
+    steps += [judgement("a", {"c1": "UNMET"}, attempt=4, blockers=("c1",)), gate("a"),
+              pause("a", "retry_budget")]  # never answered
     thread(tmp_path, "answers", *steps)
     thread(tmp_path, "later", judgement("a", {"c3": "MET"}), judgement("b", {"c3": "UNMET"}))
     thread(tmp_path, "alone", judgement("a", {"c3": "MET"}))
@@ -126,6 +133,51 @@ def test_answers_and_contradicted_grades_jbc_ac4(tmp_path: Path) -> None:
     assert fig(c1, "judge_error") == (1, 3) and c1["judge_error"]["not_given"] == 1
     assert fig(got[("a", "c3")], "contradicted") == (1, 2)  # one of its two MET grades
     assert fig(got[("b", "c3")], "contradicted") == (0, 0)
+
+
+def test_only_an_answer_to_a_pause_the_judgement_caused_counts_jbc_ac4(tmp_path: Path) -> None:
+    """JBC-AC4 (JBC-B7): after a judgement with blockers, the answer to a pause for a usage limit, tool access, a guard
+    or a breakpoint is in neither count, nor is one to a budget spent by a later attempt whose judge never ran; nor
+    does a decision answer the earlier pause once another pause of the unit follows it."""
+    for n, reason in enumerate(["usage_limit", "tool_access", "guard:outside_call", "breakpoint"]):
+        thread(tmp_path, f"other{n}", judgement("a", {"c1": "UNMET"}, blockers=("c1",)), gate("a"), pause("a", reason),
+               human("a", "judge_error"))
+    check = {"kind": "check", "unit": "a", "item": None, "result": "FAIL", "ts": ts(0)}
+    thread(tmp_path, "unjudged", judgement("a", {"c1": "UNMET"}, blockers=("c1",)), gate("a"), check, gate("a"),
+           pause("a", "retry_budget"), human("a", "judge_error"))
+    thread(tmp_path, "passed-over", judgement("a", {"c1": "UNMET"}, blockers=("c1",)), gate("a"),
+           pause("a", "unresolved_gap"), pause("a", "usage_limit"), human("a", "judge_error"))
+    got = by(judge_counts.rows(tmp_path, WF, None))
+    assert fig(got[("a", "c1")], "judge_error") == (0, 0)
+
+
+def test_a_later_partial_contradicts_and_a_number_matches_no_other_gate_jbc_ac4(tmp_path: Path) -> None:
+    """JBC-AC4 (JBC-B8): a later gate's PARTIAL contradicts as its UNMET does; a criterion with no id is known by its
+    number in its own gate alone, so the same number at a later gate contradicts nothing."""
+    thread(tmp_path, "partial", judgement("a", {"c4": "MET"}), judgement("b", {"c4": "PARTIAL"}))
+
+    def unnamed(unit: str, status: str) -> dict[str, Any]:
+        rec = judgement(unit, {})
+        rec["statuses"] = [{"n": 1, "id": None, "status": status}]
+        return rec
+
+    thread(tmp_path, "numbers", unnamed("a", "MET"), unnamed("b", "UNMET"))
+    got = by(judge_counts.rows(tmp_path, WF, None))
+    assert fig(got[("a", "c4")], "contradicted") == (1, 1)
+    assert fig(got[("a", "1")], "contradicted") == (0, 1)
+
+
+def test_a_childs_grades_are_counted_for_the_child_workflow_jbc_ac1(tmp_path: Path) -> None:
+    """JBC-AC1 (JBC-B1): a sub-workflow child's judgements sit in the parent's log with `child`; they are rows of the
+    child workflow, not of the parent, and a child's unit and a parent's unit of one name never pair."""
+    started = {"kind": "run_started", "ts": ts(0), "children": {"sub": {"workflow": "kid", "workflow_version": "1"}}}
+    mine = judgement("a", {"c1": "PARTIAL"}, attempt=1, blockers=("c1",))
+    theirs = judgement("a", {"c1": "MET"}, attempt=2, child="sub", files_since={"c1": {"cited": 1, "changed": 0}})
+    thread(tmp_path, "t", started, mine, theirs)
+    parent = by(judge_counts.rows(tmp_path, WF, None))
+    assert parent[("a", "c1")]["graded"] == 1 and fig(parent[("a", "c1")], "flip") == (0, 0)
+    kid = by(judge_counts.rows(tmp_path, "kid", None))
+    assert set(kid) == {("a", "c1")} and kid[("a", "c1")]["statuses"]["MET"] == 1
 
 
 def grade_many(root: Path, gate: str, cid: str, faulted: int, total: int, *, doubled: int = 0) -> None:

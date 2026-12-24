@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
-from tempergraph.improve.judgement_files import newest_grades
+from tempergraph.improve.judgement_files import paused_grades
 from tempergraph.observe.detail import _fill_answered, _Fold, _sessions_of, _snapshot, _unit_cost, map_list
 from tempergraph.ruling_words import RULING_WORDS, continuation_command
 from tempergraph.run.events import NARRATED, narrate, records
@@ -141,7 +141,8 @@ def _whole(v: Any) -> str | None:
 
 
 def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None, *, full: bool = False,
-           root: Path | None = None, tid: str = "") -> tuple[dict[str, Any], int]:
+           root: Path | None = None, tid: str = "",
+           recs: Sequence[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], int]:
     """STD-B8 to STD-B12: the pause block of the first pending gate and the blockers the gate itself left out. With
     `full` (SDF-B5, SDF-B8) every blocker and every question is whole."""
     p = _payload(snap, first, rec)
@@ -181,8 +182,8 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
     if full:
         names = _answered_names(root, tid, first.get("unit"))
         unit = first.get("unit") or p.get("unit")
-        kept = newest_grades(run_dir(root, tid.partition("/")[0], split_thread(tid)[1]) / "evidence" / "judgements",
-                             unit, p.get("item") or first.get("item")) if root is not None and unit else []
+        kept = paused_grades(recs, run_dir(root, tid.partition("/")[0], split_thread(tid)[1]) / "evidence"
+                             / "judgements", unit, p.get("item") or first.get("item")) if root is not None and unit else []
         if kept:  # SDF-B12: each grade not met, whole and scrubbed, with the words for a text left out
             out["grades"] = [
                 scrub(f"{n}. [{g['criterion']}] ({g['severity']}) {g['status']}{' replaced' if g.get('replaced') else ''}: "
@@ -549,7 +550,8 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     left_out: dict[str, int] = {}
     gates = row.get("pending_gates") or []
     if row.get("state") == "paused":
-        pause, gate_left_out = _pause(gates[0] if gates else {}, snap, pause_rec, full=full, root=root, tid=tid)
+        pause, gate_left_out = _pause(gates[0] if gates else {}, snap, pause_rec, full=full, root=root, tid=tid,
+                                      recs=recs)
         if gate_left_out:
             left_out["blockers"] = gate_left_out
     last_pause = _last_pause(recs) if row.get("state") != "paused" else None

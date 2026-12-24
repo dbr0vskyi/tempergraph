@@ -9,7 +9,7 @@ never zero (CON-B14, CON-B1, CON-B15).
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_rea
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import loop_summary
-from tempergraph.improve.judgement_files import grade_rows, newest_grades
+from tempergraph.improve.judgement_files import grade_rows, paused_grades
 from tempergraph.model import flow
 from tempergraph.model.diagram import diagram_model
 from tempergraph.ruling_words import continuation_command
@@ -629,7 +629,8 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         "plan": _plan(spec, model),
         "plan_stale": bool(fold.plan_digest and fold.plan_digest != model["digest"]),
         "units": units_out,
-        "pause": _pause(spec, row, snap, fold.pause, now, run_dir(root, spec.name, task) / "evidence" / "judgements"),
+        "pause": _pause(spec, row, snap, fold.pause, now, run_dir(root, spec.name, task) / "evidence" / "judgements",
+                        recs),
         "budgets": _budgets(spec, values, fold.budgets, total_figure),
         "health": _health(row, recs, fold, units_out, spec, now, root, task),
         "supervision": {"touches": fold.touches, "record": fold.supervision,
@@ -713,8 +714,9 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
 
 
 def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None) -> None:
-    """Evidence and fix lines per judged attempt from `evidence/judgements/<unit>/<visit>.<attempt>.json`;
-    the unit's last judged attempt falls back to the checkpoint's local judgement (RDD-B7 to RDD-B11, RDD-B13, RDD-B15)."""
+    """Evidence and fix lines per judged attempt from `evidence/judgements/<unit>/<visit>.<attempt>.json` (`folder` is
+    the unit's; an item's files are beside it in `<unit>.<item>`); the unit's last judged attempt falls back to the
+    checkpoint's local judgement (RDD-B7 to RDD-B11, RDD-B13, RDD-B15)."""
     last = next((a for v in reversed(unit["visits"]) for a in reversed(v["attempts"]) if a.get("judge")), None)
     for v in unit["visits"]:
         for a in v["attempts"]:
@@ -723,7 +725,8 @@ def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path 
             kept: dict[str, Any] = {}
             if folder is not None:
                 try:
-                    doc = json.loads((folder / f"{v['visit']}.{a['attempt']}.json").read_text(encoding="utf-8"))
+                    held = folder.with_name(f"{folder.name}.{a['item']}") if a.get("item") else folder
+                    doc = json.loads((held / f"{v['visit']}.{a['attempt']}.json").read_text(encoding="utf-8"))
                     kept = {str(b.get("criterion")): b for b in doc.get("blockers") or [] if isinstance(b, Mapping)}
                     grades = [_grade_view(g) for g in grade_rows(doc)]
                     if grades:  # GJF-B12: each grade not met, a replaced first grade included
@@ -762,7 +765,7 @@ def _grade_view(g: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None, now: datetime,
-           judgements: Path | None = None) -> dict[str, Any] | None:
+           judgements: Path | None = None, records: Sequence[Mapping[str, Any]] = ()) -> dict[str, Any] | None:
     """RDD-B22 to RDD-B24: the whole block comes from the first source that holds the pause (the pending payload,
     the checkpoint's pause entry, the last `pause` record, the status row's pending gate), never merged."""
     from tempergraph.run.gate import _finding_line
@@ -816,7 +819,7 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
     if "usage_limit_resets_at" in p:  # RDD-B21
         block["usage_limit_resets_at"] = p["usage_limit_resets_at"]
     lines = [f"{n}. {' '.join(scrub(_finding_line(b)).split())}" for n, b in enumerate(blockers[:20], 1)]  # one line each
-    kept = newest_grades(judgements, unit, p.get("item")) if judgements is not None and unit else []
+    kept = paused_grades(records, judgements, unit, p.get("item")) if judgements is not None and unit else []
     if kept:  # GJF-B12: each grade not met of the paused attempt, with the words for a text the judge or the run left out
         block["grades"] = [_grade_view(g) for g in kept]  # `lines` stays the blockers' lines (RDD-B24)
     g = p.get("guard")

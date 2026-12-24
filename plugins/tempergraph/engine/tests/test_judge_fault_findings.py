@@ -4,14 +4,18 @@ Run logs are written by hand in the real line shape; no model is called and no c
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import causes
 from tempergraph.improve.record import read_findings, record_exit
+from tempergraph.run.runner import resume
+from tempergraph.store.layout import state_root_path
 
-from .test_run import with_outcome_spec
+from .test_repeated_block_pause import drive, review_spec, rv
+from .test_run import NO_SLEEP, registry, with_outcome_spec
 
 
 def judged(unit: str, grades: dict[str, str], blockers: tuple[str, ...], *, attempt: int = 1,
@@ -78,6 +82,36 @@ def test_jff_ac1_a_flip_needs_the_cited_file_to_be_identical(tmp_path: Path) -> 
     (line,) = same.values()
     assert (line["class"], line["side"], line["count"], line["failed"]) == ("fault", "workflow", 1, ["c1"])
     assert named(exit_of(tmp_path, "S-2", pair(1)), "judge_flip") == {}
+
+
+def test_jff_ac4_the_answer_reaches_the_finding_once_the_pause_is_answered(repo: Path) -> None:
+    """AC 6, JFF-AC4 (JFF-B7): the finding is made at the exit that pauses, before any answer; the exit after the
+    decision gives it the operator reason."""
+    out, ex = drive(repo, [rv("UNMET", "MET"), rv("UNMET", "MET")])
+    assert out.payload["reason"] == "block_repeat", out.message
+
+    def answers() -> dict[str, int]:
+        (f,) = [x for x in read_findings(state_root_path(repo), "demo", "T-1")
+                if x["cause"] == "judge_repeated_block:c1"]
+        return dict(f["repeat_facts"]["answers"])
+
+    assert answers() == {"not answered": 1}
+    resume(review_spec(), "T-1", repo, registry(ex), decision="stop",
+           settings=dataclasses.replace(NO_SLEEP, operator_reason="plan"))
+    assert answers() == {"plan": 1}
+
+
+def test_jff_ac1_a_childs_flip_is_the_child_workflows_finding(tmp_path: Path) -> None:
+    """JFF-AC1, JFF-AC2 (SWF-B9): a flip in a sub-workflow child's gate carries the child workflow's name and a
+    fingerprint of its own, and a parent's grade and a child's of one unit name make no flip."""
+    started = {"kind": "run_started", "children": {"sub": {"workflow": "kid", "workflow_version": "1"}}}
+    first = judged("a", {"c1": "PARTIAL"}, ("c1",))
+    then = judged("a", {"c1": "MET"}, (), attempt=2, files_since={"c1": {"cited": 1, "changed": 0}})
+    (own,) = named(exit_of(tmp_path, "P-1", [first, then]), "judge_flip").values()
+    (kid,) = named(exit_of(tmp_path, "K-1", [started, {**first, "child": "sub"}, {**then, "child": "sub"}]),
+                   "judge_flip").values()
+    assert (kid["workflow"], kid["child"]) == ("kid", "sub") and kid["fingerprint"] != own["fingerprint"]
+    assert named(exit_of(tmp_path, "M-1", [started, first, {**then, "child": "sub"}]), "judge_flip") == {}
 
 
 def test_jff_ac2_one_fingerprint_for_a_workflow_gate_criterion_and_fault_word(tmp_path: Path) -> None:

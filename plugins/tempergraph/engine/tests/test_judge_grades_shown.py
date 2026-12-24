@@ -16,8 +16,9 @@ from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import crit, two_step
 from .test_cli import cli
-from .test_judge_grades_kept import block, kept, met
-from .test_run import DRAFT, REVIEW, go, judge
+from .test_judge_grades_kept import CLEAN, block, drive, kept, met
+from .test_map import FAIL, THREE, item_ok, mapped, planner, run
+from .test_run import DRAFT, REVIEW, go, judge, verdict_block
 
 WHOLE = "w" * 350  # longer than the clip of the default documents
 
@@ -94,6 +95,51 @@ def test_sdf_ac13_a_pause_at_an_approval_has_no_grades() -> None:  # SDF-AC13
     got = _pause(two_step(), row({"unit": "review", "kind": "approval"}), snap, None,
                  datetime(2026, 11, 29, 12, 0, tzinfo=UTC))
     assert got is not None and "grades" not in got
+
+
+def test_sdf_ac13_an_approval_after_a_failed_then_a_passing_attempt_has_no_grades(repo: Path) -> None:  # SDF-AC13
+    spec = two_step()
+    units = dict(spec.units)
+    units["draft"] = dataclasses.replace(units["draft"], gate=dataclasses.replace(units["draft"].gate, approval=True))
+    spec = dataclasses.replace(spec, units=units)
+    out = go(repo, standin("claude", steps=[DRAFT, DRAFT], judges=[judge(verdict_block("UNMET")), judge()]), spec)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "approval", out.message
+    assert "grades" not in detail(repo, spec)["pause"]
+    code, js, err = cli(repo, None, "why", "demo/T-1", "--full", "--json", catalog=Catalog(specs={"demo": spec}))
+    assert code == 0, err
+    assert "grades" not in js["pause"]
+
+
+def test_gjf_ac7_an_attempt_of_a_mapped_item_shows_its_grades(repo: Path) -> None:  # GJF-AC7, AC 1
+    spec = mapped(check=None)
+    out, _ = run(repo, spec, [planner(THREE[:2]), item_ok(), item_ok()], [judge(), judge(FAIL), judge(FAIL)])
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    code, doc, err = cli(repo, None, "status", "demo/M-1", "--detail", "--json", "--unit", "phase",
+                         catalog=Catalog(specs={"demo": spec}))
+    assert code == 0, err
+    attempts = [a for v in doc["units"][0]["visits"] for a in v["attempts"] if a["item"] == "p1"]
+    assert [[g["criterion"] for g in a["judge"]["grades"]] for a in attempts] == [["c-item"], ["c-item"]]
+    assert [g["criterion"] for g in doc["pause"]["grades"]] == ["c-item"]
+
+
+def test_gjf_ac7_a_pause_says_the_judge_gave_no_evidence_for_a_blocker(repo: Path) -> None:  # AC 1 (GJF-B11)
+    first = block([{"status": "UNVERIFIABLE", "place": "notes.md:1"}])
+    out = go(repo, standin("claude", steps=[DRAFT], judges=[judge(first)]))
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    words = "UNVERIFIABLE: the judge gave none"
+    assert words in detail(repo, two_step())["pause"]["lines"][0]
+    code, text, err = cli(repo, None, "why", "demo/T-1")
+    assert code == 0, err
+    assert words in text
+
+
+def test_gjf_ac2_an_attempt_that_passed_after_a_reread_gets_no_judgement_file(
+        repo: Path, tmp_path: Path) -> None:  # GJF-AC2 (GJF-B2)
+    unread = {"status": "PARTIAL", "unread": True, "evidence": "not opened", "place": "notes.md", "fix": "open it"}
+    out, _ = drive(repo, [block([unread, met(), met()]), CLEAN], steps=2)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert kept(repo) is not None  # the replaced first grade is kept
+    assert build_judgement_files(run_dir(state_root_path(repo), "demo", "T-1"), tmp_path / "reading") == []
 
 
 def test_gjf_ac8_a_judgement_file_names_severity_and_the_words_for_absence(repo: Path, tmp_path: Path) -> None:  # GJF-AC8
