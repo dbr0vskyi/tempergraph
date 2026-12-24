@@ -54,7 +54,8 @@ def test_one_row_over_the_limit_fails_with_both_numbers_and_the_remedy(tmp_path:
     assert len(_items(tmp_path, note)) == limit + 1
     assert failed.message == f"the note lists {limit + 1} rows to read and the reading step takes {limit}"
     fix = failed.fix.lower()
-    for part in ("merge rows", "into one row with one number", "covered with its place", "covered row still counts",
+    for part in ("merge rows that one reading of the same place answers into one row with one number",
+                 "a row already answered as covered with its place", "covered row still counts",
                  "never drop an open question"):
         assert part in fix, part
     assert len(failed.fix) <= 200  # the engine cuts a longer fix
@@ -102,13 +103,18 @@ def test_the_edited_specs_stay_within_budget_and_define_each_behaviour_once() ->
         assert re.search(rf"\bPRL-B{number}\b", named), number
 
 
-def test_the_triage_prompt_says_the_number_the_check_uses_and_how_to_stay_within_it() -> None:
+def test_the_triage_prompt_says_the_number_the_check_uses_and_how_to_stay_within_it(tmp_path: Path) -> None:
     # AC 4, AC 6, PRL-AC24, ts-tri-told
     prompt = (ROOT / "prompts" / "triage.md").read_text(encoding="utf-8")
     (told,) = [s for s in re.split(r"(?<=\.)\s+|\n", prompt) if "rows to read" in s]
     assert [int(n) for n in re.findall(r"\b\d+\b", told)] == [checks.reading_limit()]
-    for part in ("merge rows that one reading", "into one row with one number", "never drop an open question"):
+    for part in ("merge rows that one reading of the same place answers into one row with one number",
+                 "never drop an open question"):
         assert part in told, part
+    ex = reading.Stand()
+    reading._run(tmp_path, ex)
+    (brief,) = ex.prompts("triage")
+    assert told in brief  # the step that writes the note is given the sentence
 
 
 # -- guards: what the reading step takes does not change --------------------------------------------------------------

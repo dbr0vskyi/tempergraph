@@ -7,7 +7,7 @@
 | AC 1 | done | `plugins/temperspec-tgraph/tests/test_reading_limit.py::test_one_row_over_the_limit_fails_with_both_numbers_and_the_remedy` |
 | AC 2 | done | `plugins/temperspec-tgraph/tests/test_reading_limit.py::test_the_check_follows_the_number_the_workflow_declares` |
 | AC 3 | done | `plugins/temperspec-tgraph/tests/test_reading_limit.py::test_the_preview_lists_the_same_finding_as_the_gate` |
-| AC 4 | done | No public entry point shows what the prompt says to a model without a live session, so `test_reading_limit.py` compares the prompt file's sentence with the check's number. |
+| AC 4 | done | `plugins/temperspec-tgraph/tests/test_reading_limit.py::test_the_triage_prompt_says_the_number_the_check_uses_and_how_to_stay_within_it` |
 | AC 5 | done | `plugins/temperspec-tgraph/tests/test_reading_limit.py::test_the_reading_step_takes_twenty_rows_and_refuses_a_longer_list_unread` |
 | AC 6 | done | `plugins/temperspec-tgraph/tests/test_reading_limit.py::test_a_note_with_exactly_the_limit_passes_the_form` |
 | AC 7 | done | The budget, the ids and the fact count are properties of the repository's documents that no user or caller runs; `test_reading_limit.py` and `test_gate_criteria.py` read them directly. |
@@ -20,7 +20,9 @@ The phases ran only their own test files. The three commands of the plan run onc
 - `python .github/check-versions.py --base origin/main --head HEAD`: not run by the phases
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_version_places.py tests/test_spec_form.py`: not run by the phases
 
-The installed copy of the rules under `.claude/rules/temperspec/` was not refreshed in the session; the plan leaves it to the declared regeneration `temperspec-rules-copy`, and the test that compares the two copies is expected to fail until it has run.
+After the review, `tests/test_reading_limit.py` ran again with the stronger assertions of the remedy and of the triage brief: 9 passed.
+
+The installed copy of the rules under `.claude/rules/temperspec/` is left to the declared regeneration `temperspec-rules-copy`, as the plan says.
 
 ## Deviations
 
