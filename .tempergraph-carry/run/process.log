@@ -950,3 +950,305 @@ continue with: tempergraph run temperspec <request> --continues temperspec/tel2 
 left out: units 4
   next: tempergraph status temperspec/tel2 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/tel2",
+  "message": "temperspec/tel2 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "review_verdict",
+    "item": null,
+    "reason": "block_repeat",
+    "artifacts": [],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:286",
+        "problem": "finding 1: wrong result after a killed run. A process killed inside a session leaves `attempt_start` with no `agent_run`, and the resume reruns that node under the same session key (the attempt numbe\u2026",
+        "fix": "resolve the finding"
+      },
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:367",
+        "problem": "finding 2: missing result. `answer` spans are made only from `human` records, but a resume of a `--pause-before` breakpoint with `--decision proceed` writes none (`run/runner.py:1268` sets no graph i\u2026",
+        "fix": "resolve the finding"
+      },
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/observe/telemetry/verbs.py:116",
+        "problem": "finding 3: spans are lost silently in `stats export`. `delivery.deliver` counts in `tally.failed` the spans that could not be encoded or could not be written to the outbox (for example on a full disk\u2026",
+        "fix": "resolve the finding"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--tel2",
+    "resume": "tempergraph resume temperspec tel2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "block_repeat": [
+      {
+        "criterion": "ts-rev-blockers",
+        "visits": [
+          {
+            "visit": 1,
+            "cost": null,
+            "completeness": "incomplete"
+          },
+          {
+            "visit": 2,
+            "cost": null,
+            "completeness": "incomplete"
+          }
+        ],
+        "cost": null,
+        "completeness": "incomplete"
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/tel2 --detail --unit review_verdict",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/tel2",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "review_verdict",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "block_repeat",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:plan",
+        "back:code",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:286: finding 1: wrong result after a killed run. A process killed inside a session leaves `attempt_start` with \u2026",
+        "2. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:367: finding 2: missing result. `answer` spans are made only from `human` records, but a resume of a `--pause-b\u2026",
+        "3. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/observe/telemetry/verbs.py:116: finding 3: spans are lost silently in `stats export`. `delivery.deliver` counts in `tally.failed` the span\u2026"
+      ],
+      "block_repeat": [
+        {
+          "criterion": "ts-rev-blockers",
+          "visits": [
+            1,
+            2
+          ],
+          "cost": null
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 2,
+      "check": {
+        "result": "FAIL",
+        "environmental": false,
+        "failed": [
+          "ts-rev-blockers"
+        ],
+        "evidence": "Blocking findings, go back to the `code` step: Blocking findings, go back to the `code` step: 1. `plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:286` wrong result after a kille\u2026",
+        "output": null
+      },
+      "judge": null,
+      "gate": {
+        "verdict": "BACK",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-rev-blockers"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "BACK"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 56.981175,
+      "estimated": 42.058997,
+      "incomplete": false,
+      "sessions": 87
+    },
+    "budgets": [
+      {
+        "name": "triage.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "upstream_refuted"
+      },
+      {
+        "name": "phase.loops.expand",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "code.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "review_verdict.loops.code",
+        "used": 1,
+        "limit": 1,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "phase",
+        "figure": 16.343327,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 11.439849,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 10.695646,
+        "completeness": "complete"
+      },
+      {
+        "name": "independent_review",
+        "figure": 4.937616,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 3,
+      "last_seq": 602
+    },
+    "events": [
+      "599 2026-12-24T23:40:57.862Z paused at review_verdict (escalation): tempergraph resume temperspec tel2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environm\u2026",
+      "598 2026-12-24T23:40:57.861Z gate review_verdict: BACK -> human",
+      "597 2026-12-24T23:40:57.849Z check review_verdict: FAIL",
+      "595 2026-12-24T23:40:57.227Z gate independent_review: PROCEED -> review_verdict",
+      "590 2026-12-24T23:40:29.350Z check independent_review: PASS",
+      "583 2026-12-24T23:34:50.403Z entered independent_review (visit 2, from proceed)"
+    ],
+    "events_command": "tempergraph events temperspec/tel2 --since 582",
+    "resume": [
+      "tempergraph resume temperspec tel2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/tel2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 4
+    }
+  }
+}
+temperspec/tel2: temperspec/tel2 is waiting for a person
+  tempergraph resume temperspec tel2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/tel2 (temperspec)
+state: paused
+version: 0.10.0+b961d125b632 registered: 0.11.0+41f443a3547b
+exit: 3 reason: escalation
+stopped at: review_verdict
+pause: escalation, reason block_repeat
+decisions: proceed, retry, back:plan, back:code, stop
+blockers:
+  1. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:286: finding 1: wrong result after a killed run. A process killed inside a session leaves `attempt_start` with …
+  2. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:367: finding 2: missing result. `answer` spans are made only from `human` records, but a resume of a `--pause-b…
+  3. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/observe/telemetry/verbs.py:116: finding 3: spans are lost silently in `stats export`. `delivery.deliver` counts in `tally.failed` the span…
+  block repeat, ts-rev-blockers: visits 1, 2, cost not recorded
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 2
+check: FAIL, environmental False
+failed criteria:
+  ts-rev-blockers
+evidence: Blocking findings, go back to the `code` step: Blocking findings, go back to the `code` step: 1. `plugins/tempergraph/engine/src/tempergraph/observe/telemetry/spans.py:286` wrong result after a kille…
+nothing was judged
+gate: BACK -> human
+earlier attempts:
+  attempt 1: check FAIL, failed ts-rev-blockers, judged not recorded, gate BACK
+budgets:
+  triage.retries: used 2 of 2, cause blockers
+  read_gap.retries: used 1 of 2, cause check_fail
+  discovery.retries: used 1 of 2, cause blockers
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause upstream_refuted
+  phase.loops.expand: used 1 of 1, cause upstream_confirmed
+  code.retries: used 1 of 2, cause check_fail
+  review_verdict.loops.code: used 1 of 1, cause check_fail
+units by cost:
+  phase: 16.343327 (complete)
+  read_gap: 11.439849 (complete)
+  discovery: 10.695646 (complete)
+  independent_review: 4.937616 (complete)
+cost: reported 56.981175, estimated 42.058997, incomplete False, sessions 87
+run: engine 0.14.0, segment 3, last seq 602
+last records:
+  599 2026-12-24T23:40:57.862Z paused at review_verdict (escalation): tempergraph resume temperspec tel2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environm…
+  598 2026-12-24T23:40:57.861Z gate review_verdict: BACK -> human
+  597 2026-12-24T23:40:57.849Z check review_verdict: FAIL
+  595 2026-12-24T23:40:57.227Z gate independent_review: PROCEED -> review_verdict
+  590 2026-12-24T23:40:29.350Z check independent_review: PASS
+  583 2026-12-24T23:34:50.403Z entered independent_review (visit 2, from proceed)
+read on with: tempergraph events temperspec/tel2 --since 582
+resume:
+  tempergraph resume temperspec tel2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/tel2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 4
+  next: tempergraph status temperspec/tel2 --detail --unit review_verdict
+        tempergraph attention
