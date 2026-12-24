@@ -20,26 +20,28 @@ Measured on 2026-12-24 on the run's machine (Raspberry Pi, 4 cores, Python 3.13.
 | Preview writes no state (`test_self_check.py`) | `SqliteSaver.put` sleeps 0.5 s | failed: `demo.sqlite-shm` and `demo.sqlite-wal` differ between the two hashes (a save of the run and a reader's side files) | passed |
 | Run detail (`test_detail.py`) | 2 s sleep in each build | failed: 12.398 s against a calibration of 0.535 s, 23.2 times, over K 8 (the clock) | the four new cases passed |
 | Slowest tests (`test_package_suite_runner.py`) | 0.5 s teardown after every test | failed: all 20 listed lines were `teardown`, no `call` line (real durations) | passed |
-| Hook failure (`test_supervision_cost.py`), `end` case | 30 s wait in the failing run only, not through `time.sleep` | failed: 31.994 s against 2.095 s, 15.3 times, over K 5 (the clock) | passed |
-| `now` stop record (`test_stop_now_reaches_sessions.py`) | 2.5 s delay in the watcher's check, after the request is taken and before it is recorded | failed: no `stop_requested` record within the 2 s window (the clock) | passed |
-| `now` stop record, same test | 2.5 s delay in the watcher's check, before the request is taken | passed by chance (a check already stalled took the request soon after it was written) | passed |
+| Hook failure (`test_supervision_cost.py`), `end` case | the first failing run pinned to one CPU beside 32 busy processes pinned there (waiting for a processor) | failed: 21.243 s against 2.096 s, 10.1 times, over K 5 | passed |
+| `now` stop record (`test_stop_now_reaches_sessions.py`) | once the request is written, the watcher's thread at nice 19 on one CPU beside 16 busy processes (waiting for a processor) | failed: no `stop_requested` record within the 2 s window | **failed**: the check it took as the one that took the request ran on `MainThread` (see the notes) |
 | `status`, `wait`, detail change nothing (`test_durability.py`) | none | new test, no old form | |
 | Hook criterion states no seconds (`conftest.py`) | none | a text test; its old form also read RDD-AC2, no dependency on time or side files | |
 
-Two injections differ from the plan's:
+The hook test and the `now` stop record both depended on waiting for a processor. Old forms are those of the run's base commit.
 
-- Hook: with the plan's 1 s sleep the old form passed, since a healthy run takes about 2 s here and K is 5. The 30 s wait stands for waiting for a processor.
-- Stop: the new form passed under both delays, each a temporary 2.5 s sleep in `StopWatcher.check`, one ahead of `take_stop` (the call took 7.66 s) and one after `take_stop` returns the request and before `on_take` records it (4.19 s); without a delay it took 1.74 s.
+- Hook, load: the old form passed beside 8 busy processes (5.129 s against 1.911 s) and beside 16 (10.080 s against 2.307 s), and failed beside 32. The new form passed at each of the three.
+- Hook, a late product: with a 30 s `threading.Event().wait` in the failing append, the new form failed (31.958 s against 1.380 s, 23.2 times).
+- Stop, load: beside 8 busy processes the old form recorded after 2.006 s (failed) in one run and after 1.082 s (passed) in another, so 16 is the number used.
+- Stop, load, **defect in the new form**: it failed beside 8 and beside 16. It takes the first appended check that returned a request as the one that took it. A starved watcher's check is appended after the main thread's boundary check, which returns the request the watcher already took. In one run beside 8 the watcher had recorded after 1.776 s, with the session alive and the record in the log, and the test still failed on the thread name. The product did what RCT-AC14 asks in that run; the test is at fault.
+- Stop, a late product, one temporary change at a time in `durability/control.py`: the new form failed under each. A 2.5 s sleep ahead of `take_stop` (recorded 3.498 s after the request), a 2.5 s sleep between `take_stop` and `on_take` (3.491 s), and `self._done.wait(self.poll_s * 3)` (waits of 3.0 s). The old form passed under the first sleep (0.752 s).
 
 ### Repeats
 
 | Series | Alone | Beside a busy process on every core |
 |---|---|---|
 | Preview writes no state | 50 of 50, 872.80 s (5 batches of 10) | 50 of 50, 1,044.95 s (10 batches of 5) |
-| `now` stop record | 50 of 50, 220.54 s | 50 of 50, 77.30 s |
+| `now` stop record | not run | not run |
 | `status`, `wait`, detail change nothing | 50 of 50, 23.69 s | 50 of 50, 26.29 s |
-| Hook failure, all five cases | 50 of 50 for each case, 623.33 s together with the row below (5 batches of 10) | 50 of 50 for each case, 760.89 s together with the row below (5 batches of 10) |
-| Hook criterion states no seconds | 50 of 50, in the same commands as the row above | 50 of 50, in the same commands as the row above |
+| Hook failure, all five cases | not run | not run |
+| Hook criterion states no seconds | not run | not run |
 | Run detail leaves the state root unchanged | 50 of 50, 274.43 s (5 batches of 10) | 50 of 50, 397.01 s (5 batches of 10) |
 | Run detail reads the log at most twice, `paused and lengthened` | 50 of 50, 336.49 s (10 batches of 5) | 50 of 50, 304.76 s (10 batches of 5) |
 | Run detail reads the log at most twice, `runner lost` | 50 of 50, 511.33 s (10 batches of 5) | 50 of 50, 514.89 s (10 batches of 5) |
@@ -53,8 +55,6 @@ The preview's series alone was preceded by one more batch of 10, which passed an
 In rounds 1 to 25 of the slowest-tests list alone, the batches took 112.40, 110.37, 111.20, 146.43 and 217.48 s. The session ran nothing beside them; the cause of the rise was not looked into.
 
 The series alone of the run detail's work count also took longer (826.70 s) than its loaded series (717.50 s). The session ran nothing beside it; the cause was not looked into.
-
-The `now` stop series took longer alone than under load (the loaded series was run twice, 77.45 s and 77.30 s, the second time checking that every busy process was still running when the last round ended). The cause was not looked into.
 
 The loaded series of the `paused and lengthened` byte count was also no slower than its series alone; each of its commands checked at its end that every busy process was still running. The cause was not looked into.
 
