@@ -15,7 +15,7 @@
         "reason": "only the version number and the notes file change; no setting, declaration or stored document of a workflow changes"
       },
       "proof": [],
-      "line": "The package version 0.10.0 is opened; its change notes start here.",
+      "line": "This entry only opens the version; the changes of 0.10.0 are the entries below.",
       "group": "Release notes",
       "note": "The version is raised from 0.9.1 to 0.10.0 so that the next changes land in a new notes file. No behaviour of the package changes."
     },
@@ -31,7 +31,7 @@
         "action": "none",
         "reason": "the gate and the brief of one reading step of the package; no setting or stored document of a run changes"
       },
-      "line": "A reading step that runs out of retries now pauses for you; it no longer ends the run.",
+      "line": "A reading step that runs out of retries now pauses for you and is told the check's findings first; it no longer ends the run.",
       "group": "Reading a gap",
       "proof": [
         "GFC-AC11",
@@ -52,8 +52,8 @@
         "action": "none",
         "reason": "a thread in flight at code follows the engine's rule for a changed workflow"
       },
-      "line": "The code gate declares readers: one read-only session for each place over the judge's budget, before the judge.",
-      "group": "Setup",
+      "line": "The code gate reads each place over the judge's budget in its own session before the judge, so more of the change is read before grading.",
+      "group": "Code gate",
       "proof": [
         "JPL-AC4",
         "JPL-AC5"
@@ -72,7 +72,7 @@
         "action": "none",
         "reason": "the check and the brief of one reading step and a read-only command line of the package; no setting or stored document of a run changes"
       },
-      "line": "A reading may cite a path that ends one tracked file, and the first-attempt count of its checks can be printed.",
+      "line": "A reading may cite a short path that ends exactly one tracked file, and the first-attempt count of its checks can be printed.",
       "group": "Reading a gap",
       "proof": [
         "GFC-AC14",
@@ -96,7 +96,7 @@
         "action": "none",
         "reason": "the pass starts the repository's declared commands as before; with the engine's verification the records are no longer rewritten for a time alone; no setting or stored document changes"
       },
-      "line": "A code attempt that changes no stamped content no longer gets a new commit of regenerated files, so fewer test suites run again.",
+      "line": "A code attempt that changes no stamped content gets no commit of regenerated files, so fewer test suites run again.",
       "group": "Runs",
       "proof": [
         "RGN-AC22"
@@ -126,9 +126,28 @@
     }
   ],
   "release": {
-    "summary": "The package version 0.10.0 is opened; the entries below list the changes of the package since 0.9.1.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person.",
+    "summary": "Fewer stops and fewer wasted suite runs. A reading step out of retries pauses for you instead of ending the run, a triage note with too many items is corrected inside triage, and the code gate reads more places before its judge grades. A code attempt that changes no stamped content starts no new test suite run. The package still needs engine 0.12.1; that last saving needs 0.13.0.",
     "highlights": [
-      "The change notes of 0.10.0 start here."
+      "A reading step that runs out of retries pauses for you instead of ending the run; `retry` runs that item alone and `rewind:read_gap` runs the reading again, and the retry's brief tells the step to read the check's findings first.",
+      "A triage note that lists more items than the reading step takes is corrected inside triage, with both numbers named, and no longer stops the run at the reading step.",
+      "More places are read before the code gate's judge grades: each related spec that names touched code, and each file beyond the judge's budget, gets a read-only session first.",
+      "Fewer needless suite runs: a code attempt that changes no stamped content gets no commit of regenerated files, so an earlier result of a command stays reusable.",
+      "A reading may cite a short path when it ends exactly one tracked file, and a finding that names a file the task creates is no longer refused as missing."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.10.0-5"
+        ],
+        "text": "The saving of suite runs needs engine 0.13.0, whose verification leaves unchanged records alone. The package itself still states `min_engine` 0.12.1, and on an older engine an attempt may still get a regeneration commit as before. Update the plugin and the engine together."
+      },
+      {
+        "ids": [
+          "E0.10.0-2"
+        ],
+        "text": "A thread that used to end at a reading step with exit 5 now pauses with kind `budget`; answer it with `retry` for that item or `rewind:read_gap`."
+      }
     ]
   }
 }

@@ -15,7 +15,7 @@
         "reason": "only the version number and the notes file change; no setting, declaration or stored document of a workflow changes"
       },
       "proof": [],
-      "line": "The engine version 0.13.0 is opened; its change notes start here.",
+      "line": "This entry only opens the version; the changes of 0.13.0 are the entries below.",
       "group": "Release notes",
       "note": "The version is raised from 0.12.1 to 0.13.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
     },
@@ -32,8 +32,8 @@
         "reason": "documents only; no setting, declaration, verb or stored document changes"
       },
       "proof": [],
-      "line": "Specification only, not yet built: a trial may run one step and its check on reviewed step cases, beside the whole-run trial.",
-      "group": "Improvement loop",
+      "line": "A specification for testing one step and its check on reviewed cases, beside the whole-run trial. No command uses it yet.",
+      "group": "Groundwork, not built yet",
       "note": "Two new specifications, step-level trials and trial case intake and review, and one decision record describe a trial that runs one step and its check on reviewed step cases, graded by the check alone, with a noise floor, a guard against a changed grader and an outcome field that says what is not known. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and no trial runs at a step."
     },
     {
@@ -49,8 +49,8 @@
         "reason": "documents only; no setting, declaration, verb or stored document changes"
       },
       "proof": [],
-      "line": "Specification only, not yet built: step-level trials get rate guards with margins, a noise run before spend and a stated chance of showing an improvement.",
-      "group": "Improvement loop",
+      "line": "That step-trial specification gains rate guards, a noise run before any spend and a stated chance of showing a real improvement.",
+      "group": "Groundwork, not built yet",
       "note": "A design review found that the step-level trial specifications let a guard fire on noise, let a pause, a narrowed step or a lower cost win, spend before a noise run existed and leave the strength of a verdict unstated. The specifications and the decision record now state rate guards with margins, pauses counted against their arm, cost as a guard only, a noise run and a discriminating share before spend, the cases that count, the chance of a verdict and an outcome field that the loop does not turn into a pull request while it is unknown. They are a specification, not yet built: no verb, setting or behaviour of the engine changes."
     },
     {
@@ -79,8 +79,8 @@
         "AGO-AC17",
         "AGO-AC18"
       ],
-      "line": "The engine can state what it would give Antigravity for a step and a read-only session in a test only; no user-visible behaviour changes.",
-      "group": "Runs",
+      "line": "The engine can state what it would give Antigravity for a step, in a test only; nothing you run changes.",
+      "group": "Groundwork, not built yet",
       "note": "A new module of the executors folder returns the arguments, working directory and settings for a step or a read-only session, or the refusal confinement_unavailable, and lists what it cannot enforce. A soft denial now names the engine's tool, and a failed call of an undeclared tool is the class rule_denied. The Antigravity declaration no longer claims allow rules. No executor registers any of it and no verb calls it, so no run, setting or document changes."
     },
     {
@@ -95,8 +95,8 @@
         "action": "none",
         "reason": "a stamp and an authoring record that hold the same content are no longer rewritten; no setting, declaration or stored document needs a change, and no reader of either file uses its time as a freshness window"
       },
-      "line": "Verifying a package again with nothing changed no longer rewrites its stamp and authoring files, so a run's tree stays the same.",
-      "group": "Runs",
+      "line": "Verifying a package again with nothing changed leaves its stamp and authoring files alone, so a stored command result can stay reusable.",
+      "group": "Checks",
       "proof": [
         "AVR-AC5",
         "AVR-AC6"
@@ -124,7 +124,7 @@
         "TRS-AC6",
         "TRS-AC7"
       ],
-      "line": "Commands that run a few test files, or that earlier runs show quick, start at once beside another run's suite; whole suites still take turns.",
+      "line": "Commands that run a few test files, or that earlier runs show to be quick, start at once beside another run's suite; whole suites still take turns.",
       "group": "Runs",
       "note": "A command under a declared long prefix is short, and takes no turn, when its words after the prefix are existing test files of a form listed under test_file_commands (up to run.command_turn_short_files, 40), or when the thread's records show every earlier run within run.command_turn_short_share of its seconds. A prefix alone, an unknown command and a command a record shows long or killed keep taking the turn. At most run.command_turn_short_slots (2) short commands of other runs run at once. A command that runs past the share is long from its next start, and nothing is killed for it. The turn_wait records and the check's command entries now say why with one word: declared, recorded_long, recorded_short or listed_files. A command that asked for reuse now takes its reuse key when it starts, after any wait; if the tree changed meanwhile, its stored run names the tree it ran on and is marked tree_moved, so a gate never passes on a command that did not run on the tree it judges."
     },
@@ -143,7 +143,7 @@
       "proof": [
         "MAP-AC18"
       ],
-      "line": "`why` and `attention` now name every mapped item that waits for you, each with its own blockers, command and waiting time.",
+      "line": "`why` names each waiting item of a mapped step with its own blockers and command, and `attention` gives each its waiting time.",
       "group": "Runs",
       "note": "When two or more items of a mapped unit spend their retries together, `why` showed the first item's place with the blockers of the newest pause in the log, and `attention` listed the other items without a waiting time or age. Now `why` shows the first item with its own blockers and gives each other waiting item in `also_pending` (and in the text form under `also waiting:`) with its own blockers and the resume command that `resume` accepts, cut, and counted in `left_out`, only when the document must be cut to size; `attention` gives every item the time its pause began, its age and its reason. `status` and `facts` already listed every item; an answer for one item still leaves the others pending."
     },
@@ -178,7 +178,7 @@
         "OSO-AC14",
         "OSO-AC15"
       ],
-      "line": "A repository may declare an outside source per command prefix; with `run.outside_results` on, its result is used only when tied to the tree.",
+      "line": "An outside source you declare, such as one reading your CI result, can stand in for a command's run; off by default, and only for a result tied to the same tree.",
       "group": "Checks",
       "note": "A repository declares `outside_sources` in `tempergraph.commands.json` (`prefix`, `command`, `name`, `bound_s`) and sets `run.outside_results` to true. A check's command with reuse on a clean workspace at a commit then asks the source for the result of the same tree; the answer is used only when it names the commit the engine asked about (the head commit), the same command and a commit whose tree ties to the workspace's, and the run says `reused` with the source named. A source that is absent, slow, unreadable or answers for another commit or another tree is never used: the command runs on the machine as before and its run records why. A source's call takes no turn and the setting is off by default. The declaration and the source's program are those of the run's base commit: a later change in the workspace has no effect and is shown as `declaration_differs`. A program of the repository starts only when it is unchanged from the base commit (otherwise `source program changed`), a program outside the repository only by an absolute path under a folder of `run.outside_program_folders`, and a run with no base commit asks no source (`no base commit`). A source starts in a layout of the base commit's files, kept away from the workspace in the state root and removed when the run ends (a pause keeps it). A source can rely on those files and on the four variables the engine hands it; it cannot rely on anything of the workspace (no file a step wrote or changed, no virtual environment, no search-path entry in it). When the layout cannot be made, or the state root lies inside the workspace (a run in the main checkout, not in a worktree), no source starts, the command runs on the machine and the run says `no base layout`, so outside results need a run in a worktree; a run whose source started records `isolation` `base layout`."
     },
@@ -200,7 +200,7 @@
         "IMD-AC9",
         "IMD-AC10"
       ],
-      "line": "`attention` and `report --loop` name a hold unavailable for 2 passes in a row; filed findings with no fix print `no fix recorded yet`.",
+      "line": "`attention` and `report --loop` say when the loop's hold on findings failed twice in a row; findings with no fix read `no fix recorded yet`.",
       "group": "Improvement loop",
       "note": "attention prints one hold line, and its --json loop entry carries hold_unavailable with passes and since, for a workflow whose hold failed on 2 or more passes in a row; report --loop prints the same line and member under the workflow, whatever the window. The first good pass ends it and nothing is stored. report --loop opens each findings.json, run.jsonl and loop.jsonl once per call with the same output. A workflow with findings filed and no fix recorded prints precision: no fix recorded yet (N filed), and issue_precision holds a null value with not_derived no fix recorded yet."
     },
@@ -217,8 +217,8 @@
         "reason": "documents only; no setting, declaration, verb or stored document changes"
       },
       "proof": [],
-      "line": "Specified, not yet built: a thread exports as one trace to any OTLP receiver, with prompt and reply text only for the operator's own network.",
-      "group": "Runs",
+      "line": "A specification for exporting each run as one trace to a trace browser, with prompt and reply text only to your own machine or network.",
+      "group": "Groundwork, not built yet",
       "note": "Two new specifications, telemetry trace mapping and telemetry content levels, and changes to the telemetry export, security and central run stats specifications state how any workflow's runs are exported as one OpenTelemetry trace for each thread, readable in Arize Phoenix: every name in one table, the content levels none, messages and tools, the receivers a level above none accepts (loopback, private ranges, the carrier-grade range and hosts the operator lists), scrubbing and a size bound for text, export of stored threads and a reading verb for dropped spans. One decision record replaces the earlier decision that the export never carries content, and the running-workflows guide gains a section. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and an otlp sink is still refused."
     },
     {
@@ -235,7 +235,7 @@
       },
       "proof": [],
       "line": "The `evals` skill now says to re-score stale judges before a release and to read a failed session first; `release-content` shows judge states.",
-      "group": "Evaluation"
+      "group": "Judges and evals"
     },
     {
       "id": "E0.13.0-12",
@@ -278,7 +278,7 @@
         "EVS-AC17"
       ],
       "line": "A step case can now name a mapped step and the one item it runs on, so `evals run --kind step` tests one item alone.",
-      "group": "Evals",
+      "group": "Judges and evals",
       "note": "Until now a step case of a mapped step could not run: the map had no list to read. A case now holds `item`, a string or an object with an `id` and a `text`, in the form a map's list holds an item. Each trial runs the step once on that item in a fresh repository made from the case's workspace, with the unit's own prompt, check, judge and budgets, and records the same row as for any step. The list is read from the file the case's inputs name under the list's key, or from a list the trial writes when they name none. A case of a mapped step with no item or a wrong one, and a case of a step that is not mapped that holds an item, is listed invalid with its reason."
     },
     {
@@ -300,8 +300,8 @@
         "JCL-AC16",
         "JCL-AC17"
       ],
-      "line": "A judge runs at its declared effort; a score holds the dated model and the engine's judge instructions, and either changing marks it stale.",
-      "group": "Evals",
+      "line": "A judge now runs at the effort its workflow declares, and `evals bar` says in words why a score is stale.",
+      "group": "Judges and evals",
       "note": "On the claude executor every judge session now starts with the effort its declaration resolves to: a gate's judge, its re-ask and re-read and its readers, the judge of evals score and evals replay, the grading of an authoring seed and a proposal judge. Before, none of them was sent an effort, although a score row said so. The session's record names the declared effort, the options applied and, when it was not sent, why (unsupported_level or not_reported). The loop's own sessions without tools (session review, friction judge, artifact review) are still sent none, so the loop costs what it did; their records say held_for_owner. A score row now holds the dated model ids its sessions ran on and a digest of the engine's own judge instructions, and each judgement record holds that digest. evals bar reads stale, in words, when the engine's instructions change or the judge's latest run reports a dated model the score never ran on; a score written before this release holds no digest and reads stale until it is scored again. Proposal judges declare effort max by default, so they now cost more per proposal."
     },
     {
@@ -317,8 +317,8 @@
         "reason": "documents only; no setting, declaration, verb or stored document changes"
       },
       "proof": [],
-      "line": "Specification only, not yet built: judge evidence counts by its kind, and a person's label is welcome but never required when real runs exist.",
-      "group": "Improvement loop",
+      "line": "A specification for judging a judge from real runs, where a person's label counts when it exists and is never required.",
+      "group": "Groundwork, not built yet",
       "note": "A new specification of the evidence about a judge's judgements, changes to the specifications of judge labels and reliability, judge calibration, label proposals, evals, trial cases and caller provenance, and a new decision record describe five kinds of evidence and who decided each, when the records of real runs alone confirm or contradict a judged pass or block, how a case built with a known answer counts and the words a person reads for each judged gate. A person's label counts whenever it exists and is required nowhere. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and judges are graded and gates accepted as before."
     },
     {
@@ -334,8 +334,8 @@
         "reason": "documents only; no setting, declaration, verb or stored document changes"
       },
       "proof": [],
-      "line": "Specified, not yet built: the loop tries a prompt or lessons change on a share of real runs and keeps or reverts it by itself.",
-      "group": "Improvement loop",
+      "line": "A specification for the loop trying a prompt or lessons change on real runs and ending the try by itself.",
+      "group": "Groundwork, not built yet",
       "note": "Two specifications state what a tryout is, which runs use it, how a person is told and refuses, what is compared and how it ends; a decision record puts before the owner what a kept change gives a following run and the default of the switch. They are a specification, not yet built."
     },
     {
@@ -357,17 +357,62 @@
         "CRR-AC16",
         "CRR-AC18"
       ],
-      "line": "A command that reads a commit is run again when that commit moves, and its preview of uncommitted work never answers a gate.",
-      "group": "Runs",
+      "line": "A stored command result is not reused once a commit the command reads has moved, and a preview on uncommitted work never answers a gate.",
+      "group": "Checks",
       "note": "The key of a stored command result holds the commit each name in the command's words stands for, and `HEAD` for a prefix listed under `history_commands` in `tempergraph.commands.json`, also at the base commit, for a stored outside answer and for a run alone. A preview of such a command on uncommitted work says it judged the commit before the work, and no gate takes its run. A command that names no commit and has no listed prefix is reused as before. History that no word names and no prefix declares is not seen. A tied command runs once more after the upgrade."
     }
   ],
   "release": {
-    "title": "Version 0.13.0 opened",
-    "intro": "This version is opened for the next changes; its notes start here.",
-    "summary": "The engine version 0.13.0 is opened. No behaviour of the engine changes yet.",
+    "title": "Check results tied to the commit, less waiting, judges at declared effort",
+    "intro": "A command that reads a commit runs again when that commit moves, and a repository's own CI result can stand in for a long test suite. Quick commands start beside another run's suite, every waiting item is named, and judges run at the effort they declare. Some entries are specifications that are not built yet.",
+    "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **stale** judge score is one the engine no longer trusts as current; the **base** is the commit a run's change is measured from.",
+    "summary": "A passed check rests on the tree it judged: a stored command result is not reused after a commit the command reads has moved. A repository's own CI result can stand in for a long suite, quick commands no longer wait for another run's suite, every waiting item has its own command in `why`, and judges run at the effort their workflow declares.",
     "highlights": [
-      "The change notes of 0.13.0 start here."
+      "A passed check is easier to trust: a stored command result is not reused after a commit the command reads has moved, and a command whose tree changed while it waited is marked `tree_moved`, so no gate passes on it.",
+      "Your own CI can stand in for a long test suite. Off by default: set `run.outside_results` and declare `outside_sources` in `tempergraph.commands.json`. A result is used only when tied to the same tree, and the run needs a worktree.",
+      "Less waiting: a command that names only test files, or that earlier runs show to be quick, starts at once beside another run's suite. Whole suites still take turns.",
+      "Every waiting item is named: when several items of a mapped step wait for you, `why` shows each with its own blockers and resume command, and `attention` gives each its waiting time.",
+      "Judges run at the effort their workflow declares, where before none was sent an effort. `evals bar` now says in words why a score is stale, for example that the engine's judge instructions changed.",
+      "A new workflow starts with judge cases built from your met and unmet examples, and `author verify` says when the judges were not measured.",
+      "One item of a mapped step can be tested alone: a step case names the step and the item, and `evals run --kind step` runs it.",
+      "Verifying an unchanged package leaves its stamp and authoring files as they are, so a run's tree stays the same and a stored command result stays reusable."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.13.0-14"
+        ],
+        "text": "Every stored judge score reads stale after the upgrade, because scores written before hold no digest of the engine's judge instructions; score them again where you need a current state. Judges may now think longer and cost more, since their declared effort is sent; proposal judges declare `max` by default. The loop's own review sessions are unchanged."
+      },
+      {
+        "ids": [
+          "E0.13.0-17"
+        ],
+        "text": "A command that reads a commit runs once more after the upgrade, then is reused as before. A command that names no commit is tied only when its prefix is listed under `history_commands` in `tempergraph.commands.json`; history that no word names and no prefix declares is not seen."
+      },
+      {
+        "ids": [
+          "E0.13.0-8"
+        ],
+        "text": "To let an outside source supply results, declare `outside_sources` in `tempergraph.commands.json` in the commit your runs start from: a change made later in the workspace has no effect. Set `run.outside_results` to true and run in a worktree; a program inside the repository starts only when it is unchanged from that commit."
+      },
+      {
+        "ids": [
+          "E0.13.0-6"
+        ],
+        "text": "Nothing to do for quick commands. At most 2 short commands of other runs start at once (`run.command_turn_short_slots`); a command that runs past its share is treated as long from its next start, and nothing is killed for it."
+      },
+      {
+        "ids": [
+          "E0.13.0-2",
+          "E0.13.0-3",
+          "E0.13.0-4",
+          "E0.13.0-10",
+          "E0.13.0-15",
+          "E0.13.0-16"
+        ],
+        "text": "Not built yet: step-level trials, traces, judge evidence by kind, the loop trying its own changes and an Antigravity executor are specifications or tests only. No command or setting uses them in this version."
+      }
     ]
   }
 }
