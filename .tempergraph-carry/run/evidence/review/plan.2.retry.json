@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.2.retry",
+  "view_chars": 22222,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        4,
+        5,
+        6,
+        7,
+        25,
+        33
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        9,
+        11,
+        22,
+        25,
+        33
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        35
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        2,
+        10,
+        25
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        35
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        35
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        2,
+        3,
+        35
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "unclear",
+      "turns": [
+        35
+      ]
+    },
+    {
+      "item": "The previous attempt was not accepted",
+      "status": "followed",
+      "turns": [
+        10,
+        13,
+        19,
+        22,
+        25,
+        35
+      ]
+    }
+  ],
+  "none_found": true
+}

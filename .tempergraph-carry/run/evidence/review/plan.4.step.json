@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.4.step",
+  "view_chars": 22545,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Plan (task and triage note)",
+      "status": "followed",
+      "turns": [
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        1,
+        2
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        6,
+        7,
+        8,
+        10,
+        11,
+        59,
+        61,
+        82
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        61,
+        79,
+        82
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        85
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        15,
+        61
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        85
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        85
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        1,
+        2
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Why this unit runs again",
+      "status": "followed",
+      "turns": [
+        54,
+        85
+      ]
+    }
+  ],
+  "none_found": true
+}

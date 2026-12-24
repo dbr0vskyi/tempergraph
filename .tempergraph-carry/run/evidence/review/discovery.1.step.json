@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.step",
+  "view_chars": 88668,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        14,
+        18,
+        41,
+        132,
+        198,
+        207
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.65,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session peaked near 360k tokens, with about 310k used before the first write, so consider splitting gap closing by capability or having the step rely more on the reading sessions' findings instead of rereading them in one context."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        170,
+        193,
+        195
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.8,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The check preview was run twice before the hand-off existed, though the prompt says to run it after the hand-off is written, and the second run could only repeat the first failure."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        107,
+        108,
+        110,
+        112,
+        113,
+        115,
+        202,
+        207,
+        208
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The agent read the checker's source to learn the spec structure and sentence-length rules, so a preview that checks specs before the hand-off exists would likely save these turns."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        132,
+        139,
+        253
+      ]
+    },
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        198
+      ]
+    },
+    {
+      "item": "Procedure (steps 1-10)",
+      "status": "followed",
+      "turns": [
+        2,
+        14,
+        132,
+        150,
+        253
+      ]
+    },
+    {
+      "item": "Procedure step 11 / Check your work before you end",
+      "status": "not_followed",
+      "turns": [
+        170,
+        193,
+        262
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        132,
+        133,
+        134,
+        136,
+        253
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        253
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        170,
+        193,
+        262
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        170,
+        193,
+        262
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        264
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        262
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "unclear",
+      "turns": [
+        132,
+        139,
+        253
+      ]
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U9.1.step",
+  "view_chars": 11438,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        23
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        8,
+        14,
+        23
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        23
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        21
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        23
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

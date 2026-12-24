@@ -251,3 +251,154 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/st2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/st2 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "stopped_by_request",
+  "thread_id": "temperspec/st2",
+  "message": "temperspec/st2 stopped at a boundary (stopped_by_request); resume continues it",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/st2",
+    "workflow": "temperspec",
+    "state": "unfinished",
+    "workflow_version": "0.10.0+b961d125b632",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 4,
+    "exit_reason": "stopped_by_request",
+    "unit": "code",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": {
+      "unit": "ask_owner",
+      "item": null,
+      "kind": "input",
+      "reason": "input"
+    },
+    "attempt": {
+      "number": 1,
+      "check": null,
+      "judge": null,
+      "gate": null,
+      "repeat_cause": null,
+      "earlier": []
+    },
+    "cost": {
+      "reported": 45.862021,
+      "estimated": 34.426896,
+      "incomplete": false,
+      "sessions": 65
+    },
+    "budgets": [
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.loops.discovery",
+        "used": 1,
+        "limit": 1,
+        "cause": "defect_in"
+      },
+      {
+        "name": "phase.loops.plan",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 12.033626,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 11.630642,
+        "completeness": "complete"
+      },
+      {
+        "name": "plan",
+        "figure": 10.599193,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 7.336558,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 1,
+      "last_seq": 394
+    },
+    "events": [
+      "390 2026-12-24T04:22:33.683Z stop requested (now)",
+      "374 2026-12-24T00:28:53.920Z entered code (visit 1, from proceed)",
+      "373 2026-12-24T00:28:53.803Z gate phase[p3]: PROCEED -> code",
+      "368 2026-12-24T00:28:22.196Z check phase[p3]#1: PASS",
+      "362 2026-12-24T00:18:12.272Z gate phase[p2]: PROCEED -> phase",
+      "357 2026-12-24T00:17:15.744Z check phase[p2]#2: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/st2 --since 356",
+    "resume": [
+      "tempergraph resume temperspec st2"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/st2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {
+      "units": 3
+    }
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/st2: temperspec/st2 stopped at a boundary (stopped_by_request); resume continues it
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/st2 (temperspec)
+state: unfinished
+version: 0.10.0+b961d125b632 registered: 0.10.0+b961d125b632
+exit: 4 reason: stopped_by_request
+stopped at: code
+attempt: 1
+no check recorded
+nothing was judged
+no gate verdict recorded
+last answered pause: ask_owner, input, reason input
+budgets:
+  plan.retries: used 1 of 2, cause blockers
+  plan.loops.discovery: used 1 of 1, cause defect_in
+  phase.loops.plan: used 1 of 1, cause upstream_confirmed
+units by cost:
+  read_gap: 12.033626 (complete)
+  discovery: 11.630642 (complete)
+  plan: 10.599193 (complete)
+  phase: 7.336558 (complete)
+cost: reported 45.862021, estimated 34.426896, incomplete False, sessions 65
+run: engine 0.13.0, segment 1, last seq 394
+last records:
+  390 2026-12-24T04:22:33.683Z stop requested (now)
+  374 2026-12-24T00:28:53.920Z entered code (visit 1, from proceed)
+  373 2026-12-24T00:28:53.803Z gate phase[p3]: PROCEED -> code
+  368 2026-12-24T00:28:22.196Z check phase[p3]#1: PASS
+  362 2026-12-24T00:18:12.272Z gate phase[p2]: PROCEED -> phase
+  357 2026-12-24T00:17:15.744Z check phase[p2]#2: PASS
+read on with: tempergraph events temperspec/st2 --since 356
+resume:
+  tempergraph resume temperspec st2
+continue with: tempergraph run temperspec <request> --continues temperspec/st2 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 3

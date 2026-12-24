@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.1.step",
+  "view_chars": 27724,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        1,
+        4,
+        15,
+        20,
+        44
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.8,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The heavy phase took about 201k tokens of reading before the first write and ran 92 turns above 200k (peak 289k), so split such phases or give the step narrower pointers into the large files."
+    },
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        81,
+        84,
+        87,
+        126,
+        134
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.65,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The phase asks to grade a model unit with no judge, which the engine's validation refuses, and this plan gap surfaced only after the source changes were written."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        121,
+        124,
+        131,
+        134
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The ruff import error reported at turn 121, apparently in the session's own change, was not fixed by any later edit."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        124,
+        127,
+        130
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Rows were marked while named test files still failed, against step 8, so the prompt should say how to mark when only some rows are blocked."
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        47,
+        48,
+        49,
+        50,
+        76
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Test runs outlasted the foreground timeout, so the session had to wait and read output files outside the workspace."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure: test first (steps 2-4)",
+      "status": "followed",
+      "turns": [
+        44,
+        45,
+        46,
+        47,
+        54
+      ]
+    },
+    {
+      "item": "Procedure: run tests and fix failures (step 6)",
+      "status": "unclear",
+      "turns": [
+        103,
+        121,
+        124
+      ]
+    },
+    {
+      "item": "Procedure: check specs the plan does not name (step 7)",
+      "status": "unclear",
+      "turns": [
+        120
+      ]
+    },
+    {
+      "item": "Procedure: mark rows in one edit after tests pass (step 8)",
+      "status": "not_followed",
+      "turns": [
+        124,
+        127,
+        130
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        121,
+        122,
+        131,
+        132
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        134
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        3,
+        47,
+        121,
+        122
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        44,
+        54
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        134
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "unclear",
+      "turns": [
+        134
+      ]
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "followed",
+      "turns": [
+        8,
+        14,
+        59,
+        62
+      ]
+    }
+  ],
+  "none_found": false
+}

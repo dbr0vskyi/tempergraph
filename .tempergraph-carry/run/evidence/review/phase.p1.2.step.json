@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.2.step",
+  "view_chars": 12881,
+  "observations": [
+    {
+      "category": "environment_fault",
+      "turns": [
+        15,
+        17,
+        18,
+        19,
+        21,
+        26
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The two phase test files reported 29 passes but the pytest process took over two minutes to exit, which cost extra turns of waiting, so check for a lingering thread or subprocess at test shutdown."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Phase",
+      "status": "followed",
+      "turns": [
+        1,
+        26
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        6,
+        15,
+        23,
+        24
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        23,
+        24,
+        26
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        26
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        7,
+        12,
+        15,
+        18
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "unclear",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        26
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        26
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        23,
+        24,
+        26
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "followed",
+      "turns": [
+        26
+      ]
+    }
+  ],
+  "none_found": false
+}

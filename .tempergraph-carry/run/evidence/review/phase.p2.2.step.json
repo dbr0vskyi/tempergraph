@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.2.step",
+  "view_chars": 17203,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        30,
+        35,
+        36,
+        38,
+        43,
+        46,
+        49,
+        51
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        3,
+        5,
+        28,
+        36,
+        43,
+        54
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        56
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        3,
+        5,
+        28,
+        36,
+        43,
+        54
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        6,
+        7,
+        8,
+        30,
+        35,
+        36
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        56
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        56
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        51,
+        54,
+        56
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "followed",
+      "turns": [
+        23,
+        35,
+        56
+      ]
+    }
+  ],
+  "none_found": true
+}

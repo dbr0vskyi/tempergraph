@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge",
+  "view_chars": 23686,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        4,
+        5,
+        52
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded all five criteria MET although the digest shows it read only 4 of the 7 changed files, and the view does not show whether the other 3 were documents its brief required it to open."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.1.step",
+  "view_chars": 17901,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        2,
+        54,
+        55,
+        56,
+        57
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.95,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session listed .claude/rules but never opened plan.rule.md with the read tool before writing the task rows, so consider injecting the rule text into the step or checking for the read before the first edit."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        7,
+        11,
+        15,
+        17,
+        18,
+        19,
+        20,
+        21,
+        54
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Reading large specs and source files took the context to about 193k tokens before the first write (peak about 205k), so consider expanding one phase per session or directing the step to read by symbol and range."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow",
+      "status": "not_followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        1,
+        4,
+        5,
+        30,
+        54,
+        55,
+        56,
+        57
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        54,
+        55,
+        56,
+        57,
+        59
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        59
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        54
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        59
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        59
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "not_followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": [
+        59
+      ]
+    }
+  ],
+  "none_found": false
+}

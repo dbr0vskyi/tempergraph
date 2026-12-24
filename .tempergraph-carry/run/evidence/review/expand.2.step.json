@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.2.step",
+  "view_chars": 14775,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        1,
+        7,
+        12,
+        17,
+        23,
+        28,
+        30
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.65,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session never opened a spec with the read tool before editing the plan, though procedure step 1 says to read the specs named in the plan's front matter; say whether this still applies when a visit only revisits existing rows."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Procedure 1: read the plan and its specs",
+      "status": "not_followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Procedure 2: open the files that rows name",
+      "status": "unclear",
+      "turns": [
+        7,
+        12,
+        13,
+        15,
+        16,
+        17,
+        22,
+        23
+      ]
+    },
+    {
+      "item": "Procedure 3: task tables",
+      "status": "followed",
+      "turns": [
+        30,
+        32
+      ]
+    },
+    {
+      "item": "Procedure 4: verification commands",
+      "status": "unclear",
+      "turns": [
+        8,
+        10,
+        19,
+        28
+      ]
+    },
+    {
+      "item": "Procedure 5: proof table",
+      "status": "unclear",
+      "turns": [
+        32
+      ]
+    },
+    {
+      "item": "Procedure 6: save the plan at the same path",
+      "status": "followed",
+      "turns": [
+        30
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        30,
+        32
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        32
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        10,
+        30
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        32
+      ]
+    }
+  ],
+  "none_found": false
+}

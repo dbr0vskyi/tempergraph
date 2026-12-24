@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.3.judge",
+  "view_chars": 17721,
+  "observations": [
+    {
+      "category": "environment_fault",
+      "turns": [
+        23,
+        56,
+        57
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The architecture evidence given to the judge was cut off after `ask-unit`, so it had to work out the remaining file owners' rules and records by its own searching."
+    },
+    {
+      "category": "judge_unread",
+      "turns": [
+        57,
+        58,
+        69
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the architecture criterion MET for 'the rows I could check', relying partly on search output for the owners missing from the truncated evidence instead of grading PARTIAL or showing that it had opened each owning spec."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

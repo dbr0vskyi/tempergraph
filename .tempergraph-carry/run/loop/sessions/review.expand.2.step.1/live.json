@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.expand.2.step.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 1671,
+  "turns_so_far": 1,
+  "pgid": 1293749,
+  "last_event_at": "2026-12-24T04:28:06.328Z",
+  "updated_at": "2026-12-24T04:28:06.329Z",
+  "pid": 1271896,
+  "ended": false
+}

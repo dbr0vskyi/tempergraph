@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p3.1.step",
+  "view_chars": 17411,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        64,
+        65,
+        67
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.7,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session set the plan's status to `completed` because every row carried a mark, though the procedure only tells a phase session to move `planned` to `in-progress`, so the prompt should say who may set `completed`."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        23,
+        27,
+        28,
+        33,
+        39
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session edited source files while the first test run was still unfinished, so it had not yet seen the new tests fail as the procedure requires before the code change."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure",
+      "status": "not_followed",
+      "turns": [
+        28,
+        39,
+        67
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        23,
+        44,
+        52,
+        59
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        67
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        23,
+        44,
+        52,
+        58,
+        59
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        22,
+        47
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        67
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "not_applicable",
+      "turns": [
+        5
+      ]
+    }
+  ],
+  "none_found": false
+}
