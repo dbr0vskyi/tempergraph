@@ -188,11 +188,41 @@ def test_config_errors_exit_2(repo: Path, tmp_path: Path, monkeypatch: pytest.Mo
     (home / "config" / "sinks.json").write_text(json.dumps({"schema_version": 1, "sinks": [dup, dup]}))
     code, _, err = cli(repo, None, "stats", "flush")
     assert code == 2 and "two sinks named 'team'" in err
-    (home / "config" / "sinks.json").write_text(json.dumps({"schema_version": 1, "sinks": [
-        {"name": "otel", "kind": "otlp"}]}))
-    assert cli(repo, None, "stats")[0] == 2
+    otel = {"name": "otel", "kind": "otlp"}
+    for bad in ([otel, otel], [dup, {**otel, "name": "No Slug"}], [dup, {"name": "x", "kind": "grpc"}],
+                [dup, {"name": "x", "kind": "directory"}]):  # CST-AC16: each refuses every sink
+        (home / "config" / "sinks.json").write_text(json.dumps({"schema_version": 1, "sinks": bad}))
+        assert cli(repo, None, "stats")[0] == 2, bad
+        assert cli(repo, None, "stats", "flush")[0] == 2, bad
     (home / "config" / "sinks.json").unlink()
     assert cli(repo, None, "stats", "--source", "nope")[0] == 2
+
+
+def test_an_otlp_entry_leaves_the_folder_sinks(repo: Path, tmp_path: Path,
+                                               monkeypatch: pytest.MonkeyPatch) -> None:  # CST-AC16, CST-AC17, AC 3
+    monkeypatch.setenv("TEMPERGRAPH_FLUSHER", "off")
+    team = tmp_path / "share"
+    team.mkdir()
+    home = machine(monkeypatch, tmp_path, "a", None)
+    (home / "config").mkdir(parents=True)
+    (home / "config" / "sinks.json").write_text(json.dumps({"schema_version": 1, "sinks": [
+        {"name": "team", "kind": "directory", "path": str(team)},
+        {"name": "obs", "kind": "otlp", "endpoint": "https://203.0.113.7", "content": "tools"}]}))
+    finished(repo, "T-1")
+    assert len(sinks.outbox(home, "team").read_text().splitlines()) == 1
+    assert not sinks.outbox(home, "obs").exists()
+    code, doc, err = cli(repo, None, "stats", "flush")
+    assert code == 0, err
+    assert [(s["name"], s["delivered"]) for s in doc["sinks"]] == [("team", 1)]
+    assert list(team.glob("machines/*/runs/*.jsonl")) and list(team.glob("machines/*/heartbeat.json"))
+    code, doc, err = cli(repo, None, "stats", "sync")
+    assert code == 0, err
+    assert [s["name"] for s in doc["sinks"]] == ["team"]
+    assert [p.name for p in (home / "fleet").iterdir()] == ["team"]
+    code, _, err = cli(repo, None, "stats", "--source", "obs")
+    assert code == 2 and "directory" in err
+    assert cli(repo, None, "stats", "--source", "obs", "--live")[0] == 2
+    assert cli(repo, None, "stats")[1]["totals"]["runs"] == 1
 
 
 def test_state_root_sink_overrides_home(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

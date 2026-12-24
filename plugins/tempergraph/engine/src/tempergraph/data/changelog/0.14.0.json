@@ -35,6 +35,31 @@
       "line": "Record a defect found after a run passed with improve defect and read it with improve defects; report --loop counts defects per run.",
       "group": "Improvement loop",
       "note": "improve defect records a defect found after a run passed, against a thread, unit and criterion, with closed words for kind, severity and decidability; improve defect-withdraw withdraws a record and improve defects reads them. Each record is a finding of its run that the loop files by the rules of any fault finding, an agent's included, and an issue says by a closed word who wrote the record that led to it. report --loop gives the defects per run."
+    },
+    {
+      "id": "E0.14.0-3",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A run, or a stored thread, can be sent as one trace without text to an OpenTelemetry receiver on the same machine.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "nothing is sent unless an `otlp` sink is written in sinks.json; an `otlp` entry that was refused before is now used, and no setting, declaration or stored document needs a change"
+      },
+      "proof": [
+        "TEL-AC1",
+        "TEL-AC3",
+        "TEL-AC11",
+        "TEL-AC15",
+        "TTM-AC1",
+        "TCL-AC1",
+        "TSX-AC1"
+      ],
+      "line": "Send a run or stored thread as a trace without text to a receiver on your machine; not yet text, metrics or other hosts.",
+      "group": "Runs",
+      "note": "Write a sink of kind `otlp` with an `endpoint` in sinks.json and install the extra `tempergraph[otel]`: every run is then sent as one trace per thread over OTLP, by HTTP or gRPC. `tempergraph stats export` sends a stored thread or a window of threads, `tempergraph stats --drops` shows what was not sent, and `tempergraph stats flush` sends what waits for the receiver. No prompt, reply, tool argument or result goes. Not yet: text, metrics, and a receiver on another host; a sink that asks for one gets nothing and says not_in_release. An `otlp` entry that was refused before is now used. A managed install does not take the extra by itself, and needs it again after an update."
     }
   ],
   "release": {

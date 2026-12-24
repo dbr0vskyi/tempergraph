@@ -453,7 +453,13 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
     ctx.capture = cap
     saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
     paused = False
+    live = None
     try:
+        from tempergraph.observe.telemetry import export
+
+        # TEL-B56: the `otlp` sinks alone start the segment's export
+        live = export.start(run_dir(root, spec.name, task_id), settings.home or home_path(), root, log)
+        log.export = live
         cw = compile_workflow(spec, EngineNodes(ctx), saver)
         cfg = cw.config(tid)
         if before is not None:
@@ -626,6 +632,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         outcome.thread_id = tid
         outcome.auto_reopen = int(settled.run.get("auto_reopen") or 0)
         paused = outcome.exit_code is ExitCode.PAUSED
+        if live is not None:
+            outcome.warnings = [*live.warnings, *outcome.warnings]
         return outcome
     finally:
         if not paused:  # OSO-B11: a pause keeps the base layout; every other end removes it
@@ -634,6 +642,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         saver.conn.close()
         if hub is not None:
             hub.close()
+        if live is not None:
+            live.close()
 
 
 def loop_filing(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSettings | None,
@@ -1013,7 +1023,7 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                          executors=rep.step_executors, workspace=rec.to_json())
         fetch = ([f"base_fetch: failed; the worktree starts from the local copy of {rec.base_branch}"]
                  if rec.base_fetch == "failed" else [])  # WTR-B21, WTR-B7
-        out.warnings = list(plan.warnings) + fetch + [f"{w.code}: {w.message}" for w in rep.warnings]
+        out.warnings = out.warnings + list(plan.warnings) + fetch + [f"{w.code}: {w.message}" for w in rep.warnings]
         return _carry_exit(root, spec, task_id, settings, out)
     finally:
         lock.release()

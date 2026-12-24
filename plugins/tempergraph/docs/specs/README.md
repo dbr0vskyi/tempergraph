@@ -37,7 +37,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
 - [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
-- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: delivery of the `otlp` sink: one trace per thread, the local-receiver rule, the wall-time bound, drops and the outbox, export of stored threads, metrics ([ADR `trace-export-may-carry-text-to-the-operators-own-network`](../adr/trace-export-may-carry-text-to-the-operators-own-network.adr.md)).
+- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: delivery of the `otlp` sink: one trace per thread, its settings and which receivers it may send to, the wall-time bound, drops and the outbox, metrics ([ADR `trace-export-may-carry-text-to-the-operators-own-network`](../adr/trace-export-may-carry-text-to-the-operators-own-network.adr.md)).
+- [telemetry-stored-export.spec.md](telemetry-stored-export.spec.md) TSX: sending stored threads to an `otlp` sink, what each segment's export records and `stats --drops`.
 - [telemetry-trace-mapping.spec.md](telemetry-trace-mapping.spec.md) TTM: the one table of names of a trace, the GenAI and OpenInference names, and what a trace cannot show.
 - [telemetry-content-levels.spec.md](telemetry-content-levels.spec.md) TCL: the content levels of an `otlp` sink, scrubbing, the size bound of a text field and where text may be kept.
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.

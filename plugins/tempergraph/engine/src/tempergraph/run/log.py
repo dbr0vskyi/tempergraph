@@ -129,6 +129,8 @@ class RunLog:
         self.segment: int | None = None
         self.checked_tail = False
         self.observers = observers  # an ObserverHub (run/events.py) or None; enabled in operator config only
+        # the live export of the segment or None; set on the instance so that a `ChildLog` reads its parent's
+        self.export: Any = None
         self._lock = threading.RLock()  # branches of a parallel block write from their own threads (research `rationale-carried-from-the-engine-specs` WSP)
 
     def _segment(self) -> int:
@@ -171,6 +173,11 @@ class RunLog:
         except Exception:  # noqa: BLE001 - observability never changes the run (OVR-B4)
             self.failures += 1
             return self.seq
+        if self.export is not None:
+            try:
+                self.export.on_record(record)
+            except Exception:  # noqa: BLE001 - an export never changes the run (TEL-B4)
+                self.failures += 1
         if self.observers is not None:
             self.observers.on_record(out)
             for name, error in self.observers.take_errors():  # EVT-B5: recorded once, the run goes on

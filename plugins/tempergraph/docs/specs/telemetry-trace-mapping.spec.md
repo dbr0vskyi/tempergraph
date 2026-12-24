@@ -12,7 +12,8 @@ What the trace of a run shows and the one table of names it uses: the thread as 
 
 ## Does not own
 
-- Sending, timeouts, drops, the outbox and the export of stored threads: `telemetry-export.spec.md`
+- Sending, timeouts, drops and the outbox: `telemetry-export.spec.md`
+- The export of stored threads: `telemetry-stored-export.spec.md`
 - Metrics and resource attributes: `telemetry-export.spec.md`
 - Which rows marked with a level are sent, to whom, scrubbed and cut: `telemetry-content-levels.spec.md`
 
@@ -195,3 +196,7 @@ WHEN a trace is changed or deleted in a receiver THE engine SHALL leave every ru
 - TTM-AC5 (TEL-B23, TTM-B6, TTM-B7): An in-memory exporter test over a fixture thread paused and answered reproduces the `pause` event, the `answer` span with its link and the `outcome` event
 - TTM-AC6 (TTM-B10): A fixture stored session with no prompt digest exports a span without it that lists it in `missing`
 - TTM-AC7 (TTM-B11): A receiver that deletes a trace leaves the thread's status and records as they were
+
+## Open questions
+
+- Not built yet: no executor of this release records its model requests, so a run's trace holds no `request` span (TEL-B17). Owner: engine owner.
