@@ -1,5 +1,7 @@
 # A step previews its own gate's check inside its attempt through one engine command
 
+Stands beside [`a-command-that-reads-a-commit-is-keyed-on-that-commit`](a-command-that-reads-a-commit-is-keyed-on-that-commit.adr.md): the gate does not reuse a preview's run of a command that reads a commit, made on work not committed.
+
 | | |
 |---|---|
 | Status | proposed |

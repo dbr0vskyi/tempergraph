@@ -65,6 +65,51 @@ def long_commands(workdir: Path) -> list[str]:
     return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
 
 
+def history_commands(workdir: Path) -> list[str]:
+    """CRR-B14: the command prefixes a repository lists under `history_commands` in `tempergraph.commands.json` at its
+    root (list form only); an entry that is not plain words is dropped, a file the engine cannot use gives none."""
+    try:
+        text = (workdir / REPO_FILE).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return []
+    return history_commands_from_text(text)
+
+
+def history_commands_from_text(text: str) -> list[str]:
+    """CRR-B14: `history_commands` on the text of a `tempergraph.commands.json` read from anywhere."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return []
+    got = doc.get("history_commands") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    items = got if isinstance(got, list) else []
+    return list(dict.fromkeys(" ".join(c.split()) for c in items if isinstance(c, str) and _plain(c)))
+
+
+_REVISION_SUFFIX = re.compile(r"(\^!|\^@|\^-\d*|\^\{[^}]*\})$")
+
+
+def named_revisions(argv: Sequence[str]) -> list[list[str]]:
+    """CRR-B12, CRR-B13: the groups of names git is asked about for the words after the program. A group ties the
+    command only when each of its names is a commit: a word or the text after its first `=`; the revision a
+    `:<path>`, `^!`, `^@`, `^-`, `^{type}` or leading `^` form is written on; the two ends of a range, `HEAD` for an end
+    that is not written."""
+    groups: list[list[str]] = []
+    for word in argv[1:]:
+        texts = [word, word.split("=", 1)[1]] if "=" in word else [word]
+        for text in texts:
+            groups.append([text])
+            revision = _REVISION_SUFFIX.sub("", text.split(":", 1)[0]).removeprefix("^")
+            if revision != text:
+                groups.append([revision])
+            dots = "..." if "..." in text else ".."
+            if dots in text:
+                first, last = text.split(dots, 1)
+                if first or last:
+                    groups.append([first or "HEAD", last or "HEAD"])
+    return groups
+
+
 def long_commands_notice(workdir: Path) -> str | None:
     """TRN-B27: one line saying what of `tempergraph.commands.json` protects nothing, or None when all is used.
     It names a count and a position, never an entry's text; a missing file is not a fault."""
@@ -302,6 +347,8 @@ class CommandRun:
     reported_s: float | None = None  # OCR-B17: the seconds an answer used reports
     declaration_differs: bool = False  # OSO-B3: the workspace's entry for the command is not the base commit's
     isolation: str = ""  # OSO-B15: `base layout` when the source's process was started in a base layout, else empty
+    commits: list[str] = field(default_factory=list)  # CRR-B12 to CRR-B14: the commits the command is tied to
+    before_work: bool = False  # CRR-B18, CRR-B19: a preview ran or reused it while the workspace was not clean
 
     @property
     def ran_and_failed(self) -> bool:
@@ -329,7 +376,9 @@ class CommandRun:
                 **({"declaration_differs": True} if self.declaration_differs else {}),
                 **({"turn_spent": True} if self.turn_spent else {}),
                 **({"turn": self.turn} if self.turn else {}),
-                **({"tree_moved": True} if self.tree_moved else {})}  # TRN-B7: no key for a run that had its turn
+                **({"tree_moved": True} if self.tree_moved else {}),  # TRN-B7: no key for a run that had its turn
+                **({"commits": list(self.commits)} if self.commits else {}),
+                **({"before_work": True} if self.before_work else {})}
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:

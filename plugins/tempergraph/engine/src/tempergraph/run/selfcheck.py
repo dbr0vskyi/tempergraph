@@ -150,6 +150,10 @@ def run(state_root: Path, ticket: str, out: IO[str]) -> int:
         out.write(line + "\n")
     for e in checkmod.unfinished_commands(res.runs, store):
         out.write(_unfinished_line(e) + "\n")
+    before = dict.fromkeys((str(r.get("prefix") or ""), str(r.get("cwd") or ".")) for r in res.runs
+                           if r.get("before_work"))
+    for prefix, cwd in before:  # CRR-B19
+        out.write(f"`{prefix}` in `{cwd}`: judged the commit before the work; the gate judges the work itself\n")
     if res.evidence:
         out.write(res.evidence[:EVIDENCE_CHARS].rstrip() + "\n")
     out.write("This is a preview. The gate's own check runs after you end.\n")

@@ -4,6 +4,8 @@ Widened by [`a-stored-command-run-leaves-out-the-paths-a-check-names`](a-stored-
 
 Stands beside [`a-command-result-from-an-outside-source-must-be-tied-to-the-tree`](a-command-result-from-an-outside-source-must-be-tied-to-the-tree.adr.md), which decides when an outside program's answer may take the place of a run on the machine and be stored under this record's key; this record's key and rule hold unchanged.
 
+Stands beside [`a-command-that-reads-a-commit-is-keyed-on-that-commit`](a-command-that-reads-a-commit-is-keyed-on-that-commit.adr.md), which adds to the key of a command that reads a commit the commit it reads; for every other command this record's key and rule hold as written.
+
 ## Context
 
 [ADR `checks-get-a-context-and-an-engine-command-runner`](checks-get-a-context-and-an-engine-command-runner.adr.md) gave a check's command runner reuse "keyed by the tree" and named the key in its risk note: head, status and the digest of changed and untracked files. This record refines that key. ADR `checks-get-a-context-and-an-engine-command-runner`'s decision stands, and the record is not edited.
