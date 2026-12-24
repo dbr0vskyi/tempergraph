@@ -22,14 +22,6 @@ A step case evaluates one step of a workflow on its own: a model step or a scrip
 
 ## Behaviours
 
-### EVS-B10 Step cases and trials
-
-WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every model step and script unit, judged or not, `role`, `inputs` (earlier units' values by key), `artifacts` (STC-B1), `item` (of a mapped step), `expect` (EVS-B11), `expect_end` (STC-B5), `covered`, `trials` (`k` 3 by default, unused by `improve trial`), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
-
-- GIVEN a case of a script unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
-- GIVEN a case of a mapped step with no `item`, with an `item` that is neither a string nor an object with an `id` and a `text`, or whose `id` is no slug, or a case of a step that is not mapped that holds an `item`, WHEN the cases are read THEN it is listed invalid with a reason and the rest run
-- GIVEN a case whose `inputs` give the path of a file an earlier unit wrote and whose `workspace/` holds that file WHEN a step trial runs THEN the file is in the step's repository at that path
-
 ### STC-B1 An earlier unit's file is its artifact in the trial
 
 WHEN a step case's `artifacts` gives, for an earlier unit and a `file` key that unit produces, the path of a file in its `workspace/` THE engine SHALL give the trial's step, check and judge that file as that unit's artifact under that key, read as they read it in a run.
@@ -37,6 +29,14 @@ WHEN a step case's `artifacts` gives, for an earlier unit and a `file` key that 
 - GIVEN `artifacts` `{"a": {"notes": "docs/notes.md"}}` with that file in `workspace/` WHEN a later unit's trial runs THEN its check reads the file as the artifact `notes` of `a`, a prompt that names `{notes}` renders `docs/notes.md` and a judge whose `references` name `notes` is given it
 - GIVEN a case that names the `answers` of an earlier ask unit WHEN the step's prompt names `{answers}` THEN it holds the answers as text, as [ASK-B3](ask-unit.spec.md) says, and not the path
 - GIVEN a mapped step's case that names, beside its list, an artifact of an earlier unit WHEN its trial runs THEN the item's session and check read that artifact as in a run
+
+### EVS-B10 Step cases and trials
+
+WHEN step cases are read from `evals/steps/<unit>/<case_id>/case.json` THE engine SHALL read, for every model step and script unit, judged or not, `role`, `inputs` (earlier units' values by key), `artifacts` (STC-B1), `item` (of a mapped step), `expect` (EVS-B11), `expect_end` (STC-B5), `covered`, `trials` (`k` 3 by default, unused by `improve trial`), the review of [TCR-B1](trial-case-intake-and-review.spec.md) and an optional `workspace/`.
+
+- GIVEN a case of a script unit whose gate has no judge WHEN the cases are read THEN it is read and not listed invalid
+- GIVEN a case of a mapped step with no `item`, with an `item` that is neither a string nor an object with an `id` and a `text`, or whose `id` is no slug, or a case of a step that is not mapped that holds an `item`, WHEN the cases are read THEN it is listed invalid with a reason and the rest run
+- GIVEN a case whose `inputs` give the path of a file an earlier unit wrote and whose `workspace/` holds that file WHEN a step trial runs THEN the file is in the step's repository at that path
 
 ### STC-B2 A mapped unit's artifact is given by item
 
@@ -170,9 +170,6 @@ WHEN a step trial writes its result row THE engine SHALL name in it, by unit, ke
 
 ## Acceptance criteria
 
-- EVS-AC15 (EVS-B10, EVS-B32): Against a fixture package with a step case of a script unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades the trials of the first by code alone with no judge state read, `passed` when the check passes and the assertions hold and `failed`, not `needs_person`, when the check never passes within the budget
-- EVS-AC16 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's fallback removed, and its back targets too for a case with no `expect_end`, one that is refused, stops at a pause that is no end of its step or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
-- EVS-AC17 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs with no source unit, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid
 - STC-AC1 (STC-B1, STC-B4): On a fixture workflow whose second unit's check reads the first unit's artifact file, a stand-in step trial of the second unit passes with a case that gives the file in `artifacts` and fails with one that gives its path in `inputs` only, and the row of the first names the first unit and the key and holds no path
 - STC-AC2 (STC-B1): With stand-in executors, a prompt that names the key renders the path given in `artifacts`, a judge whose `references` name it is given it, the `answers` of an ask unit reach the step as text, and a mapped step's case reads an artifact named beside its list
 - STC-AC3 (STC-B2): Given files for the items `x` and `y` of a mapped earlier unit, a later step's prompt renders one line for `x` and then one for `y`, and its check reads each item's file and, under the key itself, the file of `y`
@@ -186,3 +183,6 @@ WHEN a step trial writes its result row THE engine SHALL name in it, by unit, ke
 - STC-AC11 (STC-B13, STC-B14): Value assertions (returned, absent, pattern) and a `{task_id}` path assertion each hold on one side of their rule and fail on the other in stand-in step trials, with no model call besides the step and its judge
 - STC-AC12 (EVS-B30, STC-B4): A judged step case with no `artifacts` and no `expect_end` runs as one step with no back target, is graded by the grader order of EVS-B16, and its row holds `status`, `graded_by`, `attempts`, `cost_usd`, `failures` and `binding` and names no artifact
 - STC-AC13 (STC-B15): On a fixture package with step cases of a script unit that declares `external` side effects and of one that declares `workspace`, `evals run --kind step` lists the first invalid without running its script and runs the trial of the second
+- STC-AC14 (EVS-B10, EVS-B32): Against a fixture package with a step case of a script unit whose gate has no judge and a step case of a mapped step that holds an `item`, `evals run --kind step` reads both and lists neither invalid, renders the item as a map renders one, and grades the trials of the first by code alone with no judge state read, `passed` when the check passes and the assertions hold and `failed`, not `needs_person`, when the check never passes within the budget
+- STC-AC15 (EVS-B10, EVS-B30, EVS-B31): A step trial runs in a fresh repository made from the case's `workspace/` with its gate's fallback removed, and its back targets too for a case with no `expect_end`, one that is refused, stops at a pause that is no end of its step or fails for infrastructure is recorded `invalid`, `paused` or `infra_failed` and counted in no rate of the suite run, and `evals run --kind step` runs a case as many times as its `trials` field says
+- STC-AC16 (EVS-B10, EVS-B33): Against a fixture package with a mapped step, a plain step and cases of both, a stand-in executor that records its calls is called once for each trial of a mapped step's case with the item's id handed to the unit's check, a plain step's case runs with no source unit, and a mapped step's case with no item or a wrong one and a plain step's case with an item are listed invalid

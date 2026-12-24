@@ -14,7 +14,7 @@ A step case can hand its step only start values, cannot say that the right end i
 - G6: `plugins/tempergraph/docs/specs/eval-step-cases.spec.md` (STC-B13, STC-B14)
 - G7: `plugins/tempergraph/docs/specs/eval-suites.spec.md` (EVS-B18, EVS-B34, EVS-B35, EVS-B36) and `plugins/tempergraph/docs/specs/run-options.spec.md` (ROP-B13)
 - G8: `plugins/tempergraph/docs/specs/eval-suites.spec.md` (EVS-B37)
-- G9: `plugins/tempergraph/docs/specs/eval-step-cases.spec.md` (EVS-B10, EVS-B32, EVS-AC15, STC-B15, STC-AC13) and `plugins/tempergraph/docs/specs/eval-suites.spec.md` (EVS-B8). A step case is read for model steps and script units, so EVS-B32 and EVS-AC15 are reached through `evals run` with no change to validation
+- G9: `plugins/tempergraph/docs/specs/eval-step-cases.spec.md` (EVS-B10, EVS-B32, STC-AC14, STC-B15, STC-AC13) and `plugins/tempergraph/docs/specs/eval-suites.spec.md` (EVS-B8). A step case is read for model steps and script units, so EVS-B32 and STC-AC14 are reached through `evals run` with no change to validation
 - G10: `plugins/tempergraph/docs/specs/eval-suites.spec.md` (EVS-B38)
 - G11: `plugins/tempergraph/docs/specs/eval-suites.spec.md` (EVS-B39)
 
@@ -35,7 +35,7 @@ A step case can hand its step only start values, cannot say that the right end i
 
 ## Changed documents
 
-- `plugins/tempergraph/docs/specs/eval-step-cases.spec.md`: new; holds the step-case behaviours split out of the eval-suites spec (EVS-B10, EVS-B30 to EVS-B33, ids kept) and STC-B1 to STC-B15. Cases are read for model steps and script units (EVS-B10, EVS-B30, EVS-AC15); `blocked` on a script unit and a script that declares `side_effects: external` make a case invalid (STC-B6, STC-B15, STC-AC8, STC-AC13)
+- `plugins/tempergraph/docs/specs/eval-step-cases.spec.md`: new; holds the step-case behaviours split out of the eval-suites spec (EVS-B10, EVS-B30 to EVS-B33, ids kept) and STC-B1 to STC-B15. Cases are read for model steps and script units (EVS-B10, EVS-B30, STC-AC14); `blocked` on a script unit and a script that declares `side_effects: external` make a case invalid (STC-B6, STC-B15, STC-AC8, STC-AC13)
 - `plugins/tempergraph/docs/specs/eval-suites.spec.md`: step-case behaviours moved out, EVS-B4, EVS-B8, EVS-B16 and EVS-B18 changed, EVS-B34 to EVS-B39 added, two dependency rows that nothing links any more removed
 - `plugins/tempergraph/docs/specs/run-options.spec.md`: ROP-B13 names `--unit`
 - `plugins/tempergraph/docs/specs/README.md`: lists the new spec
@@ -81,7 +81,7 @@ A step case can hand its step only start values, cannot say that the right end i
 - U13: the specs state `artifacts`, `expect_end` and `{task_id}`; the names of the new row members, and whether an empty one is written or left out, are the plan's
 - U14: whether, with `--unit`, a unit whose cases are all invalid counts as having cases, and whether other units' invalid cases are listed (`--role` does not filter the invalid list today)
 - U15: settled by the split into `plugins/tempergraph/docs/specs/eval-step-cases.spec.md`, ids kept
-- No step trial needs an exception to validation: no loadable workflow holds a model step with no judge (`plugins/tempergraph/engine/src/tempergraph/model/validate.py`, lines 859-863). EVS-AC15 names a script unit, while `plugins/tempergraph/engine/tests/test_step_case_no_judge.py` builds model steps with no judge in memory
+- No step trial needs an exception to validation: no loadable workflow holds a model step with no judge (`plugins/tempergraph/engine/src/tempergraph/model/validate.py`, lines 859-863). STC-AC14 names a script unit, while `plugins/tempergraph/engine/tests/test_step_case_no_judge.py` builds model steps with no judge in memory
 - A script unit's case is listed as no step by the reader today (`plugins/tempergraph/engine/src/tempergraph/improve/suites.py`, lines 246-249)
 - A script unit's row needs a binding: `step_binding` asserts a model step (`suites.py`, lines 301-319) and `evals report` reads it again (lines 800-809)
 - A script unit writes no `attempt_start` record (`plugins/tempergraph/engine/src/tempergraph/run/nodes.py`, lines 525 and 1584-1600), so `_unit_end` (`suites.py`, lines 342-350) counts no attempt and `first_attempt_pass` and `mean_attempts` (EVS-B17) would miss it

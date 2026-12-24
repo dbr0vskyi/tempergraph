@@ -76,7 +76,7 @@ def script_run(root: Path, state: Any = never) -> tuple[dict[str, Any], Any]:
     return got, ex
 
 
-def test_a_script_unit_with_no_judge_is_graded_by_code(tmp_path: Path) -> None:  # EVS-AC15, AC 6, AC 8
+def test_a_script_unit_with_no_judge_is_graded_by_code(tmp_path: Path) -> None:  # STC-AC14, AC 6, AC 8
     case(tmp_path, "s", "good", expect=[{"path": "notes.md"}])
     case(tmp_path, "s", "never-passes", fail=True)
     got, ex = script_run(tmp_path)
@@ -106,7 +106,7 @@ def test_a_script_that_acts_outside_gets_no_trial(tmp_path: Path) -> None:  # ST
     assert ([r["subject"] for r in got["results"]], RAN) == (["s"], ["s"])
 
 
-def test_a_mapped_item_case_is_read_and_rendered(tmp_path: Path) -> None:  # EVS-AC15, AC 6
+def test_a_mapped_item_case_is_read_and_rendered(tmp_path: Path) -> None:  # STC-AC14, AC 6
     case(tmp_path, "m", "item", item=ITEM)
     got, ex = script_run(tmp_path, state=lambda u: "accepted")
     assert got["invalid"] == []

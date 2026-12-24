@@ -77,7 +77,7 @@ The task's constraints, which bind later steps: no workflow, unit or criterion o
 - G6 spec update: assertions on a returned value and on a path holding the task id. Owner: `eval-suites.spec.md` (EVS-B11). Searched for "value", "placeholder", "task id": no assertion form. Findable
 - G7 spec update: `evals run --kind step --unit`, its refusal and composition. Owner: `eval-suites.spec.md` (EVS-B18). Searched for "--unit": nothing. Findable
 - G8 spec gap: the suite's record says which unit was selected. Owner: `eval-suites.spec.md`. Searched for "selected", "partial": only the cap's `partial`. Findable
-- G9 spec update: a unit with no judge is graded by code; the step-case reader of `plugins/tempergraph/engine/src/tempergraph/improve/suites.py` still lists such a case invalid, so only the code lags. Covered by EVS-B32 and EVS-AC15
+- G9 spec update: a unit with no judge is graded by code; the step-case reader of `plugins/tempergraph/engine/src/tempergraph/improve/suites.py` still lists such a case invalid, so only the code lags. Covered by EVS-B32 and STC-AC14
 - G10 existing behaviour: `evals run` exits 1 when a regression trial is `failed` or `invalid`, and a case listed invalid does not change the exit code (`plugins/tempergraph/engine/src/tempergraph/cli/improve.py`). Owner: `eval-suites.spec.md` (EVS-B18). Searched it for "exit 1": nothing. Findable
 - G11 existing behaviour: an assertion whose path leaves the workspace, or whose form is unknown, fails (`assertion_failures` in `improve/suites.py`). Owner: `eval-suites.spec.md` (EVS-B11). Searched it for "outside", "unknown": nothing. Findable
 

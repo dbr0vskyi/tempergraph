@@ -275,7 +275,7 @@
         "reason": "a new `item` field of a step case's `case.json`, read only for a mapped step; a case of a step that is not mapped is read and run as before"
       },
       "proof": [
-        "EVS-AC17"
+        "STC-AC16"
       ],
       "line": "A step case can now name a mapped step and the one item it runs on, so `evals run --kind step` tests one item alone.",
       "group": "Evals",
@@ -330,8 +330,8 @@
         "STC-AC11",
         "STC-AC12",
         "STC-AC13",
-        "EVS-AC15",
-        "EVS-AC16",
+        "STC-AC14",
+        "STC-AC15",
         "EVS-AC18",
         "EVS-AC19"
       ],
