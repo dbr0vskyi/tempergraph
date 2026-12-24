@@ -337,6 +337,73 @@ def test_rcm_ac17_an_invalid_names_declaration_declares_nothing(tmp_path: Path) 
         assert trace.failing_names(gone, pattern) == []
 
 
+def test_rcm_ac16_the_first_listed_command_that_is_a_prefix_gives_the_entry(tmp_path: Path) -> None:
+    # RCM-AC16: the order of `test_file_commands` decides, not the order of the `test_file_failures` keys
+    root = _declared(tmp_path, commands=["python -m pytest"],
+                     test_file_commands=["python -m pytest -n 0", "python -m pytest"],
+                     test_file_failures={"python -m pytest": {"names": r"SHORT (\S+)"},
+                                         "python -m pytest -n 0": {"names": r"SERIAL (\S+)"}})
+    got = trace.names_pattern(root, "python -m pytest -n 0 tests/test_a.py")
+    assert got is not None and got.findall("SHORT a\nSERIAL b") == ["b"]
+
+
+def test_rcm_ac19_failing_tests_are_run_by_name_with_the_declared_form(tmp_path: Path) -> None:
+    # RCM-AC19
+    def entry(run_named: str) -> dict[str, Any]:
+        return {"names": r"^FAILED (\S+)", "exit_codes": [1], "run_named": run_named}
+
+    py = _declared(tmp_path / "py", commands=["python -m pytest"], test_file_commands=["python -m pytest"],
+                   test_file_failures={"python -m pytest": entry("{command} -n 0 {names}")})
+    got = trace.run_named(py, "python -m pytest -q tests", ["tests/test_a.py::test_x"])
+    assert got == "python -m pytest -n 0 tests/test_a.py::test_x"
+    web = _declared(tmp_path / "web", commands=["npm test"], test_file_commands=["cd web && npm test --"],
+                    test_file_failures={"cd web && npm test --": entry("{command} {names}")})
+    assert trace.run_named(web, "cd web && npm test -- --watch=false", ["a"]) == "cd web && npm test -- a"
+    assert trace.run_named(web, "cd web && npm test --", ["a", "b"]) == "cd web && npm test -- a b"
+
+
+def test_rcm_ac20_a_named_run_that_cannot_be_used_declares_none(tmp_path: Path) -> None:
+    # RCM-AC20
+    good = {"names": r"^FAILED (\S+)", "exit_codes": [1], "run_named": "{command} {names}"}
+    unusable: list[dict[str, Any]] = [
+        {**good, "run_named": bad}
+        for bad in (7, "{command}", "{command} {names} {names}", "{command} --only={names}", "make one {names}")
+    ]
+    unusable.append({k: v for k, v in good.items() if k != "names"})
+    unusable.append({k: v for k, v in good.items() if k != "exit_codes"})
+    for i, entry in enumerate(unusable):
+        root = _declared(tmp_path / f"u{i}", commands=["python -m pytest"], test_file_commands=["python -m pytest"],
+                         test_file_failures={"python -m pytest": entry})
+        assert trace.run_named(root, "python -m pytest -q", ["a"]) is None, entry
+        assert (trace.names_pattern(root, "python -m pytest -q") is None) == ("names" not in entry), entry
+        end = trace.declared_end(root, "python -m pytest -q")
+        if "exit_codes" in entry:
+            assert end is not None and tuple(end.exit_codes) == (1,), entry
+        else:
+            assert end is None, entry
+
+
+def test_rcm_ac21_run_first_commands_are_read_with_their_folders(tmp_path: Path) -> None:
+    # RCM-AC21
+    root = _declared(tmp_path / "a", commands=["npm run lint", "python -m pytest"],
+                     run_first=["cd web && npm run lint", "python -m pytest tests/test_form.py", "make check", 7])
+    assert [tuple(x) for x in trace.run_first(root)] == [
+        ("cd web && npm run lint", "web"), ("python -m pytest tests/test_form.py", "")]
+    text = _declared(tmp_path / "b", commands=["npm run lint"], run_first="npm run lint")
+    assert trace.run_first(text) == []
+    assert trace.run_first(tmp_path / "none") == []
+
+
+def test_vcg_ac15_a_long_command_is_one_that_starts_with_a_long_commands_entry(tmp_path: Path) -> None:
+    # VCG-AC15
+    root = _declared(tmp_path / "a", commands=["python -m pytest"], long_commands=["python -m pytest"])
+    assert trace.is_long(root, "python -m pytest")
+    assert trace.is_long(root, "cd plugins/x && python -m pytest -q")
+    assert not trace.is_long(root, "python -m pytester")
+    assert not trace.is_long(root, "ruff check")
+    assert not trace.is_long(_declared(tmp_path / "b", commands=["python -m pytest"]), "python -m pytest")
+
+
 def test_rcm_ac13_test_helpers_choose_a_file_and_ignore_entries_that_are_no_path(tmp_path: Path) -> None:
     # RCM-AC13
     root = _declared(tmp_path / "h", test_helpers=["conftest.py", "fixtures"])
