@@ -213,7 +213,7 @@ WHEN a gate's check runs on the same workspace in workflows whose steps use diff
 - CHK-AC3 (CHK-B11, CHK-B9): `resolve_command` gives the same answer to a check, the tool host and the commands block for every fixture command (one shared function, source-scan test)
 - CHK-AC4 (CHK-B8, CHK-B12): No `CommandRun.tail` or `program_path` in any record contains the workspace, main checkout or home path (canary test)
 - CHK-AC5 (CHK-B1, CHK-B2, CHK-B3, CHK-B14): A FAIL with findings renders every finding's criterion, place and fix in the retry prompt, and starts no judge session
-- CHK-AC6 (CHK-B17, CHK-B7): `self-check` writes no state, verdict, fact or budget change (state digest before and after), and its runs of commands tied to no commit are reused by the gate's check on an unchanged tree
+- CHK-AC6 (CHK-B17, CHK-B7): `self-check` writes no state, verdict, fact or budget change (state digest before and after, a reader's side files apart, DUR-B24), and its runs of commands tied to no commit are reused by the gate's check on an unchanged tree
 - CHK-AC7 (CHK-B6, CHK-B10, CHK-B14): Facts survive a resume and are cleared by a trip back exactly as artifacts are
 - CHK-AC8 (CHK-B18, CHK-B19): In a scratch git repository with a commit and an uncommitted edit after the base, a command run at the base prints the base commit's files, starts in its folder of the base checkout, reads `at_base: true` and changes no file of the workspace; with no base commit, or with no such folder in the base commit, the run is `not_started`
 - CHK-AC9 (CHK-B20): A command asked for at the base by two units of one thread starts once and the second run is `reused: true` although the workspace changed between them; it starts at another base commit and after a run killed at the limit

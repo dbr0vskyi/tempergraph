@@ -24,6 +24,7 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `wait-verb.spec.md`: the threads a `wait --any` watches (WTV-B13)
 - `workflow-package.spec.md`: loading a package (PKG-B15)
 - `workspace-and-concurrency.spec.md`: the run lock a thread holds while it runs (WSP-B9)
+- Outside: SQLite's write-ahead log and the index of it, kept beside a database
 
 ## Does not own
 
@@ -83,9 +84,16 @@ WHEN a process asks for a thread's lock held by another process THE engine SHALL
 
 ### DUR-B4 Observer creates nothing
 
-WHEN `status` or `wait` runs THE engine SHALL open the checkpoint read-only, probe the lock without creating it and for an instant only, and write no file: with no write-ahead log beside the store the store opens `immutable`, and with one `mode=ro`.
+WHEN `status` or `wait` runs THE engine SHALL open the checkpoint read-only, probe the lock without creating it and for an instant only, and write no file but a reader's side files (DUR-B24): with no write-ahead log beside the store the store opens `immutable`, and with one `mode=ro`.
 
-- GIVEN a live run or a lost runner WHEN `status` runs THEN the state root's file hashes are unchanged
+- GIVEN a live run or a lost runner WHEN `status` runs THEN every file of the state root but a reader's side files has the hash the run left it with
+
+### DUR-B24 A reader's side files are not state
+
+WHEN a read-only verb reads a checkpoint database THE engine SHALL change nothing but a reader's side files, the write-ahead log's index (`-shm`) and a write-ahead log (`-wal`) that holds no record, neither of which is state.
+
+- GIVEN a run that holds its database open with records in its write-ahead log WHEN a read-only verb reads the database THEN each record and each file but the index is as the run wrote it
+- GIVEN a database with no write-ahead log beside it WHEN a read-only verb reads the database THEN every file of the state root has the bytes it had
 
 ### DUR-B11 Status document
 
@@ -187,7 +195,7 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 
 - DUR-AC1 (DUR-B9): Every thread state's resume rule is tested, including refusals that write nothing
 - DUR-AC2 (DUR-B3): A multi-process test with 16 writers loses no write
-- DUR-AC3 (DUR-B4, DUR-B5): Status and wait leave the state root unchanged, one that holds a lost runner included, by a test with file hashes
+- DUR-AC3 (DUR-B4, DUR-B5): Status and wait leave the state root unchanged, a reader's side files (DUR-B24) apart, one that holds a lost runner included, by a test with file hashes
 - DUR-AC4 (DUR-B6): Fixture checkpoints from each earlier release resume in tests, and the oldest is never regenerated
 - DUR-AC5 (DUR-B1, DUR-B10): A fresh start on an existing thread and a second process on a held lock both exit 2 before any spend
 - DUR-AC6 (DUR-B2): A killed attempt reruns under the same number without charging the budget
@@ -206,3 +214,4 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC21 (DUR-B21): The `status --json` row of a fixture running thread whose long command waits for the machine's turn holds `turn_wait` with `prefix`, `cwd`, a `since` equal to the `ts` of its `waiting` record and the `place`, `ahead`, `holder` and `holder_prefix` of its latest record, and none of those four when its records hold none, the `row` of a `wait --timeout 5` on it that exits 124 holds the same `turn_wait`, and the rows of a fixture thread that never waited, of one whose wait has ended and of one whose runner was lost during a wait hold none
 - DUR-AC22 (DUR-B22): The `status --json` row of a fixture running thread whose long command waits at place 1 holds `holder_no_live_command` true in its `turn_wait` while a fixture process holds the lock on the turn's file after the last command of the holding fixture run ended, `status --detail --json` shows the same `turn_wait` in its `run` block ([RDD-B7](run-detail-document.spec.md)), and the row of a fixture thread that waits behind a holder whose command still runs holds no `holder_no_live_command`
 - DUR-AC23 (DUR-B23): `resume` on a fixture thread paused at a gate, whose registered fixture package does not load because its manifest is malformed and, in a second fixture, because it states a lowest engine above the engine's own, exits 1 with a message that names the reason, starts no session and leaves the hash of the state root as it was, and so does `resume` on a finished fixture thread of such a package; once the package loads, the same `resume` of the paused thread continues it
+- DUR-AC24 (DUR-B24): `status`, `wait` and the run detail, each run on a fixture state root whose database is held open with records in its write-ahead log and again after it was closed, leave the records of each database unchanged and, by a hash test, every file of the state root but a reader's side files as it was

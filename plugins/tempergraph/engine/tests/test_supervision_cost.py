@@ -17,7 +17,15 @@ from tempergraph.observe import supervision_cost as sco
 from tempergraph.observe import supervision_report as sup
 from tempergraph.store.layout import home_path, state_root_path
 
-from .conftest import CEILING_S, hash_tree, scripted_timer, within_calibration
+from .conftest import (  # noqa: F401  (three tests of the helper live in conftest.py; importing collects them)
+    CEILING_S,
+    hash_tree,
+    scripted_timer,
+    test_ten_times_slower_machine_passes_within_calibration,
+    test_ten_times_slower_work_fails_within_calibration,
+    test_the_hook_criterion_states_a_multiple_and_no_seconds,
+    within_calibration,
+)
 from .test_cli import cli
 from .test_run import DRAFT, REVIEW, go, judge
 
@@ -281,11 +289,14 @@ def test_engine_sessions_write_nothing(repo: Path, tmp_path: Path, monkeypatch: 
 
 
 @pytest.mark.parametrize("kind", ["session", "person_turn", "engine_call", "usage", "end"])
-def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind: str) -> None:  # SCO-AC4
+def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind: str) -> None:  # SCO-AC4, AC 4
     transcript = tmp_path / "t.jsonl"
     _transcript(transcript)
     real = sco.append
     injected: list[str] = []
+    # each call of `failing_hooks` and `healthy_hooks` has a session of its own, so no run reads another's journal or
+    # saved transcript offset (the `Stop` hook writes one)
+    failing, healthy = iter(["F1", "F2"]), iter(["H1", "H2"])
 
     def broken(home: Path, host: str, session: str, entries: Any) -> int:
         entries = list(entries)
@@ -301,18 +312,19 @@ def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind
             assert code == 0 and out is None and err == ""
 
     def healthy_hooks() -> None:
-        # The calibration: the same calls with nothing injected, timed beside the work. It has its own session, so its
-        # journal and its saved transcript offset (the `Stop` hook writes one) are not the failing run's.
-        hooks("S8")
+        # the calibration: the same calls with nothing injected, timed beside the work
+        hooks(next(healthy))
 
     def failing_hooks() -> None:
-        monkeypatch.setattr(sco, "append", broken)
-        hooks("S9")
-        monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
-        assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
+        with monkeypatch.context() as patched:  # a healthy run after this one has nothing injected
+            patched.setattr(sco, "append", broken)
+            hooks(next(failing))
+            monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
+            assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
 
+    # wall-clock time: a failing hook that blocks in any way counts (SCO-AC4 asks for its duration)
     within_calibration(failing_hooks, healthy_hooks, k=HOOK_K)
-    assert injected and set(injected) == {"S9"}, f"no {kind} entry was written in the failing run"
+    assert set(injected) == {"F1", "F2"}, f"the {kind} entries were injected in {sorted(set(injected))}"
 
 
 HOOK_K = 5.0
@@ -320,6 +332,19 @@ HOOK_K = 5.0
 machine takes about once."""
 QUIET_CALIBRATION_S, QUIET_WORK_S = 0.05, 0.05
 """The two times on a quiet machine, as the scripted timers below report them."""
+
+
+def test_one_slow_timing_does_not_fail_the_hook_timing() -> None:  # SCO-AC4, AC 4
+    now = [0.0]
+    work_timings = iter([0.5])  # a burst of load falls on the first timing of the work alone
+
+    def work() -> None:
+        now[0] += next(work_timings, QUIET_WORK_S)
+
+    def calibration() -> None:
+        now[0] += QUIET_CALIBRATION_S
+
+    within_calibration(work, calibration, k=HOOK_K, timer=lambda: now[0])
 
 
 def test_a_machine_ten_times_slower_passes_the_hook_timing() -> None:  # SCO-AC4, AC 1
