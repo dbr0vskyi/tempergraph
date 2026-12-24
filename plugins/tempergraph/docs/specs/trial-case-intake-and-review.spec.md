@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Which cases a trial may count, and how a step case is made from a real thread. A case counts in a trial only when a person has reviewed it ([PRP-B17](improvement-proposals.spec.md)): the review is recorded with a digest of the case's content, lapses when the case changes and is recorded only by a caller of kind `person`. A step case ([EVS-B10](eval-suites.spec.md)) is drawn from a thread by a draft that holds what the step saw and lies under the state root only, and enters a package only as a rewrite in a person's or an agent's own words that the comparison of [calibration-case-comparison](calibration-case-comparison.spec.md) accepts, so that no text of the thread reaches a package, a record, a report or a pull request. It reuses `evals draft` and `evals add` as [calibration-case-intake](calibration-case-intake.spec.md) states them and the candidates of `evals harvest` ([LIF-B14](lifecycle-and-evals.spec.md)). People who write cases and the loop's trials depend on it.
+Which cases a trial may count, and how a step case is made from a real thread. A case counts in a trial only when a person has reviewed it ([PRP-B17](improvement-proposals.spec.md)): the review is recorded with a digest of the case's content, lapses when the case changes and is recorded only by a caller of kind `person`. A step case ([EVS-B10](eval-step-cases.spec.md)) is drawn from a thread by a draft that holds what the step saw and lies under the state root only, and enters a package only as a rewrite in a person's or an agent's own words that the comparison of [calibration-case-comparison](calibration-case-comparison.spec.md) accepts, so that no text of the thread reaches a package, a record, a report or a pull request. It reuses `evals draft` and `evals add` as [calibration-case-intake](calibration-case-intake.spec.md) states them and the candidates of `evals harvest` ([LIF-B14](lifecycle-and-evals.spec.md)). People who write cases and the loop's trials depend on it.
 
 ## Depends on
 
 - `calibration-case-comparison.spec.md`: the comparison that refuses a fixture holding the thread's text (CCI-B7, CCI-B17, CCI-B18, CCI-B25 to CCI-B27)
 - `calibration-case-intake.spec.md`: the state-root rule of a draft and the add of a rewritten fixture (CCI-B3, CCI-B6)
 - `caller-provenance.spec.md`: the kind `person` (PRV-B13)
-- `eval-suites.spec.md`: the step case (EVS-B10)
+- `eval-step-cases.spec.md`: the step case (EVS-B10)
 - `improvement-proposals.spec.md`: the case set (PRP-B17)
 - `lifecycle-and-evals.spec.md`: the candidates `evals harvest` lists (LIF-B14)
 - `map-unit.spec.md`: the item of a mapped step (MAP-B9)
@@ -19,7 +19,7 @@ Which cases a trial may count, and how a step case is made from a real thread. A
 
 - What a draft of a judged attempt holds: `calibration-case-intake.spec.md`
 - What the comparison refuses in a fixture and what a refusal says: `calibration-case-comparison.spec.md`
-- The fields of a step case and how a step trial runs: `eval-suites.spec.md`
+- The fields of a step case and how a step trial runs: `eval-step-cases.spec.md`
 - The candidates `evals harvest` lists: `lifecycle-and-evals.spec.md`
 - A trial's decision, its cap and its refusals other than the minimum of reviewed cases: `improvement-proposals.spec.md`
 
@@ -41,7 +41,7 @@ WHEN a caller whose kind is not `person` ([PRV-B13](caller-provenance.spec.md)) 
 
 ### TCR-B3 A case counts only when reviewed
 
-WHEN a trial reads a case of the case set ([PRP-B17](improvement-proposals.spec.md)) or a step case ([EVS-B10](eval-suites.spec.md)) THE engine SHALL count it only when it holds `reviewed_by` and a `reviewed_digest` equal to the digest of its content, whatever its `origin` (`authored` or `harvested:<run id>`), and count a case that is not reviewed in no trial.
+WHEN a trial reads a case of the case set ([PRP-B17](improvement-proposals.spec.md)) or a step case ([EVS-B10](eval-step-cases.spec.md)) THE engine SHALL count it only when it holds `reviewed_by` and a `reviewed_digest` equal to the digest of its content, whatever its `origin` (`authored` or `harvested:<run id>`), and count a case that is not reviewed in no trial.
 
 - GIVEN an authored case with no `reviewed_by` WHEN a trial reads the case set THEN the case is in no pair
 - GIVEN a harvested case with `reviewed_by` and a matching `reviewed_digest` WHEN a trial reads the case set THEN the case is read

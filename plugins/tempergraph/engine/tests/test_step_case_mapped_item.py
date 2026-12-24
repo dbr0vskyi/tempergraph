@@ -1,4 +1,4 @@
-"""A step case of a mapped step runs the step on the one item the case holds (EVS-B10, EVS-B33, EVS-AC15, EVS-AC17)."""
+"""A step case of a mapped step runs the step on the one item the case holds (EVS-B10, EVS-B33, STC-AC14, STC-AC16)."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def run_one(spec: Any, listed: Any) -> tuple[dict[str, Any], Any]:
 
 @pytest.mark.parametrize("fields", [{}, {"mode": "concurrent"}])
 def test_a_mapped_steps_case_runs_its_step_once_on_its_item(tmp_path: Path, fields: dict[str, Any]) -> None:
-    # EVS-B33, EVS-AC17
+    # EVS-B33, STC-AC16
     case(tmp_path, item={"id": "p2", "text": "Second phase"})
     spec = package(tmp_path, **fields)
     (listed,), bad = suites.step_cases(spec)

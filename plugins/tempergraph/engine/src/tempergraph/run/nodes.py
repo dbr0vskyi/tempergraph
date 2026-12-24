@@ -179,6 +179,17 @@ class Drain(Exception):
 
 
 @dataclass(kw_only=True)
+class TrialObserver:
+    """What a step trial reads of its one unit (STC-B9, STC-B13): what the last attempt returned, and where the gate
+    decided to send the work back. A contest's slots each return their own; the picked slot's is the unit's."""
+
+    unit: str
+    returned: dict[str, str] = field(default_factory=dict)
+    sent_to: str | None = None
+    slots: dict[str, dict[str, str]] = field(default_factory=dict)
+
+
+@dataclass(kw_only=True)
 class RunContext:
     spec: WorkflowSpec
     task_id: str
@@ -221,6 +232,7 @@ class RunContext:
     child: str | None = None  # SWF-B8: the sub-workflow unit whose child this context runs; None for the run's own spec
     parent_thread: str = ""  # a child's context keeps the parent's thread
     read_worktreeinclude: bool = True  # `run.worktree.read_worktreeinclude`, for the writer worktrees (WSP-B2)
+    observer: TrialObserver | None = None
 
     def count_attempt(self, unit: str, item: str | None, attempt: int, visit: int) -> None:
         """CMP-B19: an attempt counts against the cap only when its unit, item or slot has attempted before in the
@@ -664,7 +676,10 @@ class EngineNodes:
             attempt, first = int(prev["attempt"]), bool(again["first"])
         else:
             self.ctx.count_attempt(unit, iid, attempt, visit)
-        ov, layer = gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
+        observer = self.ctx.observer if self.ctx.observer is not None and self.ctx.observer.unit == unit else None
+        if observer is not None and u.contest is None:  # an attempt that starts no session returns nothing (STC-B13)
+            observer.returned = {}
+        ov, layer =gatemod.arm_overrides(spec, unit, state)  # below the operator layers (SWM-B6, RST-B22, RST-B23)
         ov = {k: v for k, v in ov.items() if k in ("model", "timeout_s", "idle_s", "effort")
               and k not in (u.extra.get("operator_set") or ())}
         sources = {k: layer for k in ov}
@@ -827,6 +842,12 @@ class EngineNodes:
         _remove_launcher_owned(workdir, caps.launcher_owned_paths, before)  # EXI-B30: clean up paths the launcher created
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
         parsed = parse_output(res.text, st.produces, tuple(u.gate.back_targets))
+        if observer is not None:
+            got = {**parsed.artifacts, **parsed.values}
+            if u.contest is None:
+                observer.returned = got
+            else:  # the pick says which slot's is the unit's
+                observer.slots[str(iid)] = got
         if res.ok:  # VAL-B12: a session that did not end with a value has no over-size value to record
             for ov in parsed.overflows:
                 self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
@@ -985,6 +1006,9 @@ class EngineNodes:
         if flow.writer_contest(spec, unit):  # WSP-B19, WSP-B11, WSP-B20: the checkpoint, then a worktree per slot run
             writes["workspace"] = self._enter_writer_contest(unit, state, running, attempt)
         self._boundary(state)
+        observer = self.ctx.observer
+        if observer is not None and observer.unit == unit:  # nothing is returned until this attempt's pick (STC-B13)
+            observer.returned, observer.slots = {}, {}
         start = fold(dict(state), writes)
         cap = c.cost_cap_usd
         lock = threading.Lock()
@@ -1094,6 +1118,9 @@ class EngineNodes:
                     check=(atts[n].get("check") or {}).get("result"), verdict=None if gone else judged[n].get("verdict"),
                     keys=None if gone else contestmod.keys_of(judged[n]), cost=costs[n]))
         place = names.index(winner.slot) + 1 if winner is not None else None
+        observer = self.ctx.observer
+        if observer is not None and observer.unit == unit and winner is not None:  # STC-B13
+            observer.returned = observer.slots.get(winner.slot, {})
         self.ctx.log.write("contest", unit=unit, visit=visit, attempt=attempt, winner=place, slots=rows)
         live = [n for n in ran if n not in infra]
         chosen = winner.slot if winner is not None else None
@@ -1356,10 +1383,15 @@ class EngineNodes:
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
 
+    def _stood_for(self, name: str) -> UnitSpec | None:
+        """The unit a name stands for: in a step trial a script unit stands for an earlier one (STC-B1)."""
+        held = self.ctx.spec.units.get(name)
+        return None if held is None else held.extra.get("stands_for", held)
+
     def _answers_source(self, state: Mapping[str, Any]) -> tuple[str, Path] | None:
         """The ask unit whose artifact `answers` a session is given, and that file's path (ASK-B3)."""
         for owner, arts in (state.get("artifacts") or {}).items():
-            held = self.ctx.spec.units.get(owner)
+            held = self._stood_for(owner)
             if held is not None and held.kind == "ask" and isinstance(arts, dict) and arts.get("answers"):
                 return owner, Path(str(arts["answers"]))
         return None
@@ -1397,7 +1429,7 @@ class EngineNodes:
             for owner, vals in (state.get(chan) or {}).items():
                 if isinstance(vals, dict):
                     out.update({k: str(v) for k, v in vals.items()})
-                    held = self.ctx.spec.units.get(owner)
+                    held = self._stood_for(owner)
                     if held is not None and held.kind == "subworkflow":  # SWF-B12: `{<unit>.<key>}`
                         out.update({f"{owner}.{k}": str(v) for k, v in vals.items()})
         out.update(self._map_lines(unit, state))
@@ -1413,12 +1445,18 @@ class EngineNodes:
             return {}
         lines: dict[str, str] = {}
         for owner in order[: order.index(unit)]:
-            held = self.ctx.spec.units.get(owner)
+            held = self._stood_for(owner)
             if held is None or held.map is None or held.step is None:
                 continue
+            stands = held is not self.ctx.spec.units[owner]
+            given = (state.get("artifacts") or {}).get(owner) or {}
             items = [str(it["id"]) for it in ((state.get("maps") or {}).get(owner) or {}).get("items") or []]
             for key in held.step.produces:
                 found: list[str] = []
+                if stands:  # no map ran: its items are the ones a file was given for, and no other key is written
+                    items = [k[len(key) + 1:-1] for k in given if k.startswith(f"{key}[") and k.endswith("]")]
+                    if not items:
+                        continue
                 for item in items:
                     for chan in ("artifacts", "values"):
                         got = ((state.get(chan) or {}).get(owner) or {}).get(f"{key}[{item}]")
@@ -1561,10 +1599,15 @@ class EngineNodes:
         attempt = int(prev.get("attempt", 0)) + 1
         workdir = self._workdir(state, unit)
         ctx = self._script_context(unit, attempt, state, workdir, None, sc.timeout_s, git=sc.call is not None)
+        observer = self.ctx.observer if self.ctx.observer is not None and self.ctx.observer.unit == unit else None
+        if observer is not None:
+            observer.returned = {}
         try:
             ok, env, artifacts, raised, spent = self._run_script(sc, unit, attempt, "unit", state, workdir, ctx)
         finally:
             ctx.cleanup()
+        if observer is not None:  # a script's outputs are what its attempt returned (STC-B13)
+            observer.returned = dict(artifacts)
         record = {"attempt": attempt, "visit": 1, "ok": ok, "text": "", "escalate": "environmental" if env else None,
                   "infra_spent": False, "check": None, "script": True, "script_raised": raised or None,
                   "script_spent": spent}
@@ -2528,11 +2571,11 @@ class EngineNodes:
         back_units: dict[str, str] = {}
         for target in flow.effective_order(spec):
             if target in g.back_targets:
-                tu = spec.units[target]
+                tu = self._stood_for(target) or spec.units[target]
                 for k in (tu.step.produces if tu.step else {}):
                     back_units[k] = target
                 for b in tu.branches:  # a defect in a branch's output sends the run back to its block
-                    bu = spec.units.get(b)
+                    bu = self._stood_for(b)
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
@@ -2749,6 +2792,13 @@ class EngineNodes:
         if (state.get("feedback") or {}).get(unit):
             w.setdefault("feedback", {})[unit] = None  # one-time: seen by the attempt and its judge (RRN-B14, RRN-B15)
         r = w["route"][unit]
+        observer = self.ctx.observer
+        if observer is not None and observer.unit == unit and r["token"] == "BACK" and not r.get("rearm"):
+            # STC-B9: a step trial ends at the send-back, so no session of the target starts
+            observer.sent_to = ((state.get("judgements") or {}).get(unit) or {}).get("back_to")
+            r = w["route"][unit] = {"token": "STOP", "node": flow.successors(self.ctx.spec, unit).stop[0]}
+            w["run"] = {**(w.get("run") or {}),
+                        "stopped": {"reason": "sent_back", "unit": unit, "detail": observer.sent_to}}
         so_far = cost_so_far((state.get("run") or {}).get("cost"))
         self.ctx.log.write("gate", unit=unit, item=((state.get("attempts") or {}).get(unit) or {}).get("item"),
                            verdict=((state.get("judgements") or {}).get(unit) or {}).get("verdict"),

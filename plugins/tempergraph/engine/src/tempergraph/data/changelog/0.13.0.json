@@ -360,6 +360,44 @@
       "line": "A command that reads a commit is run again when that commit moves, and its preview of uncommitted work never answers a gate.",
       "group": "Runs",
       "note": "The key of a stored command result holds the commit each name in the command's words stands for, and `HEAD` for a prefix listed under `history_commands` in `tempergraph.commands.json`, also at the base commit, for a stored outside answer and for a run alone. A preview of such a command on uncommitted work says it judged the commit before the work, and no gate takes its run. A command that names no commit and has no listed prefix is reused as before. History that no word names and no prefix declares is not seen. A tied command runs once more after the upgrade."
+    },
+    {
+      "id": "E0.13.0-18",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A step case can name earlier units' files and the stop it expects, a script unit's case runs, and `evals run --kind step --unit` runs one unit's cases.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new fields of a step case's `case.json` and a new option; a case that uses neither field runs as one step with no way back, and its row gains an empty `artifacts` list"
+      },
+      "proof": [
+        "STC-AC1",
+        "STC-AC2",
+        "STC-AC3",
+        "STC-AC4",
+        "STC-AC5",
+        "STC-AC6",
+        "STC-AC7",
+        "STC-AC8",
+        "STC-AC9",
+        "STC-AC10",
+        "STC-AC11",
+        "STC-AC12",
+        "STC-AC13",
+        "STC-AC14",
+        "STC-AC15",
+        "STC-AC17",
+        "STC-AC18",
+        "EVS-AC18",
+        "EVS-AC19",
+        "EVS-AC22"
+      ],
+      "line": "A step case can hand a step the files earlier steps wrote and expect a stop, and one step's cases can be run alone.",
+      "group": "Evals",
+      "note": "A step case's `case.json` now takes `artifacts`, which names files of the case's `workspace/` as the artifacts of earlier units, by item for a mapped one, and `expect_end`, `blocked` or `back:<unit>`, for a step whose right result is to stop or to send the work back. An assertion can read a value the step returned and a path that holds `{task_id}`. A script unit, and a unit with no judge, gets a trial graded by code. A trial that stops at a pause that is no end of its step is `paused`, one lost to infrastructure `infra_failed`, and neither fails the command. `evals run --kind step --unit <name>` runs one unit's cases, and its document and rows name the unit."
     }
   ],
   "release": {

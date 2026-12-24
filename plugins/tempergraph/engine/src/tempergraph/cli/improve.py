@@ -58,6 +58,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     ru.add_argument("--role", choices=("regression", "capability"),
                     help="only the regression or the capability suites")
     ru.add_argument("--trials", type=int, help="how many times each case runs")
+    ru.add_argument("--unit", help="only the step cases of this unit (with --kind step)")
     ru.add_argument("--executor", help="the executor of live suites")
     ru.add_argument("--cap", type=float, default=None, metavar="USD",
                     help="the most the run may spend, in USD")
@@ -292,7 +293,7 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
                     name = env.registry.judge_executor(spec.default_executor, None, None)
                 ex = env.registry.get(name)
             doc = suites.run(spec, a.kind, root, registry=env.registry, repo=env.cwd, executor=ex, role=a.role,
-                             trials=a.trials, cap_usd=a.cap)
+                             trials=a.trials, cap_usd=a.cap, unit=a.unit)
             done = sum(1 for r in doc["results"] if r["status"] == "passed")
             text = (f"{a.workflow} {a.kind}: {done} of {len(doc['results'])} trials passed"
                     + (" (partial: the cap was reached)" if doc["partial"] else "") + "\n")
