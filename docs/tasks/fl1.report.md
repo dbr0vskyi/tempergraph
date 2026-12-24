@@ -29,12 +29,12 @@ Two injections differ from the plan's:
 | Preview writes no state | 50 of 50, 872.80 s (5 batches of 10) | 50 of 50, 1,044.95 s (10 batches of 5) |
 | `now` stop record | 50 of 50, 220.54 s | 50 of 50, 77.30 s |
 | `status`, `wait`, detail change nothing | 50 of 50, 23.69 s | 50 of 50, 26.29 s |
-| Hook failure, all five cases | not run | 50 of 50 for each case, 760.89 s together with the row below (5 batches of 10) |
-| Hook criterion states no seconds | not run | 50 of 50, in the same commands as the row above |
+| Hook failure, all five cases | 50 of 50 for each case, 623.33 s together with the row below (5 batches of 10) | 50 of 50 for each case, 760.89 s together with the row below (5 batches of 10) |
+| Hook criterion states no seconds | 50 of 50, in the same commands as the row above | 50 of 50, in the same commands as the row above |
 | Run detail leaves the state root unchanged | 50 of 50, 274.43 s (5 batches of 10) | 50 of 50, 397.01 s (5 batches of 10) |
 | Run detail reads the log at most twice, `paused and lengthened` | 50 of 50, 336.49 s (10 batches of 5) | 50 of 50, 304.76 s (10 batches of 5) |
 | Run detail reads the log at most twice, `runner lost` | 50 of 50, 511.33 s (10 batches of 5) | 50 of 50, 514.89 s (10 batches of 5) |
-| Run detail work grows no faster than the log | not run | not run |
+| Run detail work grows no faster than the log | not run | 25 + not run: rounds 1 to 25 passed, 418.72 s (5 batches of 5) |
 | Slowest tests (PTS-AC7) | not run | not run |
 
 The preview's series alone was preceded by one more batch of 10, which passed and whose time was not captured; it is not counted.

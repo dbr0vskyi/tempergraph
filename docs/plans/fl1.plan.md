@@ -175,7 +175,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 10.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, from `test_supervision_cost.py`, alone (`B` 10) | | |
+| 10.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 1 to 25 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); `test_hook_failure_is_safe`, all five cases, and `test_the_hook_criterion_states_a_multiple_and_no_seconds`, from `test_supervision_cost.py`, alone (`B` 10) | ✓ 2026-12-24 | |
 
 ### Phase 11: Instruction count under load, second half, and slowest tests alone
 
