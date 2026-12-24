@@ -1,14 +1,18 @@
 {
   "schema_version": 1,
-  "engine_version": "0.13.0",
+  "engine_version": "0.14.0",
   "store_layout": 1,
   "checkpoint_format": 1,
   "workflow": "temperspec",
   "task_id": "tel2",
   "workflow_version": "0.10.0+b961d125b632",
   "seq": 525,
-  "lease": null,
-  "pushed_at": "2026-12-24T20:15:33.613Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3986962,
+    "since": "2026-12-24T20:16:12.273Z"
+  },
+  "pushed_at": "2026-12-24T20:16:16.494Z",
   "scrubbed": {
     "run/evidence/record.json": 1,
     "run/sessions/read_gap.G11.1.step/activity.jsonl": 1,
@@ -89,7 +93,7 @@
     "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
     "run/findings.json": "f2e0bb785fb81aa1841f35f4ac3982cf5e5696ee094808035688642670086065",
     "run/pause-workspace.json": "41e0dd610d8beb214ff64ff1677e854667a88fe83c425b31103ea934cd81c794",
-    "run/process.log": "b17974502b4a9d4d77df1652cd2c4dafda4d83533c832e07508fbf719eda7459",
+    "run/process.log": "40e6b0ab3c0c05e6515657e7dbd666a8046b77812b973f6acbc0696ff6da0603",
     "run/run.jsonl": "4f20497aa9dd117078d2a2e8d0bf096685d51f5a43597a2849f41928817747d6",
     "run/sessions/code.1.step/activity.jsonl": "6f0d956937c6a0aea2aceb7f369a68172c9d002a7cb6555d2f3af8f76799b7e2",
     "run/sessions/code.1.step/digest.json": "7c783b3472f522640ed8d6b1d0682206d98e76c199fe6708d5fec55e0dcdc3d7",
