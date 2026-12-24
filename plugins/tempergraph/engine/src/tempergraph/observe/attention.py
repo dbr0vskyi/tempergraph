@@ -203,7 +203,8 @@ def waiting_proposals(state_root: Path, now: float) -> list[dict[str, Any]]:
         since = _since(rec.get("at"))
         out.append({"workflow": rec.get("workflow"), "id": path.stem, "state": rec.get("state"),
                     "age_s": round(now - since, 1) if since else None, "untried": bool(rec.get("untried")),
-                    "command": f"tempergraph improve open {path.stem}", "state_root": str(state_root)})
+                    "command": f"tempergraph improve open {path.stem}", "state_root": str(state_root),
+                    **({"blocked": str(rec["publish_blocked"])} if rec.get("publish_blocked") else {})})
     return out
 
 
@@ -274,7 +275,8 @@ def _age(age: float | None) -> str:
 def proposal_line(p: dict[str, Any]) -> str:
     """LOP-B10: one waiting proposal with its age, then the command that opens it."""
     untried = "  untried" if p["untried"] else ""
-    return (f"{_age(p['age_s']):>6}  proposal  {p['workflow']}  {p['id']}  {p['state']}{untried}\n"
+    blocked = f"  not pushed: {p['blocked']}" if p.get("blocked") else ""  # LOP-B14
+    return (f"{_age(p['age_s']):>6}  proposal  {p['workflow']}  {p['id']}  {p['state']}{untried}{blocked}\n"
             f"        {p['command']}")
 
 

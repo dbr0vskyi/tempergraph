@@ -52,6 +52,7 @@ def with_origin(repo: Path, tmp_path: Path) -> None:
     remote = tmp_path / "origin.git"
     git(tmp_path, "init", "-q", "--bare", str(remote))
     git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "origin", "main")  # LOP-B14: the commit a proposal starts from is at the remote
 
 
 def finding(repo: Path, task: str, cause: str = "retries_spent") -> None:
@@ -694,6 +695,177 @@ def test_lop_ac10_a_rule_that_copies_the_runs_words_is_refused_literal(repo: Pat
                      rule="Never repeat the orchid ledger quartz velvet again.")
     assert bad["state"] == "refused" and bad["refusal"] == "literal"
     assert bad["literal_hits"][0]["file"] == "rule" and "orchid" not in json.dumps(bad)
+
+
+# -- what a proposal publishes (LOP-B14) and what a session may spend (LOP-B1) ----------------------------------
+
+def remote_of(repo: Path, tmp_path: Path, *, push_main: bool = True) -> Path:
+    remote = tmp_path / "origin.git"
+    git(tmp_path, "init", "-q", "--bare", str(remote))
+    git(repo, "remote", "add", "origin", str(remote))
+    if push_main:
+        git(repo, "push", "-q", "origin", "main")
+    return remote
+
+
+def remote_refs(remote: Path) -> str:
+    return git(remote, "for-each-ref", "--format=%(refname) %(objectname)")
+
+
+def drafted_by_loop(repo: Path, pkg: Path) -> dict[str, Any]:
+    rec = prp.propose(state_root_path(repo), load(pkg), CLUSTER, proposer(), author="loop")
+    assert rec["state"] == "drafted", {k: rec.get(k) for k in ("refusal", "validation", "outside")}
+    return rec
+
+
+def local_commit(repo: Path, name: str = "local.txt") -> None:
+    (repo / name).write_text("work\n")
+    git(repo, "add", name)
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", name)
+
+
+def open_it(repo: Path, pkg: Path, rec: dict[str, Any], host: MemoryCodeHost) -> dict[str, Any]:
+    return prp.open_pr(state_root_path(repo), load(pkg), rec["proposal_id"], host)
+
+
+def test_lop_ac13_a_checkout_at_the_default_branch_bases_on_it(repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC13 (LOP-B14)
+    remote = remote_of(repo, tmp_path)
+    before = remote_refs(remote)
+    rec, host = drafted_by_loop(repo, pkg), MemoryCodeHost()
+    out = open_it(repo, pkg, rec, host)
+    assert out["state"] == "opened" and host.pulls[0]["base"] == "main"
+    added = set(remote_refs(remote).splitlines()) - set(before.splitlines())
+    assert [ln.split()[0] for ln in added] == [f"refs/heads/{rec['branch']}"]
+    assert git(remote, "rev-list", "--count", f"main..{rec['branch']}").strip() == "1"
+
+
+def test_lop_ac13_a_pushed_work_branch_ahead_of_the_default_is_the_base(repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC13 (LOP-B14)
+    remote = remote_of(repo, tmp_path)
+    git(repo, "checkout", "-q", "-b", "work")
+    local_commit(repo)
+    git(repo, "push", "-q", "origin", "work")
+    rec, host = drafted_by_loop(repo, pkg), MemoryCodeHost()
+    assert rec["start_branch"] == "work"
+    git(repo, "checkout", "-q", "main")  # the checkout moved on since: the proposal remembers where it started
+    out = open_it(repo, pkg, rec, host)
+    assert out["state"] == "opened" and host.pulls[0]["base"] == "work"
+    assert git(remote, "rev-list", "--count", f"work..{rec['branch']}").strip() == "1"
+    assert git(remote, "diff", "--name-only", f"work..{rec['branch']}").split() == ["workflows/release-notes/prompts/draft.md"]
+
+
+@pytest.mark.parametrize("how", ["unpushed", "detached", "stale_tracking_ref", "unreachable", "no_remote"])
+def test_lop_ac13_nothing_is_pushed_or_opened_when_the_start_is_not_at_the_remote(
+        repo: Path, pkg: Path, tmp_path: Path, how: str) -> None:
+    # LOP-AC13 (LOP-B14, LOP-B10): the refs of the remote before and after are the same
+    remote = remote_of(repo, tmp_path, push_main=how != "no_remote") if how != "no_remote" else None
+    if how in ("unpushed", "stale_tracking_ref"):
+        git(repo, "checkout", "-q", "-b", "work")
+    if how == "detached":
+        git(repo, "checkout", "-q", "--detach")
+    if how != "no_remote":
+        local_commit(repo)
+    if how == "stale_tracking_ref":  # a tracking ref that claims the commit is at the remote
+        git(repo, "update-ref", "refs/remotes/origin/work", git(repo, "rev-parse", "HEAD").strip())
+    rec, host = drafted_by_loop(repo, pkg), MemoryCodeHost()
+    if how == "unreachable":
+        git(repo, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    before = remote_refs(remote) if remote else ""
+    with pytest.raises(prp.ProposalError) as exc:
+        open_it(repo, pkg, rec, host)
+    assert not host.pulls and (remote_refs(remote) if remote else "") == before
+    want = {"unreachable": "remote_unreachable", "no_remote": "no_remote"}.get(how, "start_not_at_remote")
+    assert prp.load_proposal(state_root_path(repo), rec["proposal_id"])["publish_blocked"] == want
+    assert "nothing was pushed" in str(exc.value) and (how in ("unreachable", "no_remote") or "push" in str(exc.value))
+    code, doc, err = cli(repo, None, "attention", "--json", catalog=Catalog(specs={WF: load(pkg)}))
+    assert code == 0, err
+    assert [(p["id"], p["blocked"]) for p in doc["proposals"]] == [(rec["proposal_id"], want)]
+
+
+def test_lop_ac13_the_loop_that_cannot_publish_leaves_its_exit_and_the_remote_alone(
+        repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC13 (LOP-B14): the loop's own step, at `propose`
+    remote = remote_of(repo, tmp_path)
+    git(repo, "checkout", "-q", "-b", "work")
+    local_commit(repo)
+    before = remote_refs(remote)
+    finding(repo, "T-1")
+    host = MemoryCodeHost()
+    recs = act(repo, ticket(repo, pkg), proposer(), host)
+    (opened,) = [r for r in recs if r["kind"] == "loop_opened"]
+    assert opened["pull_request"] is None and "nothing was pushed" in opened["error"]
+    assert remote_refs(remote) == before and not host.pulls
+    (rec,) = saved(repo)
+    assert rec["state"] == "drafted" and rec["publish_blocked"] == "start_not_at_remote"
+
+
+def test_lop_ac13_an_uncommitted_change_of_the_checkout_is_in_no_proposal(repo: Path, pkg: Path, tmp_path: Path) -> None:
+    # LOP-AC13 (LOP-B14): the proposal is made from the last commit, so a dirty checkout publishes nothing of it
+    remote = remote_of(repo, tmp_path)
+    (repo / "README.md").write_text("scratch\nSECRET-UNCOMMITTED\n")
+    (repo / "untracked-secret.txt").write_text("SECRET-UNTRACKED\n")
+    rec, host = drafted_by_loop(repo, pkg), MemoryCodeHost()
+    open_it(repo, pkg, rec, host)
+    tree = git(remote, "ls-tree", "-r", "--name-only", rec["branch"]).split()
+    assert "untracked-secret.txt" not in tree
+    assert "SECRET" not in git(remote, "show", f"{rec['branch']}:README.md")
+    assert "SECRET" not in git(remote, "log", "-p", f"main..{rec['branch']}")
+    (pkg / "prompts" / "draft.md").write_text("changed but not committed\n")  # a package edit: refused, never drafted
+    again = prp.propose(state_root_path(repo), load(pkg), CLUSTER, proposer(), author="loop")
+    assert again["state"] == "refused" and again["refusal"] == "stale_base"
+
+
+def capturing() -> tuple[list[Any], Any]:
+    caps: list[Any] = []
+
+    def step(req: SessionRequest) -> SessionResult:
+        caps.append(req.options.cost_cap_usd)
+        (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+        return answer(f"Changed the template.\nRULE: {RULE}", cost=7.0)
+
+    def judge(req: SessionRequest) -> SessionResult:
+        caps.append(req.options.cost_cap_usd)
+        return judged(cost=1.0)
+
+    return caps, standin("claude", steps=[step], judges=[judge])
+
+
+def test_lop_ac14_each_session_of_the_loops_proposal_is_capped_at_what_the_day_leaves(repo: Path, pkg: Path) -> None:
+    # LOP-AC14 (LOP-B1)
+    finding(repo, "T-1")
+    spent(repo, 40.0)
+    caps, ex = capturing()
+    act(repo, ticket(repo, pkg), ex)
+    assert caps == [pytest.approx(10.0), pytest.approx(3.0)]
+
+
+def test_lop_ac14_a_judge_with_nothing_left_does_not_start(repo: Path, pkg: Path) -> None:
+    # LOP-AC14 (LOP-B1): the proposer session spent what the day left
+    finding(repo, "T-1")
+    spent(repo, 43.0)
+    caps, ex = capturing()
+    with pytest.raises(prp.ProposalError):  # the existing failed-session path: the child records `error`
+        act(repo, ticket(repo, pkg), ex, name="a.jsonl")  # the step spends 7 of the 7 left
+    assert caps == [pytest.approx(7.0)] and [c.kind for c in ex.calls] == ["step"]
+    (rec,) = saved(repo)
+    assert rec["state"] == "refused" and rec["refusal"] == "judge_not_run"
+    assert autonomy.day_spend(state_root_path(repo), WF) == pytest.approx(43.0 + 7.0)
+
+
+def test_lop_ac14_an_executor_that_takes_no_cap_starts_no_proposer(repo: Path, pkg: Path) -> None:
+    # LOP-AC14 (LOP-B1, LOP-B6)
+    finding(repo, "T-1")
+    ex = standin("antigravity")
+    recs = act(repo, ticket(repo, pkg, executor="antigravity"), ex)
+    assert skips(recs) == [("propose", "no_cap")] and not ex.calls and saved(repo) == []
+
+
+def test_lop_ac14_a_persons_proposal_holds_no_cap(repo: Path, pkg: Path) -> None:
+    # LOP-AC14 (LOP-B1)
+    caps, ex = capturing()
+    prp.propose(state_root_path(repo), load(pkg), CLUSTER, ex)
+    assert caps == [None, None]
 
 
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------

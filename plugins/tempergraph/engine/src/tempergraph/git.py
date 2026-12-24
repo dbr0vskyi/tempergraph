@@ -586,3 +586,30 @@ def changed_paths(workdir: Path, base: str | None = None, limit: int = 500) -> l
         if p and not p.startswith(".tempergraph/") and p not in paths:
             paths.append(p)
     return paths[:limit]
+
+
+def remote_branch_holding(workdir: Path, commit: str, names: Sequence[str], remote: str = "origin",
+                          timeout_s: float = 60) -> tuple[str, str]:
+    """LOP-B14: the first of the branches `names` whose copy on the remote itself holds `commit`, read from the
+    remote's own refs (`ls-remote`, then a fetch of that one ref when its commit is not here), never from a
+    tracking ref that may be stale. Returns `(name, "")`, or `("", reason)` with `reason` one of `no_remote`,
+    `remote_unreachable` and `start_not_at_remote`."""
+    if not git(["config", "--get", f"remote.{remote}.url"], workdir, check=False).strip():
+        return "", "no_remote"
+    heads: dict[str, str] = {}
+    try:
+        for ln in git(["ls-remote", "--heads", remote], workdir, timeout_s=timeout_s).splitlines():
+            sha, _, ref = ln.partition("\t")
+            if ref.startswith("refs/heads/"):
+                heads[ref[len("refs/heads/"):]] = sha
+        for name in dict.fromkeys(n for n in names if n and is_safe_ref(n)):
+            sha = heads.get(name, "")
+            if not sha:
+                continue
+            if not commit_exists(workdir, sha):
+                git(["fetch", "-q", remote, f"refs/heads/{name}"], workdir, timeout_s=timeout_s)
+            if not git(["rev-list", "--max-count=1", commit, f"^{sha}"], workdir, timeout_s=timeout_s).strip():
+                return name, ""
+    except GitError:
+        return "", "remote_unreachable"
+    return "", "start_not_at_remote"

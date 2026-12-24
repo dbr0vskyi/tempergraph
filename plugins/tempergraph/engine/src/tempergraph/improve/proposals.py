@@ -865,10 +865,12 @@ def _leftover_evals(folder: Path) -> list[dict[str, str]]:
 
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
-            alias: str = "medium", effort: str = "max", author: str = "proposer") -> dict[str, Any]:
+            alias: str = "medium", effort: str = "max", author: str = "proposer",
+            cap_usd: float | None = None) -> dict[str, Any]:
     """`improve propose <cluster>` without `--patch`: the proposer's step in its own worktree on branch
     `improve/<id>`, the engine's check (apply, validate, class check), then an independent judge. `author` is
-    `loop` when the loop drafts the proposal itself."""
+    `loop` when the loop drafts the proposal itself; with `cap_usd`, each session of it gets what is left of that as its
+    own cost cap (LOP-B1)."""
     from tempergraph.contracts import EventSink, GateSpec, JudgeSpec, SessionOptions, SessionRequest
     from tempergraph.git import GitError, git, main_checkout
     from tempergraph.run.guard import view_set
@@ -899,6 +901,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         raise ProposalError(f"worktree: {exc}") from exc
     rel = pkg.resolve().relative_to(repo.resolve())
     work_pkg = wt / rel
+    start = {"start": git(["rev-parse", "HEAD"], repo).strip(),  # LOP-B14: what the draft pull request is based on
+             "start_branch": git(["branch", "--show-current"], repo, check=False).strip()}
     from tempergraph.improve.judgement_files import cluster_judgements
     from tempergraph.improve.proposer_brief import cause_offer, read_candidate
 
@@ -913,14 +917,14 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
                          timeout_s=1800, in_engine_worktree=True, read_roots=roots,
-                         options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+                         options=SessionOptions(effort=effort, cost_cap_usd=cap_usd))  # type: ignore[arg-type]
     # PCI-B2: the cases are withheld, beside the worktree; with `evals` a link, so is the folder inside the
     # package that it names (PCI-B19)
     held: list[tuple[Path, Path, Path]] = []
     spend = {"sessions": 0, "reported": 0.0, "estimated": 0.0}  # the day's limit counts it (SIL-B20)
     # LOP-B1, LOP-B2: on record before the session, so that a later raise loses neither its spend nor its day
     unfinished = {**_blank(spec, pkg, pid, cl, "", author, ""), "state": "refused",
-                  "refusal": "proposer_not_finished", "branch": branch, "worktree": str(wt), "spend": spend,
+                  "refusal": "proposer_not_finished", "branch": branch, "worktree": str(wt), "spend": spend, **start,
                   **({"leftover_evals": leftover_evals} if leftover_evals else {})}
     if (work_pkg / "evals").is_dir():  # a folder or a link to a folder; an absent `evals` stays absent
         held.append((wt.parent / f"improve--{pid}.evals", work_pkg / "evals", wt.parent / f"improve--{pid}.evals.from"))
@@ -955,6 +959,15 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
             cost = session.usage.estimated_cost_usd or estimate(session.usage, session.model) or 0.0
             spend["estimated"] = round(spend["estimated"] + float(cost), 6)
 
+    def left_of_cap() -> float | None:
+        """LOP-B1: what the day leaves for the next session; none left starts none."""
+        if cap_usd is None:
+            return None
+        left = round(cap_usd - spend["reported"] - spend["estimated"], 6)
+        if left <= 0:
+            raise ProposalError("the day's limit is spent: no judge session starts")
+        return left
+
     count(res)
     save(root, unfinished)  # with what the session cost
     if not res.ok:  # LOP-B6: a failed session, partial edits or none, is an error: nothing is judged
@@ -965,7 +978,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     outside = [p for p in changed if Path(p).parts[:len(rel.parts)] != rel.parts]
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
-    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
+    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend, **start}
     if leftover_evals:
         extra["leftover_evals"] = leftover_evals
     candidate_ok = True
@@ -1017,7 +1030,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                                            references={"diff": shown, "rule": rule}, workspace_facts=facts))
         first = SessionRequest(kind="judge", prompt=jprompt, workdir=work_pkg, alias=alias,
                                session_key=f"improve.{pid}.judge", timeout_s=1800, read_roots=(folder,),
-                               options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+                               options=SessionOptions(effort=effort, cost_cap_usd=left_of_cap()))  # type: ignore[arg-type]
         views = view_set(StepSpec(), [], jex.capabilities())
         results = [jex.run_judge(first, views, EventSink())]
         count(results[0])
@@ -1026,6 +1039,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         if judgement is not None and reread_needed(judgement, gate, None):  # PJG-B5: JDG-B17, once
             again = dataclasses.replace(
                 first, kind="judge_reread", session_key=f"improve.{pid}.judge_reread",
+                options=SessionOptions(effort=effort, cost_cap_usd=left_of_cap()),  # type: ignore[arg-type]
                 prompt=reread_prompt(jprompt, judgement, marked_reading(judgement, gate, None).marked, gate))
             results.append(jex.run_judge(again, views, EventSink()))
             count(results[1])
@@ -1156,6 +1170,39 @@ def report_body(rec: Mapping[str, Any], trial: Mapping[str, Any] | None, *, repo
     return "\n".join(rows)
 
 
+#: LOP-B14: why a proposal's branch is not pushed, and what a person does about it.
+PUBLISH_BLOCKED = {
+    "start_not_at_remote": "nothing was pushed: the commit {start} that proposal {id} starts from is not on the remote "
+                           "(`{on}` and the default branch do not hold it); push `{on}` first, then run "
+                           "`tempergraph improve open {id}` again",
+    "remote_unreachable": "nothing was pushed: the remote could not be read; run `tempergraph improve open {id}` "
+                          "again when it can",
+    "no_remote": "nothing was pushed: the checkout has no remote `origin`",
+    "not_one_commit": "nothing was pushed: branch `{branch}` does not hold exactly the one commit of proposal {id} "
+                      "on top of its starting commit"}
+
+
+def publishable_base(checkout: Path, rec: Mapping[str, Any], branch: str, default: str) -> tuple[str | None, str]:
+    """LOP-B14: the branch the draft pull request is based on, or why there is none. The proposal's own commit must
+    sit directly on its starting commit, and that commit must be at the remote itself, on the default branch, else
+    on the branch the checkout stood on when the proposal was made; the push then adds that one commit."""
+    from tempergraph.git import GitError, git, remote_branch_holding
+
+    try:
+        parent = git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^"], checkout, check=False).strip()
+        start = str(rec.get("start") or parent)
+        full = git(["rev-parse", "--verify", "--quiet", f"{start}^{{commit}}"], checkout, check=False).strip()
+        if not parent or not full or parent != full or git(
+                ["rev-list", "--count", f"{full}..refs/heads/{branch}"], checkout).strip() != "1":
+            return None, "not_one_commit"
+        stood = str(rec.get("start_branch") or "") or git(["branch", "--show-current"], checkout,
+                                                          check=False).strip()
+        name, why = remote_branch_holding(checkout, full, [default, stood])
+    except GitError:
+        return None, "remote_unreachable"
+    return (name, "") if name else (None, why)
+
+
 def open_pr(root: Path, spec: WorkflowSpec, proposal_id: str, host: Any, *, push: bool = True) -> dict[str, Any]:
     """`improve open`: pushes the proposal's own branch and opens a draft pull request; never a merge."""
     from tempergraph.git import GitError, git, main_checkout
@@ -1174,20 +1221,32 @@ def open_pr(root: Path, spec: WorkflowSpec, proposal_id: str, host: Any, *, push
     if not repo:
         raise ProposalError(f"{spec.name} names no repository (`issue_repository`)")
     branch = _check_branch(str(rec.get("branch") or f"improve/{proposal_id}"))
+    base: str | None = None
     if push:
         checkout = main_checkout(spec.package_root) if spec.package_root else None
         if checkout is None:
             raise ProposalError("the workflow package is not inside a git repository")
         try:
+            default = host.default_branch(repo)
+        except CodeHostError as exc:
+            return {**rec, "open_error": str(exc)}
+        base, why = publishable_base(checkout, rec, branch, default)
+        if base is None:  # LOP-B14: nothing is pushed and nothing is opened
+            save(root, {**rec, "publish_blocked": why})
+            raise ProposalError(PUBLISH_BLOCKED[why].format(
+                id=proposal_id, branch=branch, start=str(rec.get("start") or "")[:12],
+                on=rec.get("start_branch") or "the branch the checkout stands on"))
+        try:
             git(["push", "-q", "origin", f"refs/heads/{branch}:refs/heads/{branch}"], checkout)
         except GitError as exc:
             return {**rec, "open_error": f"push failed: {exc}"}
     try:
-        base = host.default_branch(repo)
+        base = base or host.default_branch(repo)
         url = host.create_draft_pr(repo, branch, base, f"[loop] {spec.name}: {str(rec.get('rule'))[:80]}",
                                    report_body(rec, trial, repo=repo), list(rec.get("labels") or []) + ["tempergraph-loop"])
     except CodeHostError as exc:
         return {**rec, "open_error": str(exc)}  # PRP-B16, PRP-B17, PRP-B20, PRP-B7, PRP-B8: stays shown_better; `open` can be rerun
+    rec.pop("publish_blocked", None)
     rec.update(state="opened", pr_state="unknown", pull_request=url, opened_at=now_iso())
     save(root, rec)
     return rec

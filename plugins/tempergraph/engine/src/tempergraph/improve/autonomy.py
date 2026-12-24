@@ -203,8 +203,11 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 return out
             spec = load(Path(str(t["package_root"])))
             ex = registry.get(str(t.get("executor") or spec.default_executor))
+            if "cost_cap_usd" not in ex.capabilities().session_options:  # LOP-B1: no session without a ceiling
+                note("loop_skipped", step="propose", reason="no_cap")
+                return out
             rec = prp.propose(root, spec, cl, ex, alias=str(t.get("alias") or "medium"),
-                              effort=str(t.get("effort") or "max"), author="loop")
+                              effort=str(t.get("effort") or "max"), author="loop", cap_usd=max(left(), 0.0))
             rec["author"] = "loop"
             prp.save(root, rec)
     except durability_lock.LockHeld:

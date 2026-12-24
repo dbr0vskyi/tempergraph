@@ -370,6 +370,7 @@ def test_open_pushes_its_branch_and_opens_a_draft(repo: Path, pkg: Path, tmp_pat
     remote = tmp_path / "remote.git"
     git(tmp_path, "init", "-q", "--bare", str(remote))
     git(repo, "remote", "add", "origin", str(remote))
+    git(repo, "push", "-q", "origin", "main")  # LOP-B14: the commit a proposal starts from is at the remote
     root = state_root_path(repo)
     spec = load(pkg)
     # LOP-AC6 (LOP-B7, LOP-B8, SEC-B9), AC 4: a canary in the cluster run's request, feedback and finding text
@@ -391,7 +392,7 @@ def test_open_pushes_its_branch_and_opens_a_draft(repo: Path, pkg: Path, tmp_pat
     assert not re.search(r"\b(better|improves|improved)\b", body, re.I)
     assert "CANARY" not in body + host.pulls[0]["title"] and "quartz" not in body
     assert out["untried"] is True
-    assert git(remote, "branch", "--list").split() == [rec["branch"]]  # only its own branch, never main
+    assert sorted(git(remote, "branch", "--list").replace("*", "").split()) == sorted(["main", rec["branch"]])  # only its own branch, never main
     down = MemoryCodeHost(down=True)
     rec2 = prp.propose(root, spec, CLUSTER, proposer_ex({"prompts/draft.md": PROMPT}))
     assert prp.open_pr(root, spec, rec2["proposal_id"], down).get("open_error")  # PRP-B16, PRP-B17, PRP-B20, PRP-B7, PRP-B8: rerun later

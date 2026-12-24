@@ -22,10 +22,12 @@ The proposals the self-improvement loop makes without a person: when it makes on
 
 ### LOP-B1 One daily limit in every mode
 
-WHEN what the loop spent on a workflow that UTC day, counted as [SIL-B20](self-improvement.spec.md) counts it, leaves less than `autonomy.min_room_usd` ($5) under `daily_cap_usd` THE loop SHALL start no proposal of its own, in `dev` mode as in `stable` mode.
+WHEN what the loop spent on a workflow that UTC day, counted as [SIL-B20](self-improvement.spec.md) counts it, leaves less than `autonomy.min_room_usd` ($5) under `daily_cap_usd` THE loop SHALL start no proposal of its own, in `dev` mode as in `stable` mode, and SHALL give the proposer session, and each judge session after it, what the day leaves at that moment as its cost cap, so that no session passes the limit; a session that ends at its cap is a failed session (LOP-B6), its spend counted and the day taken, and a judge session with nothing left does not start. An executor that cannot take a cost cap starts no proposer session of the loop's (`no_cap`). A person's own proposal has no such cap.
 
 - GIVEN a `dev` workflow with no `daily_cap_usd` set and 46 USD spent that day WHEN a final exit with a finding of a workflow-side cluster is handled THEN no proposer session starts
 - GIVEN the same workflow with 40 USD spent that day WHEN such an exit is handled THEN the proposer runs
+- GIVEN 40 USD spent that day WHEN the proposer runs THEN its session is capped at 10 USD, and after it spent 7 USD its judge session is capped at 3 USD
+- GIVEN an executor that takes no cost cap WHEN such an exit is handled THEN no proposer session starts and one record holds `no_cap`
 
 ### PRP-B23 The loop's own proposals
 
@@ -67,11 +69,20 @@ WHEN the loop starts a trial of its own proposal THE loop SHALL cap it at the lo
 
 ### LOP-B6 A run with no proposal says why
 
-WHEN the proposal step of a loop child, other than one that only reads pull requests ([PRP-B26](improvement-proposals.spec.md)), drafts no proposal, has its proposal or trial refused or ends with an error THE loop SHALL write one `loop_skipped` record of the step whose reason is the first that holds of `level`, `dry_run`, `no_package`, `daily_cap`, `one_per_day`, `no_cluster`, `live_proposal`, `refused` and `error`.
+WHEN the proposal step of a loop child, other than one that only reads pull requests ([PRP-B26](improvement-proposals.spec.md)), drafts no proposal, has its proposal or trial refused or ends with an error THE loop SHALL write one `loop_skipped` record of the step whose reason is the first that holds of `level`, `dry_run`, `no_package`, `daily_cap`, `one_per_day`, `no_cluster`, `live_proposal`, `no_cap`, `refused` and `error`.
 
 - GIVEN a workflow at `file` WHEN a run with a finding ends THEN one record holds `level` and no proposer session starts
 - GIVEN every workflow-side cluster of the run's findings holds a live proposal WHEN the run ends THEN one record holds `live_proposal`
 - GIVEN a proposer session that fails WHEN the loop child ends THEN one record holds `error` and the run's exit code is unchanged
+
+### LOP-B14 Only a proposal that rests on published work is pushed
+
+WHEN a draft pull request of a proposal is asked for, by the loop or by `improve open` ([PRP-B8](improvement-proposals.spec.md)), THE engine SHALL read from the remote's own refs, not from a tracking ref, whether the commit the proposal starts from is on the remote, and push the proposal's branch only when it is and the branch holds that commit and exactly one more, the proposal's own. The pull request's base SHALL be the default branch when that holds the starting commit, else the branch the checkout stood on when the proposal was made when its remote copy holds it. With neither, or with a remote that cannot be read, nothing SHALL be pushed or opened, the record SHALL hold `publish_blocked` with `start_not_at_remote`, `remote_unreachable`, `no_remote` or `not_one_commit`, `attention` SHALL list the proposal with it, and the loop's run SHALL end as it would otherwise; for a person the message says what to push first. A proposal is made from the last commit, so a change of the checkout that is not committed is in no proposal.
+
+- GIVEN a checkout on the default branch, at the remote WHEN the proposal opens THEN its base is the default branch and the remote gains one branch
+- GIVEN a checkout on a pushed branch ahead of the default branch WHEN it opens THEN the base is that branch and the pull request holds one commit
+- GIVEN a checkout on a branch with a commit the remote lacks, or a detached head, WHEN it opens THEN no ref of the remote changes and the record holds `start_not_at_remote`
+- GIVEN a tracking ref that is ahead of the remote WHEN it opens THEN the remote's own state decides
 
 ### LOP-B7 A proposal nothing measured says so on its record
 
@@ -140,6 +151,9 @@ WHEN a declared level, a `TEMPERGRAPH_AUTONOMY` value or a `loop_autonomy` value
 - LOP-AC10 (LOP-B11): A rule sentence that repeats four words of a member run's request is refused `literal` at `rule` with an empty rule on the record, and one that does not is drafted
 - LOP-AC11 (LOP-B12): While its judge runs, and after its judge session raised, a proposal of the loop is not in `attention`, is refused by `improve open` and by a trial
 - LOP-AC12 (LOP-B13): A declared level of the wrong spelling or type, a `tempergraph.json` that cannot be read and a `TEMPERGRAPH_AUTONOMY` of `recrod` each give `file`, an empty variable gives the declared level, and the loop records `level` and the source once and starts no proposer session
+
+- LOP-AC13 (LOP-B14): With a bare local remote, the base is the default branch for a checkout at it and the pushed branch for one ahead of it with a diff of one commit; a branch with a local commit, a detached head, an unreachable remote and a stale tracking ref leave every ref of the remote as it was, record `publish_blocked`, list the proposal in `attention`, and leave the loop's exit code; a dirty checkout publishes no uncommitted text
+- LOP-AC14 (LOP-B1): The proposer session of the loop holds a cost cap equal to what the day leaves, its judge session what remains after the sessions before it, a judge with nothing left does not start, an executor that takes no cap starts no session, and a person's proposal holds none
 
 ## Open questions
 

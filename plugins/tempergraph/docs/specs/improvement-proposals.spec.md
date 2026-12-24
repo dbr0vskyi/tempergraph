@@ -157,7 +157,7 @@ WHEN `improve aa <workflow> [--cases <set>]` runs THE engine SHALL run the case 
 
 ### PRP-B8 Draft pull request, never a merge
 
-WHEN `improve open <proposal>` runs, or a trial ends `shown_better` at autonomy `trial` (not a step-level one with outcome `unknown`) THE engine SHALL push only the proposal's branch and ask the code host (the person's `gh`) for a draft pull request with the trial report (pairs as counts, metrics, spend, noise floor, classes, the rule sentence) linked to the cluster's issues, labelled `weakens-gate` when it weakens, merge nothing, leave the issues open until a person merges, and keep the proposal `shown_better` so `open` can be rerun if the host is unreachable.
+WHEN `improve open <proposal>` runs, or a trial ends `shown_better` at autonomy `trial` (not a step-level one with outcome `unknown`) THE engine SHALL push only the proposal's branch and ask the code host (the person's `gh`) for a draft pull request with the trial report (pairs as counts, metrics, spend, noise floor, classes, the rule sentence) linked to the cluster's issues, labelled `weakens-gate` when it weakens, merge nothing, leave the issues open until a person merges, and keep the proposal `shown_better` so `open` can be rerun if the host is unreachable; what it pushes and its base are as [LOP-B14](loop-own-proposals.spec.md) says.
 
 - GIVEN an unreachable code host WHEN `improve open` runs THEN the proposal stays `shown_better`
 
