@@ -135,7 +135,7 @@ WHEN proposed labels are ready to confirm THE eval skill SHALL tell the person h
 
 ### SHL-B21 The operator records a defect that a review finds after a pass
 
-WHEN an operator reads a run that exited 0 and finds a defect its gates passed THE operator skill SHALL say, in two sentences, when to record it and the verb that records it with the thread, unit, criterion that should have caught it or `none`, kind, severity and whether a program could have decided it ([PPD-B1](post-pass-defect-records.spec.md)), and that an agent's record files no issue unless the owner has switched that on ([PPD-B21](post-pass-defect-records.spec.md)).
+WHEN an operator reads a run that exited 0 and finds a defect its gates passed THE operator skill SHALL say, in two sentences, when to record it and the verb that records it with the thread, unit, criterion that should have caught it or `none`, kind, severity and whether a program could have decided it ([PPD-B1](post-pass-defect-records.spec.md)), and that an agent's record is filed by the same rules as a person's ([PPD-B21](post-pass-defect-records.spec.md)).
 
 - GIVEN the operator skill WHEN its step for a run that exited 0 is read THEN it holds the call of the verb that records a defect with those six facts, and the structure test finds that call in the CLI's parser (SHL-B5)
 - GIVEN the same step WHEN it is read THEN it says that the record counts as an agent's and that no issue is filed from it by default
@@ -170,7 +170,7 @@ WHEN a tracker integration (issue states, autonomy levels, rollout) is wanted TH
 - SHL-AC8 (SHL-B12, SHL-B17): The troubleshooter's grant holds the reads `events`, `logs` and `attention` and no mutating command, and the operator skill's every `run` and `resume` call carries `--as-agent`, its every `resume` with `--decision` carries `--reason`, and its waits on several threads use `wait --any`
 - SHL-AC7 (SHL-B4, SHL-B6, SHL-B9, SHL-B10, SHL-B11, SHL-B13, SHL-B16, SHL-B18, SHL-B19): A rubric scenario covers each skill rule these behaviours state
 - SHL-AC9 (SHL-B20): The eval skill's text names the two commands a person runs in their own terminal to confirm a sheet and says that the person's own message to an agent that relays the confirmation must name `evals confirm`
-- SHL-AC10 (SHL-B21): The operator skill's step for a run that exited 0 holds, in two sentences, when to record a defect found after a pass and the call of the verb that records it with the thread, unit, criterion or `none`, kind, severity and decidability, a call that is a verb of the CLI with options the parser builds, and says that an agent's record files no issue by default
+- SHL-AC10 (SHL-B21): The operator skill's step for a run that exited 0 holds, in two sentences, when to record a defect found after a pass and the call of the verb that records it with the thread, unit, criterion or `none`, kind, severity and decidability, a call that is a verb of the CLI with options the parser builds, and says that an agent's record is filed by the same rules as a person's
 
 ## Open questions
 

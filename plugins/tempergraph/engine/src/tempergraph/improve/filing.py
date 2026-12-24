@@ -814,6 +814,12 @@ def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str
             _emit(collector, "summary", "review_category", category, allowed=report_sets.closed("review_category"))
             summary.append(f"A session review kept `review:{category}` on unit "
                            f"`{_unit(x.candidate.finding, names)}` in this run.")
+    if d.candidate.lens == "defect":  # PPD-B26: who wrote the records, as a closed word; both when a cluster holds both
+        writers = sorted({w for x in ds if (w := _kind(x.candidate.finding.get("writer"), "enum", "writer"))})
+        for w in writers:
+            _emit(collector, "summary", "writer", w, allowed=report_sets.closed("writer"))
+        if writers:
+            summary.append("**Recorded by** " + ", ".join(f"`{w}`" for w in writers) + ".")
     child, parent = _id(f.get("child"), names), _id(f.get("parent"), names)
     if child and parent:  # SWF-B9
         _emit(collector, "summary", "parent", parent)

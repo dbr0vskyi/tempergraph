@@ -139,7 +139,7 @@ def _table() -> dict[tuple[str, str], str]:
     add("labels", {"engine_label": "engine text", "declared_label": "package text", "side": "enum"})
     add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "digest",
                     "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",
-                    "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
+                    "writer": "enum", "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
                     "regression_of": "number", "related_issue": "number", "text": "engine text", **_ANSWERS})
     add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",

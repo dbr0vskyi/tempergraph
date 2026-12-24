@@ -156,7 +156,7 @@ def test_operator_marks_its_answers_and_waits_once() -> None:
 
 def test_operator_records_a_defect_found_after_a_pass() -> None:
     """SHL-AC10, AC 9: the operator skill's step for exit 0 names `improve defect` with every option of a record,
-    options the CLI parser builds, as `--as-agent`, and says an agent's record files no issue by default."""
+    options the CLI parser builds, as `--as-agent`, and says an agent's record is filed by the rules of a person's."""
     skill = (PLUGIN / "skills" / "operate" / "SKILL.md").read_text(encoding="utf-8")
     steps = [s for s in re.split(r"(?m)^(?=\d+\. |## )", skill) if re.match(r"\d+\. \*\*On exit 0\*\*", s)]
     assert len(steps) == 1, "one numbered step handles exit 0"
@@ -168,4 +168,4 @@ def test_operator_records_a_defect_found_after_a_pass() -> None:
     assert {"--unit", "--criterion", "--kind", "--severity", "--decidable", "--as-agent"} <= given
     assert "none" in call and "<thread>" in call
     assert given <= _options(_parser(), call.split()[:2])
-    assert re.search(r"files no issue", text) and "defects.agent_may_file" in text
+    assert re.search(r"same rules as a person", text) and "defects.agent_may_file" in text

@@ -49,8 +49,8 @@ verbs, never with scripts of your own.
 4. **On exit 0**, report the outcome, cost and branch, then `tempergraph improve review show <thread>` for
    what the loop recorded about the run. When your review of a run that exited 0 finds a defect its gates
    passed, record it with `tempergraph improve defect <thread> --unit <unit> --criterion <id|none> --kind <kind> --severity <severity> --decidable <yes|partly|no> --as-agent`
-   (the closed words are in `tempergraph improve defect --help`). An agent's record is counted and clustered
-   and files no issue unless `defects.agent_may_file` is 1.
+   (the closed words are in `tempergraph improve defect --help`). An agent's record is counted apart from a
+   person's and is filed by the same rules as a person's (`defects.agent_may_file` is 1).
 5. **Afterwards**, `tempergraph report --supervision` shows how often runs needed an operator; say which pauses
    you answered and why.
 

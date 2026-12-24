@@ -33,6 +33,7 @@ VERDICTS = frozenset(v.value for v in Verdict)
 CLASSES = frozenset({"fault", "infra", "designed"})
 SIDES = frozenset({"engine", "workflow", "executor", "host", *(f"executor:{n}" for n in EXECUTOR_NAMES)})
 LENSES = frozenset({"friction", "outcome", "reliability", "pattern", "review", "artifact", "cost", "defect"})
+WRITERS = frozenset({"person", "agent"})  # who wrote a defect record (PPD-B4)
 REVIEW_CATEGORIES = frozenset({  # the categories of `review.CATALOG` (a test holds the two together)
     "prompt_misread", "instruction_ignored", "skill_not_used", "subagent_misused", "tool_thrash", "wasted_turns",
     "dead_end_repeated", "context_bloat", "environment_fault", "judge_unread", "judge_trusts_report", "judge_shallow",
@@ -131,7 +132,7 @@ _BY_KEY: dict[str, frozenset[str]] = {
     "infra_cause": INFRA_CAUSES, "result": CHECK_RESULTS, "verdict": VERDICTS, "route_target": ROUTE_TARGETS,
     "confidence_source": CONFIDENCE_SOURCES, "counter": COUNTERS, "reason": PAUSE_REASONS,
     "exit_reason": EXIT_REASONS, "error": ERROR_CLASSES | ERROR_KINDS, "class": CLASSES, "side": SIDES,
-    "lens": LENSES, "review_category": REVIEW_CATEGORIES, "repeat_class": REPEAT_CLASSES,
+    "lens": LENSES, "writer": WRITERS, "review_category": REVIEW_CATEGORIES, "repeat_class": REPEAT_CLASSES,
     "pattern": frozenset({"runs", "requests", "machines", "threads_with", "threads_final", "share"}),
     "decision": DECISIONS, "decisions": DECISIONS, "operator_reason": OPERATOR_REASONS, "reason_word": OPERATOR_REASONS,
     "reasons": OPERATOR_REASONS, "status": STATUSES, "error_class": ERROR_CLASSES | ERROR_KINDS,

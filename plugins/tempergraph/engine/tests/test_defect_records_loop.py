@@ -45,10 +45,12 @@ def host(monkeypatch: pytest.MonkeyPatch) -> MemoryCodeHost:
     return h
 
 
-def record(repo: Path, thread: str, signals: Any = PERSON, spec: Any = None) -> dict[str, Any]:
+def record(repo: Path, thread: str, signals: Any = PERSON, spec: Any = None, kind: str = "stray_file"
+           ) -> dict[str, Any]:
     spec = spec or dataclasses.replace(two_step(), issue_repository="team/notes")
     ex = standin("claude", steps=[], judges=[])  # any call of a session fails the test
-    code, doc, err = cli(repo, ex, "improve", "defect", thread, *FIELDS, "--json", signals=signals,
+    fields = [kind if f == "stray_file" else f for f in FIELDS]
+    code, doc, err = cli(repo, ex, "improve", "defect", thread, *fields, "--json", signals=signals,
                          catalog=Catalog(specs={"demo": spec}))
     assert code == 0, err
     assert not ex.calls
@@ -87,10 +89,38 @@ def test_ppd_ac11_the_loop_off_decides_nothing(repo: Path, monkeypatch: pytest.M
     assert "defect:stray_file:c-file" in backlog_causes(repo)  # the record is still a finding of the backlog
 
 
-def test_ppd_ac11_an_agents_record_files_only_when_the_parameter_is_one(  # PPD-AC11, AC 6
+def test_ppd_ac11_an_agents_record_follows_the_rules_of_a_persons_unless_the_switch_is_off(  # PPD-AC11, AC 6
         repo: Path, monkeypatch: pytest.MonkeyPatch, host: MemoryCodeHost) -> None:
     from tempergraph.improve import params
 
+    p = params.PARAMS["defects.agent_may_file"]
+    assert p.value == 1 and p.provenance == "owner_decision" and p.source  # the default: an agent's record files
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    record(repo, "demo/T-1", AGENT)
+    assert [r["reason"] for r in results(repo, "T-1")] == ["one_run"]  # held as a person's first sighting is
+    record(repo, "demo/T-2", AGENT)
+    (issue,) = host.issues  # the second thread's record of the fingerprint files, as a person's does
+    assert "**Recorded by** `agent`." in issue["body"]
+    assert "defect:stray_file:c-file" in backlog_causes(repo)
+
+    monkeypatch.setitem(params.PARAMS, p.name, dataclasses.replace(p, value=0))  # the switch turned off
+    record(repo, "demo/T-3", AGENT)
+    assert [r["reason"] for r in results(repo, "T-3")] == ["agent_record"]
+    assert len(host.issues) == 1  # nothing more is filed for an agent's record; it is counted and clustered
+    assert "defect:stray_file:c-file" in backlog_causes(repo)
+    before = len(results(repo, "T-3"))
+    record(repo, "demo/T-3", PERSON)  # a person's record never reads the switch
+    after = results(repo, "T-3")[before:]
+    assert after and "agent_record" not in {r.get("reason") for r in after}
+    assert len(host.issues) == 1  # the cause has an open issue, so the sighting adds a comment, not an issue
+
+
+def test_ppd_ac11_an_agents_records_with_the_switch_off_open_no_issue(  # PPD-AC11, AC 6
+        repo: Path, monkeypatch: pytest.MonkeyPatch, host: MemoryCodeHost) -> None:
+    from tempergraph.improve import params
+
+    p = params.PARAMS["defects.agent_may_file"]
+    monkeypatch.setitem(params.PARAMS, p.name, dataclasses.replace(p, value=0))
     monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
     record(repo, "demo/T-1", AGENT)
     record(repo, "demo/T-2", AGENT)
@@ -98,20 +128,20 @@ def test_ppd_ac11_an_agents_record_files_only_when_the_parameter_is_one(  # PPD-
     assert [r["reason"] for r in results(repo, "T-1") + results(repo, "T-2")] == ["agent_record", "agent_record"]
     assert "defect:stray_file:c-file" in backlog_causes(repo)  # reported and clustered, not filed
 
-    p = params.PARAMS["defects.agent_may_file"]
-    assert p.value == 0 and p.provenance == "default_no_data" and p.source
-    monkeypatch.setitem(params.PARAMS, p.name, dataclasses.replace(p, value=1))
-    record(repo, "demo/T-3", AGENT)
-    assert len(host.issues) == 1  # the same fingerprint now seen by three threads files
 
-    # a person's record never reads the parameter
-    monkeypatch.setitem(params.PARAMS, p.name, p)
-    other = len(host.issues)
-    before = len(results(repo, "T-3"))
-    record(repo, "demo/T-3", PERSON)
-    after = results(repo, "T-3")[before:]
-    assert after and "agent_record" not in {r.get("reason") for r in after}  # decided by the rules of any fault
-    assert len(host.issues) == other  # the cause has an open issue, so the sighting adds a comment, not an issue
+def test_ppd_ac14_an_issue_names_the_writer_of_the_record_that_led_to_it(  # PPD-AC14, AC 6
+        repo: Path, monkeypatch: pytest.MonkeyPatch, host: MemoryCodeHost) -> None:
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    record(repo, "demo/T-1", PERSON)
+    record(repo, "demo/T-2", AGENT)  # this one leads to the issue
+    (issue,) = host.issues
+    assert "**Recorded by** `agent`." in issue["body"] and "`person`" not in issue["body"].split("## Environment")[0]
+    assert "agent" not in issue["title"] and "person" not in issue["title"]
+    host.issues.clear()
+    record(repo, "demo/T-1", AGENT, kind="document_gap")  # a second kind: an agent's record first, a person's second
+    record(repo, "demo/T-2", PERSON, kind="document_gap")
+    (issue,) = host.issues
+    assert "**Recorded by** `person`." in issue["body"] and "`agent`" not in issue["body"].split("## Environment")[0]
 
 
 def test_ppd_ac11_a_loop_autonomy_hold_of_the_settings_applies_to_a_defect_pass(
@@ -215,4 +245,4 @@ def test_ppd_ac11_the_loop_report_lists_the_parameter_with_its_provenance(repo: 
     code, doc, err = cli(repo, None, "report", "--loop", "all", "--json")
     assert code == 0, err
     (p,) = [p for p in doc["params"] if p["name"] == "defects.agent_may_file"]
-    assert p["value"] == 0 and p["provenance"] == "default_no_data" and p["source"]
+    assert p["value"] == 1 and p["provenance"] == "owner_decision" and p["source"]
