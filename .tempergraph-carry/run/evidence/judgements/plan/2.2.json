@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "UNMET: R11 (docs/plans/jm1.plan.md:53): 'No text a judge wrote (evidence, place, fix, reason, summary, a cited file's name) reaches a finding, an issue, a comment...'; it follows JFF-B12 (judge-fault-findings.spec.md:117). LRRP-B3 (loop-report-requirement-and-place.spec.md:45) says the opposite for these issues: 'THE loop SHALL write the place as a `path` and its line when the report goes to the …",
+      "fix": "Settle which holds; to keep AC 8, add rows that except the JFF-B1/B2 causes from LRRP-B3 (spec, listed under Docs to update), skip `_place_part` for JUDGE_FAULT_CAUSES in issue_context.py, and make the canary test also file into the run's own repository; otherwise narrow JFF-B12, JFF-AC7 and R11.",
+      "status": "UNMET",
+      "place": "discovery output: judge-fault-findings.spec.md JFF-B12 (line 117) and JFF-AC7 (line 130) against loop-report-requirement-and-place.spec.md LRRP-B3 (line 45); in the plan, R11 (line 53), row 4.5 (line 123) and row 4.2 (line 120)",
+      "marks": {
+        "owner_unknown": true
+      },
+      "clipped": true
+    }
+  ]
+}

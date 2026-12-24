@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-judge-calibration.6.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/jm1/sessions/code.spec-judge-calibration.6.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T20:18:24.618Z",
+  "ended_at": "2026-12-24T20:18:35.328Z",
+  "session_id": "9c2c0d13-e341-4b3e-83c3-89e4b4dff11a",
+  "model": "claude-sonnet-5-6",
+  "pgid": 4014734,
+  "cli_version": "2.1.357"
+}

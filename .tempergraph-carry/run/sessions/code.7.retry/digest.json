@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "session_key": "code.7.retry",
+  "kind": "retry",
+  "unit": "code",
+  "attempt": 7,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 189,
+  "peak_context": 313706,
+  "turns_over_200k": 144,
+  "tokens_before_first_write": 231000,
+  "files_reread": 3,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 29,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.82
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.08
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 24,
+      "failures": 10,
+      "refused": 0,
+      "duration_s": 1588.634
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 23,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.557
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 68,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 6.683
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.044
+    }
+  },
+  "declared_unused": [],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "ca6b0b5c0b7cefd4",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 69,
+      "last_turn": 73
+    },
+    {
+      "tool": "Edit",
+      "target": "0e38cd1f53a53a90",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 85,
+      "last_turn": 89
+    },
+    {
+      "tool": "Edit",
+      "target": "a480833bdb5047b6",
+      "error_class": null,
+      "count": 7,
+      "first_turn": 90,
+      "last_turn": 96
+    },
+    {
+      "tool": "Edit",
+      "target": "2ad6b63482d72eb2",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 98,
+      "last_turn": 101
+    },
+    {
+      "tool": "Edit",
+      "target": "a480833bdb5047b6",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 117,
+      "last_turn": 119
+    },
+    {
+      "tool": "Edit",
+      "target": "80b2250015fa4f2a",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 128,
+      "last_turn": 132
+    },
+    {
+      "tool": "Edit",
+      "target": "97a33b905a61ee33",
+      "error_class": null,
+      "count": 7,
+      "first_turn": 135,
+      "last_turn": 141
+    },
+    {
+      "tool": "Edit",
+      "target": "81714e38cc931530",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 147,
+      "last_turn": 151
+    },
+    {
+      "tool": "Edit",
+      "target": "160204a8eae0915a",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 158,
+      "last_turn": 162
+    },
+    {
+      "tool": "Edit",
+      "target": "629f08ff75a23f59",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 163,
+      "last_turn": 166
+    },
+    {
+      "tool": "Edit",
+      "target": "615156cdcb1b2c30",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 179,
+      "last_turn": 183
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 175,
+    "capability": "shell",
+    "tool": "Bash",
+    "target": "9e0035e1dc6c954b",
+    "error_class": "exit_nonzero",
+    "acted_after": true,
+    "recovered": false,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "10b01d26896311d4",
+    "393c3ce1399dba2b",
+    "40bef4fad65131ec",
+    "61d138c8f45bf6ab",
+    "62fd2fbbb1645775",
+    "70ec8c2f274efda0",
+    "7ba6b0ae3aa6dad0",
+    "8071378d6ddda733",
+    "833b1626eebd1447",
+    "87283c8523f290ec",
+    "8857e1e770bffe00",
+    "a07b1c5d3b3f59ed",
+    "a9da3818ffb5a8bd",
+    "b4cc866ce851a1e4",
+    "bdc444ad4dd0089a",
+    "c2fb9a1b194dc722",
+    "c54e68a4a90bc433",
+    "d063ad18d6071192",
+    "d81a901ae32ef5d6",
+    "eb238d854fa923ab",
+    "ee4ce22f37ebd7a6",
+    "fd4d3df4f3035ec7"
+  ],
+  "_wrote": [
+    "00e1b76407f2f0d6",
+    "09e357993e719ba6",
+    "27809f9b2dee9874",
+    "2b868e404ef6d740",
+    "4b4a77799b10dfaa",
+    "57e1cc8101fd3b3e",
+    "59afe79ab11bb9bb",
+    "62df374518a6cc8a",
+    "9d09013d6d6dba3d",
+    "9fcf45faae693c91",
+    "a99ca18417dee9b7",
+    "da9dbd4dd60af16d",
+    "eabceae335952fb5"
+  ],
+  "prior_overlap": 0.448
+}

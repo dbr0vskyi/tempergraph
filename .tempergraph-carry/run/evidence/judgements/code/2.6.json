@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: Main scenarios hold in the code read (judge_counts.py:161-173, causes.py:578-593, filing.py:290, :1911-1912, stop_document.py:182-191). Further cases fail. (a) A child spec takes the parent's name (subrun.py:115 `name=parent.name`), so both write under one folder (nodes.py:2705). `_add_evidence` reads the file with no `child` check (detail.py:729-733), unlike judgement_files.py:123 and n…",
+      "fix": "Keep a child's judgement files apart (own folder), skip another child's file in `_add_evidence`, and clip `place` to 200.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/src/tempergraph/observe/detail.py:727-733 and :761-764; plugins/tempergraph/engine/src/tempergraph/run/nodes.py:2702-2706",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-related",
+      "evidence": "UNMET: SIL-B18 (self-improvement.spec.md:149): a class `fault` friction finding `(not FFD-B7 or FFD-B8)` files `only when its judge attributed it`. SIL-B35 (:157) records such a finding `not_judged` when the judge gave no answer. The diff files four class `fault` causes with no judge: filing.py:290 `if base in COUNT_CAUSES or base in JUDGE_FAULT_CAUSES`, and child.py:646-647 keeps them out of the…",
+      "fix": "Except the JFF-B4 causes in SIL-B18 and SIL-B35, beside FFD-B7 and FFD-B8.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/self-improvement.spec.md:149 and :155-157",
+      "marks": {
+        "defect_in": "plan"
+      },
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "UNMET: SDF-AC13: test_judge_grades_shown.py:86-97 calls detail `_pause` with no `judgements` folder, so `kept` is always empty (detail.py:822) and `'grades' not in got` holds whatever the code does. It also is not `why --full`. JBC-AC9: test_report_judges.py:115-116 plants the canary in `evidence`, `place`, `fix` and `summary` of judgement records. No writer puts those there (nodes.py:2569-2592) …",
+      "fix": "Drop or rewrite the tautological test, plant the JBC-AC9 canary through a real scripted-judge run, and assert `replaced` for GJF-AC8.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/engine/tests/test_judge_grades_shown.py:86-97; plugins/tempergraph/engine/tests/test_report_judges.py:110-136",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-entry",
+      "evidence": "UNMET: Task AC 5's named test calls the internal `causes.derive` on hand-made records (test_judge_fault_findings.py:47). JFF-AC1's flip tests and JFF-AC2 call `record_exit(..., seg=recs)` (:71), handing in the segment the system derives. A run with a scripted judge reaches these, as test_judge_text_canary.py:34-54 does. JBC-AC2 and JBC-AC5 only call `judge_counts.rows`, though `report --judges` r…",
+      "fix": "Add for each a test through a run or resume, `report --judges` or `improve backlog --json`.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/engine/tests/test_judge_fault_findings.py:39-84 and :117-126; test_judge_counts.py:81-96 and :192-209; test_judge_fault_backlog.py:22-35",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

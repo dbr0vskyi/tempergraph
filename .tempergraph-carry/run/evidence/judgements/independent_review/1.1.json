@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-examined",
+      "evidence": "PARTIAL: The triage note has 9 acceptance criteria and Examined has an item for each. All named files were opened. Eight items count; item 4 does not. 1: run/judging.py:470, `out.grades.append(_grade_row(c, i, f, status))`, counted. 2: run/nodes.py:2492, `first_rows, first_statuses = first_grades(judgement, g, cres)`, counted. 3: improve/judge_counts.py:169, `# JBC-B8: a MET grade of a criterion …",
+      "fix": "Change item 4's citation from improve/loop_report.py:158 to improve/loop_report.py:157.",
+      "status": "PARTIAL",
+      "place": ".tempergraph/review/findings.md:19 (Examined item 4, acceptance criterion 4)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

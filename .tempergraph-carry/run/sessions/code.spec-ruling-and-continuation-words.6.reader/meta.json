@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-ruling-and-continuation-words.6.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/jm1/sessions/code.spec-ruling-and-continuation-words.6.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T20:18:00.149Z",
+  "ended_at": "2026-12-24T20:18:11.607Z",
+  "session_id": "d10f4e56-8106-46a5-8495-485c3f1083e6",
+  "model": "claude-sonnet-5-6",
+  "pgid": 4011044,
+  "cli_version": "2.1.357"
+}
