@@ -148,7 +148,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 7.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_building_the_detail_leaves_the_state_root_unchanged` alone and under load (`B` 10) | | |
+| 7.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_building_the_detail_leaves_the_state_root_unchanged` alone and under load (`B` 10) | ✓ 2026-12-24 | |
 
 ### Phase 8: Bytes read, paused thread
 

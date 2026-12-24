@@ -31,7 +31,7 @@ Two injections differ from the plan's:
 | `status`, `wait`, detail change nothing | 50 of 50, 23.69 s | 50 of 50, 26.29 s |
 | Hook failure, all five cases | not run | 50 of 50 for each case, 760.89 s together with the row below (5 batches of 10) |
 | Hook criterion states no seconds | not run | 50 of 50, in the same commands as the row above |
-| Run detail leaves the state root unchanged | not run | not run |
+| Run detail leaves the state root unchanged | 50 of 50, 274.43 s (5 batches of 10) | 50 of 50, 397.01 s (5 batches of 10) |
 | Run detail reads the log at most twice, `paused and lengthened` | not run | not run |
 | Run detail reads the log at most twice, `runner lost` | not run | not run |
 | Run detail work grows no faster than the log | not run | not run |
