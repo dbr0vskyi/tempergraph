@@ -155,6 +155,8 @@ def expected_document() -> dict[str, Any]:
                        "proposals": 0, "by_loop": 0, "trials": 0, "shown_better": 0, "shown_better_unscorable": 0,
                        "not_comparable": 0, "not_comparable_unscorable": 0, "opened": 0, "merged": None,
                        "held_after_release": None},
+            "judge_faults": {"label": "count from runs, not a calibration", "rows": [], "not_derived": "not enough runs",
+                             "rows_total": 0, "rows_at_minimum": 0},
             "rules": [],
             "issue_precision": {"value": fx / 2, "with_fix": fx, "filed": 2, "not_derived": None},
             "fix_effect": {"value": 0.0, "fixes": fx, "not_seen_again": 0, "waiting": 0, "not_derived": None},
@@ -183,7 +185,8 @@ def expected_text() -> str:
             f"  reviews 0, days capped 0; held after release, saving: not derived ({HELD_NOT_DERIVED})",
             f"  precision: {fx * 50}% ({fx} with a fix of 2 filed)",
             f"  effect of fixes: 0% not seen again (0 of {fx} fixes), waiting 0",
-            f"  time to fix: median 30.0 days over {fx} fixes"]
+            f"  time to fix: median 30.0 days over {fx} fixes",
+            "  judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)"]
         for cid, k in _cluster_ids(w):
             rate = (f"current 0.1.0: {THREADS} of {THREADS} runs, 100.0%" if w == "demo" else "no current rate")
             lines.append(f"  cluster {cid} workflow draft cause-{k}: {THREADS} runs, {rate}")

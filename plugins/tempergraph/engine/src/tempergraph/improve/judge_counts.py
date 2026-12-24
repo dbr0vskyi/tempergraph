@@ -130,12 +130,16 @@ def _person_failed(root: Path) -> dict[tuple[str, Any], set[Any]]:
     return out
 
 
-def _threads(root: Path, workflow: str) -> Iterator[tuple[str, list[tuple[int, str, dict[str, Any]]]]]:
+def _threads(root: Path, workflow: str, reads: Any = None) -> Iterator[tuple[str, list[tuple[int, str, dict[str, Any]]]]]:
     """Each thread that can hold a grade of `workflow`, its own and each of another workflow that ran it as a
-    sub-workflow, with the records that are `workflow`'s: `(line, child path, record)`."""
-    for log in sorted((root / "runs").glob("*/*/run.jsonl")):
-        folder = log.parent.parent.name
-        if folder != workflow:
+    sub-workflow, with the records that are `workflow`'s: `(line, child path, record)`. With `reads` (IMD-B25) a run
+    log is read once however many workflows ask."""
+    if reads is not None:
+        logs = [(w, t, None) for w in reads.workflows() for t in reads.threads(w)]
+    else:
+        logs = [(log.parent.parent.name, log.parent.name, log) for log in sorted((root / "runs").glob("*/*/run.jsonl"))]
+    for folder, task, log in logs:
+        if reads is None and folder != workflow:
             try:
                 text = log.read_text(encoding="utf-8")
             except OSError:
@@ -144,14 +148,14 @@ def _threads(root: Path, workflow: str) -> Iterator[tuple[str, list[tuple[int, s
                 continue
         children: dict[str, str] = {}
         mine: list[tuple[int, str, dict[str, Any]]] = []
-        for n, rec in enumerate(_records(log)):
+        for n, rec in enumerate(reads.run_lines(folder, task) if reads is not None else _records(log)):
             if rec.get("kind") == "run_started":  # SWF-B9: the child's name as the run started it
                 children.update({str(path): str(kid.get("workflow"))
                                  for path, kid in (rec.get("children") or {}).items() if isinstance(kid, dict)})
             child = str(rec.get("child") or "")
             if (children.get(child, folder) if child else folder) == workflow:
                 mine.append((n, child, rec))
-        yield f"{folder}/{log.parent.name}", mine
+        yield f"{folder}/{task}", mine
 
 
 def _caused(pause: Mapping[str, Any]) -> bool:
@@ -159,12 +163,12 @@ def _caused(pause: Mapping[str, Any]) -> bool:
     return pause.get("pause_kind") == "budget" or pause.get("reason") in BLOCKER_PAUSES
 
 
-def rows(root: Path, workflow: str, since: datetime | None) -> list[dict[str, Any]]:
+def rows(root: Path, workflow: str, since: datetime | None, reads: Any = None) -> list[dict[str, Any]]:
     """The rows of a workflow inside a window (`since` None: every judgement), in the order of JBC-B18."""
     minimum = int(params.value(MIN_CASES))
     table = _Table()
     failed_by_person = _person_failed(root)
-    for thread, records in _threads(root, workflow):
+    for thread, records in _threads(root, workflow, reads):
         _count_thread(table, thread, records, since, failed_by_person)
     out = []
     for (unit, crit), r in table.rows.items():

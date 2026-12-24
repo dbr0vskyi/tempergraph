@@ -161,7 +161,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
     from tempergraph.improve import judge_counts
 
     return {"workflow": workflow, "funnel": funnel,
-            "judge_faults": judge_counts.top_faults(judge_counts.rows(root, workflow, since)),
+            "judge_faults": judge_counts.top_faults(judge_counts.rows(root, workflow, since, reads)),
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
             **_fix_figures(root, workflow, since, reads),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},

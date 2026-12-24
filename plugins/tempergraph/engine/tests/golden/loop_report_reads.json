@@ -20,6 +20,13 @@
         "merged": null,
         "held_after_release": null
       },
+      "judge_faults": {
+        "label": "count from runs, not a calibration",
+        "rows": [],
+        "not_derived": "not enough runs",
+        "rows_total": 0,
+        "rows_at_minimum": 0
+      },
       "rules": [],
       "issue_precision": {
         "value": 0.5,
@@ -149,6 +156,13 @@
         "merged": null,
         "held_after_release": null
       },
+      "judge_faults": {
+        "label": "count from runs, not a calibration",
+        "rows": [],
+        "not_derived": "not enough runs",
+        "rows_total": 0,
+        "rows_at_minimum": 0
+      },
       "rules": [],
       "issue_precision": {
         "value": 0.5,
@@ -277,6 +291,13 @@
         "opened": 0,
         "merged": null,
         "held_after_release": null
+      },
+      "judge_faults": {
+        "label": "count from runs, not a calibration",
+        "rows": [],
+        "not_derived": "not enough runs",
+        "rows_total": 0,
+        "rows_at_minimum": 0
       },
       "rules": [],
       "issue_precision": {
