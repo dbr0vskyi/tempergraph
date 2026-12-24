@@ -102,10 +102,31 @@
         "RGN-AC22"
       ],
       "note": "The pass that refreshes generated files after each code attempt used to commit six stamp and authoring files whose only change was a time, so the gate's commands saw a new tree each time and the one-hour test suites ran again. With the engine's verification leaving unchanged records alone, such an attempt gets no regeneration commit and an earlier result of a command stays reusable. A real change of content is still regenerated and committed."
+    },
+    {
+      "id": "E0.10.0-6",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the triage check and its preview refuse a note with more items to read than the reading step takes, and the triage step is told the number",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the check, the prompt and the note rule of one step of the package; no setting or stored document of a run changes"
+      },
+      "line": "A triage note that lists more items than the reading step takes is now corrected inside triage and no longer stops the run.",
+      "group": "Triage",
+      "proof": [
+        "PRL-AC18",
+        "PRL-AC21",
+        "PRL-AC22"
+      ],
+      "note": "A triage note with more items to read than the reading step takes used to pass triage and stop the run at the reading step. The triage check and its preview now fail such a note with both numbers, so the triage step corrects it: it merges items that one reading of the same place answers into one, and drops no open question. The triage prompt states the number, and the triage note's rule allows the merged row."
     }
   ],
   "release": {
-    "summary": "The package version 0.10.0 is opened. No behaviour of the package changes yet.",
+    "summary": "The package version 0.10.0 is opened; the entries below list the changes of the package since 0.9.1.",
     "highlights": [
       "The change notes of 0.10.0 start here."
     ]
