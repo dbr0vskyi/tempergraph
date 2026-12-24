@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the code gate and the outcome gate do with the verification commands of a run beyond starting them: which files of the run do not count when a gate asks whether the tree has changed since a command last ran, when the outcome gate starts no process for a command the code gate ran, how the outcome gate's evidence names each command, which list of commands the outcome gate accepts, when a gate starts none because a criterion that needs none has failed and what it then says and records, and how many processes the run starts for verification commands and for the base runs of proving test files, and for how many seconds. A *verification command* is a command that the plan lists, or in the quick lane the `Verify` line of the triage note; the check preview that the code step's session runs asks for the same commands as the code gate. A criterion *needs no verification command* when VCG-B6 or VCG-B7 lists it for its gate. The stored result of a command, its key and the paths a call leaves out are the engine's ([command run reuse](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What the code gate and the outcome gate do with the verification commands of a run beyond starting them: which files of the run do not count when a gate asks whether the tree has changed since a command last ran, when the outcome gate starts no process for a command the code gate ran, how the outcome gate's evidence names each command, which list of commands the outcome gate accepts, when a gate starts none because a criterion that needs none has failed and what it then says and records, which command a gate runs before a long one and what a failure of it holds back, and how many processes the run starts for verification commands and for the base runs of proving test files, and for how many seconds. A *verification command* is a command that the plan lists, or in the quick lane the `Verify` line of the triage note; the check preview that the code step's session runs asks for the same commands as the code gate. A *run-first command* is one the repository declares to run before the long commands of its folder ([RCM-B21](repository-commands.spec.md)). A criterion *needs no verification command* when VCG-B6 or VCG-B7 lists it for its gate. The stored result of a command, its key and the paths a call leaves out are the engine's ([command run reuse](../../../tempergraph/docs/specs/command-run-reuse.spec.md)). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -13,6 +13,9 @@ What the code gate and the outcome gate do with the verification commands of a r
 - `proving-tests-at-the-base.spec.md`: the base run of a proving test file, which the starts and the seconds count (PTB-B1), and the `Base proof:` line (PTB-B21)
 - `../../../tempergraph/docs/specs/command-run-reuse.spec.md`: the key of a call and the commits it holds (CRR-B1), the paths a call leaves out (CRR-B3), the state of a command and the check record that lists it (CRR-B5, CRR-B6)
 - `../../../tempergraph/docs/specs/commands-left-to-the-gate.spec.md`: a command the check preview does not start is marked as left to the gate (LTG-B1)
+- `repository-commands.spec.md`: how a repository declares a run-first command (RCM-B21)
+- `../../../tempergraph/docs/specs/command-turns.spec.md`: which commands a repository declares long (TRN-B27)
+- `failing-test-comparison.spec.md`: a command whose failing tests all pass the second run counts as passed (FTC-B10)
 
 ## Does not own
 
@@ -96,25 +99,57 @@ WHEN a gate's check starts no verification command because of VCG-B6 or VCG-B7 T
 
 ### VCG-B10 A criterion decided after the commands is never passed on an attempt that started none
 
-WHEN the code gate's check, or the preview of it, starts no verification command because of VCG-B6 THE code gate SHALL list `ts-code-proof`, `ts-code-without` and `ts-code-covered`, the criteria it decides after the verification commands, as not decided on this attempt and give none of them a pass.
+WHEN the code gate's check, or the preview of it, starts no verification command because of VCG-B6, or no long command of a folder because of VCG-B14, THE code gate SHALL list `ts-code-proof`, `ts-code-without` and `ts-code-covered`, the criteria it decides after the verification commands, as not decided on this attempt and give none of them a pass, save that [PTB-B18](proving-tests-at-the-base.spec.md) may grade `ts-code-without` not applicable.
 
 - GIVEN a code gate whose check fails `ts-code-lane` WHEN the check runs THEN its result holds for each of the three criteria a finding that is no pass and says it was not decided on this attempt
-- GIVEN every criterion that needs no verification command passing WHEN the check runs THEN each of the three criteria is decided as for any plan
+- GIVEN a run-first command that fails and keeps a long command of its folder from starting WHEN the code check returns THEN `ts-code-proof` and `ts-code-covered` are listed as not decided and `ts-code-without` gets no pass
+- GIVEN every criterion that needs no verification command passing and every run-first command passing WHEN the check runs THEN each of the three criteria is decided as for any plan
 
 ### VCG-B11 The code gate records nothing of a verification outcome on an attempt that started no command
 
-WHEN the code gate's check starts no verification command because of VCG-B6 THE code gate SHALL record no list of passed verification commands (VCG-B4) and no `Base proof:` line ([PTB-B21](proving-tests-at-the-base.spec.md)).
+WHEN the code gate's check starts no verification command because of VCG-B6, or no long command of a folder because of VCG-B14, THE code gate SHALL record no list of passed verification commands (VCG-B4) and no `Base proof:` line ([PTB-B21](proving-tests-at-the-base.spec.md)).
 
-- GIVEN a code gate whose check fails `ts-code-named` WHEN the check runs THEN its facts hold no list of passed commands and its evidence holds no `Base proof:` line
+- GIVEN a code gate whose check fails `ts-code-named`, or whose run-first command fails and holds back a long command WHEN the check runs THEN its facts hold no list of passed commands and its evidence holds no `Base proof:` line
 - GIVEN the next attempt, which passes every criterion and whose commands pass WHEN the check runs THEN its facts hold the list of the plan's commands that VCG-B4 compares
 
 ### VCG-B12 A statement that a command need not run does not keep it from starting
 
-WHEN a step's report, the plan, a note or a setting states that a verification command need not run THE gate's check SHALL start the command, or answer it from a stored run of the same tree, unless a criterion that needs no verification command failed on the tree the check judges (VCG-B6, VCG-B7) or the plan's list holds a command the gate refuses (VCG-B3).
+WHEN a step's report, the plan, a note or a setting states that a verification command need not run THE gate's check SHALL start the command, or answer it from a stored run of the same tree, unless a criterion that needs no verification command failed on the tree the check judges (VCG-B6, VCG-B7), the plan's list holds a command the gate refuses (VCG-B3) or a run-first command of its folder failed (VCG-B14).
 
 - GIVEN a code report and a plan that both say a command need not run, and every criterion that needs no verification command passing WHEN the code gate's check runs THEN the command starts once
 - GIVEN the same report and plan and a failing `ts-code-named` WHEN the check runs THEN no command starts and the check fails with the finding of `ts-code-named`
 - GIVEN a report that says a command need not run and a plan whose list holds a command the repository does not allow WHEN a gate's check runs THEN its verification criterion (`ts-code-verify` or `ts-verify`) fails and each listed command is named `not run`, as VCG-B3 says
+
+### VCG-B13 A run-first command runs before a long command of its folder
+
+WHEN a gate's check runs the verification commands of a run and one of them is one the repository declares long ([TRN-B27](../../../tempergraph/docs/specs/command-turns.spec.md)) THE gate SHALL run each run-first command ([RCM-B21](repository-commands.spec.md)) of that command's folder before it, whether or not the plan lists the run-first command.
+
+- GIVEN a plan that lists one long command of the folder `a` and a run-first command of `a` that the plan does not list WHEN the code check runs THEN the run-first command runs and then the long command
+- GIVEN a plan that lists no long command of `a` WHEN the code check runs THEN no run-first command of `a` runs beyond those the plan lists
+- GIVEN a plan that lists the run-first command and the long command WHEN the code check runs THEN the run-first command runs once, before the long one
+
+### VCG-B14 A failed run-first command keeps the long commands of its folder from starting
+
+WHEN a gate's check fails a run-first command, or judges it a fact no step can change, THE gate SHALL start on that attempt no other command of that folder that the repository declares long, save a run-first command, and no base run of a proving test file.
+
+- GIVEN a run-first command that fails and a long command of the same folder WHEN the code check runs THEN no process starts for the long command and no base run of a proving test file starts
+- GIVEN a run-first command of `a` that fails and a long command of the folder `b` WHEN the check runs THEN the long command of `b` starts
+- GIVEN a run-first command whose only failing test passes the second run ([FTC-B10](failing-test-comparison.spec.md)) WHEN the check runs THEN the long command of its folder starts
+
+### VCG-B15 The evidence says that a long command was held back and why
+
+WHEN a gate's check starts no long command of a folder because of VCG-B14 THE check SHALL name each such command `not run` in its evidence, with one line that says these commands were not started because a run-first command of their folder failed and names that command.
+
+- GIVEN a run-first command that fails and two long commands of its folder WHEN the check returns THEN the evidence names both `not run` and one line names the run-first command
+- GIVEN every run-first command passing WHEN the check returns THEN the evidence holds no such line
+
+### VCG-B16 A run-first command is judged and counted as a verification command
+
+WHEN a gate's check runs a run-first command that the plan does not list THE gate SHALL treat it as a verification command of the plan in running it, judging it, naming it in the evidence and counting its starts and seconds, but not in the list of passed commands that VCG-B4 compares.
+
+- GIVEN a run-first command that the plan does not list and that fails at the code gate and exits 0 at the run's base commit WHEN the check runs THEN `ts-code-verify` fails and names the command
+- GIVEN a run-first command the code gate ran and a change since to none but the run's notes WHEN the outcome gate asks for it THEN no process starts for it
+- GIVEN a run-first command that the plan does not list and that passes WHEN the outcome check runs after the code gate passed THEN `ts-verify` does not fail for the list
 
 ## Acceptance criteria
 
@@ -132,3 +167,7 @@ WHEN a step's report, the plan, a note or a setting states that a verification c
 - VCG-AC12 (VCG-B9): In a fixture whose first attempt fails `ts-code-named` and whose second attempt passes every criterion that needs no verification command, the script starts once on the second attempt and `ts-code-verify` fails when the change makes the script fail and passes when the script exits 0
 - VCG-AC13 (VCG-B11): The facts of the fixture code check of VCG-AC6 hold no list of passed commands and its evidence holds no `Base proof:` line, and the facts of a later attempt that starts and passes the commands hold the list
 - VCG-AC14 (VCG-B12): A fixture whose code report and plan say that a command need not run and whose criteria pass starts the script once, the same fixture with a failing `ts-code-named` starts it 0 times, and a plan that lists no verification command, or lists one the repository does not allow, fails `ts-code-verify`
+- VCG-AC15 (VCG-B13): In a fixture run of a repository that declares a run-first command and a long command of one folder, the code check of a plan that lists the long command alone starts the run-first command and then the long one, also when the plan lists both, once each, and a plan that lists no long command of the folder starts no run-first command it does not list
+- VCG-AC16 (VCG-B14, VCG-B10, VCG-B11): In such a fixture whose run-first command fails, the long command and the base runs of proving test files get 0 starts, a long command of another folder starts, the three criteria of VCG-B10 get no pass and the facts hold no list of passed commands; with a run-first command that passes, or whose only failing test passes the second run, the long command starts
+- VCG-AC17 (VCG-B15, VCG-B12): The evidence of the check of VCG-AC16 names the long command `not run` and holds one line that says it was not started because a run-first command of its folder failed and names it, also when the plan and the report say the command need not run, and the evidence of a run whose run-first command passes holds no such line
+- VCG-AC18 (VCG-B16): In such a fixture, a failing run-first command that the plan does not list fails `ts-code-verify`, the outcome check of an unchanged tree starts no process for a passing one, and the outcome check after a passing code gate does not fail `ts-verify` for the list
