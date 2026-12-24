@@ -40,19 +40,22 @@ specs: [plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, pl
   - Environmental: the whole path keeps `N failing at the gate, M at the base; every one at the gate also fails at the base` and `K fail at the base only`, with the names added; the named path says each fails at the base commit.
   - Passed again: the command, its exit code and `failed once and passed once: <names>`.
   - No name read on a failing command with a reading: `no failing test was read at the gate` (FTC-B4), also when the base exits 0 or nothing was compared.
-- Where names were read, the message carries no tail of the output, on every path, the run that did not finish at the gate included. With no declared reading, messages stay as today.
+- Where names were read, the message carries no tail of the output, on every path, the run that did not finish at the gate included. With no declared reading, messages stay as today, save the no-time wording below, which is the same for every command.
 - No time left means `turn_spent`, `timed_out`, or not started with the reason `no time left`. A comparison not made for it says `the cause is not known because no time was left` and keeps the existing `not compared … at the base commit` / `at the gate` words; a command not started for it says `not started because no time was left`. Both take a new fix text that says not to change code, unless a test is found not failing at the base.
 - In a preview, a second run or comparison run that is left to the gate or killed gives a `maybe` finding and no failure, unless a test is already found not failing at the base (ts-code-previewed).
 
 **Records**
 
-- Counts: each verdict finding of a command whose gate names were read carries failed, passed again and failing at the base (`none` when no base run judged). Facts `failing-tests-<n>`, at most 10, value `failed=3 passed_again=1 base=1 <cmd[:150]>`, placed before the `base-failure-` and `verified-` facts at the code gate; at the outcome gate after `collateral-edits`, with the gap facts cut to `17 - len(counts)`. No counts in a preview. The engine keeps 20 facts, so at the extreme the last record is dropped, which only makes a later gate ask again.
-- Passed-again names for the outcome evidence: `.tempergraph/verification/flaky.json` (`verification.py`), a union in first-seen order under the task id, written by both gates and not by a preview. The outcome check adds one line with them to its plain evidence lines.
+- Counts: each verdict finding of a command whose gate names were read carries failed, passed again and failing at the base (`none` when no base run judged). Every such command's counts are kept, in one of two places. No counts in a preview.
+  - A command that gets a record: one token `counts=<failed>/<passed again>/<base>` at the end of its `base-names-<n>` fact, which is then written also when the names do not fit and holds the token alone. The token is no name digest, so `_base_answered` reads as today, and 25 digests with it stay within 200 characters. `_base_facts` keeps its three arguments, and a finding with no counts adds no token.
+  - Every other command: facts `failing-tests-<n>`, each holding as many entries `failed=3 passed_again=1 base=1 <cmd[:60]>`, joined by `; `, as fit in 200 characters, with no limit on the commands.
+- Order under the engine's 20 facts: at the code gate the record pairs first, so no record is displaced (`RECORDS_KEPT` stays 10), then `failing-tests-`, then `verified-`; at the outcome gate `failing-tests-` follow `collateral-edits`, with the gap facts cut to `17` less their number.
+- Passed-again names for the outcome evidence: `.tempergraph/verification/flaky.json` (`verification.py`), a union in first-seen order under the task id, written by both gates and not by a preview. The outcome check adds one line to its plain evidence lines that names them as FTC-B3 does: the first 5 of that union, each cut at 120 characters, then how many others there are, and says that each failed once and passed once (FTC-B14).
 - Second runs and runs alone at the base are tallied under the verification command's own text, so `tally.json` gets no test name (VCG-B5).
 
 **Run-first**
 
-- `_run_commands` runs the run-first commands first (those the plan lists, and every one of a folder that has a long command in the plan), each once, then the other commands in plan order. A run-first command with a `fail` finding, `_Environmental` included and `_Answered` not, holds the long commands of its folder that are no run-first command: each is named `not run`, with one line per folder that names the failed command (VCG-B15).
+- `_run_commands` runs the run-first commands first (those the plan lists, and every one of a folder that has a long command in the plan), each once, then the other commands in plan order. A run-first command with a `fail` finding, `_Environmental` included, holds the long commands of its folder that are no run-first command (an `_Answered` one passes the gate's verification criterion, ts-code-answered, so it is neither of VCG-B14's two cases and holds nothing): each is named `not run`, with one line per folder that names the failed command (VCG-B15).
 - `_run_commands` keeps its two return values and fills an optional `held` list. When it is not empty, `code_check` runs no `_proof` and no `_covered_lead` and lists `ts-code-proof`, `ts-code-without` and `ts-code-covered` as not decided; the failed finding already keeps the base runs, the passed list and the `Base proof:` line out.
 
 **This repository** (`tempergraph.commands.json`)
@@ -64,6 +67,7 @@ specs: [plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, pl
 **Tests that pin what changes**
 
 - `tests/test_failing_test_comparison_run.py`: the two FTC-AC3 cases expect `and 1 others` and `and 3 others`.
+- `tests/test_failing_test_comparison_answer.py`: with 26 names `base-names-1` exists and holds no digest (today: no such fact); with 25 names it holds the 25 digests and then the counts token.
 - `tests/test_gate_criteria.py`: 38 package facts, not 35; `ts-code-basetime`, `ts-code-notime` and `ts-code-late` each need a test that carries the id.
 - `tests/test_code_base.py` and `tests/test_outcome_pause.py` compare `outcome.json` with the reworded spec rows.
 
@@ -79,12 +83,14 @@ specs: [plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, pl
 
 - With `names` declared here, a failing CI answer, which names no test, is a retry even where the base fails too (FTC-B12, FTC-B15, FTC-AC16).
 - A test that also fails at the base is counted, not named, in a failing command's evidence (FTC-B3).
+- A run-first command whose failure a `proceed` answer already covers passes, so it holds no long command back at the later gate (VCG-B14, ts-code-answered).
+- The engine stores 20 facts for a check. Ten recorded commands fill them all, so an eleventh failed command of the same check would have neither a record, as today, nor counts.
 
 ## 1. Requirements
 
 | Req | Criteria | Statement | Spec ids |
 |---|---|---|---|
-| R1 | AC 1 | A failing command with a declared reading names up to 5 failing tests of 120 characters and counts the rest, whatever the base did, also when nothing was compared or the gate run did not finish, with no other output text; with no reading it is reported as before | FTC-B3, FTC-B5, FTC-AC3, FTC-AC5, ts-code-evidence |
+| R1 | AC 1 | A failing command with a declared reading names up to 5 failing tests of 120 characters and counts the rest, whatever the base did, also when nothing was compared or the gate run did not finish, with no other output text; with no reading it is reported as before, save the no-time wording of R8 | FTC-B3, FTC-B5, FTC-AC3, FTC-AC5, ts-code-evidence |
 | R2 | AC 2 | An entry is read for its names pattern and its `run_named` form; a form that cannot be used, and no declaration, change nothing | RCM-B16, RCM-B17, RCM-B19, RCM-B20, RCM-AC16, RCM-AC17, RCM-AC19, RCM-AC20 |
 | R3 | AC 2 | A command that failed tests as declared, with 1 to 10 plain names, has those tests and no others run once more on the machine and the gate's tree | FTC-B7, FTC-AC7 |
 | R4 | AC 3 | A test that passes then is counted and named as failed once and passed once; a command whose tests all do passes with that finding and no base run; one that fails again keeps the check failing under its name | FTC-B8, FTC-B9, FTC-B10, FTC-AC8, FTC-AC9, ts-code-verify, ts-verify |
@@ -92,13 +98,13 @@ specs: [plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, pl
 | R6 | AC 4 | A test that failed twice is judged by running it alone at the base commit: failing there, environmental when all do; not failing or not there, the change's own | FTC-B1, FTC-B2, FTC-B11, FTC-AC1, FTC-AC2, FTC-AC10, ts-code-spend |
 | R7 | AC 4 | The whole command runs at the base only where no name is read, no named run applies (more than 10 names included) or the second run counts nothing | FTC-B4, FTC-B12, FTC-AC4, FTC-AC11 |
 | R8 | AC 5 | A comparison or command not made for lack of time says the cause is not known and why and does not ask for a code change; a preview fails nothing for a run it leaves to the gate | ts-code-notime, ts-code-late, ts-code-basetime, ts-code-nobase, ts-code-previewed |
-| R9 | AC 6 | A declared run-first command runs before the long commands of its folder, listed or not, once, and is judged and counted as a verification command outside the passed list | RCM-B21, VCG-B13, VCG-B16, RCM-AC21, VCG-AC15, VCG-AC18 |
+| R9 | AC 6 | A declared run-first command runs before the long commands of its folder, listed or not, once, and is judged and counted as a verification command; one the plan does not list stays out of the passed list | RCM-B21, VCG-B13, VCG-B16, RCM-AC21, VCG-AC15, VCG-AC18 |
 | R10 | AC 6 | A failed run-first command holds back the long commands of its folder and the base proofs, the evidence says so, and nothing undecided passes or is recorded | VCG-B10, VCG-B11, VCG-B12, VCG-B14, VCG-B15, VCG-AC16, VCG-AC17, ts-code-rerun, ts-code-leftrun |
 | R11 | AC 6 | This repository declares the engine folder's short command of form tests and the reading and named run of its suites, and a test fails when a file the short command names is gone | RCM-B19, RCM-B21 |
 | R12 | AC 7 | A failing outside answer's names are read and settled as a machine run's, the second run on the machine; one with no name is compared by the whole command and fails | FTC-B15, FTC-B12, FTC-AC14, FTC-AC16 |
 | R13 | AC 8 | The check's facts hold per failed command the failed, passed-again and failing-at-base counts, with no test name | FTC-B13, FTC-AC12, VCG-B5 |
 | R14 | AC 3, AC 4 | A `proceed` record covers only tests that stayed failing | FTC-B6, FTC-AC6, ts-code-signature, ts-code-answered |
-| R15 | AC 3 | The outcome check names every test a gate counted as failed once and passed once | FTC-B14, FTC-AC13 |
+| R15 | AC 3 | The outcome check names the tests the gates counted as failed once and passed once, at most the first 5, each cut at 120 characters, then says how many others there are | FTC-B14, FTC-AC13 |
 | R16 | AC 9 | The package's suite proves each case of criterion 9 with stand-in commands: no live session, no wait on real time, no fixed change note id | FTC-AC1 to FTC-AC17, VCG-AC15 to VCG-AC18, RCM-AC19 to RCM-AC21 |
 | R17 | AC 10 | Each changed behaviour's criterion is carried by a test, the gate criteria texts and a change note follow the specs, and every spec stays within budget | ts-verify, ts-code-verify, ts-code-basetime, ts-code-notime, ts-code-late |
 
