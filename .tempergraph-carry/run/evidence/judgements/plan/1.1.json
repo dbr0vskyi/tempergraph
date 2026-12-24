@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "UNMET: docs/plans/st2.plan.md:35 (the rule that implements R6): '`paused` (it stopped at a pause that is no end of the step: pause kind not `budget`, and either no `expect_end` or a reason in the STC-B12 list); otherwise graded'. eval-step-cases.spec.md:108 (STC-B12): 'take it as an end of the step when a budget is spent, or when the case has an `expect_end` and the reason is none of ... and in n…",
+      "fix": "State that a `budget`-kind pause ends the step only when a budget is spent: one with reason `escalation_offer` and no `expect_end` is `paused`; add that case to the expected-end tests.",
+      "status": "UNMET",
+      "place": "docs/plans/st2.plan.md:35 (section 0, Design phase 2, 'Order of the outcome of a trial')",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 2,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "UNMET: R9 (docs/plans/st2.plan.md:79): 'its trial runs and is graded by code with no judge state read, and a declared workflow with such a step is still refused by validation'. The design note (plan:33) says 'a package that holds such a step still does not load and `evals run` refuses it there; no spec of this task changes that, and the tests reach these trials through `suites.run`'. EVS-AC15 (pl…",
+      "fix": "Discovery settles the conflict in the specs: either WFM-B8 and CON-B7 state when a judge-less step is allowed, so that its package loads and `evals run` grades it, or EVS-B10, EVS-B32 and EVS-AC15 are restated to what a loadable package can hold. The plan then follows.",
+      "status": "UNMET",
+      "place": "Discovery output (docs/tasks/st2.handoff.md, G9 at line 17): EVS-B32 and EVS-AC15 (eval-step-cases.spec.md:120-125, 165) against WFM-B8 and CON-B7. It surfaces in docs/plans/st2.plan.md:33 and :79 (R9) and in row 2.5 at :113.",
+      "marks": {
+        "defect_in": "handoff"
+      },
+      "clipped": true
+    }
+  ]
+}

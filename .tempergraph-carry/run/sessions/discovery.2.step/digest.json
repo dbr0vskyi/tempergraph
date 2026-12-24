@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.2.step",
+  "kind": "step",
+  "unit": "discovery",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 204,
+  "peak_context": 330790,
+  "turns_over_200k": 133,
+  "tokens_before_first_write": 240897,
+  "files_reread": 19,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 47,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 5.441
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 5,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.468
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 65,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 10.496
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 16,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 3.16
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.054
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 68.647
+    }
+  },
+  "declared_unused": [
+    "web_fetch",
+    "web_search"
+  ],
+  "undeclared_used": [
+    "shell"
+  ],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "f936081120de333a",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 16,
+      "last_turn": 18
+    },
+    {
+      "tool": "Read",
+      "target": "c0ea15dfd176f192",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 66,
+      "last_turn": 69
+    },
+    {
+      "tool": "Edit",
+      "target": "73e8d0e6927fa2d2",
+      "error_class": null,
+      "count": 11,
+      "first_turn": 102,
+      "last_turn": 114
+    },
+    {
+      "tool": "Read",
+      "target": "12f771af407744b7",
+      "error_class": null,
+      "count": 8,
+      "first_turn": 149,
+      "last_turn": 157
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "_commands": [
+    "0ca0967e0ad349b3"
+  ],
+  "_wrote": [
+    "49be07f5aefca697",
+    "7225dadb16be3df4",
+    "93a51516898927b6"
+  ]
+}

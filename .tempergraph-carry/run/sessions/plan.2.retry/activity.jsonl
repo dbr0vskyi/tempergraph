@@ -1,0 +1,61 @@
+{"t": 6.084, "n": 1, "ev": "session_started", "session_id": "62380348-6ede-4568-bacd-5833c61a8a18", "model": "claude-sonnet-5-6", "tools": ["Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 7.927, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EpqN9g8AP2yoKbboYwYWJu", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/plan.rule.md"}
+{"t": 7.99, "n": 3, "ev": "tool_finished", "call_id": "toolu_01EpqN9g8AP2yoKbboYwYWJu", "ok": true, "duration_s": 0.063}
+{"t": 8.374, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Na2GTGx1CBBBFzSBabFm8S", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/documents.rule.md"}
+{"t": 8.42, "n": 5, "ev": "tool_finished", "call_id": "toolu_01Na2GTGx1CBBBFzSBabFm8S", "ok": true, "duration_s": 0.047}
+{"t": 8.799, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01AX7oTiRe56N19mfiYNk3AY", "capability": "read", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 8.873, "n": 7, "ev": "tool_finished", "call_id": "toolu_01AX7oTiRe56N19mfiYNk3AY", "ok": true, "duration_s": 0.073}
+{"t": 9.197, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Bqgu5CpeZX9R3Lge22k4jv", "capability": "read", "subagent": false, "input_summary": "docs/tasks/st2.triage.md"}
+{"t": 9.315, "n": 9, "ev": "tool_finished", "call_id": "toolu_01Bqgu5CpeZX9R3Lge22k4jv", "ok": true, "duration_s": 0.118}
+{"t": 9.626, "n": 10, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EwrLCyNjMhhZtAzin72vf2", "capability": "read", "subagent": false, "input_summary": "docs/tasks/st2.handoff.md"}
+{"t": 9.709, "n": 11, "ev": "tool_finished", "call_id": "toolu_01EwrLCyNjMhhZtAzin72vf2", "ok": true, "duration_s": 0.082}
+{"n": 13, "ev": "resources", "t": 2430045.626, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 174464}
+{"t": 10.11, "n": 13, "ev": "tool_started", "name": "Read", "call_id": "toolu_01JK7hpKABcnX2TyFYcnAVpM", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/eval-step-cases.spec.md"}
+{"t": 10.394, "n": 14, "ev": "tool_finished", "call_id": "toolu_01JK7hpKABcnX2TyFYcnAVpM", "ok": true, "duration_s": 0.284}
+{"t": 13.282, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01UyoU9godZQMTBTZqux79mB", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/gate.py"}
+{"t": 13.379, "n": 16, "ev": "tool_finished", "call_id": "toolu_01UyoU9godZQMTBTZqux79mB", "ok": true, "duration_s": 0.097}
+{"t": 14.045, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_019gFSreA5YxqpfCF1oR1ZJf", "capability": "search", "subagent": false, "input_summary": "to_human\\(|\"budget\"|'budget'|escalation_offer"}
+{"t": 14.134, "n": 18, "ev": "tool_finished", "call_id": "toolu_019gFSreA5YxqpfCF1oR1ZJf", "ok": true, "duration_s": 0.089}
+{"t": 14.706, "n": 19, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PRC1ca78fvzfarzWuyS6M5", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/suites.py"}
+{"t": 14.783, "n": 20, "ev": "tool_finished", "call_id": "toolu_01PRC1ca78fvzfarzWuyS6M5", "ok": true, "duration_s": 0.077}
+{"t": 17.056, "n": 21, "ev": "tool_started", "name": "Read", "call_id": "toolu_01VW441NfAjq8LCdggGKiWWz", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/gate.py"}
+{"t": 17.197, "n": 22, "ev": "tool_finished", "call_id": "toolu_01VW441NfAjq8LCdggGKiWWz", "ok": true, "duration_s": 0.141}
+{"t": 17.875, "n": 23, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Hb2ScyHiW4b6K4mgh7BZev", "capability": "search", "subagent": false, "input_summary": "pause_kind|\"pause\"|kind=\"pause\"|write\\(\"pause\""}
+{"t": 18.203, "n": 24, "ev": "tool_finished", "call_id": "toolu_01Hb2ScyHiW4b6K4mgh7BZev", "ok": true, "duration_s": 0.328}
+{"n": 26, "ev": "resources", "t": 2430055.66, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 179488}
+{"t": 23.815, "n": 26, "ev": "tool_started", "name": "Read", "call_id": "toolu_01JCzWgBJf3ZdMuDFRoBxnRw", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 23.925, "n": 27, "ev": "tool_finished", "call_id": "toolu_01JCzWgBJf3ZdMuDFRoBxnRw", "ok": true, "duration_s": 0.109}
+{"n": 29, "ev": "resources", "t": 2430065.693, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 180592}
+{"n": 30, "ev": "resources", "t": 2430075.721, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181792}
+{"t": 45.066, "n": 30, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01M17xmzFUCzYKro1DrKTXbj", "capability": "search", "subagent": false, "input_summary": "EVS-B38|EVS-B16|EVS-B8 |^### EVS-B8|EVS-AC20|EVS-AC21"}
+{"t": 45.18, "n": 31, "ev": "tool_finished", "call_id": "toolu_01M17xmzFUCzYKro1DrKTXbj", "ok": true, "duration_s": 0.115}
+{"t": 45.781, "n": 32, "ev": "tool_started", "name": "Read", "call_id": "toolu_01E3SwvRPME7chS4RhovdwAP", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/ladder.py"}
+{"t": 45.874, "n": 33, "ev": "tool_finished", "call_id": "toolu_01E3SwvRPME7chS4RhovdwAP", "ok": true, "duration_s": 0.094}
+{"t": 46.471, "n": 34, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01D89zzVbPB17pijpL811gRd", "capability": "search", "subagent": false, "input_summary": "escalation_offer"}
+{"t": 46.576, "n": 35, "ev": "tool_finished", "call_id": "toolu_01D89zzVbPB17pijpL811gRd", "ok": true, "duration_s": 0.104}
+{"t": 48.546, "n": 36, "ev": "tool_started", "name": "Read", "call_id": "toolu_01MAXqNFQSDZex4yqLw9vkUZ", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_escalation.py"}
+{"t": 48.625, "n": 37, "ev": "tool_finished", "call_id": "toolu_01MAXqNFQSDZex4yqLw9vkUZ", "ok": true, "duration_s": 0.079}
+{"t": 49.254, "n": 38, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01YU1ySpDPPPdwcd3rpUPG4k", "capability": "search", "subagent": false, "input_summary": "stage|def state_name_for|escalat"}
+{"t": 49.335, "n": 39, "ev": "tool_finished", "call_id": "toolu_01YU1ySpDPPPdwcd3rpUPG4k", "ok": true, "duration_s": 0.081}
+{"n": 41, "ev": "resources", "t": 2430085.792, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 189440}
+{"n": 42, "ev": "resources", "t": 2430095.833, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 190032}
+{"t": 65.778, "n": 42, "ev": "tool_started", "name": "Edit", "call_id": "toolu_012cWGAWScDZYD93YK1V8kMh", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 65.852, "n": 43, "ev": "tool_finished", "call_id": "toolu_012cWGAWScDZYD93YK1V8kMh", "ok": true, "duration_s": 0.075}
+{"t": 66.98, "n": 44, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01G56zBiE9i3QiNR2saCPG2M", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 67.101, "n": 45, "ev": "tool_finished", "call_id": "toolu_01G56zBiE9i3QiNR2saCPG2M", "ok": true, "duration_s": 0.121}
+{"t": 68.717, "n": 46, "ev": "tool_started", "name": "Edit", "call_id": "toolu_017PT93ngCMm5fFa5Lp3VSn3", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 68.796, "n": 47, "ev": "tool_finished", "call_id": "toolu_017PT93ngCMm5fFa5Lp3VSn3", "ok": true, "duration_s": 0.079}
+{"t": 69.843, "n": 48, "ev": "tool_started", "name": "Edit", "call_id": "toolu_011pxsCThFB8Hm3q5aD43mhC", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 69.913, "n": 49, "ev": "tool_finished", "call_id": "toolu_011pxsCThFB8Hm3q5aD43mhC", "ok": true, "duration_s": 0.07}
+{"n": 51, "ev": "resources", "t": 2430105.858, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 191280}
+{"t": 71.028, "n": 51, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01SaZydx9Y1m7zbcuL9hQgee", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 71.107, "n": 52, "ev": "tool_finished", "call_id": "toolu_01SaZydx9Y1m7zbcuL9hQgee", "ok": true, "duration_s": 0.078}
+{"t": 72.123, "n": 53, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01LmQwh65Rs7eMszya1bXVQe", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 72.188, "n": 54, "ev": "tool_finished", "call_id": "toolu_01LmQwh65Rs7eMszya1bXVQe", "ok": true, "duration_s": 0.065}
+{"t": 73.538, "n": 55, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01NJCQNHHG1htCqjg2VTqcbU", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 73.615, "n": 56, "ev": "tool_finished", "call_id": "toolu_01NJCQNHHG1htCqjg2VTqcbU", "ok": true, "duration_s": 0.077}
+{"t": 77.779, "n": 57, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01MEpvNGUGEUZNyb8pp34r91", "capability": "edit", "subagent": false, "input_summary": "docs/plans/st2.plan.md"}
+{"t": 77.94, "n": 58, "ev": "tool_finished", "call_id": "toolu_01MEpvNGUGEUZNyb8pp34r91", "ok": true, "duration_s": 0.161}
+{"n": 60, "ev": "resources", "t": 2430115.886, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193168}
+{"t": 82.026, "n": 60, "ev": "text", "last_line": "ARTIFACT complexity: complex"}
+{"t": 83.406, "n": 61, "ev": "result", "ok": true, "text": "I fixed the unmet point in `docs/plans/st2.plan.md`: the plan no longer treats an escalation offer as a spent budget. The offer is a `budget`-kind pause raised with no budget spent. A case with no `expect_end` now records it as `paused`, and a case with `expect_end` grades it `failed`. The expected-end tests now include both cases.\n\nThis also changes today's behaviour for existing cases. A trial that stops at an escalation offer, or fails for infrastructure, no longer makes `evals run` exit 1. R10 now states that exception.\n\nI also addressed two of the review notes:\n- **Returned values:** they are now cleared when each step attempt starts, so an attempt with no session can't leave the previous attempt's values behind.\n- **Map list precedence:** the plan now says why a list file given in `artifacts` wins over `inputs` (STC-B1). The spec itself still doesn't say which wins, and I did not edit it.\n\nThe plan is still `complex`, with status `planned` and no task rows. I did not run the verification commands, as this step has no shell.\n\nARTIFACT plan: docs/plans/st2.plan.md\nARTIFACT complexity: complex", "subtype": "success", "is_error": false, "session_id": "62380348-6ede-4568-bacd-5833c61a8a18"}

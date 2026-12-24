@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "tg/temperspec/st2",
-  "base_commit": "abbc007a4a29087526da6db5993466f39c0ce927",
+  "branch": "dbr0vskyi/trunk",
+  "base_commit": null,
   "root_kind": "sibling"
 }
