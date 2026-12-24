@@ -67,6 +67,8 @@ def test_ppd_ac6_the_listing_shows_a_thread_oldest_first_with_marks_and_notes(re
     notes.write_text(json.dumps({"kind": "defect_note", "id": second, "note": "NOTE-TEXT"}) + "\n", encoding="utf-8")
     doc = read(repo, "demo/T-1", "--json")
     assert doc["schema_version"] == 1 and doc["count"] == 2
+    assert doc["writer"] == {"person": 1, "agent": 1}  # the withdrawn record is counted
+    assert read(repo, "demo/T-1").splitlines()[0] == "demo/T-1: 2 records (person 1, agent 1)"
     assert [r["id"] for r in doc["records"]] == [first, second]
     assert [r["withdrawn"] for r in doc["records"]] == [True, False]
     rec = doc["records"][1]
@@ -78,8 +80,8 @@ def test_ppd_ac6_the_listing_shows_a_thread_oldest_first_with_marks_and_notes(re
     assert isinstance(text, str) and first in text and second in text and "withdrawn" in text and "NOTE-TEXT" in text
     ran(repo, "T-9", 2)  # a thread with no record
     none = read(repo, "demo/T-9", "--json")
-    assert none["count"] == 0 and none["records"] == []
-    assert "0 records" in read(repo, "demo/T-9")
+    assert none["count"] == 0 and none["records"] == [] and none["writer"] == {"person": 0, "agent": 0}
+    assert "0 records (person 0, agent 0)" in read(repo, "demo/T-9")
     code, _, err = cli(repo, None, "improve", "defects", "demo/zz-none")
     assert code == 2 and "zz-none" in err
 

@@ -8,7 +8,7 @@ and indexed, so no pass reads a run twice.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -31,6 +31,10 @@ def _notes(root: Path) -> dict[str, str]:
     return out
 
 
+def _writers(recs: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    return {w: sum(1 for r in recs if r.get("writer") == w) for w in ("person", "agent")}
+
+
 def listing(root: Path, thread: str) -> dict[str, Any]:
     """PPD-B10: the records that name the thread, oldest first, with their notes."""
     notes = _notes(root)
@@ -39,11 +43,12 @@ def listing(root: Path, thread: str) -> dict[str, Any]:
              "withdrawn": bool(r.get("withdrawn")), "note": notes.get(str(r.get("id")))}
             for r in defects.read(root) if r.get("thread") == thread]
     rows.sort(key=lambda r: str(r["recorded_at"]))
-    return {"schema_version": 1, "thread": thread, "count": len(rows), "records": rows}
+    return {"schema_version": 1, "thread": thread, "count": len(rows), "writer": _writers(rows), "records": rows}
 
 
 def listing_text(doc: Mapping[str, Any]) -> str:
-    lines = [f"{doc['thread']}: {doc['count']} records"]
+    who = doc["writer"]
+    lines = [f"{doc['thread']}: {doc['count']} records (person {who['person']}, agent {who['agent']})"]
     for r in doc["records"]:
         lines.append(f"{r['id']} {r['recorded_at']} {r['unit']} {r['criterion']} {r['defect_kind']} {r['severity']} "
                      f"{r['decidable']} {r['writer']} {r['fix_commit'] or '-'}" + (" withdrawn" if r["withdrawn"] else ""))
@@ -62,7 +67,7 @@ def table(root: Path, workflow: str) -> dict[str, Any]:
     rows: list[dict[str, Any]] = [{"criterion": c, "count": len(rs),
              "severity": dict(Counter(str(r.get("severity")) for r in rs)),
              "decidable": dict(Counter(str(r.get("decidable")) for r in rs)),
-             "writer": {w: sum(1 for r in rs if r.get("writer") == w) for w in ("person", "agent")}}
+             "writer": _writers(rs)}
             for c, rs in by.items()]
     rows.sort(key=lambda r: (-int(r["count"]), str(r["criterion"])))
     return {"schema_version": 1, "workflow": workflow, "count": sum(int(r["count"]) for r in rows), "criteria": rows}
@@ -84,11 +89,9 @@ def per_run(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]
     ended = {task for task, at in fixes._ended(root, workflow).items() if since is None or at >= since}
     mine = [r for r in defects.read(root) if not r.get("withdrawn") and _workflow(r) == workflow
             and str(r.get("thread") or "").split("/", 1)[-1] in ended]
-    person = sum(1 for r in mine if r.get("writer") == "person")
-    agent = sum(1 for r in mine if r.get("writer") == "agent")
     runs = len(ended)
-    return {"value": round(len(mine) / runs, 3) if runs else None, "records": len(mine), "person": person,
-            "agent": agent, "runs": runs, "not_derived": None if runs else NOT_ENOUGH}
+    return {"value": round(len(mine) / runs, 3) if runs else None, "records": len(mine), **_writers(mine),
+            "runs": runs, "not_derived": None if runs else NOT_ENOUGH}
 
 
 def per_run_text(fig: Mapping[str, Any]) -> str:
