@@ -13,6 +13,8 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 - `improvement-proposals.spec.md`: the paired trial's decision rule (PRP-B19)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `lifecycle-and-evals.spec.md`: stamp only when clean (LIF-B2); executor conformance in the eval set (LIF-B4)
+- `live-measurements.spec.md`: finished runs and a waiting trial's kept material (LVM-B6, LVM-B19)
+- `self-improvement.spec.md`: which exits are final (SIL-B9)
 - `observability-and-cost.spec.md`: observability and cost
 - `security.spec.md`: what a result row may hold (SEC-B9)
 - `run-settings-and-overrides.spec.md`: setting keys, values and profiles of a bench setup (RST-B8, RST-B17)
@@ -23,12 +25,13 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 
 - The fields of a step case, how a step trial runs, which of its ends are graded and what its rows name: `eval-step-cases.spec.md`
 - How a step trial of a case with an expected end counts in `first_attempt_pass` and `mean_attempts`: `eval-step-cases.spec.md`
+- What a live suite run keeps as it goes, and how an interrupted run reads and is continued: `live-measurements.spec.md`
 
 ## Behaviours
 
 ### EVS-B8 Suites and roles
 
-WHEN a workflow package holds suites THE engine SHALL read each with one kind, `check` (one gate's deterministic check on fixture artifacts, model-free, graded by the expected check result), `judge` (one gate's judge on its gold set, graded by gold labels), `step` (one step session or script and its gate on a fixed input and workspace) or `workflow` (a whole run on a fixed case as a dry run), the last two graded by the grader order, and one role, `regression` (every case must pass, one failing case failing the suite) or `capability` (tracked as a rate, never failing a suite), listing for graduation a capability case that passed in each of its last three recorded runs on the current binding, for a person to move to `regression` ([research `evaluating-llm-judges-public-practice`](../research/evaluating-llm-judges-public-practice.rsrch.md) F12).
+WHEN a workflow package holds suites THE engine SHALL read each with one kind, `check` (one gate's deterministic check on fixture artifacts, model-free, graded by the expected check result), `judge` (one gate's judge on its gold set, graded by gold labels), `step` (one step session or script and its gate on a fixed input and workspace) or `workflow` (a whole run on a fixed case as a dry run), the last two graded by the grader order, and one role, `regression` (every case must pass, one failing case of a finished run failing the suite, [LVM-B6](live-measurements.spec.md)) or `capability` (tracked as a rate, never failing a suite), listing for graduation a capability case that passed in each of its last three recorded runs on the current binding, for a person to move to `regression` ([research `evaluating-llm-judges-public-practice`](../research/evaluating-llm-judges-public-practice.rsrch.md) F12).
 
 - GIVEN a capability case passing three recorded runs in a row WHEN reported THEN it is listed for graduation
 
@@ -103,9 +106,10 @@ WHEN the per-criterion report runs for a criterion with a raw pass rate of 0.80 
 
 ### EVS-B16 Grader order
 
-WHEN a suite run grades a step or workflow case THE engine SHALL take the first grader that can decide it: code (`expect`, `end_state`, the gate's check) when an assertion or check fails, or the case is `covered`, has an `expect_end` (STC-B10) or is of a unit with no judge (EVS-B32); then the gate's judge or the outcome judge when `accepted`; otherwise a person, the result `needs_person`, listed with its grade command, counted in no rate until graded and leaving a regression suite `incomplete`.
+WHEN a suite run grades a step or workflow case THE engine SHALL take the first grader that can decide it: code (`expect`, `end_state`, the gate's check) when an assertion or check fails, or the case is `covered`, has an `expect_end` (STC-B10) or is of a unit with no judge (EVS-B32); then the gate's judge or the outcome judge when `accepted`; otherwise a person, the result `needs_person`, counted in no rate until graded and leaving a regression suite `incomplete`.
 
 - GIVEN a failing assertion WHEN graded THEN code decides and no judge is read
+- GIVEN a `needs_person` result whose kept material can be read WHEN reported THEN it is listed with its grade command ([LVM-B19](live-measurements.spec.md))
 
 ### EVS-B4 Unaccepted judge defers to a person
 
@@ -167,10 +171,17 @@ WHEN `evals run` has recorded its rows THE engine SHALL exit 1 when a row of rol
 
 ### EVS-B40 A trial lost to infrastructure leaves a regression suite incomplete
 
-WHEN a `regression` suite whose latest run holds a trial `infra_failed` and none `failed` or `invalid` is reported THE engine SHALL show it `incomplete`, never `passed`.
+WHEN a `regression` suite whose latest run is finished and holds a trial `infra_failed` and none `failed` or `invalid` is reported THE engine SHALL show it `incomplete`, never `passed`.
 
 - GIVEN a `regression` step suite with one trial `passed` and one `infra_failed` WHEN `evals report` runs THEN the suite is `incomplete`
 - GIVEN one trial `failed` and one `infra_failed` WHEN `evals report` runs THEN the suite is `failed`
+
+### EVS-B41 A trial of an eval suite starts no loop session
+
+WHEN a trial of a `step` or `workflow` suite run or of a bench run ends THE engine SHALL start no session of the improvement loop for it ([SIL-B9](self-improvement.spec.md)).
+
+- GIVEN the loop switched on WHEN a step trial ends with exit 4 THEN no judging session and no session review starts for it
+- GIVEN a workflow trial whose thread is kept WHEN a person runs `improve review` for it THEN it is reviewed
 
 ### EVS-B19 Bench suites
 
@@ -271,6 +282,7 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC20 (EVS-B38): `evals run` exits 1 when a `regression` row is `failed` or `invalid`, and 0 when the rows are `passed`, `needs_person` or `paused`, a `capability` row is `failed` or a step case is only listed invalid
 - EVS-AC21 (EVS-B39): An assertion whose `path` leads outside the workspace and one that names no form both fail, although the file that each means exists
 - EVS-AC22 (EVS-B40): On a fixture package, `evals report` shows a regression step suite that holds a `passed` trial and an `infra_failed` trial as `incomplete`
+- EVS-AC23 (EVS-B41): On a fixture package with the improvement loop on, a step trial that ends with exit 4, a workflow trial and a bench cell start no judging session and no session review
 
 ## Open questions
 

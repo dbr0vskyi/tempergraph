@@ -207,9 +207,17 @@ WHEN an executor route declares `launcher_owned_paths` THE engine SHALL exclude 
 
 - GIVEN a route that declares `launcher_owned_paths: [".codemie/"]` and a launcher that creates `.codemie/` WHEN the judge guard compares fingerprints THEN the path is excluded and the judgement is not discarded for it
 
+### EXI-B31 Waiting on a session costs little processor time
+
+WHEN the engine waits on a session THE engine SHALL spend at most one second of processor time of its own process for each twenty seconds of waiting.
+
+- GIVEN a session that writes nothing for 60 seconds WHEN the engine waits on it THEN its process spends at most 3 seconds of processor time
+- GIVEN a session that writes a line every 100 milliseconds for 60 seconds WHEN the engine waits on it THEN its process spends at most 3 seconds of processor time
+
 ## Acceptance criteria
 
 - EXI-AC17 (EXI-B30): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement, and a path that did not exist before the session is removed after it ends
+- EXI-AC18 (EXI-B31): With a stand-in session that stays silent, and with one that writes a line every 100 milliseconds, the engine's process spends at most one second of processor time for each twenty seconds it waits
 
 - EXI-AC1 (EXI-B16): No module outside the executor package imports a concrete executor, by a source scan
 - EXI-AC2 (EXI-B1, EXI-B17, EXI-B26, EXI-B27): Every preflight rule of EXI-B1 refuses with exit 2 and leaves the state root unchanged

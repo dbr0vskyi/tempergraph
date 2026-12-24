@@ -9,6 +9,7 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 - `built-calibration-cases.spec.md`: the cases a score reads (JCL-B28), recording a built answer (JCL-B29)
 - `blueprint-and-scaffold.spec.md`: the seeds of a judged criterion (SCF-B19) and the files the scaffold writes (SCF-B14, SCF-B15)
 - `calibration-case-intake.spec.md`: declaring a reach (CCI-B10)
+- `case-workspaces.spec.md`: the files a case's workspace holds (CWS-B1)
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `executor-interface.spec.md`: executor interface
@@ -80,7 +81,7 @@ WHEN the judge reports `MET` on an `out_of_reach` variant for a blocker that the
 
 ### JCL-B14 Score
 
-WHEN `evals score <gate> [--executor <name>] [--repeat k] [--variants <kinds>|none] [--cap <usd>]` runs ([LIF-B15](lifecycle-and-evals.spec.md)) THE engine SHALL run the gate's real judge (engine brief, workflow stance and brief, view set, independence guard) on a scratch copy of the fixture of each case a score reads (JCL-B28) `k` times (default 3) and on the requested variants once each, opt-in and capped ([EVS](eval-suites.spec.md)), and append one score record with `score_id`, `at`, `run_by`, `gate`, `case_set_digest`, `split`, `binding` (`{executor, executor_version, alias, model_slug, model_ids, brief_digest, criteria_digest, engine_digest, sampling}`, `sampling` holding temperature and effort where exposed else `not_exposed`, JCL-B25), `repeats`, `results[]` (per case, repeat and variant: criterion ids with statuses, confidence and its source, guard status; ids and statuses only, no model text, [SEC](security.spec.md)), `figures` and `usage`; refusing before spend with exit 2 on an executor that cannot enforce the judge view set ([EXI](executor-interface.spec.md)), and on reaching the cap stopping cleanly with the record kept `partial: true` and never used for a state.
+WHEN `evals score <gate> [--executor <name>] [--repeat k] [--variants <kinds>|none] [--cap <usd>]` runs ([LIF-B15](lifecycle-and-evals.spec.md)) THE engine SHALL run the gate's real judge (engine brief, workflow stance and brief, view set, independence guard) on a scratch copy of the fixture of each case a score reads (JCL-B28) `k` times (default 3) and on the requested variants once each, opt-in and capped ([EVS](eval-suites.spec.md)), and append one score record with `score_id`, `at`, `run_by`, `gate`, `case_set_digest`, `split`, `binding` (`{executor, executor_version, alias, model_slug, model_ids, brief_digest, criteria_digest, engine_digest, files_digest, sampling}`, `sampling` holding temperature and effort where exposed else `not_exposed`, JCL-B25), `repeats`, `results[]` (per case, repeat and variant: criterion ids with statuses, confidence and its source, guard status; ids and statuses only, no model text, [SEC](security.spec.md)), `figures` and `usage`; refusing before spend with exit 2 on an executor that cannot enforce the judge view set ([EXI](executor-interface.spec.md)), and on reaching the cap stopping cleanly with the record kept `partial: true` and never used for a state.
 
 - GIVEN a cap reached mid-score WHEN the score ends THEN its record is `partial: true` and the state is unchanged
 
@@ -197,6 +198,7 @@ WHEN the figures of a gate are computed, for a score or for `evals bar`, THE eng
 WHEN a score is recorded THE engine SHALL hold in its `binding` `model_ids`, the sorted dated model ids its judge sessions reported at their start, beside `alias` and `model_slug` (the short name the alias is bound to), and `engine_digest`, a digest of the engine's own fixed judge instructions (the brief, the check-evidence line, the out-of-reach line, the answer format, the reader heading and data line, and the fixed headings and sentences of a prompt, a re-ask and a re-read), and SHALL write the same `engine_digest` in each `judgement` record of a run.
 
 - GIVEN a score whose sessions reported one dated model id WHEN it is recorded THEN `model_ids` holds that id and `model_slug` holds the short name
+- GIVEN a package that declares installed files ([CWS-B1](case-workspaces.spec.md)) WHEN it is scored THEN the `binding` holds `files_digest`, a digest of those files
 - GIVEN a run whose gate judges WHEN a `judgement` record is read THEN it holds `brief_digest`, `criteria_digest` and `engine_digest`
 - GIVEN a score or a record written before these fields WHEN it is read THEN it loads as written, the missing fields read as absent and nothing is rewritten
 
@@ -207,6 +209,7 @@ WHEN a gate reads `stale` THE engine SHALL name each reason in plain words in `e
 - GIVEN a score whose sessions reported one dated id and a later judgement that reports another WHEN `evals bar` runs THEN the gate is `stale` and the text says the dated model the judge ran on changed
 - GIVEN a score recorded without `model_ids` and with the current `engine_digest` WHEN a judgement reports any dated id THEN the gate is not `stale` for that reason
 - GIVEN an engine release that changes a fixed judge instruction WHEN `evals bar` runs THEN every earlier score is `stale` and the text says the engine's judge instructions changed
+- GIVEN a score with no `files_digest` or another one WHEN `evals bar` runs for a package that declares installed files THEN the gate is `stale` and the text says the package's installed files changed
 
 ## Acceptance criteria
 
@@ -227,6 +230,7 @@ WHEN a gate reads `stale` THE engine SHALL name each reason in plain words in `e
 - JCL-AC15 (JCL-B24): A fixture gate whose reviewed cases hold labels confirmed in bulk and labels a person wrote singly shows `labels_read` and `labels_bulk_confirmed` in `evals score --json` and in `evals bar --json`, counts a label that a person rewrote singly as not confirmed in bulk, and counts no label that a score does not read
 - JCL-AC16 (JCL-B25): A fixture score holds sorted `model_ids` and the `engine_digest` of the engine's fixed judge instructions, each of them changes the digest when it changes, and a fixture run's `judgement` record holds it
 - JCL-AC17 (JCL-B26): A fixture gate turns `stale` with the named reason for a changed engine instruction and for a new dated model id, does not for an absent observation or a score with no `model_ids`, and the text of `evals bar` and of `evals report` names each reason in words
+- JCL-AC26 (JCL-B25, JCL-B26): A score of a fixture package that declares installed files holds `files_digest` and reads `stale`, naming those files, after one is edited or where it holds none, and a package that declares none keeps the state its score had
 - JCL-AC21 (JCL-B9, JCL-B15, JCL-B18): A fixture gate of built cases alone, scored with no label of a person and passing every rule, is `provisional` at a `synthetic_share` of 1.0 and, once the ledger holds as many known-bad run judgements as its cases hold known-bad findings, `accepted` at 0.5 with no new score; 20 `synthetic` and 5 `harvested` known-bad findings beside 15 run judgements give 0.5; and `evals bar` on an `unscored` fixture gate names `evals score` as the next act, or adding a built case where a score would read none
 
 ## Open questions

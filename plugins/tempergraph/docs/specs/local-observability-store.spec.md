@@ -14,6 +14,7 @@ Everything a repository's runs leave on the machine lives in one folder, the sta
 - `durability-and-resume.spec.md`: wait (DUR-B5)
 - `engine-update.spec.md`: engine install and update
 - `improvement-data.spec.md`: retention (IMD-B14)
+- `live-measurements.spec.md`: what a measurement keeps (LVM-B2, LVM-B17)
 - `observability-and-cost.spec.md`: logging fails safely (OBS-B3)
 - `overview.spec.md`: read-only verbs call no model (OVR-B15)
 - `plugin-shell.spec.md`: the ignore rule (SHL-B8)
@@ -38,7 +39,7 @@ Everything a repository's runs leave on the machine lives in one folder, the sta
 
 ### LOS-B7 State root top level
 
-WHEN a state root (layout version 1) is created THE engine SHALL lay out `manifest.json` (layout version, the engine version that created it, `created_at`), `.gitignore` holding `*`, `config/` (operator config: hooks, observers, sinks, price overrides, `observe.*` settings and `settings.json`, [RST](run-settings-and-overrides.spec.md)), `checkpoints/<workflow>.sqlite` and `locks/<workflow>/<task_id>.lock` ([DUR](durability-and-resume.spec.md)), `runs/<workflow>/<task_id>/`, `batches/<batch_id>/` (batch file and batch event file, [WSP](workspace-and-concurrency.spec.md)), `ledger.jsonl`, `filing-outbox.jsonl` (issue payloads a code host refused, [SIL](self-improvement.spec.md)), `reports.jsonl` (the facts of each report the loop sent, kept waiting or withheld), `filing-bindings.json` (the target of each cause bound to an issue the loop did not open, [BND-B8](cause-bindings.spec.md)), `backups/layout-<N>-<ts>/` ([MIG](state-and-run-migration.spec.md)), `upgrades/<upgrade_id>/` ([WUP](workflow-upgrade.spec.md)), `authoring/<session_id>/` (local only, [AUT](workflow-authoring.spec.md)), `engine/<YYYY-MM-DD>-<pid>.jsonl` (the code log) and `scratch/` (owner-only, removed per session, [WSP-B5](workspace-and-concurrency.spec.md)), all created owner-only (0700 for folders, 0600 for files on POSIX).
+WHEN a state root (layout version 1) is created THE engine SHALL lay out `manifest.json` (layout version, the engine version that created it, `created_at`), `.gitignore` holding `*`, `config/` (operator config: hooks, observers, sinks, price overrides, `observe.*` settings and `settings.json`, [RST](run-settings-and-overrides.spec.md)), `checkpoints/<workflow>.sqlite` and `locks/<workflow>/<task_id>.lock` ([DUR](durability-and-resume.spec.md)), `runs/<workflow>/<task_id>/`, `batches/<batch_id>/` (batch file and batch event file, [WSP](workspace-and-concurrency.spec.md)), `ledger.jsonl`, `filing-outbox.jsonl` (issue payloads a code host refused, [SIL](self-improvement.spec.md)), `reports.jsonl` (the facts of each report the loop sent, kept waiting or withheld), `filing-bindings.json` (the target of each cause bound to an issue the loop did not open, [BND-B8](cause-bindings.spec.md)), `evals/` (eval results and what a live measurement keeps, [LVM-B2, LVM-B17](live-measurements.spec.md)), `backups/layout-<N>-<ts>/` ([MIG](state-and-run-migration.spec.md)), `upgrades/<upgrade_id>/` ([WUP](workflow-upgrade.spec.md)), `authoring/<session_id>/` (local only, [AUT](workflow-authoring.spec.md)), `engine/<YYYY-MM-DD>-<pid>.jsonl` (the code log) and `scratch/` (owner-only, removed per session, [WSP-B5](workspace-and-concurrency.spec.md)), all created owner-only (0700 for folders, 0600 for files on POSIX).
 
 - GIVEN a new state root on POSIX WHEN its files are listed THEN folders are 0700 and files 0600
 
@@ -166,6 +167,13 @@ WHEN `logs <selector> --kind process` is given THE engine SHALL print `process.l
 
 - GIVEN a thread whose run was started with `--detach` and paused WHEN `logs <thread> --kind process` runs THEN it prints the outcome line the run printed at the pause and its resume command
 
+### LOS-B22 What a measurement keeps is pruned like evidence
+
+WHEN `store prune` applies the retention rule THE engine SHALL remove what a live measurement kept of judge sessions and waiting trials ([LVM-B2, LVM-B17](live-measurements.spec.md)) 90 days after the measurement ended, as long as evidence is kept (IMD-B14), leaving its result rows.
+
+- GIVEN kept judge records of a measurement that ended 91 days ago WHEN pruned THEN they are removed and the result rows remain
+- GIVEN kept records of a measurement that ended 89 days ago WHEN pruned THEN they remain
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -175,6 +183,7 @@ WHEN `logs <selector> --kind process` is given THE engine SHALL print `process.l
 - LOS-AC5 (LOS-B3, LOS-B4, LOS-B5, LOS-B12, LOS-B16, LOS-B17): Fixtures of a failing check, a repository without an ignore rule, a 40-day-old thread, a newer manifest and each lowered capture item give the stated results
 - LOS-AC6 (LOS-B19, LOS-B20): A fixture run started in a created state root and home folder changes, outside its run folder and lock files, only files that LOS-B19 and LOS-B20 name, by tree comparison before and after
 - LOS-AC7 (LOS-B21, LOS-B14): `logs <thread> --kind process` on a fixture detached run that paused prints the text of its `process.log` and leaves the state root unchanged, and `logs --kind process` is one of the kinds `logs` names
+- LOS-AC8 (LOS-B22, LOS-B7): On a fixture state root, `store prune` removes kept judge records and waiting-trial material older than the evidence period, keeps the younger ones and the result rows, and every kept file is owner-only on POSIX
 
 ## Open questions
 

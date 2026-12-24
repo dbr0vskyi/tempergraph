@@ -1,5 +1,7 @@
 # Review depth follows the improvement mode and named signals
 
+Replaced by [`review-depth-follows-mode-and-signals-outside-eval-trials`](review-depth-follows-mode-and-signals-outside-eval-trials.adr.md), which restates what still holds and leaves eval suite trials out of the loop. This record stays as it was accepted and holds the options and the reasons.
+
 | | |
 |---|---|
 | Status | proposed |

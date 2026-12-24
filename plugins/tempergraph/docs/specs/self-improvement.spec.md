@@ -37,7 +37,7 @@ WHEN a final exit's friction lens fires on at least one fault, its outcome lens 
 
 ### SIL-B9 Final exits
 
-WHEN the loop decides which exits are final THE engine SHALL treat every exit that is not a pause (exit 0, 4 or 5) as final.
+WHEN the loop decides which exits are final THE engine SHALL treat as final each exit 0, 4 or 5 except that of an eval suite trial.
 
 - GIVEN a run that pauses (exit 3) WHEN it exits THEN no lens of a final exit runs
 

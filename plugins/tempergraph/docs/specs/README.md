@@ -62,6 +62,8 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [judge-evidence.spec.md](judge-evidence.spec.md) JEV: the kinds of evidence about a judgement, what confirms or contradicts a judged pass or block, built cases counted by construction, a person optional, the words a person reads.
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
 - [eval-step-cases.spec.md](eval-step-cases.spec.md) STC (and EVS-B10, EVS-B30 to EVS-B33): what a step case holds, how its trial runs the one step, the end a case may expect and how it is graded.
+- [live-measurements.spec.md](live-measurements.spec.md) LVM: what a paid measurement keeps and shows: results recorded as they end, a judge's reasons, interrupted and continued runs, progress, cost, seed passes, a waiting trial's material.
+- [case-workspaces.spec.md](case-workspaces.spec.md) CWS: the files a package installs, the workspace of a case that holds them, and how a judge of a case differs from a judge of a run.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
 - [gate-design-rules.spec.md](gate-design-rules.spec.md) GDR: the versioned gate design rules, their rendering for the authoring skill and the proposer, and the five that the audit tests at `info`.
