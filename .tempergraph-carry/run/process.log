@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/fr1",
+  "message": "temperspec/fr1 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--fr1",
+    "resume": "tempergraph resume temperspec fr1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g9",
+        "text": "G9: Criteria 2, 3 and 4 contradict the record `a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md`. Which holds? a) follow the criteria and replace the record in the same run with a new one that restates what still holds b) keep the record and stop for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: The CI source of this repository reports jobs and no test names. Is it in this task? a) leave the source as it is: names are read from any outside answer that carries them, and a CI failure without names is judged as today b) also change the source so that its failing answer carries the failing test lines",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-25T20:46:08+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "executor-version-untested: claude 2.1.357 is outside the versions its facts were recorded for (>=2.1.329,<=2.1.332); capabilities are projected"
+  ],
+  "next": [
+    "tempergraph status temperspec/fr1 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/fr1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g9",
+          "text": "G9: Criteria 2, 3 and 4 contradict the record `a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md`. Which holds? a) follow the criteria and replace the record in the same run\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u1",
+          "text": "U1: The CI source of this repository reports jobs and no test names. Is it in this task? a) leave the source as it is: names are read from any outside answer that carries them, and a CI failure witho\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 10.953011,
+      "estimated": 7.86389,
+      "incomplete": false,
+      "sessions": 31
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 9.706263,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 1.246749,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 0,
+      "last_seq": 173
+    },
+    "events": [
+      "170 2026-12-24T20:46:08.724Z paused at ask_owner (input): tempergraph resume temperspec fr1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge\u2026",
+      "169 2026-12-24T20:46:08.717Z gate ask_owner: ESCALATE -> human",
+      "168 2026-12-24T20:46:08.700Z entered ask_owner (visit 1, from proceed)",
+      "167 2026-12-24T20:46:08.497Z route ask_route -> ask_owner",
+      "166 2026-12-24T20:46:08.490Z gate ask_route: PROCEED -> ask_owner",
+      "165 2026-12-24T20:46:08.489Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/fr1 --since 164",
+    "resume": [
+      "tempergraph resume temperspec fr1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/fr1: temperspec/fr1 is waiting for a person
+  tempergraph resume temperspec fr1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/fr1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g9: G9: Criteria 2, 3 and 4 contradict the record `a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md`. Which holds? a) follow the criteria and replace the record in the same run…; choices: a, b; default: b; required
+  u1: U1: The CI source of this repository reports jobs and no test names. Is it in this task? a) leave the source as it is: names are read from any outside answer that carries them, and a CI failure witho…; choices: a, b; default: a; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+units by cost:
+  read_gap: 9.706263 (complete)
+  triage: 1.246749 (complete)
+cost: reported 10.953011, estimated 7.86389, incomplete False, sessions 31
+run: engine 0.14.0, segment 0, last seq 173
+last records:
+  170 2026-12-24T20:46:08.724Z paused at ask_owner (input): tempergraph resume temperspec fr1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge…
+  169 2026-12-24T20:46:08.717Z gate ask_owner: ESCALATE -> human
+  168 2026-12-24T20:46:08.700Z entered ask_owner (visit 1, from proceed)
+  167 2026-12-24T20:46:08.497Z route ask_route -> ask_owner
+  166 2026-12-24T20:46:08.490Z gate ask_route: PROCEED -> ask_owner
+  165 2026-12-24T20:46:08.489Z check ask_route: PASS
+read on with: tempergraph events temperspec/fr1 --since 164
+resume:
+  tempergraph resume temperspec fr1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/fr1 --detail --unit ask_owner
+        tempergraph attention
