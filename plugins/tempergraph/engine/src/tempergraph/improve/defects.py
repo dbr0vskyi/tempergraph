@@ -55,7 +55,7 @@ def _finished(root: Path, workflow: str, task: str) -> tuple[dict[str, Any], dic
         return None
     if not segments or segments[-1]["kind"] != "run_exit" or segments[-1].get("exit_code") == PAUSED:
         return None
-    started = next((r for r in reversed(segments) if r["kind"] == "run_started"), {})
+    started: Mapping[str, Any] = next((r for r in reversed(segments) if r["kind"] == "run_started"), {})
     return dict(started), dict(segments[-1])
 
 

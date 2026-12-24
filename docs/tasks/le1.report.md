@@ -16,45 +16,58 @@
 
 ## Verification
 
-The phases built the rows in five visits; this visit was the join. All 36 rows of the plan carry their marks and the plan's status is `completed`.
+The phases built the rows; this visit was the join. It changed no test or spec, and one line of code (see Deviations). Every row of the plan carries its mark and the plan's status is `completed`.
 
-- `cd plugins/tempergraph/engine && python -m pytest`: not run by hand; run once through the preview (`tempergraph self-check`), see the gate's result. Phase runs: phase 1 `test_defect_records_write.py` (15 passed); phase 2 `test_defect_records_finding.py` and `test_defect_records_write.py` passed; phase 3 `test_defect_records_note.py` and `test_defect_records_loop.py` (7 passed); phase 4 `test_defect_records_read.py`, `test_autonomy.py` and `test_defect_records_write.py` (45 passed); phase 5 `test_shell_skills.py` passed (re-run in this visit, 40 tests, `-n 0`).
-- `cd plugins/tempergraph/engine && ruff check src tests`: clean at the end of phases 3 and 4.
-- `cd plugins/tempergraph/engine && mypy`: the first preview of this visit failed with 2 errors in `improve/defect_figures.py` (phase 4's `table` sorted rows typed `dict[str, object]`); fixed by typing `rows` as `list[dict[str, Any]]`; mypy then showed no issues in 272 source files, and `tests/test_defect_records_read.py` passed (6 tests, `-n 0`).
+- `cd plugins/tempergraph/engine && python -m pytest`: not run by hand; run through the preview or left to the gate. Phase runs: phase 1 `test_defect_records_write.py` passed; phase 2 `test_defect_records_finding.py`, `test_loop_issues.py` and `test_defect_records_write.py` passed; phase 3 `test_defect_records_loop.py`, `test_defect_records_note.py`, `test_defect_records_write.py` and `test_defect_records_finding.py` passed; phase 4 `test_defect_records_read.py` passed (6 tests); phase 5 `test_shell_skills.py` passed. In this visit `test_defect_records_write.py` passed (21 tests, `-n 0`). No phase ran `test_spec_form.py` after the spec edit of row 5.6.
+- `cd plugins/tempergraph/engine && ruff check src tests`: phase 2 was clean on `src` and the finding test; phase 3 fixed one import-spacing finding in the loop test. Not run over the whole of both folders since.
+- `cd plugins/tempergraph/engine && mypy`: no phase ran it. The first preview of this visit failed on it with one error at `improve/defects.py:58` (`started` needed a type annotation); the annotation was added, `test_defect_records_write.py` was run again, and the second preview checks `mypy`.
 - `cd plugins/temperspec-tgraph && python -m pytest`, `cd plugins/doc-refresh-tgraph && python -m pytest`, `cd plugins/release-notes-tgraph && python -m pytest`: not run by hand; run through the preview or left to the gate.
-- The visit that fixed the gate's findings (see Deviations): the five `test_defect_records_*.py` files, `test_autonomy.py`, `test_loop_dry_run_setting.py`, `test_loop_issue_cap_setting.py` and `test_loop_child.py` passed together (111 tests), and ruff on the engine's source and tests was clean. `mypy` and the plan's commands are left to the preview and the gate.
 
 ## Deviations
 
-- Phase 2, row 2.2: the `improve analyse` check runs as its own test on a fixture package, because the `demo` fixture has no package folder.
-- Phase 2, row 2.3: the test moves the first record's finding and the fix back in time so that only the second thread's record counts as a sighting since the fix.
-- Phase 2, row 2.6: the finding's `workflow_version` is `None`, because the record holds no version.
-- Phase 2: the order of test then source was shown for SRC-B6 by removing the source changes of rows 2.4, 2.5 and 2.7 and seeing `test_ppd_ac8` fail, then restoring them. The search of other specs (procedure step 7) was made in the join visit; see below.
-- Phase 3, row 3.2: the listing clause (canary in the text and `--json` listing of a thread's records; a record given no note lists none) moved to phase 4 and is built with row 4.5 and its test; the listing test was removed from `test_defect_records_note.py`.
-- Phase 3, row 3.7: `hand_to_loop` takes one thread, and an import can span several, so `cmd_defect` calls it once per thread (inline, one drain per thread).
-- Phase 4: `cmd_defects` refuses a selector whose `run.jsonl` is absent with exit 2 naming the thread, because `_one` accepts a nonexistent workflow/task. In the not-enough-runs case the figure holds `runs` 0 (not null) with `value` null and `not_derived` `not enough runs`. The no-host test patches `child.GhCodeHost` to raise, since the reading verb and the report have no host injection point.
-- Phase 5: the skill's step 4 adds a pointer to `improve defect --help` for the closed words; the changelog entry `E0.13.0-4` uses the surface `cli` (the first attempt wrote `verb`, which the change-note schema refuses; `test_the_running_engine_versions_change_note_exists_and_its_rise_is_right` failed at the gate on it and passes now).
-- Specs read for step 7 (join visit, by search of `plugins/tempergraph/docs/specs/` for the lens words, `report --loop`, `lens`/`lenses`/`watch_only`, `pattern_not_met`/`agent_record`, `outcome_escape`, the parameter registry (IMD-B23) and the friction judge's input), beyond the five specs the plan names. None is made false:
-  - `improvement-data.spec.md` IMD-B22, IMD-B27, IMD-B29, IMD-B30 and IMD-B23: the new `defect_records` member and parameter `defects.agent_may_file` are added beside the listed members and parameters; the member gives `value` null with `not_derived` `not enough runs` and never zero; it prints ids, numbers and names only and calls no host.
-  - `self-improvement.spec.md` SIL-B1 and SIL-B10: both describe what a final exit does; the defect pass writes a ticket whose summary holds no `lenses`, so it is no final exit and no lens of SIL-B10 runs on it.
-  - `artifact-lens.spec.md` ALN-B24: `hand_off(..., defect=True)` is not a final exit, so it leaves no `artifact_review_skipped` record and starts no reviewer session.
-  - `loop-held-findings.spec.md` HLF-B1 to HLF-B3, HLF-B7, HLF-B11: a `defect` finding is a fault of side `workflow`, so it is held `one_run` on its first sighting and counted by thread as any fault finding is; the new decision reason `agent_record` is a reason of `record`, not a hold reason.
-  - `loop-issues.spec.md` ISS-B1 and ISS-B7 (labels, body, cause line): a defect finding has a side, a cause code and a unit like any other and carries no note text.
-  - `friction-filing-decisions.spec.md`, `friction-causes.spec.md` and `runs-without-a-final-exit.spec.md` (what the friction judge's prompt lists): a `defect` finding is left out of the judge's list, as an outcome or review finding is, so no behaviour of those specs about listed findings changes.
-  - `cause-rates-by-version.spec.md` CRV-B11 to CRV-B17 and `proposal-case-isolation.spec.md` PCI-B17 (other members of `report --loop` and `improve backlog`): unchanged members.
-  - `decision-reasons.spec.md`, `loop-report-fields.spec.md`, `run-events.spec.md`: name no lens list or reason list that the change touches.
-- Join visit: `tests/test_defect_records_loop.py` (PPD-AC11): the closing assertion of the person's-record case was `>=`; it now asserts that the new loop results of that thread hold no `agent_record` reason and that the issue count is unchanged (the cause has an open issue). The test file passes (`-n 0`, 4 tests).
-- The finding of a record has `workflow_version` None because the record holds no version (see row 2.6 above).
-- Join visit: one annotation in `improve/defect_figures.py` (row 4.3's file) to make mypy pass; no other file changed beside the plan's status and this report.
-- Gate fix (`test_every_built_option_is_documented`, CLI-AC7): `--severity`, `--decidable`, `--fix-commit` and `--note` of `improve defect` appeared in no spec. The plan named no row for it, so I added one scenario to PPD-B1 in `plugins/tempergraph/docs/specs/post-pass-defect-records.spec.md` that gives the call with those options. No behaviour or criterion id was added or changed. `tests/test_contract_tables.py` and `tests/test_spec_form.py` pass (`-n 0`).
-- Review fix (finding 1 of `le1.review.md`, blocking): `validate` in `improve/defects.py` read the unit and criterion ids from the registered catalog spec, not from the version the thread ran on. `_Names.of` now reads the package content the thread holds (`held.load_held` of the thread's run folder) and falls back to the registered workflow only for a thread that holds none; a held copy that cannot be loaded refuses with exit 2 naming `--thread`. The test `test_ppd_ac1_the_names_are_those_of_the_version_the_thread_holds` (`test_defect_records_write.py`, PPD-AC1, AC 1) holds a package copy under `demo/T-1` that declares other names than the registered `demo`: it failed first (the registered unit `draft` was accepted), and now the registered names are refused with exit 2 and the held ones accepted, while `demo/T-2`, which holds no copy, keeps the registered names. `test_defect_records_write.py` (16 tests), the other four `test_defect_records_*.py` files (17 tests), `ruff check src tests` and `mypy` passed in that visit.
-- Gate fix (the rest of finding 1): a sub-workflow child's units and criteria are now read from the child copy the thread holds (`subworkflow.holding` over the thread's `content/` folders in `_Names.of`). `test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds` (PPD-AC1, AC 1) failed first and passes.
-- Review fix (the last case of finding 1): a held child that no registry entry names was still not read, so its units were refused. `_Names.of` now adds the units and criteria of each child copy the thread holds. The same test as above (PPD-AC1, AC 1) is extended with that case; it failed first and passes.
-- Review note: `--thread <workflow name>` was accepted when that workflow had exactly one thread. `validate` now refuses a workflow name with exit 2 naming `--thread`. `test_ppd_ac1_a_workflow_name_is_not_a_thread` (PPD-AC1, AC 1) failed first and passes.
-- This visit wrote and ran the two tests above (seen failing) before it changed `improve/defects.py`. After the change, the five `test_defect_records_*.py` files passed (38 tests), `ruff check src tests` was clean and `mypy` found no issues in 272 source files.
-- Gate fix (PPD-B20, dry run, hold and cap): the defect pass took only the legacy dry run and the package's issue cap. The resolution `runner.hand_to_loop` made inline is now `runner.loop_filing`, which both use. The defect pass gives it the settings snapshot of the thread's last checkpoint, so `loop_dry_run`, `loop_autonomy`, the lift and `loop_issue_cap` apply as at a final exit. `run/runner.py` is named by no row of the plan.
-- Gate fix (PPD-B20, no model session): `child.process` no longer calls the loop's proposer (`autonomy.act`) for a ticket with the defect lens. `improve_defects.py` now hands the command's executor registry to the pass, which used the default one, so the tests' check that no session is called did not cover the pass before. PRP-B23 speaks of "this run's findings"; I read a record's pass as no run, so that spec is unchanged.
-- Gate fix (tests): three tests in `test_defect_records_loop.py` (PPD-AC11: a `loop_autonomy=record` setting, a thread started with `--dry-run`, autonomy `propose` in stable mode) failed first and pass. `test_defect_records_note.py` now asserts that the canary is in `improve defects <thread>`, is absent from the `--workflow` table, and that `carry push` succeeds with the finding on the state branch before it is searched.
-- Possible live session: the first, failing run of the `propose` test reached the proposer on the default executors, before the registry and guard fixes. It may have started a real `claude` session. I could not check, because reading the test's temporary folder was refused (outside the working directory). With the fixes the pass never reaches the proposer.
-- Not addressed in this visit (non-blocking findings 2 to 5 of `le1.review.md`): the finding's `workflow_version` stays `None` (finding 2), `_write` still appends the store, the findings and the notes as separate steps (finding 3), `_drop_finding` still rewrites the findings file under the defects lock only (finding 4), and the thread listing's header still holds only the record count while each row shows its writer (finding 5).
-- No row is left unmarked.
+### This visit
+
+- One type annotation in `improve/defects.py` (`_finished`), to make `mypy` pass. No behaviour changes.
+
+### The reason this visit was sent back for
+
+- Finding 1 (`improve/defects.py`: unit and criterion ids read from the registered catalog, not from the version the thread ran on) was fixed by earlier visits: `_Names.of` reads the package content and the child copies the thread holds. `test_ppd_ac1_the_names_are_those_of_the_version_the_thread_holds` and `test_ppd_ac1_a_childs_units_are_those_of_the_copy_the_thread_holds` pass, so this visit changed nothing for it. A thread that holds no copy is still checked against the registered workflow.
+
+### Left open
+
+- Finding 8 of `le1.review.md` is left, as the plan says: `improve defects <thread>` is refused for a thread whose run folder was removed, while the table and the report still hold its records.
+- Finding 10 is left, as the plan says: `child.launch` is called once for each thread of an import.
+- From the earlier review, also not addressed: `_write` appends the store, the findings and the notes as separate steps, and `_drop_finding` rewrites the findings file under the defects lock only.
+
+### Phases
+
+- Phase 1: beside row 1.1's two new refusals, the test file got assertions for the fields row 1.5 adds (`run_ended_at`, `workflow_version`, `child`, `child_workflow`, `child_version`), so the new code was test-first. Rows 1.2 to 1.4, 1.6, 1.7 and 1.9 were already in their files and were only confirmed.
+- Phase 2: row 2.7 was already in `child.py` and was confirmed. Row 2.2's `improve analyse` check is its own test on a fixture package, because the `demo` fixture has no package folder.
+- Phase 3: rows 3.5 to 3.9 were already in place and were checked, not rewritten. `cmd_defect` calls `hand_to_loop` once for each thread of an import, where row 3.9 says once.
+- Phase 3, for review: an undeclared criterion shows as `defect:<kind>:redacted`, keeping the kind. LIT-B3 asks for "a fixed word, the same whatever the detail"; it and LRF-B9 are read as holding for each part of the plan's two-part detail, which PPD-B24 and PPD-AC12 state.
+- Phase 4: row 4.5 was confirmed in its file. `cmd_defects` refuses a selector with no `run.jsonl` with exit 2, because `_one` accepts a workflow and task that do not exist. With no run in the window the figure holds `runs` 0. The no-host test patches `child.GhCodeHost`, since the reading verb and the report take no injected host.
+- Phase 5: the test of row 5.1 was not seen failing, as the skill text of row 5.2 was already in place. The entry `E0.13.0-4` of row 5.5 was already in `0.13.0.json`. PPD-B3's sentence is worded shorter than row 5.6's text to stay within 500 characters, with the same rule. Row 5.1 was marked in an edit of its own.
+- The skill's step 4 also points to `improve defect --help` for the closed words, and the change note uses the surface `cli`, which the change-note schema accepts.
+
+### Fixes of earlier visits that no row names
+
+- `improve defect` refuses a workflow name given as a thread.
+- PPD-B1 has one scenario that gives the call with its options, because every built option must appear in a spec (CLI-AC7).
+- The dry run, autonomy, lift and issue cap of a defect pass come from `runner.loop_filing`, moved out of `runner.hand_to_loop` in `run/runner.py`, using the settings of the thread's last checkpoint.
+- `child.process` does not call the loop's proposer for a ticket with the defect lens, and the pass gets the command's executor registry. PRP-B23 speaks of "this run's findings"; a record's pass is read as no run, so that spec is unchanged.
+- Possible live session: in an earlier visit, the first failing run of the test of autonomy `propose` reached the proposer on the default executors, before those two fixes. It may have started a real `claude` session; that could not be checked. With the fixes the pass does not reach the proposer.
+- No test of this change starts the real model command: the loop tests use the fixture `no_real_model` of `tests/conftest.py` and pass a stand-in executor.
+
+### Specs read for step 7
+
+Beyond the specs the plan names, searched for the lens words, `report --loop`, `lenses`, `agent_record`, `outcome_escape`, the parameter registry, the backlog's cluster and the cause detail. None is made false by the reading above:
+
+- `improvement-data.spec.md` (IMD-B22, IMD-B23, IMD-B27, IMD-B29, IMD-B30): the figure and the parameter stand beside the listed ones.
+- `improvement-proposals.spec.md` (PRP-B12, PRP-B23): a cluster of records gains its writer counts.
+- `loop-issue-text.spec.md` (LIT-B3), `loop-issues.spec.md` (ISS-B1, ISS-B7, ISS-B10): see the note on the cause detail above; a defect finding carries no note text.
+- `friction-causes.spec.md` (FRC-B19), `friction-filing-decisions.spec.md`, `runs-without-a-final-exit.spec.md`: a `defect` finding is left out of the friction judge's list, and only `judge_blocked` causes are those FRC-B19 speaks of.
+- `self-improvement.spec.md` (SIL-B1, SIL-B10), `artifact-lens.spec.md` (ALN-B24): the defect pass is no final exit.
+- `loop-held-findings.spec.md` (HLF-B1 to HLF-B3, HLF-B7, HLF-B11): a defect finding is held and counted as any fault finding.
+- `cause-rates-by-version.spec.md`, `proposal-case-isolation.spec.md` (PCI-B17), `decision-reasons.spec.md`, `run-events.spec.md`: no listed member or list changes.
+
+No row is left unmarked.
