@@ -157,7 +157,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 8.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: the `paused and lengthened` case of `test_the_detail_reads_the_run_log_at_most_twice` alone and under load (`B` 5) | | |
+| 8.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: the `paused and lengthened` case of `test_the_detail_reads_the_run_log_at_most_twice` alone and under load (`B` 5) | ✓ 2026-12-24 | |
 
 ### Phase 9: Bytes read, lost runner
 

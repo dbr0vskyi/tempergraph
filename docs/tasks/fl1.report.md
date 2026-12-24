@@ -32,7 +32,7 @@ Two injections differ from the plan's:
 | Hook failure, all five cases | not run | 50 of 50 for each case, 760.89 s together with the row below (5 batches of 10) |
 | Hook criterion states no seconds | not run | 50 of 50, in the same commands as the row above |
 | Run detail leaves the state root unchanged | 50 of 50, 274.43 s (5 batches of 10) | 50 of 50, 397.01 s (5 batches of 10) |
-| Run detail reads the log at most twice, `paused and lengthened` | not run | not run |
+| Run detail reads the log at most twice, `paused and lengthened` | 50 of 50, 336.49 s (10 batches of 5) | 50 of 50, 304.76 s (10 batches of 5) |
 | Run detail reads the log at most twice, `runner lost` | not run | not run |
 | Run detail work grows no faster than the log | not run | not run |
 | Slowest tests (PTS-AC7) | not run | not run |
@@ -40,6 +40,8 @@ Two injections differ from the plan's:
 The preview's series alone was preceded by one more batch of 10, which passed and whose time was not captured; it is not counted.
 
 The `now` stop series took longer alone than under load (the loaded series was run twice, 77.45 s and 77.30 s, the second time checking that every busy process was still running when the last round ended). The cause was not looked into.
+
+The loaded series of the `paused and lengthened` byte count was also no slower than its series alone; each of its commands checked at its end that every busy process was still running. The cause was not looked into.
 
 ### Search of both test folders
 
