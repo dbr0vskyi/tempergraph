@@ -50,7 +50,7 @@ from tempergraph.package.loader import PackageNotLoaded, load_package
 from tempergraph.run import continuation, outcome_record, subrun, supervision
 from tempergraph.run import gate as gatemod
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
-from tempergraph.run.nodes import Drain, EngineNodes, RunContext
+from tempergraph.run.nodes import Drain, EngineNodes, RunContext, TrialObserver
 from tempergraph.run.outcome import with_outcome
 from tempergraph.run.outside_layout import remove_run_layouts
 from tempergraph.security.scrub import clip, scrub
@@ -129,6 +129,7 @@ class RunSettings:
     use_registered: bool = False  # `resume --use-registered`: move the thread to the registered content (TPC-B4)
     continues: Mapping[str, Any] | None = None  # `run --continues`: the continued thread and the adjustment (CTN-B1)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
+    observer: TrialObserver | None = None  # what a step trial reads of its one unit (STC-B9, STC-B13)
 
     def all_flags(self) -> dict[str, Any]:
         """The named run options are spellings of `--set` (ROP-B1 to ROP-B13)."""
@@ -363,7 +364,7 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ()),
                      check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
-                     audit_seed=settings.audit_seed,
+                     audit_seed=settings.audit_seed, observer=settings.observer,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))
     if settings.sleep is not None:
         ctx.sleep = settings.sleep

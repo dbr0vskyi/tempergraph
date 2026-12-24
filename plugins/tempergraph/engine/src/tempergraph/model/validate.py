@@ -61,7 +61,7 @@ COUNCIL_RULES = ("majority", "supermajority", "unanimous", "plurality")
 STANCE_MAX = 400
 MODEL_KINDS = frozenset({"step"})
 # Keys the settings resolution writes into a unit's `extra` (RST `effective_spec`), never a workflow's own field.
-RESOLVED_EXTRA = frozenset({"operator_set", "arm", "judge_operator_set", "session_cost_cap_usd"})
+RESOLVED_EXTRA = frozenset({"operator_set", "arm", "judge_operator_set", "session_cost_cap_usd", "stands_for"})
 ISSUE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 READ_VIEW_KINDS = frozenset({"file", "url", "value"})  # what a claude judge can read without MCP views
@@ -394,6 +394,8 @@ class _Validator:
         s = self.spec
         order = list(s.order)
         o = s.units.get(owner)
+        if o is not None:
+            o = o.extra.get("stands_for", o)  # a step trial's stand-in exposes what the unit it stands for does
         if o is None or o.subworkflow is None or owner not in order or unit not in order \
                 or order.index(owner) >= order.index(unit):
             return False

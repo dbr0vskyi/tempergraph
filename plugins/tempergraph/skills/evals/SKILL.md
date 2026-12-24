@@ -62,6 +62,9 @@ workflow: read the catalog with `tempergraph list`.
 4. **Steps and whole runs.** `tempergraph evals run <workflow> --kind step --cap <usd>` and
    `--kind workflow`. Add `--role regression` to run only what must keep passing. Report `pass^k` (every
    trial of a case passed) beside the plain pass rate: a step that passes once in three is not working.
+   To run one unit's step cases alone, add `--unit <unit>` to `--kind step`; its record names the unit, so do
+   not read it as the whole suite. A step case can name earlier units' files (`artifacts`) and expect a stop or
+   a send-back (`expect_end`).
 5. **Comparing setups.** To compare models, efforts or profiles on the same cases, write a suite
    `evals/suites/<name>.json` and check it with `tempergraph evals suite check <workflow> <suite>` (no model).
    `tempergraph evals bench run <workflow> <suite> --check` lists the cells and an estimate; state the cap
@@ -92,8 +95,8 @@ workflow: read the catalog with `tempergraph list`.
 |---|---|---|
 | `passed`, `failed` | Decided by code, by an accepted judge, or by a person | Report it with who graded |
 | `needs_person` | No grader could decide; counts in no rate | Ask the person, then `evals grade` |
-| `paused` | The trial stopped for a person and the case recorded no answer | Say which case; the author adds an answer or fixes the case |
+| `paused` | The trial stopped for a person and the case recorded no answer; for a step trial, it stopped at a pause that is no end of its step | Say which case; the author adds an answer (a workflow case) or fixes the case, or has it expect that end (a step case records no answer) |
 | `invalid` | The case cannot run (a missing base commit, a check without fixtures) | Report the reason |
-| `infra_failed`, `not_run` | A bench cell that failed for infrastructure, or that the cap left unrun; counts in no rate | Say how many; rerun the bench, which runs only cells without a row |
+| `infra_failed`, `not_run` | A bench cell that failed for infrastructure, or that the cap left unrun; `infra_failed` is also a step trial lost to infrastructure; counts in no rate | Say how many; rerun the bench, which runs only cells without a row; run a lost step trial again with `evals run` |
 | suite `incomplete` | A regression suite with a result still waiting | Not a pass: say what waits |
 | suite `stale` | The prompt, model or judge changed since the run | Offer to run it again |
