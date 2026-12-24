@@ -775,7 +775,7 @@ def test_only_a_success_of_every_job_of_a_package_command_is_a_pass(
     # CIS-AC18, AC 3, AC 4, AC 6
     world.add_run(conclusion="failure", jobs=all_jobs({package_jobs(command)[1]: conclusion}))
     res = world.ask(command)
-    assert res.answer is not None and res.answer["exit_code"] != 0, res.answer
+    assert res.answer is not None and res.answer["exit_code"] == 1, res.answer
 
 
 def test_the_words_a_package_command_is_tried_with_are_all_but_the_one_no_job_of_it_can_give() -> None:
