@@ -130,7 +130,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 5.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` under load (`B` 5); `test_rct_ac14_a_now_request_is_recorded_when_taken` alone and under load, and the test row 1.3 added to `test_durability.py` alone and under load (`B` 50) | | |
+| 5.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: `test_a_preview_writes_no_state_and_spends_no_budget` under load (`B` 5); `test_rct_ac14_a_now_request_is_recorded_when_taken` alone and under load, and the test row 1.3 added to `test_durability.py` alone and under load (`B` 50) | ✓ 2026-12-24 | |
 
 ### Phase 6: Preview alone, hook under load
 
