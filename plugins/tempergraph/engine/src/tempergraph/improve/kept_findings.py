@@ -20,7 +20,8 @@ from tempergraph.improve.record import _jsonl, append_findings, fingerprint, rea
 from tempergraph.store.layout import run_dir
 
 PREFIX = "artifact_observation:"
-NOT_MODEL_FREE = frozenset({"review", "artifact", "cost"})  # lenses whose findings rest on a model or are not faults
+# lenses whose findings rest on a model or are not faults; a `defect` record is a review's reading written down (PPD-B17)
+NOT_MODEL_FREE = frozenset({"review", "artifact", "cost", "defect"})
 
 
 def kept(root: Path, workflow: str, task_id: str) -> set[tuple[str, str]]:

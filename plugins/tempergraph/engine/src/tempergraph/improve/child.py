@@ -146,7 +146,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
              loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
              issue_cap: int | None = None, base_branch: str = "", own_repository: str | None = None,
-             told: dict[str, Any] | None = None) -> Path | None:
+             told: dict[str, Any] | None = None, defect: bool = False) -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -185,7 +185,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     # PRP-B26: a final exit of a workflow with a proposal to watch reads its pull request, a clean exit included
     watch = final and not dry_run and not trial and level != "record" and (
         prp.watching(root, spec.name) or bool(pr_later.pending(root, spec.name)))  # OUT-B23: a recorded pull request too
-    if not (friction or outcome or cost) and depth == "off" and not watch:
+    if not (friction or outcome or cost or defect) and depth == "off" and not watch:
         if final:  # ALN-B24: a final exit that makes no ticket leaves one record; a pause leaves none
             append_jsonl(loop_log(root, spec.name, task_id),
                          {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": "no_ticket"})
@@ -211,11 +211,11 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "issue_repository": spec.issue_repository, "mode": spec.improvement_mode, "dry_run": dry_run,
               "executor": judge_executor, "fingerprints": list(summary.get("fingerprints") or []),
               "pause_fingerprints": list(summary.get("pause_fingerprints") or []),  # SIL-B28: judged, never reviewed
-              "lenses": {"friction": friction, "outcome": outcome, "cost": cost},
+              "lenses": {"friction": friction, "outcome": outcome, "cost": cost, **({"defect": True} if defect else {})},
               "outcome_calibrated": outcome and has_score(spec, "outcome", root), "at": now_iso(),
               "review": depth, "review_reason": reason, "run_cost_usd": round(float(run_cost_usd or 0.0), 6),
               "units": unit_decls(spec) if depth != "off" else {},
-              "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome or cost) and depth == "off",
+              "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome or cost or defect) and depth == "off",
               "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(registered_root(spec)) if spec.package_root else None,  # never a held copy
@@ -574,7 +574,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     log = loop_log(root, wf, task)
     judged_fps = {*(t.get("fingerprints") or ()), *(t.get("pause_fingerprints") or ())}  # SIL-B28
     mine = _latest(read_findings(root, wf, task), judged_fps)
-    faults = [f for f in mine if f.get("class") == "fault" and f.get("lens") not in ("outcome", "review")]
+    faults = [f for f in mine if f.get("class") == "fault" and f.get("lens") not in ("outcome", "review", "defect")]
     append_jsonl(log, {"ts": now_iso(), "kind": "loop_started", "ticket": t.get("ticket_id"),
                        "lenses": t.get("lenses"), "findings": len(mine), "trigger": t.get("trigger"),
                        "fingerprints": sorted(judged_fps),
@@ -728,6 +728,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                           request_digest=f.get("request_digest"), issue_labels=t.get("issue_labels"),
                                           review_categories=categories, **context))
             continue
+        if f.get("lens") == "defect":  # PPD-B20: a record's finding is decided by the rules of any fault finding
+            cands.append(filing.Candidate(finding=f, lens="defect", request_digest=f.get("request_digest"),
+                                          issue_labels=t.get("issue_labels"), review_categories=categories, **context))
+            continue
         if not (t.get("lenses") or {}).get("friction"):  # a review-only ticket files no friction finding
             continue
         j = judged.get(str(f.get("fingerprint")))
@@ -817,8 +821,9 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                    if f.get("lens") == "review" and f.get("class") == "fault" and f.get("fingerprint")]  # go to the proposer
         result_rows: list[dict[str, Any]] = []  # LFS-B16: a trial's result comment is a report like the others
         try:
-            acted = autonomy.act({**t, "fingerprints": sorted({*map(str, t.get("fingerprints") or ()), *repeats})},
-                                 registry, host, log, reports=result_rows)
+            if not (t.get("lenses") or {}).get("defect"):  # PPD-B20: a record's pass starts no session, so no proposer
+                acted = autonomy.act({**t, "fingerprints": sorted({*map(str, t.get("fingerprints") or ()), *repeats})},
+                                     registry, host, log, reports=result_rows)
         finally:
             report_rows = [*report_rows, *result_rows]
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)

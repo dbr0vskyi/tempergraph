@@ -6,6 +6,7 @@ alpha: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (
   precision: 50% (1 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 1 fixes), waiting 0
   time to fix: median 30.0 days over 1 fixes
+  defect records: 0.0 per run (0 records, 0 person, 0 agent, 60 runs)
   judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)
   cluster 07f7f63494afdaa9 workflow draft cause-1: 60 runs, no current rate
   cluster 0b5ed98fffca6687 workflow draft cause-0: 60 runs, no current rate
@@ -22,6 +23,7 @@ beta: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   precision: 50% (1 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 1 fixes), waiting 0
   time to fix: median 30.0 days over 1 fixes
+  defect records: 0.0 per run (0 records, 0 person, 0 agent, 60 runs)
   judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)
   cluster 0c3d843b75c2f49a workflow draft cause-7: 60 runs, no current rate
   cluster 1a9f3cd68b232870 workflow draft cause-4: 60 runs, no current rate
@@ -38,6 +40,7 @@ demo: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   precision: 100% (2 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 2 fixes), waiting 0
   time to fix: median 30.0 days over 2 fixes
+  defect records: 0.0 per run (0 records, 0 person, 0 agent, 60 runs)
   judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)
   cluster 01a783eb3e68fe1f workflow draft cause-6: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
   cluster 2d1662b7c95f8705 workflow draft cause-4: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
@@ -55,3 +58,4 @@ demo: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   param reliability.min_labels = 20 (default_no_data, FBK-B11, FBK-B12)
   param rate.min_runs = 10 (default_no_data, CRV-B7)
   param effect.window_runs = 10 (default_no_data, IMD-B25)
+  param defects.agent_may_file = 1 (owner_decision, PPD-B21)

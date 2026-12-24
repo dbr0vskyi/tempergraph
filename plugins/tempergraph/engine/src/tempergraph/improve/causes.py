@@ -34,7 +34,10 @@ DETAIL_TYPES: dict[str, str] = {
     "unknown_tool_name": "tool name", "answer_overrode": "enum", "retry_passed_unchanged": "enum",
     "tool_access": "enum", "guard": "enum", "review_repeat": "enum", "artifact_observation": "enum", "executor_error": "enum", "timeout": "enum",
     "slow_host": "enum", "usage_limit": "enum", "grant_missing": "tool name", "grant_unused": "tool name",
+    "defect": "id",  # the last part of its detail, the criterion
 }
+# A code whose detail is `<head>:<rest>`: the closed words of the head; `DETAIL_TYPES` says what the rest is (PPD-B24).
+DETAIL_HEADS: dict[str, tuple[str, ...]] = {"defect": report_sets.DEFECT_KINDS}
 # The words the engine writes after the `:` of a code whose detail is an `enum` (LRF-B4, LRF-B9).
 DETAIL_WORDS: dict[str, frozenset[str]] = {b: report_sets.detail_words(b) for b, t in DETAIL_TYPES.items()
                                            if t == "enum"}
@@ -134,6 +137,9 @@ _ENTRIES: dict[str, Cause] = {
     "outcome_escape": Cause(klass="fault", side="workflow",
                             remedy="A gate let a run through that a person sent back after review: "
                                    "tighten the gate that serves this unit"),
+    "defect": Cause(klass="fault", side="workflow",
+                    remedy="A review found a defect after the run passed: tighten the gate criterion or check "
+                           "that should have caught it"),
     "review_repeat": Cause(klass="fault", side="workflow",
                            remedy="A review category was kept in several sessions or runs of this unit: fix what it names"),
     "artifact_observation": Cause(klass="fault", side="workflow",

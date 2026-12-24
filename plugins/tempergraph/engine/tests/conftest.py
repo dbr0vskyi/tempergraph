@@ -8,7 +8,7 @@ import stat
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -110,6 +110,41 @@ def _isolated_home(request: pytest.FixtureRequest, tmp_path_factory: pytest.Temp
 
 def _git(cwd: Path, *args: str) -> None:
     subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+@pytest.fixture
+def no_real_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """For a test that lets a pass of the loop run (`TEMPERGRAPH_LOOP=inline`): a stub `claude` first on `PATH` that
+    leaves a marker and fails on any call but `--version`, and a `child.launch` that starts no process. The test fails
+    when either was reached."""
+    from tempergraph.improve import child
+
+    bindir = tmp_path / "no-model-bin"
+    bindir.mkdir()
+    marker = bindir / "claude-was-called"
+    stub = bindir / "claude-stub.py"
+    stub.write_text("import sys\n"
+                    "if sys.argv[1:] == ['--version']:\n"
+                    "    print('0.0.0 (stub)')\n"
+                    "    raise SystemExit(0)\n"
+                    f"open({str(marker)!r}, 'w').close()\n"
+                    "raise SystemExit(1)\n", encoding="utf-8")
+    exe = bindir / "claude"
+    exe.write_text(f"#!{sys.executable}\n" + stub.read_text(encoding="utf-8"), encoding="utf-8")
+    exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
+    if sys.platform == "win32":  # `shutil.which` there finds only a file with a `PATHEXT` extension
+        (bindir / "claude.cmd").write_text(f'@"{sys.executable}" "{stub}" %*\n', encoding="utf-8")
+    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}")
+    launched: list[Any] = []
+
+    def launch(*args: Any, **kwargs: Any) -> bool:
+        launched.append((args, kwargs))
+        return False
+
+    monkeypatch.setattr(child, "launch", launch)
+    yield
+    assert not marker.exists(), "the real model command was called"
+    assert not launched, "a detached loop child was launched"
 
 
 @pytest.fixture

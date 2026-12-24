@@ -11,7 +11,7 @@ import contextlib
 import hashlib
 import json
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -160,16 +160,29 @@ def read_findings(root: Path, workflow: str, task_id: str) -> list[dict[str, Any
     return parse_findings(text)
 
 
+@contextlib.contextmanager
+def findings_lock(root: Path) -> Iterator[None]:
+    """One lock for every read-then-write of a thread's findings document, so that a record's finding, the loop's
+    passes and a review never overwrite one another (PPD-B27). Not re-entrant: do not call `append_findings` inside."""
+    from tempergraph.durability.lock import exclusive
+
+    with exclusive(root / "improve" / "findings.lock"):
+        yield
+
+
 def append_findings(root: Path, workflow: str, task_id: str, thread: str, lines: Sequence[Mapping[str, Any]]) -> None:
     """Appends finding lines to the thread's findings document, in one private write (SIL-B8, SRV-B26)."""
     if not lines:
         return
-    doc = {"schema_version": 1, "thread": thread, "findings": read_findings(root, workflow, task_id) + list(lines)}
-    _write_private(findings_path(root, workflow, task_id), json.dumps(doc, default=str))
+    with findings_lock(root):
+        doc = {"schema_version": 1, "thread": thread,
+               "findings": read_findings(root, workflow, task_id) + list(lines)}
+        _write_private(findings_path(root, workflow, task_id), json.dumps(doc, default=str))
 
 
 def write_findings(root: Path, workflow: str, task_id: str, thread: str, findings: Sequence[Mapping[str, Any]]) -> None:
-    """Rewrites the thread's findings document with `findings`, in one private write (SRV-B7)."""
+    """Rewrites the thread's findings document with `findings`, in one private write (SRV-B7). A caller that read the
+    document first holds `findings_lock` from the read to this write."""
     doc = {"schema_version": 1, "thread": thread, "findings": list(findings)}
     _write_private(findings_path(root, workflow, task_id), json.dumps(doc, default=str))
 
@@ -201,6 +214,11 @@ def fingerprint(side: str, workflow: str, cause: str, unit: str) -> str:
 
 
 def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict[str, Any]:
+    """`child_owner` for a finding of a run of `spec`."""
+    return child_owner(spec.name, path, kids)
+
+
+def child_owner(parent: str, path: Any, kids: Mapping[str, Any]) -> dict[str, Any]:
     """SWF-B9: the fields that make a finding about a sub-workflow child's unit the child workflow's: its name and
     version as the run started it (`run_started.children`), the parent, the unit's path, and the child's own
     `issue_repository` (none when the child declares none: a child's finding never files to its parent's repository).
@@ -223,7 +241,7 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
             labels = declared if isinstance(declared, list) else None
         except (OSError, ValueError, AttributeError):
             labels = None
-    return {"workflow": name, "workflow_version": held.get("workflow_version"), "parent": spec.name,
+    return {"workflow": name, "workflow_version": held.get("workflow_version"), "parent": parent,
             "child": str(path), "issue_repository": repo, "issue_labels": labels}
 
 

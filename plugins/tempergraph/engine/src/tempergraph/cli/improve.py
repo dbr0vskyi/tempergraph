@@ -215,6 +215,9 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     from tempergraph.cli.improve_filed import add_filed_parsers
 
     add_filed_parsers(isub)  # FFR-B1, FFR-B7
+    from tempergraph.cli.improve_defects import add_defect_parsers
+
+    add_defect_parsers(isub)  # PPD-B1, PPD-B6
     rp =isub.add_parser("reports", help="the reports the loop sent, kept waiting or withheld, newest first; "
                                          "read-only")
     rp.add_argument("--json", action="store_true", help="print the reports as JSON")
@@ -639,6 +642,10 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
         from tempergraph.cli.improve_filed import cmd_filed, cmd_fix
 
         return (cmd_filed if a.action == "filed" else cmd_fix)(env, a)
+    if a.action in ("defect", "defect-withdraw", "defects"):  # PPD-B1, PPD-B6, PPD-B10: no code host, no model
+        from tempergraph.cli.improve_defects import cmd_defect, cmd_defect_withdraw, cmd_defects
+
+        return {"defect": cmd_defect, "defect-withdraw": cmd_defect_withdraw, "defects": cmd_defects}[a.action](env, a)
     from tempergraph.cli.main import _emit, _root, _spec
     from tempergraph.improve import analysis as ana
     from tempergraph.improve import proposals as prp
@@ -731,8 +738,11 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             else:
                 for c in doc["clusters"]:
                     now_row = c["current_rate"]
+                    by = c.get("writer")
                     env.out.write(f"{c['cluster_id']} {c['workflow']} {c['side']} {c['unit'] or '-'} {c['cause']}: "
-                                  f"score {c['score']:.2f}, {c['runs']} runs" + (" (twin folded)" if c["twin_of"] else "")
+                                  f"score {c['score']:.2f}, {c['runs']} runs"
+                                  + (f", person {by['person']}, agent {by['agent']}" if by else "")
+                                  + (" (twin folded)" if c["twin_of"] else "")
                                   + ", " + (f"current {rates.row_text(now_row)}" if now_row else "no current rate")
                                   + "\n")
                 if doc["clusters"]:

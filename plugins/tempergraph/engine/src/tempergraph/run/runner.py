@@ -636,21 +636,11 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             hub.close()
 
 
-def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary: Mapping[str, Any],
-                 settings: RunSettings | None, registry: Registry, judges: Mapping[str, str], *,
-                 operator_review: str | None = None, run_cost_usd: float = 0.0, daily_cap_usd: float | None = None,
-                 loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
-                 options: RunOptions | None = None, base_branch: str = "") -> dict[str, Any] | None:
-    """SIL-B1: hand the judged lenses to the detached loop child; `TEMPERGRAPH_LOOP=inline|off` for tests.
-    Returns, for a final exit whose ticket files (`filing` is `file`) and whose child ends after the command has
-    printed, the repositories a report may go to (SIL-B64); None for any other exit.
-    `settings` is None for an exit no run of this process made (SIL-B29): not a trial, `--dry-run` read from the log.
-    `options` is the thread's snapshot: resolved again against the settings files now, it gives the operator's
-    `loop_autonomy` (PRP-B31)."""
-    from tempergraph.improve import child
-
-    if child.mode() == "off" or spec.builtin:
-        return None
+def loop_filing(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSettings | None,
+                options: RunOptions | None) -> dict[str, Any]:
+    """What decides the filing of a pass of the loop for a thread, as arguments of its ticket: `dry_run` and
+    `dry_source` (LFS-B1, LFS-B3), `lift` (LFS-B5), the operator's `loop_autonomy` (PRP-B31) and the `issue_cap`
+    (ICAP-B2). `options` is the thread's snapshot."""
     held: str | None = None
     # ICAP-B2: the cap in force at this exit; the package's cap (else none) when the settings cannot be resolved
     issue_cap: int | None = rst.package_cap(spec)
@@ -666,8 +656,6 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
         except Exception:  # noqa: BLE001 - the hold is best effort; the loop never stops a run
             held = None
             issue_cap = rst.package_cap(spec)
-    names = list(judges.values())
-    executor = max(set(names), key=names.count) if names else spec.default_executor
     # LFS-B1, LFS-B3, LFS-B5: the thread's value of `run.loop_dry_run` (its snapshot, no file read), else the legacy rule
     value, layer = False, ""
     if options is not None:
@@ -683,7 +671,28 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
               else "workflow" if layer.startswith("workflow:") else "default")
     if dry and not value:
         source = "argument"  # the engine's own flag or a log written before the setting
-    lift = layer == "flag" and not value
+    return {"dry_run": dry, "dry_source": source, "lift": layer == "flag" and not value, "loop_autonomy": held,
+            "issue_cap": issue_cap}
+
+
+def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary: Mapping[str, Any],
+                 settings: RunSettings | None, registry: Registry, judges: Mapping[str, str], *,
+                 operator_review: str | None = None, run_cost_usd: float = 0.0, daily_cap_usd: float | None = None,
+                 loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
+                 options: RunOptions | None = None, base_branch: str = "") -> dict[str, Any] | None:
+    """SIL-B1: hand the judged lenses to the detached loop child; `TEMPERGRAPH_LOOP=inline|off` for tests.
+    Returns, for a final exit whose ticket files (`filing` is `file`) and whose child ends after the command has
+    printed, the repositories a report may go to (SIL-B64); None for any other exit.
+    `settings` is None for an exit no run of this process made (SIL-B29): not a trial, `--dry-run` read from the log.
+    `options` is the thread's snapshot: resolved again against the settings files now, it gives the operator's
+    `loop_autonomy` (PRP-B31)."""
+    from tempergraph.improve import child
+
+    if child.mode() == "off" or spec.builtin:
+        return None
+    filing_of = loop_filing(root, spec, task_id, settings, options)
+    names = list(judges.values())
+    executor = max(set(names), key=names.count) if names else spec.default_executor
     own_repository: str | None = None
     try:  # SIL-B57: the run's own repository; one that cannot be read counts as another
         from tempergraph.identity import repo_slug
@@ -692,12 +701,11 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
     except Exception:  # noqa: BLE001 - best effort; the loop never stops a run
         own_repository = None
     told: dict[str, Any] = {}
-    ticket = child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
-                            dry_source=source, lift=lift, told=told,
+    ticket = child.hand_off(root, spec, task_id, tid, summary, judge_executor=executor, told=told,
                             operator_review=operator_review, run_cost_usd=run_cost_usd,
                             trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
-                            loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
-                            issue_cap=issue_cap, base_branch=base_branch, own_repository=own_repository)
+                            loop_model=loop_model, loop_effort=loop_effort, trigger=trigger,
+                            base_branch=base_branch, own_repository=own_repository, **filing_of)
     if ticket is None:
         return None
     if child.mode() == "inline":
