@@ -50,7 +50,7 @@ Point 4 of the owner's request asks for run stats and numbers from every machine
 ## Conclusions
 
 1. OTel with the GenAI conventions is the export format with the widest reach; nothing in tempergraph's records needs a vendor format.
-2. The conventions are not stable, so the engine pins one semconv version, keeps every name of a trace in one mapping table ([TTM-B1](../specs/telemetry-trace-mapping.spec.md)) and records the pinned version on every exported resource ([TEL-B32](../specs/telemetry-export.spec.md)).
+2. The conventions are not stable, so the engine pins one semconv version, keeps every name of a trace in one mapping table ([TTM-B1](../specs/telemetry-trace-mapping.spec.md)) and records the pinned version on every exported resource ([TEL-B32](../specs/telemetry-export.spec.md)). The engine pins 1.41.0, the version whose tag the registry links (F12).
 3. Cost has no convention: estimated and reported cost go out as tempergraph-namespaced attributes and metrics, kept apart as [ADR `cost-when-executor-reports-tokens-only`](../adr/cost-when-executor-reports-tokens-only.adr.md) requires.
 4. Content is an opt-in in the conventions (F5, F14). The engine leaves it off by default and carries it only when the operator sets a level for a local receiver ([TEL-B3](../specs/telemetry-content-levels.spec.md) to [TCL-B3](../specs/telemetry-content-levels.spec.md)); the boundary and its one exception are stated once, in [SEC-B14](../specs/security.spec.md).
 5. Only the Messages API executor sees each model request; for the three agent executors the engine sees a session, not its requests, so a session is an `invoke_agent` span and per-request `chat` spans exist only for `messages-api`.
@@ -65,6 +65,5 @@ Point 4 of the owner's request asks for run stats and numbers from every machine
 |---|---|
 | Which backends the owner wants to read the export (a self-hosted tracing store, LangSmith, another product)? The design assumes "any OTLP receiver". | Owner |
 | Does LangSmith's OTLP ingestion accept the pinned semconv version? Not read (fetch failed). | Engine implementer, before naming it in docs |
-| Which version does the engine pin: the v1.41.0 tag the registry links (F12), or a version of the separate `semantic-conventions-genai` repository, whose page named no release? The specs say only "the engine release's pin". | Engine implementer, at the first slice of the build |
 | Does Phoenix 15.10.0 or later give a span with GenAI names only a kind, and does one with no `openinference.span.kind` show a blank icon (F17, F20)? Checked by sending a fixture trace to a local Phoenix. | Engine implementer, before the guide names `both` as required |
 | What request size does Phoenix, Langfuse or Jaeger accept for a trace at the content level `tools`? The default of 16 000 characters for a text field is a guess. | Engine implementer, by measuring ten real runs |
