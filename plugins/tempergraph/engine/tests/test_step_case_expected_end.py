@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.api import CheckResult, Escalation, Gate, Judge, Map, Routing, Step, Value, Workflow
+from tempergraph.api import CheckResult, Escalation, Gate, Judge, Map, Routing, Script, Step, Value, Workflow
 from tempergraph.contracts import CheckFinding, InfraCause, SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
@@ -32,6 +32,15 @@ def moded(ctx: Any) -> CheckResult:
                        findings=[CheckFinding(status=status, criterion="c-read", message="" if ok else "not so")])
 
 
+RAN: list[str] = []
+
+
+def noted(ctx: Any) -> dict[str, str]:
+    """A script unit's callable: it records that it ran."""
+    RAN.append(ctx.unit)
+    return {}
+
+
 def judged(**gate: Any) -> Any:
     gate.setdefault("criteria", [crit("c-read")])
     return Step(prompt="Do {request}", tools=["read", "write"], gate=Gate(judge=Judge(stance="V."), check=moded, **gate))
@@ -43,9 +52,10 @@ def package(root: Path) -> Any:
                   gate=Gate(check=moded, judge=Judge(stance="V."), criteria=[crit("c-read")])),
         "n": judged(),
         "b": judged(back_targets=["a"], retry_budget=1),
-        "c": Step(prompt="C {request}", tools=["read", "write"],
-                  gate=Gate(check=moded, on_fail="back", back_targets=["a", "n"])),
-        "nj": Step(prompt="NJ {request}", tools=["read", "write"], gate=Gate(check=moded, back_targets=["a"])),
+        "c": Script(call=noted, summary="A script that sends back",
+                    gate=Gate(check=moded, on_fail="back", back_targets=["a", "n"], criteria=[crit("c-read")])),
+        "nj": Script(call=noted, summary="A script with no way back",
+                     gate=Gate(check=moded, back_targets=["a"], criteria=[crit("c-read")])),
         "m": Map(items_from=("a", "phases"), step=judged()),
         "e": Step(prompt="E {request}", tools=["read", "write"], model="medium", effort_ladder=("high", "xhigh"),
                   escalation=Escalation(to="large", stages={}),
@@ -100,12 +110,14 @@ def test_an_end_the_step_cannot_reach_lists_the_case_invalid(tmp_path: Path) -> 
     case(tmp_path, "b", "unlisted", expect_end="back:n")
     case(tmp_path, "n", "no-target", expect_end="back:a")
     case(tmp_path, "nj", "no-way", expect_end="back:a")
+    case(tmp_path, "c", "script-blocked", expect_end="blocked")
     case(tmp_path, "b", "good", expect_end="blocked")
+    RAN.clear()
     got, ex = run(tmp_path, [says(STOP)])
-    assert sorted(b["case"] for b in got["invalid"]) == ["no-target", "no-way", "unlisted", "word"]
+    assert sorted(b["case"] for b in got["invalid"]) == ["no-target", "no-way", "script-blocked", "unlisted", "word"]
     assert all(b["reason"] for b in got["invalid"])
     assert [(r["case"], r["status"]) for r in got["results"]] == [("good", "passed")]
-    assert kinds(ex) == ["step"]
+    assert (kinds(ex), RAN) == (["step"], [])
 
 
 def test_the_ways_back_are_offered_only_for_an_expected_end(tmp_path: Path) -> None:  # STC-AC9, AC 3, AC 8
@@ -151,9 +163,11 @@ def test_a_mapped_step_that_is_blocked(tmp_path: Path) -> None:  # STC-AC5, AC 3
 def test_back_is_met_by_the_gates_send_back(tmp_path: Path, unit: str, reply: str, judges: list[str], mode: str,
                                             status: str) -> None:  # STC-AC6, AC 3
     case(tmp_path, unit, mode=mode, expect_end="back:a", covered=False)
-    row, ex = one(tmp_path, [says(reply)], judges, state=never)
+    steps = [says(reply)] if unit == "b" else []  # `c` is a script unit: no session
+    row, ex = one(tmp_path, steps, judges, state=never)
     assert (row["status"], row["graded_by"]) == (status, "code"), row
-    assert kinds(ex) == ["step"] + ["judge"] * len(judges)  # nothing runs after the decision
+    assert kinds(ex) == ["step"] * len(steps) + ["judge"] * len(judges)  # nothing runs after the decision
+    assert (row["attempts"], row["first_attempt"]) == (1, status == "passed")
 
 
 @pytest.mark.parametrize(("doc", "reply", "judges", "status"), [

@@ -1588,10 +1588,15 @@ class EngineNodes:
         attempt = int(prev.get("attempt", 0)) + 1
         workdir = self._workdir(state, unit)
         ctx = self._script_context(unit, attempt, state, workdir, None, sc.timeout_s, git=sc.call is not None)
+        observer = self.ctx.observer if self.ctx.observer is not None and self.ctx.observer.unit == unit else None
+        if observer is not None:
+            observer.returned = {}
         try:
             ok, env, artifacts, raised, spent = self._run_script(sc, unit, attempt, "unit", state, workdir, ctx)
         finally:
             ctx.cleanup()
+        if observer is not None:  # a script's outputs are what its attempt returned (STC-B13)
+            observer.returned = dict(artifacts)
         record = {"attempt": attempt, "visit": 1, "ok": ok, "text": "", "escalate": "environmental" if env else None,
                   "infra_spent": False, "check": None, "script": True, "script_raised": raised or None,
                   "script_spent": spent}

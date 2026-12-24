@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tempergraph.api import CheckResult, Gate, Judge, Map, Routing, Step, Workflow
+from tempergraph.api import CheckResult, Gate, Judge, Map, Routing, Script, Step, Value, Workflow
 from tempergraph.contracts import CheckFinding, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import suites
@@ -16,6 +16,7 @@ from .fixtures.workflows import crit, named
 from .test_run import judge, registry
 
 ITEM = {"id": "p1", "text": "First phase"}
+RAN: list[str] = []
 
 
 def outcome(ctx: Any) -> CheckResult:
@@ -25,17 +26,30 @@ def outcome(ctx: Any) -> CheckResult:
         CheckFinding(status=status, criterion="c-read", message="" if ok else "not so")])
 
 
+def answers(ctx: Any) -> dict[str, str]:
+    """A script unit's callable: it records that it ran and returns one value."""
+    RAN.append(ctx.unit)
+    return {"verdict": "yes"}
+
+
 def package(root: Path) -> Any:
+    def script(**kw: Any) -> Any:
+        return Script(call=answers, produces={"verdict": Value()}, summary="A script with no judge",
+                      gate=Gate(check=outcome, criteria=[crit("c-read")]), **kw)
+
     units = {
-        "a": Step(prompt="A {request}", tools=["read", "write"], produces={"phases": "file"},
-                  gate=Gate(check=outcome)),
+        "a": Script(call=answers, produces={"phases": "file"}, summary="The list",
+                    gate=Gate(check=outcome, criteria=[crit("c-read")])),
+        "s": script(),
+        "x": script(side_effects="external"),
         "j": Step(prompt="J {request}", tools=["read", "write"],
                   gate=Gate(check=outcome, judge=Judge(stance="V."), criteria=[crit("c-read")], back_targets=["a"])),
         "m": Map(items_from=("a", "phases"),
-                 step=Step(prompt="Do {item}", tools=["read", "write"], gate=Gate(check=outcome))),
+                 step=Step(prompt="Do {item}", tools=["read", "write"],
+                           gate=Gate(check=outcome, judge=Judge(stance="V."), criteria=[crit("c-read")]))),
     }
     spec = named(Workflow(order=list(units), units=units, issue_repository="acme/x",
-                          routing=Routing(description="Steps with and without a judge")))
+                          routing=Routing(description="Units with and without a judge")))
     return dataclasses.replace(spec, package_root=root)
 
 
@@ -56,22 +70,48 @@ def never(unit: str) -> str:
     raise AssertionError("a unit with no judge has no judge state to read")
 
 
-def test_a_unit_with_no_judge_is_read_and_graded_by_code(tmp_path: Path) -> None:  # EVS-AC15, AC 6, AC 8
-    case(tmp_path, "a", "good", expect=[{"path": "notes.md"}])
-    case(tmp_path, "a", "bad", fail=True)
-    case(tmp_path, "m", "item", item=ITEM)
-    spec = package(tmp_path)
-    ex = standin("claude", steps=[done] * 6)
-    got = suites.run(spec, "step", tmp_path / "state", registry=registry(ex), executor=ex, judge_state=never)
+def script_run(root: Path, state: Any = never) -> tuple[dict[str, Any], Any]:
+    ex = standin("claude", steps=[done], judges=[judge()])
+    got = suites.run(package(root), "step", root / "state", registry=registry(ex), executor=ex, judge_state=state)
+    return got, ex
+
+
+def test_a_script_unit_with_no_judge_is_graded_by_code(tmp_path: Path) -> None:  # EVS-AC15, AC 6, AC 8
+    case(tmp_path, "s", "good", expect=[{"path": "notes.md"}])
+    case(tmp_path, "s", "never-passes", fail=True)
+    got, ex = script_run(tmp_path)
     assert got["invalid"] == []
-    assert [(r["subject"], r["case"], r["status"], r["graded_by"]) for r in got["results"]] == [
-        ("a", "bad", "failed", "code"), ("a", "good", "passed", "code"), ("m", "item", "passed", "code")], \
-        [r.get("reason") for r in got["results"]]
-    assert [c.kind for c in ex.calls] == ["step"] * len(ex.calls)  # no judge session
-    assert any("Do First phase" in c.request.prompt for c in ex.calls)
-    assert all(r["binding"] == suites.step_binding(spec, r["subject"]) for r in got["results"])
-    shown = suites.report(spec, tmp_path / "state")["suites"]
-    assert {s["subject"]: s["status"] for s in shown} == {"a": "failed", "m": "passed"}  # read, and not stale
+    assert [(r["case"], r["status"], r["graded_by"], r["attempts"], r["first_attempt"]) for r in got["results"]] == [
+        ("good", "passed", "code", 1, True), ("never-passes", "failed", "code", 3, False)], got["results"]
+    assert ex.calls == []
+    shown = suites.report(package(tmp_path), tmp_path / "state")["suites"]
+    assert [(s["subject"], s["status"]) for s in shown] == [("s", "failed")]  # its binding is read, and not stale
+    assert all(r["binding"] for r in got["results"])
+
+
+def test_a_value_assertion_reads_what_a_script_returned(tmp_path: Path) -> None:  # STC-AC11, AC 6
+    case(tmp_path, "s", "holds", expect=[{"value": "verdict", "pattern": "^yes$"}])
+    case(tmp_path, "s", "differs", expect=[{"value": "verdict", "pattern": "^no$"}])
+    got, _ = script_run(tmp_path)
+    assert [(r["case"], r["status"], r["failures"]) for r in got["results"]] == [
+        ("differs", "failed", ["0:value"]), ("holds", "passed", [])]
+
+
+def test_a_script_that_acts_outside_gets_no_trial(tmp_path: Path) -> None:  # STC-AC13, AC 6
+    case(tmp_path, "x")
+    case(tmp_path, "s")
+    RAN.clear()
+    got, _ = script_run(tmp_path)
+    assert [b["unit"] for b in got["invalid"]] == ["x"] and got["invalid"][0]["reason"]
+    assert ([r["subject"] for r in got["results"]], RAN) == (["s"], ["s"])
+
+
+def test_a_mapped_item_case_is_read_and_rendered(tmp_path: Path) -> None:  # EVS-AC15, AC 6
+    case(tmp_path, "m", "item", item=ITEM)
+    got, ex = script_run(tmp_path, state=lambda u: "accepted")
+    assert got["invalid"] == []
+    assert [(r["status"], r["graded_by"]) for r in got["results"]] == [("passed", "judge")], got["results"]
+    assert "Do First phase" in ex.calls[0].request.prompt
 
 
 def test_a_judged_case_with_no_new_field_keeps_its_row(tmp_path: Path) -> None:  # STC-AC12, AC 7, AC 8

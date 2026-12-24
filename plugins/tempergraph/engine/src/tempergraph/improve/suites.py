@@ -219,8 +219,10 @@ def case_item(raw: Any) -> tuple[MapItem | None, str]:
 
 def _end_problem(u: UnitSpec, end: Any) -> str:
     """Why a case's `expect_end` is no end the step can have (STC-B6)."""
-    if end is None or end == "blocked":
+    if end is None:
         return ""
+    if end == "blocked":
+        return "a script unit cannot say it is blocked" if u.script is not None else ""
     if not isinstance(end, str) or not end.startswith("back:"):
         return "`expect_end` is `blocked` or `back:<unit>`"
     g = u.gate
@@ -244,8 +246,11 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
             bad.append({"unit": unit, "case": cid, "reason": "case.json is missing or not JSON"})
             continue
         u = spec.units.get(unit)
-        if u is None or u.step is None:
-            bad.append({"unit": unit, "case": cid, "reason": "not a step of the workflow"})
+        if u is None or (u.step is None and u.script is None):
+            bad.append({"unit": unit, "case": cid, "reason": "not a model step or script unit of the workflow"})
+            continue
+        if u.script is not None and u.script.side_effects == "external":  # STC-B15
+            bad.append({"unit": unit, "case": cid, "reason": "the script acts outside the workspace"})
             continue
         if doc.get("role", "regression") not in ROLES:
             bad.append({"unit": unit, "case": cid, "reason": "role is regression or capability"})
@@ -299,24 +304,29 @@ def _sha(data: Any) -> str:
 
 
 def step_binding(spec: WorkflowSpec, unit: str) -> str:
-    """The digest of what a step trial ran on: the step's executor, alias, effort and prompt, and its judge's
-    binding (EVS-B13, EVS-B14)."""
+    """The digest of what a step trial ran on: the step's executor, alias, effort and prompt, or a script unit's
+    workflow version and script, and the judge's binding (EVS-B13, EVS-B14)."""
     from tempergraph.improve import calibration
     from tempergraph.model.text import TextUnreadable, load_text
 
-    st = spec.units[unit].step
+    u = spec.units[unit]
+    # JCL-B3: a result's binding is not the score's; the engine's judge instructions mark a score stale
+    # (JCL-B26), not every earlier suite result
+    judged = {} if u.gate.judge is None else calibration.current_binding(spec, unit)
+    judge = {k: v for k, v in judged.items() if k != "engine_digest"}
+    if u.script is not None:
+        sc = u.script
+        return _sha({"version": spec.version, "run": sc.run, "call": sc.call.ref if sc.call else None,
+                     "judge": judge})
+    st = u.step
     assert st is not None
     try:
         prompt = load_text(spec, st.prompt)
     except TextUnreadable:
         prompt = ""
     opts = st.session_options
-    judge = {} if spec.units[unit].gate.judge is None else calibration.current_binding(spec, unit)
     return _sha({"executor": st.executor or spec.default_executor, "alias": st.model, "prompt": _sha(prompt),
-                 "effort": opts.effort if opts else None, "ladder": list(st.effort_ladder),
-                 # JCL-B3: a result's binding is not the score's; the engine's judge instructions mark a score stale
-                 # (JCL-B26), not every earlier suite result
-                 "judge": {k: v for k, v in judge.items() if k != "engine_digest"}})
+                 "effort": opts.effort if opts else None, "ladder": list(st.effort_ladder), "judge": judge})
 
 
 def workflow_binding(spec: WorkflowSpec) -> str:
@@ -341,9 +351,11 @@ def grade(*, finished: bool, failures: Sequence[str], covered: bool, failed_by_c
 
 def _unit_end(recs: Sequence[Mapping[str, Any]], unit: str) -> tuple[int, bool]:
     """A unit's attempts in the run and whether its last failure was decided by code (a check, a step that
-    did not end with a result) and not by the judge's blockers."""
-    attempts = sum(1 for r in recs if r.get("kind") == "attempt_start" and r.get("unit") == unit
-                   and r.get("session_kind") in ("step", "retry"))
+    did not end with a result) and not by the judge's blockers. A script unit writes no `attempt_start`: its
+    attempts are its `script` records of phase `unit`."""
+    attempts = sum(1 for r in recs if r.get("unit") == unit and (
+        (r.get("kind") == "attempt_start" and r.get("session_kind") in ("step", "retry"))
+        or (r.get("kind") == "script" and r.get("phase") == "unit")))
     checks = [r for r in recs if r.get("kind") == "check" and r.get("unit") == unit]
     judged = [r for r in recs if r.get("kind") == "judgement" and r.get("unit") == unit]
     by_code = bool(checks and checks[-1].get("result") == "FAIL") or not judged
