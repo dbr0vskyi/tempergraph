@@ -135,9 +135,11 @@ def _keep(text: str, scrubber: Callable[[str], str]) -> str:
 def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out: Sequence[str] = (),
         left_s: float, min_start_s: float, recorded_s: float | None, out_dir: Path, number: int,
         resolve: Callable[[str], ResolvedCommand | CommandRefusal], python_path: Sequence[str] = (),
-        scrubber: Callable[[str], str] = scrub, lay_out: Callable[[float], Path | None] | None = None) -> Asked:
+        scrubber: Callable[[str], str] = scrub, lay_out: Callable[[float], Path | None] | None = None,
+        key_of: Callable[[], str | None] | None = None) -> Asked:
     """Ask `source` for the result of `cmd` on the workspace's head commit (OCR-B5, OCR-B8) and tie the answer to the
-    tree (OCR-B10). Never raises for a source's failure: the word says what came of it (OCR-B16)."""
+    tree (OCR-B10). `key_of` gives the call's reuse key as it stands now, None when it cannot be told; by default the
+    key of the tree alone. Never raises for a source's failure: the word says what came of it (OCR-B16)."""
     from tempergraph.run.checks import reuse_key  # see `_tie`
 
     bound = _bound(source, left_s, min_start_s, recorded_s)
@@ -168,7 +170,8 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
     if bound <= 0:
         return Asked("not asked", seconds_used=laid)
     named = sorted(set(leave_out))
-    before = reuse_key(cmd, workdir, python_path, named)
+    current = key_of or (lambda: reuse_key(cmd, workdir, python_path, named))
+    before = current()
     own = out_dir / f"{number}.outside.out"
     try:
         run = run_command(resolved, start, own, bound, confine=workdir, env_extra={
@@ -185,7 +188,7 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
         if doc is None:
             return Asked("unreadable", commit, seconds_used=used, isolation=iso)
         word = _tie(doc, text, workdir, named, commit)
-        if word == "answered" and reuse_key(cmd, workdir, python_path, named) != before:
+        if word == "answered" and (before is None or current() != before):
             word = "changed while asked"
         if word != "answered":
             return Asked(word, commit, seconds_used=used, isolation=iso)
@@ -201,6 +204,6 @@ def ask(source: OutsideSource, cmd: ResolvedCommand, workdir: Path, *, leave_out
             Path(answer.output_path).chmod(0o600)
         except OSError:  # a source never raises the check (OCR-B13): the command runs on the machine
             return Asked("unavailable", commit, seconds_used=used, isolation=iso)
-        return Asked("answered", commit, answer, used, iso, before)
+        return Asked("answered", commit, answer, used, iso, before or "")
     finally:
         own.unlink(missing_ok=True)  # it holds the answer unscrubbed (OCR-B18)

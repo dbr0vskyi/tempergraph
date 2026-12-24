@@ -23,13 +23,17 @@ from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
 from tempergraph.run import command_turn, outside, outside_layout, outside_origin, recorded
 from tempergraph.run.commands import (
+    REPO_FILE,
     BaseView,
     CommandRefusal,
     CommandRun,
     ResolvedCommand,
     declared_long,
     environment_loops,
+    history_commands,
+    history_commands_from_text,
     long_commands,
+    named_revisions,
     names_a_path,
     names_only_files,
     python_path_outside,
@@ -317,7 +321,16 @@ class CheckContext:
             return r
         asked = reuse and self.reuse_store is not None
         named = sorted(set(leave_out)) if asked else []  # CRR-B4: only a call that asked for reuse records its paths
-        key = reuse_key(cmd, self.workdir, pp, named) if asked else None
+        tied: list[str] = []  # CRR-B12 to CRR-B14: the commits of the key as last made
+
+        def key_now() -> str | None:
+            """The key of the call as it stands; None when git cannot say what the command reads (CRR-B17)."""
+            nonlocal tied
+            found = self._commits(cmd, False)
+            tied = found or []
+            return None if found is None else reuse_key(cmd, self.workdir, pp, named, found)
+
+        key = key_now() if asked else None
         org: outside_origin.Origin | None = None
         if key is not None and self.outside_results:  # OSO-B1 to OSO-B4: the base commit's declaration, read once
             org = outside_origin.origin(self.workdir, self.git.base if self.git is not None else "", cmd.argv,
@@ -328,6 +341,7 @@ class CheckContext:
             if hit is not None:
                 hit.python_path = pp
                 hit.left_out = named
+                hit.commits = list(tied)
                 hit.declaration_differs = False  # OCR-B4: a stored run carries no mark of this call
                 self.runs.append(hit)
                 return hit
@@ -345,9 +359,10 @@ class CheckContext:
             got = outside.ask(source, cmd, self.workdir, leave_out=named, left_s=left, min_start_s=min_start_s,
                               recorded_s=self.recorded_s(cmd),
                               out_dir=out_dir, number=len(self.runs) + 1, resolve=org.resolve, python_path=pp,
-                              lay_out=self._layout_for(self.git.base if self.git is not None else ""))
+                              lay_out=self._layout_for(self.git.base if self.git is not None else ""), key_of=key_now)
             if got.run is not None:
                 answer = got.run
+                answer.commits = list(tied)
                 self.runs.append(answer)
                 if answer.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()) and key is not None:
                     _store(self.reuse_store, got.key or key, answer, unit=self._unit())  # OCR-B10: the tied tree's key
@@ -364,7 +379,7 @@ class CheckContext:
                     return r
                 seconds = min(seconds, left) if read_from is None else seconds
                 base = min(base, left)
-            key = reuse_key(cmd, self.workdir, pp, named)  # the tree the command runs on (OCR-B10)
+            key = key_now()  # the tree and commits the command runs on (OCR-B10)
         limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
             recorded = self._recorded_heavy(cmd, base)
@@ -385,9 +400,9 @@ class CheckContext:
             spent.declaration_differs = differs
             return spent
         moved = False
-        if asked and waited and not self.preview:  # TRS-B7: the key names the tree at the start, after any wait
+        if key is not None and waited and not self.preview:  # TRS-B7: the key names the tree at the start, after a wait
             try:
-                fresh = reuse_key(cmd, self.workdir, pp, named)
+                fresh = key_now()
             except BaseException:
                 self._free(token)
                 raise
@@ -403,6 +418,7 @@ class CheckContext:
         r.turn, r.tree_moved = self.turn_why, moved
         self._stamp(r, read_from)
         r.left_out = named
+        r.commits = list(tied)
         if marks:  # OCR-B17: the machine's run says what came of the source
             r.source, r.outside_result, r.commit_asked = (
                 str(marks["source"]), str(marks["outside_result"]), str(marks["commit_asked"]))
@@ -477,13 +493,21 @@ class CheckContext:
                 files = self._read_overlay(ov)
             except OSError:
                 return self._added(self._unstarted(cmd, pp, "checkout failed"))
-            okey = overlay_reuse_key(cmd, self.workdir, base, pp, files)
         asked = reuse and self.reuse_store is not None
-        key = (okey if ov else base_reuse_key(cmd, self.workdir, base, pp)) if asked else None
+        found = self._commits(cmd, True) if asked else []  # CRR-B16: before the lookup
+        tied = found or []
+
+        def key_at_base() -> str:
+            if ov:
+                return overlay_reuse_key(cmd, self.workdir, base, pp, files, tied)
+            return base_reuse_key(cmd, self.workdir, base, pp, tied)
+
+        key = key_at_base() if asked and found is not None else None
         if key is not None:
             hit = _stored(self.reuse_store, key, at_base=True)
             if hit is not None:
                 hit.python_path = pp
+                hit.commits = list(tied)
                 return self._added(hit)
         try:
             if cmd.cwd and not gitmod.folder_in_commit(self.workdir, base, cmd.cwd):
@@ -516,15 +540,15 @@ class CheckContext:
         r.at_base = True
         r.turn = self.turn_why
         r.overlay = list(ov or [])
+        r.commits = list(tied)
         self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
         self._added(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
-                store_killed(self.reuse_store,
-                             key or (okey if ov else base_reuse_key(cmd, self.workdir, base, pp)), r, at_base=True,
-                             meta=self._preview_meta(), unit=self._unit())
+                store_killed(self.reuse_store, key or key_at_base(), r, at_base=True, meta=self._preview_meta(),
+                             unit=self._unit())
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
         return r
@@ -717,14 +741,70 @@ class CheckContext:
 
     def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str],
                    ov: Sequence[str] = ()) -> CommandRun | None:
-        """The latest run alone of this place, argument list, folder, Python path and overlay, marked reused; None
-        when none (CRO-B5: a call answers only a run alone with the same overlay)."""
+        """The latest run alone of this place, argument list, folder, Python path, overlay and commits, marked reused;
+        None when none (CRO-B5: a call answers only a run alone with the same overlay; KIL-B10: and the same commits)."""
         argv = tuple(scrub(a) for a in cmd.argv)
-        for r in reversed(self.alone):
-            if r.at_base == at_base and tuple(r.argv) == argv and (r.cwd or None) == (cmd.cwd or None) \
-                    and list(r.python_path) == pp and list(r.overlay) == list(ov):
-                return dataclasses.replace(r, reused=True)
-        return None
+        matches = [r for r in reversed(self.alone)
+                   if r.at_base == at_base and tuple(r.argv) == argv and (r.cwd or None) == (cmd.cwd or None)
+                   and list(r.python_path) == pp and list(r.overlay) == list(ov)]
+        if not matches:
+            return None
+        found = self._commits(cmd, at_base)
+        if found is None:
+            return None
+        return next((dataclasses.replace(r, reused=True) for r in matches if list(r.commits) == found), None)
+
+    def _commits(self, cmd: ResolvedCommand, at_base: bool) -> list[str] | None:
+        """CRR-B12 to CRR-B17: the commits the command is tied to as they stand, in its folder or, `at_base`, in a
+        checkout of the base commit; empty when it is tied to none or its folder is in no repository, None when git
+        cannot say. An entry is `<group number>:<id>` or `head:<id>`, never argument text."""
+        folder = self.workdir / cmd.cwd if cmd.cwd else self.workdir
+        try:
+            if not gitmod.in_repository(folder):
+                return []
+            declared = self._declares_history(cmd)
+            groups = named_revisions(cmd.argv)
+            if not groups and not declared:
+                return []
+            names = [name for group in groups for name in group] + (["HEAD"] if declared else [])
+            found = self._named_at_base(names) if at_base else gitmod.commits_named(folder, names)
+        except (gitmod.GitError, OSError):
+            return None
+        tied: list[str] = []
+        start = 0
+        for number, group in enumerate(groups):
+            ids = found[start:start + len(group)]
+            start += len(group)
+            if all(ids):
+                tied += [f"{number}:{i}" for i in ids]
+        if declared and found[-1]:
+            tied.append(f"head:{found[-1]}")
+        return tied
+
+    def _declares_history(self, cmd: ResolvedCommand) -> bool:
+        """CRR-B14: whether the workspace's copy of the commands file, or else the base commit's, lists a prefix of the
+        command under `history_commands`."""
+        if declared_long(history_commands(self.workdir), cmd.argv):
+            return True
+        base = self.git.base if self.git is not None else ""
+        if not gitmod.is_commit_id(base) or gitmod.commits_named(self.workdir, [base])[0] is None:
+            return False
+        try:
+            blob = gitmod.file_at_commit(self.workdir, base, REPO_FILE)
+        except gitmod.GitError:
+            return False
+        return blob is not None and declared_long(
+            history_commands_from_text(blob.decode("utf-8", errors="replace")), cmd.argv)
+
+    def _named_at_base(self, names: list[str]) -> list[str | None]:
+        """CRR-B16: `commits_named` as a checkout of the base commit reads the names, in one made for the question and
+        removed before the answer. Raises GitError when there is no base commit to check out."""
+        base = self.git.base if self.git is not None else ""
+        dest = Path(tempfile.mkdtemp(prefix="names-", dir=self._checkout_root()))
+        try:
+            return gitmod.commits_named(gitmod.refs_checkout(self.workdir, base, dest), names)
+        finally:
+            shutil.rmtree(dest, ignore_errors=True)
 
     def _added(self, run: CommandRun) -> CommandRun:
         self.runs.append(run)
@@ -807,24 +887,30 @@ class CheckContext:
         self.base_checkout = self._base_workdir = self._own_dir = None
 
 
-def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str] = ()) -> str:
-    """CHK-B20: argv, resolved program, the command's folder, the base commit and the python path (CRE-B6); no unit
-    and no visit, so the units of a thread share a result; never the workspace's head, status or files."""
+def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str] = (),
+                   commits: Sequence[str] = ()) -> str:
+    """CHK-B20: argv, resolved program, the command's folder, the base commit, the python path (CRE-B6) and the commits
+    the command is tied to when there are any (CRR-B16); no unit and no visit, so the units of a thread share a result;
+    never the workspace's head, status or files."""
     prog = shutil.which(cmd.argv[0]) if cmd.argv else None
     parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base]
     if python_path:
         parts.append(list(python_path))
+    if commits:
+        parts.append(["commits", list(commits)])
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
 def overlay_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str],
-                      files: Mapping[str, tuple[bytes, bool]]) -> str:
+                      files: Mapping[str, tuple[bytes, bool]], commits: Sequence[str] = ()) -> str:
     """CRO-B5: the key of a command at the base with named workspace files laid over it: a marker of its own, the
     argument list, folder, resolved program, base commit, Python path and each named path (sorted) with the digest of
     its bytes and executable bit. Never equal to `base_reuse_key` or `reuse_key`."""
     prog = shutil.which(cmd.argv[0]) if cmd.argv else None
     parts: list[Any] = ["at_base_overlay", list(cmd.argv), cmd.cwd, prog, base, list(python_path),
                         [[p, hashlib.sha256(data).hexdigest(), executable] for p, (data, executable) in sorted(files.items())]]
+    if commits:
+        parts.append(["commits", list(commits)])
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
@@ -842,8 +928,9 @@ def _left_out_of(path: str, leave_out: Sequence[str]) -> bool:
 
 
 def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = (),
-              leave_out: Sequence[str] = ()) -> str:
-    """CHK-B12, CHK-B13: argv, working folder, resolved program and the content of the tree, no history.
+              leave_out: Sequence[str] = (), commits: Sequence[str] = ()) -> str:
+    """CHK-B12, CHK-B13: argv, working folder, resolved program, the content of the tree and, for a command tied to
+    any, the commits it reads (CRR-B1); no other history.
 
     `leave_out` names workspace paths (a folder stands for every file under it) that are part of the key as a sorted
     list and whose files are not read (CRR-B1 to CRR-B3); none named adds nothing to the digest.
@@ -860,6 +947,8 @@ def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = 
     named = sorted(set(leave_out))
     if named:
         h.update(json.dumps(["left_out", named]).encode())
+    if commits:
+        h.update(json.dumps(["commits", list(commits)]).encode())
     for path in sorted(_tree_files(workdir)):
         if named and _left_out_of(path, named):
             continue
@@ -1051,7 +1140,8 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         commit_asked=str(doc.get("commit_asked") or ""), declaration_differs=bool(doc.get("declaration_differs")),
         isolation=str(doc.get("isolation") or ""),
         reported_s=float(doc["reported_s"]) if doc.get("reported_s") is not None else None,
-        turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")))
+        turn=str(doc.get("turn") or ""), tree_moved=bool(doc.get("tree_moved")),
+        commits=[str(c) for c in doc.get("commits") or []])
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -1103,12 +1193,16 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
-    if ov:  # TRS-B7: the key names the tree the command starts on, after any wait
-        key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files)
-    else:
-        key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
-    over = ctx._other_holds()
     try:
+        found = ctx._commits(cmd, at_base)  # CRR-B17: `?` equals no tie, and such a run is never returned by a key
+        tied = found if found is not None else ["?"]
+        if ov:  # TRS-B7: the key names the tree the command starts on, after any wait
+            key = overlay_reuse_key(cmd, ctx.workdir, base, pp, files, tied)
+        elif at_base:
+            key = base_reuse_key(cmd, ctx.workdir, base, pp, tied)
+        else:
+            key = reuse_key(cmd, ctx.workdir, pp, commits=tied)
+        over = ctx._other_holds()
         r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
                         summary_pattern=ctx.summary_patterns.get(cmd.prefix), on_start=ctx._on_start(token),
                         clean_for=ctx._base_view(where) if at_base else None)
@@ -1120,12 +1214,14 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     ctx._stamp(r, read_from)
     r.at_base = at_base
     r.overlay = ov
+    r.commits = tied
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
     r.turn = ctx.turn_why
     _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
-           no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
+           no_reuse=found is None
+           or bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
 
 

@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -398,6 +399,50 @@ def base_checkout(workdir: Path, commit: str, dest: Path, *, timeout_s: float = 
     git(["clone", "--shared", "--no-checkout", "--quiet", "--", str(top), str(dest)], dest.parent, timeout_s=timeout_s)
     git(["checkout", "--quiet", "--detach", commit, "--"], dest, timeout_s=timeout_s)
     return dest / prefix(workdir)
+
+
+def commits_named(folder: Path, names: Sequence[str]) -> list[str | None]:
+    """CRR-B12: for each of `names`, the commit git, asked once in `folder`, reads from it, or None when it is none. A
+    name that is empty, starts `-` or holds a newline, CR or NUL is not asked. No `--no-replace-objects`: a command
+    reads names as git does. Raises GitError when git fails, answers another number of lines or cannot be asked."""
+    found: list[str | None] = [None] * len(names)
+    sent = [(i, n if n.startswith(":/") else f"{n}^{{commit}}") for i, n in enumerate(names)
+            if n and not n.startswith("-") and not any(c in n for c in "\n\r\0")]
+    if not sent:
+        return found
+    try:
+        out = git(["cat-file", "--batch-check"], folder, stdin="".join(f"{line}\n" for _, line in sent))
+    except UnicodeError:
+        raise GitError("git cat-file: a name git cannot be asked about") from None
+    lines = out.removesuffix("\n").split("\n")
+    if len(lines) != len(sent):
+        raise GitError("git cat-file: unreadable answer")
+    for (i, _), line in zip(sent, lines, strict=True):
+        parts = line.split(" ")
+        if len(parts) == 3 and parts[1] == "commit" and is_commit_id(parts[0]) and parts[2].isdigit():
+            found[i] = parts[0]
+    return found
+
+
+def in_repository(folder: Path) -> bool:
+    """Whether `folder` or a parent holds a `.git` entry, read from the file system, so that a git that fails is never
+    taken for no repository."""
+    start = folder.resolve()
+    return any((place / ".git").exists() for place in (start, *start.parents))
+
+
+def refs_checkout(workdir: Path, commit: str, dest: Path) -> Path:
+    """CRR-B16: the refs a checkout of `commit` reads, with no file of the tree: a shared clone of the repository that
+    holds `workdir`, in the new or empty folder `dest`, with `HEAD` detached at `commit`. Returns `dest`. Raises
+    GitError when the repository lacks the commit."""
+    if not is_commit_id(commit):
+        raise GitError("git update-ref: not a full commit id")
+    top = toplevel(workdir)
+    if top is None:
+        raise GitError("git clone: not a repository")
+    git(["clone", "--shared", "--no-checkout", "--quiet", "--", str(top), str(dest)], dest.parent)
+    git(["update-ref", "--no-deref", "HEAD", commit], dest)
+    return dest
 
 
 def folder_in_commit(workdir: Path, commit: str, folder: str) -> bool:
