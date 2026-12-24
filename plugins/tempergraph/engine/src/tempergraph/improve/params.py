@@ -110,6 +110,7 @@ PARAMS = {p.name: p for p in (
     Param(name="trial.after_release_runs", value=10, source="PRP-B9"),
     Param(name="rate.min_runs", value=10, source="CRV-B7"),
     Param(name="effect.window_runs", value=10, source="IMD-B25"),
+    Param(name="defects.agent_may_file", value=1, provenance="owner_decision", source="PPD-B21"),
 )}
 
 

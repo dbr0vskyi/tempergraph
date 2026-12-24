@@ -143,7 +143,8 @@ def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set
     seen = False
     for c in prp.clusters(root, workflow):
         cid = str(c["cluster_id"])
-        if c.get("side") != "workflow" or not fingerprints & set(c.get("findings") or ()):
+        # a cause is open to this run's step when a finding of the run is in it, or when a defect record is (LOP-B18)
+        if c.get("side") != "workflow" or not (fingerprints & set(c.get("findings") or ()) or c.get("writer")):
             continue
         seen = True
         if cid in done:

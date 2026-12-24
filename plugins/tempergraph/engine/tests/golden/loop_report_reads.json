@@ -39,6 +39,14 @@
         "fixes": 1,
         "not_derived": null
       },
+      "defect_records": {
+        "value": 0.0,
+        "records": 0,
+        "person": 0,
+        "agent": 0,
+        "runs": 60,
+        "not_derived": null
+      },
       "held_after_release": {
         "value": null,
         "not_derived": "issue and pull request states are not read from the code host in release 1"
@@ -180,6 +188,14 @@
         "fixes": 1,
         "not_derived": null
       },
+      "defect_records": {
+        "value": 0.0,
+        "records": 0,
+        "person": 0,
+        "agent": 0,
+        "runs": 60,
+        "not_derived": null
+      },
       "held_after_release": {
         "value": null,
         "not_derived": "issue and pull request states are not read from the code host in release 1"
@@ -319,6 +335,14 @@
       "time_to_fix_days": {
         "value": 30.0,
         "fixes": 2,
+        "not_derived": null
+      },
+      "defect_records": {
+        "value": 0.0,
+        "records": 0,
+        "person": 0,
+        "agent": 0,
+        "runs": 60,
         "not_derived": null
       },
       "held_after_release": {
@@ -622,6 +646,12 @@
       "value": 10,
       "provenance": "default_no_data",
       "source": "IMD-B25"
+    },
+    {
+      "name": "defects.agent_may_file",
+      "value": 1,
+      "provenance": "owner_decision",
+      "source": "PPD-B21"
     }
   ]
 }

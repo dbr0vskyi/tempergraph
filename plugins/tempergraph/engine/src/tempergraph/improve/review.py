@@ -24,7 +24,7 @@ from tempergraph.docs import append_jsonl, write_json
 from tempergraph.executors.registry import Registry, UnknownExecutor
 from tempergraph.improve import digest as digestmod
 from tempergraph.improve import params, repeat
-from tempergraph.improve.record import read_findings, read_prompt, write_findings
+from tempergraph.improve.record import findings_lock, read_findings, read_prompt, write_findings
 from tempergraph.model import flow
 from tempergraph.observe import report
 from tempergraph.package.inventory import same_version
@@ -886,19 +886,20 @@ def corroborate(root: Path, workflow: str, task: str, thread: str) -> int:
             if o.get("check") == "kept":
                 by = kept.setdefault(unit, {})
                 by[str(o.get("category"))] = by.get(str(o.get("category")), 0) + 1
-    found = read_findings(root, workflow, task)
     changed = 0
-    for f in found:
-        counts = kept.get(str(f.get("unit")))
-        escape = str(f.get("cause") or "").split(":", 1)[0] == "outcome_escape"  # SIL-B33
-        if f.get("lens") == "review" or (f.get("lens") == "outcome" and not escape) or not counts:
-            continue
-        category = min(counts, key=lambda c: (-counts[c], c))
-        if f.get("review") != f"review:{category}" or f.get("review_weight") != counts[category]:
-            f["review"], f["review_weight"] = f"review:{category}", counts[category]
-            changed += 1
-    if changed:
-        write_findings(root, workflow, task, thread, found)
+    with findings_lock(root):  # PPD-B27: a record's finding written meanwhile is read here, not overwritten
+        found = read_findings(root, workflow, task)
+        for f in found:
+            counts = kept.get(str(f.get("unit")))
+            escape = str(f.get("cause") or "").split(":", 1)[0] == "outcome_escape"  # SIL-B33
+            if f.get("lens") == "review" or (f.get("lens") == "outcome" and not escape) or not counts:
+                continue
+            category = min(counts, key=lambda c: (-counts[c], c))
+            if f.get("review") != f"review:{category}" or f.get("review_weight") != counts[category]:
+                f["review"], f["review_weight"] = f"review:{category}", counts[category]
+                changed += 1
+        if changed:
+            write_findings(root, workflow, task, thread, found)
     return changed
 
 

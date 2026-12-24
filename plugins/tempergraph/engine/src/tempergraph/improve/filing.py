@@ -276,6 +276,8 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
             return Decision(action="record", reason="pattern_not_met", candidate=c, repo=repo,
                             counts={**counts, "scope_local": 1})
         return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts)
+    if c.lens == "defect" and f.get("writer") == "agent" and not params.value("defects.agent_may_file"):
+        return Decision(action="record", reason="agent_record", candidate=c)  # PPD-B21: counted and clustered, not filed
     return Decision(action="file", reason="fault", candidate=c, repo=repo)
 
 
@@ -409,6 +411,14 @@ def _cause_shown(cause: Any, names: frozenset[str] | None = None) -> str:
     if "@" in code:
         return ""
     kind = causes.cause_of(text).detail
+    heads = causes.DETAIL_HEADS.get(code)
+    if heads is not None:  # PPD-B24: `<head>:<rest>`; `none` is the engine's word, another rest is read by the type
+        head, _, rest = detail.partition(":")
+        if head not in heads:
+            return f"{code}:{REDACTED}"
+        ok = rest == "none" or (report_fields.admit("enum", rest) is not None if names is None
+                                else report_fields.admit(kind, rest, names) is not None)
+        return f"{code}:{head}:{rest if ok else REDACTED}"
     words = causes.DETAIL_WORDS.get(code) if kind == "enum" else None
     tools = report_sets.tool_catalog() if kind == "tool name" else None
     if names is None:
@@ -424,7 +434,15 @@ def _emit_cause(c: Gate, section: str, shown: str) -> None:
     """The cause as shown: its code, and its detail when it has one (`redacted` is the engine's own word)."""
     code, sep, detail = shown.partition(":")
     _emit(c, section, "cause_code", code)
-    if sep:
+    heads = causes.DETAIL_HEADS.get(code)
+    if sep and heads is not None and detail != REDACTED:  # PPD-B24: two parts, each admitted by a type of its own
+        head, _, rest = detail.partition(":")
+        _emit(c, section, "cause_detail", head, heads, "enum")
+        if rest == "none":
+            _emit(c, section, "cause_detail", rest, ("none",), "enum")
+        else:
+            _emit(c, section, "cause_detail", None if rest == REDACTED else rest)
+    elif sep:
         kind = causes.cause_of(shown).detail  # LRF-B9: the detail has the type its code declares
         words = causes.DETAIL_WORDS.get(code) if kind == "enum" else report_sets.tool_catalog() if kind == "tool name" else None
         _emit(c, section, "cause_detail", None if detail == REDACTED else detail, words,
@@ -796,6 +814,12 @@ def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str
             _emit(collector, "summary", "review_category", category, allowed=report_sets.closed("review_category"))
             summary.append(f"A session review kept `review:{category}` on unit "
                            f"`{_unit(x.candidate.finding, names)}` in this run.")
+    if d.candidate.lens == "defect":  # PPD-B26: who wrote the record that led to the filing, as a closed word
+        writers = sorted({w for x in ds if (w := _kind(x.candidate.finding.get("writer"), "enum", "writer"))})
+        for w in writers:
+            _emit(collector, "summary", "writer", w, allowed=report_sets.closed("writer"))
+        if writers:
+            summary.append("**Recorded by** " + ", ".join(f"`{w}`" for w in writers) + ".")
     child, parent = _id(f.get("child"), names), _id(f.get("parent"), names)
     if child and parent:  # SWF-B9
         _emit(collector, "summary", "parent", parent)

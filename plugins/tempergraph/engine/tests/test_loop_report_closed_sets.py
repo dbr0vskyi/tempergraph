@@ -72,6 +72,7 @@ CASES: dict[str, Case] = {
     "lens": {"cand": {"lens": C}, "fields": ["summary.lens"]},
     "review_category": {"finding": {"review": f"review:{C}"}, "cand": {"review_categories": frozenset({C})},
                         "fields": ["summary.review_category"]},
+    "writer": {"finding": {"writer": C}, "cand": {"lens": "defect"}, "fields": ["summary.writer"]},  # PPD-B26
     "figure": {"finding": {"figures": {C: 1, "share": 0.5}}, "fields": ["evidence.figure"]},  # LCR-B5
     "corroborated_by": {"finding": {"corroborated_by": C}, "fields": ["evidence.corroborated_by"]},  # ALN-B34
     "repeat_class": {"finding": {"repeat_class": C, "signals": {"repeated": 1}}, "fields": ["evidence.repeat_class"]},

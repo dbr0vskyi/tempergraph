@@ -125,6 +125,7 @@ PARAMS = [("cost.window_days", 30, "release 1 default"), ("proposals.label_value
           ("stable.daily_cap_usd", 50, "SIL-B19, SIL-B20"), ("trial.cap_usd", 200, "PRP-B7"),
           ("trial.monthly_cap_usd", 500, "PRP-B11, release 1 default"), ("reliability.min_labels", 20, "FBK-B11, FBK-B12"),
           ("rate.min_runs", 10, "CRV-B7"), ("effect.window_runs", 10, "IMD-B25")]
+AGENT_PARAM = ("defects.agent_may_file", 1, "owner_decision", "PPD-B21")  # the one parameter set by a decision
 HELD_NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 
 
@@ -159,6 +160,8 @@ def expected_document() -> dict[str, Any]:
             "issue_precision": {"value": fx / 2, "with_fix": fx, "filed": 2, "not_derived": None},
             "fix_effect": {"value": 0.0, "fixes": fx, "not_seen_again": 0, "waiting": 0, "not_derived": None},
             "time_to_fix_days": {"value": 30.0, "fixes": fx, "not_derived": None},
+            "defect_records": {"value": 0.0, "records": 0, "person": 0, "agent": 0, "runs": THREADS,
+                               "not_derived": None},
             "held_after_release": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "loop_spend": {"children": spend, "proposer": spend, "trials": spend},
@@ -169,7 +172,9 @@ def expected_document() -> dict[str, Any]:
                           "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
             "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})
     return {"schema_version": 1, "since": None, "workflows": workflows,
-            "params": [{"name": n, "value": v, "provenance": "default_no_data", "source": s} for n, v, s in PARAMS]}
+            "params": [{"name": n, "value": v, "provenance": "default_no_data", "source": s} for n, v, s in PARAMS]
+                      + [{"name": AGENT_PARAM[0], "value": AGENT_PARAM[1], "provenance": AGENT_PARAM[2],
+                          "source": AGENT_PARAM[3]}]}
 
 
 def expected_text() -> str:
@@ -186,11 +191,13 @@ def expected_text() -> str:
             "  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run",
             f"  precision: {fx * 50}% ({fx} with a fix of 2 filed)",
             f"  effect of fixes: 0% not seen again (0 of {fx} fixes), waiting 0",
-            f"  time to fix: median 30.0 days over {fx} fixes"]
+            f"  time to fix: median 30.0 days over {fx} fixes",
+            f"  defect records: 0.0 per run (0 records, 0 person, 0 agent, {THREADS} runs)"]
         for cid, k in _cluster_ids(w):
             rate = (f"current 0.1.0: {THREADS} of {THREADS} runs, 100.0%" if w == "demo" else "no current rate")
             lines.append(f"  cluster {cid} workflow draft cause-{k}: {THREADS} runs, {rate}")
     lines += [f"  param {n} = {v} (default_no_data, {s})" for n, v, s in PARAMS]
+    lines.append(f"  param {AGENT_PARAM[0]} = {AGENT_PARAM[1]} ({AGENT_PARAM[2]}, {AGENT_PARAM[3]})")
     return "\n".join(lines) + "\n"
 
 

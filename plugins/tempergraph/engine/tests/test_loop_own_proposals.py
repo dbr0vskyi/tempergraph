@@ -1184,6 +1184,27 @@ def test_lop_ac10_a_person_is_told_which_words_matched_and_the_record_holds_none
         assert "orchid" not in (prp.proposals_dir(root) / f"{got['proposal_id']}.json").read_text()
 
 
+def test_lop_ac22_the_cause_of_a_defect_record_is_proposed_for_by_the_next_ordinary_run(repo: Path, pkg: Path) -> None:
+    # LOP-AC22 (LOP-B18): the pass of a record starts no session (PPD-B20); the cluster it makes is a cause like another
+    from tempergraph.improve import defects
+
+    root = state_root_path(repo)
+    fnd = defects.finding({"unit": "draft", "defect_kind": "stray_file", "criterion": "c1", "run_ended_at": now_iso(),
+                           "writer": "person", "id": "d1", "workflow_version": "0.1.0"}, f"{WF}/T-1", WF)
+    record.append_findings(root, WF, "T-1", f"{WF}/T-1", [fnd])
+    (cl,) = prp.clusters(root, WF)
+    assert cl["writer"] == {"person": 1, "agent": 0}
+    ex = standin("claude", steps=[])
+    ticket_of_the_pass = ticket(repo, pkg, fingerprints=[fnd["fingerprint"]], lenses={"defect": True})
+    child.process({**ticket_of_the_pass, "review": "off"}, registry(ex), MemoryCodeHost())
+    assert not ex.calls and saved(repo) == []  # the pass of the record: no session, no proposer
+    run = proposer()
+    recs = act(repo, ticket(repo, pkg, fingerprints=["another"]), run, name="ordinary.jsonl")  # an ordinary run
+    assert [c.kind for c in run.calls].count("step") == 1 and ("propose", "no_cluster") not in skips(recs)
+    (rec,) = saved(repo)
+    assert prp.proposal_cluster(rec) == cl["cluster_id"] and rec["author"] == "loop"
+
+
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------
 
 def test_the_spec_is_within_budget_and_each_behaviour_has_a_criterion() -> None:

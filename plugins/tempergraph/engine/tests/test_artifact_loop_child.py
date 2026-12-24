@@ -845,6 +845,19 @@ def test_aln_ac24_an_observation_corroborated_by_a_model_free_fault_files(tmp_pa
     assert {"op": "filed"}.items() <= next(r for r in out["results"] if r["fingerprint"] == f["fingerprint"]).items()
 
 
+def test_aln_ac24_the_finding_of_a_defect_record_corroborates_no_observation(tmp_path: Path) -> None:
+    # ALN-AC24 (ALN-B34): a defect record holds what a review read, so it is no model-free fault
+    w = World(tmp_path, "K-2")
+    w.ticket["issue_repository"] = "acme/notes"
+    _wrote(w)
+    write_findings(w.root, "demo", "K-2", "demo/K-2",
+                   [{**_finding(), "lens": "defect", "cause": "defect:built_defect:none"}])
+    w.run(standin("claude", judges=[reply(kept_obs())]), MemoryCodeHost())
+    (rec,) = w.artifact_records()
+    assert rec["kept"] == 1 and rec["observations"][0]["units"] == ["draft"]
+    assert not [x for x in read_findings(w.root, "demo", "K-2") if x.get("lens") == "artifact"]
+
+
 def test_aln_ac24_the_same_category_kept_on_a_unit_in_three_runs_files_from_the_third(tmp_path: Path) -> None:
     # ALN-AC24 (ALN-B34)
     import shutil
