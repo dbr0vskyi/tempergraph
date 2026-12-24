@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,20 +23,23 @@ import pytest
 
 from tests.conftest import REPO_ROOT
 from tests.test_ci_suite_source_declaration import (
+    DECLARATION,
     PROGRAM,
-    TEST_FILE_COMMANDS,
     engine_command,
     load_program,
+    package_commands,
+    package_jobs,
     site_command,
 )
 
 CI_TEXT = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
 ENGINE = engine_command()
 SITE = site_command()
-PACKAGES = [c for c in TEST_FILE_COMMANDS if c not in (ENGINE, SITE)]
+PACKAGES = package_commands()
 SUITE_JOBS = [f"suite ({py}, {n}/3)" for py in ("3.11", "3.12") for n in (1, 2, 3)]
+PACKAGE_JOBS = [job for command in PACKAGES for job in package_jobs(command)]
 OTHER_JOBS = ["lint", "engine (3.11)", "engine (3.12)", "monitor"]
-ALL_JOBS = SUITE_JOBS + ["site"] + OTHER_JOBS
+ALL_JOBS = SUITE_JOBS + PACKAGE_JOBS + ["site"] + OTHER_JOBS
 ZEROS = "0" * 40
 REPOSITORY = "dbr0vskyi/tempergraph"
 PUSH_LINE = (
@@ -412,7 +416,12 @@ def _skipped(w: World) -> tuple[str, str | int]:
 
 def _package(w: World) -> tuple[str, str | int]:
     w.add_run()
-    return PACKAGES[0], "not a suite command"
+    return PACKAGES[0], 0
+
+
+def _package_fail(w: World) -> tuple[str, str | int]:
+    w.add_run(conclusion="failure", jobs=all_jobs({package_jobs(PACKAGES[0])[0]: "failure"}))
+    return PACKAGES[0], 1
 
 
 def _differs(w: World) -> tuple[str, str | int]:
@@ -431,7 +440,7 @@ def _unavailable(w: World) -> tuple[str, str | int]:
 
 SCENARIOS: dict[str, Callable[[World], tuple[str, str | int]]] = {
     "pass": _pass, "fail": _fail, "cancelled": _cancelled, "missing": _missing, "skipped": _skipped,
-    "package suite": _package, "differs": _differs, "not a suite command": _not_suite,
+    "package suite": _package, "package fail": _package_fail, "differs": _differs, "not a suite command": _not_suite,
     "host unavailable": _unavailable,
 }
 
@@ -472,9 +481,9 @@ def test_another_tool_or_an_empty_command_is_not_asked_of_the_ci(world: World, c
     assert world.calls() == [] and world.made_refs() == []
 
 
-@pytest.mark.parametrize("command", [ENGINE, SITE])
+@pytest.mark.parametrize("command", [ENGINE, SITE, *PACKAGES])
 def test_each_mapped_suite_command_of_the_file_is_read_from_the_ci(world: World, command: str) -> None:
-    # CIS-AC3, AC 1
+    # CIS-AC3, CIS-AC18, AC 1, AC 3, AC 6
     world.add_run()
     res = world.ask(command)
     expect_exit(res, world, command, 0)
@@ -528,11 +537,11 @@ def test_each_command_is_answered_from_the_jobs_that_run_its_tests(world: World)
 
 def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_job_is_not_attributed(
         world: World) -> None:
-    # CIS-AC7, AC 2, AC 3, AC 7
+    # CIS-AC6, CIS-AC7, AC 2, AC 3, AC 4
     world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[4]: "failure"}))
     expect_exit(world.ask(ENGINE), world, ENGINE, 1)
-    for package in PACKAGES:  # a package's suite is not the command's run in the CI: it is left to the machine
-        expect_word(world.ask(package), world, package, "not a suite command")
+    for package in PACKAGES:  # a red engine job says nothing about a package's command
+        expect_exit(world.ask(package), world, package, 0)
     assert all(call[:2] == ["run", "list"] or call[:2] == ["run", "view"] for call in world.calls())
     expect_exit(world.ask(SITE), world, SITE, 0)
 
@@ -540,7 +549,7 @@ def test_a_failed_job_that_runs_only_the_commands_tests_is_a_fail_and_a_shared_j
 def test_the_same_run_with_the_shared_job_succeeded_is_a_pass_for_every_command(world: World) -> None:
     # CIS-AC7, AC 2, AC 7
     world.add_run()
-    for command in (ENGINE, SITE):
+    for command in (ENGINE, SITE, *PACKAGES):
         expect_exit(world.ask(command), world, command, 0)
 
 
@@ -638,6 +647,116 @@ def test_the_jobs_that_did_not_succeed_end_the_text_of_a_fail(world: World) -> N
     assert all(line.endswith(": success") for line in two[:-2])
 
 
+# -- CIS-AC18, CIS-AC19: a package's command ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("command", PACKAGES)
+def test_a_red_package_job_fails_that_command_only_and_the_text_ends_with_the_count(
+        world: World, command: str) -> None:
+    # CIS-AC18, CIS-AC19, CIS-AC14, AC 3, AC 4, AC 6
+    bad, good = package_jobs(command)
+    world.add_run(conclusion="failure", jobs=all_jobs({bad: "failure"}))
+    res = world.ask(command)
+    expect_exit(res, world, command, 1)
+    assert lines_of(res) == [f"{good}: success", f"{bad}: failure", f"1 failed job of 2: {bad}"]
+    assert res.answer is not None and res.answer["output"] == res.answer["tail"]
+    assert re.search(DECLARATION["test_file_failures"][command]["pattern"], lines_of(res)[-1])
+    for other in (ENGINE, SITE, *[c for c in PACKAGES if c != command]):
+        passing = world.ask(other)
+        expect_exit(passing, world, other, 0)
+        assert not any("failed job" in line for line in lines_of(passing)), other
+
+
+@pytest.mark.parametrize("command", PACKAGES)
+def test_two_red_package_jobs_are_both_counted(world: World, command: str) -> None:
+    # CIS-AC19, AC 4, AC 6
+    first, second = package_jobs(command)
+    world.add_run(conclusion="failure", jobs=all_jobs({first: "failure", second: "timed_out"}))
+    res = world.ask(command)
+    expect_exit(res, world, command, 1)
+    assert lines_of(res)[-1] == f"2 failed jobs of 2: {first}; {second}"
+
+
+def test_a_fail_of_the_engines_or_the_sites_suite_holds_no_count_line(world: World) -> None:
+    # CIS-AC19, AC 4, AC 6
+    world.add_run(conclusion="failure", jobs=all_jobs({SUITE_JOBS[0]: "failure", "site": "failure"}))
+    for command in (ENGINE, SITE):
+        res = world.ask(command)
+        expect_exit(res, world, command, 1)
+        assert not any("failed job" in line for line in lines_of(res)), command
+
+
+def _followed_by_an_option(w: World, command: str) -> str:
+    w.add_run()
+    return command + " -x"
+
+
+def _ci_file_changed(w: World, command: str) -> str:
+    w.sha = w.commit_with(".github/workflows/ci.yml", CI_TEXT + "#")
+    return command
+
+
+def _push_refused(w: World, command: str) -> str:
+    w.refuse_pushes()
+    return command
+
+
+def _host_refuses(w: World, command: str) -> str:
+    w.refuse("*")
+    return command
+
+
+def _no_run_started(w: World, command: str) -> str:
+    w.set_ask(None)
+    return command
+
+
+def _asked_run_never_ends(w: World, command: str) -> str:
+    w.set_ask({"status": "in_progress", "conclusion": None})
+    return command
+
+
+def _run_cancelled(w: World, command: str) -> str:
+    w.add_run(conclusion="cancelled")
+    return command
+
+
+def _one_job_absent(w: World, command: str) -> str:
+    w.add_run(jobs=all_jobs(drop=(package_jobs(command)[1],)))
+    return command
+
+
+def _one_job_skipped(w: World, command: str) -> str:
+    w.add_run(jobs=all_jobs({package_jobs(command)[0]: "skipped"}))
+    return command
+
+
+def _asked_run_of_another_head(w: World, command: str) -> str:
+    w.set_ask({"headSha": "1" * 40})
+    return command
+
+
+PACKAGE_WORDS: dict[str, Callable[[World, str], str]] = {
+    "not a suite command": _followed_by_an_option, "CI file differs": _ci_file_changed,
+    "not pushable": _push_refused, "host unavailable": _host_refuses, "no answer in time": _no_run_started,
+    "job still running": _asked_run_never_ends, "run cancelled": _run_cancelled, "job missing": _one_job_absent,
+    "job skipped": _one_job_skipped, "other commit": _asked_run_of_another_head,
+}
+
+
+@pytest.mark.parametrize("command", PACKAGES)
+@pytest.mark.parametrize("word", sorted(PACKAGE_WORDS))
+def test_a_package_command_gets_each_fail_safe_word_it_can(world: World, word: str, command: str) -> None:
+    # CIS-AC18, AC 3, AC 6
+    asked = PACKAGE_WORDS[word](world, command)
+    expect_word(world.call_main(asked, 20, FakeClock()), world, asked, word)
+
+
+def test_the_words_a_package_command_is_tried_with_are_all_but_the_one_no_job_of_it_can_give() -> None:
+    # CIS-AC18, AC 6: each job of a package's command runs that command alone
+    assert set(load_program().WORDS) - set(PACKAGE_WORDS) == {"failure not attributable"}
+
+
 # -- CIS-AC14: what the text holds ---------------------------------------------------------------------------------
 
 
@@ -658,6 +777,7 @@ def test_a_pass_and_a_fail_hold_only_job_names_and_conclusions(world: World) -> 
     assert failing.answer["output"] == failing.answer["tail"]
     passing = world.ask(SITE)
     assert lines_of(passing) == ["site: success"]
+    assert passing.answer is not None and passing.answer["output"] == passing.answer["tail"]
     for res in (failing, passing):
         for text in (res.out, res.err):
             assert secret not in text and "alice" not in text and "/home/" not in text
