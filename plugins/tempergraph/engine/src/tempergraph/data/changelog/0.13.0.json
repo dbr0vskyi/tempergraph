@@ -235,7 +235,8 @@
       },
       "proof": [],
       "line": "The `evals` skill now says to re-score stale judges before a release and to read a failed session first; `release-content` shows judge states.",
-      "group": "Judges and evals"
+      "group": "Judges and evals",
+      "note": "The `evals` skill tells an agent to re-score stale judges before a release, to read the session of a failed case before changing a prompt, and to include refuse, ask-back and do-nothing cases; the `release-content` skill shows the judge states for the pull request."
     },
     {
       "id": "E0.13.0-12",
@@ -364,12 +365,12 @@
   ],
   "release": {
     "title": "Check results tied to the commit, less waiting, judges at declared effort",
-    "intro": "A command that reads a commit runs again when that commit moves, and a repository's own CI result can stand in for a long test suite. Quick commands start beside another run's suite, every waiting item is named, and judges run at the effort they declare. Some entries are specifications that are not built yet.",
+    "intro": "A command that reads a commit runs again when that commit moves, and a result from an outside source such as your CI can stand in for a long test suite. Quick commands start beside another run's suite, every waiting item is named, and judges run at the effort they declare. Some entries are specifications that are not built yet.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **stale** judge score is one the engine no longer trusts as current; the **base** is the commit a run's change is measured from.",
-    "summary": "A passed check rests on the tree it judged: a stored command result is not reused after a commit the command reads has moved. A repository's own CI result can stand in for a long suite, quick commands no longer wait for another run's suite, every waiting item has its own command in `why`, and judges run at the effort their workflow declares.",
+    "summary": "A passed check rests on the tree it judged: a stored command result is not reused after a commit the command reads has moved. A result from an outside source such as your CI can stand in for a long suite, quick commands no longer wait for another run's suite, every waiting item has its own command in `why`, and judges run at the effort their workflow declares.",
     "highlights": [
       "A passed check is easier to trust: a stored command result is not reused after a commit the command reads has moved, and a command whose tree changed while it waited is marked `tree_moved`, so no gate passes on it.",
-      "Your own CI can stand in for a long test suite. Off by default: set `run.outside_results` and declare `outside_sources` in `tempergraph.commands.json`. A result is used only when tied to the same tree, and the run needs a worktree.",
+      "A result from an outside source, such as your CI, can stand in for a long test suite. Off by default: set `run.outside_results` and declare `outside_sources` in `tempergraph.commands.json`. A result is used only when tied to the same tree, and the run needs a worktree.",
       "Less waiting: a command that names only test files, or that earlier runs show to be quick, starts at once beside another run's suite. Whole suites still take turns.",
       "Every waiting item is named: when several items of a mapped step wait for you, `why` shows each with its own blockers and resume command, and `attention` gives each its waiting time.",
       "Judges run at the effort their workflow declares, where before none was sent an effort. `evals bar` now says in words why a score is stale, for example that the engine's judge instructions changed.",
