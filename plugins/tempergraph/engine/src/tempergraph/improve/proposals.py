@@ -583,9 +583,29 @@ def load_proposal(root: Path, proposal_id: str) -> dict[str, Any]:
     return rec
 
 
+#: What a record holds while no judge has passed it, so that no reader lists, opens or trials it (LOP-B10).
+UNJUDGED = {"state": "refused", "refusal": "judge_not_run"}
+
+
+def _blank(spec: WorkflowSpec, pkg: Path, proposal_id: str, cl: Mapping[str, Any], patch: str, author: str,
+           rule: str) -> dict[str, Any]:
+    """A proposal record before anything has judged it (PRP-B13)."""
+    return {"schema_version": 1, "proposal_id": proposal_id, "workflow": spec.name,
+            "base_version": spec.version, "base_digest": package_digest(pkg),
+            "cluster_id": cl.get("cluster_id"), "cluster": {k: cl.get(k) for k in (
+                "side", "unit", "cause", "runs", "findings", "issues", "threads")},
+            "author": author, "patch": patch, "classes": [], "side": None,
+            "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
+            "rules_version": gate_design_rules.load().version,  # PBR-B10
+            "untried": True,  # LOP-B7: until a trial of it holds a pair
+            "at": now_iso()}
+
+
 def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *, author: str, rule: str,
-           proposal_id: str | None = None, extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Classifies a patch against the current package and records the proposal, `drafted` or `refused`."""
+           proposal_id: str | None = None, extra: Mapping[str, Any] | None = None,
+           unjudged: bool = False) -> dict[str, Any]:
+    """Classifies a patch against the current package and records the proposal, `drafted` or `refused`. With
+    `unjudged`, a judge still has to read it: the returned record is `drafted` and the saved one is `UNJUDGED`."""
     from tempergraph.model.validate import validate
     from tempergraph.package.loader import PackageNotLoaded, load
 
@@ -593,15 +613,7 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
     if pkg is None:
         raise ProposalError("the workflow has no package folder")
     pid = proposal_id or uuid.uuid4().hex[:12]
-    rec: dict[str, Any] = {"schema_version": 1, "proposal_id": pid, "workflow": spec.name,
-                           "base_version": spec.version, "base_digest": package_digest(pkg),
-                           "cluster_id": cl.get("cluster_id"), "cluster": {k: cl.get(k) for k in (
-                               "side", "unit", "cause", "runs", "findings", "issues", "threads")},
-                           "author": author, "patch": patch, "classes": [], "side": None,
-                           "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
-                           "rules_version": gate_design_rules.load().version,  # PBR-B10
-                           "untried": True,  # LOP-B7: until a trial of it holds a pair
-                           "at": now_iso(), **dict(extra or {})}
+    rec: dict[str, Any] = {**_blank(spec, pkg, pid, cl, patch, author, rule), **dict(extra or {})}
 
     def refuse(code: str, **why: Any) -> dict[str, Any]:
         rec.update(state="refused", refusal=code, **why)
@@ -662,7 +674,7 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         rec["labels"] = ["weakens-gate"]
     if "tools" in c.classes and drafted_by_engine:
         rec["review_only"] = True  # a widening tools patch is opened for review, never trialled alone (ADR `a-person-may-grant-a-step-tools-for-a-run`)
-    save(root, rec)
+    save(root, {**rec, **UNJUDGED} if unjudged else rec)
     return rec
 
 
@@ -879,6 +891,11 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     # PCI-B2: the cases are withheld, beside the worktree; with `evals` a link, so is the folder inside the
     # package that it names (PCI-B19)
     held: list[tuple[Path, Path, Path]] = []
+    spend = {"sessions": 0, "reported": 0.0, "estimated": 0.0}  # the day's limit counts it (SIL-B20)
+    # LOP-B1, LOP-B2: on record before the session, so that a later raise loses neither its spend nor its day
+    unfinished = {**_blank(spec, pkg, pid, cl, "", author, ""), "state": "refused",
+                  "refusal": "proposer_not_finished", "branch": branch, "worktree": str(wt), "spend": spend,
+                  **({"leftover_evals": leftover_evals} if leftover_evals else {})}
     if (work_pkg / "evals").is_dir():  # a folder or a link to a folder; an absent `evals` stays absent
         held.append((wt.parent / f"improve--{pid}.evals", work_pkg / "evals", wt.parent / f"improve--{pid}.evals.from"))
         target = _evals_link_target(work_pkg)
@@ -889,6 +906,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         for held_evals, source, marker in held:
             marker.write_text(json.dumps({"worktree": str(wt), "package": str(work_pkg)}), encoding="utf-8")
             shutil.move(str(source), str(held_evals))
+        save(root, unfinished)
         res = executor.run_step(req, EventSink())
     finally:
         for held_evals, source, marker in held:  # PCI-B3: back before the diff, the judge and the commit, in failure too
@@ -902,7 +920,6 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                 marker.unlink(missing_ok=True)
         shutil.rmtree(cause_folder, ignore_errors=True)
         shutil.rmtree(files_folder, ignore_errors=True)
-    spend = {"sessions": 0, "reported": 0.0, "estimated": 0.0}  # the day's limit counts it (SIL-B20)
 
     def count(session: Any) -> None:
         spend["sessions"] += 1
@@ -913,6 +930,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
             spend["estimated"] = round(spend["estimated"] + float(cost), 6)
 
     count(res)
+    save(root, unfinished)  # with what the session cost
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
     changed = [ln for ln in git(["diff", "--cached", "--name-only"], wt).splitlines() if ln]
@@ -932,7 +950,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         rec.update(state="refused", refusal="outside_package", outside=outside)
         save(root, rec)
         return rec
-    rec = record(root, spec, cl, patch, author=author, rule=rule, proposal_id=pid, extra=extra)
+    rec = record(root, spec, cl, patch, author=author, rule=rule, proposal_id=pid, extra=extra, unjudged=True)
     if rec["state"] != "drafted":
         return rec
     if not candidate_ok:  # PBR-B7: before any judge session
@@ -975,7 +993,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         views = view_set(StepSpec(), [], jex.capabilities())
         results = [jex.run_judge(first, views, EventSink())]
         count(results[0])
-        save(root, rec)  # a later session that fails leaves the spend counted
+        save(root, {**rec, **UNJUDGED})  # a later session that fails leaves the spend counted
         judgement = _judgement(results[0].text, gate)
         if judgement is not None and reread_needed(judgement, gate, None):  # PJG-B5: JDG-B17, once
             again = dataclasses.replace(
@@ -983,7 +1001,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                 prompt=reread_prompt(jprompt, judgement, marked_reading(judgement, gate, None).marked, gate))
             results.append(jex.run_judge(again, views, EventSink()))
             count(results[1])
-            save(root, rec)
+            save(root, {**rec, **UNJUDGED})
             judgement = _judgement(results[1].text, gate)  # PJG-B6, PJG-B7: the second alone decides, no third
     finally:
         shutil.rmtree(folder, ignore_errors=True)

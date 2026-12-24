@@ -179,6 +179,40 @@ def test_lop_ac2_a_day_without_room_starts_no_proposer(repo: Path, pkg: Path, mo
     assert [c.kind for c in ex.calls if c.kind == "step"] == [] and saved(repo) == []
 
 
+def at_trial(repo: Path, pkg: Path) -> None:
+    """The package declares autonomy `trial`."""
+    manifest = pkg / "tempergraph.json"
+    doc = json.loads(manifest.read_text())
+    manifest.write_text(json.dumps({**doc, "improvement": {**(doc.get("improvement") or {}), "autonomy": "trial"}}))
+    git(repo, "commit", "-q", "-am", "at trial")
+
+
+@pytest.mark.parametrize(("judge_usd", "trial_cap"), [(46.0, None), (30.0, 20.0)])
+def test_lop_ac2_what_this_loop_child_has_spent_counts_against_the_day(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch, judge_usd: float, trial_cap: float | None) -> None:
+    # LOP-AC2 (LOP-B1, LOP-B5), AC 3: the child's own judge is paid before its ledger row is written
+    at_trial(repo, pkg)
+    seen: list[float] = []
+
+    def trial(root: Path, spec: Any, pid: str, run_arm: Any, **kw: Any) -> dict[str, Any]:
+        seen.append(kw["cap_usd"])
+        return {"trial_id": "tr1", "proposal_id": pid, "workflow": WF, "at": now_iso(), "decision": "not_shown",
+                "spend": {"total": 0.0}}
+
+    monkeypatch.setattr(trl, "trial", trial)
+
+    def dear(req: Any) -> SessionResult:
+        return answer('```json\n{"findings": []}\n```', session_id="loop", cost=judge_usd)
+
+    ex = standin("claude", steps=[drafting(0.0)], judges=[dear, judged(0.0)])
+    recs = finished_run(repo, pkg, "T-1", ex, MemoryCodeHost())
+    if trial_cap is None:  # 4 USD of the default 50 is left
+        assert skips(recs) == [("propose", "daily_cap")] and saved(repo) == []
+        assert [c.kind for c in ex.calls if c.kind == "step"] == []
+    else:
+        assert seen == [pytest.approx(trial_cap)]
+
+
 def test_lop_ac3_a_workflow_at_file_records_level(repo: Path, pkg: Path) -> None:
     # LOP-AC3 (PRP-B23, LOP-B6), AC 2
     finding(repo, "T-1")
@@ -301,6 +335,68 @@ def test_lop_ac2_a_judge_session_that_fails_leaves_the_spend_counted(repo: Path,
         act(repo, ticket(repo, pkg), proposer(step=drafting(0.5), judges=[broken]))
     (rec,) = saved(repo)
     assert rec["author"] == "loop" and autonomy.day_spend(state_root_path(repo), WF) == 0.5
+
+
+def not_text(req: SessionRequest) -> SessionResult:
+    (req.workdir / "prompts" / "draft.md").write_bytes(b"\xff\xfe not text\n")  # the diff cannot be read
+    return answer(f"Changed.\nRULE: {RULE}", cost=0.5)
+
+
+def dies(req: SessionRequest) -> SessionResult:
+    raise RuntimeError("the session died")
+
+
+@pytest.mark.parametrize(("step", "counted"), [(not_text, 0.5), (dies, 0.0)], ids=["after", "during"])
+def test_lop_ac2_a_proposer_that_breaks_leaves_its_spend_and_takes_the_day(
+        repo: Path, pkg: Path, step: Any, counted: float) -> None:
+    # LOP-AC2 (LOP-B1, LOP-B2), AC 3: a raise during or after the proposer session loses neither
+    left = repo.parent / f"{repo.name}.worktrees" / "improve--old.evals"  # PCI-B18: the record names it
+    left.mkdir(parents=True)
+    finding(repo, "T-1")
+    with pytest.raises((RuntimeError, UnicodeDecodeError)):
+        act(repo, ticket(repo, pkg), standin("claude", steps=[step]))
+    assert autonomy.day_spend(state_root_path(repo), WF) == counted
+    (rec,) = saved(repo)
+    assert rec["author"] == "loop" and rec["state"] == "refused"
+    assert [e["path"] for e in rec["leftover_evals"]] == [str(left)]
+    again = standin("claude")
+    assert skips(act(repo, ticket(repo, pkg), again, name="again.jsonl")) == [("propose", "one_per_day")]
+    assert not again.calls
+
+
+@pytest.mark.parametrize("ends", ["passes", "dies"])
+def test_lop_ac8_a_proposal_no_judge_has_passed_is_neither_listed_nor_opened(repo: Path, pkg: Path,
+                                                                             ends: str) -> None:
+    # LOP-AC8 (LOP-B10), AC 4: while its judge runs, and after a judge session that fails
+    finding(repo, "T-1")
+    root = state_root_path(repo)
+    host = MemoryCodeHost()
+    seen: list[Any] = []
+
+    def look() -> None:
+        code, doc, err = cli(repo, None, "attention", "--json", catalog=Catalog(specs={WF: load(pkg)}))
+        assert code == 0, err
+        (rec,) = saved(repo)
+        with pytest.raises(prp.ProposalError):
+            prp.open_pr(root, load(pkg), rec["proposal_id"], host, push=False)
+        seen.append(doc["proposals"])
+
+    def judge(req: Any) -> SessionResult:
+        look()
+        if ends == "dies":
+            raise RuntimeError("the judge died")
+        return judged()
+
+    ex = proposer(judges=[judge])
+    if ends == "dies":
+        with pytest.raises(RuntimeError):
+            act(repo, ticket(repo, pkg), ex, host)
+        look()  # the record stays as it was while the judge ran
+        assert seen == [[], []]
+    else:
+        act(repo, ticket(repo, pkg), ex, host)  # no origin to push to: the passed proposal stays drafted
+        assert seen == [[]] and saved(repo)[0]["state"] == "drafted"
+    assert not host.pulls
 
 
 def test_lop_ac4_a_grader_trial_under_a_cap_shares_it_between_its_arms(
@@ -445,6 +541,9 @@ def test_lop_ac8_attention_lists_the_loops_waiting_proposals(repo: Path, pkg: Pa
     assert "Nothing is waiting" not in text and doc["items"] == []
     for line in (got["command"], "tempergraph improve open p-older", "untried", "shown_better", "drafted"):
         assert line in text
+    ages = {p: ln for ln in text.splitlines() for p in ("p-older", pid) if ln.split()[1:2] == ["proposal"] and p in ln}
+    assert re.fullmatch(r"\d+h\d\dm", ages["p-older"].split()[0])  # the text form holds the age
+    assert re.fullmatch(r"\d+m", ages[pid].split()[0])
     prp.save(root, waiting("p-older", "2026-01-01T00:00:00+00:00", state="opened"))
     assert prp.open_pr(root, spec, pid, MemoryCodeHost())["state"] == "opened"
     doc, text = listing()

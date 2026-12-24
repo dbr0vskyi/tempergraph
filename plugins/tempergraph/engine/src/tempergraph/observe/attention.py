@@ -265,10 +265,17 @@ def loop_line(s: dict[str, Any]) -> str:
             f"        {s['command']}")
 
 
+def _age(age: float | None) -> str:
+    if age is None:
+        return "?"
+    return f"{int(age // 3600)}h{int(age % 3600 // 60):02d}m" if age >= 3600 else f"{int(age // 60)}m"
+
+
 def proposal_line(p: dict[str, Any]) -> str:
-    """LOP-B10: one waiting proposal, then the command that opens it."""
+    """LOP-B10: one waiting proposal with its age, then the command that opens it."""
     untried = "  untried" if p["untried"] else ""
-    return f"  proposal  {p['workflow']}  {p['id']}  {p['state']}{untried}\n        {p['command']}"
+    return (f"{_age(p['age_s']):>6}  proposal  {p['workflow']}  {p['id']}  {p['state']}{untried}\n"
+            f"        {p['command']}")
 
 
 def stale_line(s: dict[str, Any]) -> str:
@@ -277,9 +284,7 @@ def stale_line(s: dict[str, Any]) -> str:
 
 
 def line(i: dict[str, Any]) -> str:
-    age = i.get("age_s")
-    when = "?" if age is None else f"{int(age // 3600)}h{int(age % 3600 // 60):02d}m" if age >= 3600 \
-        else f"{int(age // 60)}m"
+    when = _age(i.get("age_s"))
     if i.get("schedule_id") and not i.get("unit"):  # a schedule item (TCK-B24)
         return f"{when:>6}  {i['kind']}  {i['schedule_id']}: {i['reason']}\n        {i['command']}"
     where = f"{i['unit']}" + (f"[{i['item']}]" if i.get("item") else "")

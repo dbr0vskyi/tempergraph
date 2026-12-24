@@ -816,7 +816,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         result_rows: list[dict[str, Any]] = []  # LFS-B16: a trial's result comment is a report like the others
         try:
             acted = autonomy.act({**t, "fingerprints": sorted({*map(str, t.get("fingerprints") or ()), *repeats})},
-                                 registry, host, log, reports=result_rows)
+                                 registry, host, log, reports=result_rows,
+                                 spent=cost["reported"] + cost["estimated_only"])  # LOP-B1: this child's own sessions
         finally:
             report_rows = [*report_rows, *result_rows]
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)

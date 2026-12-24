@@ -125,9 +125,10 @@ def pick(root: Path, workflow: str, fingerprints: set[str]) -> tuple[dict[str, A
 
 
 def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime | None = None,
-        reports: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        reports: list[dict[str, Any]] | None = None, spent: float = 0.0) -> dict[str, Any]:
     """After filing: the loop's own proposal, and trial, at autonomy `propose` or `trial`, in either mode. The rows of
-    the trial's result comments (LFS-B16) are added to `reports` when given."""
+    the trial's result comments (LFS-B16) are added to `reports` when given. `spent` is what the child's own sessions
+    cost before this step, which `day_spend` cannot read yet: the child writes its ledger row when it ends."""
     from tempergraph.docs import append_jsonl
     from tempergraph.durability import lock as durability_lock
     from tempergraph.store.layout import now_iso
@@ -139,6 +140,9 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
 
     def note(kind: str, **kw: Any) -> None:
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **kw})
+
+    def left() -> float:
+        return round(day_room(t, root, now) - spent, 6)
 
     def open_draft() -> None:
         """LOP-B9: a pull request that cannot open is recorded and fails nothing."""
@@ -152,7 +156,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
 
     skip = "level" if level not in ("propose", "trial") else "dry_run" if t.get("dry_run") \
         else "no_package" if not t.get("package_root") \
-        else "daily_cap" if day_room(t, root, now) < float(params.value("autonomy.min_room_usd")) else None
+        else "daily_cap" if left() < float(params.value("autonomy.min_room_usd")) else None
     if skip:  # LOP-B6: the first reason that holds
         note("loop_skipped", step="propose", reason=skip)
         return out
@@ -188,7 +192,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         open_draft()
         return out
     per, _monthly = trl.caps(spec, None)
-    cap = min(per, max(day_room(t, root, now), 0.0))  # LOP-B5
+    cap = min(per, max(left(), 0.0))  # LOP-B5
     try:
         judge = ex if rec.get("side") == "grader" else None
         tr = trl.trial(root, spec, str(rec["proposal_id"]), trl.ChildRuns(repo=root.parent, registry=registry),
