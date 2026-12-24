@@ -191,7 +191,8 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
     waits: list[float | None] = []  # every timeout the watcher's loop asked to wait for
     checked = threading.Event()  # set as a check of the watcher's own thread ends
     # by thread: the run's main thread checks too, and two checks may overlap
-    at_take: dict[int, dict[str, Any]] = {}
+    waited_at_end: dict[int, float] = {}  # the thread's processor wait as its last check ended
+    takes: list[dict[str, Any]] = []  # one entry for each taking, noted by `on_take` itself
     real_init = StopWatcher.__init__
     real = StopWatcher.check
 
@@ -209,8 +210,10 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
             running = pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"])
             if original is not None:
                 original(taken)
-            at_take[threading.get_ident()] = {"alive": running, "landed": time.monotonic(),
-                                              "waited": processor_wait(threading.get_native_id())}
+            landed = time.monotonic()
+            waited = processor_wait(threading.get_native_id()) - waited_at_end.get(threading.get_ident(), 0.0)
+            takes.append({"thread": threading.current_thread().name, "alive": running, "landed": landed,
+                          "waited": waited, "recorded": any(r["kind"] == "stop_requested" for r in kinds(repo))})
 
         monkeypatch.setattr(watcher._done, "wait", wait)
         watcher.on_take = on_take  # once, as the watcher is made: no check swaps it
@@ -218,12 +221,9 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
     def check(watcher: StopWatcher) -> TakenStop | None:
         began = time.monotonic()
         got = real(watcher)
-        ended_waited = processor_wait(threading.get_native_id())
-        name = threading.current_thread().name
-        checks.append({"began": began, "took": got is not None, "thread": name, "ended_waited": ended_waited,
-                       **at_take.pop(threading.get_ident(), {"alive": False, "landed": None, "waited": None}),
-                       "recorded": any(r["kind"] == "stop_requested" for r in kinds(repo))})
-        if name == "stop-watcher":
+        checks.append({"began": began, "empty": got is None})
+        waited_at_end[threading.get_ident()] = processor_wait(threading.get_native_id())
+        if threading.current_thread().name == "stop-watcher":
             checked.set()
         return got
 
@@ -234,20 +234,17 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
     start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
     t.join(10)
     assert "returned" in seen, "no request was written"
-    first = next((i for i, c in enumerate(checks) if c["took"]), None)
-    assert first is not None, "no check took the request"
-    took = checks[first]
     assert waits and all(w is not None and w <= 1.0 for w in waits), waits  # the poll interval, as the loop waits
+    assert len(takes) == 1, takes
+    [took] = takes
     # no check that began after the request was there came back empty
-    assert not [c for c in checks[:first] if c["began"] > seen["returned"]]
+    assert not [c for c in checks if c["began"] > seen["returned"] and c["empty"]]
     # RCT-B7: the watcher takes it while the session runs, and records it then, not at the next boundary
-    assert took["thread"] == "stop-watcher" and took["alive"] and took["recorded"]
+    assert took["thread"] == "stop-watcher" and took["alive"] and took["recorded"], took
     # RCT-AC14: the record lands within 2 s of the request, less the watcher's wait for a busy machine's processor
-    before = [c["ended_waited"] for c in checks[:first] if c["thread"] == "stop-watcher"]
-    waited = took["waited"] - (before[-1] if before else 0.0)
     after = took["landed"] - seen["returned"]
-    assert after - waited <= 2.0, (f"recorded {after:.3f} s after the request, {waited:.3f} s of them waiting for "
-                                   f"a processor")
+    assert after - took["waited"] <= 2.0, (f"recorded {after:.3f} s after the request, {took['waited']:.3f} s of them "
+                                           f"waiting for a processor")
     taken = [r for r in kinds(repo) if r["kind"] == "stop_requested"]
     assert len(taken) == 1 and taken[0]["mode"] == "now"
 
