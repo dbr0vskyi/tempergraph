@@ -177,8 +177,21 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
 
     def check(watcher: StopWatcher) -> TakenStop | None:
         began = time.monotonic()
-        group_alive = pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"])
-        got = real(watcher)
+        group_alive = False
+        original = watcher.on_take
+
+        def on_take(taken: TakenStop) -> None:
+            # sampled as the request is recorded, before the session is asked to stop
+            nonlocal group_alive
+            group_alive = pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"])
+            if original is not None:
+                original(taken)
+
+        watcher.on_take = on_take
+        try:
+            got = real(watcher)
+        finally:
+            watcher.on_take = original
         checks.append({"began": began, "took": got is not None, "poll_s": watcher.poll_s,
                        "thread": threading.current_thread().name, "alive": group_alive,
                        "recorded": any(r["kind"] == "stop_requested" for r in kinds(repo))})
