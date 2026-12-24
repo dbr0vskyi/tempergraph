@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p2",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Seven rows are fully in their files and row 2.2 is in part. Paths are under plugins/tempergraph/engine/. 2.1: tests/test_proposals.py:382 `assert prp.load_proposal(root, rec[\"proposal_id\"])[\"untried\"] is True`; :390 `assert RULE in body and \"Not trialled: nothing measured this change.\" in body`; :392 `assert \"CANARY\" not in body + host.pulls[0][\"title\"] and \"quartz\" not in body`; :525 (a…",
+      "fix": "In the LOP-AC7 test, or one beside it, run the workflow with a code host that cannot open the pull request and assert the run's exit code is the same as when it can.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_loop_own_proposals.py:326-343 (row 2.2, LOP-AC7)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

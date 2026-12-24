@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.1.step",
+  "kind": "step",
+  "unit": "plan",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 144,
+  "peak_context": 312995,
+  "turns_over_200k": 83,
+  "tokens_before_first_write": 301981,
+  "files_reread": 6,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 37,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 2.543
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 4,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.204
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 63,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 3.591
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.033
+    }
+  },
+  "declared_unused": [
+    "edit"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "_commands": [],
+  "_wrote": [
+    "cbebd8e16a90da0a"
+  ]
+}
