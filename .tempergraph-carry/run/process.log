@@ -1457,3 +1457,306 @@ continue with: tempergraph run temperspec <request> --continues temperspec/le1 -
 left out: units 4
   next: tempergraph status temperspec/le1 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/le1",
+  "message": "temperspec/le1 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "review_verdict",
+    "item": null,
+    "reason": "block_repeat",
+    "artifacts": [],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/improve/defects.py:182",
+        "problem": "finding 1: wrong result in every filed issue. The cause is `defect:<kind>:<criterion>`, the code `defect` has no `DETAIL_TYPES` entry in `causes.py`, so its detail is typed `id`, and `stray_file:c-fi\u2026",
+        "fix": "resolve the finding"
+      },
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/improve/defects.py:184",
+        "problem": "finding 2: a record on a sub-workflow child's unit (`setup/details`, accepted by `_Names.of`) makes a finding with the parent's `workflow` and no `child`, `parent` or `issue_repository`. The loop the\u2026",
+        "fix": "resolve the finding"
+      },
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/improve/defect_figures.py:42",
+        "problem": "finding 3: missing result for criterion 2, which says every figure and listing shows the person and agent counts apart. The listing of a thread gives one `count` (text header `demo/T-1: 2 records`, J\u2026",
+        "fix": "resolve the finding"
+      },
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/tempergraph/engine/src/tempergraph/improve/proposals.py:201",
+        "problem": "finding 4: missing result for criterion 2. `improve backlog` lists the clusters of record findings with `runs` and the other figures but no person or agent counts, so a cluster made of agents' record\u2026",
+        "fix": "resolve the finding"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--le1",
+    "resume": "tempergraph resume temperspec le1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "block_repeat": [
+      {
+        "criterion": "ts-rev-blockers",
+        "visits": [
+          {
+            "visit": 1,
+            "cost": null,
+            "completeness": "incomplete"
+          },
+          {
+            "visit": 2,
+            "cost": null,
+            "completeness": "incomplete"
+          }
+        ],
+        "cost": null,
+        "completeness": "incomplete"
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/le1 --detail --unit review_verdict",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/le1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.10.0+e82ecf734b2d",
+    "registered_version": "0.10.0+b961d125b632",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "review_verdict",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "block_repeat",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:plan",
+        "back:code",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/defects.py:182: finding 1: wrong result in every filed issue. The cause is `defect:<kind>:<criterion>`, the code `defect` has no `\u2026",
+        "2. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/defects.py:184: finding 2: a record on a sub-workflow child's unit (`setup/details`, accepted by `_Names.of`) makes a finding with\u2026",
+        "3. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/defect_figures.py:42: finding 3: missing result for criterion 2, which says every figure and listing shows the person and agent co\u2026",
+        "4. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/proposals.py:201: finding 4: missing result for criterion 2. `improve backlog` lists the clusters of record findings with `runs` a\u2026"
+      ],
+      "block_repeat": [
+        {
+          "criterion": "ts-rev-blockers",
+          "visits": [
+            1,
+            2
+          ],
+          "cost": null
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 2,
+      "check": {
+        "result": "FAIL",
+        "environmental": false,
+        "failed": [
+          "ts-rev-blockers"
+        ],
+        "evidence": "Blocking findings, go back to the `plan` step: Blocking findings, go back to the `plan` step: 1. `plugins/tempergraph/engine/src/tempergraph/improve/defects.py:182` wrong result in every filed issue.\u2026",
+        "output": null
+      },
+      "judge": null,
+      "gate": {
+        "verdict": "BACK",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-rev-blockers"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "BACK"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 35.23367,
+      "estimated": 27.306348,
+      "incomplete": false,
+      "sessions": 168
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.loops.expand",
+        "used": 1,
+        "limit": 1,
+        "cause": "defect_in"
+      },
+      {
+        "name": "code.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "independent_review.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "review_verdict.loops.code",
+        "used": 1,
+        "limit": 1,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "code",
+        "figure": 12.186447,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 6.332211,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 5.132379,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 4.780972,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.13.0",
+      "segment": 5,
+      "last_seq": 1020
+    },
+    "events": [
+      "1017 2026-12-24T10:58:26.169Z paused at review_verdict (escalation): tempergraph resume temperspec le1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environm\u2026",
+      "1016 2026-12-24T10:58:26.169Z gate review_verdict: BACK -> human",
+      "1015 2026-12-24T10:58:26.058Z check review_verdict: FAIL",
+      "1013 2026-12-24T10:58:22.651Z gate independent_review: PROCEED -> review_verdict",
+      "1008 2026-12-24T10:58:00.029Z check independent_review: PASS",
+      "1001 2026-12-24T10:53:43.175Z entered independent_review (visit 2, from proceed)"
+    ],
+    "events_command": "tempergraph events temperspec/le1 --since 1000",
+    "resume": [
+      "tempergraph resume temperspec le1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 4
+    }
+  }
+}
+temperspec/le1: temperspec/le1 is waiting for a person
+  tempergraph resume temperspec le1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/le1 (temperspec)
+state: paused
+version: 0.10.0+e82ecf734b2d registered: 0.10.0+b961d125b632
+exit: 3 reason: escalation
+stopped at: review_verdict
+pause: escalation, reason block_repeat
+decisions: proceed, retry, back:plan, back:code, stop
+blockers:
+  1. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/defects.py:182: finding 1: wrong result in every filed issue. The cause is `defect:<kind>:<criterion>`, the code `defect` has no `…
+  2. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/defects.py:184: finding 2: a record on a sub-workflow child's unit (`setup/details`, accepted by `_Names.of`) makes a finding with…
+  3. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/defect_figures.py:42: finding 3: missing result for criterion 2, which says every figure and listing shows the person and agent co…
+  4. [ts-rev-blockers] plugins/tempergraph/engine/src/tempergraph/improve/proposals.py:201: finding 4: missing result for criterion 2. `improve backlog` lists the clusters of record findings with `runs` a…
+  block repeat, ts-rev-blockers: visits 1, 2, cost not recorded
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 2
+check: FAIL, environmental False
+failed criteria:
+  ts-rev-blockers
+evidence: Blocking findings, go back to the `plan` step: Blocking findings, go back to the `plan` step: 1. `plugins/tempergraph/engine/src/tempergraph/improve/defects.py:182` wrong result in every filed issue.…
+nothing was judged
+gate: BACK -> human
+earlier attempts:
+  attempt 1: check FAIL, failed ts-rev-blockers, judged not recorded, gate BACK
+budgets:
+  read_gap.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  phase.loops.expand: used 1 of 1, cause defect_in
+  code.retries: used 2 of 2, cause check_fail
+  independent_review.retries: used 1 of 2, cause blockers
+  review_verdict.loops.code: used 1 of 1, cause check_fail
+units by cost:
+  code: 12.186447 (complete)
+  read_gap: 6.332211 (complete)
+  phase: 5.132379 (complete)
+  discovery: 4.780972 (complete)
+cost: reported 35.23367, estimated 27.306348, incomplete False, sessions 168
+run: engine 0.13.0, segment 5, last seq 1020
+last records:
+  1017 2026-12-24T10:58:26.169Z paused at review_verdict (escalation): tempergraph resume temperspec le1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environm…
+  1016 2026-12-24T10:58:26.169Z gate review_verdict: BACK -> human
+  1015 2026-12-24T10:58:26.058Z check review_verdict: FAIL
+  1013 2026-12-24T10:58:22.651Z gate independent_review: PROCEED -> review_verdict
+  1008 2026-12-24T10:58:00.029Z check independent_review: PASS
+  1001 2026-12-24T10:53:43.175Z entered independent_review (visit 2, from proceed)
+read on with: tempergraph events temperspec/le1 --since 1000
+resume:
+  tempergraph resume temperspec le1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/le1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 4
+  next: tempergraph status temperspec/le1 --detail --unit review_verdict
+        tempergraph attention
