@@ -56,12 +56,12 @@ WHEN a command is asked for and outside results are not switched on (OCR-B2) or 
 - GIVEN the setting on and a source declared for `make test` only WHEN `make lint` is asked for THEN the same holds
 - GIVEN a stored run that a source answered and the setting off in a later run of the thread WHEN the same command is asked for on the same tree with reuse THEN the command runs on the machine and its run names no source
 
-### OCR-B4 A preview, a call at the base, a call with no reuse or kept out of it and a call a stored run answers ask no source
+### OCR-B4 A preview, a call at the base, a call with no reuse and a call a stored run answers ask no source
 
-WHEN a call is made by the check preview ([CHK-B17](check-contract-and-command-runs.spec.md)), runs at the base with an overlay or without ([CHK-B18](check-contract-and-command-runs.spec.md)), asks for no reuse, is kept out of reuse because git cannot say what its words stand for ([CRR-B17](command-run-reuse.spec.md)), or is answered by a run stored earlier in the thread ([CHK-B13](check-contract-and-command-runs.spec.md)) or by a run alone ([KIL-B10](killed-commands.spec.md)) THE engine SHALL start no source for it.
+WHEN a call is made by the check preview ([CHK-B17](check-contract-and-command-runs.spec.md)), runs at the base with an overlay or without ([CHK-B18](check-contract-and-command-runs.spec.md)), asks for no reuse, is kept out of reuse ([CRR-B17](command-run-reuse.spec.md)), or is answered by a run stored earlier in the thread ([CHK-B13](check-contract-and-command-runs.spec.md)) or by a run alone ([KIL-B10](killed-commands.spec.md)) THE engine SHALL start no source for it.
 
 - GIVEN a source, the setting on and a clean workspace WHEN the preview, a call at the base with an overlay of one file and a call with `reuse=False` each ask for the command THEN no source starts for any of them and the preview stores no row that names a source
-- GIVEN a source, the setting on, a clean workspace and git failing to answer about the command's words WHEN the command is asked for with reuse THEN no source starts and the command runs on the machine
+- GIVEN a source, the setting on and git failing to answer about the command's words WHEN the command is asked for with reuse THEN no source starts
 - GIVEN a run stored earlier in the thread for the command's key WHEN a call asks for it with reuse THEN the stored run is returned and no source starts
 - GIVEN a command that was run alone since the check last ran WHEN a check asks for it THEN the result of that run is returned and no source starts
 
