@@ -86,7 +86,9 @@ def day_spend(root: Path, workflow: str, now: datetime | None = None) -> float:
     for folder in (root / "improve" / "proposals", root / "improve" / "trials"):
         for doc in _records(folder):
             if doc.get("workflow") == workflow and doc.get("author") == "loop" and str(doc.get("at") or "")[:10] == day:
-                total += _spend_of(doc)
+                # LOP-B1: what is reserved for a session or a trial that has not ended counts as spent, and the real
+                # cost replaces it; a record a killed child left keeps its reservation for its day
+                total += max(_spend_of(doc), float(doc.get("reserved_usd") or 0))
     return round(total, 6)
 
 
@@ -150,11 +152,19 @@ def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set
         if any(d.get("state") in LIVE_STATES for d in had):
             skipped.append(("live_proposal", cid))
             continue
-        last = max(had, key=lambda d: str(d.get("at") or ""), default=None)
-        if last is not None and last.get("refusal") not in ENVIRONMENT_REFUSALS and spec is not None \
-                and prp.evidence_of(last) == prp.evidence_now(c, spec):
-            skipped.append(("nothing_new", cid))
-            continue
+        ordered = sorted(had, key=lambda d: str(d.get("at") or ""))
+        last = ordered[-1] if ordered else None
+        if last is not None and spec is not None:
+            now_evidence = prp.evidence_now(c, spec)
+            if last.get("refusal") not in ENVIRONMENT_REFUSALS and prp.evidence_of(last) == now_evidence:
+                skipped.append(("nothing_new", cid))
+                continue
+            before = ordered[-2] if len(ordered) > 1 else None  # LOP-B15: the same failure twice, nothing new since
+            if last.get("refusal") in ENVIRONMENT_REFUSALS and before is not None \
+                    and before.get("refusal") == last.get("refusal") \
+                    and prp.evidence_of(before) == prp.evidence_of(last) == now_evidence:
+                skipped.append(("failed_again", cid))
+                continue
         return c, skipped, seen
     return None, skipped, seen
 
@@ -188,6 +198,9 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
 
     skip = "level" if level not in ("propose", "trial") else "dry_run" if t.get("dry_run") \
         else "no_package" if not t.get("package_root") else "daily_cap" if short() else None
+    dirty = [] if skip else prp_dirty(Path(str(t["package_root"])))
+    if skip is None and dirty:  # LOP-B16: the patch of a proposal could not be applied to it; nothing is spent
+        skip = "package_dirty"
     if skip:  # LOP-B6: the first reason that holds
         bad = [str(b) for b in t.get("level_unreadable") or ()]
         note("loop_skipped", step="propose", reason=skip, **({"unreadable": bad} if bad and skip == "level" else {}))
@@ -202,6 +215,19 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     prints = {str(f) for f in t.get("fingerprints") or ()}
     package = Path(str(t["package_root"]))
     done: set[str] = set()
+    lockdir = root / "locks" / "loop-proposal"
+    pending = lockdir / f"{wf}.pending.json"
+
+    def take_pending() -> None:
+        """LOP-B2: the findings of the children that ended while this one waited (a third child of the workflow)."""
+        try:
+            more = json.loads(pending.read_text(encoding="utf-8"))
+            pending.unlink()
+        except (OSError, ValueError):
+            return
+        if isinstance(more, list):
+            prints.update(str(f) for f in more)
+
     def open_draft(spec: Any, rec: Mapping[str, Any]) -> None:
         """LOP-B9: a pull request that cannot open is recorded and fails nothing."""
         try:
@@ -212,14 +238,40 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         note("loop_opened", proposal=rec.get("proposal_id"), pull_request=opened.get("pull_request"),
              error=opened.get("open_error"))
 
-    while True:
-        # LOP-B2: from the pick to the save of the proposal one loop child of the workflow at a time; a second child
-        # waits until the first ends or dies (the OS frees the lock), and then looks again
-        with durability_lock.exclusive(root / "locks" / "loop-proposal" / f"{wf}.lock", timeout_s=float("inf")):
+    from contextlib import ExitStack
+
+    with ExitStack() as holding:
+        # LOP-B2: one loop child of a workflow proposes at a time. A second waits for the first, which ends the wait
+        # when it ends or dies (the OS frees the lock); a third, with one already waiting, hands its findings to the
+        # waiting one and ends, so that no finding is lost and no more than two children of a workflow stay
+        try:
+            holding.enter_context(durability_lock.exclusive(lockdir / f"{wf}.lock", timeout_s=0))
+        except durability_lock.LockHeld:
+            waiter = ExitStack()
+            try:
+                waiter.enter_context(durability_lock.exclusive(lockdir / f"{wf}.waiter.lock", timeout_s=0))
+            except durability_lock.LockHeld:
+                with durability_lock.exclusive(lockdir / f"{wf}.pending.lock", timeout_s=60):
+                    try:
+                        mine = json.loads(pending.read_text(encoding="utf-8"))
+                    except (OSError, ValueError):
+                        mine = []
+                    pending.write_text(json.dumps(sorted({*map(str, mine), *prints})), encoding="utf-8")
+                note("loop_skipped", step="propose", reason="waiting_child")
+                return out
+            with waiter:
+                holding.enter_context(durability_lock.exclusive(lockdir / f"{wf}.lock", timeout_s=float("inf")))
+                with durability_lock.exclusive(lockdir / f"{wf}.pending.lock", timeout_s=60):
+                    take_pending()
+        while True:
+            with durability_lock.exclusive(lockdir / f"{wf}.pending.lock", timeout_s=60):
+                take_pending()
             if short():
                 note("loop_skipped", step="propose", reason="daily_cap")
                 return out
             spec = load(package)
+            for gone in _unfinished(root, wf):  # LOP-B17: a worktree and branch nothing was committed in
+                prp.discard_unfinished(root, gone)
             cl, passed, seen = pick(root, wf, prints, spec, done)
             for why, cid in passed:
                 note("loop_skipped", step="propose", reason=why, cluster=cid)
@@ -237,35 +289,54 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                               effort=str(t.get("effort") or "max"), author="loop",
                               cap_usd=None if have is None else max(have, 0.0))
             rec["author"] = "loop"
+            rec.pop("reserved_usd", None)
             prp.save(root, rec)
-        out["proposal"] = out["proposal"] or rec.get("proposal_id")
-        out["proposals"].append(rec.get("proposal_id"))
-        note("loop_proposed", proposal=rec.get("proposal_id"), cluster=cl["cluster_id"], state=rec.get("state"),
-             refusal=rec.get("refusal"))
-        if rec.get("state") != "drafted":
-            note("loop_skipped", step="propose", reason="refused", cluster=cl["cluster_id"])
-            continue
+            out["proposal"] = out["proposal"] or rec.get("proposal_id")
+            out["proposals"].append(rec.get("proposal_id"))
+            note("loop_proposed", proposal=rec.get("proposal_id"), cluster=cl["cluster_id"], state=rec.get("state"),
+                 refusal=rec.get("refusal"))
+            if rec.get("state") != "drafted":
+                note("loop_skipped", step="propose", reason="refused", cluster=cl["cluster_id"])
+                continue
+            if level == "propose":
+                open_draft(spec, rec)
+                continue
+            per, _monthly = trl.caps(spec, None)
+            have = left()
+            cap = per if have is None else min(per, max(have, 0.0))  # LOP-B5
+            pid = str(rec["proposal_id"])
+            if have is not None:  # LOP-B1: the trial's cap counts as spent while it runs
+                prp.save(root, {**prp.load_proposal(root, pid), "reserved_usd": cap})
+            try:
+                judge = ex if rec.get("side") == "grader" else None
+                tr = trl.trial(root, spec, pid, trl.ChildRuns(repo=root.parent, registry=registry), cap_usd=cap,
+                               judge_executor=judge)
+            except trl.TrialRefused as exc:
+                note("loop_skipped", step="trial", reason="refused", detail=str(exc)[:200])
+                continue
+            finally:
+                prp.release_reservation(root, pid)
+            tr["author"] = "loop"
+            trl.save(root, tr)
+            out["trial"] = out["trial"] or tr.get("trial_id")
+            note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
+            try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request
+                trl.comment_result(root, tr, host, autonomy=level, thread=str(t.get("thread") or ""), rows=reports)
+            except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
+                note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
+            if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge
+                open_draft(spec, prp.load_proposal(root, pid))
 
-        if level == "propose":
-            open_draft(spec, rec)
-            continue
-        per, _monthly = trl.caps(spec, None)
-        have = left()
-        cap = per if have is None else min(per, max(have, 0.0))  # LOP-B5
-        try:
-            judge = ex if rec.get("side") == "grader" else None
-            tr = trl.trial(root, spec, str(rec["proposal_id"]), trl.ChildRuns(repo=root.parent, registry=registry),
-                           cap_usd=cap, judge_executor=judge)
-        except trl.TrialRefused as exc:
-            note("loop_skipped", step="trial", reason="refused", detail=str(exc)[:200])
-            continue
-        tr["author"] = "loop"
-        trl.save(root, tr)
-        out["trial"] = out["trial"] or tr.get("trial_id")
-        note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
-        try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request
-            trl.comment_result(root, tr, host, autonomy=level, thread=str(t.get("thread") or ""), rows=reports)
-        except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
-            note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
-        if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge
-            open_draft(spec, rec)
+
+def _unfinished(root: Path, workflow: str) -> list[dict[str, Any]]:
+    """The proposals of the workflow that did not finish and may hold a worktree (LOP-B17)."""
+    from tempergraph.improve import proposals as prp
+
+    return [d for d in _records(prp.proposals_dir(root)) if d.get("workflow") == workflow and d.get("author") == "loop"
+            and d.get("refusal") in ENVIRONMENT_REFUSALS and d.get("worktree")]
+
+
+def prp_dirty(package: Path) -> list[str]:
+    from tempergraph.improve import proposals as prp
+
+    return prp.package_dirty(package)

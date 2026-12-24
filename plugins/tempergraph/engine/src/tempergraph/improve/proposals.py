@@ -738,12 +738,15 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
     shingles = _request_shingles(root, spec.name, cl.get("threads") or ())
     hits = literal_hits(c.added_text, shingles)
     words = [m.group().lower() for m in _WORDS.finditer(rule)]  # LOP-B11: the rule sentence leaves the machine too
-    if any(" ".join(words[i:i + 4]) in shingles for i in range(max(0, len(words) - 3))):
+    matched = sorted({" ".join(words[i:i + 4]) for i in range(max(0, len(words) - 3))} & shingles)
+    if matched:
         hits.append({"kind": "request_words", "file": "rule", "line": 1, "length": len(rule)})
         rec["rule"] = ""  # none of its text stays on the record
     if hits:  # PRP-B3, PLC-B7, PLC-B8: where each literal is, and none of its text
         rec["patch"] = ""
-        return refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)
+        got = refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)
+        # LOP-B11: a person is told which words matched, on their terminal; the saved record holds none of them
+        return {**got, "matched_words": matched} if matched and author != "loop" else got
     if "weakening" in c.classes:
         rec["labels"] = ["weakens-gate"]
     if "tools" in c.classes and drafted_by_engine:
@@ -911,10 +914,75 @@ def _leftover_evals(folder: Path) -> list[dict[str, str]]:
     return out
 
 
+def package_dirty(package: Path) -> list[str]:
+    """LOP-B16: the files of the package, `evals/` apart, that differ from the checkout's last commit (tracked changes
+    and files git does not ignore); a proposal made from that commit could not be applied to them (`stale_base`)."""
+    from tempergraph.git import GitError, git
+
+    try:
+        out = git(["status", "--porcelain=v1", "--untracked-files=all", "--", ".", ":(exclude)evals"], package)
+    except GitError:
+        return []
+    return [ln[3:] for ln in out.splitlines() if ln[3:] and ".tempergraph" not in ln]
+
+
+def release_reservation(root: Path, proposal_id: str) -> None:
+    """LOP-B1: the cost of a proposal or its trial is known, so what was reserved for it is dropped."""
+    path = proposals_dir(root) / f"{proposal_id}.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(doc, dict) and doc.pop("reserved_usd", None) is not None:
+        save(root, doc)
+
+
+def discard_unfinished(root: Path, rec: Mapping[str, Any]) -> bool:
+    """LOP-B17: the worktree and branch of a proposal that did not finish are removed when nothing in them was
+    committed; the record stays."""
+    from tempergraph.git import GitError, git, main_checkout
+
+    if rec.get("refusal") not in ("proposer_not_finished", "judge_not_run") or not rec.get("branch"):
+        return False
+    wt = Path(str(rec.get("worktree") or ""))
+    branch, start = str(rec["branch"]), str(rec.get("start") or "")
+    try:
+        repo = main_checkout(wt) if wt.is_dir() else None
+        if repo is None:
+            return False
+        if start and git(["rev-list", "--count", f"{start}..refs/heads/{branch}"], repo, check=False).strip() not in ("0", ""):
+            return False
+        git(["worktree", "remove", "--force", str(wt)], repo)
+        git(["branch", "-D", branch], repo)
+    except GitError:
+        return False
+    return True
+
+
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
             alias: str = "medium", effort: str = "max", author: str = "proposer",
             cap_usd: float | None = None) -> dict[str, Any]:
+    """The proposer's step (`_propose`); when it ends, by a return or a raise, what it reserved of the day's limit is
+    dropped and a worktree with nothing committed is removed (LOP-B1, LOP-B17). A killed process keeps both."""
+    pid = uuid.uuid4().hex[:12]
+    try:
+        return _propose(root, spec, cl, executor, pid=pid, judge_executor=judge_executor, worktrees=worktrees,
+                        alias=alias, effort=effort, author=author, cap_usd=cap_usd)
+    finally:
+        release_reservation(root, pid)
+        try:
+            doc = json.loads((proposals_dir(root) / f"{pid}.json").read_text(encoding="utf-8"))
+            if isinstance(doc, dict):
+                discard_unfinished(root, doc)
+        except (OSError, ValueError):
+            pass
+
+
+def _propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *, pid: str,
+             judge_executor: Any | None = None, worktrees: Path | None = None,
+             alias: str = "medium", effort: str = "max", author: str = "proposer",
+             cap_usd: float | None = None) -> dict[str, Any]:
     """`improve propose <cluster>` without `--patch`: the proposer's step in its own worktree on branch
     `improve/<id>`, the engine's check (apply, validate, class check), then an independent judge. `author` is
     `loop` when the loop drafts the proposal itself; with `cap_usd`, each session of it gets what is left of that as its
@@ -939,7 +1007,11 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     repo = main_checkout(pkg) if pkg is not None else None
     if pkg is None or repo is None:
         raise ProposalError("the workflow package is not inside a git repository; the proposer needs a branch")
-    pid = uuid.uuid4().hex[:12]
+    dirty = package_dirty(pkg)
+    if dirty:  # LOP-B16: known before any spend
+        raise ProposalError("package_dirty: the package has uncommitted changes (" + ", ".join(dirty[:5])
+                            + "), so a proposal made from the last commit could not be applied; commit or stash them."
+                            " Nothing was spent")
     branch = f"improve/{pid}"
     wt = (worktrees or repo.parent / f"{repo.name}.worktrees") / f"improve--{pid}"
     leftover_evals = _leftover_evals(wt.parent)  # PCI-B18: named, never touched
@@ -973,6 +1045,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     # LOP-B1, LOP-B2: on record before the session, so that a later raise loses neither its spend nor its day
     unfinished = {**_blank(spec, pkg, pid, cl, "", author, ""), "state": "refused",
                   "refusal": "proposer_not_finished", "branch": branch, "worktree": str(wt), "spend": spend, **start,
+                  **({"reserved_usd": cap_usd} if cap_usd is not None else {}),  # LOP-B1
                   **({"leftover_evals": leftover_evals} if leftover_evals else {})}
     if (work_pkg / "evals").is_dir():  # a folder or a link to a folder; an absent `evals` stays absent
         held.append((wt.parent / f"improve--{pid}.evals", work_pkg / "evals", wt.parent / f"improve--{pid}.evals.from"))
@@ -1026,7 +1099,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     outside = [p for p in changed if Path(p).parts[:len(rel.parts)] != rel.parts]
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
-    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend, **start}
+    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend, **start,
+                             **({"reserved_usd": cap_usd} if cap_usd is not None else {})}
     if leftover_evals:
         extra["leftover_evals"] = leftover_evals
     candidate_ok = True

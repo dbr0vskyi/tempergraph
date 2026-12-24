@@ -22,12 +22,14 @@ The proposals the self-improvement loop makes without a person: when it makes on
 
 ### LOP-B1 A daily limit binds where one is in force
 
-WHEN `daily_cap_usd` is set by a person, in any mode, or the mode is `stable` (default 50 USD, [SIL-B20](self-improvement.spec.md)), and what the loop spent on a workflow that UTC day, counted as SIL-B20 counts it, leaves less than `autonomy.min_room_usd` ($5) under it, THE loop SHALL start no proposal of its own and record `daily_cap`; and it SHALL give the proposer session, and each judge session after it, what the day leaves at that moment as its cost cap, so that no session passes the limit. A session that ends at its cap is a failed session (LOP-B6), its spend counted; a judge session with nothing left does not start. An executor that cannot take a cost cap starts no proposer session of the loop's (`no_cap`). Where no limit is in force (`dev` mode with no `daily_cap_usd`) the loop SHALL pass no cap, and a person's own proposal has none.
+WHEN `daily_cap_usd` is set by a person, in any mode, or the mode is `stable` (default 50 USD, [SIL-B20](self-improvement.spec.md)), and what the loop spent on a workflow that UTC day, counted as SIL-B20 counts it, leaves less than `autonomy.min_room_usd` ($5) under it, THE loop SHALL start no proposal of its own and record `daily_cap`; and it SHALL give the proposer session, and each judge session after it, what the day leaves at that moment as its cost cap, so that no session passes the limit. A session that ends at its cap is a failed session (LOP-B6), its spend counted; a judge session with nothing left does not start. Before a paid session or a trial starts, its cap SHALL be written on the proposal's record as reserved; the day counts a reservation as spent, the real cost replaces it when it is known, and a record a killed child left keeps its reservation for its day. An executor that cannot take a cost cap starts no proposer session of the loop's (`no_cap`). Where no limit is in force (`dev` mode with no `daily_cap_usd`) the loop SHALL pass no cap, and a person's own proposal has none.
 
 - GIVEN a `dev` workflow with `daily_cap_usd` 50 and 46 USD spent that day WHEN a final exit with a finding of a workflow-side cluster is handled THEN no proposer session starts and one record holds `daily_cap`
 - GIVEN a `dev` workflow with no `daily_cap_usd` and 500 USD spent that day WHEN such an exit is handled THEN the proposer runs with no cost cap
 - GIVEN a `stable` workflow with no setting and 46 USD spent THEN no proposer session starts
 - GIVEN a limit of 50 USD and 40 USD spent WHEN the proposer runs THEN its session is capped at 10 USD, and after it spent 7 USD its judge session is capped at 3 USD
+- GIVEN a limit of 50 USD and a loop child killed in the proposer session WHEN the day is read THEN the 40 USD it reserved count as spent and a later run starts no session
+- GIVEN a trial that runs WHEN a second child reads the day THEN the trial's cap counts as spent
 - GIVEN a limit in force and an executor that takes no cost cap WHEN such an exit is handled THEN no proposer session starts and one record holds `no_cap`
 
 ### PRP-B23 The loop's own proposals
@@ -40,10 +42,11 @@ WHEN the loop handles a final exit ([SIL-B9](self-improvement.spec.md)) at auton
 
 ### LOP-B2 One cause after another, one child at a time
 
-WHEN a loop child of a workflow has a cluster to propose for THE loop SHALL take the clusters of the run's findings one at a time, with no limit on their number, passing over one that holds a live proposal (`live_proposal`) and one that LOP-B15 closes (`nothing_new`), and SHALL run the proposer for one workflow in one child at a time: a second child waits for the first, which ends the wait when it ends or dies, and then looks again at which clusters are open. A proposal record that cannot be read, or that a newer engine wrote, blocks nothing; one record `unreadable_record` holds how many.
+WHEN a loop child of a workflow has a cluster to propose for THE loop SHALL take the clusters of the run's findings one at a time, with no limit on their number, passing over one that holds a live proposal (`live_proposal`) and one that LOP-B15 closes (`nothing_new`), and SHALL run the proposer for one workflow in one child at a time: a second child waits for the first, which ends the wait when it ends or dies (the operating system frees the lock), and then looks again at which clusters are open; a third child of the workflow, with one already waiting, hands the findings of its run to the waiting one and ends with `waiting_child`, so that no finding is lost and no more than two children of a workflow stay. A proposal record that cannot be read, or that a newer engine wrote, blocks nothing; one record `unreadable_record` holds how many.
 
 - GIVEN a run with findings of three clusters WHEN its final exit is handled THEN the proposer runs three times, best ranked first
 - GIVEN two loop children of the workflow whose runs ended together WHEN both reach the proposal step THEN each cluster gets one proposer session in all, and the second records `live_proposal` for what the first drafted
+- GIVEN a child that waits and a third that ends WHEN the first lets go THEN the waiting one proposes for the causes of both runs' findings
 - GIVEN only a proposal that a person started WHEN such a run ends THEN the proposer runs
 - GIVEN a proposal record that cannot be read WHEN such a run ends THEN the proposer runs and one record holds `unreadable_record` with a count
 
@@ -70,7 +73,7 @@ WHEN the loop starts a trial of its own proposal THE loop SHALL cap it at the lo
 
 ### LOP-B6 A run with no proposal says why
 
-WHEN the proposal step of a loop child, other than one that only reads pull requests ([PRP-B26](improvement-proposals.spec.md)), drafts no proposal, has its proposal or trial refused or ends with an error THE loop SHALL write one `loop_skipped` record of the step whose reason is the first that holds of `level`, `dry_run`, `no_package`, `daily_cap`, `no_cluster`, `live_proposal`, `nothing_new`, `no_cap`, `refused` and `error`; a cluster passed over or refused leaves its own record with its id.
+WHEN the proposal step of a loop child, other than one that only reads pull requests ([PRP-B26](improvement-proposals.spec.md)), drafts no proposal, has its proposal or trial refused or ends with an error THE loop SHALL write one `loop_skipped` record of the step whose reason is the first that holds of `level`, `dry_run`, `no_package`, `daily_cap`, `no_cluster`, `live_proposal`, `package_dirty`, `waiting_child`, `nothing_new`, `failed_again`, `no_cap`, `refused` and `error`; a cluster passed over or refused leaves its own record with its id.
 
 - GIVEN a workflow at `file` WHEN a run with a finding ends THEN one record holds `level` and no proposer session starts
 - GIVEN every workflow-side cluster of the run's findings holds a live proposal WHEN the run ends THEN one record for each holds `live_proposal`
@@ -78,12 +81,25 @@ WHEN the proposal step of a loop child, other than one that only reads pull requ
 
 ### LOP-B15 A cause is proposed again only on new evidence
 
-WHEN a cluster's last proposal was refused by a rule or by its judge, or its trial did not show it better, THE loop SHALL propose for it again only when something its proposer would read or change differs from what that proposal rested on: what the cluster's unit reads or is judged by (its prompt, tools and limits, judge, check, criteria and lessons, and the files the package declares its steps read; for a cluster whose unit the package does not hold, the whole package, a known coarse point), the set of findings of the cluster (a further sighting of a finding is no change) or the version of the proposer's brief and rules; otherwise it SHALL pass the cluster over as `nothing_new`. A proposal that ended for a reason of the environment (`proposer_not_finished`, `judge_not_run`) may be tried again at the next run that sees the cluster.
+WHEN a cluster's last proposal was refused by a rule or by its judge, or its trial did not show it better, THE loop SHALL propose for it again only when something its proposer would read or change differs from what that proposal rested on: what the cluster's unit reads or is judged by (its prompt, tools and limits, judge, check, criteria and lessons, and the files the package declares its steps read; for a cluster whose unit the package does not hold, the whole package, a known coarse point), the set of findings of the cluster (a further sighting of a finding is no change) or the version of the proposer's brief and rules; otherwise it SHALL pass the cluster over as `nothing_new`. A proposal that ended for a reason of the environment (`proposer_not_finished`, `judge_not_run`) may be tried again at the next run that sees the cluster, except that a cluster whose last two proposals ended the same way with this evidence waits for something new (`failed_again`). A record with no unit digest, written before it was kept, compares as different, so a cause it refused is proposed for once more.
 
 - GIVEN a cluster whose proposal the judge refused and a later run with the same findings and package WHEN its final exit is handled THEN no proposer session starts and one record holds `nothing_new` with the cluster
 - GIVEN the same, with one more finding in the cluster, or the unit's prompt changed, or a new brief WHEN it is handled THEN the proposer runs
 - GIVEN the same, with only a file changed that no unit reads WHEN it is handled THEN `nothing_new` holds
 - GIVEN a proposal that ended `proposer_not_finished` WHEN the next run sees the cluster THEN the proposer runs
+- GIVEN two such proposals in a row with this evidence WHEN the next run sees the cluster THEN no session starts and one record holds `failed_again`
+
+### LOP-B16 A package that differs from its commit gets no proposal
+
+WHEN the files of a workflow's package, `evals/` apart, differ from the checkout's last commit THE loop SHALL start no proposer session and record `package_dirty`, and `improve propose` SHALL refuse before it spends, because a patch made from that commit could not be applied to them (`stale_base`); the next run with the package committed proposes.
+
+- GIVEN an uncommitted edit of the package's prompt WHEN a final exit is handled THEN no session starts and one record holds `package_dirty`
+
+### LOP-B17 What an unfinished proposal leaves is removed
+
+WHEN a proposal ended without a judge's pass and nothing was committed on its branch THE engine SHALL remove its worktree and branch, and keep its record.
+
+- GIVEN a proposer session that raised WHEN the step ends THEN its worktree and branch are gone and its record holds `proposer_not_finished`
 
 ### LOP-B14 Only a proposal that rests on published work is pushed
 
@@ -126,7 +142,7 @@ WHEN `attention` runs THE engine SHALL list in its text and under `proposals` in
 
 ### LOP-B11 The rule sentence leaves no run text
 
-WHEN the engine records a proposal of the loop whose rule sentence holds four consecutive words of a request of a run of its cluster THE engine SHALL refuse it `literal`, name `rule` as the place and keep no word of the sentence on the record.
+WHEN the engine records a proposal, of the loop or of a person, whose rule sentence holds four consecutive words of a request of a run of its cluster THE engine SHALL refuse it `literal`, name `rule` as the place and keep no word of the sentence on the record; to a person it SHALL return the matched words, for their terminal only.
 
 - GIVEN a rule sentence that repeats five words of a member run's request WHEN the proposal is recorded THEN it is `refused` `literal` and its record holds an empty rule
 - GIVEN a rule sentence that shares no four words with a request WHEN the proposal is recorded THEN it is `drafted`
@@ -165,6 +181,11 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 
 - LOP-AC15 (LOP-B2): A run with findings of three clusters gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
 - LOP-AC16 (LOP-B15): A cluster whose proposal the judge refused is passed over as `nothing_new` at each later run until a finding joins the cluster, the cluster's unit changes or the brief changes, and one that ended `proposer_not_finished` is tried again
+- LOP-AC17 (LOP-B1): A loop child killed in the proposer session leaves its reserved cap counted for the day, a session that ends replaces its reservation by its cost, and a trial that runs counts its cap
+- LOP-AC18 (LOP-B15, LOP-B17): A proposer that fails the same way at two runs is not started at a third until something new, and leaves no worktree or branch
+- LOP-AC19 (LOP-B16): A package with an uncommitted edit starts no proposer session of the loop's and none of a person's, and proposes once it is committed
+- LOP-AC20 (LOP-B2): A third child hands its findings to the waiting one, which proposes for both causes
+- LOP-AC21 (LOP-B15): A refused record with no unit digest is proposed for once more
 - LOP-AC13 (LOP-B14): With a bare local remote, the base is the default branch for a checkout at it and the pushed branch for one ahead of it with a diff of one commit; a branch with a local commit, a detached head, an unreachable remote and a stale tracking ref leave every ref of the remote as it was, record `publish_blocked`, list the proposal in `attention`, and leave the loop's exit code; a dirty checkout publishes no uncommitted text
 - LOP-AC14 (LOP-B1): The proposer session of the loop holds, where a limit is in force, a cost cap equal to what the day leaves and none where it is not, its judge session what remains after the sessions before it, a judge with nothing left does not start, an executor that takes no cap starts no session, and a person's proposal holds none
 
