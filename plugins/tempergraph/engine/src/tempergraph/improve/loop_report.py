@@ -162,7 +162,7 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
     return {"workflow": workflow, "funnel": funnel,
             "rules": sorted(latest.values(), key=lambda r: (str(r["rule"]), str(r["unit"]))),
             **_fix_figures(root, workflow, since, reads),
-            "defect_records": defect_figures.per_run(root, workflow, since),
+            "defect_records": defect_figures.per_run(root, workflow, since, reads),
             "held_after_release": {"value": None, "not_derived": NOT_DERIVED},
             "estimated_saving": {"value": None, "not_derived": NOT_DERIVED},
             "loop_spend": spend,

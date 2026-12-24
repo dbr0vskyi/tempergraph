@@ -316,3 +316,72 @@ def test_ppd_ac5_two_imports_at_once_add_each_line_once(repo: Path, tmp_path: Pa
     for t in threads:
         t.join()
     assert len(stored(repo).splitlines()) == 2
+
+
+def test_ppd_ac15_a_record_whose_finding_was_lost_gets_it_again_and_a_withdrawn_one_gets_none(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PPD-AC15, PPD-B27
+    from tempergraph.improve.record import read_findings
+
+    root = state_root_path(repo)
+
+    def found(task: str) -> list[Any]:
+        return [f for f in read_findings(root, "demo", task) if f.get("lens") == "defect"]
+
+    real = defects._keep_findings
+    monkeypatch.setattr(defects, "_keep_findings", lambda *a, **k: (_ for _ in ()).throw(OSError("stopped")))
+    text = line() + "\n" + line(thread="demo/T-2") + "\n"
+    assert importing(repo, tmp_path, text)[0] != 0  # the store was written, the findings were not
+    monkeypatch.setattr(defects, "_keep_findings", real)
+    assert len(stored(repo).splitlines()) == 2 and found("T-1") == [] and found("T-2") == []
+    second = defects.read(root)[1]
+    assert cli(repo, None, "improve", "defect-withdraw", second["id"])[0] == 0
+    code, doc, err = importing(repo, tmp_path, text)  # a second import adds nothing and mends the first
+    assert code == 0 and doc["added"] == 0, err
+    assert len(found("T-1")) == 1 and found("T-2") == []
+    assert importing(repo, tmp_path, text)[1]["added"] == 0 and len(found("T-1")) == 1  # and does it once
+    assert len(stored(repo).splitlines()) == 3  # two records and the withdrawal
+
+
+def test_ppd_ac15_a_pass_that_writes_the_findings_meanwhile_loses_none(repo: Path) -> None:  # PPD-AC15, PPD-B27
+    import threading
+
+    from tempergraph.improve.record import append_findings, read_findings
+
+    root = state_root_path(repo)
+    other = {"kind": "finding", "thread": "demo/T-1", "unit": "draft", "cause": "judge_blocked:c1", "class": "fault",
+             "side": "workflow", "count": 1, "fingerprint": "ff", "at": "2026-01-01T00:00:00+00:00"}
+    ids: list[str] = []
+
+    def loop_pass() -> None:
+        for i in range(25):
+            append_findings(root, "demo", "T-1", "demo/T-1", [{**other, "fingerprint": f"loop{i}"}])
+
+    t = threading.Thread(target=loop_pass)
+    t.start()
+    for _ in range(10):
+        ids.append(one(repo)["id"])
+    t.join()
+    mine = {f.get("defect_id") for f in read_findings(root, "demo", "T-1")}
+    assert set(ids) <= mine
+    assert len([f for f in read_findings(root, "demo", "T-1") if str(f["fingerprint"]).startswith("loop")]) == 25
+
+
+def test_ppd_ac15_an_import_of_many_threads_starts_the_loop_once(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PPD-AC15, PPD-B27
+    import dataclasses
+
+    from tempergraph.catalog import Catalog
+    from tempergraph.improve import child
+
+    started: list[int] = []
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "detached")
+    monkeypatch.setattr(child, "launch", lambda *a, **k: started.append(1) or False)  # no process starts
+    spec = dataclasses.replace(two_step(), issue_repository="team/notes")
+    f = tmp_path / "records.jsonl"
+    f.write_text(line() + "\n" + line(thread="demo/T-2") + "\n" + line(unit="review", criterion="none") + "\n",
+                 encoding="utf-8")
+    code, doc, err = cli(repo, None, "improve", "defect", "--file", str(f), "--json", signals=PERSON,
+                         catalog=Catalog(specs={"demo": spec}))
+    assert code == 0 and doc["added"] == 3, err
+    assert len(list(child.tickets_dir(child.home_path()).glob("*.json"))) == 2  # a ticket for each thread
+    assert started == [1], "one start of the loop for the whole import"

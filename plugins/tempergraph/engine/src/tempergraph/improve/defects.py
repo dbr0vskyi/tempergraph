@@ -224,25 +224,50 @@ def _keep_findings(root: Path, rows: Sequence[Mapping[str, Any]]) -> None:
 
 
 def _drop_finding(root: Path, rec: Mapping[str, Any]) -> None:
-    from tempergraph.improve.record import findings_path, read_findings, write_findings
+    from tempergraph.improve.record import findings_lock, findings_path, read_findings, write_findings
 
     thread = str(rec["thread"])
     workflow = str(rec.get("workflow") or thread.split("/", 1)[0])
     task = _task_of(thread)
     if not findings_path(root, workflow, task).is_file():
         return
-    held = read_findings(root, workflow, task)
-    kept = [f for f in held if f.get("defect_id") != rec.get("id")]
-    if len(kept) != len(held):
-        write_findings(root, workflow, task, thread, kept)
+    with findings_lock(root):  # PPD-B27: read and write with no other writer of the document between
+        held = read_findings(root, workflow, task)
+        kept = [f for f in held if f.get("defect_id") != rec.get("id")]
+        if len(kept) != len(held):
+            write_findings(root, workflow, task, thread, kept)
+
+
+def _repair(root: Path, threads: Sequence[str]) -> None:
+    """PPD-B27: a record the store holds whose finding is missing (a write that stopped between the store and the
+    findings, or a document another writer overwrote) gets it again; a withdrawn record gets none. Read once for the
+    store, once for each thread's document."""
+    from tempergraph.improve.record import findings_lock, findings_path, read_findings, write_findings
+
+    rows = _store(root)
+    gone = {r.get("record") for r in rows if r.get("kind") == WITHDRAWN}
+    for thread in dict.fromkeys(threads):
+        mine = [r for r in rows if r.get("kind") == KIND and r.get("thread") == thread and r.get("id") not in gone]
+        if not mine:
+            continue
+        workflow = str(mine[0].get("workflow") or thread.split("/", 1)[0])
+        task = _task_of(thread)
+        with findings_lock(root):
+            held = read_findings(root, workflow, task) if findings_path(root, workflow, task).is_file() else []
+            have = {f.get("defect_id") for f in held}
+            lost = [finding(r, thread, workflow) for r in mine if r.get("id") not in have]
+            if lost:
+                write_findings(root, workflow, task, thread, [*held, *lost])
 
 
 def _write(root: Path, made: Sequence[tuple[dict[str, Any], str | None]], now: datetime) -> None:
-    _append(root / STORE, [row for row, _ in made])
-    _keep_findings(root, [row for row, _ in made])
+    """The notes first (an orphan note names no record and is read by none), then the store, then the findings: a
+    stop after the store leaves a record whose finding the next write or import of its thread repairs (PPD-B27)."""
     notes = [_note_line(row["id"], note, now) for row, note in made if note]
     if notes:
         _append(root / NOTES, notes, 0o600)
+    _append(root / STORE, [row for row, _ in made])
+    _keep_findings(root, [row for row, _ in made])
 
 
 def record(root: Path, fields: Mapping[str, Any], writer: str, now: datetime) -> dict[str, Any]:
@@ -251,6 +276,7 @@ def record(root: Path, fields: Mapping[str, Any], writer: str, now: datetime) ->
 
     made = _make(fields, writer, now)
     with exclusive(root / LOCK):
+        _repair(root, [str(fields["thread"])])
         _write(root, [made], now)
     return made[0]
 
@@ -304,6 +330,7 @@ def import_lines(root: Path, specs: Mapping[str, WorkflowSpec], path: Path, writ
             seen[k] = seen.get(k, 0) + 1
             if seen[k] > have.get(k, 0):
                 made.append(_make(fields, writer, now))
+        _repair(root, [str(f["thread"]) for f in checked])  # also when nothing is added: a second import mends a first
         if made:
             _write(root, made, now)
     return [row for row, _ in made]
@@ -337,14 +364,15 @@ def _options(root: Path, spec: WorkflowSpec, thread: str) -> RunOptions:
 
 
 def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, thread: str, fingerprints: Sequence[str],
-                 registry: Registry | None = None) -> None:
+                 registry: Registry | None = None, *, settle: bool = True) -> bool:
     """PPD-B20: a pass of the loop of its own for the findings a write made: a ticket with the lens `defect` and no
     session. The dry run, the hold and the issue cap are those a final exit of the thread takes. Nothing here stops a
-    verb: a failed pass is swallowed and the record stays written."""
+    verb: a failed pass is swallowed and the record stays written. Returns whether a ticket was written; `settle` False
+    leaves it waiting, for a caller that writes tickets for many threads and settles once (`settle_loop`)."""
     from tempergraph.improve import child
 
     if child.mode() == "off" or spec.builtin or not fingerprints:
-        return
+        return False
     try:
         from tempergraph.run import runner
 
@@ -352,7 +380,20 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, thread: str, fing
         ticket = child.hand_off(root, spec, task_id, thread, {"fingerprints": sorted(set(fingerprints))},
                                 judge_executor=spec.default_executor, defect=True, **filing)
         if ticket is None:
-            return
+            return False
+        if settle:
+            settle_loop(registry)
+        return True
+    except Exception:  # noqa: BLE001 - the loop never stops a verb
+        return False
+
+
+def settle_loop(registry: Registry | None = None) -> None:
+    """PPD-B20: gives the waiting tickets to the loop once: drained here in the inline mode, one detached process for
+    all of them otherwise (one drain claims every waiting ticket)."""
+    from tempergraph.improve import child
+
+    try:
         if child.mode() == "inline":
             child.drain(registry=registry, host=lambda: child.GhCodeHost())
         else:

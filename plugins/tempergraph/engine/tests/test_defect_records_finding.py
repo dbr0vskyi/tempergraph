@@ -188,7 +188,10 @@ def test_ppd_ac10_the_fix_verb_follows_the_finding_and_filed_counts_since(repo: 
 
     one(repo, thread="demo/T-3")  # written after the fix about a run that ended before it
     assert followed()["state"] == "fix_recorded"
-    ran(repo, "T-2", -0.01)  # a real run that ended after the fix
-    one(repo, thread="demo/T-2")
+    ran(repo, "T-2", -2)  # a real run that ended after the fix: two days after `NOW`, which no suite overtakes
+    seen = one(repo, thread="demo/T-2")
     got = followed()
     assert got["state"] == "seen_again_after_fix" and got["sightings_since"] == 1 and got["runs_since"] >= 1
+    assert cli(repo, None, "improve", "defect-withdraw", seen["id"])[0] == 0  # a withdrawn record is no sighting
+    got = followed()
+    assert got["state"] == "fix_recorded" and got["sightings_since"] == 0

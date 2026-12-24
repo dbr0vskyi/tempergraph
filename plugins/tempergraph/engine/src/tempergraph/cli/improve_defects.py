@@ -55,11 +55,18 @@ def cmd_defects(env: Any, a: argparse.Namespace) -> int:
         text = fig.table_text(doc)
     else:
         from tempergraph.durability.status import split_thread
+        from tempergraph.improve import defects
         from tempergraph.store.layout import run_dir
 
-        _spec, thread = _one(env, str(a.thread))
-        if not (run_dir(root, *split_thread(thread)) / "run.jsonl").is_file():
-            raise UsageError(f"{thread!r} is not a thread of the state root")
+        thread = str(a.thread)
+        held = any(r.get("thread") == thread for r in defects.read(root))  # a thread whose folder is gone still lists
+        try:
+            _spec, thread = _one(env, thread)
+            if not (run_dir(root, *split_thread(thread)) / "run.jsonl").is_file() and not held:
+                raise UsageError(f"{thread!r} is not a thread of the state root")
+        except UsageError:
+            if not held:
+                raise
         doc = fig.listing(root, thread)
         text = fig.listing_text(doc)
     if a.json:
@@ -115,10 +122,14 @@ def _hand_over(env: Any, root: Path, rows: list[dict[str, Any]]) -> None:
                 str(defects.finding(r, str(r["thread"]), str(r["workflow"]))["fingerprint"]))
         except Exception:  # noqa: BLE001 - the loop never stops a verb
             continue
+    written = False
     for thread, fingerprints in by_thread.items():
         spec = env.catalog.specs.get(thread.split("/", 1)[0])
-        if spec is not None:
-            defects.hand_to_loop(root, spec, thread.split("/", 1)[1], thread, fingerprints, env.registry)
+        if spec is not None:  # a ticket for each thread, the loop given them once
+            written |= defects.hand_to_loop(root, spec, thread.split("/", 1)[1], thread, fingerprints, env.registry,
+                                            settle=False)
+    if written:
+        defects.settle_loop(env.registry)
 
 
 def cmd_defect_withdraw(env: Any, a: argparse.Namespace) -> int:

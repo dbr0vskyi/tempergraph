@@ -174,3 +174,25 @@ def test_ppd_ac7_each_reading_ends_within_five_seconds_on_a_full_store(repo: Pat
         assert time.monotonic() - start < 5
     fig = defect_figures.per_run(root, "demo", since)
     assert fig["records"] == 400 and fig["runs"] == 601
+
+
+def test_ppd_ac6_a_thread_whose_folder_was_removed_still_lists_its_records(repo: Path) -> None:  # PPD-AC6, PPD-B10
+    import shutil
+
+    from tempergraph.store.layout import run_dir, state_root_path
+
+    put(repo, "demo/T-1", minutes=5)
+    shutil.rmtree(run_dir(state_root_path(repo), "demo", "T-1"))
+    code, doc, err = cli(repo, None, "improve", "defects", "demo/T-1", "--json")
+    assert code == 0, err
+    assert doc["count"] == 1 and doc["writer"] == {"person": 1, "agent": 0}
+    code, _, err = cli(repo, None, "improve", "defects", "demo/zz-never")  # no folder and no record: refused
+    assert code == 2
+
+
+def test_ppd_ac7_a_record_of_a_trial_run_is_counted_in_no_per_run_figure(repo: Path) -> None:  # PPD-AC7, PPD-B12
+    ran(repo, "T-trial", 2, origin="trial")  # no real run: not in the figure's runs, nor its records
+    put(repo, "demo/T-trial")
+    put(repo, "demo/T-1")
+    fig = figure(repo)
+    assert fig["runs"] == 1 and fig["records"] == 1 and fig["value"] == 1.0

@@ -15,6 +15,7 @@ from typing import Any
 
 from tempergraph.improve import defects
 from tempergraph.improve.held import _lines
+from tempergraph.improve.loop_reads import Reads
 
 NOT_ENOUGH = "not enough runs"
 
@@ -82,11 +83,12 @@ def table_text(doc: Mapping[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def per_run(root: Path, workflow: str, since: datetime | None) -> dict[str, Any]:
-    """PPD-B12: records not withdrawn per real run of the workflow finished inside the window."""
+def per_run(root: Path, workflow: str, since: datetime | None, reads: Reads | None = None) -> dict[str, Any]:
+    """PPD-B12: records not withdrawn per real run of the workflow finished inside the window. With a holder of the
+    report's reads the run logs come from it, each opened once for the report (IMD-B32)."""
     from tempergraph.improve import fixes
 
-    ended = {task for task, at in fixes._ended(root, workflow).items() if since is None or at >= since}
+    ended = {task for task, at in fixes._ended(root, workflow, reads).items() if since is None or at >= since}
     mine = [r for r in defects.read(root) if not r.get("withdrawn") and _workflow(r) == workflow
             and str(r.get("thread") or "").split("/", 1)[-1] in ended]
     runs = len(ended)
