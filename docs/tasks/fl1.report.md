@@ -90,22 +90,35 @@ No limit: `test_command_turn_queue.py:334` and `test_ci_suite_source_asks.py:96,
 
 #### Folder comparisons
 
-A writer of a state database is open while a run is inside it (the runner closes it in a `finally`, also when the run dies of an exception) and while a test holds a saver of `open_saver`. A comparison can turn on it only when its two looks are taken in that time, or the look and a later one straddle it.
+A writer of a state database is open while a run is inside it (the runner closes it in a `finally`, also when the run dies of an exception) and while a test holds a saver of `open_saver`. A comparison can turn on it only when a look is taken in that time. In the engine's tests `open_saver` is called in `test_durability.py`, `test_detail.py` and `test_calibration_case_intake.py:409` (closed at `:417`, in a test that compares no folder); the other looks taken while a run is in flight are those a stand-in or a check takes from inside it, named below.
 
-| `hash_tree`, `stat_tree`, `rglob` comparisons | Writer open | Verdict |
+The list covers the calls of `hash_tree`, `hash_state`, `stat_tree` and of every helper or inline expression that reads a folder by `rglob` or `os.walk` and is compared with a second look, and the listings by `iterdir` that are compared so. A single look (that a folder is empty, that no file holds a word, a copy of a fixture) compares no two moments and is not listed.
+
+| Comparisons (engine tests unless "package") | Writer open | Verdict |
 |---|---|---|
 | `test_self_check.py:73,81` (`hash_state`) | yes, the run's | changed: the saves are held by a lock |
 | `test_durability.py:121,127` (`hash_state`) | yes, a held saver | changed test: side files left out |
 | `test_detail.py:413,416` (`hash_state`) | yes, a held saver | changed test: side files left out |
-| `test_shared_files.py:83-90` | yes, the run's | asks only that each changed file is a shared one; all of `checkpoints/` is |
+| `test_shared_files.py:83,88` (`hash_tree`, the second look inside the session) | yes, the run's | asks only that each changed file is a shared one; all of `checkpoints/` is |
+| `test_shared_files.py:47-63` (a whole run between the looks), `:139-195` | no: the looks are before and after runs, or around a filing or the machine's turn | cannot |
 | `test_wait_lock_release.py:66-119`, `test_wait_verb.py:76-323`, `test_wait_runner_frees_lock.py:100-105` | no: a run lock is held or released by the test, the runs have returned | cannot |
-| `test_lost_runner.py:130-357`, `test_durability.py:82-85` | no: the run that "died" raised in process and closed its saver | cannot |
+| `test_lost_runner.py:130-357`, `test_durability.py:82-85` | no: the run that "died" raised in process and closed its saver; the threads of `:280` are joined first | cannot |
 | `test_durability.py:95-98` | no: `drive` closes its saver | cannot |
-| every other `hash_tree` comparison of the engine's tests (the read-only, `--check`, dry-run and refusal tests) | no: both looks are around a verb or a call, after any run has returned or before any run | cannot |
-| engine `rglob` helpers (`tree`, `_tree`, `_snapshot`, `snapshot`, `hashes`, `tree_hash`) | no: package, repository, evals, home or finished-run folders | cannot |
-| real-folder guards: `conftest.py` `compare_real_folders`, package `test_package_suite_isolation.py` | possibly, a live run beside the suite | while its run lock is held the shared files, databases among them, are excused |
+| every other `hash_tree` call of the engine's tests, among them `home_hash` (`test_schedule_*.py`), `_state` (`test_gate_normalising_views.py:69-171`), the `snapshot()` of `test_change_report.py:191-205` and `test_upgrade.py:77-86`, and `test_workspace.py:385` | no: both looks are around a verb or a call, after any run has returned or before any run | cannot |
+| inline `rglob`: `test_cause_analysis.py:47,50` | no: no run, records written by the test | cannot |
+| `snap`: `test_cause_analysis.py:516,530` | no: every analysis between the looks is refused before a session | cannot |
+| `state_files`: `test_cause_analysis_cli.py:99-172`; `_files`: `test_gate_judgement_files.py:309,318` | no: around analysis verbs and calls, no run in flight | cannot |
+| `_tree`, `_snapshot`: `test_gate_judgement_files.py:112-186` | no: the run folder and the judge's reading copy, which hold no database | cannot |
+| `tree`, `all_paths`: `test_calibration_case_intake.py:190-635,1042-1046` | no: package and state root around intake calls, no run in flight | cannot |
+| `hashes`: `test_command_turn_status.py:138-189`; `_tree`: `test_command_turn_holds.py:207-209` | no: a lock or a sleeping process is held, no run | cannot |
+| `store_snapshot`: `test_aggregate_verb.py:261-279` | no: the aggregate store | cannot |
+| `tree_hash` (`test_label_proposals.py`), `_snapshot` (`test_package_rewrite_load.py:50-53`, `test_scaffold.py:262-265`, `test_outside_layout.py:76-89`), `_evals` (`test_analysis_case_isolation.py`), `evals_bytes` (`test_proposal_case_isolation.py`), `snapshot` (`test_proposer_evals_restore.py`, `test_base_run_environment.py:117-124`) | no: package, evals, repository and work folders, which hold no database | cannot |
+| `iterdir`: `test_command_run_overlay.py:466-469,600-611`, `test_analysis_case_isolation.py:211,218` | no database in the folders (base checkouts, repository, package) | cannot |
+| `real_folders_snapshot` on folders a test made: `test_live_threads.py:157-163`, `test_suite_isolation.py:94-572` (except `:94-98`) | no: no run is in flight | cannot |
+| real-folder guards: `conftest.py` `compare_real_folders` (the session hooks and `test_suite_isolation.py:94-98`), package `test_package_suite_isolation.py:160-177` | possibly, a live run beside the suite | while its run lock is held the shared files, databases among them, are excused |
+| package `test_package_suite_isolation.py:189-220` | no: folders the test made | cannot |
 | package `test_delivery_runs.py:222-231` | no: the run is refused before it starts | cannot |
 | package `test_reading_first_attempt_count.py:94-98` | no: the thread's runs have returned | cannot |
-| package `test_regeneration_declaration.py` (`_digest`) | no: repository files | cannot |
+| package `_digest`: `test_regeneration_declaration.py:145-160`, `test_file_spec_index.py:140-142` | no: repository files | cannot |
 
-The other `rglob` uses of the package copy fixtures or look a file up and compare no folder.
+The example packages' tests (`release-notes-tgraph`, `doc-refresh-tgraph`) read no folder in these ways.
