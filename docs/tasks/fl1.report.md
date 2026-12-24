@@ -21,7 +21,7 @@ Measured on 2026-12-24 on the run's machine (Raspberry Pi, 4 cores, Python 3.13.
 | Run detail (`test_detail.py`) | 2 s sleep in each build | failed: 12.398 s against a calibration of 0.535 s, 23.2 times, over K 8 (the clock) | the four new cases passed |
 | Slowest tests (`test_package_suite_runner.py`) | 0.5 s teardown after every test | failed: all 20 listed lines were `teardown`, no `call` line (real durations) | passed |
 | Hook failure (`test_supervision_cost.py`), `end` case | the first failing run pinned to one CPU beside 32 busy processes pinned there (waiting for a processor) | failed: 21.243 s against 2.096 s, 10.1 times, over K 5 | passed |
-| `now` stop record (`test_stop_now_reaches_sessions.py`) | once the request is written, the watcher's thread at nice 19 on one CPU beside 16 busy processes (waiting for a processor) | failed: no `stop_requested` record within the 2 s window | **failed**: the check it took as the one that took the request ran on `MainThread` (see the notes) |
+| `now` stop record (`test_stop_now_reaches_sessions.py`) | once the request is written, the watcher's thread at nice 19 on one CPU beside 16 busy processes (waiting for a processor) | failed: no `stop_requested` record within the 2 s window | passed: 10 of 10 beside 8 busy processes and 10 of 10 beside 16 |
 | `status`, `wait`, detail change nothing (`test_durability.py`) | none | new test, no old form | |
 | Hook criterion states no seconds (`conftest.py`) | none | a text test; its old form also read RDD-AC2, no dependency on time or side files | |
 
@@ -29,9 +29,9 @@ The hook test and the `now` stop record both depended on waiting for a processor
 
 - Hook, load: the old form passed beside 8 busy processes (5.129 s against 1.911 s) and beside 16 (10.080 s against 2.307 s), and failed beside 32. The new form passed at each of the three.
 - Hook, a late product: with a 30 s `threading.Event().wait` in the failing append, the new form failed (31.958 s against 1.380 s, 23.2 times).
-- Stop, load: beside 8 busy processes the old form recorded after 2.006 s (failed) in one run and after 1.082 s (passed) in another, so 16 is the number used.
-- Stop, load, **defect in the new form**: it failed beside 8 and beside 16. It takes the first appended check that returned a request as the one that took it. A starved watcher's check is appended after the main thread's boundary check, which returns the request the watcher already took. In one run beside 8 the watcher had recorded after 1.776 s, with the session alive and the record in the log, and the test still failed on the thread name. The product did what RCT-AC14 asks in that run; the test is at fault.
-- Stop, a late product, one temporary change at a time in `durability/control.py`: the new form failed under each. A 2.5 s sleep ahead of `take_stop` (recorded 3.498 s after the request), a 2.5 s sleep between `take_stop` and `on_take` (3.491 s), and `self._done.wait(self.poll_s * 3)` (waits of 3.0 s). The old form passed under the first sleep (0.752 s).
+- Stop, load: the watcher's thread was pinned at nice 19 to one CPU, beside the busy processes pinned there, as soon as the request was written. The old form failed beside 16; beside 8 it recorded after 2.006 s (failed) in one run and after 1.082 s (passed) in another. The new form passed all 20 runs: it recorded 1.363 to 3.592 s after the request, of which 0.517 to 2.612 s were the watcher's wait for a processor, which leaves at most 0.997 s against the 2.0 s.
+- Stop, a late return: with a 3 s sleep on the `stop-watcher` thread only, between `session_stop.request` and the return of `StopWatcher.check`, only the main thread's check had ended when `start` returned, and the new form passed.
+- Stop, a late product, one temporary change at a time in `durability/control.py`: the new form failed under each. A 2.5 s sleep ahead of `take_stop` (recorded 3.494 s after the request), a 2.5 s sleep between `take_stop` and `on_take` (3.497 s), and `self._done.wait(self.poll_s * 3)` (waits of 3.0 s). The old form passed under the first sleep (0.752 s).
 
 ### Repeats
 
