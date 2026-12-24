@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "version": "0.11.0",
+  "entries": [
+    {
+      "id": "E0.11.0-1",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "The package version 0.11.0 is opened for the next changes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "only the version number and the notes file change; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [],
+      "line": "The package version 0.11.0 is opened; its change notes start here.",
+      "group": "Release notes",
+      "note": "The version is raised from 0.10.0 to 0.11.0 so that the next changes land in a new notes file. No behaviour of the package changes."
+    }
+  ],
+  "release": {
+    "summary": "The package version 0.11.0 is opened. No behaviour of the package changes yet.",
+    "highlights": [
+      "The change notes of 0.11.0 start here."
+    ]
+  }
+}
