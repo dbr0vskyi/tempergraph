@@ -126,7 +126,7 @@
     }
   ],
   "release": {
-    "summary": "The package version 0.10.0 is opened. No behaviour of the package changes yet.",
+    "summary": "The package version 0.10.0 is opened; the entries below list the changes of the package since 0.9.1.",
     "highlights": [
       "The change notes of 0.10.0 start here."
     ]
