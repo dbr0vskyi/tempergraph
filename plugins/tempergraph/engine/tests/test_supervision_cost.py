@@ -6,7 +6,6 @@ from __future__ import annotations
 import io
 import json
 import sys
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -295,6 +294,9 @@ def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind
     _transcript(transcript)
     real = sco.append
     injected: list[str] = []
+    # each call of `failing_hooks` and `healthy_hooks` has a session of its own, so no run reads another's journal or
+    # saved transcript offset (the `Stop` hook writes one)
+    failing, healthy = iter(["F1", "F2"]), iter(["H1", "H2"])
 
     def broken(home: Path, host: str, session: str, entries: Any) -> int:
         entries = list(entries)
@@ -310,28 +312,19 @@ def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind
             assert code == 0 and out is None and err == ""
 
     def healthy_hooks() -> None:
-        # The calibration: the same calls with nothing injected, timed beside the work. It has its own session, so its
-        # journal and its saved transcript offset (the `Stop` hook writes one) are not the failing run's.
-        hooks("S8")
-
-    slept: list[float] = []  # the seconds the failing run asks to sleep: processor time does not count them
-    real_sleep = time.sleep
-
-    def sleep(seconds: float) -> None:
-        slept.append(seconds)
-        real_sleep(seconds)
+        # the calibration: the same calls with nothing injected, timed beside the work
+        hooks(next(healthy))
 
     def failing_hooks() -> None:
-        monkeypatch.setattr(sco, "append", broken)
-        monkeypatch.setattr(time, "sleep", sleep)
-        hooks("S9")
-        monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
-        assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
+        with monkeypatch.context() as patched:  # a healthy run after this one has nothing injected
+            patched.setattr(sco, "append", broken)
+            hooks(next(failing))
+            monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
+            assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
 
-    # processor time: waiting for a processor on a busy machine does not count
-    within_calibration(failing_hooks, healthy_hooks, k=HOOK_K, timer=time.process_time)
-    assert sum(slept) <= 2.0, f"the failing run asked to sleep {sum(slept):g} s"  # SCO-B11
-    assert injected and set(injected) == {"S9"}, f"no {kind} entry was written in the failing run"
+    # wall-clock time: a failing hook that blocks in any way counts (SCO-AC4 asks for its duration)
+    within_calibration(failing_hooks, healthy_hooks, k=HOOK_K)
+    assert set(injected) == {"F1", "F2"}, f"the {kind} entries were injected in {sorted(set(injected))}"
 
 
 HOOK_K = 5.0
@@ -339,6 +332,19 @@ HOOK_K = 5.0
 machine takes about once."""
 QUIET_CALIBRATION_S, QUIET_WORK_S = 0.05, 0.05
 """The two times on a quiet machine, as the scripted timers below report them."""
+
+
+def test_one_slow_timing_does_not_fail_the_hook_timing() -> None:  # SCO-AC4, AC 4
+    now = [0.0]
+    work_timings = iter([0.5])  # a burst of load falls on the first timing of the work alone
+
+    def work() -> None:
+        now[0] += next(work_timings, QUIET_WORK_S)
+
+    def calibration() -> None:
+        now[0] += QUIET_CALIBRATION_S
+
+    within_calibration(work, calibration, k=HOOK_K, timer=lambda: now[0])
 
 
 def test_a_machine_ten_times_slower_passes_the_hook_timing() -> None:  # SCO-AC4, AC 1

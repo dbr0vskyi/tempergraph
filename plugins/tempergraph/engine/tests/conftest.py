@@ -156,16 +156,24 @@ CEILING_S = 60.0
 
 def within_calibration(work: Callable[[], T], calibration: Callable[[], object], *, k: float,
                        ceiling_s: float = CEILING_S, timer: Callable[[], float] = time.perf_counter) -> T:
-    """Run `calibration`, then `work`, each timed with `timer` in this process, and fail unless the work took less
-    than `ceiling_s` and at most `k` times the calibration. A machine that is busy slows the two together, so the
-    ratio holds; code under test that gets slow fails it. Returns what `work` returned. A test hands a scripted
-    timer (`scripted_timer`) to prove the helper without loading the machine."""
-    started = timer()
-    calibration()
-    calibrated = timer() - started
-    started = timer()
-    result = work()
-    took = timer() - started
+    """Run `work`, `calibration`, `calibration` and `work`, in that order, each timed with `timer` in this process,
+    and fail unless the shortest work time is under `ceiling_s` and at most `k` times the shortest calibration time.
+    Two timings of each, so that a burst of load on one of them leaves the other to stand, and a load that starts or
+    stops part way leaves one work timing on the quieter side; a delay that the code under test pays on every run is
+    in both, so it still fails. All four are always timed: this reruns no failed test. Returns what the last `work`
+    returned. A test hands a scripted timer (`scripted_timer`) to prove the helper without loading the machine."""
+
+    def timed(call: Callable[[], Any]) -> tuple[float, Any]:
+        started = timer()
+        got = call()
+        return timer() - started, got
+
+    first_work, _ = timed(work)
+    first_calibration, _ = timed(calibration)
+    second_calibration, _ = timed(calibration)
+    second_work, result = timed(work)
+    took = min(first_work, second_work)
+    calibrated = min(first_calibration, second_calibration)
     assert took < ceiling_s, (f"the work took {took:.3f} s, over the {ceiling_s:g} s ceiling "
                               f"(calibration {calibrated:.3f} s, K {k:g})")
     assert took <= k * calibrated, (f"the work took {took:.3f} s and the calibration {calibrated:.3f} s: "
@@ -175,8 +183,10 @@ def within_calibration(work: Callable[[], T], calibration: Callable[[], object],
 
 def scripted_timer(calibration_s: float, work_s: float) -> Callable[[], float]:
     """A timer for `within_calibration` that reports the calibration as `calibration_s` and the work as `work_s`
-    seconds, whatever the machine does: it answers the helper's four reads of the clock from a script."""
-    clock = iter([100.0, 100.0 + calibration_s, 200.0, 200.0 + work_s])
+    seconds each time, whatever the machine does: it answers the helper's eight reads of the clock from a script,
+    in the helper's order of work, calibration, calibration, work."""
+    clock = iter([100.0, 100.0 + work_s, 200.0, 200.0 + calibration_s,
+                  300.0, 300.0 + calibration_s, 400.0, 400.0 + work_s])
     return lambda: next(clock)
 
 

@@ -57,11 +57,23 @@ def kinds(repo: Path) -> list[dict[str, Any]]:
     return out
 
 
+def processor_wait(native_id: int) -> float:
+    """The seconds the thread has waited for a processor, runnable and not running (the second field of its
+    `schedstat`): a sleep, a lock, a file wait and a busy loop are not in it. 0.0 where there is no such file."""
+    try:
+        fields = Path(f"/proc/self/task/{native_id}/schedstat").read_text().split()
+    except FileNotFoundError:
+        return 0.0
+    return int(fields[1]) / 1e9
+
+
 def stop_when(repo: Path, pid_file: Callable[[], Path | None], mode: Literal["now", "drain"] = "now",
-              watch: bool = False) -> tuple[threading.Thread, dict[str, Any]]:
+              watch: bool = False,
+              after_check: threading.Event | None = None) -> tuple[threading.Thread, dict[str, Any]]:
     """A thread that writes a request once the pid file holds the process and group of the open launch, and records
-    when `request_stop` returned (`returned`). With `watch` it then holds for 2 s and reads what the log and the
-    process group hold (`at_2s`)."""
+    when `request_stop` returned (`returned`). With `after_check` it first clears the event and waits for it (at most
+    10 s), so the request is written as a check ends. With `watch` it then holds for 2 s and reads what the log and
+    the process group hold (`at_2s`)."""
     seen: dict[str, Any] = {}
 
     def run() -> None:
@@ -74,6 +86,9 @@ def stop_when(repo: Path, pid_file: Callable[[], Path | None], mode: Literal["no
                 except ValueError:
                     time.sleep(0.05)
                     continue
+                if after_check is not None:
+                    after_check.clear()
+                    after_check.wait(10)
                 try:
                     seen["requested"] = time.monotonic()
                     request_stop(state_root_path(repo), "demo", "T-1", mode)
@@ -173,47 +188,66 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
     # RCT-AC14, AC 4
     pid_file = tmp_path / "pids" / "draft.1.step.pid.json"
     checks: list[dict[str, Any]] = []
-    group_at_take: dict[int, bool] = {}  # by thread: the run's main thread checks too, and two checks may overlap
+    waits: list[float | None] = []  # every timeout the watcher's loop asked to wait for
+    checked = threading.Event()  # set as a check of the watcher's own thread ends
+    # by thread: the run's main thread checks too, and two checks may overlap
+    at_take: dict[int, dict[str, Any]] = {}
     real_init = StopWatcher.__init__
     real = StopWatcher.check
 
     def init(watcher: StopWatcher, *args: Any, **kwargs: Any) -> None:
         real_init(watcher, *args, **kwargs)
         original = watcher.on_take
+        real_wait = watcher._done.wait
+
+        def wait(timeout: float | None = None) -> bool:
+            waits.append(timeout)
+            return real_wait(timeout)
 
         def on_take(taken: TakenStop) -> None:
-            # sampled as the request is recorded, before the session is asked to stop
-            group_at_take[threading.get_ident()] = (
-                pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"]))
+            # the group is sampled as the request is recorded, before the session is asked to stop
+            running = pid_file.exists() and alive(json.loads(pid_file.read_text())["pgid"])
             if original is not None:
                 original(taken)
+            at_take[threading.get_ident()] = {"alive": running, "landed": time.monotonic(),
+                                              "waited": processor_wait(threading.get_native_id())}
 
+        monkeypatch.setattr(watcher._done, "wait", wait)
         watcher.on_take = on_take  # once, as the watcher is made: no check swaps it
 
     def check(watcher: StopWatcher) -> TakenStop | None:
         began = time.monotonic()
         got = real(watcher)
-        checks.append({"began": began, "took": got is not None, "poll_s": watcher.poll_s,
-                       "thread": threading.current_thread().name,
-                       "alive": group_at_take.pop(threading.get_ident(), False),
+        ended_waited = processor_wait(threading.get_native_id())
+        name = threading.current_thread().name
+        checks.append({"began": began, "took": got is not None, "thread": name, "ended_waited": ended_waited,
+                       **at_take.pop(threading.get_ident(), {"alive": False, "landed": None, "waited": None}),
                        "recorded": any(r["kind"] == "stop_requested" for r in kinds(repo))})
+        if name == "stop-watcher":
+            checked.set()
         return got
 
     monkeypatch.setattr(StopWatcher, "__init__", init)
     monkeypatch.setattr(StopWatcher, "check", check)
     ex = executor(tmp_path / "pids", hang_step=True, steps=[writes_notes], judges=[judge()])
-    t, seen = stop_when(repo, lambda: pid_file)
+    t, seen = stop_when(repo, lambda: pid_file, after_check=checked)
     start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
     t.join(10)
     assert "returned" in seen, "no request was written"
     first = next((i for i, c in enumerate(checks) if c["took"]), None)
     assert first is not None, "no check took the request"
     took = checks[first]
-    assert took["poll_s"] <= 1.0
-    # no check that began after the request was there came back empty: the record follows within one poll interval
+    assert waits and all(w is not None and w <= 1.0 for w in waits), waits  # the poll interval, as the loop waits
+    # no check that began after the request was there came back empty
     assert not [c for c in checks[:first] if c["began"] > seen["returned"]]
     # RCT-B7: the watcher takes it while the session runs, and records it then, not at the next boundary
     assert took["thread"] == "stop-watcher" and took["alive"] and took["recorded"]
+    # RCT-AC14: the record lands within 2 s of the request, less the watcher's wait for a busy machine's processor
+    before = [c["ended_waited"] for c in checks[:first] if c["thread"] == "stop-watcher"]
+    waited = took["waited"] - (before[-1] if before else 0.0)
+    after = took["landed"] - seen["returned"]
+    assert after - waited <= 2.0, (f"recorded {after:.3f} s after the request, {waited:.3f} s of them waiting for "
+                                   f"a processor")
     taken = [r for r in kinds(repo) if r["kind"] == "stop_requested"]
     assert len(taken) == 1 and taken[0]["mode"] == "now"
 
