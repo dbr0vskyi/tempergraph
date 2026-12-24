@@ -6,6 +6,8 @@ Stands beside [`a-stored-command-run-leaves-out-the-paths-a-check-names`](a-stor
 
 Stands beside [`a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread`](a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md): a result at the base is still shared by the units of a thread, under a key that also holds what the command reads there.
 
+Stands beside [`a-step-previews-its-own-check-in-the-attempt`](a-step-previews-its-own-check-in-the-attempt.adr.md): the gate still reuses the preview's runs, except a run of a command that reads a commit, made on work not committed.
+
 ## Context
 
 A stored command run is keyed on the content of the tree and on no history, so that a commit of unchanged content reuses the result. A command that reads the repository's history has a result that depends on commits too, so it can be answered with the result of another commit. On a live run a preview made before the step's work was committed judged the old commit, and the gate took that failure for the new one (`batch-queue/tasks/ck1-a-stored-result-of-a-command-that-reads-a-commit-is-tied-to-that-commit.md`, section Measured, called the task file below). The reverse follows from the same key and is worse: a command that passes on the old commit is reused as passed, whatever the new commit breaks.
@@ -26,7 +28,7 @@ This record is proposed. An operating agent chose it in answer to the run's paus
 
 ## Forces
 
-- C1 (constraint): A gate takes no result measured on other commits than the ones the command reads, and none that a preview measured on work not committed. Source: criteria 1 and 3 of the task file
+- C1 (constraint): A gate takes no result measured on other commits than the ones a command's words name and the `HEAD` of a declared prefix, and no result of such a command that a preview measured on work not committed. Source: criteria 1, 2 and 3 of the task file
 - C2 (constraint): A command that reads files only is reused as before, also after a commit of unchanged content. Source: criterion 4
 - C3 (constraint): A name is recognised as a commit by asking the repository, not by a list of words. Source: criterion 1
 - C4 (constraint): An answer from an outside source keeps its own tie. Source: criterion 6 and OCR-B10

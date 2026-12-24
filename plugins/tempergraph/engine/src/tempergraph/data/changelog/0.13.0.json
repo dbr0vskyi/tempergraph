@@ -337,6 +337,29 @@
       "line": "Specified, not yet built: the loop tries a prompt or lessons change on a share of real runs and keeps or reverts it by itself.",
       "group": "Improvement loop",
       "note": "Two specifications state what a tryout is, which runs use it, how a person is told and refuses, what is compared and how it ends; a decision record puts before the owner what a kept change gives a following run and the default of the switch. They are a specification, not yet built."
+    },
+    {
+      "id": "E0.13.0-17",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "a stored command result is tied to the commits the command reads",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting or stored document changes"
+      },
+      "proof": [
+        "CRR-AC10",
+        "CRR-AC11",
+        "CRR-AC12",
+        "CRR-AC16",
+        "CRR-AC18"
+      ],
+      "line": "A command that reads a commit is run again when that commit moves, and its preview of uncommitted work never answers a gate.",
+      "group": "Runs",
+      "note": "The key of a stored command result holds the commit each name in the command's words stands for, and `HEAD` for a prefix listed under `history_commands` in `tempergraph.commands.json`, also at the base commit, for a stored outside answer and for a run alone. A preview of such a command on uncommitted work says it judged the commit before the work, and no gate takes its run. A command that names no commit and has no listed prefix is reused as before. History that no word names and no prefix declares is not seen. A tied command runs once more after the upgrade."
     }
   ],
   "release": {
