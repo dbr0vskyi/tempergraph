@@ -645,14 +645,17 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
 def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo: Path | None = None,
         executor: Any = None, role: str | None = None, trials: int | None = None, cap_usd: float | None = None,
         judge_state: Callable[[str], str] | None = None, settings: Callable[..., Any] | None = None,
-        write: bool = True) -> dict[str, Any]:
-    """`evals run`: the suites of one kind, recorded. A cap reached keeps the record `partial` (EVS-B6)."""
+        write: bool = True, unit: str | None = None) -> dict[str, Any]:
+    """`evals run`: the suites of one kind, recorded. A cap reached keeps the record `partial` (EVS-B6). `unit`
+    runs one unit's step cases, and the record names it (EVS-B34 to EVS-B37)."""
     from tempergraph.improve import calibration
 
     if kind not in KINDS:
         raise SuiteRefused(f"unknown suite kind {kind!r} ({', '.join(KINDS)})")
     if role is not None and role not in ROLES:
         raise SuiteRefused(f"unknown role {role!r} ({', '.join(ROLES)})")
+    if unit is not None and kind != "step":
+        raise SuiteRefused(f"a unit is selected for a `step` suite only, not `{kind}`")
     refuse_live(kind, executor)
     run_id = uuid.uuid4().hex[:12]
     cap = DEFAULT_CAP_USD if cap_usd is None else float(cap_usd)
@@ -670,6 +673,14 @@ def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo
         rows = [r for r in run_checks(spec, run_id) if role in (None, r["role"])]
     elif kind == "step":
         cases, invalid = step_cases(spec)
+        if unit is not None:
+            listed = {c.unit for c in cases} | {b["unit"] for b in invalid}
+            have = [n for n, u in spec.units.items() if n in listed and (u.step is not None or u.script is not None)]
+            if unit not in have:
+                raise SuiteRefused(f"unit {unit!r} has no step case; units with step cases: "
+                                   f"{', '.join(have) or 'none'}")
+            cases = [c for c in cases if c.unit == unit]
+            invalid = [b for b in invalid if b["unit"] == unit]
         for c in cases:
             if role not in (None, c.role):
                 continue
@@ -706,13 +717,14 @@ def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo
                 take(_row(run_id, "judge", gate, level or "judge", "regression", 1,
                           "passed" if name in ("accepted", "provisional") else "failed", "gold",
                           score_id=rec["score_id"], state=name, cost_usd=rec["usage"]["cost_usd"]))
+    selected = {} if unit is None else {"selected_unit": unit}
     for r in rows:
-        r.update(partial=partial, workflow=spec.name)
+        r.update(partial=partial, workflow=spec.name, **selected)
     if write:
         for r in rows:
             append_jsonl(results_path(root), r)
     return {"schema_version": 1, "run_id": run_id, "workflow": spec.name, "kind": kind, "partial": partial,
-            "cost_usd": round(spent, 6), "cap_usd": cap, "results": rows, "invalid": invalid}
+            "cost_usd": round(spent, 6), "cap_usd": cap, "results": rows, "invalid": invalid, **selected}
 
 
 # -- reading, grading by a person, figures (EVS-B17, EVS-B18) --------------------------------------------------------

@@ -206,6 +206,40 @@ tempergraph evals harvest <workflow> <gate>          # candidates: label disagre
 tempergraph evals harvest <workflow> outcome         # also a candidate for each escape (no text)
 ```
 
+### Step cases
+
+A step case tries one unit alone, a model step or a script unit: `evals/steps/<unit>/<case>/case.json`, with an
+optional `workspace/` folder beside it that each trial starts from in a fresh repository.
+
+```json
+{"inputs": {"request": "Release 1.2 notes"},
+ "artifacts": {"a": {"notes": "docs/notes.md", "part": {"x": "parts/x.md", "y": "parts/y.md"}}},
+ "expect": [{"path": "out/{task_id}.md"}, {"value": "verdict", "pattern": "^yes$"}],
+ "expect_end": "back:a"}
+```
+
+- `inputs` are the start values.
+- `artifacts` names files of `workspace/` as the artifacts of earlier units, by unit and key; a mapped unit's
+  files are given by item id. The step, its check and its judge read them as in a run.
+- `expect` asserts on the result. `value` reads what the step returned under that key, and `{task_id}` in a
+  `path` is the trial's task id.
+- `expect_end` says the right end is to stop (`blocked`) or to send the work back to an earlier unit
+  (`back:<unit>`, one the unit's gate can reach). `blocked` is not for a script unit.
+
+A script unit whose script declares `side_effects: external` gets no trial. A case that cannot run is listed
+invalid with its reason.
+
+```sh
+tempergraph evals run <workflow> --kind step --cap 5
+tempergraph evals run <workflow> --kind step --unit <unit> --cap 5   # one unit's cases; the record names it
+```
+
+Code alone grades a unit with no judge and a case with `expect_end`. A trial is `paused` when it stops at a pause
+that is no end of its step (fix the case, or have it expect that end), and `infra_failed` when infrastructure
+failed (run it again); neither counts in a rate.
+
+### Judge cases
+
 A candidate is no label and not in the package. The path from a judged visit to a case:
 
 ```sh
