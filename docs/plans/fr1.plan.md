@@ -115,25 +115,99 @@ specs: [plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, pl
 Goal: the package reads `names`, `run_named`, `run_first` and `long_commands` as R2 and R9 need them.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R2, R16 | `plugins/temperspec-tgraph/tests/test_repository_commands.py` | RCM-AC16 | With two `test_file_commands` that are both prefixes of a command, listed in another order than the `test_file_failures` keys, `names_pattern` reads the entry of the first listed one | | |
+| 1.2 | test | R2, R16 | `plugins/temperspec-tgraph/tests/test_repository_commands.py` | RCM-AC19 | `trace.run_named` turns `{command} -n 0 {names}` of `python -m pytest` into `python -m pytest -n 0 <name>`, without the verification command's own arguments, and `{command} {names}` of `cd web && npm test --` into `cd web && npm test -- a` | | |
+| 1.3 | test | R2, R16 | `plugins/temperspec-tgraph/tests/test_repository_commands.py` | RCM-AC20 | `trace.run_named` returns `None` for each unusable value of the criterion (not text, no `{names}`, twice, inside a word, an undeclared command, no `names`, no declared end), and `names_pattern` and `declared_end` still read the entry's other values | | |
+| 1.4 | test | R9, R16 | `plugins/temperspec-tgraph/tests/test_repository_commands.py` | RCM-AC21 | `trace.run_first` gives each declared command with the folder of its `cd`, or the root, and nothing for an undeclared command or a `run_first` that is no list | | |
+| 1.5 | test | R9, R16 | `plugins/temperspec-tgraph/tests/test_repository_commands.py` | VCG-AC15 | `trace.is_long` is true for a command whose first whole words after the `cd` are a `long_commands` entry, and false for a longer word, another command and a file with no such list | | |
+| 1.6 | code | R2 | `plugins/temperspec-tgraph/workflow/temperspec/traceability.py` | | Add one lookup of a command's `test_file_failures` entry: the first `test_file_commands` command, in that list's order, that is the command or its prefix followed by a space. `names_pattern` uses it, with its refusals of an unreadable `names` unchanged | | |
+| 1.7 | code | R2 | `plugins/temperspec-tgraph/workflow/temperspec/traceability.py` | | Factor the reading of `exit_codes` and `pattern` out of `test_file_failures` into one function, and add `declared_end(workdir, command)` that reads it for the entry of row 1.6; `test_file_failures` keeps its signature and results | | |
+| 1.8 | code | R2 | `plugins/temperspec-tgraph/workflow/temperspec/traceability.py` | | Add `run_named(workdir, command, names) -> str \| None`: `None` unless the entry has a usable `names`, a declared end and a `run_named` text holding `{names}` as a word of its own exactly once; `{command}` becomes the entry's command without its `cd <folder> &&`, `{names}` the names joined by spaces, `cd <folder> && ` is put first when the entry has it, and `None` when the built command starts with no `commands` entry | | |
+| 1.9 | code | R9 | `plugins/temperspec-tgraph/workflow/temperspec/traceability.py` | | Add `run_first(workdir)`, the `(command, folder)` pairs of the `run_first` commands that start with a declared command after their `cd` (folder empty at the root), a `folder_of(command)` for any command, and `is_long(workdir, command)`: an entry of `long_commands` is its first whole words after the `cd` | | |
+
 ### Phase 2: Names, second run and base by name
 
 Goal: both gates judge a failing command by its failing tests and word the evidence as section 0 says (R1, R3 to R8, R12).
 Weight: heavy (many-tests)
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R1, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_comparison_run.py` | FTC-AC3 | The two AC3 cases expect `and 1 others` and `and 3 others`; add 7 failing tests with a base that exits 0 (5 named, 2 others) and with 2 of the 7 failing at the base (the other 5 named, 2 others), no other output line in the evidence; the tests carry `AC 1` | | |
+| 2.2 | test | R1 | `plugins/temperspec-tgraph/tests/test_failing_test_comparison_run.py` | FTC-AC5 | An environmental result by a whole base run names the stay-failing tests, says they fail at the base and counts the base-only ones without naming them, for each of two commands; a command that names no test at the gate says so also when the base exits 0 (FTC-AC4) | | |
+| 2.3 | test | R3, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | FTC-AC7 | New file with a stand-in runner that takes test names, records each start and reads the gate's and the base's own name files, declared with `exit_codes`, `names` and `run_named`: 1 failing test gives one run by name and no other second run; 11 names, a name with a space, a leading `-`, a run of no test, another exit code and an entry with no declared end give none; tests carry `AC 2` and `AC 9` | | |
+| 2.4 | test | R4, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | FTC-AC8 | A command whose only failing test passes the second run passes `ts-code-verify` with no base run and no retry; one with a test that fails twice does not pass; tests carry `AC 3` and `AC 9` | | |
+| 2.5 | test | R4 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | FTC-AC9 | The evidence names a passed-again test as failed once and passed once, apart from a failing one, with no fix that asks to change code for it, and names 5 of 7 and says there are 2 others | | |
+| 2.6 | test | R4 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | ts-verify | The outcome check passes `ts-verify` for a command whose failing tests all pass the second run, and names them | | |
+| 2.7 | test | R5, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | FTC-AC17 | New file with scripted check-context runs: a second run that finds no time fails the check, names the tests, says no time was left and starts nothing at the base; one ended at its limit counts no test as passed and starts nothing at the base | | |
+| 2.8 | test | R6, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py` | FTC-AC10 | New file on the stand-in runner of row 2.3: each test that failed twice is run alone at the base and the whole command is not; a test the base does not hold fails the check, one that fails there gives an environmental result; tests carry `AC 4` and `AC 9` | | |
+| 2.9 | test | R6, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py` | FTC-AC1 | Every stay-failing test failing alone at the base is environmental and one more that does not fail there is a retry (FTC-AC2), also when another run alone was not made | | |
+| 2.10 | test | R7, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py` | FTC-AC11 | The whole command runs once at the base with no `run_named`, with 11 names (more failures than the stated number), when the second run runs none of the named tests and when it exits non-zero naming none; a repository with no declaration is judged as before | | |
+| 2.11 | test | R6 | `plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py` | ts-code-spend | A run alone at the base is started once in a visit and reused by a retry, and no base run is made where all failing tests pass the second run | | |
+| 2.12 | test | R8, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-notime | A comparison or run alone not made for lack of time (spent turn, killed, not started for `no time left`) fails the check, says the cause is not known because no time was left and has a fix that does not ask to change code; with 7 names it names 5 and counts 2; a test found not failing at the base keeps the fix for code; the test carries `AC 5` and `AC 1` | | |
+| 2.13 | test | R8 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-late | A command not started for lack of time says so in the evidence, with a fix that does not ask to change code, with and without a declared reading | | |
+| 2.14 | test | R8 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-basetime | A whole base run is asked with the gate run's seconds as its minimum and is not compared when less is left; a run alone at the base is asked with no minimum | | |
+| 2.15 | test | R5, R8 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-nobase | A run alone that does not start or finish, and a second run that does not, are reported as not compared and retry | | |
+| 2.16 | test | R8 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-previewed | In a preview a second run or comparison run left to the gate or killed gives a `maybe` finding and no failure, unless a test is already found not failing at the base | | |
+| 2.17 | test | R1, R8 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | ts-code-evidence | A gate run that did not finish names the failing tests with no tail of the output; with no declared reading the messages are as before | | |
+| 2.18 | test | R12, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_outside_answer.py` | FTC-AC14 | New file whose scratch repository declares a stand-in outside source that answers with two failing names: both are run by name on the machine and each that fails twice is run alone at the base; tests carry `AC 7` and `AC 9` | | |
+| 2.19 | test | R12, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_outside_answer.py` | FTC-AC16 | A failing outside answer that names no test is compared by one whole run at the base and fails the check | | |
+| 2.20 | code | R1 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Word failures by names as section 0's Evidence wording says: read the gate's names before anything else; `exit N at the gate: <why>` for a named run; one names line per command with the first 5 names cut at 120 characters and `and N others`; environmental and failing lines name the stay-failing tests; `no failing test was read at the gate` on every path with a reading; no output tail where names were read, a gate run that did not finish included; no reading leaves messages as before | | |
+| 2.21 | code | R3, R4 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Run by name only under the conditions of section 0 step 2, with `ctx.run(text, min_start_s=0, leave_out=…)`, no reuse, tallied under the command's own text; count passed-again tests as FTC-B8; when none stays failing return a pass finding (a subclass carrying the FTC-B9 line into the evidence), with no base run and no record; `_compared` keeps its four arguments and reads `preview` and `resolve` of the context only on the by-name path | | |
+| 2.22 | code | R5 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | A second run that did not start or did not finish fails the check as not compared, naming which, with no base run, read before the whole-command fallback | | |
+| 2.23 | code | R6 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Run each stay-failing test alone with `ctx.run(text, at_base=True, reuse=True, min_start_s=0)` and no `python_path`, tallied under the command's text: any not failing there is a retry, else any run not made or not finished is a retry as not compared, else environmental | | |
+| 2.24 | code | R7, R12 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Compare by one whole run at the base (with `min_start_s=run.duration_s` and the order of verdicts unchanged) where no name is read, no named run applies or the second run counts nothing; an outside answer takes the same path, its second run on the machine | | |
+| 2.25 | code | R8 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Treat `turn_spent`, `timed_out` and not started for `no time left` as no time left: a comparison not made says `the cause is not known because no time was left` beside the existing not-compared words, a command not started says `not started because no time was left`, both with a new fix text that says not to change code unless a test is found not failing at the base; read the run fields with `getattr` so stand-in runs still work | | |
+| 2.26 | code | R8 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | In a preview, a second run or comparison run left to the gate or killed gives a `maybe` finding and no failure, unless a test is already found not failing at the base | | |
 
 ### Phase 3: Records across attempts and gates
 
 Goal: the counts facts, the `proceed` record of the stay-failing tests and the outcome check's passed-again line (R13 to R15).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R13, R14 | `plugins/temperspec-tgraph/tests/test_failing_test_comparison_answer.py` | FTC-AC6 | With 26 names `base-names-1` exists and holds no name digest (the counts token alone) and the later gate pauses; with 25 names it holds the 25 digests and then one `counts=` token, within 200 characters | | |
+| 3.2 | test | R14 | `plugins/temperspec-tgraph/tests/test_failing_test_comparison_answer.py` | FTC-AC6 | The record holds only the tests that stayed failing: a test that passed again at the code gate and stays failing at the later gate is outside the answer and pauses | | |
+| 3.3 | test | R13, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_counts.py` | FTC-AC12 | New file: 3 failing, 1 passing again, 1 of the others failing at the base give the counts 3, 1 and 1 in a fact with no test name; `tally.json` holds no test name (VCG-B5); tests carry `AC 8` | | |
+| 3.4 | test | R13 | `plugins/temperspec-tgraph/tests/test_failing_test_counts.py` | FTC-AC12 | A command with a record holds its counts token, every other one an entry in a `failing-tests-<n>` fact within 200 characters; `none` when no base run judged; no counts with no reading or in a preview; ten records are kept within 20 facts at the code gate | | |
+| 3.5 | test | R15, R16 | `plugins/temperspec-tgraph/tests/test_failing_test_counts.py` | FTC-AC13 | An outcome check whose own runs pass names the code gate's passed-again test as failed once and passed once; with 7 it names 5 and says there are 2 others; a run where every command passed first names none | | |
+| 3.6 | code | R14 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Build the `proceed` record, its signature, its answered digests and the `_base_answered` question from the names that stay failing | | |
+| 3.7 | code | R13 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Give each verdict finding of a command with read gate names its failed, passed-again and base counts; `_base_facts` (same three arguments) ends a record's `base-names-<n>` with `counts=<failed>/<passed again>/<base>`, written also when the names do not fit; other commands go into `failing-tests-<n>` entries `failed=3 passed_again=1 base=1 <cmd[:60]>` joined by `; `; keep them in the order of section 0 at both gates (the outcome gate cuts the gap facts to 17 less their number); none in a preview | | |
+| 3.8 | code | R15 | `plugins/temperspec-tgraph/workflow/temperspec/verification.py` | | Add the store of passed-again names `.tempergraph/verification/flaky.json`: a union in first-seen order under the task id, with its `.gitignore`, a write and a read that gives nothing for a missing or unreadable file | | |
+| 3.9 | code | R15 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | Both gates add their passed-again names to the store, not in a preview; the outcome check adds one plain evidence line naming the first 5 of the union, each cut at 120 characters, then how many others there are, and that each failed once and passed once | | |
+
 ### Phase 4: Run-first commands
 
 Goal: a short command runs first and its failure keeps the long ones of its folder from starting (R9, R10).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 4.1 | test | R9, R16 | `plugins/temperspec-tgraph/tests/test_run_first.py` | VCG-AC15 | New file with stand-in commands that record each start: a plan listing the long command alone starts the run-first one and then the long one, once each also when both are listed; with no long command of the folder an unlisted run-first command does not start; tests carry `AC 6` and `AC 9` | | |
+| 4.2 | test | R10, R16 | `plugins/temperspec-tgraph/tests/test_run_first.py` | VCG-AC16 | A failing run-first command leaves the long command and the base proofs at 0 starts, another folder's long command starts, the three later criteria get no pass and no passed list or `Base proof:` line is recorded; a passing one, or one whose only failing test passes again, lets the long command start | | |
+| 4.3 | test | R10 | `plugins/temperspec-tgraph/tests/test_run_first.py` | VCG-AC17 | The evidence names the held command `not run` with one line naming the failed run-first command, also when plan and report say it need not run, and holds no such line when it passes | | |
+| 4.4 | test | R9 | `plugins/temperspec-tgraph/tests/test_run_first.py` | VCG-AC18 | An unlisted failing run-first command fails `ts-code-verify`; a passing one starts no process at the outcome gate on an unchanged tree and the outcome check does not fail `ts-verify` for the list | | |
+| 4.5 | test | R10 | `plugins/temperspec-tgraph/tests/test_run_first.py` | ts-code-leftrun | A long command held back by a failed run-first command is not started by the code gate on a changed tree or after a preview left it to the gate (ts-code-rerun) | | |
+| 4.6 | code | R9 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | `_run_commands` starts the run-first commands first (those listed, and every one of a folder with a long command in the plan), each once, then the others in plan order, judged, named and tallied alike; the passed list stays the plan's | | |
+| 4.7 | code | R10 | `plugins/temperspec-tgraph/workflow/temperspec/checks.py` | | A run-first command with a `fail` finding (environmental included, answered not) holds the long non-run-first commands of its folder: each `not run`, one line per folder naming the failed command; `_run_commands` keeps two return values and fills an optional `held` list, and when it is not empty `code_check` runs no `_proof` and no `_covered_lead` and lists `ts-code-proof`, `ts-code-without` and `ts-code-covered` as not decided | | |
+
 ### Phase 5: Repository declaration and package texts
 
 Goal: this repository's declaration and its form test, `outcome.json` (the texts of `ts-verify` and `ts-code-verify` as the specs' rows, their check methods, a new authored revision), the package facts' count and carriers, a new entry and release text in `plugins/temperspec-tgraph/changes/0.11.0.json`, and the README (R11, R16, R17).
 Weight: heavy (long-running)
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 5.1 | test | R11 | `plugins/tempergraph/engine/tests/test_repository_forms.py` | AC 6 | New file naming no workflow: the repository declares a `run_first` command and every test file and `::test` it names exists, with a scratch-tree case in which one is gone and is reported; for every package of `workflow_packages()` an installed `.claude/rules/<declared name>/` equals the package's `rules/` | | |
+| 5.2 | test | R11 | `plugins/temperspec-tgraph/tests/test_repository_own_declaration.py` | AC 6 | Each test file of the tree has a `names` pattern that reads `FAILED path::test - message` and `ERROR path.py`, and a `run_named` form; `run_first` reads one command of the engine's folder | | |
+| 5.3 | test | R17 | `plugins/temperspec-tgraph/tests/test_gate_criteria.py` | AC 10 | The count of package facts is 38, not 35, with the comment naming `ts-code-basetime`, `ts-code-notime` and `ts-code-late` | | |
+| 5.4 | test | R17 | `plugins/temperspec-tgraph/tests/test_code_base.py` | ts-code-verify | `outcome.json` holds the texts of `ts-code-verify` and `ts-verify` as the specs' rows, check methods that name the second run, the run alone at the base and the run-first commands, and a new authored revision for this change; the test carries `AC 10` | | |
+| 5.5 | chore | R11 | `tempergraph.commands.json` | | Give all five `test_file_failures` entries `names` `^(?:FAILED\|ERROR) ([^\s:]+\.py(?:::.+?)?)(?: - \|$)` (JSON-escaped) and `run_named` `{command} {names}`; add `run_first` with `cd plugins/tempergraph/engine && python -m pytest tests/test_repository_forms.py tests/test_spec_form.py tests/test_spec_budget.py tests/test_version_places.py tests/test_release_content.py tests/test_workflow_packages.py::test_package_loads_and_passes_its_generated_tests tests/test_workflow_packages.py::test_package_is_in_the_marketplace` | | |
+| 5.6 | code | R17 | `plugins/temperspec-tgraph/outcome.json` | | Set the texts of `ts-verify` and `ts-code-verify` to the specs' rows, reword their check methods for the second run, the run alone at the base and the run-first commands, raise `revision` and add an authored revision entry; no digest or stamp is edited by hand | | |
+| 5.7 | chore | R17 | `plugins/temperspec-tgraph/changes/0.11.0.json` | | Add a change entry for the second run by name, the base run by name, the names in evidence, the no-time wording, the counts facts and run-first commands with the `names`, `run_named` and `run_first` declarations, and state them in the release summary and highlights | | |
+| 5.8 | docs | R17 | `plugins/temperspec-tgraph/README.md` | | Rewrite the section on a command that fails at the base (and the plan paragraph on the code gate, keeping its words on the base commit, comparing, escalation and retry): second run by name, run alone at the base, whole run where names cannot be used, evidence of names, no-time wording, `names`, `run_named` and `run_first`, and the counts facts | | |
 
 ## 3. Verification
 
@@ -142,6 +216,21 @@ Weight: heavy (long-running)
 - `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`
 
 The engine's suite is run whole: it runs the new form test and every test that reads `tempergraph.commands.json`.
+
+No `mypy` command is listed: the repository's `mypy` configuration covers the engine's source only, which this plan does not change.
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/temperspec-tgraph/tests/test_failing_test_comparison_run.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 2 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 3 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 4 | `plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 5 | `plugins/temperspec-tgraph/tests/test_failing_test_no_time.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 6 | `plugins/temperspec-tgraph/tests/test_run_first.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 7 | `plugins/temperspec-tgraph/tests/test_failing_test_outside_answer.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 8 | `plugins/temperspec-tgraph/tests/test_failing_test_counts.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 9 | `plugins/temperspec-tgraph/tests/test_failing_test_second_run.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
+| AC 10 | `plugins/temperspec-tgraph/tests/test_gate_criteria.py` | `cd plugins/temperspec-tgraph && python -m pytest` |
 
 ## 4. Docs to update
 
