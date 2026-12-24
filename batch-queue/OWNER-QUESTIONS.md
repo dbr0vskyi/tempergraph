@@ -38,13 +38,15 @@ State on 2026-12-23 (holds over the lines of 2026-12-22 where they differ): nine
 
 State on 2026-12-23, night (holds over the lines of 2026-12-23 where they differ): seven questions are new, Q95 to Q101, from the landings and decisions of 2026-12-23 (D216 to D248). Q88 is answered by the owner ("I'm fine use ci runs", D222). The owner's sentences of 2026-12-23 bear on Q79, Q80 and Q82 (see each question; the notes do not say they answer them). Q95 (the record on the loop's max effort and the efforts now sent), Q96 (the default autonomy `propose`), Q97 (what "kept" means when the loop tries a change on real runs, and the switch's default), Q98 (design points of the telemetry export), Q99 (the new proposed record on traces with text) and Q100 (design points of the evals landing) are the owner's; Q101 (pinning the model command) needs no answer unless the owner wants it. Only Q95 and Q96 hold queued work (`ef1`; the landing flag of `pa1`); the others hold no run.
 
+State on 2026-12-24, early morning (holds over the lines of 2026-12-23, night, where they differ): eight questions are new, Q102 to Q109, from the audit of owner attributions, the landings of `ev1` and `cl1` and the pauses at `ask_owner` that the operator answered as an agent (D249 to D271). The owner asked for each to be put plainly with the operator's advice: Q102, Q103 and Q104 are one record each that names the owner as a source though an agent chose (confirm or reverse; advice: confirm all three); Q105 (may the loop close a tried proposal itself), Q106 (may a trace without text go beyond the machine), Q107 (the proposed records that wait for a yes), Q108 (two evidence points of `ev1`) and Q109 (what an agent answered for `st2`, `tel2`, `s5`, `cl1`, `ck1`). Q95 and Q97 carry dated updates that replace their recommendations (the effort measurement; the simulation and the changed advice). Q88 and Q101 carry short updates. NO QUESTION OF Q88 TO Q101 IS NEWLY ANSWERED: the notes record only the operator's own decisions about them. Q102 to Q104 hold no run; Q105 holds the build `cl2`; Q106 holds `tel3`; Q109 holds the landings of `st2`, `tel2` and `ck1` only in the sense that the owner may overturn an answer there.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q102.
+- Ids are stable: a removed id is not reused. The next free id is Q110.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -417,6 +419,8 @@ The operator's notes give: "OWNER: (1) do not switch the feature on for a workfl
 
 **Answered 2026-12-23 by the owner (D222), in the notes' words: "I'm fine use ci runs".** The operator put `run.outside_results=true` into its start script for new runs (not for `le1` and `jm1`, whose bases lack the program). The notes do not say that the owner chose between the options above one by one or saw each limit; the owner's point (2), the wider class (code a gate runs on the machine can write the state root), is not answered. The first real push of a throwaway ref by the program has not happened; it is left to the first run with the switch on.
 
+Update of 2026-12-24, early morning: the use of CI results is shown on real runs: `pa1`'s engine suite answered in 1,538 s from CI (all six shards) and `rv1`'s twice; three CI runs of the program succeeded; the push path, proven only by stand-ins at the landing of `s4`, works; `s5` (landed `8f35f0d34`) adds the temperspec package suite as an answer from CI. This overtakes the sentence above that the first real push has not happened. The answer of D222 stands; the owner's point (2) (the wider class: code a gate runs on the machine can write the state root) is still not answered.
+
 ### Q89. Does `jm1` get the repository's fixture script, or is the script declared an allowed command? (`jm1` pause, D207, D208)
 
 `jm1` was denied the repository's own fixture script (`plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py`; the operator read it: it writes only to a temporary folder and its fixtures folder). The operator's `--allow-command` for it was REFUSED by the engine (`widening_by_agent`: only a person may widen a step's tools; RST-B28 to RST-B30, PRV-B21 and PRV-B22) and was neither worked around nor run by hand. The run retried without the grant: the step edits the fixture files directly until the comparing test passes and names them for regeneration at the landing review; if editing cannot close the difference the run waits for the owner's grant.
@@ -484,6 +488,8 @@ The accepted record `the-loop-thinks-at-max-effort-on-the-medium-tier` says the 
 
 The operator's recommendation as the notes give it: `ef1` is to be written unless the owner says otherwise (the notes do not name the record's replacement). What waits: `ef1` (not written; after `rv1`); nothing else. Meanwhile: the loop's sessions run as they do today.
 
+Update of 2026-12-24, early morning (it replaces the recommendation and the "What waits" lines above): the operator measured it (D265): 30 stored sessions, three arms (the command's default, `high`, `max`), two repeats, graded by sub-agents blind to the arm, 11.25 USD. Default 0.037 USD a review, 31 kept observations, 19 useful; `high` 0.044, 35, 13; `max` 0.105, 32, 12. Known later defects pointed at: 0 of 16 at every effort. At `max` a fixed budget reviews 35 percent of the sessions (11,216 reviews cost 428.29 USD in 29 days and the budget already skipped 250 sessions). Only the cost gap and the "0 of 16" are solid. The operator decided that loop reviews keep the command's default and `max` is not sent; `ef1` is NOT queued. The accepted record `the-loop-thinks-at-max-effort-on-the-medium-tier` is contradicted by the measurement. QUESTION NOW: may a new record replace it ("the loop's tool-less sessions run at the command's default effort")? The operator's advice: yes. What waits: a small request that removes the `max` declaration and the word `held_for_owner`. Meanwhile: the loop's sessions run at the default, a. This update marks no answer: only the operator decided.
+
 ### Q96. Is the default improvement autonomy `propose`? (`pa1`, D221; Q79, Q80)
 
 The owner said "we should have proposal not only in stable mode but always". `pa1` makes the loop propose in every improvement mode, with a spend limit in every mode, an untried proposal saying so and skips counted by reason. The operator read "always" as also the default autonomy level becoming `propose` (it is `file` today and a package test pins it); the request flags this for the owner's correction at the landing. At `propose` the loop pushes a branch and opens draft pull requests from this account without a person asking each time.
@@ -498,6 +504,8 @@ The operator's recommendation: none recorded; the operator's reading is a (flagg
 The owner answered "Loop may try a proposal on real runs" to the operator's question whether the loop may propose and try changes by itself for prompts and lessons only with automatic revert. The operator reads this as yes, within what it proposed: one small change to a workflow's prompt or lessons as a candidate version; a share of the following real runs go through it; the recurrence of the targeted cause is compared with guards on cost, pauses and escapes; kept or reverted by itself; no case sets and no separate spend; only frequent causes decidable at about ten runs a day; a change to what grades the work needs stricter evidence. The notes do not say whether the owner's sentence also covers each limit. `cl1` (documents only; 2.48 USD at 21:45 UTC, rewound to triage after a list stop) puts "kept" and the default of the switch before the owner as options; its options are not in the notes yet.
 
 The operator's recommendation: none recorded. What waits: the build request after `cl1` lands and after `ev1` lands (the design sits on top of `ev1`). Meanwhile: nothing is tried on real runs.
+
+Update of 2026-12-24, early morning (it replaces the recommendation and the "What waits" lines above): `cl1` landed (`6e0bf21fa`, D263). Its documents were corrected: they had said you chose "only offered" (U11) and "off" (U12); you chose neither; an agent answered (D253). The two choices are yours. U11: a kept change is (a) only offered to the source, or (b) kept in use on this machine and offered (the option `use`, the second value of `tryout.kept_use`). U12: the switch is (a) off, or (b) on wherever the loop may propose. WHAT THE SIMULATION SHOWED (20,000 tryouts a cell, 5.5 final exits a day): the cause rule alone keeps a change that does nothing 1 to 2 times in 100, and a change that halves a cause seen in half of the runs 6 times in 10; with the 7 guard margins under an assumed noise a harmless change is wrongly reverted about 1 time in 5 and the halving change is kept only about 1 time in 4; a cause seen in 10 percent of runs is practically never provable; a change that harms every run reaches at least 8 runs, about 3 days, before it is reverted. So the guards' noise must be measured on two equal groups before a default margin is trusted (request `cl2`, to write). THE OPERATOR'S CHANGED ADVICE: use a kept change on this machine only after one person has read the change once (one yes per kept change), or offer only; reason: with "use", text that came from a repository or an issue could reach later prompts through a proposal nobody read, and only the change classes and the literal rules stand in the way. For U12 the notes give no changed advice; the earlier advice was on, on the owner's own machines. What waits: `cl2`. Meanwhile: U11 offer only, U12 off, as written.
 
 ### Q98. Which design points of the telemetry export stand? (`tel1` landing review, trunk `228b8c724`, D239)
 
@@ -538,6 +546,80 @@ The model command on the machine changed from cli 2.1.332 to cli 2.1.357 at abou
 
 The notes say: "OWNER: nothing to decide unless the owner wants the command pinned." The operator's recommendation: none recorded. What waits: nothing. Meanwhile: a.
 
+Update of 2026-12-24, early morning: the owner's sentence "Fallback to opus with extra effort, proceed as is in standalone till tomorrow morning" (D249) is about the operator's own session, not about the model command of runs; it does not answer this question.
+
+### Q102. Do you confirm the record that an outside result counts only when it names exactly the commit asked? (`a-command-result-from-an-outside-source-must-be-tied-to-the-tree`; run `s3`, U8; D260)
+
+The record says an outside (CI) result counts only when it names exactly the commit that was asked. The notes' audit found that it names you as its source, but the choice was an agent's (the operator answered `s3`'s question U8 as an agent, `a`). The rule is live and tonight's CI answers rest on it. It is the strict choice.
+
+- a. Confirm: one pointer line "confirmed by the owner on <date>" is added to the record.
+- b. Reverse: a new record replaces it. Trade-off: the live CI answers lose their ground until the new record says otherwise.
+
+The operator's recommendation: confirm (a). What waits: nothing. Meanwhile: a, as live.
+
+### Q103. Do you confirm the record that a step working through a list may send the run back from an item? (`a-sequential-map-may-send-the-run-back-from-an-item`; run `m2`, G4; D260)
+
+The record says a step that works through a list may send the run back to an earlier step only when the items run one after another. It names you as its source; the choice was an agent's (G4 = b).
+
+- a. Confirm (a pointer line). b. Reverse (a new record).
+
+The operator's recommendation: confirm (a). What waits: nothing. Meanwhile: a, as live.
+
+### Q104. Do you confirm the record that a rule file counts as read when any session of the same visit opened it? (`a-step-check-counts-a-rule-file-opened-by-any-session-of-the-visit`; run `k1`, G1; D260)
+
+The record says a rule file counts as read when any session of the same visit opened it, not only the last one. It names you as its source; the choice was an agent's (G1 = a).
+
+- a. Confirm (a pointer line). b. Reverse (a new record).
+
+The operator's recommendation: confirm (a). What waits: nothing. Meanwhile: a, as live.
+
+The five records the audit calls overstated are not named in the notes; a one-line pointer each is planned after you have seen the audit's list (section B).
+
+### Q105. May the loop close a tried proposal itself, so that it may propose another change for the same cluster? (`cl1`, D263)
+
+A tryout can end reverted, or with no difference. The question is whether such a tryout closes its proposal by itself, so that the loop may propose a new change for the same cluster of findings, or whether a person closes it first.
+
+The operator's recommendation: none recorded. What waits: the build of the loop's tries (request `cl2`, to write). Meanwhile: no; the loop proposes nothing new for that cluster until you answer.
+
+### Q106. May a trace without text go to a host beyond this machine (a hosted trace service)? (`tel2`, U1, D252)
+
+Until the rule for a local receiver is built, `tel2` sends traces without text only to loopback. The question asked was whether a text-free trace may go to any endpoint in the operator's sink file, a public host included (the default) or only to loopback. The operator answered as an agent (not you): loopback only. Reason: what may leave the machine is your decision; you allowed text to a local receiver and have not decided on text-free traces to a public host; the stricter choice gives up nothing in use, because the trace browser runs on the same machine. The next slice (`tel3`) is where a host beyond the machine would open.
+
+- a. Yes, a hosted service may receive traces without text. Trade-off: run structure, ids, costs and timing leave the machine.
+- b. No, only the machine and the local network. Trade-off: no hosted trace service.
+
+The operator's recommendation: none recorded (the agent's answer was the stricter one). What waits: `tel3`. Meanwhile: b.
+
+### Q107. Which proposed decision records do you accept? (D217, D262, D263, D266; Q86, Q87, Q99)
+
+Each of these waits for a yes of yours. Their body is the run's text; none replaces an accepted record's body (only pointer paragraphs were added to accepted records).
+
+1. `evidence-about-a-judge-counts-by-kind-and-a-person-is-optional` (from `ev1`; read from trunk): it replaces `judges-accepted-on-labelled-error-rates` WHOLE. It rests on your "1. Allow, person is optional in case we have real runs" (D217). The two points of Q108 belong to it.
+2. `the-loop-tries-a-prompt-or-lessons-change-on-real-runs` (from `cl1`; read from trunk): it rests on your "Loop may try a proposal on real runs" (D222); its two open values are Q97, and Q105 is a further point.
+3. The new proposed record that `ck1` is writing (the notes name neither it nor the three accepted records that got a pointer): the commit is part of the key of a stored result for a command that reads a commit. The operator answered `ck1`'s question as an agent, `a` for all three accepted records, form narrowed (D266).
+4. Those named earlier and still waiting: `trace-export-may-carry-text-to-the-operators-own-network` (Q99), `a-short-command-takes-a-slot-and-not-the-machines-turn` (Q86), the record that replaces the proposed step-trial record (Q87).
+
+The operator's recommendation: none recorded for 1, 2 and 3 (the notes mark them as waiting for you). What waits: nothing blocks a run; every build stands on a proposed record. Meanwhile: each stays proposed.
+
+### Q108. Two points of `ev1`'s evidence rules need your reading. (`ev1` landing, D262)
+
+(1) A seed's note is not a "built answer": the 133 shipped cases count only after `evals answer` is recorded per criterion. The build (`ev3`) should offer recording in bulk. The notes list this as a point for the owner.
+(2) An agent's send-back counts as evidence AGAINST a judge. An agent could lower the share of built cases by sending back needlessly; it also costs the judge's false-pass rate. The notes require a guard in the build (`ev2`, criterion 4 closes the needless send-back path); whether the rule itself stands is the point.
+
+The operator's recommendation: none recorded beyond the guard. What waits: `ev2` and `ev3` are written with the guard. Meanwhile: as written.
+
+### Q109. Do you accept what an agent, not you, answered for five runs? (`st2`, `tel2`, `s5`, `cl1`, `ck1`; D251, D252, D253, D255, D266, D259)
+
+At `ask_owner` the operator answered each question as an agent. Over all stored runs 64 of 64 answers at `ask_owner` were an agent's; the workflow wrongly wrote them down as yours (request `wa1`). What was answered:
+
+- `st2`, five questions, all `a`: an unexpected stop stays `paused` and counts in no rate; an expected send-back is met by the gate's decision and an expected stop-and-ask by the step saying it is blocked; code grades how the unit ended; value assertions take the existing forms (exists, absent, pattern); `--unit` on a kind other than `step` is refused with exit 2. The notes: "OWNER may overturn any at the landing".
+- `tel2`, U1: `b`, text-free traces go only to loopback (Q106).
+- `s5`, G4: `a`, a red package job's answer is "<K> failed job(s) of <N>".
+- `cl1`: G6 `a` (a run that carries a tried change reads it over the registered package content; the operator holds that it follows from your "Loop may try a proposal on real runs"); U11 `b` and U12 `a` as placeholders only (kept = only offered, switch off); the documents were corrected at landing so they no longer say you chose them (Q97).
+- `ck1`: `a` for all three accepted records, the commit joins the key by one new proposed record (Q107).
+
+The operator's recommendation: none recorded (the notes say only that you may overturn any at the landing). What waits: the landing of `st2`, `tel2` and `ck1`. Meanwhile: as answered.
+
 ### Q52 (carried). What happens to `q7` and `q7b`? (D48, #391)
 
 Neither is landed. `q7` met its three criteria but the landing review found two defects (D48); `q7b` was stopped because its criterion needs an engine change: a unit cannot read the gate verdict of one item of a map (comment on #391; branch `tg/temperspec/q7b`). The hand-over of 2026-12-09 still lists Q52 as the owner's. The options and the recommendation are in D48 and the comment on #391; the operator's notes of this pass do not restate them.
@@ -563,6 +645,7 @@ Meanwhile: the limit behaves as the landed code says.
 - Operator's decisions of 2026-12-18 to 2026-12-22 open to correction (D165 to D186): the design answers at pauses (D165, D166, D168, D169, D174, D184), the start notes of `ag2` and `ag3` and the probe-based decisions (D167, D172, D173), not landing `s3` (D171), the release as 0.12.1 and 0.9.1 (D175, reversing the choice on Q74), the streams (D178), the loop closure decisions (D179 to D183), the hand landing of the reading-step fix (D181), `tc1` (D185), and the no-pull-request rule for a step win with outcome unknown (Q83).
 - Operator's decisions of 2026-12-22 to 2026-12-23 open to correction (D187 to D215): the answers at pauses (D187, D189, D192, D194 to D197, D202, D203, D205, D211, D214, D215), the landing decisions (D190, D209, D212), the shelving of the step-trial build and the stop of `tc1` (D200), the plan for the mechanical landing findings (D201), the queue rule of D204, the owner's sentences read by the operator (D206), the grant that the engine refused (D207, D208), and the decisions in the request `s4` (D213).
 - Operator's decisions of 2026-12-23, night, open to correction (D225 to D248): the landing decisions (D225, D226, D228, D238, D239, D242), the answers at pauses (D227, D236, D241, D244, D245), the five evals branches and the integration (D229, D230, D238), the stop of the sub-agent on #655 and the run `rv1` (D219, D231), the expired sign-in (D234, D235), the order of requests and the night's starts (D233, D246, D247). The owner's sentences are D216 to D224. To read: `plugins/tempergraph/docs/adr/` holds the new proposed record `trace-export-may-carry-text-to-the-operators-own-network` (Q99). A new possible flaky test: `tests/test_self_check.py::test_a_preview_writes_no_state_and_spends_no_budget` (seen once in CI). The Pi holds 71 old engines that could be pruned only if the owner asks. `main` moved by pull request #651 (engine 0.12.2, another session); it is merged into trunk. The PyPI publish of 0.12.1 (Q85) still waits.
+- Operator's decisions of 2026-12-23 to 2026-12-24 open to correction (D251 to D271): the answers at `ask_owner` by the operator as an agent (D251, D252, D253, D255, D266; Q109), the answers at pauses (D266, D269), the landing decisions (D262, D263, D268, D271), the plan change for `ef1` and the review effort (D256, D265; Q95), the audit and the false attributions (D259, D260), the paid measurements (D258, D264), `ag4` and the order of requests (D250, D261). Read the new proposed records on trunk: `evidence-about-a-judge-counts-by-kind-and-a-person-is-optional` and `the-loop-tries-a-prompt-or-lessons-change-on-real-runs` (Q107). A read-only audit table of the owner attributions is in the operator's drafts folder. The model command's tested range and the version in use are still apart (Q101).
 - Known limits recorded at the landings of 2026-12-22 and 2026-12-23: the guard of the engine's names cannot tell an outside tool's argument from an engine option (one sighting, D187); two timing tests now flake in CI on loaded runners (`test_detail.py::test_read_only_and_fast` and the known one); the first-attempt measure of reading checks is one run after `rg1`, to be counted to ten (see `HANDOVER.md`, state of 2026-12-23).
 - Known limits recorded at the landings of 2026-12-19 and 2026-12-22 (D186), among them: a deny-rule failed write is accepted as ok unless a check catches it, and quota detection rests on an assumed wording (`ag2c`); a step's reply is stored cut to 8,000 characters from the head (`o4`); a step trial's power with 12 cases is low (D183).
 - Source archive of the engine: it ships 464 test files (5.3 MB; 9.3 MB unpacked), as before `k3`; whether to lean it is the owner's (a `k3` follow-up). Also from `k3`: an installed engine that finds no change notes shows nothing instead of saying so.
@@ -597,3 +680,5 @@ No answer is needed; each is done by the owner when the time comes.
 - Review the operator's decisions D165 to D186 (each marked open to correction); the answers to Q79 to Q84 decide whether the loop can propose and be tried by itself.
 - Review the operator's decisions D187 to D215 (each marked open to correction); the owner's answers to Q86 and Q88 decide the short-command rule and whether outside results are switched on; Q89 holds the landing of `jm1` only if editing the fixture files cannot close the difference.
 - Review the operator's decisions D216 to D248 (each of D225 to D248 marked open to correction; D216 to D224 are the owner's sentences as the notes quote them); the proposed decision record `trace-export-may-carry-text-to-the-operators-own-network` waits for the owner's review (Q99); a superseding record for `the-loop-thinks-at-max-effort-on-the-medium-tier` is the owner's call (Q95); the answers to Q95 to Q101 decide the effort sent to the loop's sessions, the default autonomy `propose`, what the loop may keep after a try on real runs and the telemetry design points.
+- Say confirm or reverse for each of the three records that name the owner falsely (Q102 to Q104), one word each: confirmed is one pointer line "confirmed by the owner on <date>" and reversed is a new record; then read the audit's list of the five overstated records (the notes do not name them), for which a one-line pointer each follows.
+- Review the operator's decisions D249 to D271 (D251 to D271 are the operator's, each marked open to correction; D249 and D250 are the owner's sentences); the answers at `ask_owner` of `st2`, `tel2`, `s5`, `cl1` and `ck1` were an agent's (Q109); the proposed records wait for the owner's yes (Q107); a superseding record for `the-loop-thinks-at-max-effort-on-the-medium-tier` is the owner's call (Q95).
