@@ -1,7 +1,7 @@
 ---
 task: fl1
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/run-detail-reading.spec.md, plugins/tempergraph/docs/specs/durability-and-resume.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/temperspec-tgraph/docs/specs/package-test-suite.spec.md, plugins/tempergraph/docs/specs/supervision-cost.spec.md, plugins/tempergraph/docs/specs/run-control.spec.md]
 ---
 
@@ -94,7 +94,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 1.1 | test | R1, R2, R6 | `plugins/tempergraph/engine/tests/conftest.py` | DUR-AC24 | Add `hash_state(root)` beside `hash_tree`: the result of `hash_tree(root)` less every `*-shm` file and every `*-wal` file of at most 32 bytes (no frame), as DUR-B24 says, with that id in its docstring. `hash_tree` stays unchanged | | a reader's side files are no state, and every other file and folder of the tree is still compared |
+| 1.1 | test | R1, R2, R6 | `plugins/tempergraph/engine/tests/conftest.py` | DUR-AC24 | Add `hash_state(root)` beside `hash_tree`: the result of `hash_tree(root)` less every `*-shm` file and every `*-wal` file of at most 32 bytes (no frame), as DUR-B24 says, with that id in its docstring. `hash_tree` stays unchanged | ✓ 2026-12-24 | a reader's side files are no state, and every other file and folder of the tree is still compared |
 | 1.2 | test | R1, R6 | `plugins/tempergraph/engine/tests/test_self_check.py` | CHK-AC6 | `Previewing` takes an optional `threading.RLock` argument (its existing subclasses and callers stay valid). `test_a_preview_writes_no_state_and_spends_no_budget` wraps `SqliteSaver.put` and `SqliteSaver.put_writes` with `monkeypatch` so that both take that lock; the stand-in holds it from before its first hash until after its second, so no save of the run lands in between. Both hashes use `hash_state` with today's exclusions (`tickets/`, `checks/`, `command_runs`), and the test asserts that `checkpoints/demo.sqlite` is among the files compared. The comment on the test reads `CHK-AC6, AC 1, AC 2, AC 3` | ✓ 2026-12-24 | a preview writes no state and spends no budget, shown while the run saves nothing |
 | 1.3 | test | R2, R6 | `plugins/tempergraph/engine/tests/test_durability.py` | DUR-AC24 | New test: a paused thread, with a second writer (`open_saver`) opened before the drive and held so that the `-wal` holds records (assert it is over 32 bytes). Run `status`, `wait` and `detail`; after each, the `checkpoints` and `writes` rows read through `open_readonly` and `hash_state(root)` are unchanged. Close the holder and repeat the three reads with the same assertions | ✓ 2026-12-24 | `status`, `wait` and the run detail change nothing but a reader's side files |
 
