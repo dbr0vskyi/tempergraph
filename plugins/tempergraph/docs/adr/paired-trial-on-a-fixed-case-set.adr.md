@@ -4,6 +4,8 @@ Stands beside [`step-level-trials-run-beside-whole-run-trials`](step-level-trial
 
 Stands beside [`step-level-trials-run-beside-whole-run-trials-with-a-stated-strength`](step-level-trials-run-beside-whole-run-trials-with-a-stated-strength.adr.md), which states that decision with the corrected targets, guards and evidence of a step trial and takes this record's pairs, sign test and minimum of pairs unchanged.
 
+Stands beside [`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`](the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md), which compares two groups of the runs that arrive, drawn at random, to try a change of prompt text or lessons, and takes no part of a trial.
+
 | | |
 |---|---|
 | Status | proposed |

@@ -1,5 +1,7 @@
 # A run carries a scrubbed, thread-scoped state on its own branch, and deletes it when done
 
+Stands beside [`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`](the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md): a thread that uses a tried change is not carried.
+
 | | |
 |---|---|
 | Status | proposed |

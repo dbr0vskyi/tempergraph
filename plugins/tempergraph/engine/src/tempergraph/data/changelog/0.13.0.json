@@ -320,6 +320,23 @@
       "line": "Specification only, not yet built: judge evidence counts by its kind, and a person's label is welcome but never required when real runs exist.",
       "group": "Improvement loop",
       "note": "A new specification of the evidence about a judge's judgements, changes to the specifications of judge labels and reliability, judge calibration, label proposals, evals, trial cases and caller provenance, and a new decision record describe five kinds of evidence and who decided each, when the records of real runs alone confirm or contradict a judged pass or block, how a case built with a known answer counts and the words a person reads for each judged gate. A person's label counts whenever it exists and is required nowhere. They are a specification, not yet built: no verb, setting or behaviour of the engine changes, and judges are graded and gates accepted as before."
+    },
+    {
+      "id": "E0.13.0-16",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "How the loop would try a proposed change of a step's prompt or lessons on real runs and end it by itself is specified: two specifications, reworded thread-content, carrying and run-option rules and one proposed decision record, and none of it is built yet.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documents only; no setting, declaration, verb or stored document changes"
+      },
+      "proof": [],
+      "line": "Specified, not yet built: the loop tries a prompt or lessons change on a share of real runs and keeps or reverts it by itself.",
+      "group": "Improvement loop",
+      "note": "Two specifications state what a tryout is, which runs use it, how a person is told and refuses, what is compared and how it ends; a decision record puts before the owner what a kept change gives a following run and the default of the switch. They are a specification, not yet built."
     }
   ],
   "release": {
