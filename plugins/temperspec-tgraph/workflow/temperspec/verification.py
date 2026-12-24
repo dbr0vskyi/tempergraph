@@ -6,7 +6,9 @@
 - `list_facts` and `compare`: the list of commands the code gate passed, kept as facts of the code check, and its
   comparison with the list the outcome gate is given (VCG-B4).
 - `record_start`, `totals` and `tally_facts`: the starts and the seconds of the run's verification commands, kept in
-  `.tempergraph/verification/tally.json` of the workspace (VCG-B5)."""
+  `.tempergraph/verification/tally.json` of the workspace (VCG-B5).
+- `record_flaky` and `read_flaky`: the tests the gates counted as failed once and passed once, kept in
+  `.tempergraph/verification/flaky.json` under the task id (FTC-B14)."""
 
 from __future__ import annotations
 
@@ -86,6 +88,32 @@ def compare(facts: Mapping[str, object], commands: Sequence[str]) -> list[tuple[
     found = [(c[:CLIP], "added") for k, c in new.items() if k not in old] if complete else []
     found += [(text, "removed") for k, text in old.items() if k not in new]
     return found or [(BEYOND, "removed")]
+
+
+# -- the tests that failed once and passed once ----------------------------------------------------------------
+
+
+def _flaky_doc(workdir: Path) -> dict[str, list[str]]:
+    try:
+        doc = json.loads((workdir / DIRECTORY / "flaky.json").read_text(encoding="utf-8"))
+        return {str(k): [str(n) for n in v] for k, v in doc.items() if isinstance(v, list)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def record_flaky(workdir: Path, task: str, names: Sequence[str]) -> None:
+    """Add the names to the task's list, each once, in the order first seen (FTC-B14)."""
+    doc = _flaky_doc(workdir)
+    doc[task] = list(dict.fromkeys([*doc.get(task, []), *names]))
+    target = workdir / DIRECTORY / "flaky.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    target.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+
+def read_flaky(workdir: Path, task: str) -> list[str]:
+    """The task's names; none when there is no file or it cannot be read."""
+    return _flaky_doc(workdir).get(task, [])
 
 
 # -- the starts and the seconds ------------------------------------------------------------------------------

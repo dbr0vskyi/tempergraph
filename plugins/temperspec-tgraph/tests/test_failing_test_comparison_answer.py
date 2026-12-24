@@ -18,9 +18,12 @@ from typing import Any
 
 import pytest
 import test_base_failures_run as bfr
+import test_code_base as tcb
 import test_failing_test_comparison_run as ftc
+import test_failing_test_second_run as sr
 import test_outcome_pause_run as opr
 from tempergraph.constants import ExitCode
+from tempergraph.run.checks import run_check
 from tempergraph.run.runner import RunSettings, resume, start
 
 checks = importlib.import_module("tgwf_temperspec.checks")
@@ -32,6 +35,7 @@ def _env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("PATH", f"{Path(sys.executable).parent}{os.pathsep}{os.environ.get('PATH', '')}")
     monkeypatch.setenv("PYTHONPATH", os.pathsep.join(p for p in sys.path if p))
     monkeypatch.setenv(ftc.EXEC_RECORD, str(tmp_path / "gate-results.jsonl"))
+    monkeypatch.setenv(sr.LOG, str(tmp_path / "starts.jsonl"))
 
 
 def answered_run(root: Path, tmp_path: Path, base: list[str], gate: list[str], later: list[str]) -> Any:
@@ -69,11 +73,11 @@ def test_ftc_ac6_a_later_name_outside_the_answered_set_pauses_again(repo: Path, 
 
 def test_ftc_ac6_a_set_too_large_for_the_record_gets_no_companion_and_the_later_gate_pauses(
         repo: Path, tmp_path: Path) -> None:
-    # FTC-AC6: 26 names do not fit the record
+    # FTC-AC6: 26 names do not fit the record, which then holds the counts and no digest of a name
     many = [f"t{i}" for i in range(26)]
     out = answered_run(repo, tmp_path, many, many, many[::-1])
     assert out.exit_code is ExitCode.PAUSED and (out.payload or {}).get("unit") == "outcome", out.message
-    assert not any(k.startswith("base-names-") for k in code_facts(tmp_path))
+    assert code_facts(tmp_path)["base-names-1"] == "counts=26/0/26"
 
 
 def test_ftc_ac6_the_record_holds_at_most_25_names_of_six_hex_digits(repo: Path, tmp_path: Path) -> None:
@@ -81,9 +85,24 @@ def test_ftc_ac6_the_record_holds_at_most_25_names_of_six_hex_digits(repo: Path,
     names = [f"t{i}" for i in range(25)]
     answered_run(repo, tmp_path, names, names, names)
     facts = code_facts(tmp_path)
-    held = facts["base-names-1"].split()
+    *held, counts = facts["base-names-1"].split()
     assert len(held) == 25 and all(re.fullmatch(r"[0-9a-f]{6}", d) for d in held), held
+    assert counts == "counts=25/0/25"
     assert all(len(v) <= 200 for v in facts.values())
+
+
+def test_ftc_ac6_the_record_holds_only_the_tests_that_stayed_failing(tmp_path: Path) -> None:
+    # FTC-AC6: `alpha` passes the second run at the code gate, so the answer was not given for it
+    root, base = sr.repository(tmp_path, ["alpha", "bravo"], flaky=["alpha"], base=["alpha", "bravo"])
+    res, _ = run_check(tcb.GATE, tcb._ctx(root, base))
+    assert res.environmental, res.evidence
+    (root / "flaky.txt").write_text("", encoding="utf-8")  # at the later gate `alpha` stays failing too
+    tcb._git(root, "commit", "-q", "-am", "later")
+    ctx = tcb._ctx(root, base)
+    ctx.unit, ctx.facts = "outcome", {"code": res.facts}
+    later = checks.outcome_check(ctx)
+    assert later.environmental and "fail" in {f.status for f in later.findings if f.criterion == "ts-verify"}, (
+        later.evidence)
 
 
 def test_ftc_ac6_the_facts_hold_at_most_ten_commands(repo: Path) -> None:

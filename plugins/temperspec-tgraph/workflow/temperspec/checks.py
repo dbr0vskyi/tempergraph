@@ -3184,6 +3184,7 @@ class _Environmental(CheckFinding):
     detail: str = ""  # an extra evidence line (FTC-B3, FTC-B4, FTC-B5)
     answered: str = ""  # the digests of the answered names, for a failure by names that fits the record (FTC-B6)
     again: str = ""  # the line of the tests that failed once and passed once (FTC-B9)
+    counts: str = ""  # `failed/passed again/failing at the base` of a command with read names (FTC-B13)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3193,6 +3194,7 @@ class _Named(CheckFinding):
 
     detail: str = ""
     again: str = ""
+    counts: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3201,6 +3203,7 @@ class _Answered(CheckFinding):
     a person answered `proceed` (ts-code-answered); the evidence names it after its first line."""
 
     again: str = ""
+    counts: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -3209,6 +3212,7 @@ class _Passed(CheckFinding):
     still fails (FTC-B9, FTC-B10); `again` is its evidence line."""
 
     again: str = ""
+    counts: str = ""
 
 
 FIX_COMMAND = "fix the code or the test until the command exits 0"
@@ -3397,7 +3401,7 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         how = "did not start" if second.not_started else "did not finish"
         cause = f"{NO_TIME}; " if _no_time(second) else ""
         return _Named(status="fail", criterion=criterion, place=place, detail=_names_line(cmd, gate),
-                      fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
+                      counts=f"{len(gate)}/0/none", fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
                       message=f"{head}: {cause}not compared: the second run {how}")
     named = set(traceability.failing_names(second, pattern))
     if _ran_nothing(second.tail) or (second.exit_code != 0 and not named.intersection(gate)):
@@ -3405,12 +3409,16 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
     stays = [n for n in gate if n in named]
     passed = [n for n in gate if n not in named]
     again = f"{label} exit {run.exit_code}: failed once and passed once: {_new_names(passed)}" if passed else ""
+    if passed and not getattr(ctx, "preview", False):
+        verification.record_flaky(Path(ctx.workdir), _task_id(ctx), passed)
+    counted = f"{len(gate)}/{len(passed)}"
     if not stays:
-        return _Passed(status="pass", criterion=criterion, place=place, again=again,
+        return _Passed(status="pass", criterion=criterion, place=place, again=again, counts=f"{counted}/none",
                        message=f"{head}: passed on the second run; {again}")
     if not ctx.git.base:
         return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again,
-                      detail=_names_line(cmd, stays), message=f"{head}: not compared: the run has no base commit")
+                      counts=f"{counted}/none", detail=_names_line(cmd, stays),
+                      message=f"{head}: not compared: the run has no base commit")
     at_base, fresh, unmade, left = [], [], [], False
     for name in stays:
         alone = traceability.run_named(Path(ctx.workdir), cmd, [name])
@@ -3425,8 +3433,9 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         else:
             fresh.append(name)
     shown = [n for n in stays if n not in at_base]
+    counts = f"{counted}/{len(at_base) if at_base or fresh else 'none'}"
     if fresh:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again,
+        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, counts=counts,
                       detail=_names_line(cmd, shown, len(stays)),
                       message=f"{head}: caused by the change: a failing test does not fail at the base commit")
     if left:
@@ -3434,28 +3443,28 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
     if unmade:
         how = "did not start" if unmade[0].not_started else "did not finish"
         cause = f"{NO_TIME}; " if any(map(_no_time, unmade)) else ""
-        return _Named(status="fail", criterion=criterion, place=place, again=again,
+        return _Named(status="fail", criterion=criterion, place=place, again=again, counts=counts,
                       fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, shown, len(stays)),
                       message=f"{head}: {cause}not compared: a run alone at the base commit {how}")
     return _environmental(
-        ctx, cmd, run, criterion, gate,
+        ctx, cmd, run, criterion, stays,
         f"{head}: environmental: every test that stays failing fails alone at the base commit",
-        f"{_names_line(cmd, stays)}; each fails at the base commit", again)
+        f"{_names_line(cmd, stays)}; each fails at the base commit", again, counts)
 
 
 def _environmental(ctx: Any, cmd: str, run: Any, criterion: str, gate_names: list[str] | None, message: str,
-                   detail: str, again: str = "") -> CheckFinding:
+                   detail: str, again: str = "", counts: str = "") -> CheckFinding:
     """A failure that no step can change, or the code gate's answered record of it (ts-code-answered)."""
     place = cmd[:80]
     signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
     record = _base_record(cmd, run.exit_code, signature)
     held = _base_answered(ctx, record, gate_names)
     if held is not None:
-        return _Answered(status="pass", criterion=criterion, place=place, again=again, message=(
+        return _Answered(status="pass", criterion=criterion, place=place, again=again, counts=counts, message=(
             f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
             f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
     return _Environmental(status="fail", criterion=criterion, place=place, message=message[:MESSAGE_LIMIT],
-                          fix=FIX_STANDS, record=record, detail=detail, again=again,
+                          fix=FIX_STANDS, record=record, detail=detail, again=again, counts=counts,
                           answered=_answered_names(gate_names) if gate_names is not None else "")
 
 
@@ -3493,6 +3502,7 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
     detail = ""
     by_names = empty = False
     no_time = False
+    old = "none"  # of the gate's failing tests, how many fail at the base; `none` when no base run judged
     if ctx.git.base:
         base = ctx.run(cmd, reuse=True, at_base=True, min_start_s=run.duration_s)
         _tally(ctx, cmd, base)
@@ -3502,6 +3512,8 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
         only_codes = f"`{cmd[:60]}`: only exit codes were compared (no failing names are declared for this command)"
         no_time = (base.not_started or base.timed_out or not base.finished) and _no_time(base)
         cause = f"{NO_TIME}; " if no_time else ""
+        if gate and not base.not_started and not base.timed_out and base.finished:
+            old = str(len(set(gate) & set(traceability.failing_names(base, pattern))))
         if base.not_started:
             why = f"{cause}not compared: the command could not start at the base commit"
         elif base.timed_out or not base.finished:
@@ -3535,10 +3547,12 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
         message = message[:MESSAGE_LIMIT]
     elif not gate:  # no output text beside the names
         message = f"{message}: {' '.join(str(run.tail or '').split())[-120:]}"
+    counts = f"{len(gate)}/0/{old}" if gate else ""
     if verdict == "environmental":
-        return _environmental(ctx, cmd, run, criterion, gate if by_names else None, message, detail)
+        return _environmental(ctx, cmd, run, criterion, gate if by_names else None, message, detail, counts=counts)
     fix = FIX_NO_TIME if no_time else FIX_EMPTY if empty else FIX_COMMAND
-    return _Named(status="fail", criterion=criterion, place=place, message=message, fix=fix, detail=detail)
+    return _Named(status="fail", criterion=criterion, place=place, message=message, fix=fix, detail=detail,
+                  counts=counts)
 
 
 MESSAGE_LIMIT = 200  # the engine clips a finding's message to 200 characters
@@ -3577,10 +3591,14 @@ def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, st
             f"the base: {_new_names(gate)}; {only} fail at the base only")
 
 
+def _task_id(ctx: Any) -> str:
+    return str((ctx.request or {}).get("task_id") or "task")
+
+
 def _left_out(ctx: Any) -> list[str]:
     """VCG-B1: the run's five notes, named by the task id in the folder of the triage note; read from nothing else."""
-    task = str((ctx.request or {}).get("task_id") or "task")
-    return verification.notes(task, verification.folder_of(checks.artifact_path(ctx, "triage_note")))
+    task = _task_id(ctx)
+    return verification.notes(task,verification.folder_of(checks.artifact_path(ctx, "triage_note")))
 
 
 def _tally(ctx: Any, cmd: str, run: Any) -> None:
@@ -3648,7 +3666,8 @@ def _unfinished_at_gate(ctx: Any, cmd: str, run: Any, criterion: str, compare: b
                   else f"`{cmd[:60]}`: no failing test was read at the gate")
     tail = "" if names else ": " + " ".join(str(run.tail or "").split())[-120:]
     return _Named(status="fail", criterion=criterion, place=cmd[:80], message=f"{note}exit {run.exit_code}{tail}",
-                  fix=FIX_NO_TIME if run.timed_out else FIX_COMMAND, detail=detail)
+                  fix=FIX_NO_TIME if run.timed_out else FIX_COMMAND, detail=detail,
+                  counts=f"{len(names)}/0/none" if names else "")
 
 
 def _verify(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False) -> list[CheckFinding]:
@@ -4038,7 +4057,7 @@ def code_check(ctx: Any) -> Any:
     res = _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines,
                   placed=_place_lines(ctx, plan, links))
     res.evidence = _with_adjustment(res.evidence, ctx, "code")
-    res.facts = _base_facts(ctx, res, found)
+    res.facts = {**_base_facts(ctx, res, found), **_count_facts(ctx, res, found)}  # the records first (20 facts)
     if not ctx.preview and not any(f.status == "fail" for f in verified):  # VCG-B4: the list this pass passed
         res.facts = {**res.facts, **verification.list_facts(plan.commands)}
     return res
@@ -4049,13 +4068,39 @@ def _base_facts(ctx: Any, res: Any, found: list[CheckFinding]) -> dict[str, str]
     environmental, which a `proceed` answer to its pause stands for at the later gates of the run (ts-code-answered)."""
     if not res.environmental or ctx.preview:
         return {}
-    kept = [f for f in found if isinstance(f, _Environmental) and f.record][:RECORDS_KEPT]
     facts: dict[str, str] = {}
-    for n, f in enumerate(kept, start=1):
+    for n, f in enumerate(_recorded(found), start=1):
         facts[f"{BASE_FACT}{n}"] = f.record
-        if f.answered:
-            facts[f"{NAMES_FACT}{n}"] = f.answered
+        # the answered digests, then the command's counts: that token is no digest, so `_base_answered` skips it
+        held = " ".join(x for x in (f.answered, f"counts={f.counts}" if f.counts else "") if x)
+        if held:
+            facts[f"{NAMES_FACT}{n}"] = held
     return facts
+
+
+def _recorded(found: list[CheckFinding]) -> list[_Environmental]:
+    """The environmental commands that get a record."""
+    return [f for f in found if isinstance(f, _Environmental) and f.record][:RECORDS_KEPT]
+
+
+def _count_facts(ctx: Any, res: Any, found: list[CheckFinding]) -> dict[str, str]:
+    """FTC-B13: the counts of each failed command with read names that has no record to hold them, as facts
+    `failing-tests-<n>` of whole entries within 200 characters. `res` is None at a gate that records nothing."""
+    if ctx.preview:
+        return {}
+    recorded = {id(f) for f in _recorded(found)} if res is not None and res.environmental else set()
+    lines: list[str] = []
+    for f in found:
+        counts = getattr(f, "counts", "")
+        if not counts or id(f) in recorded:
+            continue
+        failed, again, base = counts.split("/")
+        entry = f"failed={failed} passed_again={again} base={base} {f.place[:60]}"
+        if lines and len(lines[-1]) + 2 + len(entry) <= 200:
+            lines[-1] = f"{lines[-1]}; {entry}"
+        else:
+            lines.append(entry)
+    return {f"failing-tests-{n}": line for n, line in enumerate(lines, start=1)}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -4309,14 +4354,18 @@ def outcome_check(ctx: Any) -> Any:
     gaps = [f.message.split()[0] for f in found if f.criterion == "ts-traced" and f.status == "maybe"]
     found = [f for f in found if not (f.criterion == "ts-traced" and f.status == "maybe")] + [
         f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
-    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True, matrix=matrix_lines,
+    passed_again = verification.read_flaky(Path(ctx.workdir), _task_id(ctx))  # FTC-B14
+    flaky = [f"The gates counted these tests as failed once and passed once: {_new_names(passed_again)}"
+             ] if passed_again else []
+    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, *flaky, push], pause=True, matrix=matrix_lines,
                   commands=command_lines)
     res.evidence = _with_adjustment(res.evidence, ctx, "outcome")
     collateral = sum(1 for f in found if f.criterion == "ts-collateral" and f.status == "maybe")
-    # the starts and the seconds first (VCG-B5), then the count of collateral edits (FSI-B10), then the gaps: the engine
-    # keeps 20 facts of 200 characters
-    res.facts = {**verification.tally_facts(Path(ctx.workdir)), "collateral-edits": str(collateral),
-                 **dict(list(_gap_facts(gaps).items())[:17])}
+    # the starts and the seconds first (VCG-B5), then the count of collateral edits (FSI-B10), the counts of the failed
+    # commands (FTC-B13), then the gaps: the engine keeps 20 facts of 200 characters
+    counts = _count_facts(ctx, None, found)
+    res.facts = {**verification.tally_facts(Path(ctx.workdir)), "collateral-edits": str(collateral), **counts,
+                 **dict(list(_gap_facts(gaps).items())[:max(0, 17 - len(counts))])}
     return res
 
 
