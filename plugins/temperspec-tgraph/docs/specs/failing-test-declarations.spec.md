@@ -32,21 +32,22 @@ WHEN the `names` value of a `test_file_failures` entry is not text, is empty, is
 
 ### RCM-B19 A repository declares how failing tests are run by name
 
-WHEN a `test_file_failures` entry with a `names` pattern gives a `run_named` text that holds `{names}` as a word of its own once THE code check and the outcome check SHALL run failing tests of that entry's command by name with that text, each name as one word in place of `{names}` and the entry's command in place of `{command}`, in the folder a leading `cd <folder> &&` names.
+WHEN a `test_file_failures` entry that has a `names` pattern and declares how the runner ends when a test failed ([RCM-B15](repository-commands.spec.md)) gives a `run_named` text that holds `{names}` as a word of its own once THE code check and the outcome check SHALL run failing tests of that entry's command by name with that text, each name as one word in place of `{names}` and the entry's command in place of `{command}`, in the folder a leading `cd <folder> &&` names.
 
-- GIVEN `run_named` `{command} -n 0 {names}` for `python -m pytest` WHEN a test `tests/test_a.py::test_x` of `python -m pytest -q tests` is run by name THEN `python -m pytest -n 0 tests/test_a.py::test_x` runs, without `-q tests`
-- GIVEN `run_named` `{command} {names}` for `cd web && npm test --` WHEN a test `a` is run by name THEN `npm test -- a` runs in the folder `web`
+- GIVEN an entry for `python -m pytest` with `exit_codes` `[1]` and `run_named` `{command} -n 0 {names}` WHEN a test `tests/test_a.py::test_x` of `python -m pytest -q tests` is run by name THEN `python -m pytest -n 0 tests/test_a.py::test_x` runs, without `-q tests`
+- GIVEN such an entry for `cd web && npm test --` with `run_named` `{command} {names}` WHEN a test `a` is run by name THEN `npm test -- a` runs in the folder `web`
 
-### RCM-B20 A named run that cannot be read declares none
+### RCM-B20 A named run that cannot be used declares none
 
-WHEN a `run_named` value is not text, does not hold `{names}` as a word of its own exactly once, is in an entry with no `names` pattern, or gives a command that starts with no command listed under `commands` THE code check and the outcome check SHALL read the entry as declaring no run of named tests.
+WHEN a `run_named` value is not text, does not hold `{names}` as a word of its own exactly once, is in an entry with no `names` pattern or with no declared end of a failed test ([RCM-B15](repository-commands.spec.md)), or gives a command that starts with no command listed under `commands` THE code check and the outcome check SHALL read the entry as declaring no run of named tests.
 
 - GIVEN entries whose `run_named` is `7`, `{command}`, `{command} {names} {names}` and `{command} --only={names}` WHEN the code check reads them THEN each declares no run of named tests
 - GIVEN an entry whose `run_named` is `make one {names}` while `commands` list no command it starts with WHEN the code check reads it THEN the entry declares no run of named tests, and its `names` pattern is read as RCM-B16 says
+- GIVEN an entry with `names` and `run_named` and neither `exit_codes` nor `pattern` WHEN the code check reads it THEN the entry declares no run of named tests
 
 ## Acceptance criteria
 
 - RCM-AC16 (RCM-B16): For a repository whose `test_file_commands` list `python -m pytest` and whose `test_file_failures` entry for it gives the `names` pattern `^FAILED (\S+)`, the code check reads the names `tests/test_a.py::test_x` and `tests/test_b.py::test_y` from a run of `python -m pytest -q tests` that prints a `FAILED` line for each, reads a name printed on the first line of a long output and a second time at its end as one name, reads no names for `python3 -m pytest`, and reads none for a command that `test_file_commands` does not list
 - RCM-AC17 (RCM-B17): An entry whose `names` is not a valid regular expression, has no capture group, has two, or is not text declares no reading of failing test names, and the same entry's `exit_codes` and `pattern` are read as [RCM-AC15](repository-commands.spec.md) says
-- RCM-AC19 (RCM-B19): For a repository whose entry for `python -m pytest` gives `run_named` `{command} -n 0 {names}`, the code check runs a failing test of `python -m pytest -q tests` by name as `python -m pytest -n 0` followed by the name, and for an entry of `cd web && npm test --` with `{command} {names}` it runs `npm test --` and the name in the folder `web`
-- RCM-AC20 (RCM-B20): Entries whose `run_named` is not text, holds no `{names}`, holds it twice or inside a word, gives an undeclared command or has no `names` pattern declare no run of named tests, and their other values are read as [RCM-AC15](repository-commands.spec.md) and RCM-AC16 say
+- RCM-AC19 (RCM-B19): For a repository whose entry for `python -m pytest` gives `exit_codes` `[1]`, a `names` pattern and `run_named` `{command} -n 0 {names}`, the code check runs a failing test of `python -m pytest -q tests` by name as `python -m pytest -n 0` followed by the name, and for such an entry of `cd web && npm test --` with `{command} {names}` it runs `npm test --` and the name in the folder `web`
+- RCM-AC20 (RCM-B20): Entries whose `run_named` is not text, holds no `{names}`, holds it twice or inside a word or gives an undeclared command, and entries with no `names` pattern or with neither `exit_codes` nor `pattern`, declare no run of named tests, and their other values are read as [RCM-AC15](repository-commands.spec.md) and RCM-AC16 say

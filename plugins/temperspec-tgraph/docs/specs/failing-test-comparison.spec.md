@@ -12,7 +12,7 @@ The person who answers a pause for an environmental result, the person who reads
 
 - `failing-test-declarations.spec.md`: how a repository declares the reading of failing test names and how failing tests are run by name (RCM-B16, RCM-B17, RCM-B19)
 - `repository-commands.spec.md`: how a repository declares the way a test runner ends when a test failed (RCM-B15)
-- `code.spec.md`: the judgements beside the names, a base run that exits 0 or does not finish and a command that ran no test (the package facts `ts-code-passes`, `ts-code-nobase` and `ts-code-empty`), the judgement where no reading is declared (`ts-code-base`) and the record of an answer (`ts-code-signature`, `ts-code-answered`)
+- `code.spec.md`: the judgements beside the names, a base run that exits 0 or does not finish and a command that ran no test (the package facts `ts-code-passes`, `ts-code-nobase` and `ts-code-empty`), the wording for a run that found no time left (`ts-code-notime`), the judgement where no reading is declared (`ts-code-base`) and the record of an answer (`ts-code-signature`, `ts-code-answered`)
 - `runner-not-started.spec.md`: a command whose runner did not start is judged by it and not by the names (RNS-B2)
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: which words a command can be given (CHK-B11)
 - `../../../tempergraph/docs/specs/outside-command-results.spec.md`: an outside source's answer is the command's run (OCR-B11)
@@ -42,11 +42,11 @@ WHEN a verification command with a declared reading fails at the gate and a test
 - GIVEN a test `a` that fails twice at the gate and that the base commit does not hold, so that its run alone there runs no test WHEN the code check compares THEN the check fails
 - GIVEN a command compared whole that fails `a` at the gate and ends at the base with a non-zero exit code before any test ran, so that no failing test is read there WHEN the code check compares THEN the check fails
 
-### FTC-B3 The evidence names the tests that the check does not find at the base
+### FTC-B3 The evidence names the failing tests and counts the rest
 
-WHEN the code check fails a verification command with a declared reading at the gate, having read at least one failing test from its output, THE code check SHALL give evidence that names the tests that stay failing and that it did not find failing at the run's base commit, in the order the output first gives them, at most 5 of them, each cut after 120 characters, and then how many others there are, and holds no other text of the command's output beside the names that FTC-B9 gives.
+WHEN the code check fails a verification command with a declared reading at the gate, having read at least one failing test from its output, THE code check SHALL give evidence that names the tests that stay failing and are not found failing at the run's base commit, at most the first 5 in the order the output first gives them, each cut after 120 characters, then says how many other tests stay failing, if any do, and holds no other text of the command's output beside the names that FTC-B9 gives.
 
-- GIVEN 7 failing tests of which 2 also fail at the base WHEN the code check fails the command THEN the evidence names the other 5 and gives no count of others
+- GIVEN 7 failing tests of which 2 also fail at the base WHEN the code check fails the command THEN the evidence names the other 5 and says that there are 2 others
 - GIVEN 7 failing tests and a base run that exits 0 WHEN the code check fails the command THEN the evidence names 5 of them and says that there are 2 others
 - GIVEN 7 failing tests and no time left for the run at the base WHEN the code check fails the command THEN the evidence names 5 of them, says that there are 2 others and holds no line of an assertion message the output printed
 
@@ -80,7 +80,7 @@ WHEN a command with a declared run of named tests ([RCM-B19](failing-test-declar
 
 - GIVEN a command that fails tests `a` and `b` WHEN the code check judges it THEN it runs `a` and `b` by name once, on the machine, and runs no other test of the command a second time
 - GIVEN 11 failing tests, or a failing name with a space, a shell character or a leading `-` or `/`, or with a part `..` WHEN the code check judges the command THEN it runs no test by name and compares the whole command (FTC-B12)
-- GIVEN a command that ran no test, or whose exit code or last lines do not show a test fail as its entry declares ([RCM-B15](repository-commands.spec.md)) WHEN the code check judges it THEN it runs no test by name and compares the whole command (FTC-B12)
+- GIVEN a command that ran no test, one whose exit code or last lines do not show a test fail as its entry declares ([RCM-B15](repository-commands.spec.md)), or one whose entry declares neither `exit_codes` nor `pattern`, so that it declares no run of named tests ([RCM-B20](failing-test-declarations.spec.md)), WHEN the code check judges it THEN it runs no test by name and compares the whole command (FTC-B12)
 
 ### FTC-B8 A test that passes on the second run failed once and passed once
 
@@ -88,7 +88,7 @@ WHEN the second run finishes, having run a test, and it exits 0 or names a given
 
 - GIVEN a second run of `a` and `b` that names `b` and not `a` WHEN the code check reads it THEN `a` failed once and passed once and `b` stays failing
 - GIVEN a second run of `a` that exits 0 WHEN the code check reads it THEN `a` failed once and passed once
-- GIVEN a second run that is killed, finds no time left, runs no test, or exits non-zero and names no given test WHEN the code check reads it THEN no test is counted as passed, and the command is compared whole (FTC-B12)
+- GIVEN a second run that runs no test, or exits non-zero and names no given test WHEN the code check reads it THEN no test is counted as passed, and the command is compared whole (FTC-B12)
 
 ### FTC-B9 A test that failed once and passed once is named apart
 
@@ -114,7 +114,7 @@ WHEN a test has failed in the gate run and in the second run and its command is 
 
 ### FTC-B12 The whole command runs at the base where tests cannot be settled by name
 
-WHEN a verification command with a declared reading fails at the gate and its failing tests are not run by name, or the second run counts none of them as passed or failed twice, THE code check SHALL compare it by one run of the whole command at the run's base commit, save as FTC-B16 says.
+WHEN a verification command with a declared reading finishes at the gate with a non-zero exit and its failing tests are not run by name (FTC-B7), or their second run finishes having run no test, or exits non-zero naming none of them, THE code check SHALL compare it by one run of the whole command at the run's base commit.
 
 - GIVEN a repository that declares no run of named tests WHEN a command fails with 2 failing tests THEN the command runs once at the base commit and no test is run by name
 - GIVEN 11 failing tests, or no failing test read, WHEN the code check judges the command THEN it runs the whole command at the base commit
@@ -122,7 +122,7 @@ WHEN a verification command with a declared reading fails at the gate and its fa
 
 ### FTC-B13 The check keeps the counts of a failed command
 
-WHEN the code check judges a failed verification command from whose output it read failing tests THE code check SHALL keep among the facts of the check, for that command, how many tests failed, how many of them failed once and passed once and how many it found failing at the run's base commit, or that it compared none, with no test name.
+WHEN the code check judges a verification command whose gate run failed and from whose output it read failing tests THE code check SHALL keep among the facts of the check, for that command, how many tests failed, how many of them failed once and passed once and how many of them it found failing at the run's base commit, or that it compared none, with no test name.
 
 - GIVEN a command with 3 failing tests of which 1 passes the second run and 1 of the other 2 fails at the base WHEN the check returns THEN its fact says 3 failed, 1 passed on the second run and 1 failed at the base
 - GIVEN a command whose failing tests all pass the second run WHEN the check returns THEN its fact says that no test was compared with the base
@@ -141,28 +141,30 @@ WHEN an outside source's answer is used as the run of a verification command wit
 
 - GIVEN an answer that fails with 2 failing names and a repository with a declared run of named tests WHEN the code check judges it THEN it runs the 2 tests by name on the machine
 - GIVEN an answer whose failing test fails on the second run on the machine and does not fail alone at the base WHEN the code check judges it THEN the check fails and names the test
+- GIVEN an answer that fails with no line the reading matches WHEN the code check judges it THEN it compares the whole command at the run's base commit, as for such a run on the machine (FTC-B12)
 
-### FTC-B16 An outside answer that names no failing test fails without a run at the base
+### FTC-B17 A second run that gives no result fails the check with no run at the base
 
-WHEN an outside source's answer fails a verification command with a declared reading, names no failing test, and neither ran no test nor shows a missing module, THE code check SHALL fail the check without running the command at the run's base commit.
+WHEN a gate's second run does not start or does not finish THE code check SHALL fail the check, so that the code step retries, and start nothing for the command at the run's base commit.
 
-- GIVEN an outside answer that exits 1 with no line the reading matches WHEN the code check judges it THEN the check fails, its evidence says that no failing test was read and the command is not run at the base commit
-- GIVEN a run of the same command on the machine with the same output WHEN the code check judges it THEN the command is run at the base commit (FTC-B12)
+- GIVEN tests `a` and `b` that fail and a second run that finds no time left WHEN the code check judges the command THEN the check fails, its evidence names `a` and `b` and says that no time was left ([ts-code-notime](code.spec.md)), and nothing runs at the base commit
+- GIVEN a second run that the engine ends at its limit WHEN the code check judges the command THEN no test is counted as passed and nothing runs at the base commit
 
 ## Acceptance criteria
 
 - FTC-AC1 (FTC-B1): In a stand-in run of a repository that declares a reading, the code check returns an environmental result for a command whose tests that stay failing also fail at the run's base commit, both when the whole command is compared, with the same and with a different exit code, and when each test is run alone there, and does not for a command with one more test failing at the gate
 - FTC-AC2 (FTC-B2): In a stand-in run of such a repository, the code check fails a command that has a test failing at the gate and not at the run's base commit and the code step retries, also when the base run names no failing test or the test is not at the base commit
-- FTC-AC3 (FTC-B3): With 7 failing tests at the gate, the evidence of the failure names 5 and says that there are 2 others, for a base run that exits 0 and for one for which no time is left, names only the 5 that the base does not fail when 2 of the 7 also fail there, and holds no other line of the command's output
+- FTC-AC3 (FTC-B3): With 7 failing tests at the gate, the evidence of the failure names 5 and says that there are 2 others, for a base run that exits 0, for one for which no time is left and for one that also fails 2 of the 7, where the 5 named are those the base does not fail, and it holds no other line of the command's output
 - FTC-AC4 (FTC-B4): In a stand-in run of such a repository, a command that fails at the gate with an output that names no failing test fails the check with evidence that says that no failing test was read, a collection error with the same exit code at the base is reported as verifying nothing, and the same output with no declared reading gives an environmental result
 - FTC-AC5 (FTC-B5): The evidence of the environmental result of FTC-AC1 names the tests that stay failing and says that each fails at the run's base commit, and, where the whole command ran there, gives the number of tests failing at the base and counts those not at the gate without naming one
 - FTC-AC6 (FTC-B6): In a stand-in run whose code gate recorded a `proceed` answer for a command with a declared reading, a later gate passes the command when the tests that stay failing are inside those the answer was given for and returns an environmental result when one is outside them
-- FTC-AC7 (FTC-B7): In a stand-in run of a repository that declares a run of named tests, a command with 1 failing test is followed by one run of that test by name on the machine and no other run of the command at the gate; a command with 11 failing tests, a failing name with a space, one with a leading `-` and a run that ran no test get no run by name
+- FTC-AC7 (FTC-B7): In a stand-in run of a repository that declares a run of named tests, a command with 1 failing test is followed by one run of that test by name on the machine and no other run of the command at the gate; a command with 11 failing tests, a failing name with a space, one with a leading `-`, a run that ran no test, one that did not end as declared for a failed test and a command whose entry declares neither `exit_codes` nor `pattern` get no run by name
 - FTC-AC8 (FTC-B8, FTC-B10): In a stand-in run, a command whose only failing test passes the second run passes its criterion, is not run at the base commit and sends the code step no retry; a command with one test that passes it and one that fails twice does not pass
 - FTC-AC9 (FTC-B9): The finding of the first command of FTC-AC8 names the test and says that it failed once and passed once, and in the second command that test is named apart from the failing one and no fix asks to change code for it
 - FTC-AC10 (FTC-B11): In a stand-in run, each test that fails twice is run alone at the run's base commit and the whole command is not; a test the base commit does not hold fails the check, and one that fails alone there gives an environmental result
-- FTC-AC11 (FTC-B12): In a stand-in run, the whole command runs once at the run's base commit where no run of named tests is declared, where there are 11 failing tests and where the second run runs none of the named tests
+- FTC-AC11 (FTC-B12): In a stand-in run, the whole command runs once at the run's base commit where no run of named tests is declared, where there are 11 failing tests, where the second run runs none of the named tests and where it exits non-zero naming none of them
 - FTC-AC12 (FTC-B13): The facts of the check of a stand-in run with 3 failing tests, 1 passing the second run and 1 of the others failing at the base, give the counts 3, 1 and 1 for the command and hold no test name
 - FTC-AC13 (FTC-B14): The outcome check of a stand-in run whose code gate counted a test as failed once and passed once, and whose own runs pass, names it so in its evidence
 - FTC-AC14 (FTC-B15): In a stand-in run whose outside source answers a command with two failing names, the check runs those two tests by name on the machine and judges each by that run and, if it fails twice, by its run alone at the base commit
-- FTC-AC15 (FTC-B16): In a stand-in run whose outside source answers a command of a repository that declares a reading with a failing answer that names no test, the code check fails the check with no run at the run's base commit
+- FTC-AC16 (FTC-B15, FTC-B12): In a stand-in run whose outside source answers a command of a repository that declares a reading with a failing answer that names no test, the whole command runs once at the run's base commit and the code check fails the check
+- FTC-AC17 (FTC-B17): In a stand-in run whose second run finds no time left, the code check fails the check, its evidence names the failing tests and says that no time was left, and nothing runs at the run's base commit

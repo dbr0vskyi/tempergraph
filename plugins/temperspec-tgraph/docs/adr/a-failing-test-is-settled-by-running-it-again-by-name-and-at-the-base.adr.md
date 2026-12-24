@@ -4,7 +4,7 @@ Stands beside [`a-command-whose-runner-did-not-start-is-environmental`](a-comman
 
 ## Context
 
-A verification command that fails at a gate is compared with the run's base commit by running the whole command there, and a test that fails by chance decides the verdict. On this repository 125 of 412 whole-suite runs at the gates failed, 68 of them with one to three failing tests, and in 86 of 106 reported failures the step was told only the last 120 characters of the output (`batch-queue/tasks/fr1-a-failed-test-suite-is-settled-by-running-its-failing-tests-again-and-the-step-is-told-every-name.md`, lines 11-14). The task asks to run the failing tests again alone and to compare them by name, which contradicts the accepted record. The pause of this run's discovery was answered by the operating agent, not by the owner: follow the criteria and replace the record. This record is proposed until the owner accepts or refuses it. It replaces [`a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`](a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md) whole. It does not replace the record named above.
+A verification command that fails at a gate is compared with the run's base commit by running the whole command there, and a test that fails by chance decides the verdict. In all stored runs of temperspec on the operator's machine, 125 of 412 whole-suite runs at the gates failed, 68 of them with one to three failing tests, and in 86 of 106 reported failures the step was told only the last 120 characters of the output (`batch-queue/tasks/fr1-a-failed-test-suite-is-settled-by-running-its-failing-tests-again-and-the-step-is-told-every-name.md`, lines 11-14). The task asks to run the failing tests again alone and to compare them by name, which contradicts the accepted record. The pause of this run's discovery was answered by the operating agent, not by the owner: follow the criteria and replace the record. This record is proposed until the owner accepts or refuses it. It replaces [`a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`](a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md) whole. It does not replace the record named above.
 
 ## Current state
 
@@ -51,19 +51,18 @@ For: F5, F7. Against: F4, since every chance failure of a suite waits for a pers
 
 We will take option B. The code check runs every verification command itself, whatever the step reported, and judges a command that finished at the gate with a non-zero exit as follows; the outcome gate does the same (`failing-test-comparison.spec.md`, `code.spec.md`, OGT-B16).
 
-- With a declared reading and a declared run of named tests, up to ten failing tests run once more by name. A test that passes then is named as failed once and passed once, and a command whose tests all do passes. Each test that fails twice runs alone at the base, and one that does not fail there is the change's own.
-- Otherwise, where a reading is declared, one run of the whole command at the base, once a visit, decides by names: environmental when every test failing at the gate fails there, whatever the exit codes, and otherwise a retry that names the tests not failing there. A gate output that names no failing test is a retry that says so.
+- With a declared reading and a declared run of named tests, up to ten failing tests run once more by name. A test that passes then is named as failed once and passed once, and a command whose tests all do passes. Each test that fails twice runs alone at the base, and one that does not fail there is the change's own. A second run that does not start or finish fails the check with no run at the base.
+- Otherwise, where a reading is declared, one run of the whole command at the base, once a visit, decides by names: environmental when every test failing at the gate fails there, whatever the exit codes, and otherwise a retry that names up to five of the tests not failing there and counts the other failing ones. A gate output that names no failing test is a retry that says so.
 - With no declared reading a command is environmental when the base run exits non-zero and either the exit code is the same as at the gate or no path the run changed appears in the gate's last lines; the evidence says that only exit codes were compared.
 - A command is retried when it exits 0 at the base or could not be compared; a comparison not made for lack of time says so and does not ask the step to change code. A command that ran no test is "verified nothing".
 - The check as a whole is environmental only when every failing finding is; otherwise it lists only what the code step can fix, and its evidence still names the environmental command.
 - A `proceed` answer stands at a later gate, for a command with a declared reading, only for tests among those that stayed failing when it was given.
-- A failing answer of an outside source is settled by its names in the same way; one that names no failing test fails without a run at the base.
+- A failing answer of an outside source is settled by its names in the same way. One that names no failing test is compared by the whole command at the base: the cheaper check, a run-first command of its folder, ran before the source was asked (VCG-B13).
 
 ## Decision rationale
 
 - C1 is met: with no declared reading nothing changes. C2 is met: the test is named in a finding and in the outcome evidence and counted, and the step is not asked to fix it. C3 is met: names are read by the repository's pattern, and the named run is the repository's text.
 - C4 is met: a base run is of one test, or of the whole command only where names do not serve. C5 is met. C6 is met: the package asks the engine for runs it already makes.
-- A failing outside answer that names no test runs nothing at the base because every result of such a run would still fail the check; the evidence then does not say what the base does.
 - F1 is met: a test failing at the gate and not at the base fails the check. F2 and F6 are met: finding, evidence and counts name what was compared. F3 is met. F4 and F5 are met: a chance failure costs the named runs, and one run does not decide alone.
 - F7 is given up in part: an intermittent defect passes the gate that saw it, with its name shown. C is turned down against F4.
 
@@ -72,12 +71,13 @@ We will take option B. The code check runs every verification command itself, wh
 - A chance failure in a long suite costs the named runs and not a run of the whole suite at the base.
 - A command can pass a gate although its first run failed; the finding, the outcome evidence and the facts say so.
 - The check keeps counts that a reader can total over runs.
+- A second run that gives no result retries a failure the base may also show.
 
 ## Risks
 
 - A defect that shows only sometimes, or only after another test, passes its second run. Limited by: the test is named at the gate and at the outcome and counted. Noticed by: the same name in several runs, or a failure where the repository runs the whole suite.
-- A command that also fails for a reason no test name shows, such as a coverage threshold, is passed. Limited by: the second run is made only when the run ends as declared for a failed test (RCM-B15), and a repository declares no named run for a command with another verdict. Noticed by: the repository's own checks outside the gate.
-- A named run that runs other tests, or stops at the first failure, reads tests that did not run as passed once. Limited by: the declaration is reviewed with the repository's code, and a test that fails again keeps the command failing. Noticed by: such a name failing again.
+- A command that also fails for a reason no test name shows, such as a coverage threshold, is passed. Limited by: the run must end as declared for a failed test (RCM-B15), and a repository declares no named run for a command with another verdict. Noticed by: the repository's own checks outside the gate.
+- A named run that runs other tests, or stops at the first failure, reads tests that did not run as passed once. Limited by: the declaration is reviewed with the repository's code. Noticed by: such a name failing again.
 - A test run alone at the base fails for another reason, or cannot run there, and is judged wrongly. Limited by: an environmental result pauses a person, and a retry names the test. Noticed by: a person who finds the base failing differently.
 
 ## Assumptions

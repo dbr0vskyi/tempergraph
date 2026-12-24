@@ -99,7 +99,7 @@ WHEN a gate's check starts no verification command because of VCG-B6 or VCG-B7 T
 
 ### VCG-B10 A criterion decided after the commands is never passed on an attempt that started none
 
-WHEN the code gate's check, or the preview of it, starts no verification command because of VCG-B6, or no long command of a folder because of VCG-B14, THE code gate SHALL list `ts-code-proof`, `ts-code-without` and `ts-code-covered`, the criteria it decides after the verification commands, as not decided on this attempt and give none of them a pass, save that [PTB-B18](proving-tests-at-the-base.spec.md) may grade `ts-code-without` not applicable.
+WHEN the code gate's check, or the preview of it, starts no verification command because of VCG-B6, or holds back a start because of VCG-B14, THE code gate SHALL list `ts-code-proof`, `ts-code-without` and `ts-code-covered`, the criteria it decides after the verification commands, as not decided on this attempt and give none of them a pass, save that [PTB-B18](proving-tests-at-the-base.spec.md) may grade `ts-code-without` not applicable.
 
 - GIVEN a code gate whose check fails `ts-code-lane` WHEN the check runs THEN its result holds for each of the three criteria a finding that is no pass and says it was not decided on this attempt
 - GIVEN a run-first command that fails and keeps a long command of its folder from starting WHEN the code check returns THEN `ts-code-proof` and `ts-code-covered` are listed as not decided and `ts-code-without` gets no pass
@@ -107,14 +107,14 @@ WHEN the code gate's check, or the preview of it, starts no verification command
 
 ### VCG-B11 The code gate records nothing of a verification outcome on an attempt that started no command
 
-WHEN the code gate's check starts no verification command because of VCG-B6, or no long command of a folder because of VCG-B14, THE code gate SHALL record no list of passed verification commands (VCG-B4) and no `Base proof:` line ([PTB-B21](proving-tests-at-the-base.spec.md)).
+WHEN the code gate's check starts no verification command because of VCG-B6, or holds back a start because of VCG-B14, THE code gate SHALL record no list of passed verification commands (VCG-B4) and no `Base proof:` line ([PTB-B21](proving-tests-at-the-base.spec.md)).
 
 - GIVEN a code gate whose check fails `ts-code-named`, or whose run-first command fails and holds back a long command WHEN the check runs THEN its facts hold no list of passed commands and its evidence holds no `Base proof:` line
 - GIVEN the next attempt, which passes every criterion and whose commands pass WHEN the check runs THEN its facts hold the list of the plan's commands that VCG-B4 compares
 
 ### VCG-B12 A statement that a command need not run does not keep it from starting
 
-WHEN a step's report, the plan, a note or a setting states that a verification command need not run THE gate's check SHALL start the command, or answer it from a stored run of the same tree, unless a criterion that needs no verification command failed on the tree the check judges (VCG-B6, VCG-B7), the plan's list holds a command the gate refuses (VCG-B3) or a run-first command of its folder failed (VCG-B14).
+WHEN a step's report, the plan, a note or a setting states that a verification command need not run THE gate's check SHALL start the command, or answer it from a stored run of the same tree, unless a criterion that needs no verification command failed on the tree the check judges (VCG-B6, VCG-B7), the plan's list holds a command the gate refuses (VCG-B3) or a failed run-first command holds it back (VCG-B14).
 
 - GIVEN a code report and a plan that both say a command need not run, and every criterion that needs no verification command passing WHEN the code gate's check runs THEN the command starts once
 - GIVEN the same report and plan and a failing `ts-code-named` WHEN the check runs THEN no command starts and the check fails with the finding of `ts-code-named`
