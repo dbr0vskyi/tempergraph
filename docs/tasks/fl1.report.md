@@ -182,7 +182,7 @@ Made by the landing review on `ubuntu-latest` (4 cores), Python 3.12, installed 
 | Hook helper tests and the criterion text test | 0 of 50 each | 0 of 50 each | not in the old form | not in the old form |
 | Slowest tests (PTS-AC7) | 0 of 50 | 0 of 50 | 0 of 50 | 0 of 50 |
 
-On the CI machine the old forms failed once in 400 rounds of the five old tests (the preview, alone); the busy processes did not make any old form fail there. The new forms failed in none of 50 rounds of any of their tests, alone or loaded.
+On the CI machine the old forms failed once in all their rounds (the preview, alone, 1 of 50); the busy processes did not make any old form fail there. The new forms failed in none of 50 rounds of any of their tests, alone or loaded.
 
 ## Deliberate faults, new form against old (landing review)
 
