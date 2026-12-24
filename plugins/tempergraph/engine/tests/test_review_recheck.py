@@ -119,9 +119,9 @@ def test_srv_ac63_recheck_prints_the_moves_and_writes_nothing(
     started(root, "R-1")
     said = graded("UNVERIFIABLE", evidence=f"the claim cites {WEB}")
     dropped = (stored("judge_unread"), stored("judge_out_of_reach"))
-    write_session(root, "draft.1.judge", said=said, task="R-1", later=1)
-    write_session(root, "draft.2.judge", said=said, task="R-1")
-    write_session(root, "draft.3.judge", said=said, task="R-1")
+    write_session(root, "draft.1.judge", said=said, task="R-1", later=1, refused=1)
+    write_session(root, "draft.2.judge", said=said, task="R-1", refused=1)
+    write_session(root, "draft.3.judge", said=said, task="R-1", refused=1)
     write_session(root, "draft.4.judge", said=said, task="R-1")  # its logs are pruned, its digest stays
     for name in ("activity.jsonl", "raw.jsonl"):
         (run_dir(root, "demo", "R-1") / "sessions" / "draft.4.judge" / name).unlink()
@@ -136,9 +136,11 @@ def test_srv_ac63_recheck_prints_the_moves_and_writes_nothing(
     done(root, "R-1", "draft.4.judge", dropped[1], old=True)
     done(root, "R-1", "draft.5.judge", dropped[1], old=True)  # no stored digest
     done(root, "R-1", "draft.1.step", stored("made_up"), old=True)
-    evidence = review.review_dir(root, "demo", "R-1") / "draft.1.judge.json"
-    evidence.parent.mkdir(parents=True)
-    evidence.write_text(json.dumps({"session_key": "draft.1.judge", "observations": list(first)}), encoding="utf-8")
+    evidence = review.review_dir(root, "demo", "R-1")  # each review left one, with the size of its view
+    evidence.mkdir(parents=True)
+    for key, seen in (("draft.1.judge", first), ("draft.2.judge", dropped), ("draft.3.judge", dropped)):
+        (evidence / f"{key}.json").write_text(json.dumps(
+            {"session_key": key, "view_chars": 2000, "observations": list(seen)}), encoding="utf-8")
 
     def state() -> dict[str, bytes]:
         return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -159,3 +161,54 @@ def test_srv_ac63_recheck_prints_the_moves_and_writes_nothing(
     assert [d["reason"] for d in shown["sessions"][0]["dropped"]] == ["not_recorded"] * 3
     code, doc, _ = cli(repo, None, "improve", "review", "recheck", "demo", "--version", "9.9.9", "--json")
     assert code == 0 and doc["moves"] == []
+
+
+def as_stored_before(root: Path, task: str) -> None:
+    """The run's reviews as the writer left them before `view_turns` and reason words were."""
+    path = review.loop_log(root, "demo", task)
+    records = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()]
+    for r in records:
+        r.pop("view_turns", None)
+        for o in r.get("observations") or []:
+            o.pop("reason", None)
+    path.write_text("".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+
+
+@pytest.mark.parametrize(("view", "unread", "shallow"), [
+    # turn 1 was cut; the last turn but one is at or after a turn a kept observation cites
+    pytest.param("cut", (1, 0, 0, 1), (0, 0, 0, 0), id="earliest turns cut for size"),
+    pytest.param("reviewed again", (1, 0, 0, 1), (0, 0, 0, 0), id="the evidence holds a later, smaller view"),
+    pytest.param("intent cut", (0, 0, 0, 0), (0, 0, 0, 0), id="the brief left no turn"),
+    pytest.param("whole", (2, 0, 0, 0), (0, 0, 0, 0), id="every turn held"),
+])
+# SRV-AC66 (SRV-B64), AC 6
+def test_srv_ac66_a_turn_a_stored_review_cannot_show_it_held_moves_nothing(
+        repo: Path, monkeypatch: pytest.MonkeyPatch, view: str, unread: tuple[int, ...],
+        shallow: tuple[int, ...]) -> None:
+    root = state_root_path(repo)
+    started(root, "C-1")
+    changed = tuple(f"f{i}.py" for i in range(12))
+    # 500 turns of 600 characters are over the view's cap of 240,000; 3 are far under it
+    later = 3 if view in ("whole", "intent cut") else 500
+    write_session(root, "draft.1.judge", reads=changed[:1], changed=changed, task="C-1", later=later, text="x" * 600)
+    last = later + 1
+    seen = [obs("judge_unread", "brief", [1]), obs("judge_shallow", "brief", [last - 2]),
+            obs("judge_unread", "brief", [last - 1])]
+    brief = "b" * 300_000 if view == "intent cut" else ""
+    share = params.PARAMS["digest.judge_read_share"]
+    with monkeypatch.context() as then:  # the rule of that time dropped `judge_unread` here; today's keeps it
+        then.setitem(params.PARAMS, share.name, dataclasses.replace(share, value=0.05))
+        reviewed(root, {"draft.1.judge": seen}, task="C-1", brief=brief)
+        if view == "reviewed again":
+            cap = params.PARAMS["review.max_input_tokens"]
+            then.setitem(params.PARAMS, cap.name, dataclasses.replace(cap, value=3000))
+            reviewed(root, {"draft.1.judge": []}, task="C-1")
+    as_stored_before(root, "C-1")
+
+    code, doc, err = cli(repo, None, "improve", "review", "recheck", "demo", "--json")
+    assert code == 0, err
+    moves = {m["category"]: (m["to_kept"], m["to_dropped"], m["not_checked"], m["view_unknown"])
+             for m in doc["moves"]}
+    assert moves == {"judge_unread": unread, "judge_shallow": shallow}
+    code, out, _ = cli(repo, None, "improve", "review", "recheck", "demo")
+    assert code == 0 and any("judge_unread" in ln and f"{unread[3]} view_unknown" in ln for ln in out.splitlines())

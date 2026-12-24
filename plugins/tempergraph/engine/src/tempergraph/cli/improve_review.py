@@ -97,7 +97,7 @@ def _text(doc: dict[str, Any]) -> str:
         lines.append(f"{side} sessions with nothing kept: {r['nothing_kept']} of {r['sessions']} ({share})")
     for r in doc.get("moves") or []:  # SRV-B62
         lines.append(f"{r['category']}: {r['to_kept']} dropped to kept, {r['to_dropped']} kept to dropped, "
-                     f"{r['not_checked']} not checked")
+                     f"{r['not_checked']} not checked, {r['view_unknown']} view_unknown")
     return "\n".join(lines) + "\n"
 
 

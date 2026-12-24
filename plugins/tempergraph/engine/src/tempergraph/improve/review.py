@@ -39,6 +39,10 @@ TIMEOUT_S = 1800
 TEXT_CHARS = 600
 TAIL_CHARS = 400
 INTENT_MARK = "\n[intent cut here]"
+# What the reviews stored without `view_turns` were cut under (SRV-B64). Those are past records: a later change of
+# `review.max_input_tokens` does not change what their views held.
+OLD_VIEW_CAP = 240_000  # characters
+OLD_VIEW_ALLOWANCE = 4_000  # the first of them cut turns this far under the cap, an allowance for the other parts
 FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 PRODUCER = frozenset({"prompt", "lessons", "tools", "flow"})
 GRADER = frozenset({"brief", "criterion", "judge_model", "judge_view"})
@@ -483,6 +487,31 @@ def _shown(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Map
     return digestmod.restated(folder / "sessions" / str(d.get("session_key")), d, decl, _jsonl(folder / "run.jsonl"))
 
 
+def _turn_row(tn: Any) -> str:
+    """SRV-B17: what the view holds of one turn."""
+    row = [f"turn {tn.n}: {clip(tn.text.strip().replace(chr(10), ' '), TEXT_CHARS)}"]
+    for c in tn.calls:
+        state = "ok" if c.ok else (c.error_class or "error") if c.ok is False else "open"
+        row.append(f"  call {c.capability or '-'} {c.name} {c.summary or ''} -> {state}, {c.output_chars} chars")
+        if c.ok is False and c.error_tail:
+            row.append("  error tail: " + clip(c.error_tail.replace("\n", " "), TAIL_CHARS))
+    return "\n".join(row)
+
+
+def held_whole(root: Path, workflow: str, task: str, key: str) -> bool:
+    """SRV-B64, for the latest review of a session when it was stored without `view_turns`: the size of its view, from
+    its evidence, left room under the cap for the session's longest turn, so no turn was cut. False when that cannot be
+    told."""
+    try:
+        evidence = (review_dir(root, workflow, task) / f"{key}.json").read_text(encoding="utf-8")
+        size = int(json.loads(evidence)["view_chars"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
+    longest = max((len(_mark(_turn_row(tn))) + 1 for tn in tl), default=None)  # None: the logs are pruned
+    return longest is not None and size + longest + OLD_VIEW_ALLOWANCE <= OLD_VIEW_CAP
+
+
 def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mapping[str, Any] | None,
          token: str, retry_blockers: Sequence[str] = (), slices: Any = "all"
          ) -> tuple[str, list[int], dict[str, int] | None]:
@@ -508,15 +537,7 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     else:
         intent = read_prompt(root, workflow, task, key)
     intent = scrub(intent)  # whole; cut below only when it alone, with the fixed parts, is over the cap
-    lines: list[str] = []
-    for tn in tl:
-        row = [f"turn {tn.n}: {clip(tn.text.strip().replace(chr(10), ' '), TEXT_CHARS)}"]
-        for c in tn.calls:
-            state = "ok" if c.ok else (c.error_class or "error") if c.ok is False else "open"
-            row.append(f"  call {c.capability or '-'} {c.name} {c.summary or ''} -> {state}, {c.output_chars} chars")
-            if c.ok is False and c.error_tail:
-                row.append("  error tail: " + clip(c.error_tail.replace("\n", " "), TAIL_CHARS))
-        lines.append("\n".join(row))
+    lines = [_turn_row(tn) for tn in tl]
     cap_chars = int(params.value("review.max_input_tokens")) * 4
 
     def assemble(shown: str, dropped: int) -> str:
@@ -650,7 +671,8 @@ def _overlaps(a: tuple[int, int], turns: Sequence[int]) -> bool:
 
 def out_of_reach(session_dir: Path, d: Mapping[str, Any], had: Sequence[str] | None) -> bool:
     """SRV-B57, model-free: a judge-side session that graded UNVERIFIABLE or set `gap`, and shows a limit: a refused
-    call, a call outside the workspace, or a web address it cites while its known tools (`had`) hold no web tool."""
+    call, a failed call outside the workspace, or a web address it cites while its known tools (`had`) hold no web
+    tool. A call outside the workspace that succeeded was in the judge's reach."""
     if d.get("kind") not in digestmod.JUDGE_KINDS:
         return False
     said = parse(digestmod.answered(session_dir) or "") or {}
@@ -660,8 +682,9 @@ def out_of_reach(session_dir: Path, d: Mapping[str, Any], had: Sequence[str] | N
     gap = bool(said.get("gap"))
     if not (unverifiable or gap):
         return False
-    if int(d.get("outside_workspace") or 0) > 0 \
-            or any(int(row.get("refused") or 0) > 0 for row in (d.get("tools") or {}).values()):
+    if any(int(row.get("refused") or 0) > 0 for row in (d.get("tools") or {}).values()) \
+            or any(c.ok is False and digestmod.OUTSIDE in str(c.summary or "")
+                   for tn in digestmod.turns(session_dir)[0] for c in tn.calls):
         return True
     if not had or WEB_CAPS & set(had):
         return False

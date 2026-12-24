@@ -17,6 +17,7 @@ from tempergraph.improve import digest, report_sets, review
 from tempergraph.improve.record import read_findings
 from tempergraph.store.layout import run_dir, state_root_path
 
+from .fixtures.streams import tool_result
 from .fixtures.workflows import two_step
 from .test_cli import cli
 from .test_run import DRAFT, REVIEW, go, judge, registry
@@ -40,9 +41,11 @@ def graded(status: str = "MET", *, evidence: str = "", gap: bool = False, summar
 
 def write_session(root: Path, key: str, *, said: str | None = None, tools: list[str] = FILE_TOOLS,
                   reads: tuple[str, ...] = ("a.py",), changed: tuple[str, ...] = (), refused: int = 0,
-                  in_journal: bool = False, task: str = "T-1", later: int = 0) -> dict[str, Any]:
+                  in_journal: bool = False, task: str = "T-1", later: int = 0, text: str = "more",
+                  failed: bool = False) -> dict[str, Any]:
     """A written session of the run `demo/<task>` with its logs and digest; `said` is its final answer, held in the
-    raw stream or, with `in_journal`, in the journal only. Its reads are turn 1, and `later` text turns follow."""
+    raw stream or, with `in_journal`, in the journal only. Its reads are turn 1, each of them failed with `failed`,
+    and `later` turns of `text` follow."""
     folder = run_dir(root, "demo", task)
     session = folder / "sessions" / key
     session.mkdir(parents=True)
@@ -50,11 +53,12 @@ def write_session(root: Path, key: str, *, said: str | None = None, tools: list[
     blocks = []
     for i, path in enumerate(reads):
         journal += [{"ev": "tool_started", "call_id": f"r{i}", "name": "Read", "capability": "read",
-                     "input_summary": path}, {"ev": "tool_finished", "call_id": f"r{i}", "ok": True}]
+                     "input_summary": path}, {"ev": "tool_finished", "call_id": f"r{i}", "ok": not failed}]
         blocks.append({"type": "tool_use", "id": f"r{i}", "name": "Read", "input": {}})
     journal += [{"ev": "denied", "name": "Read"}] * refused
     raw: list[dict[str, Any]] = [{"type": "assistant", "message": {"content": blocks}}]
-    raw += [{"type": "assistant", "message": {"content": [{"type": "text", "text": "more"}]}}] * later
+    raw += [tool_result(f"r{i}", failed) for i in range(len(reads))]
+    raw += [{"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}] * later
     if said is not None and in_journal:
         journal.append({"ev": "result", "text": said})
     elif said is not None:
@@ -71,7 +75,7 @@ def write_session(root: Path, key: str, *, said: str | None = None, tools: list[
     return doc
 
 
-def reviewed(root: Path, observations: dict[str, list[dict[str, Any]]], task: str = "T-1") -> Any:
+def reviewed(root: Path, observations: dict[str, list[dict[str, Any]]], task: str = "T-1", brief: str = "") -> Any:
     """A `full` review of the written run whose stand-in reviewer answers `observations[<session key>]`; returns the
     reviewer."""
 
@@ -82,7 +86,7 @@ def reviewed(root: Path, observations: dict[str, list[dict[str, Any]]], task: st
 
     ex = standin("claude", judges=[reviewer] * 8)
     t = {"state_root": str(root), "workflow": "demo", "task_id": task, "review": "full", "mode": "dev",
-         "executor": "claude", "units": {"draft": {"tools": ["read"], "criteria": [], "brief": ""}}}
+         "executor": "claude", "units": {"draft": {"tools": ["read"], "criteria": [], "brief": brief}}}
     out = review.run(t, registry(ex))
     assert sorted(out["done"]) == sorted(observations)
     return ex
@@ -124,7 +128,10 @@ def test_srv_ac59_a_claim_of_an_unread_change_needs_a_changed_file(tmp_path: Pat
                  id="gap, answer in the journal"),
     pytest.param({"said": graded("UNVERIFIABLE", evidence="the file is elsewhere"), "reads": (OUTSIDE,),
                   "refused": 1}, True, id="refused call outside the workspace"),
-    pytest.param({"said": graded(gap=True), "reads": (OUTSIDE,)}, True, id="a call outside the workspace"),
+    pytest.param({"said": graded(gap=True), "reads": (OUTSIDE,), "failed": True}, True,
+                 id="a failed call outside the workspace"),
+    pytest.param({"said": graded("UNVERIFIABLE", evidence="no such thing"), "reads": (OUTSIDE,)}, False,
+                 id="a granted folder read with success"),
     pytest.param({"said": graded("UNVERIFIABLE", evidence="no such thing"), "refused": 1}, True,
                  id="a refused call and no other limit"),
     pytest.param({"said": graded("UNVERIFIABLE", evidence=WEB), "tools": [*FILE_TOOLS, "WebFetch"]}, False,

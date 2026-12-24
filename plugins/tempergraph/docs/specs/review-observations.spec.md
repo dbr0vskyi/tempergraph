@@ -2,11 +2,11 @@
 
 ## Purpose
 
-Split from [session review](session-review.spec.md) by capability, keeping its ids: what the engine makes of the observations a reviewer returns. It holds the closed category catalog, the reason a dropped observation carries, and how observations are listed, counted and re-checked. `judge_out_of_reach` needs no claim of the reviewer's beyond the category: the judge's own UNVERIFIABLE grade or `gap` says that something was beyond it, and the limit that goes with it is read from the engine's record of the session.
+Split from [session review](session-review.spec.md) by capability, keeping its ids: what the engine makes of the observations a reviewer returns. It holds the closed category catalog, the reason a dropped observation carries, and how observations are listed, counted and re-checked. `judge_out_of_reach` needs no claim of the reviewer's beyond the category: the judge's own UNVERIFIABLE grade or `gap` says that something was beyond it, and the limit that goes with it is read from the engine's record of the session. A call outside the judge's workspace is such a limit only when it did not succeed: a judge that read a folder the gate granted it could reach that folder.
 
 ## Depends on
 
-- `session-review.spec.md`: the session digest (SRV-B11), the citation check (SRV-B20), the review verbs (SRV-B23)
+- `session-review.spec.md`: the session digest (SRV-B11), the condensed view and its cap (SRV-B17), the citation check (SRV-B20), the review records (SRV-B22), the review verbs (SRV-B23)
 - `judge-read-share.spec.md`: the share of a change a judge must have read (SRV-B31)
 - `unverified-session-end.spec.md`: the fact of `false_completion` (SRV-B48)
 - `review-unit-declaration.spec.md`: the tools a judge session had (SRV-B54)
@@ -30,10 +30,10 @@ WHEN an observation is read THE engine SHALL accept only these categories with t
 
 ### SRV-B57 A judge that could not reach
 
-WHEN a `judge_out_of_reach` observation is checked THE engine SHALL keep it only when the session's judgement (SSN-B8) holds an UNVERIFIABLE grade or sets `gap` and the session shows a limit: a refused call; `outside_workspace` above 0; or, while its tools ([SRV-B54](review-unit-declaration.spec.md)) are known and hold neither `web_fetch` nor `web_search`, an `http` or `https` address in the `place`, `evidence` or `fix` of an UNVERIFIABLE grade, or in the summary of a judgement with `gap`.
+WHEN a `judge_out_of_reach` observation is checked THE engine SHALL keep it only when the session's judgement (SSN-B8) holds an UNVERIFIABLE grade or sets `gap` and the session shows a limit: a refused call; a call outside its workspace that was refused or failed; or, while its tools ([SRV-B54](review-unit-declaration.spec.md)) are known and hold neither `web_fetch` nor `web_search`, an `http` or `https` address in the `place`, `evidence` or `fix` of an UNVERIFIABLE grade, or in the summary of a judgement with `gap`.
 
 - GIVEN a judge with file tools only that grades a criterion UNVERIFIABLE and cites a web address for it WHEN its observation is checked THEN it is `kept`
-- GIVEN that judge with `web_fetch` among its tools, no refused call and no call outside its workspace WHEN it is checked THEN it is `unsupported`
+- GIVEN that judge with `web_fetch` among its tools, no refused call, and a read of a granted folder outside its workspace that succeeded WHEN it is checked THEN it is `unsupported`
 - GIVEN a judge with no UNVERIFIABLE grade and `gap` unset, one of whose calls was refused WHEN it is checked THEN it is `unsupported`
 
 ### SRV-B58 A dropped observation names its reason
@@ -81,10 +81,19 @@ WHEN a re-check runs THE engine SHALL leave every stored record as it was.
 
 - GIVEN a re-check that counts an observation as dropped to kept WHEN `improve review show` runs after it THEN that observation is listed as dropped with its stored reason
 
+### SRV-B64 A view that cannot be told
+
+WHEN a re-check would keep an observation only if the view held a turn the stored review cannot tell (it tells by `view_turns`; by `intent_cut`, that no turn was held; else a planned turn at or after one a kept observation cites, and every planned turn of a latest view whose `view_chars`, longest turn and 4,000 characters stay within 240,000) THE engine SHALL count it under `view_unknown`, in the text and in `--json`, and as no change.
+
+- GIVEN a stored review with no `view_turns` whose view was cut for size WHEN an observation that cites its first turn, and whose fact holds, is re-checked THEN it counts as `view_unknown`
+- GIVEN such a review whose view left room for its longest turn WHEN that observation is re-checked THEN it counts as one change from dropped to kept
+- GIVEN a stored review with `intent_cut` WHEN its observation that cites a turn is re-checked THEN it counts as no change and not as `view_unknown`
+
 ## Acceptance criteria
 
 - SRV-AC59 (SRV-B19): Fixture observations keep `judge_unread` naming `brief` for a judge that opened 1 of 12 changed paths, drop it with `fact_not_held` for the judge of a step that changes no file, and drop a step session's observation that names `brief` or `judge_view`
-- SRV-AC60 (SRV-B57): Fixture reviews keep `judge_out_of_reach` for a judge with file tools only that grades a blocker UNVERIFIABLE over a web address, and for one that has a refused call over a path outside its workspace, and drop it for a judge that had `web_fetch` with no refused and no outside call, with no model call
+- SRV-AC60 (SRV-B57): Fixture reviews keep `judge_out_of_reach` for a judge with file tools only that grades a blocker UNVERIFIABLE over a web address, and for one that has a refused or failed call over a path outside its workspace, and drop it for a judge that had `web_fetch` with no refused and no failed call, and for one that read a folder outside its workspace with success and shows no other limit, with no model call
 - SRV-AC61 (SRV-B58, SRV-B59): A fixture run whose review drops observations for each of the four reasons lists each in `improve review show`, in both forms, with its category, turns and reason word and no note, beside their count, and lists those of a stored review with no reason word as `not_recorded`
 - SRV-AC62 (SRV-B60, SRV-B61): Fixture review records give `improve review summary`, over a stated window and with no model call, the made, kept and per-reason dropped counts of each category and side, and the shares of judge and of step sessions with nothing kept
 - SRV-AC63 (SRV-B62, SRV-B63): A re-check of fixture records of three judges of steps that change no file and meet SRV-B57, each with a dropped `judge_unread` and a dropped `judge_out_of_reach` observation, and of one kept observation whose fact does not hold, counts three changes from dropped to kept for `judge_out_of_reach`, none for `judge_unread` and one from kept to dropped, and leaves every file of the state root as it was
+- SRV-AC66 (SRV-B64): A re-check of fixture reviews stored without `view_turns` counts as `view_unknown` the observation that needs a turn cut for size, moves nothing for a review with `intent_cut`, and moves to kept the observations of a view that held every turn

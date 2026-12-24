@@ -39,7 +39,14 @@ The review sent three blocking findings back. Each new or changed case was seen 
 - Finding 2: a reader's and a sub-workflow judge's judgement record is now found, and the declarations hold each sub-workflow unit's judge views under `<unit>/<child unit>` (`test_srv_ac64_a_sub_workflows_judge_has_its_own_tools`, `test_srv_ac64_a_reader_of_a_run_has_the_views_its_judgement_records`, `test_srv_ac64_a_reader_of_a_map_item_finds_its_judgement`).
 - Finding 3: `improve review show` gives the turn of a dropped observation that cited it as digits (`test_review_observations.py::test_srv_ac61_show_lists_each_dropped_observation`).
 
-Findings 4 and 5 do not block and are not changed. Finding 4: `outside_workspace` also counts a served call into a folder granted to the judge, as SRV-B57 words it. Finding 5: SRV-B57 does not say why only web addresses are read as the sign of a missing kind of tool.
+Finding 5 does not block and is not changed: SRV-B57 does not say why only web addresses are read as the sign of a missing kind of tool.
+
+The second review's two points:
+
+- A review stored without `view_turns` may have had its earliest turns cut for size. The re-check now counts an observation that would be kept only if such a turn was held as `view_unknown`, apart from `not_checked`, in the text and in `--json` (new SRV-B64 and SRV-AC66, `test_review_recheck.py::test_srv_ac66_a_turn_a_stored_review_cannot_show_it_held_moves_nothing`). A turn counts as held when it is at or after a turn a kept observation cites, or when the view's stored size (`view_chars` of the latest review's evidence) left room for the session's longest turn under the cap those reviews had. A record with `intent_cut` held no turn, so its observations stay dropped and are not `view_unknown`.
+- SRV-B57 is restated: a call outside the workspace is a limit only when it was refused or failed. A judge that read a granted folder with success is no longer kept on that alone; with a refused call it is (`test_review_observations.py::test_srv_ac60_a_judge_that_could_not_reach`). The three judges of the re-check test each have one refused call and still move to kept.
+
+Limit of SRV-B64: it errs towards `view_unknown`. An old view within the longest turn plus 4,000 characters of the cap, a review whose evidence is pruned or was overwritten by a later review of the session, and a session whose logs are pruned do not show which early turns they held, unless a kept observation does.
 
 A further limit of criterion 1, noted by the review and not changed: `run/tool_access.py::capability_of` does not match an MCP server name that holds `_`, so such a view is left out of a judge's listed tools.
 
@@ -58,6 +65,7 @@ The four commands of the plan are run through the preview after this report is w
 - The gate then failed `ts-code-realpath` on two fixtures that no writer produces. The path outside the workspace is now the one `input_summary` gives. The stored reviews written by hand now have one of two shapes: with reason words and view turns, or with neither, after their `review_planned`. In the re-check test the kept observation that moves to dropped is stored by a real `review.run`, and its fact stops holding because the test then lowers `digest.judge_read_share`. After this, with one spacing fix in `improve/review.py`, the same four files ran again: 45 passed.
 - The gate's next attempt failed `ts-code-realpath` on the AC 9 test, which wrote a finding by hand with the cause `tool_access`, a form no writer produces. The finding now comes from a stand-in run whose step is refused a tool and ends `BLOCKED`, so the run's exit writes `tool_access:undeclared_tool` itself. `test_review_observations.py` then ran: 13 passed.
 - `cd site && python -m pytest`: not run before the gate.
+- For the second review's two points, the new and changed cases were run first and five failed (the granted folder read was kept; `view_unknown` did not exist). After the change `test_review_recheck.py`, `test_review_observations.py`, `test_review_refusals.py`, `test_review_unit_declaration.py` and `test_session_review.py` ran together and all passed.
 - `python .github/check-versions.py --base origin/main --head HEAD` (named by the request, not by the plan): passed for 5 plugins, over the committed phases.
 
 ## Deviations
@@ -67,7 +75,8 @@ The four commands of the plan are run through the preview after this report is w
 - Row 2.3: `improve/record.py` also declares the judge views of sub-workflow units, which the row does not list; without it a child's judge with no judgement record read "not known" (finding 2).
 - Row 3.9: `improve review show` now reads the review folder with its subfolders. A sub-workflow child's session key names a folder, so `show` listed none of its observations, kept or dropped, which acceptance criterion 4 does not allow (`test_review_observations.py::test_srv_ac61_show_lists_the_drops_of_a_sub_workflows_session`).
 - Row 3.8: `run` calls the new `review.reason` through the alias `_drop_reason`, because its `reason` parameter hides the name.
-- Row 4.4: phase p4 took every logged turn as the view's turns for a record with neither `view_turns` nor an earlier `review_planned`, which the row does not state. The join removed that fallback: such a record now counts as not checked. The engine writes `review_planned` before every `review_done`, so records it wrote are unaffected.
+- Row 4.4: phase p4 took every logged turn as the view's turns for a record with neither `view_turns` nor an earlier `review_planned`, which the row does not state. The join removed that fallback: such a record now counts as `view_unknown`. The engine writes `review_planned` before every `review_done`, so records it wrote are unaffected.
+- Rows 4.4 and 4.5, after the second review: the row takes all of the plan's slices as the view's turns, and the plan's "Lines left to the plan" says a cut view cannot be told apart. The re-check no longer does so (SRV-B64), and `moves[]` and the text gain `view_unknown`. `improve/review.py` holds the new test of an old view's size, because it alone of the two modules may read the review evidence. The spec `review-observations`, which no row names, is edited: SRV-B57 and SRV-AC60 restated, SRV-B64 and SRV-AC66 added.
 - Row 4.2: the kept observation whose fact does not hold is a `judge_trusts_report`, and `show` lists the observations that would move to kept as `not_recorded`, because a review stored before this change holds no reason word.
 - The join fixed three missing spaces around `=` and after a comma in `cli/improve_review.py` (rows 3.10, 4.5) and `improve/digest.py` (rows 2.4, 3.5).
 - Phase p1 ran only `test_review_refusals.py`, and none of `tests/test_claude_executor.py`, lint or types.
