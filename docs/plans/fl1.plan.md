@@ -184,7 +184,7 @@ Weight: heavy (long-running)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 11.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` alone (`B` 5) | | |
+| 11.1 | docs | R6 | `docs/tasks/fl1.report.md` | | Run and record, as section 0 says: rounds 26 to 50 of `test_the_detail_work_grows_no_faster_than_the_run_log` under load (`B` 5); rounds 1 to 25 of `test_pts_ac7_the_twenty_slowest_tests_are_listed_with_their_seconds` alone (`B` 5) | ✓ 2026-12-24 | |
 
 ### Phase 12: Instruction count and slowest tests alone
 
