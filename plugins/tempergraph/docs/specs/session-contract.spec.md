@@ -70,7 +70,7 @@ WHEN an executor reports tokens but no cost THE engine SHALL record `reported_co
 
 ### SSN-B7 Normalized session events
 
-WHEN an executor reads its session's stream THE executor SHALL push only these events to the sink: `session_started` (`session_id`, `model`, `cli_version`, `tools` as listed by the CLI), `model_delta` (`chars`, a count only), `tool_started` (`name`, `subagent`, `call_id`, and `input_summary`, a scrubbed one-line summary kept in local records only, [EVT-B21](run-events.spec.md)), `tool_finished` (`call_id`, `ok`, `error_kind`), `text` (`last_line`, scrubbed and clipped to 200 characters), `retrying` (`category` from the CLI's retry event), `denied` (`name` of a refused or soft-denied tool) and `result` (`ok`, `usage`).
+WHEN an executor reads its session's stream THE executor SHALL push only these events to the sink: `session_started` (`session_id`, `model`, `cli_version`, `tools` as listed by the CLI), `model_delta` (`chars`, a count only), `tool_started` (`name`, `subagent`, `call_id`, and `input_summary`, a scrubbed one-line summary kept in local records only, [EVT-B21](run-events.spec.md)), `tool_finished` (`call_id`, `ok`, `error_kind`), `text` (`last_line`, scrubbed and clipped to 200 characters), `retrying` (`category` from the CLI's retry event), `denied` (`name` of a refused or soft-denied tool, and `call_id` when the CLI names the call, SSN-B17) and `result` (`ok`, `usage`).
 
 - GIVEN a model reply of 5000 characters WHEN the stream is read THEN `model_delta` events carry counts and no text
 - GIVEN a text line of 300 characters WHEN a `text` event is pushed THEN `last_line` holds 200 characters

@@ -381,6 +381,7 @@
         "SRV-AC63",
         "SRV-AC64",
         "SRV-AC65",
+        "SRV-AC66",
         "SSN-AC14"
       ],
       "line": "Nothing the session review drops is hidden: `show` lists it with a reason, `summary` counts it and `improve review recheck` checks it again.",

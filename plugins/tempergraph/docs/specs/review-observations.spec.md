@@ -30,7 +30,7 @@ WHEN an observation is read THE engine SHALL accept only these categories with t
 
 ### SRV-B57 A judge that could not reach
 
-WHEN a `judge_out_of_reach` observation is checked THE engine SHALL keep it only when the session's judgement (SSN-B8) holds an UNVERIFIABLE grade or sets `gap` and the session shows a limit: a refused call; a call outside its workspace that was refused or failed; or, while its tools ([SRV-B54](review-unit-declaration.spec.md)) are known and hold neither `web_fetch` nor `web_search`, an `http` or `https` address in the `place`, `evidence` or `fix` of an UNVERIFIABLE grade, or in the summary of a judgement with `gap`.
+WHEN a `judge_out_of_reach` observation is checked THE engine SHALL keep it only when the session's judgement (SSN-B8) holds an UNVERIFIABLE grade or sets `gap` and the session shows a limit: a refused call; a failed call outside its workspace; or, while its tools ([SRV-B54](review-unit-declaration.spec.md)) are known and hold neither `web_fetch` nor `web_search`, an `http` or `https` address in the `place`, `evidence` or `fix` of an UNVERIFIABLE grade or in the summary of a `gap` judgement. A search call's summary is its pattern and not its path, so a failed search outside the workspace shows no limit here.
 
 - GIVEN a judge with file tools only that grades a criterion UNVERIFIABLE and cites a web address for it WHEN its observation is checked THEN it is `kept`
 - GIVEN that judge with `web_fetch` among its tools, no refused call, and a read of a granted folder outside its workspace that succeeded WHEN it is checked THEN it is `unsupported`
