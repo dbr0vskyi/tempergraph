@@ -168,7 +168,23 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None, reads: R
             "reviews": sum(1 for r in loop if r.get("kind") == "review_done"),
             "skipped_daily_cap": sum(1 for r in loop if r.get("kind") == "loop_skipped"
                                      and r.get("reason") == "daily_cap"),
-            "proposal_skips": _proposal_skips(loop)}
+            "proposal_skips": _proposal_skips(loop),
+            "proposal_volume": _proposal_volume(funnel, props, spend, loop)}
+
+
+def _proposal_volume(funnel: Mapping[str, Any], props: Sequence[Mapping[str, Any]], spend: Mapping[str, Any],
+                     loop: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """IMD-B34: how many causes were seen, proposals drafted, refused by reason, opened, merged and closed without
+    a merge over the window, and what the loop's proposals, trials and children cost, in total and per run."""
+    refused = Counter(str(p.get("refusal")) for p in props if p.get("state") == "refused")
+    total = round(sum(float(v["reported"]) + float(v["estimated"]) for v in spend.values()), 4)
+    runs = sum(1 for r in loop if r.get("kind") == "loop_started")
+    return {"causes_seen": funnel["clusters"], "drafted": sum(1 for p in props if p.get("state") != "refused"),
+            "refused": dict(sorted(refused.items())), "opened": funnel["opened"],
+            "merged": sum(1 for p in props if p.get("state") == "merged"),
+            "closed_unmerged": sum(1 for p in props if p.get("state") == "closed" or (
+                p.get("state") == "opened" and p.get("pr_state") == "closed")),
+            "cost_usd": total, "runs": runs, "cost_per_run_usd": round(total / runs, 4) if runs else None}
 
 
 def _proposal_skips(loop: Sequence[Mapping[str, Any]]) -> dict[str, int]:
@@ -232,6 +248,12 @@ def text(doc: Mapping[str, Any]) -> str:
                      f"after release, saving: not derived ({NOT_DERIVED})")
         if w["proposal_skips"]:
             lines.append("  proposals skipped: " + ", ".join(f"{k} {n}" for k, n in w["proposal_skips"].items()))
+        v = w["proposal_volume"]  # IMD-B34
+        lines.append(f"  volume: causes seen {v['causes_seen']}, drafted {v['drafted']}, refused "
+                     + (", ".join(f"{k} {n}" for k, n in v["refused"].items()) or "0")
+                     + f", opened {v['opened']}, merged {v['merged']}, closed unmerged {v['closed_unmerged']}; cost "
+                     f"${v['cost_usd']:.2f}" + (f", ${v['cost_per_run_usd']:.2f} a run over {v['runs']} runs"
+                                                 if v["cost_per_run_usd"] is not None else ", no run"))
         p, e, t = w["issue_precision"], w["fix_effect"], w["time_to_fix_days"]
         lines.append("  precision: " + (f"{p['value']:.0%} ({p['with_fix']} with a fix of {p['filed']} filed)"
                                          if p["value"] is not None

@@ -10,7 +10,7 @@ specs: [plugins/tempergraph/docs/specs/loop-own-proposals.spec.md, plugins/tempe
 ## 0. Hand-off
 
 - Triage note: `plugins/tempergraph/docs/tasks/pa1.triage.md`; hand-off: `plugins/tempergraph/docs/tasks/pa1.handoff.md`
-- Specs read: the four of the front matter, and the record `the-loop-proposes-in-every-mode-under-a-daily-limit.adr.md`
+- Specs read: the four of the front matter, and the record `the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md`
 - Opened beyond the reading list, to find tests that pin the old behaviour, the trial cap path, the lock, the text of `attention` and the change note fields: `trials.py`, `calibration.py`, `codehost.py`, `durability/lock.py`, `cli/observe_cli.py`, `package/changelog.py`, `0.13.0.json`, and the tests and golden named below
 - Why this design: the step, the limit and the levels exist, so the change takes the mode out of them and adds the records around them. The judges' skip and the review room stay `stable` mode's (SIL-B20).
 - Complexity: more than 10 files and 12 rows. Paths below are under `plugins/tempergraph/engine/`.
@@ -120,7 +120,7 @@ Weight: light
 | 3.3 | chore | R7 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | | Add `"proposal_skips": {}` after each `skipped_daily_cap` | ✓ 2026-12-23 | |
 | 3.4 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | Each workflow entry holds `proposal_skips` (reason to count, `loop_skipped` rows of steps `propose` and `trial` in the window) right after `skipped_daily_cap`; the text prints `  proposals skipped: <reason> <n>, …` only when there is one; `days capped` is unchanged | ✓ 2026-12-23 | |
 | 3.5 | docs | R1, R2, R3, R4, R5, R7 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | Replace the sentence that `dev` mode has no daily limit: the limit (`daily_cap_usd`, 50 USD by default) bounds the loop's proposals and trials in every mode and skips judges in `stable` mode only. Say that the loop proposes by itself: the default level `propose`, one proposal a day for a workflow, no start with under 5 USD left, `loop_autonomy` `file` to stop it, the draft pull request that says nothing measured the change, the waiting proposal in `attention` and the reason counts in `report --loop` | ✓ 2026-12-23 | |
-| 3.6 | docs | R10 | `plugins/tempergraph/docs/adr/README.md` | | Add the row of `the-loop-proposes-in-every-mode-under-a-daily-limit` with its title and status as the record states them | ✓ 2026-12-23 | |
+| 3.6 | docs | R10 | `plugins/tempergraph/docs/adr/README.md` | | Add the row of `the-loop-proposes-for-each-cause-it-finds-in-every-mode` with its title and status as the record states them | ✓ 2026-12-23 | |
 | 3.7 | docs | R2, R3 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json` | | One entry under the next free id read at the edit, `audience` `operator`, `kind` `behaviour`, `breaking` true, `surface` `capability`, `migrate` action `owner`: the loop now drafts a change after a run in any mode, at most one a day per workflow; no proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number); `{"schema_version": 1, "defaults": {"run.loop_autonomy": "file"}}` in a settings file restores filing without proposals | ✓ 2026-12-23 | |
 
 ## 3. Verification
@@ -145,5 +145,5 @@ Weight: light
 ## 4. Docs to update
 
 - `plugins/tempergraph/docs/guides/improving-workflows.guide.md`: it says `dev` mode has no daily limit (now the limit bounds proposals and trials in every mode, and skips judges in `stable` only), and it does not say that the loop proposes by itself: the default `propose`, one a day, `loop_autonomy` `file` to stop it, the untried pull request, the list in `attention` and the reason counts in `report --loop`
-- `plugins/tempergraph/docs/adr/README.md`: the new record `the-loop-proposes-in-every-mode-under-a-daily-limit` has no row
+- `plugins/tempergraph/docs/adr/README.md`: the new record `the-loop-proposes-for-each-cause-it-finds-in-every-mode` has no row
 - `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.13.0.json`: one entry under the next free id read at the edit, `audience` `operator`, `kind` `behaviour`, `breaking` true, `surface` `capability`, `migrate` action `owner`; it says the loop now drafts a change after a run in any mode, at most one a day per workflow; that no proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number); and that `{"schema_version": 1, "defaults": {"run.loop_autonomy": "file"}}` in a settings file restores filing without proposals

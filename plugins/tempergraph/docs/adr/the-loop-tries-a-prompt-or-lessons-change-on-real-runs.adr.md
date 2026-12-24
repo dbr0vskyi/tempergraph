@@ -150,7 +150,7 @@ Merging stays a person's act in every option. Until the owner chooses, the worki
 - A1: the runs of the two groups are independent draws of the same work. Check: equal-groups tryouts end `kept` at most 1 in 20. If wrong: the bound on a false keep is wrong and the test is replaced.
 - A2: an agent or orchestrator that starts a run reads the line and can refuse. Check: watch refusals of those callers. If wrong: only a person's run should be drawn.
 - A3: enough loop proposals alter only template text and lessons. Check: the share of `other_change` and `grader_side` refusals. If wrong: the loop's proposer is told to keep to them.
-- A4: the loop proposes, and its daily limit holds on its proposals and trials, in every mode (PRP-B23, LOP-B1), its limit on its judges in stable mode only (SIL-B20); a defect recorded against a run and a pass right by survival are not yet specified at this base. Check: re-read TRY-B9, TRE-B4, TRE-B10 and TRE-B23 when they are. If wrong: re-point them.
+- A4: the loop proposes, and its daily limit, where one is in force (a person's `daily_cap_usd` in any mode, stable mode's default), holds on its proposals and trials (PRP-B23, LOP-B1), its limit on its judges in stable mode only (SIL-B20); a defect recorded against a run and a pass right by survival are not yet specified at this base. Check: re-read TRY-B9, TRE-B4, TRE-B10 and TRE-B23 when they are. If wrong: re-point them.
 
 ## Revisit when
 

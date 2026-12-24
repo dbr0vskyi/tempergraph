@@ -25,11 +25,11 @@
       "kind": "behaviour",
       "breaking": true,
       "surface": "capability",
-      "subject": "The loop now drafts a change after a run in any mode, at most one a day per workflow, because a workflow that declares no autonomy level is at `propose`.",
+      "subject": "After a run the loop now drafts a change for each cause it found that has none open yet, in any mode, because a workflow that declares no autonomy level is at `propose`.",
       "detect": [],
       "migrate": {
         "action": "owner",
-        "reason": "to keep filing without proposals, put {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} in a settings file"
+        "reason": "to keep filing without proposals, put {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} in a settings file; to bound the cost in `dev` mode, set `daily_cap_usd`"
       },
       "proof": [
         "LOP-AC1",
@@ -37,9 +37,9 @@
         "PRP-AC17",
         "LOP-AC12"
       ],
-      "line": "The loop now drafts a change after a run in any mode, at most one a day per workflow; `loop_autonomy` `file` stops it.",
+      "line": "After a run the loop now drafts a change for each cause it found that has no open one; `loop_autonomy` `file` stops it.",
       "group": "Improvement loop",
-      "note": "The loop now drafts a change after a run in `dev` mode as in `stable`, at most one a day per workflow, and a workflow that declares no autonomy level is at `propose`, so a machine that was never configured starts proposer sessions and opens draft pull requests. No proposal starts with under 5 USD left of `daily_cap_usd` (50 USD, the figure `stable` mode already uses, so there is no second number), which now bounds the loop's proposals and trials in every mode. A settings file holding {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} restores filing without proposals, and a level that is misspelled, in a package or in `TEMPERGRAPH_AUTONOMY`, is read as `file`, never as `propose`. Each session of a proposal is capped at what the day leaves. The draft pull request goes to the default branch, or to the branch the checkout stood on when that is pushed; a proposal whose starting commit is not on the remote is pushed nowhere, so unpushed commits are never published, and `attention` lists it. A proposal that no trial measured says so in its record and pull request; one whose pull request cannot open is listed by `attention`; `report --loop` counts why nothing was proposed."
+      "note": "After a run the loop drafts a change for each cause it found that has none open yet, in `dev` mode as in `stable`, best ranked first, with no limit on their number, because a workflow that declares no autonomy level is at `propose`: a machine that was never configured starts proposer sessions and opens draft pull requests. A cause is the cluster key; equal root causes under other symptoms are not recognised. A cause whose last proposal was refused is proposed again only when the package, the cause's findings or the proposer's brief changed. A daily limit binds where one is in force: `daily_cap_usd` set by a person in any mode, and 50 USD in `stable` mode; what is left of it is the cost cap of each proposer and judge session. In `dev` mode with none set there is no limit on the cost; set `daily_cap_usd` to bound it. The draft pull request goes to the default branch, or to the branch the checkout stood on when that is pushed; a proposal whose starting commit is not on the remote is pushed nowhere, so unpushed commits are never published, and `attention` lists it. A settings file holding {\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}} restores filing without proposals, and a level that is misspelled, in a package or in `TEMPERGRAPH_AUTONOMY`, is read as `file`, never as `propose`. A proposal that no trial measured says so in its record and pull request; one whose pull request cannot open is listed by `attention`; `report --loop` shows the volume of proposals, what they cost and why nothing was proposed."
     }
   ],
   "release": {
@@ -54,7 +54,7 @@
         "ids": [
           "E0.14.0-2"
         ],
-        "text": "**The loop now drafts a change after a run in any mode**, at most one a day per workflow, for a workflow that declares no autonomy level. To keep filing without proposals, put `{\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}}` in a settings file."
+        "text": "**After a run the loop now drafts a change for each cause it found that has none open yet**, in any mode, for a workflow that declares no autonomy level, with no limit on their number and, in `dev` mode, none on their cost unless `daily_cap_usd` is set. To keep filing without proposals, put `{\"schema_version\": 1, \"defaults\": {\"run.loop_autonomy\": \"file\"}}` in a settings file."
       }
     ]
   }

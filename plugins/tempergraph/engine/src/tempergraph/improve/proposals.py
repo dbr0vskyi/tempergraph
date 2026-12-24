@@ -604,6 +604,27 @@ def load_proposal(root: Path, proposal_id: str) -> dict[str, Any]:
     return rec
 
 
+def proposal_cluster(rec: Mapping[str, Any]) -> str:
+    """The id of the cluster (cause) a proposal record is about: the record holds it at its top level."""
+    return str(rec.get("cluster_id") or "")
+
+
+def brief_version() -> str:
+    """LOP-B15: the version of what the proposer is told: its brief and the gate design rules."""
+    return _sha(PROPOSER_BRIEF, gate_design_rules.load().version)[:16]
+
+
+def evidence_of(rec: Mapping[str, Any]) -> tuple[Any, ...]:
+    """LOP-B15: what a proposal's author could read or change: the package, the cause's findings, the brief."""
+    return (rec.get("base_digest"), tuple(sorted(str(f) for f in (rec.get("cluster") or {}).get("findings") or ())),
+            rec.get("brief_version"))
+
+
+def evidence_now(cl: Mapping[str, Any], package_root: Path) -> tuple[Any, ...]:
+    """LOP-B15: the same, for a proposal made now. A further sighting of a finding is no change."""
+    return (package_digest(package_root), tuple(sorted(str(f) for f in cl.get("findings") or ())), brief_version())
+
+
 #: What a record holds while no judge has passed it, so that no reader lists, opens or trials it (LOP-B10).
 UNJUDGED = {"state": "refused", "refusal": "judge_not_run"}
 
@@ -619,6 +640,7 @@ def _blank(spec: WorkflowSpec, pkg: Path, proposal_id: str, cl: Mapping[str, Any
             "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
             "rules_version": gate_design_rules.load().version,  # PBR-B10
             "untried": True,  # LOP-B7: until a trial of it holds a pair
+            "brief_version": brief_version(),  # LOP-B15
             "at": now_iso()}
 
 

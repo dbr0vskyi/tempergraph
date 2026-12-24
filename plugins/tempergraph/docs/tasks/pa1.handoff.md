@@ -14,7 +14,7 @@ The loop proposes a change only for a workflow in `stable` mode at `propose` or 
 - G6: `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md` (LOP-B6); `plugins/tempergraph/docs/specs/improvement-data.spec.md` (IMD-B33)
 - G7: `plugins/tempergraph/docs/specs/improvement-data.spec.md` (IMD-B22, which owns the loop report's funnel)
 - G8: no rule to extract. Each effect of the mode on the loop is already stated (the judges' limit in SIL-B20, the review depth in SRV-B13, the artifact review in ALN-B1), and the one on proposals is restated in PRP-B23 and LOP-B1. No skill sentence says a `dev` workflow proposes nothing; the guide sentence is under Reach
-- G9: `plugins/tempergraph/docs/adr/the-loop-proposes-in-every-mode-under-a-daily-limit.adr.md`, which replaces the earlier record whole because that one is accepted
+- G9: `plugins/tempergraph/docs/adr/the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md`, which replaces the earlier record whole because that one is accepted
 
 ## Uncertainties closed
 
@@ -27,7 +27,7 @@ The loop proposes a change only for a workflow in `stable` mode at `propose` or 
 
 ## Changed documents
 
-- `plugins/tempergraph/docs/adr/the-loop-proposes-in-every-mode-under-a-daily-limit.adr.md`: new
+- `plugins/tempergraph/docs/adr/the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md`: new
 - `plugins/tempergraph/docs/adr/improvement-closes-through-measured-proposals.adr.md`: the pointer line only
 - `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md`: new
 - `plugins/tempergraph/docs/specs/README.md`: the new spec's line

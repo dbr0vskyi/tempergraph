@@ -149,8 +149,15 @@ WHEN `report --loop` runs THE engine SHALL print per workflow and for the engine
 
 WHEN `report --loop` runs THE engine SHALL print per workflow, over the window, how many records of the loop's proposal step ([LOP-B6](loop-own-proposals.spec.md)) hold each reason, in its text and as `proposal_skips` in its `--json`.
 
-- GIVEN a window with two such records of `one_per_day`, one of `level` and a judges' `loop_skipped` of `daily_cap` WHEN `report --loop` runs THEN it counts `one_per_day` 2 and `level` 1 and no `daily_cap`
+- GIVEN a window with two such records of `nothing_new`, one of `level` and a judges' `loop_skipped` of `daily_cap` WHEN `report --loop` runs THEN it counts `nothing_new` 2 and `level` 1 and no `daily_cap`
 - GIVEN no such record in the window WHEN `report --loop --json` runs THEN the workflow's entry holds an empty `proposal_skips`
+
+### IMD-B34 The report shows the volume of the loop's proposals
+
+WHEN `report --loop` runs THE engine SHALL print per workflow, over the window, how many causes were seen, how many proposals were drafted, how many were refused for each reason word, how many were opened, merged and closed without a merge, and what the loop's children, proposals and trials cost, in total and for each run, in its text and as `proposal_volume` in its `--json`; with the skips of IMD-B33 it shows how much the loop proposes, so that a person can change its approach where it is too much.
+
+- GIVEN a window with proposals refused `judge_not_met`, one merged and one closed without a merge WHEN `report --loop --json` runs THEN `proposal_volume` counts each and its cost per run is the total over the runs the loop handled
+- GIVEN no proposal in the window WHEN it runs THEN every count is 0 and the cost per run is null when no run was handled
 
 ### IMD-B3 Loop precision is computed
 
@@ -250,6 +257,7 @@ WHEN a store write fails THE engine SHALL leave the run and its exit code unchan
 - IMD-AC8 (IMD-B30): `report --loop` on a fixture state root, with a code host that raises on any call and a canary planted in a run's request, feedback and notes, makes no call to the host and prints no canary, in text and in JSON
 - IMD-AC9 (IMD-B31, IMD-B3): `report --loop` on a fixture of findings filed inside the window and no fix recorded prints `precision: no fix recorded yet` with the number filed and no percentage, and with `--json` holds `issue_precision` with `value` null, `with_fix` 0, `filed` that number and `not_derived` `no fix recorded yet`; on a fixture with no finding filed it prints `not enough runs (0 filed)`; and on a fixture of two findings filed with a fix recorded for one it prints 50% with both counts
 - IMD-AC10 (IMD-B32): `report --loop` on a fixture state root of several workflows with several threads each, clusters whose threads overlap and fixes recorded, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once in one run, with and without a window, and prints the text and the JSON of a golden file built by hand or by the fixture, not by the report
+- IMD-AC12 (IMD-B34): Over a fixture state root with proposals refused, merged and closed without a merge, `report --loop` shows each count, their cost and the cost per run, and an empty window shows zeros
 - IMD-AC11 (IMD-B22, IMD-B33): Over a fixture state root, `report --loop` shows the proposals and how many of them the loop made, and counts each reason of the proposal step's records inside the window, in text and in `--json`, counting no judges' record and no record before the window
 
 ## Open questions

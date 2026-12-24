@@ -163,6 +163,8 @@ def expected_document() -> dict[str, Any]:
             "estimated_saving": {"value": None, "not_derived": HELD_NOT_DERIVED},
             "loop_spend": {"children": spend, "proposer": spend, "trials": spend},
             "reviews": 0, "skipped_daily_cap": 0, "proposal_skips": {},  # IMD-AC11
+            "proposal_volume": {"causes_seen": 8, "drafted": 0, "refused": {}, "opened": 0, "merged": 0,
+                                "closed_unmerged": 0, "cost_usd": 0.0, "runs": 0, "cost_per_run_usd": None},  # IMD-AC12
             "clusters": [{"cluster_id": cid, "side": "workflow", "unit": "draft", "cause": f"cause-{k}", "runs": THREADS,
                           "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
             "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})
@@ -181,6 +183,7 @@ def expected_text() -> str:
             f"  spend: children {usd}, proposer {usd}, trials {usd}",
             "  label coverage: reliable 0%, unmeasured 100%, unreliable 0%" if w == "demo" else "  label coverage: no gates",
             f"  reviews 0, days capped 0; held after release, saving: not derived ({HELD_NOT_DERIVED})",
+            "  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run",
             f"  precision: {fx * 50}% ({fx} with a fix of 2 filed)",
             f"  effect of fixes: 0% not seen again (0 of {fx} fixes), waiting 0",
             f"  time to fix: median 30.0 days over {fx} fixes"]

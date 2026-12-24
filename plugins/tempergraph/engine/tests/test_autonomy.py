@@ -38,9 +38,11 @@ def test_day_spend_and_room(tmp_path: Path) -> None:
     t = {"workflow": "demo", "mode": "stable", "daily_cap_usd": 50}
     assert autonomy.room(t, tmp_path) == 13.0
     assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode: judges and reviews are not capped
-    assert autonomy.daily_cap(None) == 50 and autonomy.daily_cap(10) == 10
-    # the loop's own proposals and trials hold the day's room in every mode (LOP-B1)
+    assert autonomy.daily_cap("stable", None) == 50 and autonomy.daily_cap("stable", 10) == 10
+    # a limit binds where one is in force: a person's setting in any mode, the default in stable mode (LOP-B1)
+    assert autonomy.daily_cap("dev", None) is None and autonomy.daily_cap("dev", 10) == 10
     assert autonomy.day_room(t, tmp_path) == 13.0 and autonomy.day_room({**t, "mode": "dev"}, tmp_path) == 13.0
+    assert autonomy.day_room({"workflow": "demo", "mode": "dev"}, tmp_path) is None
 
 
 def test_daily_cap_from_the_workflow_and_the_command_line(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -253,7 +255,7 @@ def _fake(monkeypatch: pytest.MonkeyPatch, decision: str | None, issues: list[st
         "tests.fixtures.workflows", fromlist=["two_step"]).two_step())
     monkeypatch.setattr(prp, "propose", lambda root, spec, cl, ex, **kw: {
         "proposal_id": "p1", "state": "drafted", "workflow": "demo", "at": now_iso(), "spend": {"reported": 1.0},
-        "cluster": cl if issues is None else {**cl, "issues": issues}})
+        "cluster_id": cl["cluster_id"], "cluster": cl if issues is None else {**cl, "issues": issues}})
     monkeypatch.setattr(prp, "open_pr", lambda root, spec, pid, host: opened.append(pid) or {"pull_request": "u"})
     if decision is not None:
         monkeypatch.setattr(trl, "trial", lambda root, spec, pid, run_arm, **kw: {
@@ -277,7 +279,7 @@ def test_propose_and_trial_levels(repo: Path, monkeypatch: pytest.MonkeyPatch, l
     if decision:
         assert out["trial"] == "t1" and trl.load_trial(root, "t1")["author"] == "loop"
     assert autonomy.act(t, registry(standin("claude")), MemoryCodeHost(), root / "l.jsonl")["proposal"] is None
-    assert "one_per_day" in (root / "l.jsonl").read_text()
+    assert "live_proposal" in (root / "l.jsonl").read_text()
     assert autonomy.day_spend(root, "demo") >= 1.0
 
 

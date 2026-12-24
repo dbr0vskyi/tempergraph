@@ -1,15 +1,18 @@
-"""The daily cap and the loop's own proposals and trials (SIL-B19, SIL-B20, LOP-B1, PRP-B11, PRP-B8; plan T12.8).
+"""The loop's own proposals and trials, and the daily limit where one is in force (SIL-B19, SIL-B20, LOP-B1, PRP-B11,
+PRP-B8; plan T12.8).
 
-The daily cap bounds what the loop child spends without a person. A day is the UTC date. The spend of a day is the
-`loop` ledger rows of the workflow, plus the proposals and trials recorded that day whose `author` is `loop`. It
-bounds the loop's own proposals and trials in every mode; its friction judge and session review only in stable
-mode, since dev mode is a person watching their own runs.
+A daily limit is in force where a person set `daily_cap_usd`, in any mode, and in stable mode, whose default is
+`stable.daily_cap_usd`; dev mode with none set has none. A day is the UTC date. The spend of a day is the `loop`
+ledger rows of the workflow, plus the proposals and trials recorded that day whose `author` is `loop`. Where a limit
+is in force it bounds the loop's own proposals and trials, and what is left of it is the cost cap of each session of
+them; the friction judge and session review are capped in stable mode only.
 
-At autonomy `propose` the child runs the proposer on the top-ranked cluster that this run's findings belong to
-and opens a draft pull request without a trial; at `trial` it trials the drafted proposal under the lower of the
-trial cap and the day's room, and opens a draft pull request only when the trial is `shown_better` (PRP-B8).
-One autonomous proposal per workflow per day; a cluster with a live proposal is skipped. Every run of the step that
-drafts nothing, or whose proposal or trial is refused, records why (LOP-B6). Nothing merges.
+At autonomy `propose` or `trial` the child drafts a proposal for each workflow-side cluster that a finding of this
+run belongs to, best ranked first, one after the other, skipping a cluster with a live proposal and one whose last
+proposal ended with nothing new to read or change (LOP-B2, LOP-B15). At `propose` it opens a draft pull request
+without a trial; at `trial` it trials the drafted proposal under the lower of the trial cap and the day's room, and
+opens a draft pull request only when the trial is `shown_better` (PRP-B8). Every run of the step that drafts nothing,
+or whose proposal or trial is refused, records why (LOP-B6). Nothing merges.
 """
 
 from __future__ import annotations
@@ -45,11 +48,12 @@ def _day(now: datetime | None) -> str:
     return (now or datetime.now(UTC)).date().isoformat()
 
 
-def daily_cap(setting: float | None) -> float:
-    """The run setting `daily_cap_usd` (the workflow's `daily_cap_usd`, a settings file or `--daily-cap`), else
-    `stable.daily_cap_usd` ($50), in every mode (SIL-B20, LOP-B1)."""
-    return float(setting) if isinstance(setting, (int, float)) and setting >= 0 \
-        else float(params.value("stable.daily_cap_usd"))
+def daily_cap(mode: str, setting: float | None) -> float | None:
+    """The run setting `daily_cap_usd` (the workflow's, a settings file or `--daily-cap`) where a person set one, in
+    any mode, else `stable.daily_cap_usd` ($50) in stable mode; None in dev mode with none set (SIL-B20, LOP-B1)."""
+    if isinstance(setting, (int, float)) and setting >= 0:
+        return float(setting)
+    return float(params.value("stable.daily_cap_usd")) if mode == "stable" else None
 
 
 def _records(folder: Path) -> list[dict[str, Any]]:
@@ -94,68 +98,73 @@ def room(t: Mapping[str, Any], root: Path, now: datetime | None = None) -> float
     return day_room(t, root, now)
 
 
-def day_room(t: Mapping[str, Any], root: Path, now: datetime | None = None) -> float:
-    """The day's remaining loop budget for the ticket's workflow, in every mode (LOP-B1, LOP-B5)."""
-    got = t.get("daily_cap_usd")
-    cap = float(got) if isinstance(got, (int, float)) else float(params.value("stable.daily_cap_usd"))
-    return round(cap - day_spend(root, str(t["workflow"]), now), 6)
+def day_room(t: Mapping[str, Any], root: Path, now: datetime | None = None) -> float | None:
+    """The day's remaining loop budget for the ticket's workflow where a limit is in force, else None (LOP-B1)."""
+    cap = daily_cap(str(t.get("mode") or "dev"), t.get("daily_cap_usd"))
+    return None if cap is None else round(cap - day_spend(root, str(t["workflow"]), now), 6)
 
 
-def _proposed_today(root: Path, workflow: str, now: datetime | None) -> bool:
-    """A proposal of the loop for the workflow is dated today. A record that cannot be read, or that a newer engine
-    wrote, and was last written today holds the day too, unless it names another workflow: what it spent is not
-    known, so the loop starts no second proposer session on it (LOP-B2)."""
+#: A proposal that ended for a reason of the environment, and may be tried again at the next run (LOP-B15).
+ENVIRONMENT_REFUSALS = frozenset({"proposer_not_finished", "judge_not_run"})
+
+
+def unreadable(root: Path) -> int:
+    """How many proposal records cannot be read (a damaged file, a newer schema); they block nothing (LOP-B2)."""
     from tempergraph.constants import SCHEMA
 
-    day = _day(now)
+    n = 0
     folder = root / "improve" / "proposals"
     for p in sorted(folder.glob("*.json")) if folder.is_dir() else ():
         try:
             doc = json.loads(p.read_text(encoding="utf-8"))
-            if not isinstance(doc, dict):
-                raise ValueError("not an object")
         except (OSError, ValueError):
-            doc = None
-        if doc is not None:
-            found = doc.get("schema_version")
-            if not (isinstance(found, int) and found > SCHEMA["proposal"]):
-                if doc.get("workflow") == workflow and doc.get("author") == "loop" \
-                        and str(doc.get("at") or "")[:10] == day:
-                    return True
-                continue
-            if isinstance(doc.get("workflow"), str) and doc["workflow"] != workflow:
-                continue
-        try:
-            when = datetime.fromtimestamp(p.stat().st_mtime, UTC).date().isoformat()
-        except OSError:
+            n += 1
             continue
-        if when == day:
-            return True
-    return False
+        found = doc.get("schema_version") if isinstance(doc, dict) else None
+        n += not isinstance(doc, dict) or (isinstance(found, int) and found > SCHEMA["proposal"])
+    return n
 
 
-def pick(root: Path, workflow: str, fingerprints: set[str]) -> tuple[dict[str, Any] | None, str]:
-    """The top-ranked workflow-side cluster this run's findings belong to, with no live proposal; with none, why:
-    `no_cluster` when no workflow-side cluster holds a finding of the run, else `live_proposal`."""
+def pick(root: Path, workflow: str, fingerprints: set[str], package_root: Path | None, done: set[str]
+         ) -> tuple[dict[str, Any] | None, list[tuple[str, str]], bool]:
+    """The top-ranked workflow-side cluster that a finding of the run belongs to, that is not in `done` and is open
+    for a proposal: it has no live proposal, and its last proposal did not end with nothing new to read or change
+    since (LOP-B2, LOP-B15). Also the `(reason, cluster)` of each cluster passed over, `live_proposal` or
+    `nothing_new`, and whether any workflow-side cluster held a finding of the run."""
     from tempergraph.improve import proposals as prp
 
-    live = {str((d.get("cluster") or {}).get("cluster_id")) for d in _records(prp.proposals_dir(root))
-            if d.get("state") in LIVE_STATES}
-    why = "no_cluster"
+    mine: dict[str, list[dict[str, Any]]] = {}
+    for d in _records(prp.proposals_dir(root)):
+        if d.get("workflow") == workflow:
+            mine.setdefault(prp.proposal_cluster(d), []).append(d)
+    skipped: list[tuple[str, str]] = []
+    seen = False
     for c in prp.clusters(root, workflow):
+        cid = str(c["cluster_id"])
         if c.get("side") != "workflow" or not fingerprints & set(c.get("findings") or ()):
             continue
-        if c["cluster_id"] not in live:
-            return c, ""
-        why = "live_proposal"
-    return None, why
+        seen = True
+        if cid in done:
+            continue
+        had = mine.get(cid, [])
+        if any(d.get("state") in LIVE_STATES for d in had):
+            skipped.append(("live_proposal", cid))
+            continue
+        last = max(had, key=lambda d: str(d.get("at") or ""), default=None)
+        if last is not None and last.get("refusal") not in ENVIRONMENT_REFUSALS and package_root is not None \
+                and prp.evidence_of(last) == prp.evidence_now(c, package_root):
+            skipped.append(("nothing_new", cid))
+            continue
+        return c, skipped, seen
+    return None, skipped, seen
 
 
 def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime | None = None,
         reports: list[dict[str, Any]] | None = None, spent: float = 0.0) -> dict[str, Any]:
-    """After filing: the loop's own proposal, and trial, at autonomy `propose` or `trial`, in either mode. The rows of
-    the trial's result comments (LFS-B16) are added to `reports` when given. `spent` is what the child's own sessions
-    cost before this step, which `day_spend` cannot read yet: the child writes its ledger row when it ends."""
+    """After filing: the loop's own proposal for each open cluster of the run, and its trial, at autonomy `propose` or
+    `trial`, in either mode. The rows of the trial's result comments (LFS-B16) are added to `reports` when given.
+    `spent` is what the child's own sessions cost before this step, which `day_spend` cannot read yet: the child
+    writes its ledger row when it ends."""
     from tempergraph.docs import append_jsonl
     from tempergraph.durability import lock as durability_lock
     from tempergraph.store.layout import now_iso
@@ -163,27 +172,22 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     root = Path(str(t["state_root"]))
     wf = str(t["workflow"])
     level = str(t.get("autonomy") or "file")
-    out: dict[str, Any] = {"level": level, "proposal": None, "trial": None, "pull_request": None}
+    out: dict[str, Any] = {"level": level, "proposal": None, "trial": None, "pull_request": None, "proposals": []}
 
     def note(kind: str, **kw: Any) -> None:
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **kw})
 
-    def left() -> float:
-        return round(day_room(t, root, now) - spent, 6)
+    def left() -> float | None:
+        """What the day leaves where a limit is in force (LOP-B1), else None."""
+        room_now = day_room(t, root, now)
+        return None if room_now is None else round(room_now - spent, 6)
 
-    def open_draft() -> None:
-        """LOP-B9: a pull request that cannot open is recorded and fails nothing."""
-        try:
-            opened = prp.open_pr(root, spec, str(rec["proposal_id"]), host)
-        except prp.ProposalError as exc:  # no repository, no git checkout
-            opened = {"open_error": str(exc)}
-        out["pull_request"] = opened.get("pull_request")
-        note("loop_opened", proposal=rec.get("proposal_id"), pull_request=opened.get("pull_request"),
-             error=opened.get("open_error"))
+    def short() -> bool:
+        have = left()
+        return have is not None and have < float(params.value("autonomy.min_room_usd"))
 
     skip = "level" if level not in ("propose", "trial") else "dry_run" if t.get("dry_run") \
-        else "no_package" if not t.get("package_root") \
-        else "daily_cap" if left() < float(params.value("autonomy.min_room_usd")) else None
+        else "no_package" if not t.get("package_root") else "daily_cap" if short() else None
     if skip:  # LOP-B6: the first reason that holds
         bad = [str(b) for b in t.get("level_unreadable") or ()]
         note("loop_skipped", step="propose", reason=skip, **({"unreadable": bad} if bad and skip == "level" else {}))
@@ -192,53 +196,76 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     from tempergraph.improve import trials as trl
     from tempergraph.package.loader import load
 
-    try:  # LOP-B2: from the one-a-day check to the save of the proposal, one loop child of the workflow at a time
-        with durability_lock.exclusive(root / "locks" / "loop-proposal" / f"{wf}.lock", timeout_s=0):
-            if _proposed_today(root, wf, now):
-                note("loop_skipped", step="propose", reason="one_per_day")
+    broken = unreadable(root)
+    if broken:  # LOP-B2: a record that cannot be read blocks nothing; it is counted and named
+        note("loop_skipped", step="propose", reason="unreadable_record", count=broken)
+    prints = {str(f) for f in t.get("fingerprints") or ()}
+    package = Path(str(t["package_root"]))
+    done: set[str] = set()
+    def open_draft(spec: Any, rec: Mapping[str, Any]) -> None:
+        """LOP-B9: a pull request that cannot open is recorded and fails nothing."""
+        try:
+            opened = prp.open_pr(root, spec, str(rec["proposal_id"]), host)
+        except prp.ProposalError as exc:  # no repository, no git checkout, nothing published (LOP-B14)
+            opened = {"open_error": str(exc)}
+        out["pull_request"] = out["pull_request"] or opened.get("pull_request")
+        note("loop_opened", proposal=rec.get("proposal_id"), pull_request=opened.get("pull_request"),
+             error=opened.get("open_error"))
+
+    while True:
+        # LOP-B2: from the pick to the save of the proposal one loop child of the workflow at a time; a second child
+        # waits until the first ends or dies (the OS frees the lock), and then looks again
+        with durability_lock.exclusive(root / "locks" / "loop-proposal" / f"{wf}.lock", timeout_s=float("inf")):
+            if short():
+                note("loop_skipped", step="propose", reason="daily_cap")
                 return out
-            cl, why = pick(root, wf, {str(f) for f in t.get("fingerprints") or ()})
+            cl, passed, seen = pick(root, wf, prints, package, done)
+            for why, cid in passed:
+                note("loop_skipped", step="propose", reason=why, cluster=cid)
             if cl is None:
-                note("loop_skipped", step="propose", reason=why)
+                if not seen:
+                    note("loop_skipped", step="propose", reason="no_cluster")
                 return out
-            spec = load(Path(str(t["package_root"])))
+            done.add(str(cl["cluster_id"]))
+            spec = load(package)
             ex = registry.get(str(t.get("executor") or spec.default_executor))
-            if "cost_cap_usd" not in ex.capabilities().session_options:  # LOP-B1: no session without a ceiling
-                note("loop_skipped", step="propose", reason="no_cap")
+            have = left()
+            if have is not None and "cost_cap_usd" not in ex.capabilities().session_options:
+                note("loop_skipped", step="propose", reason="no_cap")  # LOP-B1: no session without a ceiling
                 return out
             rec = prp.propose(root, spec, cl, ex, alias=str(t.get("alias") or "medium"),
-                              effort=str(t.get("effort") or "max"), author="loop", cap_usd=max(left(), 0.0))
+                              effort=str(t.get("effort") or "max"), author="loop",
+                              cap_usd=None if have is None else max(have, 0.0))
             rec["author"] = "loop"
             prp.save(root, rec)
-    except durability_lock.LockHeld:
-        note("loop_skipped", step="propose", reason="one_per_day")
-        return out
-    out["proposal"] = rec.get("proposal_id")
-    note("loop_proposed", proposal=rec.get("proposal_id"), cluster=cl["cluster_id"], state=rec.get("state"),
-         refusal=rec.get("refusal"))
-    if rec.get("state") != "drafted":
-        note("loop_skipped", step="propose", reason="refused")
-        return out
-    if level == "propose":
-        open_draft()
-        return out
-    per, _monthly = trl.caps(spec, None)
-    cap = min(per, max(left(), 0.0))  # LOP-B5
-    try:
-        judge = ex if rec.get("side") == "grader" else None
-        tr = trl.trial(root, spec, str(rec["proposal_id"]), trl.ChildRuns(repo=root.parent, registry=registry),
-                       cap_usd=cap, judge_executor=judge)
-    except trl.TrialRefused as exc:
-        note("loop_skipped", step="trial", reason="refused", detail=str(exc)[:200])
-        return out
-    tr["author"] = "loop"
-    trl.save(root, tr)
-    out["trial"] = tr.get("trial_id")
-    note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
-    try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request
-        trl.comment_result(root, tr, host, autonomy=level, thread=str(t.get("thread") or ""), rows=reports)
-    except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
-        note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
-    if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge
-        open_draft()
-    return out
+        out["proposal"] = out["proposal"] or rec.get("proposal_id")
+        out["proposals"].append(rec.get("proposal_id"))
+        note("loop_proposed", proposal=rec.get("proposal_id"), cluster=cl["cluster_id"], state=rec.get("state"),
+             refusal=rec.get("refusal"))
+        if rec.get("state") != "drafted":
+            note("loop_skipped", step="propose", reason="refused", cluster=cl["cluster_id"])
+            continue
+
+        if level == "propose":
+            open_draft(spec, rec)
+            continue
+        per, _monthly = trl.caps(spec, None)
+        have = left()
+        cap = per if have is None else min(per, max(have, 0.0))  # LOP-B5
+        try:
+            judge = ex if rec.get("side") == "grader" else None
+            tr = trl.trial(root, spec, str(rec["proposal_id"]), trl.ChildRuns(repo=root.parent, registry=registry),
+                           cap_usd=cap, judge_executor=judge)
+        except trl.TrialRefused as exc:
+            note("loop_skipped", step="trial", reason="refused", detail=str(exc)[:200])
+            continue
+        tr["author"] = "loop"
+        trl.save(root, tr)
+        out["trial"] = out["trial"] or tr.get("trial_id")
+        note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
+        try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request
+            trl.comment_result(root, tr, host, autonomy=level, thread=str(t.get("thread") or ""), rows=reports)
+        except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
+            note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
+        if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge
+            open_draft(spec, rec)
