@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 3,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 4.1 (docs/plans/fl1.plan.md:124, marked ✓ 2026-12-24) is in docs/tasks/fl1.report.md for the most part. Line 42: 'Searched both folders for `monotonic`, `perf_counter`, ... `hash_tree`, `stat_tree`, `rglob`...'. Line 54: '| `test_calibration_case_intake.py:836` | 30 | under 4.9 (slowest test of the file) | hung |'. Line 83: '| `test_schedule_tick.py:104` | 1 | 0.0004 (value) | a held…",
+      "fix": "Class the engine's inline and other-named `rglob` comparisons (e.g. test_cause_analysis.py:47-50 and :513-530) in the table, with whether a writer is open, and sweep for any others like them.",
+      "status": "PARTIAL",
+      "place": "docs/tasks/fl1.report.md:95-111 (folder comparisons table, row 4.1)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

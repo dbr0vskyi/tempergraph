@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-command-limit-from-recorded-duratio.1.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fl1/sessions/code.spec-command-limit-from-recorded-duratio.1.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T11:42:39.293Z",
+  "ended_at": "2026-12-24T11:42:53.464Z",
+  "session_id": "6b7361c6-7fbd-496b-9056-9260323694f6",
+  "model": "claude-sonnet-5-6",
+  "pgid": 29948,
+  "cli_version": "2.1.357"
+}

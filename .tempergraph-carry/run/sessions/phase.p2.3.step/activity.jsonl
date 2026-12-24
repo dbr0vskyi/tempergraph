@@ -1,0 +1,37 @@
+{"t": 4.077, "n": 1, "ev": "session_started", "session_id": "f3fe03dd-f38f-43ae-a6d2-88349e676bf9", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 5.265, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_0133w8XJJWxNqnkDdbs1Q91k", "capability": "read", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 5.372, "n": 3, "ev": "tool_finished", "call_id": "toolu_0133w8XJJWxNqnkDdbs1Q91k", "ok": true, "duration_s": 0.107}
+{"t": 5.619, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01VgZ8RPcMBDs4vcn42EDubW", "capability": "read", "subagent": false, "input_summary": "docs/tasks/fl1.triage.md"}
+{"t": 5.677, "n": 5, "ev": "tool_finished", "call_id": "toolu_01VgZ8RPcMBDs4vcn42EDubW", "ok": true, "duration_s": 0.058}
+{"t": 7.012, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01BqrYZqqGS2NP2mCXbSHLDy", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_detail.py"}
+{"t": 7.094, "n": 7, "ev": "tool_finished", "call_id": "toolu_01BqrYZqqGS2NP2mCXbSHLDy", "ok": true, "duration_s": 0.082}
+{"t": 7.443, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_012RFvuAaX7QuXEM9oYP8GrW", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 7.517, "n": 9, "ev": "tool_finished", "call_id": "toolu_012RFvuAaX7QuXEM9oYP8GrW", "ok": true, "duration_s": 0.074}
+{"t": 7.916, "n": 10, "ev": "tool_started", "name": "Read", "call_id": "toolu_01VyNSUmkxg1iFaThUx22rPt", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_supervision_cost.py"}
+{"t": 7.949, "n": 11, "ev": "tool_finished", "call_id": "toolu_01VyNSUmkxg1iFaThUx22rPt", "ok": true, "duration_s": 0.033}
+{"t": 8.426, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_01RssUScrqfb3fStZ6tGHkNm", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py"}
+{"t": 8.488, "n": 13, "ev": "tool_finished", "call_id": "toolu_01RssUScrqfb3fStZ6tGHkNm", "ok": true, "duration_s": 0.062}
+{"t": 9.148, "n": 14, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01HRHWjQZJCt34S9isXAuYy9", "capability": "search", "subagent": false, "input_summary": "class StopWatcher"}
+{"t": 9.204, "n": 15, "ev": "tool_finished", "call_id": "toolu_01HRHWjQZJCt34S9isXAuYy9", "ok": true, "duration_s": 0.056}
+{"n": 17, "ev": "resources", "t": 2458803.985, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183200}
+{"t": 13.554, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01YPMSmApAnFRn5NKneNcDhQ", "capability": "search", "subagent": false, "input_summary": "StopWatcher|on_take|watcher\\."}
+{"t": 13.63, "n": 18, "ev": "tool_finished", "call_id": "toolu_01YPMSmApAnFRn5NKneNcDhQ", "ok": true, "duration_s": 0.076}
+{"n": 20, "ev": "resources", "t": 2458814.018, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183200}
+{"t": 22.466, "n": 20, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01TxBzTg3wWwGN9qQq8Ev9Nx", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py"}
+{"t": 22.593, "n": 21, "ev": "tool_finished", "call_id": "toolu_01TxBzTg3wWwGN9qQq8Ev9Nx", "ok": true, "duration_s": 0.127}
+{"t": 23.165, "n": 22, "ev": "tool_started", "name": "Bash", "call_id": "toolu_011Fg1x1RRve1zkgoJSNtQW8", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_stop_now_reaches_sessions.py tests/test_detail.py tests/test_supervision_cost.py"}
+{"n": 24, "ev": "resources", "t": 2458824.051, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 183200}
+{"n": 25, "ev": "resources", "t": 2458834.107, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 185152}
+{"n": 26, "ev": "resources", "t": 2458844.167, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 185872}
+{"n": 27, "ev": "resources", "t": 2458854.197, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 186048}
+{"n": 28, "ev": "resources", "t": 2458864.238, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 186048}
+{"n": 29, "ev": "resources", "t": 2458874.272, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 186144}
+{"n": 30, "ev": "resources", "t": 2458884.298, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 186144}
+{"t": 96.055, "n": 30, "ev": "tool_finished", "call_id": "toolu_011Fg1x1RRve1zkgoJSNtQW8", "ok": true, "duration_s": 72.89}
+{"t": 98.061, "n": 31, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Mo2bNJKr2RWgAfKK25FHWM", "capability": "shell", "subagent": false, "input_summary": "ruff check plugins/tempergraph/engine/tests/test_stop_now_reaches_sessions.py"}
+{"t": 98.866, "n": 32, "ev": "tool_finished", "call_id": "toolu_01Mo2bNJKr2RWgAfKK25FHWM", "ok": true, "duration_s": 0.805}
+{"t": 98.97, "n": 33, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01L7Q4YqtbUsdrZQWV48eGNL", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 99.087, "n": 34, "ev": "tool_finished", "call_id": "toolu_01L7Q4YqtbUsdrZQWV48eGNL", "ok": true, "duration_s": 0.117}
+{"n": 36, "ev": "resources", "t": 2458894.32, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 189056}
+{"t": 101.039, "n": 36, "ev": "text", "last_line": "ARTIFACT phase_note: Built row 2.4 only (2.1–2.3 were already marked): the `now` stop test now wraps `StopWatcher.__init__` to replace `on_take` once and keeps the group-alive note per thread. Ran to…"}
+{"t": 101.885, "n": 37, "ev": "result", "ok": true, "text": "The phase 2 tests pass and row 2.4 is now marked; I'm handing over the note.\n\nARTIFACT phase_note: Built row 2.4 only (2.1–2.3 were already marked): the `now` stop test now wraps `StopWatcher.__init__` to replace `on_take` once and keeps the group-alive note per thread. Ran together: tests/test_stop_now_reaches_sessions.py, tests/test_detail.py, tests/test_supervision_cost.py (74 passed); ruff check on the changed test file passed. Test row with a Guard, so no failing-first run. Deviations: none.", "subtype": "success", "is_error": false, "session_id": "f3fe03dd-f38f-43ae-a6d2-88349e676bf9"}

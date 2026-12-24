@@ -1,0 +1,38 @@
+{"t": 5.985, "n": 1, "ev": "session_started", "session_id": "0a2cefd0-5c3b-42f5-8566-c3f33c100dcf", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.357", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 7.284, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WDjzXug4zhNQi5Berq7ELt", "capability": "read", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 7.418, "n": 3, "ev": "tool_finished", "call_id": "toolu_01WDjzXug4zhNQi5Berq7ELt", "ok": true, "duration_s": 0.134}
+{"t": 7.649, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01JTcu39zv4G98p1qu1y9sNu", "capability": "read", "subagent": false, "input_summary": "docs/tasks/fl1.triage.md"}
+{"t": 7.713, "n": 5, "ev": "tool_finished", "call_id": "toolu_01JTcu39zv4G98p1qu1y9sNu", "ok": true, "duration_s": 0.063}
+{"t": 8.902, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CAmdpGWYYcZCaWvEqvrnr3", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/conftest.py"}
+{"t": 9.042, "n": 7, "ev": "tool_finished", "call_id": "toolu_01CAmdpGWYYcZCaWvEqvrnr3", "ok": true, "duration_s": 0.14}
+{"t": 9.163, "n": 8, "ev": "tool_started", "name": "Bash", "call_id": "toolu_017AQ3DchaErT6KL4P4PExsA", "capability": "shell", "subagent": false, "input_summary": "git log --stat --format=%H%n%s -20"}
+{"n": 10, "ev": "resources", "t": 2480009.488, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"t": 10.391, "n": 10, "ev": "tool_finished", "call_id": "toolu_017AQ3DchaErT6KL4P4PExsA", "ok": true, "duration_s": 1.228}
+{"t": 18.898, "n": 11, "ev": "text", "last_line": "Only row 1.1 has an empty mark in this phase. The plan says `conftest.py` already holds its change, so I'll check it against the spec and the base, run the tests, and mark it."}
+{"t": 19.742, "n": 12, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RLAxups4UJkrzuu9BCF2Bw", "capability": "search", "subagent": false, "input_summary": "DUR-B24|DUR-AC24"}
+{"n": 14, "ev": "resources", "t": 2480019.546, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"t": 20.119, "n": 14, "ev": "tool_finished", "call_id": "toolu_01RLAxups4UJkrzuu9BCF2Bw", "ok": true, "duration_s": 0.378}
+{"t": 20.163, "n": 15, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01G19uqmDFVEWD7A1tDJF49y", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_self_check.py tests/test_durability.py"}
+{"n": 17, "ev": "resources", "t": 2480029.573, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 18, "ev": "resources", "t": 2480039.641, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 19, "ev": "resources", "t": 2480049.716, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 20, "ev": "resources", "t": 2480059.746, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 21, "ev": "resources", "t": 2480069.842, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 22, "ev": "resources", "t": 2480079.963, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 23, "ev": "resources", "t": 2480090.049, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 24, "ev": "resources", "t": 2480100.095, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 25, "ev": "resources", "t": 2480110.17, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 26, "ev": "resources", "t": 2480120.201, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 27, "ev": "resources", "t": 2480130.269, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 178416}
+{"n": 28, "ev": "resources", "t": 2480140.352, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 178416}
+{"t": 145.641, "n": 28, "ev": "tool_finished", "call_id": "toolu_01G19uqmDFVEWD7A1tDJF49y", "ok": true, "duration_s": 125.477}
+{"t": 148.047, "n": 29, "ev": "text", "last_line": "`hash_state` matches the row and DUR-B24, the docstring carries the id, and both files that use it pass. I'll set the plan to `in-progress` and mark row 1.1."}
+{"t": 148.742, "n": 30, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01WCqz3nr572xDx9157dYR62", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 148.802, "n": 31, "ev": "tool_finished", "call_id": "toolu_01WCqz3nr572xDx9157dYR62", "ok": true, "duration_s": 0.061}
+{"t": 149.546, "n": 32, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01A8mjcVQ5JYrR2ZzY2oJis2", "capability": "edit", "subagent": false, "input_summary": "docs/plans/fl1.plan.md"}
+{"t": 149.665, "n": 33, "ev": "tool_finished", "call_id": "toolu_01A8mjcVQ5JYrR2ZzY2oJis2", "ok": true, "duration_s": 0.119}
+{"t": 150.882, "n": 34, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01E4RBMdyRTZqVn3C8LXCQZ6", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"n": 36, "ev": "resources", "t": 2480150.428, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 178416}
+{"t": 152.804, "n": 36, "ev": "tool_finished", "call_id": "toolu_01E4RBMdyRTZqVn3C8LXCQZ6", "ok": true, "duration_s": 1.922}
+{"t": 154.921, "n": 37, "ev": "text", "last_line": "ARTIFACT phase_note: Marked row 1.1 (hash_state already in conftest.py, unchanged by this session; rows 1.2 and 1.3 kept their marks); set plan status in-progress. Ran tests/test_self_check.py and te…"}
+{"t": 156.727, "n": 38, "ev": "result", "ok": true, "text": "Phase 1 has all three rows marked. Row 1.1 was the only unmarked one: `conftest.py` already held `hash_state`, so the only file I changed is the plan (status set to `in-progress`, row 1.1 marked).\n\nARTIFACT phase_note: Marked row 1.1 (hash_state already in conftest.py, unchanged by this session; rows 1.2 and 1.3 kept their marks); set plan status in-progress. Ran tests/test_self_check.py and tests/test_durability.py together from plugins/tempergraph/engine: 16 passed. conftest.py's own helper tests (collected through test_supervision_cost.py) not run, as no row of this phase names that file. Deviations: none.", "subtype": "success", "is_error": false, "session_id": "0a2cefd0-5c3b-42f5-8566-c3f33c100dcf"}

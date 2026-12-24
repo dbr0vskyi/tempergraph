@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-workflow-package.1.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fl1/sessions/code.spec-workflow-package.1.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T11:41:49.170Z",
+  "ended_at": "2026-12-24T11:42:02.100Z",
+  "session_id": "43e55363-3c44-4945-ab00-4ab632d87865",
+  "model": "claude-sonnet-5-6",
+  "pgid": 19022,
+  "cli_version": "2.1.357"
+}

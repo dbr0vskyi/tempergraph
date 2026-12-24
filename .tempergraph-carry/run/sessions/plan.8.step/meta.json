@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.8.step",
+  "kind": "step",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fl1/sessions/plan.8.step/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-24T12:23:39.677Z",
+  "ended_at": "2026-12-24T12:25:34.877Z",
+  "session_id": "a0cc8432-c79c-4dad-a198-26f4e628eaf5",
+  "model": "claude-sonnet-5-6",
+  "pgid": 360697,
+  "cli_version": "2.1.357"
+}

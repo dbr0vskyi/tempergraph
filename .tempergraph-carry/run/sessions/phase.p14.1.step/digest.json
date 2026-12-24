@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p14.1.step",
+  "kind": "step",
+  "unit": "phase",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 28,
+  "peak_context": 64831,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 55365,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 4,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.232
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.257
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 10,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1290.475
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 5,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 0.301
+    }
+  },
+  "declared_unused": [
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Bash",
+      "target": "f0292bca3dd8bd62",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 11,
+      "last_turn": 17
+    }
+  ],
+  "idle_spans": [
+    {
+      "first_turn": 10,
+      "last_turn": 19,
+      "minutes": 14.6,
+      "tokens": 156
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": {
+    "turn": 9,
+    "capability": "edit",
+    "tool": "Edit",
+    "target": "ccd9b5f8d3dff67d",
+    "error_class": "not_found",
+    "acted_after": true,
+    "recovered": true,
+    "last_ok": [
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "_commands": [
+    "49515753b44d3d16",
+    "672bbd41e66fa9a0",
+    "b7a4092ccd0bf4d1",
+    "d062606cdf226318",
+    "ea11da319816815e"
+  ],
+  "_wrote": [
+    "10bd2be63765f2ee",
+    "b88baf2253497465",
+    "f068fd61afa73e47"
+  ]
+}
