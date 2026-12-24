@@ -406,7 +406,7 @@
     }
   ],
   "release": {
-    "title": "Check results you can trust after a commit, and less waiting for tests",
+    "title": "Check results you can trust after a commit, and less waiting",
     "intro": "A result from before a commit is no longer taken for a result of that commit. Your own CI can stand in for a long test suite, quick commands no longer wait for another run's suite, and judges run at the effort their workflow declares. Some entries are groundwork: specifications that are not built yet.",
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **stale** judge score is one the engine no longer trusts as current; the **base** is the commit a run's change is measured from.",
     "summary": "Passed checks mean more: a stored result of a command that reads a commit is not reused once that commit has moved. There is less waiting: a result from an outside source such as your CI can stand in for a long suite, and quick commands start beside another run's suite. `why` gives every waiting item its own command, and judges run at the effort their workflow declares.",

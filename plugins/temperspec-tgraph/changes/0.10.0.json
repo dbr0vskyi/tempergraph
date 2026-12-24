@@ -115,7 +115,7 @@
         "action": "none",
         "reason": "the check, the prompt and the note rule of one step of the package; no setting or stored document of a run changes"
       },
-      "line": "A triage note that lists more items than the reading step takes is now corrected inside triage and no longer stops the run.",
+      "line": "A triage note with more items than the reading step takes goes back inside triage instead of stopping the run later.",
       "group": "Triage",
       "proof": [
         "PRL-AC18",
@@ -127,10 +127,10 @@
   ],
   "release": {
     "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person.",
-    "summary": "Fewer stops and fewer wasted suite runs. A reading step out of retries pauses for you instead of ending the run, a triage note with too many items is corrected inside triage, and the code gate reads more places before its judge grades. A code attempt that changes no stamped content starts no new test suite run. The package still needs engine 0.12.1; that last saving needs 0.13.0.",
+    "summary": "Fewer stops and fewer wasted suite runs. A reading step out of retries pauses for you instead of ending the run, a triage note with too many items goes back inside triage first, and the code gate reads more places before its judge grades. A code attempt that changes no stamped content starts no new test suite run. The package still needs engine 0.12.1; that last saving needs 0.13.0.",
     "highlights": [
       "A reading step that runs out of retries pauses for you instead of ending the run; `retry` runs that item alone and `rewind:read_gap` runs the reading again, and the retry's brief tells the step to read the check's findings first.",
-      "A triage note that lists more items than the reading step takes is corrected inside triage, with both numbers named, and no longer stops the run at the reading step.",
+      "A triage note that lists more items than the reading step takes is sent back inside triage, with both numbers named, instead of stopping the run at the reading step.",
       "More places are read before the code gate's judge grades: each related spec that names touched code, and each file beyond the judge's budget, gets a read-only session first.",
       "Fewer needless suite runs: a code attempt that changes no stamped content gets no commit of regenerated files, so an earlier result of a command stays reusable.",
       "A reading may cite a short path when it ends exactly one tracked file, and a finding that names a file the task creates is no longer refused as missing."
