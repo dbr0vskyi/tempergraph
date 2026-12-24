@@ -3609,48 +3609,80 @@ def _tally(ctx: Any, cmd: str, run: Any) -> None:
     verification.record_start(Path(ctx.workdir), cmd, float(run.duration_s or 0.0), at_base=bool(run.at_base))
 
 
-def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False
+def _run_first(ctx: Any, commands: list[str]) -> list[str]:
+    """VCG-B13: the run-first commands a gate runs, in the declared order: those the plan lists, and every one of a
+    folder that has a long command in the plan."""
+    work = Path(ctx.workdir)
+    long_folders = {traceability.folder_of(c) for c in commands if traceability.is_long(work, c)}
+    return [r.command for r in traceability.run_first(work) if r.command in commands or r.folder in long_folders]
+
+
+def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False, held: list[str] | None = None
                   ) -> tuple[list[CheckFinding], list[str]]:
     """The findings of the plan's verification commands and one evidence line per command: `reused` for a stored
     result, `run` for a started command, `not run` for one that did not start. Every command is asked for with the
     run's five notes left out of the question whether the tree changed (VCG-B1) and each start is added to the tally
     (VCG-B5). With `compare` (the code gate), a command that fails is run once at the run's base commit, and a
-    failure that was there before the change is environmental."""
+    failure that was there before the change is environmental. The run-first commands run first; one that fails keeps
+    the long commands of its folder from starting (VCG-B14), which are added to `held` when it is given."""
     found = _commands(ctx, plan, criterion)
     if found:
         return found, [f"`{cmd}`: not run" for cmd in plan.commands]
     lines: list[str] = []
     leave_out = _left_out(ctx)
-    for cmd in plan.commands:
-        run = ctx.run(cmd, reuse=True, leave_out=leave_out)
-        _tally(ctx, cmd, run)
-        if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
+    first = _run_first(ctx, plan.commands)
+    failed: dict[str, list[str]] = {}  # folder: its run-first commands that failed
+    held_back: set[str] = set()  # the folders with a long command not started
+    for cmd in first + [c for c in plan.commands if c not in first]:
+        folder = traceability.folder_of(cmd)
+        if cmd not in first and folder in failed and traceability.is_long(Path(ctx.workdir), cmd):
             lines.append(f"`{cmd}`: not run")
-            found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
-                               "after the session; it is not previewed again"))
+            held_back.add(folder)
+            if held is not None:
+                held.append(cmd)
             continue
-        if ctx.preview and run.timed_out:  # killed at its limit, not a failure of the change
-            lines.append(f"`{cmd}`: run")
-            found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
-                               "the gate runs it after the session"))
-            continue
-        if run.not_started:
-            lines.append(f"`{cmd}`: not run")
-            if compare and getattr(run, "reason", "") == RUNNER_MISSING:  # RNS-B1
-                found.append(_compared(ctx, cmd, run, criterion))
-            else:
-                found.append(_find("fail", criterion, cmd[:80], _not_started_message(run),
-                                   FIX_NO_TIME if _no_time(run) else ""))
-            continue
-        lines.append(f"`{cmd}`: {'reused' if run.reused else 'run'}")
-        if compare and run.finished and run.exit_code not in (0, None):
-            verdict = _compared(ctx, cmd, run, criterion)
-            found.append(verdict)
-            if verdict.status != "pass" and getattr(verdict, "again", ""):  # FTC-B9: named apart from the failing ones
-                found.append(_Passed(status="pass", criterion=criterion, place=cmd[:80], message=verdict.again))
-        elif run.timed_out or not run.finished or run.exit_code != 0:
-            found.append(_unfinished_at_gate(ctx, cmd, run, criterion, compare))
+        before = len(found)
+        _run_one(ctx, cmd, criterion, compare, leave_out, found, lines)
+        if cmd in first and any(f.status == "fail" for f in found[before:]):
+            failed.setdefault(folder, []).append(cmd)
+    for folder in (f for f in failed if f in held_back):  # VCG-B15
+        named = ", ".join(f"`{c}`" for c in failed[folder])
+        lines.append(f"The long commands of {f'`{folder}`' if folder else 'the root'} were not started because a "
+                     f"run-first command of their folder failed: {named}")
     return found or [_ok(criterion)], lines
+
+
+def _run_one(ctx: Any, cmd: str, criterion: str, compare: bool, leave_out: list[str], found: list[CheckFinding],
+             lines: list[str]) -> None:
+    """One command of `_run_commands`: its findings and its evidence line are added to `found` and `lines`."""
+    run = ctx.run(cmd, reuse=True, leave_out=leave_out)
+    _tally(ctx, cmd, run)
+    if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
+        lines.append(f"`{cmd}`: not run")
+        found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
+                           "after the session; it is not previewed again"))
+        return
+    if ctx.preview and run.timed_out:  # killed at its limit, not a failure of the change
+        lines.append(f"`{cmd}`: run")
+        found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
+                           "the gate runs it after the session"))
+        return
+    if run.not_started:
+        lines.append(f"`{cmd}`: not run")
+        if compare and getattr(run, "reason", "") == RUNNER_MISSING:  # RNS-B1
+            found.append(_compared(ctx, cmd, run, criterion))
+        else:
+            found.append(_find("fail", criterion, cmd[:80], _not_started_message(run),
+                               FIX_NO_TIME if _no_time(run) else ""))
+        return
+    lines.append(f"`{cmd}`: {'reused' if run.reused else 'run'}")
+    if compare and run.finished and run.exit_code not in (0, None):
+        verdict = _compared(ctx, cmd, run, criterion)
+        found.append(verdict)
+        if verdict.status != "pass" and getattr(verdict, "again", ""):  # FTC-B9: named apart from the failing ones
+            found.append(_Passed(status="pass", criterion=criterion, place=cmd[:80], message=verdict.again))
+    elif run.timed_out or not run.finished or run.exit_code != 0:
+        found.append(_unfinished_at_gate(ctx, cmd, run, criterion, compare))
 
 
 def _unfinished_at_gate(ctx: Any, cmd: str, run: Any, criterion: str, compare: bool) -> CheckFinding:
@@ -4033,9 +4065,13 @@ def code_check(ctx: Any) -> Any:
     if any(f.status == "fail" for f in decided) and not _commands(ctx, plan, "ts-code-verify"):
         return _withheld(ctx, plan, found, lead_found, order_found, named_found, lane_found, ruleread_found,
                          commit_found)
-    verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
+    held: list[str] = []  # VCG-B14: the long commands a failed run-first command kept from starting
+    verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True, held=held)
     found += verified
     base_found, base_lines = _base_runs(ctx, plan, quick, any(f.status == "fail" for f in verified))
+    left = "not decided on this attempt: a run-first command failed and a long command was held back"
+    if held:  # VCG-B10: not decided, save that PTB-B18 may grade the base runs not applicable
+        base_found = [_find("n_a", WITHOUT, message=left)]
     found += base_found
     lines += base_lines
     proof_line = next((ln for ln in base_lines if ln.startswith(BASE_PROOF)), None)
@@ -4045,10 +4081,12 @@ def code_check(ctx: Any) -> Any:
         verification.clear_base_proof(Path(ctx.workdir))
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
     matrix_lines: list[str] = []
-    proof, links = _proof(ctx, plan, "ts-code-proof", leads, check="code", lines=matrix_lines)
+    proof, links = (([_find("n_a", "ts-code-proof", message=left)], []) if held else
+                    _proof(ctx, plan, "ts-code-proof", leads, check="code", lines=matrix_lines))
     found += lead_found + order_found + named_found
     found += proof + lane_found
-    found += _covered_lead(ctx, plan, "ts-code-covered")
+    found += ([_find("n_a", "ts-code-covered", message=left)] if held else
+              _covered_lead(ctx, plan, "ts-code-covered"))
     found += ruleread_found + commit_found
     if any(f.status == "fail" and not isinstance(f, _Environmental) for f in found):
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
