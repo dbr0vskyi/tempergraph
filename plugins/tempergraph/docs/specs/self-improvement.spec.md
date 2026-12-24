@@ -146,7 +146,7 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 
 ### SIL-B18 Filing by attribution or by count
 
-WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding of class `fault` (not FFD-B7 or FFD-B8) only when its judge attributed it (side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), each issue body carrying the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
+WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding of class `fault` (not FFD-B7, FFD-B8, JFF-B1 or JFF-B2) only when its judge attributed it (side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), each issue body carrying the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
 
 - GIVEN a friction finding attributed at 0.6 whose fingerprint is recorded in two runs WHEN filing runs THEN it is recorded and not filed
 - GIVEN a `judge_blocked` finding attributed at 0.5 in each of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed
@@ -154,7 +154,7 @@ WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings t
 
 ### SIL-B35 A finding its judge gave no answer for is not filed
 
-WHEN the friction judge gave no answer for a friction finding of class `fault` other than those of FFD-B7 and FFD-B8 (its session failed, its reply could not be read, the daily cap skipped the judge, or the reply left the finding out) THE loop SHALL record the finding `not_judged` and file nothing for it, even when its fingerprint meets the pattern rule of SIL-B3.
+WHEN the friction judge gave no answer for a friction finding of class `fault` except those of FFD-B7, FFD-B8, JFF-B1 and JFF-B2 (its session failed, its reply could not be read, the daily cap skipped the judge, or the reply left it out) THE loop SHALL record the finding `not_judged` and file nothing for it, even when its fingerprint meets the pattern rule of SIL-B3.
 
 - GIVEN a friction finding whose fingerprint is recorded in three runs with three distinct requests and a judge session that failed WHEN filing runs THEN the finding is recorded `not_judged` and no issue or comment is made
 - GIVEN stable mode with the day's spend at `daily_cap_usd` and such a finding WHEN the loop child runs THEN the judge is skipped, the finding is recorded `not_judged` and nothing is filed

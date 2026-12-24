@@ -73,25 +73,35 @@ def test_jff_ac7_no_canary_reaches_a_finding_an_issue_a_comment_or_a_report(repo
         (repeat,) = [f for f in repeated_pause(repo, task) if f["cause"] == "judge_repeated_block:c1"]
         assert repeat["repeat_facts"]["files"] == {"unchanged": 1}  # the cited file was read, its name is not held
 
-    host = MemoryCodeHost()
-
     def friction_judge(req: Any) -> Any:
         return answer("```json\n{\"findings\": []}\n```", session_id="loop")
 
-    out = []
-    for task in (unread[-1], repeated[-1]):  # threads of their own, with the run log an issue's body reads
-        ticket: dict[str, Any] = {"ticket_id": f"w-{task}", "thread": f"{WF}/{task}", "workflow": WF, "task_id": task,
-                                  "state_root": str(root), "issue_repository": "team/notes", "dry_run": False,
-                                  "executor": "claude",
-                                  "fingerprints": sorted({x["fingerprint"] for x in read_findings(root, WF, task)}),
-                                  "lenses": {"friction": True, "outcome": False}}
-        out.append(child.process(ticket, registry(standin("claude", judges=[friction_judge])), host))
+    def file_threads(threads: tuple[str, ...], own: str) -> tuple[MemoryCodeHost, list[Any]]:
+        """The loop's child for threads of their own, with the repository the run worked in named `own`."""
+        host, done = MemoryCodeHost(), []
+        for task in threads:
+            ticket: dict[str, Any] = {"ticket_id": f"w-{task}", "thread": f"{WF}/{task}", "workflow": WF,
+                                      "task_id": task, "state_root": str(root), "issue_repository": "team/notes",
+                                      "own_repository": own, "dry_run": False, "executor": "claude",
+                                      "fingerprints": sorted({x["fingerprint"] for x in read_findings(root, WF, task)}),
+                                      "lenses": {"friction": True, "outcome": False}}
+            done.append(child.process(ticket, registry(standin("claude", judges=[friction_judge])), host))
+        return host, done
+
+    # JFF-B12, LRRP-B3, LRRP-B4: a path of `places` may show in a report to the run's own repository, never a text
+    host, out = file_threads((unread[-1], repeated[-1]), "team/notes")
+    other_host, other_out = file_threads((unread[-2], repeated[-2]), "someone/else")
     assert "judge_unread_place" in json.dumps(host.issues) and "judge_repeated_block" in json.dumps(host.issues)
+    assert "judge_unread_place" in json.dumps(other_host.issues)
+    for held in (host, other_host):
+        text = json.dumps([held.issues, held.comments])
+        assert not [w for w in (f"{CANARY}-evidence", f"{CANARY}-fix", f"{CANARY}-summary") if w in text]
+    assert CANARY not in json.dumps([other_host.issues, other_host.comments, other_out])  # another repository: no path
     code, loop_text, err = cli(repo, None, "report", "--loop", "all")
     assert code == 0, err
     code, loop_json, err = cli(repo, None, "report", "--loop", "all", "--json")
     assert code == 0, err
     kept = [json.dumps(read_findings(root, WF, task)) for task in (*unread, *repeated)]
-    seen = [*kept, json.dumps(host.issues), json.dumps(host.comments), json.dumps(out), str(loop_text),
+    seen = [*kept, json.dumps(other_host.issues), json.dumps(other_host.comments), json.dumps(other_out), str(loop_text),
             json.dumps(loop_json), json.dumps(proposals.clusters(root, WF))]
     assert not [s for s in seen if CANARY in s]
