@@ -241,7 +241,26 @@ def plan_prune(root: Path, now: float | None = None, older_than_days: float = LO
                     plan.remove.append(f)
             except OSError:
                 pass
+    kept = root / "evals" / "kept"  # LOS-B22: what a measurement keeps goes as evidence does; its result rows stay
+    if kept.is_dir():
+        before = now - max(EVIDENCE_DAYS, older_than_days) * DAY
+        for p in sorted(kept.iterdir()):
+            plan.remove += _past(p, before)[1]
     return plan
+
+
+def _past(path: Path, before: float) -> tuple[bool, list[Path]]:
+    """Whether the whole of `path` was written before `before`, and what of it to remove: `path` itself then, a
+    folder left with nothing included, else the older files and folders inside it."""
+    try:
+        if not path.is_dir() or path.is_symlink():
+            old = path.lstat().st_mtime <= before
+            return old, [path] if old else []
+        inside = [_past(p, before) for p in sorted(path.iterdir())]
+        old = all(o for o, _ in inside) if inside else path.stat().st_mtime <= before
+    except OSError:
+        return False, []
+    return old, [path] if old else [p for _, got in inside for p in got]
 
 
 def apply(plan: Plan) -> list[str]:
@@ -249,7 +268,7 @@ def apply(plan: Plan) -> list[str]:
     failed = []
     for p in plan.remove:
         try:
-            if p.is_dir():
+            if p.is_dir() and not p.is_symlink():
                 shutil.rmtree(p)
             else:
                 p.unlink(missing_ok=True)
@@ -273,7 +292,7 @@ def usage(root: Path, now: float | None = None) -> dict[str, Any]:
                            "past_retention": bool(prunable(t, now)),
                            "state": "running" if t.running else "ended" if t.exit_code is not None else "unknown"})
     other = {name: _size(root / name) for name in ("checkpoints", "engine", "batches", "backups", "upgrades",
-                                                  "authoring", "scratch") if (root / name).exists()}
+                                                  "authoring", "scratch", "evals") if (root / name).exists()}
     ledger = root / "ledger.jsonl"
     if ledger.exists():
         other["ledger"] = _size(ledger)

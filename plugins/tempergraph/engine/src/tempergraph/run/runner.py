@@ -23,7 +23,15 @@ from tempergraph import provenance
 from tempergraph import settings as rst
 from tempergraph.compiler import compile_workflow
 from tempergraph.constants import ENGINE_VERSION, ExitCode
-from tempergraph.contracts import Decision, ResolvedSettings, RunOptions, ThreadState, WorkflowSpec, thread_id
+from tempergraph.contracts import (
+    Decision,
+    ResolvedSettings,
+    RunOptions,
+    SessionResult,
+    ThreadState,
+    WorkflowSpec,
+    thread_id,
+)
 from tempergraph.docs import read_json, write_json
 from tempergraph.durability import alias as aliases
 from tempergraph.durability import carry as carrymod
@@ -130,6 +138,8 @@ class RunSettings:
     continues: Mapping[str, Any] | None = None  # `run --continues`: the continued thread and the adjustment (CTN-B1)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
     observer: TrialObserver | None = None  # what a step trial reads of its one unit (STC-B9, STC-B13)
+    suite_trial: bool = False  # a trial of `evals run` or `evals bench run`: its exit is not final (EVS-B41)
+    on_session: Callable[[str, str, SessionResult, float], None] | None = None  # `RunContext.on_session`
 
     def all_flags(self) -> dict[str, Any]:
         """The named run options are spellings of `--set` (ROP-B1 to ROP-B13)."""
@@ -364,7 +374,7 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      outside_program_folders=tuple(str(p) for p in rv.get("outside_program_folders") or ()),
                      check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
-                     audit_seed=settings.audit_seed, observer=settings.observer,
+                     audit_seed=settings.audit_seed, observer=settings.observer, on_session=settings.on_session,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))
     if settings.sleep is not None:
         ctx.sleep = settings.sleep
@@ -475,6 +485,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         except OSError:
             moved = None
         sched = settings.schedule or meta.get("schedule")  # TCK-B24: the fire this thread is, kept across resumes
+        # EVS-B41: the thread keeps the mark, so a later resume of a suite trial is no more final than the trial
+        marked = bool(settings.suite_trial or meta.get("suite_trial") or begun.get("suite_trial"))
         log.write("run_started", origin=("schedule" if sched else settings.origin), caller=dict(settings.caller),
                   **({"schedule": dict(sched)} if sched else {}),
                   alias=aliases.alias_of(root, tid), label=settings.label or meta.get("label"),
@@ -490,6 +502,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                   **({"request_file_digest": digest}
                      if (digest := meta.get("request_file_digest") or begun.get("request_file_digest")) else {}),
                   **({"dry_run": True} if _dry_segment(settings, meta, settled, log.path) else {}),
+                  **({"suite_trial": True} if marked else {}),
                   overridden_keys=rst.overridden_keys(settled.resolved),
                   **({"capture_lowered": cap.lowered()} if cap.lowered() else {}),
                   **({"observers": list(cap.observers), "observers_missing": missing} if cap.observers else {}))
@@ -584,7 +597,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             pr = None
         ledger.append({"kind": "run_segment", "thread_id": tid, "workflow": spec.name,
                        "workflow_version": _content_version(spec), **join_keys(root, settings),
-                       **({"pull_request": pr} if pr else {}),
+                       **({"pull_request": pr} if pr else {}), **({"suite_trial": True} if marked else {}),
                        "exit_code": int(outcome.exit_code), "reason": outcome.reason,
                        "cost": cost.to_json(), "origin": settings.origin, "stage": _stage(spec, settings)[0],
                        **({"schedule_id": settings.schedule["schedule_id"]} if settings.schedule else {}),
@@ -690,6 +703,9 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
 
     if child.mode() == "off" or spec.builtin:
         return None
+    records = _log_records(run_dir(root, spec.name, task_id) / "run.jsonl")
+    if any(r.get("kind") == "run_started" and r.get("suite_trial") for r in records):
+        return None  # EVS-B41: a suite trial makes no ticket and starts no child, `settings` given or not
     filing_of = loop_filing(root, spec, task_id, settings, options)
     names = list(judges.values())
     executor = max(set(names), key=names.count) if names else spec.default_executor
@@ -731,8 +747,10 @@ def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, valu
     try:
         cost = CostTotals.from_json((values.get("run") or {}).get("cost"))
         ledger = Ledger(path=root / "ledger.jsonl")
+        marked = ((values.get("run") or {}).get("meta") or {}).get("suite_trial")
         ledger.append({"kind": "run_segment", "thread_id": tid, "workflow": spec.name,
                        "workflow_version": _content_version(spec), **join_keys(root, settings),
+                       **({"suite_trial": True} if marked else {}),
                        "exit_code": int(ExitCode.STOPPED), "reason": "person",
                        "cost": cost.to_json(), "origin": settings.origin, "stage": _stage(spec, settings)[0],
                        **({"schedule_id": settings.schedule["schedule_id"]} if settings.schedule else {}),
@@ -1005,7 +1023,8 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                                     **({"schedule": dict(settings.schedule)} if settings.schedule else {}),
                                     **({"continues": dict(settings.continues)} if settings.continues else {}),
                                     **({"request_file_digest": file_digest} if file_digest else {}),
-                                    **({"dry_run": True} if settings.dry_run else {})},
+                                    **({"dry_run": True} if settings.dry_run else {}),
+                                    **({"suite_trial": True} if settings.suite_trial else {})},
                            "options": settled.snapshot_json()}}
         spec, kept = held_content.on_start(spec, children_of(spec), run_dir(root, spec.name, task_id))  # TPC-B1, TPC-B2
         with subworkflow.holding(kept):

@@ -311,7 +311,7 @@ def run(spec: WorkflowSpec, name: str, root: Path, repo: Path, registry: Any, *,
             t0 = time.monotonic()
             row = evs.run_workflow_trial(spec, entries[c["case"]], repo, registry, c["repetition"], run_id,
                                          judge_state=state_of, settings=_with_setup(s),
-                                         arm=f"s{index[s.name]}r{c['repetition']}")
+                                         arm=f"s{index[s.name]}r{c['repetition']}", hooks=evs.TrialHooks(root))
             row.update(kind="bench", wall_s=round(time.monotonic() - t0, 3), **tag)
             if "task" in row:
                 row["thread"] = f"{spec.name}/{row['task']}"

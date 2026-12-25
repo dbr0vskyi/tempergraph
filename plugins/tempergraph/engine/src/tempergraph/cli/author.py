@@ -261,8 +261,19 @@ def cmd_author(env: Any, a: argparse.Namespace) -> int:
         return env.registry.get((g.judge.executor if g.judge else None)
                                 or env.registry.judge_executor(step_ex, None, None))
 
+    from tempergraph.cli.main import _root_or_none
+
+    state_root = _root_or_none(env)
+    if spending and state_root is None:
+        env.err.write("author verify: this folder has no state root, so the judge's reasons are not kept\n")
+
+    def progress(line: str) -> None:
+        env.err.write(line + "\n")
+        env.err.flush()
+
     rep = verify(root, caps, target=env.cwd, probe=_probe(env), judge_seeds=a.judge_seeds, trial=a.trial,
-                 case=a.case, cap=a.cap, executor_for=executor_for, registry=env.registry, caller=caller)
+                 case=a.case, cap=a.cap, executor_for=executor_for, registry=env.registry, caller=caller,
+                 state_root=state_root, progress=None if a.json else progress)  # LVM-B13
     if a.json:
         from tempergraph.engine_identity import identity
 

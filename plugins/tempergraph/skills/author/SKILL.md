@@ -64,6 +64,6 @@ Each time the person chooses against your draft, record a decision in the sessio
 
 - Answer a pause of a run, or start a run the person did not ask for.
 - Spend money without a yes: `author verify --judge-seeds` and `--trial` are the only calls that spend. State the cost and the cap, and pass the flag only after the person's yes.
-- Say "verified" without its limit. A passing `author verify` means ready to run and be measured, not that the judges were measured: read its last line (`not measured`, `partly measured` or `measured`) to the person and name `--judge-seeds` and `--trial --case <id>`.
+- Say "verified" without its limit. A passing `author verify` means ready to run and be measured, not that the judges were measured: read its last line (`not measured`, `partly measured`, `measured`, `misgraded` or `interrupted`) to the person and name `--judge-seeds` and `--trial --case <id>`.
 - Move a workflow to `stable` mode. That is the owner's decision, after calibration.
 - Name or copy another workflow's private content into this one.

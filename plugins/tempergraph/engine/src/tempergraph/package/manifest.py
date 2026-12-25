@@ -7,10 +7,10 @@ import re
 import tomllib
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
-from tempergraph.contracts import PackageManifest
+from tempergraph.contracts import InstalledFiles, PackageManifest
 from tempergraph.model.validate import Finding
 
 # A workflow package's plugin name is its workflow name plus PLUGIN_SUFFIX (PKG-B13, ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`), so a
@@ -107,6 +107,14 @@ def _object(path: Path) -> dict[str, Any] | Finding:
 
 def _step_pattern(p: Any) -> bool:
     return isinstance(p, str) and bool(p.strip()) and not p.startswith(("/", "\\")) and ".." not in p.split("/")
+
+
+def _installed_entry(e: Any) -> bool:
+    """CWS-B2: two strings, neither absolute nor with a `..`, and no `into` in `.git` or `.tempergraph`."""
+    if not isinstance(e, dict) or not all(_step_pattern(e.get(k)) and ".." not in str(e.get(k)).split("\\")
+                                          for k in ("files", "into")):
+        return False
+    return not {".git", ".tempergraph"} & set(PurePosixPath(e["into"]).parts)
 
 
 def step_files(package_path: Path, patterns: Iterable[str]) -> dict[str, bytes]:
@@ -219,6 +227,14 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
     if not isinstance(step_files, list) or not all(_step_pattern(p) for p in step_files):
         out.append(_err("manifest", "step_files must be a list of package-relative glob patterns, such as "
                         "[\"rules/*.rule.md\"], with no absolute path and no `..`"))
+    installed = engine.get("installed_files", [])
+    if not isinstance(installed, list):
+        out.append(_err("manifest", "installed_files must be a list of entries such as "
+                        "{\"files\": \"rules/*.md\", \"into\": \"docs/rules\"}"))
+    else:
+        out += [_err("manifest", f"installed_files entry {json.dumps(e)} must give `files`, a package-relative glob, "
+                     "and `into`, a repository folder outside `.git` and `.tempergraph`, with no absolute path and "
+                     "no `..`") for e in installed if not _installed_entry(e)]
     budgets = engine.get("text_budgets", {})
     if not isinstance(budgets, dict) or not all(
             isinstance(k, str) and _step_pattern(k) and isinstance(v, int) and not isinstance(v, bool) and v > 0
@@ -230,7 +246,7 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
         out.append(_err("manifest", f"min_engine {min_engine!r} must be three whole numbers separated by dots, "
                         "such as \"0.12.0\""))
     unknown = set(engine) - {"schema_version", "name", "entry", "workflow_api", "docs", "surfaces", "audit",
-                             "step_files", "text_budgets", "improvement", "min_engine"}
+                             "step_files", "text_budgets", "improvement", "min_engine", "installed_files"}
     if unknown:
         out.append(_err("manifest-field-unknown", f"tempergraph.json fields {sorted(unknown)} are unknown "
                         "(the version comes from plugin.json)", "warning"))
@@ -240,7 +256,8 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
     return Manifests(plugin=plugin, engine=PackageManifest(
         schema_version=1, name=str(name), entry=str(entry), workflow_api=int(api or 0), docs=str(docs),
         surfaces=dict(surfaces), audit=dict(audit), step_files=tuple(step_files), text_budgets=dict(budgets),
-        min_engine=min_engine if isinstance(min_engine, str) else None))
+        min_engine=min_engine if isinstance(min_engine, str) else None,
+        installed_files=tuple(InstalledFiles(files=e["files"], into=e["into"]) for e in installed)))
 
 
 def read_manifest(package_path: Path) -> PackageManifest | list[Finding]:

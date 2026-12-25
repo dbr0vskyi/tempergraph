@@ -8,6 +8,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 
 - `caller-provenance.spec.md`: PRV-B14
 - `environment-causes.spec.md`: when a finding of class `infra` files (ENC-B3)
+- `eval-suites.spec.md`: EVS-B41
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `runs-without-a-final-exit.spec.md`: what the friction judge answered and what it is shown (SIL-B36, SIL-B38)
@@ -39,7 +40,7 @@ WHEN a final exit's friction lens fires on at least one fault, its outcome lens 
 
 ### SIL-B9 Final exits
 
-WHEN the loop decides which exits are final THE engine SHALL treat every exit that is not a pause (exit 0, 4 or 5) as final.
+WHEN a run exits 0, 4 or 5 THE engine SHALL treat the exit as final, except as EVS-B41 says.
 
 - GIVEN a run that pauses (exit 3) WHEN it exits THEN no lens of a final exit runs
 

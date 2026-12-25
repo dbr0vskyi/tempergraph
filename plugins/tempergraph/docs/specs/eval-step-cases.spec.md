@@ -8,6 +8,7 @@ A step case evaluates one step of a workflow on its own: a model step or a scrip
 
 - `ask-unit.spec.md`: the answers of an ask unit reach a step as text (ASK-B3)
 - `budgets-and-failures.spec.md`: an infrastructure failure (BUD-B8) and the causes that escalate at once (BUD-B11)
+- `case-workspaces.spec.md`: the installed files of a case's workspace (CWS-B1)
 - `eval-suites.spec.md`: assertion forms (EVS-B11), stale results (EVS-B14), grader order (EVS-B16) and figures (EVS-B17)
 - `map-unit.spec.md`: the item of a mapped step and the keys of its artifacts (MAP-B9)
 - `script-units-and-hybrid-steps.spec.md`: the side effects a script declares (SCR-B5)
@@ -56,7 +57,7 @@ WHEN a step case's `artifacts` names a unit that does not come before the case's
 
 ### EVS-B30 A step trial runs the one step alone
 
-WHEN a step trial runs THE engine SHALL run the step as its own workflow in a fresh repository committed from the case's `workspace/` (empty without one), with the case's `inputs` as earlier units' values, the step's prompt, executor, tools or script, check and budgets (and judge in a suite run), its gate's back targets, save as STC-B7 gives, and fallback removed, and pass it, save as STC-B10 gives, when the gate passes within the retry budget (its verdict is PROCEED, a gate with `approval` ending the trial at its approval pause as STC-B12 says) and every `expect` assertion holds.
+WHEN a step trial runs THE engine SHALL run the step as its own workflow in a fresh repository committed from the case's `workspace/` (empty without one) and the files its package installs ([CWS-B1](case-workspaces.spec.md)), with the case's `inputs` as earlier units' values, the step's prompt, executor, tools or script, check and budgets (and judge in a suite run), its gate's back targets, save as STC-B7 gives, and fallback removed, and pass it, save as STC-B10 gives, when the gate passes within the retry budget (its verdict is PROCEED, a gate with `approval` ending the trial at its approval pause as STC-B12 says) and every `expect` assertion holds.
 
 - GIVEN a step trial whose gate proceeds on attempt 2 within budget, of a case with no `expect_end`, WHEN graded THEN it passes
 - GIVEN a step whose gate declares a back target and a case with no `expect_end` WHEN its check fails in a step trial THEN the step retries within its budget, no other unit runs and a spent budget stops the trial

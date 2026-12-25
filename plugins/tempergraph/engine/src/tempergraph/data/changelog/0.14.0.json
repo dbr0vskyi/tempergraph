@@ -77,6 +77,32 @@
       "line": "A run keeps the reason of every grade not met; report --judges counts how a judge behaves, and judge faults become findings.",
       "group": "Improvement loop",
       "note": "A run now keeps the evidence, place and fix of every grade that is not met, and the first grades that a re-read replaced; status --detail and why --full show them, with the words the judge gave none where it left a text empty. The new verb report --judges <workflow> counts, from run records and with no model call, how each judged criterion was graded, paused, re-read, flipped and answered, labelled as a count from runs and not a calibration; report --loop shows the three largest shares. A pause for an unread place, a grade that could not be verified, a repeated block and a flip each make a finding that names the gate and the criterion; such a finding is decided by the program, joins the issue already filed under the pause's general cause, and carries no text a judge wrote."
+    },
+    {
+      "id": "E0.14.0-6",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A paid measurement records every trial and judge session as it ends, keeps the judges' reasons, can be continued with `evals run --continue`, and `author verify` tells five `measured` states apart.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new records, verbs and an optional `installed_files` declaration; a workflow that changes nothing keeps running as before"
+      },
+      "proof": [
+        "LVM-AC1",
+        "LVM-AC2",
+        "LVM-AC6",
+        "LVM-AC10",
+        "AVR-AC10",
+        "CWS-AC1",
+        "JCL-AC26",
+        "EXI-AC18"
+      ],
+      "line": "A paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption.",
+      "group": "Judges and evals",
+      "note": "A paid measurement records every trial and judge session as it ends, keeps the judges' reasons in the state root, where `evals reasons` reads them, and can be continued with `evals run --continue`. A trial that waits for a person keeps its material. `author verify` tells five `measured` states apart, and a package may declare `installed_files` for its case workspaces."
     }
   ],
   "release": {
@@ -84,7 +110,8 @@
     "intro": "This version is opened for the next changes; its notes start here.",
     "summary": "The engine version 0.14.0 is opened. Where the level is propose, the loop can now draft changes in any mode; its change notes say what else behaves differently.",
     "highlights": [
-      "The change notes of 0.14.0 start here."
+      "The change notes of 0.14.0 start here.",
+      "Continue an interrupted eval run and read why a judge graded a pair otherwise."
     ]
   }
 }

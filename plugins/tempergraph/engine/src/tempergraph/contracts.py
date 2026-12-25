@@ -1050,6 +1050,14 @@ class ResolvedSettings:
 
 
 @dataclass(frozen=True, kw_only=True)
+class InstalledFiles:
+    """One entry of `installed_files`: the package files a glob matches, installed in a repository folder (PKG-B13)."""
+
+    files: str  # package-relative glob
+    into: str  # repository-relative folder
+
+
+@dataclass(frozen=True, kw_only=True)
 class PackageManifest:
     schema_version: int
     name: str
@@ -1061,6 +1069,7 @@ class PackageManifest:
     step_files: tuple[str, ...] = ()  # package-relative globs of the files steps read at run time, PKG-B13
     text_budgets: Mapping[str, int] = field(default_factory=dict)  # glob -> most characters, PKG-B26
     min_engine: str | None = None  # the lowest engine version the package works with, PEM-B1
+    installed_files: tuple[InstalledFiles, ...] = ()  # what the package installs into a repository, CWS-B1
 
 
 @dataclass(frozen=True, kw_only=True)

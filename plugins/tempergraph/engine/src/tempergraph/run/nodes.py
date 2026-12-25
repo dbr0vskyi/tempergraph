@@ -236,6 +236,7 @@ class RunContext:
     parent_thread: str = ""  # a child's context keeps the parent's thread
     read_worktreeinclude: bool = True  # `run.worktree.read_worktreeinclude`, for the writer worktrees (WSP-B2)
     observer: TrialObserver | None = None
+    on_session: Callable[[str, str, SessionResult, float], None] | None = None  # key, kind, result, cost (LVM-B14)
 
     def count_attempt(self, unit: str, item: str | None, attempt: int, visit: int) -> None:
         """CMP-B19: an attempt counts against the cap only when its unit, item or slot has attempted before in the
@@ -560,6 +561,10 @@ class EngineNodes:
                                    **({"wrote_paths": self._wrote_paths(req, started)}
                                       if req.kind in ("step", "retry") else {}),
                                    **{k: v for k, v in (extra or {}).items() if k != "input_chars"})  # EVT-B16 only
+                if self.ctx.on_session is not None:
+                    u = res.usage
+                    cost = u.estimated_cost_usd if u.reported_cost_usd is None else u.reported_cost_usd
+                    self.ctx.on_session(req.session_key, req.kind, res, float(cost or 0.0))
                 if hold is not None:
                     spent = CostTotals()
                     spent.add(res.usage)

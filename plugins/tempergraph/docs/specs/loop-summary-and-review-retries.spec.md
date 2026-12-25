@@ -15,7 +15,7 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 - `loop-filing-state.spec.md`: the words `filing` and `filing_source` (LFS-B5, LFS-B6, LFS-B7); the facts a report leaves and the reasons it is withheld (LFS-B16, LFS-B17)
 - `loop-issue-cap.spec.md`: the issue cap an exit files under (ICAP-B2); the creates kept for it wait in the outbox (ICAP-B5, ICAP-B6)
 - `security.spec.md`: what an issue body may hold (SEC-B9)
-- `self-improvement.spec.md`: the loop child's failure never changes the run's exit code, and the loop can run inline in the command's own process (SIL-B1); every exit that is not a pause is final (SIL-B9)
+- `self-improvement.spec.md`: the loop child's failure never changes the run's exit code, and the loop can run inline in the command's own process (SIL-B1); which exits are final (SIL-B9)
 - `session-review.spec.md`: budget (SRV-B21); targets in priority order (SRV-B24); each review is paid for from what was reported (SRV-B25); a failed review names its error class (SRV-B29)
 
 ## Does not own

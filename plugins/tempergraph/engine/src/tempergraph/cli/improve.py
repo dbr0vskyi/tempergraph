@@ -34,8 +34,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--relayed", action="store_true",
                     help="the decision is a person's, carried by an agent; checked against the person's turns after what was shown, in the agent's session")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
-    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, suite, bench, harvest, "
-                                     "draft, add, reach, label, sheet, confirm")
+    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, reasons, bar, run, report, suite, bench, "
+                                     "harvest, draft, add, reach, label, sheet, confirm")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -48,13 +48,20 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                     help="the most the scoring may spend, in USD")
     sc.add_argument("--level", help="score the judge of this risk level")
     sc.add_argument("--json", action="store_true", help="print the score as JSON")
+    rs_ = esub.add_parser("reasons", help="the pairs a gate's judge graded otherwise than expected, with its "
+                                          "reasons, from the latest gradings (no model call)")
+    rs_.add_argument("workflow", help="the workflow")
+    rs_.add_argument("gate", help="the gate whose judge's reasons are printed")
+    rs_.add_argument("--json", action="store_true", help="print the pairs as JSON")
     ba = esub.add_parser("bar", help="each gate's acceptance state, figures and failing rules")
     ba.add_argument("workflow", nargs="?", help="one workflow; with none, every registered workflow")
     ba.add_argument("--json", action="store_true", help="print the bar as JSON")
     ru = esub.add_parser("run", help="run the eval suites of one kind and record the results")
     ru.add_argument("workflow", help="the workflow")
-    ru.add_argument("--kind", required=True, choices=("check", "judge", "step", "workflow"),
+    ru.add_argument("--kind", choices=("check", "judge", "step", "workflow"),
                     help="which suites to run: check, judge, step or workflow")
+    ru.add_argument("--continue", dest="continue_run", metavar="RUN",
+                    help="run the trials an interrupted run left, under its id; --cap may be given with it")
     ru.add_argument("--role", choices=("regression", "capability"),
                     help="only the regression or the capability suites")
     ru.add_argument("--trials", type=int, help="how many times each case runs")
@@ -262,6 +269,28 @@ def _label_counts(figures: Any) -> str:
     return f"; labels read {figures['labels_read']}, {figures.get('labels_bulk_confirmed', 0)} bulk-confirmed"
 
 
+def _progress(env: Any) -> Any:
+    """One line on the error output for each finished trial or session of a measurement (LVM-B13)."""
+    def line(text: str) -> None:
+        env.err.write(text + "\n")
+        env.err.flush()
+
+    return line
+
+
+def _suite_line(s: dict[str, Any]) -> str:
+    """One suite of `evals report`; an unfinished one says how far it got and shows its rates as partial."""
+    head = f"{s['kind']} {s['subject']} ({s['role']}): {s['status']}"
+    rate = ""
+    if "planned" in s:
+        head += (", partial" if s["kind"] == "judge" else "") + (", stale" if s.get("stale") else "")
+        head += f", {s['finished']} of {s['planned']}, ${s['cost_usd']:.2f}, run {s['run_id']}"
+        rate = "partial "
+    fig = s["figures"]
+    return (head + (f", {rate}pass@1 {fig['pass_at_1']:.2f}" if fig["pass_at_1"] is not None else "")
+            + (f", {rate}pass^k {fig['pass_hat_k']:.2f}" if fig["pass_hat_k"] is not None else ""))
+
+
 def _suites(env: Any, a: argparse.Namespace) -> int:
     """`evals run|report|grade` (EVS-B17, EVS-B18). Only `run` on a live kind makes a model call."""
     from tempergraph.cli.main import _emit, _root, _spec
@@ -273,33 +302,47 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
         if a.action == "grade":
             by = os.environ.get("USER") or "unknown"
             doc: dict[str, Any] = suites.person_grade(root, a.result, bool(a.passed), a.reason, by)
-            text = f"result {a.result} graded {'passed' if a.passed else 'failed'}\n"
+            text = (f"result {a.result} graded {'passed' if a.passed else 'failed'}; "
+                    f"its material: {doc['material']}\n")
         elif a.action == "report":
             doc = suites.report(_spec(env, a.workflow), root)
-            lines = [f"{s['kind']} {s['subject']} ({s['role']}): {s['status']}"
-                     + (f", pass@1 {s['figures']['pass_at_1']:.2f}" if s["figures"]["pass_at_1"] is not None else "")
-                     + (f", pass^k {s['figures']['pass_hat_k']:.2f}" if s["figures"]["pass_hat_k"] is not None else "")
-                     for s in doc["suites"]]
+            lines = [_suite_line(s) for s in doc["suites"]]
             lines += [f"{s['kind']} {s['subject']}: its judge is stale, {'; '.join(s['figures']['judge_graded']['why'])}"
                       for s in doc["suites"] if (s["figures"].get("judge_graded") or {}).get("why")]  # JCL-B26
             lines += [f"graduate: {g['kind']} {g['subject']} {g['case']}" for g in doc["graduation"]]
-            lines += [f"needs a person: {w['command']}" for w in doc["needs_person"]]
+            lines += [f"needs a person: {w['command']}; read {w['material']}" if "material" in w else
+                      f"needs a person: {w['result_id']} {w['kind']} {w['subject']} {w['case']}: its material is gone"
+                      for w in doc["needs_person"]]
             lines += [f"never passed, check the case first: {n['kind']} {n['subject']} {n['case']}"
                       for n in doc["never_passed"]]
             text = "\n".join(lines or [f"{a.workflow}: no eval result recorded"]) + "\n"
         else:
-            spec = _spec(env, a.workflow)
-            ex = None
-            if a.kind != "check":
-                name = a.executor or spec.default_executor
-                if a.kind == "judge" and not a.executor:
-                    name = env.registry.judge_executor(spec.default_executor, None, None)
-                ex = env.registry.get(name)
-            doc = suites.run(spec, a.kind, root, registry=env.registry, repo=env.cwd, executor=ex, role=a.role,
-                             trials=a.trials, cap_usd=a.cap, unit=a.unit)
+            progress = None if a.json else _progress(env)
+            if a.continue_run is not None:
+                beside = [f"--{n}" for n in ("kind", "role", "unit", "trials", "executor")
+                          if getattr(a, n) is not None]
+                if beside:
+                    raise _usage(f"evals run --continue takes the run's own {', '.join(beside)}; give --cap only")
+                spec = _spec(env, a.workflow)
+                name = suites.run_executor(spec, root, a.continue_run)
+                doc = suites.continue_run(spec, root, a.continue_run, registry=env.registry, repo=env.cwd,
+                                          executor=env.registry.get(name) if name else None, cap_usd=a.cap,
+                                          progress=progress)
+            else:
+                if a.kind is None:
+                    raise _usage("evals run needs --kind, or --continue <run id>")
+                spec = _spec(env, a.workflow)
+                ex = None
+                if a.kind != "check":
+                    name = a.executor or spec.default_executor
+                    if a.kind == "judge" and not a.executor:
+                        name = env.registry.judge_executor(spec.default_executor, None, None)
+                    ex = env.registry.get(name)
+                doc = suites.run(spec, a.kind, root, registry=env.registry, repo=env.cwd, executor=ex, role=a.role,
+                                 trials=a.trials, cap_usd=a.cap, unit=a.unit, progress=progress)
             done = sum(1 for r in doc["results"] if r["status"] == "passed")
-            text = (f"{a.workflow} {a.kind}: {done} of {len(doc['results'])} trials passed"
-                    + (" (partial: the cap was reached)" if doc["partial"] else "") + "\n")
+            text = (f"{a.workflow} {doc['kind']}: {done} of {len(doc['results'])} trials passed"
+                    + (" (partial: the cap was reached)" if doc["partial"] else "") + f"; run {doc['run_id']}\n")
     except (suites.SuiteRefused, cal.CalibrationError) as exc:
         raise _usage(str(exc)) from exc
     if a.json:
@@ -533,8 +576,17 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
             name = a.executor or (g.judge.executor if g.judge else None) or env.registry.judge_executor(
                 step_ex, None, None)
             ex = env.registry.get(name)
+            from tempergraph.improve import measurements
+
+            root = _root_or_none(env)
+            keeper = None
+            if root is None:
+                env.err.write("evals score: this folder has no state root, so the judge's reasons are not kept\n")
+            else:
+                keeper = measurements.JudgeKeeper(root, "score", spec.name)
             rec = cal.score(spec, a.gate, ex, repeats=a.repeat, variants=kinds, cap_usd=a.cap,
-                            run_by="person", level=a.level)
+                            run_by="person", level=a.level, keeper=keeper,
+                            progress=None if a.json else _progress(env))
             st = cal.state(spec, a.gate, level=a.level)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
@@ -549,7 +601,41 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, suite, bench, harvest, draft, add, reach, replay, label, sheet or confirm")
+    if a.action == "reasons":
+        return _reasons(env, a)
+    raise _usage("evals needs score, reasons, bar,run, report, grade, suite, bench, harvest, draft, add, reach, replay, label, sheet or confirm")
+
+
+def _reasons(env: Any, a: argparse.Namespace) -> int:
+    """`evals reasons` (LVM-B4): read from the state root, with no model call."""
+    from tempergraph.cli.main import _emit, _root_or_none, _spec
+    from tempergraph.improve import calibration as cal
+    from tempergraph.improve import measurements
+
+    spec = _spec(env, a.workflow)
+    try:
+        cal.gate_spec(spec, a.gate)
+    except cal.CalibrationError as exc:
+        raise _usage(str(exc)) from exc
+    root = _root_or_none(env)
+    kept, pairs = measurements.graded_otherwise(root, spec.name, a.gate) if root is not None else (False, [])
+    if a.json:
+        _emit(env, {"schema_version": 1, "workflow": spec.name, "gate": a.gate, "kept": kept, "pairs": pairs})
+        return 0
+    if not kept:
+        env.out.write(f"{a.gate}: nothing is kept (never graded, or pruned)\n")
+        return 0
+    lines = []
+    for p in pairs:
+        lines.append(f"{p['case']} {p['criterion']}: expected {p['expected']}, given {p['given']} (split "
+                     f"{p['split']}, round {p['round']}, {p['variant']}, {p['source']}"
+                     + (f", level {p['level']}" if p["level"] else "") + ")")
+        if p["unread"]:
+            lines.append(f"  the answer was {p['unread']}")
+        lines += [f"  {k}: {p[k]}" for k in ("evidence", "place", "fix", "confidence") if p[k] not in (None, "")]
+        lines += [f"  remark: {r}" for r in p["remarks"]]
+    env.out.write("\n".join(lines or [f"{a.gate}: no pair was graded otherwise than expected"]) + "\n")
+    return 0
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:

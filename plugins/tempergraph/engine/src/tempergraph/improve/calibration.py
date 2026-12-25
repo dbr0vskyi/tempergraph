@@ -26,7 +26,7 @@ import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tempergraph.contracts import (
     CheckFinding,
@@ -43,8 +43,12 @@ from tempergraph.contracts import (
 )
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.model import flow
+from tempergraph.package import installed
 from tempergraph.package.held import registered_root
 from tempergraph.store.layout import now_iso
+
+if TYPE_CHECKING:
+    from tempergraph.improve.measurements import JudgeKeeper
 
 STATUSES = ("MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE")
 PASS = frozenset({"MET", "N/A"})
@@ -459,10 +463,12 @@ def current_binding(spec: WorkflowSpec, gate: str, executor: str | None = None,
     except bindings.BindingError:
         slug = None
     opts = j.session_options
+    files = installed.digest(registered_root(spec))  # JCL-B32: held only where the package declares installed files
     return {"executor": name, "executor_version": (observed or {}).get("executor_version"), "alias": alias,
             "model_slug": slug or (observed or {}).get("model_slug"), "brief_digest": brief_digest(stance, brief),
             "criteria_digest": criteria_digest(g.criteria), "engine_digest": engine_digest(),
-            "sampling": {"effort": opts.effort} if opts and opts.effort else "not_exposed"}
+            "sampling": {"effort": opts.effort} if opts and opts.effort else "not_exposed",
+            **({"files_digest": files} if files else {})}
 
 
 def _git_init(d: Path) -> None:
@@ -491,6 +497,9 @@ class Judged:
     model: str | None = None
     version: str = ""
     models: tuple[str, ...] = ()  # JCL-B9: every dated model id the session reported, sorted
+    criteria: dict[str, dict[str, str]] = field(default_factory=dict)  # LVM-B2: id -> evidence, place, fix
+    remarks: tuple[str, ...] = ()
+    unread: str | None = None  # why the answer counts as DISCARDED: `unparsed` or `discarded`
 
 
 def _model_ids(res: Any) -> tuple[str, ...]:
@@ -539,6 +548,7 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
             work.mkdir()
         for name, text in s.extra_files.items():
             (work / name).write_text(text, encoding="utf-8")
+        installed.place(registered_root(spec), work)  # CWS-B1; the session is given no package folder (CWS-B5)
         _git_init(work)
         req = SessionRequest(kind="judge", prompt=prompt, workdir=work, alias=j.model or "inherit", session_key=key,
                              timeout_s=j.timeout_s or 600, idle_s=j.idle_s,
@@ -560,42 +570,37 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
         estimate(res.usage, model) or 0.0)
     usage = {"input_tokens": res.usage.input_tokens, "output_tokens": res.usage.output_tokens,
              "reported_cost_usd": res.usage.reported_cost_usd, "turns": res.usage.turns}
+    said: dict[str, dict[str, str]] = {}
+    if judgement is not None:  # by the number in the order shown, which the reordered variant changes
+        said = {str(shown.criteria[f.n - 1].id): {"evidence": f.evidence, "place": f.place, "fix": f.fix}
+                for f in judgement.criteria if 0 < f.n <= len(shown.criteria)}
+    remarks = judgement.remarks if judgement is not None else ()
     if judgement is None or gr.status == "discarded":  # a fail for every criterion, never dropped (JCL-B1)
-        return Judged(statuses={str(c.id): DISCARDED for c in g.criteria}, verdict="ESCALATE",
+        return Judged(criteria=said, remarks=remarks, unread="unparsed" if judgement is None else "discarded",statuses={str(c.id): DISCARDED for c in g.criteria}, verdict="ESCALATE",
                       guard=gr.status if judgement is not None else "unparsed", usage=usage, cost=float(cost),
                       confidence=None, confidence_source="engine_placeholder", model=model, version=res.cli_version,
                       models=_model_ids(res))
     out = derive(judgement, shown, check)
-    return Judged(statuses={str(st["id"]): str(st["status"]) for st in out.statuses}, verdict=str(out.verdict),
+    return Judged(criteria=said, remarks=remarks,
+                  statuses={str(st["id"]): str(st["status"]) for st in out.statuses}, verdict=str(out.verdict),
                   gap=out.gap, confidence=out.confidence, confidence_source=out.confidence_source, guard=gr.status,
                   usage=usage, cost=float(cost), model=model, version=res.cli_version, models=_model_ids(res))
 
 
-def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS,
-          cap_usd: float | None = None, run_by: str = "person", write: bool = True,
-          split: str = "all", level: str | None = None) -> dict[str, Any]:
-    """`evals score`: the gate's judge on each reviewed case `repeats` times and on each variant once. The
-    record keeps ids and statuses only (JCL-AC6); a cap reached mid-score keeps it `partial` (JCL-B9, JCL-B12, JCL-B14)."""
-    if repeats < 1:
-        raise CalibrationError("--repeat must be at least 1")
-    for k in variants:
-        if k not in VARIANTS:
-            raise CalibrationError(f"unknown variant kind {k!r} ({', '.join(VARIANTS)})")
+def planned_sessions(spec: WorkflowSpec, gate: str, ex: Any, us: Sequence[Usable] | None = None, *,
+                     repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS
+                     ) -> list[tuple[Usable, Subject, int]]:
+    """The sessions a scoring of the gate runs, in order: each case `repeats` times, then each variant once.
+    Refuses a gate with no case to score and an executor that cannot judge it. Model-free."""
     g, _, _ = gate_spec(spec, gate)
-    us, skipped = usable(spec, gate)
+    if us is None:
+        us = usable(spec, gate)[0]
     if not us:
         raise CalibrationError(f"{gate} has no reviewed calibration case to score")
     from tempergraph.executors.registry import _can_judge
 
     if not _can_judge(ex):
         raise CalibrationError(f"{ex.capabilities().name} cannot hold a judge to its view set (EXI); score refused")
-    results: list[dict[str, Any]] = []
-    spent = 0.0
-    partial = False
-    usage = {"sessions": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
-    seen_model: str | None = None
-    seen_ids: set[str] = set()
-    version = ""
     plan: list[tuple[Usable, Subject, int]] = []
     for u in us:
         base = base_subject(u.case, g.criteria)
@@ -604,28 +609,104 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
             v = variant(base, k, g.criteria, u.case.reach)
             if v is not None:
                 plan.append((u, v, 1))
+    return plan
+
+
+def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS,
+          cap_usd: float | None = None, run_by: str = "person", write: bool = True,
+          split: str = "all", level: str | None = None, keeper: JudgeKeeper | None = None,
+          only: set[tuple[str, str, int]] | None = None,
+          done: Mapping[tuple[str, str, int], Mapping[str, Any]] | None = None,
+          on_session: Callable[[dict[str, Any]], None] | None = None,
+          progress: Callable[[str], None] | None = None,
+          before: tuple[int, int, float] | None = None) -> dict[str, Any]:
+    """`evals score`: the gate's judge on each reviewed case `repeats` times and on each variant once. The
+    record keeps ids and statuses only (JCL-AC6); a cap reached mid-score keeps it `partial` (JCL-B9, JCL-B12, JCL-B14).
+    With a `keeper`, each session's grades and reasons are kept before the next one starts (LVM-B2).
+
+    A suite run scores `only` the (case, variant, repeat) it planned and takes those `done` from their recorded
+    entries, starting no session for them (LVM-B9); `cap_usd` counts new sessions alone. `on_session` gets each new
+    session's entry and `progress` one line for it, counted from `before`: sessions finished, planned and spent."""
+    if repeats < 1:
+        raise CalibrationError("--repeat must be at least 1")
+    for k in variants:
+        if k not in VARIANTS:
+            raise CalibrationError(f"unknown variant kind {k!r} ({', '.join(VARIANTS)})")
+    us, skipped = usable(spec, gate)
+    if only is not None:
+        us = [u for u in us if u.case.case_id in {case for case, _, _ in only}]
+    plan = planned_sessions(spec, gate, ex, us, repeats=repeats, variants=variants)
+    if only is not None:
+        plan = [p for p in plan if (p[0].case.case_id, p[1].variant, p[2]) in only]
+    held = dict(done or {})
+    count, planned, earlier = before or (0, len(plan), 0.0)
+    results: list[dict[str, Any]] = []
+    spent = 0.0  # the sessions this call starts
+    carried = 0.0
+    partial = False
+    usage = {"sessions": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    seen_model: str | None = None
+    seen_ids: set[str] = set()
+    version = ""
+    files = installed.digest(registered_root(spec))  # as the sessions start: a later edit reads the score stale
+    own = _base_level(spec, gate, level)
+    bound: dict[str, Any] = {}
+    if keeper is not None:
+        bound = current_binding(spec, gate, ex.name, level=own)  # refuses an unknown level before anything is kept
+        keeper.start([(gate, own)])
+    def add(entry: Mapping[str, Any]) -> None:
+        nonlocal seen_model, version
+        results.append(dict(entry["result"]))
+        usage["sessions"] += 1
+        usage["input_tokens"] += int(entry["usage"].get("input_tokens") or 0)
+        usage["output_tokens"] += int(entry["usage"].get("output_tokens") or 0)
+        seen_model = seen_model or entry.get("model")
+        seen_ids.update(entry.get("model_ids") or ())
+        version = version or str(entry.get("version") or "")
+
     for i, (u, s, r) in enumerate(plan):
+        kept = held.get((u.case.case_id, s.variant, r))
+        if kept is not None:
+            carried += float(kept.get("cost_usd") or 0.0)
+            add(kept)
+            continue
         if cap_usd is not None and spent >= cap_usd:
             partial = True
             break
         jd = judge_once(spec, gate, s, ex, f"calibration.{u.case.case_id}.{s.variant}.{r}.{i}", level)
         spent += jd.cost
-        usage["sessions"] += 1
-        usage["input_tokens"] += int(jd.usage.get("input_tokens") or 0)
-        usage["output_tokens"] += int(jd.usage.get("output_tokens") or 0)
-        seen_model = seen_model or jd.model
-        seen_ids.update(jd.models)
-        version = version or jd.version
-        results.append({"case": u.case.case_id, "repeat": r, "variant": s.variant, "split": u.case.split,
-                        "statuses": jd.statuses, "verdict": jd.verdict, "gap": jd.gap, "confidence": jd.confidence,
-                        "confidence_source": jd.confidence_source, "guard": jd.guard,
-                        **({"removed_for": s.removed_for} if s.removed_for else {})})
-    usage["cost_usd"] = round(spent, 6)
+        entry = {"gate": gate, "level": own, "case": u.case.case_id, "variant": s.variant, "repeat": r,
+                 "result": {"case": u.case.case_id, "repeat": r, "variant": s.variant, "split": u.case.split,
+                            "statuses": jd.statuses, "verdict": jd.verdict, "gap": jd.gap,
+                            "confidence": jd.confidence, "confidence_source": jd.confidence_source, "guard": jd.guard,
+                            **({"removed_for": s.removed_for} if s.removed_for else {})},
+                 "usage": jd.usage, "cost_usd": jd.cost, "model": jd.model, "version": jd.version,
+                 "model_ids": list(jd.models)}
+        add(entry)
+        if keeper is not None:
+            digests = {**bound, "executor_version": jd.version or bound.get("executor_version"),
+                       "model_slug": bound.get("model_slug") or jd.model, "model_ids": list(jd.models),
+                       **({"files_digest": files} if files else {})}
+            keeper({"gate": gate, "level": own, "case": u.case.case_id, "variant": s.variant, "round": r,
+                    "split": u.case.split, "expected": u.labels, "removed_for": s.removed_for,
+                    "statuses": jd.statuses, "criteria": jd.criteria, "confidence": jd.confidence,
+                    "remarks": list(jd.remarks), "unread": jd.unread, "model": jd.model, "cost_usd": jd.cost,
+                    "digests": digests})
+        if on_session is not None:
+            on_session(entry)
+        if progress is not None:
+            count += 1
+            graded = ", ".join(f"{cid} {status}" for cid, status in jd.statuses.items())
+            progress(f"{gate}{f' level {own}' if own else ''} {u.case.case_id} {s.variant} {r}: {count} of {planned}, "
+                     f"{graded}, ${earlier + spent:.2f} so far")
+    usage["cost_usd"] = round(carried + spent, 6)
     level = _base_level(spec, gate, level)
     b = current_binding(spec, gate, ex.name, level=level)
     b["executor_version"] = version or b.get("executor_version")
     b["model_slug"] = b.get("model_slug") or seen_model
     b["model_ids"] = sorted(seen_ids)  # JCL-B9: what the sessions reported, beside the alias and the short name
+    if files:
+        b["files_digest"] = files
     rec = {"schema_version": 1, "score_id": uuid.uuid4().hex[:16], "at": now_iso(), "run_by": run_by,
            "workflow": spec.name, "workflow_version": spec.version, "gate": gate, "case_set_digest": case_set_digest(us),
            "split": split, "binding": b, "repeats": repeats, "variants": list(variants), "partial": partial,
@@ -874,7 +955,8 @@ def scores(root: Path, gate: str) -> list[dict[str, Any]]:
     return out
 
 
-_STATIC = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling")
+_STATIC = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling",
+           "files_digest")
 
 # JCL-B3, JCL-B26: each reason a score reads `stale`, in the words `evals bar` and `evals report` use
 REASONS = {
@@ -885,6 +967,7 @@ REASONS = {
     "criteria_digest": "the criteria changed",
     "engine_digest": "the engine's own judge instructions changed, or the score predates the record of them",
     "sampling": "the judge's effort changed",
+    "files_digest": "the package's installed files changed",
     "executor_version": "the executor's version changed",
     "model_ids": "the dated model the judge ran on changed",
     "case_set_digest": "the set of calibration cases changed",

@@ -117,6 +117,41 @@ exit 2 and the refusal names each such pair; so is a relayed call your message d
 no entry and an empty set. `evals score` and `evals bar` show `labels_read` (your labels of the cases a score reads) and
 `labels_bulk_confirmed` (those you confirmed in bulk), so you can see how much of a score rests on single reviews.
 
+`evals score` writes one line on the error output for each finished judge session: which one, out of how many, the
+status of each criterion and the cost so far. With `--json` it writes none.
+
+**Why a judge graded as it did.** Each judge session of a scoring, of a `judge` suite and of a seed grading
+(`author verify <workflow> --judge-seeds`) is kept in the state root with each criterion's status, evidence, place and
+fix, the confidence and remarks, the case, the round, the model and the cost. A folder with no state root keeps
+nothing and says so. None of this text is written into the package, an issue or a pull request, and `store prune`
+removes it with the other evidence. Read the pairs graded otherwise than expected, with no model call:
+
+```sh
+tempergraph evals reasons <workflow> <gate> [--json]
+```
+
+It reads the latest scoring of each risk level and the latest seed grading, finished or not, and names each case's
+split. An unknown gate exits 2.
+
+**What `author verify` says it measured.** The closing line and the package's record hold one of five states:
+`not measured` (no seed pair was graded), `measured` (every pair as expected and the trial passed),
+`partly measured` (every pair as expected, but the trial did not run or pass, or rung 8 did not pass),
+`misgraded` (some pairs were not as expected; the line holds both counts) and `interrupted` (the seed grading stopped
+before it reached every pair). A seed that passed is recorded as soon as it passes, so the next grading starts only
+the seeds with no pass.
+
+**Files your package installs into a repository.** A judge of a run finds the rule files your workflow installs; a
+case brings only its own `workspace/`. Declare them in `tempergraph.json` so that calibration cases, seeds and step
+cases hold them too:
+
+```json
+"installed_files": [{"files": "rules/*.rule.md", "into": ".claude/rules/pkg"}]
+```
+
+`files` is a glob relative to the package folder and `into` a folder of the repository. A case's own file at the same
+path is kept. A score of such a package holds a digest of those files and reads `stale` once they change, and a seed
+pass recorded with other files is graded again.
+
 A workflow should move to `stable` mode only once its judges clear the bar. That move is always the owner's decision.
 
 ## 3. Review proposals
@@ -226,6 +261,25 @@ tempergraph evals report <workflow>
 tempergraph evals harvest <workflow> <gate>          # candidates: label disagreements, trip backs, escapes (ids only, no text)
 tempergraph evals harvest <workflow> outcome         # also a candidate for each escape (no text)
 ```
+
+**Interrupted and continued runs.** A live suite run records each trial and judge session as it ends, with its cost,
+and writes a progress line for it on the error output (none with `--json`). `evals report` shows a suite that a run
+did not finish as `interrupted`, or `running` while its process runs, with the finished trials of the planned ones,
+the cost and the run id. Its rates are partial, and it adds `stale` when a finished trial's prompt, model or judge has
+changed since. Continue an interrupted run under the same id:
+
+```sh
+tempergraph evals run <workflow> --continue <run id> [--cap <usd>]
+```
+
+Only the trials with no result run, with the run's own kind, role, unit, trials and executor, and what was already
+spent counts against the cap (the new one, else the run's). The continuation is refused with exit 2 while the run is
+running, or after a change to a planned case or to the prompt, model or judge it measures, naming what changed.
+
+**Results that wait for a person.** A `needs_person` trial or bench cell keeps what the step was given, what it
+returned, the files it changed and the judge's words in the state root. `evals report` says where to read it and
+`evals grade` prints the folder. Once that material is gone, the report says so with no grade command and
+`evals grade` refuses the result.
 
 ### Step cases
 

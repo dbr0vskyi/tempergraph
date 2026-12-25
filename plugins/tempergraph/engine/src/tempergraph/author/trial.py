@@ -17,11 +17,14 @@ import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.store.layout import home_path, now_iso, run_dir
+
+if TYPE_CHECKING:
+    from tempergraph.improve.measurements import JudgeKeeper
 
 MAX_COPY_BYTES = 5 * 1024 * 1024  # a trial's workspace copied into a candidate case, as the inventory's limit
 
@@ -51,6 +54,13 @@ class SeedResult:
     tuned: list[str] = field(default_factory=list)  # gate/seed ids moved to `tune`
     passed: dict[str, dict[str, str]] = field(default_factory=dict)  # gate -> seed id -> seed key when passed
     carried: list[str] = field(default_factory=list)  # gate/seed ids whose earlier pass still holds
+    pairs: int = 0  # seed pairs to reach: a seed and a criterion it has an expected status for
+    pairs_expected: int = 0  # reached and graded as expected, a carried pass included
+    pairs_otherwise: int = 0  # reached and graded otherwise
+
+    @property
+    def reached_all(self) -> bool:
+        return self.pairs_expected + self.pairs_otherwise == self.pairs
 
 
 def gate_digest(spec: WorkflowSpec, gate: str) -> str:
@@ -79,9 +89,11 @@ def seed_key(spec: WorkflowSpec, gate: str, folder: Path, pairs: list[tuple[str,
     from tempergraph.improve import calibration as cal
 
     binding = cal.current_binding(spec, gate)
+    files = binding.get("files_digest")  # CWS-B9; absent for a package that installs none, whose keys stay as they are
     body = json.dumps([gate_digest(spec, gate), {k: binding.get(k) for k in ("executor", "alias", "model_slug",
                                                                            "engine_digest", "sampling")},
-                       cal.tree_digest(folder), sorted(pairs)], sort_keys=True, default=str)
+                       cal.tree_digest(folder), sorted(pairs), *([files] if files else [])], sort_keys=True,
+                      default=str)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
@@ -97,7 +109,10 @@ def _seed_expected(doc: Mapping[str, Any], criterion: str) -> str | None:
 
 def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | None,
           shown: Mapping[str, Mapping[str, str]] | None = None,
-          passed: Mapping[str, Mapping[str, str]] | None = None) -> SeedResult:
+          passed: Mapping[str, Mapping[str, str]] | None = None, *, keeper: JudgeKeeper | None = None,
+          progress: Callable[[str], None] | None = None,
+          on_start: Callable[[SeedResult], None] | None = None,
+          on_seed: Callable[[SeedResult], None] | None = None) -> SeedResult:
     """Each judged criterion's seeds, graded twice by its gate's judge; one judge session grades every
     criterion of the gate for a seed, so a seed shared by two criteria is judged twice, not four times.
 
@@ -107,7 +122,11 @@ def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | N
 
     `passed` holds the seeds an earlier rung 8 graded as expected both times, each with its `seed_key`. A seed
     whose key is unchanged keeps that pass and starts no session, so a rerun after one stray grading regrades
-    only the seeds that failed; the bar per seed (graded as expected twice in a row) is the same."""
+    only the seeds that failed; the bar per seed (graded as expected twice in a row) is the same.
+
+    Every gate is planned, and every carried pass is in the result, before the first session, so an early end
+    keeps them (LVM-B16). `on_start` is called before the first session and `on_seed` after each seed that passed
+    or was shown (LVM-B15); `keeper` keeps each session (LVM-B2) and `progress` gets its line (LVM-B13)."""
     from tempergraph.improve import calibration as cal
 
     out = SeedResult()
@@ -127,6 +146,8 @@ def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | N
     if root is None:
         out.findings.append(_row("seeds-no-package", None, "the workflow has no package folder"))
         return out
+    planned: list[tuple[str, str, list[tuple[str, str]], str]] = []  # gate, seed id, pairs, key: still to grade
+    gates: list[str] = []  # every gate with a seed pair
     for gate in cal.judged_gates(spec):
         g, _, _ = cal.gate_spec(spec, gate)
         judged = [c for c in g.criteria if c.id and c.verified_by == "judge"]
@@ -155,45 +176,74 @@ def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | N
                                              f"--criterion {c.id} --expected …`"))
                     continue
                 wanted.setdefault(sid, []).append((str(c.id), exp))
-        if not wanted:
-            continue
-        ex = None
+        if wanted:
+            gates.append(gate)
         for sid, pairs in sorted(wanted.items()):
-            folder = cal.calibration_dir(root, gate) / sid
-            key = seed_key(spec, gate, folder, pairs)
-            if (passed or {}).get(gate, {}).get(sid) == key:
-                out.passed.setdefault(gate, {})[sid] = key
-                out.carried.append(f"{gate}/{sid}")
-                out.graded += [{"gate": gate, "criterion": cid, "seed": sid, "expected": exp, "got": [exp, exp],
-                                "carried": True} for cid, exp in pairs]
+            out.pairs += len(pairs)
+            key = seed_key(spec, gate, cal.calibration_dir(root, gate) / sid, pairs)
+            if (passed or {}).get(gate, {}).get(sid) != key:
+                planned.append((gate, sid, pairs, key))
                 continue
-            ex = ex if ex is not None else executor_for(gate)
-            case = cal.load_case(folder, gate)
-            subject = cal.base_subject(case, g.criteria)
-            got: list[dict[str, str]] = []
-            for r in (1, 2):
-                if cap is not None and out.spent >= cap:
-                    out.findings.append(_row("seeds-cap-reached", gate, f"the cap of ${cap:.2f} was reached "
-                                             f"before seed {sid} was graded twice", "raise --cap, or grade fewer "
-                                             "seeds"))
-                    return out
-                jd = cal.judge_once(spec, gate, subject, ex, f"author.seeds.{gate}.{sid}.{r}")
-                out.sessions += 1
-                out.spent += jd.cost
-                got.append(jd.statuses)
-            if all(got[0].get(cid) == got[1].get(cid) == exp for cid, exp in pairs):
-                out.passed.setdefault(gate, {})[sid] = key
-            for cid, exp in pairs:
-                a, b = got[0].get(cid, "missing"), got[1].get(cid, "missing")
-                if a != b or a != exp:  # shown to the author, who now goes back to the guidance ladder
-                    out.shown.setdefault(gate, {})[sid] = gate_digest(spec, gate)
-                out.graded.append({"gate": gate, "criterion": cid, "seed": sid, "expected": exp, "got": [a, b]})
-                if a != b:
-                    out.findings.append(_row("seed-unstable", gate, f"{cid}: seed {sid} was graded {a} once and "
-                                             f"{b} once (expected {exp})", LADDER))
-                elif a != exp:
-                    out.findings.append(_row("seed-misgraded", gate, f"{cid}: seed {sid} was graded {a} both "
-                                             f"times; expected {exp}", LADDER))
+            out.passed.setdefault(gate, {})[sid] = key
+            out.carried.append(f"{gate}/{sid}")
+            out.pairs_expected += len(pairs)
+            out.graded += [{"gate": gate, "criterion": cid, "seed": sid, "expected": exp, "got": [exp, exp],
+                            "carried": True} for cid, exp in pairs]
+    if keeper is not None and gates:
+        keeper.start([(gate, cal._base_level(spec, gate, None)) for gate in gates])
+    if planned and on_start is not None:
+        on_start(out)
+    executors: dict[str, Any] = {}
+    for gate, sid, pairs, key in planned:
+        g, _, _ = cal.gate_spec(spec, gate)
+        if gate not in executors:
+            executors[gate] = executor_for(gate)
+        ex = executors[gate]
+        level = cal._base_level(spec, gate, None)
+        bound = cal.current_binding(spec, gate, ex.name, level=level) if keeper is not None else {}
+        case = cal.load_case(cal.calibration_dir(root, gate) / sid, gate)
+        subject = cal.base_subject(case, g.criteria)
+        got: list[dict[str, str]] = []
+        for r in (1, 2):
+            if cap is not None and out.spent >= cap:
+                out.findings.append(_row("seeds-cap-reached", gate, f"the cap of ${cap:.2f} was reached "
+                                         f"before seed {sid} was graded twice", "raise --cap, or grade fewer "
+                                         "seeds"))
+                return out
+            jd = cal.judge_once(spec, gate, subject, ex, f"author.seeds.{gate}.{sid}.{r}")
+            out.sessions += 1
+            out.spent += jd.cost
+            got.append(jd.statuses)
+            if keeper is not None:
+                digests = {**bound, "executor_version": jd.version or bound.get("executor_version"),
+                           "model_slug": bound.get("model_slug") or jd.model, "model_ids": list(jd.models)}
+                keeper({"gate": gate, "level": level, "case": sid, "variant": "base", "round": r, "split": case.split,
+                        "expected": dict(pairs), "removed_for": None, "statuses": jd.statuses, "criteria": jd.criteria,
+                        "confidence": jd.confidence, "remarks": list(jd.remarks), "unread": jd.unread,
+                        "model": jd.model, "cost_usd": jd.cost, "digests": digests})
+            if progress is not None:
+                said = ", ".join(f"{cid} {status}" for cid, status in jd.statuses.items())
+                progress(f"seeds {gate} {sid} {r}: {out.sessions} of {2 * len(planned)}, {said}, "
+                         f"${out.spent:.2f} so far")
+        earned = all(got[0].get(cid) == got[1].get(cid) == exp for cid, exp in pairs)
+        if earned:
+            out.passed.setdefault(gate, {})[sid] = key
+        for cid, exp in pairs:
+            a, b = got[0].get(cid, "missing"), got[1].get(cid, "missing")
+            if a == b == exp:
+                out.pairs_expected += 1
+            else:  # shown to the author, who now goes back to the guidance ladder
+                out.pairs_otherwise += 1
+                out.shown.setdefault(gate, {})[sid] = gate_digest(spec, gate)
+            out.graded.append({"gate": gate, "criterion": cid, "seed": sid, "expected": exp, "got": [a, b]})
+            if a != b:
+                out.findings.append(_row("seed-unstable", gate, f"{cid}: seed {sid} was graded {a} once and "
+                                         f"{b} once (expected {exp})", LADDER))
+            elif a != exp:
+                out.findings.append(_row("seed-misgraded", gate, f"{cid}: seed {sid} was graded {a} both "
+                                         f"times; expected {exp}", LADDER))
+        if on_seed is not None:
+            on_seed(out)
     return out
 
 
