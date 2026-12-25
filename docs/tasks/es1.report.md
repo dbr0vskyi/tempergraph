@@ -20,6 +20,8 @@ The phases ran only their own test files, lint and types. No phase ran the whole
 
 After the review, two tests were made to assert their whole criterion: the prune test of `test_measurement_reasons.py` now ages records that the engine writes and asserts their modes (LOS-AC8), and `test_seed_passes.py` gained a seed with two criteria, one graded otherwise (LVM-AC10). Those two files passed, 18 tests, and `ruff check src tests` was clean.
 
+After the second review, the continuation of a `judge` suite run binds its judge to the executor the run's sessions run on, not to the one the workflow gives the gate (LVM-B11, `improve/suites.py`). The new test `test_a_rebound_alias_on_the_executor_a_judge_run_was_given_is_refused` failed before the change, and `test_suite_continuation.py` passed after it, 10 tests.
+
 - `cd plugins/tempergraph/engine && python -m pytest`: not run by a phase. The test files of the phases passed when their phase ran them: `test_case_workspaces.py`, `test_measurement_reasons.py`, `test_suite_continuation.py`, `test_suite_trial_records.py`, `test_seed_passes.py`, `test_author_seed_cases.py`, `test_session_wait_cpu.py`, `test_measurement_specs.py` and `test_calibration.py`
 - `cd plugins/tempergraph/engine && ruff check src tests`: clean where Phases 1, 2, 3 and 5 ran it, on the files or folders they named
 - `cd plugins/tempergraph/engine && mypy`: clean in Phase 3; Phase 2 ran it before a last local-variable rename
@@ -50,3 +52,7 @@ Searched the spec folders for what the changed source files give to someone outs
 ## Seen and not changed
 
 - Phase 1 reported that `package/loader.py:142` raises `AttributeError` on a unit with `gate=None`
+- Noted by the second review and left as the plan designs them or outside its rows:
+  - Kept files are pruned by age (LOS-B22), so a continued `judge` run's old `measurement.json` can be removed before its younger session records, which `evals reasons` then no longer finds
+  - For a gate with several risk levels, `evals report` marks the gate partial without naming the level that lacks sessions (LVM-B8)
+  - A workflow trial reads its changed files from the run's worktree, so a cleanup setting that removes the worktree at exit leaves none to keep (LVM-B17)

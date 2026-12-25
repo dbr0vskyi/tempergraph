@@ -761,13 +761,15 @@ def _plan(spec: WorkflowSpec, kind: str, executor: Any, role: str | None, unit: 
 _JUDGE_KEYS = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling")
 
 
-def _judge_subject(spec: WorkflowSpec, gate: str, level: str | None, within: str = "") -> dict[str, str]:
-    """`within` names the sub-workflow units a child's gate is reached through."""
+def _judge_subject(spec: WorkflowSpec, gate: str, level: str | None, within: str = "",
+                   executor: str | None = None) -> dict[str, str]:
+    """`within` names the sub-workflow units a child's gate is reached through. `executor` is the one a `judge`
+    run's sessions run on; without it the gate's judge is bound to the executor the workflow gives it."""
     from tempergraph.improve import calibration
 
     name = f"judge of {within}{gate}" + (f" at level {level}" if level else "")
     try:
-        bound = calibration.current_binding(spec, gate, level=level)
+        bound = calibration.current_binding(spec, gate, executor, level=level)
     except calibration.CalibrationError:
         return {name: ""}
     return {name: _sha({k: bound.get(k) for k in _JUDGE_KEYS})}
@@ -853,9 +855,11 @@ def _within(spec: WorkflowSpec, prefix: str = "", seen: frozenset[str] = frozens
     return found
 
 
-def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]], executor: str | None
+              ) -> dict[str, str]:
     """The digest of each thing the planned trials measure, by the name a refusal gives it: the case, the prompt,
-    the model and the judge. Never a check, a tool list, a script or an executor version (LVM-B11)."""
+    the model and the judge. Never a check, a tool list, a script or an executor version (LVM-B11). `executor`
+    is the run's, which the sessions of a `judge` run run on."""
     from tempergraph.improve import calibration
     from tempergraph.package.held import registered_root
 
@@ -898,7 +902,7 @@ def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]
             for level in [None, *calibration.levels(sub, gate)[1:]]:
                 out.update(_judge_subject(sub, gate, level, within))
     for gate, level in gates:
-        out.update(_judge_subject(spec, gate, level))
+        out.update(_judge_subject(spec, gate, level, executor=executor))
     return out
 
 
@@ -937,7 +941,7 @@ def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo
     record = None if not write else measurements.start_run(root, run_id, {
         "workflow": spec.name, "kind": kind, "role": role, "unit": unit, "trials": trials,
         "executor": getattr(executor, "name", None), "cap_usd": cap, "planned": planned,
-        "subjects": _subjects(spec, kind, planned)})
+        "subjects": _subjects(spec, kind, planned, getattr(executor, "name", None))})
     try:
         return _execute(spec, kind, root, run_id, record, planned, cases, invalid, [], cap=cap, selected=selected,
                         registry=registry, repo=repo, executor=executor, judge_state=judge_state, settings=settings,
@@ -966,7 +970,7 @@ def continue_run(spec: WorkflowSpec, root: Path, run_id: str, *, registry: Any =
         prior = [r for r in read_results(root) if r.get("run_id") == run_id]
         if not measurements.finished_trials(kind, planned, prior, record.sessions())[1]:
             raise SuiteRefused(f"run {run_id} has nothing left to run")
-        now = _subjects(spec, kind, planned)
+        now = _subjects(spec, kind, planned, getattr(executor, "name", None))
         changed = [name for name, digest in doc["subjects"].items() if now.get(name) != digest]
         if changed:
             raise SuiteRefused(f"run {run_id} is not continued: changed since it started: {', '.join(changed)}")

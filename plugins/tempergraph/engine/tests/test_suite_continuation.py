@@ -4,6 +4,7 @@ LVM-B13, EVS-B8). Stand-in executors only; a killed process is a `BaseException`
 from __future__ import annotations
 
 import dataclasses
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -288,6 +289,22 @@ def test_a_killed_judge_suite_is_continued_without_repeating_a_session(tmp_path:
     assert not doc["partial"] and doc["cost_usd"] == pytest.approx(0.08)
     got = {s["subject"]: s for s in suites.report(spec, state_root_path(repo))["suites"]}
     assert "finished" not in got["review"] and got["review"]["figures"]["trials"] == 1
+
+
+def test_a_rebound_alias_on_the_executor_a_judge_run_was_given_is_refused(tmp_path: Path, repo: Path) -> None:
+    # LVM-AC3 (LVM-B11), AC 2: the sessions run on `--executor`, not on the executor the gate's judge names
+    pkg = tmp_path / "pkg"
+    gold(pkg, "draft", "c-file")
+    spec = edited(dataclasses.replace(two_step(), package_root=pkg), "draft",
+                  judged={"executor": "agent-sdk", "model": "small"})
+    with pytest.raises(Killed):
+        cli(repo, standin("claude", judges=[judge(MET), killed]), "evals", "run", "demo", "--kind", "judge",
+            "--executor", "claude", catalog=demo(spec))
+    rid = str(only_suite(spec, repo)["run_id"])
+    home = Path(os.environ["TEMPERGRAPH_HOME"])
+    write(home, "config/bindings.json", {"schema_version": 1, "bindings": [
+        {"executor": "claude", "tiers": {"small": "claude-haiku-x"}}]})
+    refused(repo, spec, rid, "judge", "draft")
 
 
 def test_each_finished_trial_and_session_writes_a_progress_line_in_the_text_form(tmp_path: Path, repo: Path) -> None:
