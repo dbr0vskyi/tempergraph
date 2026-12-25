@@ -19,23 +19,24 @@ SCHEMA_VERSION = 1
 NAME = "short-record.json"
 
 
-def _records(log: Path) -> list[dict[str, Any]]:
+def _records(log: Path) -> tuple[list[dict[str, Any]], int]:
+    """The records of a run log and the number of bytes they were read from."""
     out: list[dict[str, Any]] = []
     try:
-        with open(log, encoding="utf-8") as fh:
-            for line in fh:
-                with contextlib.suppress(ValueError):
-                    r = json.loads(line)
-                    if isinstance(r, dict) and isinstance(r.get("seq"), int):
-                        out.append(r)
+        data = log.read_bytes()
     except OSError:
-        pass
-    return out
+        return out, 0
+    for line in data.decode("utf-8", errors="replace").splitlines():
+        with contextlib.suppress(ValueError):
+            r = json.loads(line)
+            if isinstance(r, dict) and isinstance(r.get("seq"), int):
+                out.append(r)
+    return out, len(data)
 
 
 def build(root: Path, workflow: str, task_id: str, row: dict[str, Any]) -> dict[str, Any]:
     """The record of a thread from its status row, its exit file (the row's exit fields) and its run log."""
-    recs = _records(run_dir(root, workflow, task_id) / "run.jsonl")
+    recs, size = _records(run_dir(root, workflow, task_id) / "run.jsonl")
     newest = next((r for r in reversed(recs) if r.get("unit")), None)
     visit = None
     if newest is not None:
@@ -48,30 +49,41 @@ def build(root: Path, workflow: str, task_id: str, row: dict[str, Any]) -> dict[
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated")},
             "unit": newest.get("unit") if newest else None, "item": newest.get("item") if newest else None,
             "visit": visit, "attempt": newest.get("attempt") if newest else None,
-            "last": recs[-1].get("kind") if recs else None, "last_ts": recs[-1].get("ts") if recs else None}
+            "last": recs[-1].get("kind") if recs else None, "last_ts": recs[-1].get("ts") if recs else None,
+            "log_bytes": size}
 
 
-def write(root: Path, workflow: str, task_id: str, row: dict[str, Any]) -> bool:
-    """Write the record atomically; never raises. True when it was written."""
+def write(root: Path, workflow: str, task_id: str, row: dict[str, Any], log_bytes: int | None = None) -> bool:
+    """Write the record atomically; never raises. True when it was written or left to another process: when the run
+    log is not `log_bytes` long, a process has written to the thread since the row was read, and its own end writes
+    the record (LOS-B27)."""
     try:
-        write_json(run_dir(root, workflow, task_id) / NAME, build(root, workflow, task_id, row))
+        doc = build(root, workflow, task_id, row)
+        if log_bytes is not None and doc["log_bytes"] != log_bytes:
+            return True
+        write_json(run_dir(root, workflow, task_id) / NAME, doc)
     except Exception:  # noqa: BLE001 - a record that cannot be written leaves the exit as it is (LOS-B6)
         return False
     return True
 
 
 def read_current(root: Path, workflow: str, task_id: str) -> dict[str, Any] | None:
-    """The record when it parses, is not of a later schema, says `finished` and is no older than the run log."""
+    """The record when it parses, is not of a later schema, says `finished`, is no older than the run log and was built
+    from a run log of the length it has now (LOS-B27); a clock that jumped or a copied folder cannot make a changed
+    log look unchanged."""
     folder = run_dir(root, workflow, task_id)
     try:
         doc = json.loads((folder / NAME).read_text(encoding="utf-8"))
         wrote = (folder / NAME).stat().st_mtime_ns
-        logged = (folder / "run.jsonl").stat().st_mtime_ns
+        stat = (folder / "run.jsonl").stat()
+        logged = stat.st_mtime_ns
     except (OSError, ValueError):
         return None
     if not isinstance(doc, dict) or doc.get("state") != "finished":
         return None
     version = doc.get("schema_version")
     if not isinstance(version, int) or isinstance(version, bool) or version > SCHEMA_VERSION:
+        return None
+    if doc.get("log_bytes") != stat.st_size:
         return None
     return doc if wrote >= logged else None

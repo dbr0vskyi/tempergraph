@@ -206,6 +206,14 @@ WHEN a thread's short record is missing, cannot be read, or was written earlier 
 - GIVEN a finished thread with no short record WHEN `attention` runs THEN its checkpoint is read, its run log is opened only where its answer needs it, and the state root is unchanged
 - GIVEN a finished thread whose run log was appended to after its short record was written WHEN `status` prints lines THEN its line is built from its checkpoint and its run log
 
+### LOS-B27 A short record belongs to the run log it was built from
+
+WHEN a process of a thread ends THE engine SHALL write the short record only if no process holds the thread and the run log is the length it was when the thread's state was read, and the record SHALL hold the length of the run log it was built from; AND WHEN a reader finds a record whose recorded length is not the run log's length now THE reader SHALL treat the record as not current (LOS-B25), whatever the files' times say.
+
+- GIVEN a finished thread whose record time is later than its run log's because the clock went back, and a record appended to the run log since WHEN `status` prints lines THEN the line is built from the checkpoint and the run log
+- GIVEN a process that took the thread after another ended and before that one wrote WHEN the first ends THEN the record the other left is not current and the thread is not listed as finished
+- GIVEN a thread held by a running process WHEN a process that ended before it writes its record THEN no record is written
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -218,6 +226,7 @@ WHEN a thread's short record is missing, cannot be read, or was written earlier 
 - LOS-AC8 (LOS-B22, LOS-B7): On a fixture state root, `store prune` removes kept judge records and waiting-trial material written longer ago than evidence files are kept, those of an interrupted measurement among them, keeps the younger ones, those that `--older-than` protects and the result rows, and every kept file is owner-only on POSIX
 - LOS-AC9 (LOS-B23): A fixture run that finishes, one that pauses at a gate and one that a person stops each leave in the run folder, as the last file its last process wrote, a short record whose state, exit code, exit reason, cost, unit, visit, attempt and newest record kind and time equal those of the thread's status row and run log, and a fixture thread that paused, was answered and finished holds the facts of its finish
 - LOS-AC10 (LOS-B24, LOS-B26, LOS-B25): On a fixture state root of many finished threads with current short records and one paused thread, `attention` and `status` in the forms of `--short` and `--full` open no run log of a finished thread, `attention` and `status --short` read no checkpoint of one and list the paused thread, counted by wrapping the open and read calls; a thread whose run log was appended to after its short record, or whose short record was removed or cannot be read, is answered from its checkpoint and run log, and the state root's hash is unchanged
+- LOS-AC11 (LOS-B27): A fixture finished thread whose record is later than its run log by a clock that went back and whose run log was then appended to, and a record written while another process holds the thread, are each answered from the checkpoint and run log and never listed as finished while the thread is not finished
 
 ## Open questions
 

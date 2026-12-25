@@ -1068,9 +1068,14 @@ def _short_record(root: Path, spec: WorkflowSpec, task_id: str) -> None:
     and never changes the exit."""
     from tempergraph.durability.status import row
     from tempergraph.store import short_record
+    from tempergraph.store.layout import lock_path
 
+    log = run_dir(root, spec.name, task_id) / "run.jsonl"
     try:
-        written = short_record.write(root, spec.name, task_id, row(root, spec, thread_id(spec.name, task_id)))
+        size = log.stat().st_size if log.exists() else 0
+        if is_held(lock_path(root, spec.name, task_id)):  # a process took the thread after this one ended: its end writes
+            return
+        written = short_record.write(root, spec.name, task_id, row(root, spec, thread_id(spec.name, task_id)), size)
     except Exception:  # noqa: BLE001
         written = False
     if not written:

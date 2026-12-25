@@ -111,3 +111,46 @@ def test_a_thread_a_person_stops_holds_the_stop(repo: Path) -> None:  # LOS-AC9 
     rec = agrees(repo, "T-4")
     assert rec["exit_code"] == int(ExitCode.STOPPED) and rec["exit_reason"] == "person"
     is_the_last_file(repo, "T-4")
+
+
+def test_a_record_built_from_another_log_is_not_current(repo: Path) -> None:  # LOS-AC11 (LOS-B27)
+    from tempergraph.store import short_record
+
+    root = repo / ".tempergraph"
+    code, _, err = cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-7")
+    assert code == 0, err
+    assert short_record.read_current(root, "demo", "T-7") is not None
+    here = folder(repo, "T-7")
+    later = (here / "run.jsonl").stat().st_mtime + 3600
+    os.utime(here / "short-record.json", (later, later))  # the clock went back: the record looks newer than any write
+    with open(here / "run.jsonl", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps({"seq": 10_000, "kind": "resume", "ts": "2030-01-01T00:00:00Z"}) + "\n")
+    os.utime(here / "run.jsonl", (later - 60, later - 60))
+    assert short_record.read_current(root, "demo", "T-7") is None
+
+
+def test_a_record_is_left_to_the_process_that_wrote_the_log_last(repo: Path) -> None:  # LOS-AC11 (LOS-B27)
+    from tempergraph.store import short_record
+
+    root = repo / ".tempergraph"
+    cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-8")
+    (folder(repo, "T-8") / "short-record.json").unlink()
+    row = {"thread_id": "demo/T-8", "state": "finished", "exit_code": 0}
+    assert short_record.write(root, "demo", "T-8", row, log_bytes=1) is True  # the log is not 1 byte long
+    assert not (folder(repo, "T-8") / "short-record.json").exists()
+
+
+def test_no_record_is_written_while_another_process_holds_the_thread(repo: Path) -> None:  # LOS-AC11 (LOS-B27)
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.run import runner
+    from tempergraph.store.layout import lock_path
+
+    from .fixtures.workflows import two_step
+
+    root = repo / ".tempergraph"
+    cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-9")
+    record = folder(repo, "T-9") / "short-record.json"
+    record.unlink()
+    with RunLock(lock_path(root, "demo", "T-9")):
+        runner._short_record(root, two_step(), "T-9")
+    assert not record.exists()
