@@ -141,6 +141,15 @@ class Rejected(SendError):
     """The receiver answered and did not accept the request."""
 
 
+class Partial(Rejected):
+    """The receiver took the request and rejected `count` of its spans. Which ones is not said, and OTLP forbids
+    sending the request again, so the rest count as accepted and `count` as dropped."""
+
+    def __init__(self, count: int) -> None:
+        super().__init__("partial_success")
+        self.count = count
+
+
 class Unreachable(SendError):
     """No connection, or no answer in time."""
 
@@ -238,8 +247,8 @@ class _Http:
             connection.close()
         if not 200 <= status < 300:
             raise Rejected(f"http_{status}")
-        if rejected(answer):
-            raise Rejected("partial_success")
+        if count := rejected(answer):
+            raise Partial(count)
 
 
 class _Grpc:
@@ -282,8 +291,8 @@ class _Grpc:
             raise Rejected(code.name.lower()) from None
         except Exception as exc:
             raise Unreachable(type(exc).__name__) from None
-        if rejected(answer):
-            raise Rejected("partial_success")
+        if count := rejected(answer):
+            raise Partial(count)
 
 
 def transport(sink: config.OtlpSink) -> Transport:

@@ -19,7 +19,7 @@ from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.standins import ScriptedCall, ScriptedExecutor, answer, standin
 from tempergraph.observe.rows import touch_index
-from tempergraph.observe.telemetry import names, wire
+from tempergraph.observe.telemetry import delivery, names, wire
 from tempergraph.run.runner import RunSettings, start
 from tempergraph.store.layout import home_path, lock_path, run_dir, state_root_path
 
@@ -340,3 +340,37 @@ def test_drops_says_that_no_sink_exports(repo: Path) -> None:  # TEL-AC14, TSX-A
     assert code == 0, err
     assert doc["rows"] == [] and doc["message"] == "no sink exports"
     assert [hash_tree(p) for p in (state_root_path(repo), home_path())] == before
+
+
+def test_spans_that_could_not_be_encoded_or_kept_are_counted_by_the_verb(
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TSX-AC4, AC 7
+    assert go(repo, working(tools=5)).exit_code is ExitCode.FINISHED
+    refusing(monkeypatch)
+    configure({})
+
+    def disk_full(*args: object, **kwargs: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(delivery, "keep", disk_full)
+    doc = export(repo, "demo/T-1")
+    assert (doc["spans_sent"], doc["spans_queued"]) == (0, 0) and doc["spans_failed"] > 5  # not silent
+    real = wire.span_json
+    failing = names.ROWS["gate"].name.format(unit="draft")
+
+    def raise_on_one(span: Any) -> Any:
+        if span.name == failing:
+            raise ValueError("boom")
+        return real(span)
+
+    monkeypatch.setattr(wire, "span_json", raise_on_one)
+    recording(monkeypatch)
+    assert export(repo, "demo/T-1")["spans_failed"] == 1
+
+
+def test_a_receiver_that_rejects_some_spans_is_not_sent_them_again(
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B60, TSX-AC4
+    assert go(repo, working()).exit_code is ExitCode.FINISHED
+    fake = recording(monkeypatch, wire.Partial(2))
+    configure({})
+    doc = export(repo, "demo/T-1")
+    assert doc["spans_rejected"] == 2 and doc["spans_queued"] == 0 and doc["spans_sent"] == len(sent_spans(fake)) - 2

@@ -114,7 +114,8 @@ def stats_export(home: Path, root: Path, *, thread: str | None, since: str | Non
         found += [s for s in trace.spans if s.closed or not held]  # the live export sends the open ones later
     tally = delivery.deliver(home, sink, resource, found, root) if found else delivery.Tally()
     return {"schema_version": 1, "sink": sink.name, "threads": threads, "spans_sent": tally.sent,
-            "spans_queued": tally.queued, "missing": sorted({m for s in found for m in s.missing}),
+            "spans_queued": tally.queued, "spans_failed": tally.failed, "spans_rejected": tally.rejected,
+            "missing": sorted({m for s in found for m in s.missing}),
             "unread": unread}
 
 

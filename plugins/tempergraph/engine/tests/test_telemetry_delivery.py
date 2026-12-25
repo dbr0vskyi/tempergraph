@@ -79,6 +79,8 @@ class Fake:
     def send(self, document: dict[str, Any], timeout_s: float | None = None) -> None:
         answer = self.answers.pop(0) if self.answers else None
         if answer is not None:
+            if isinstance(answer, wire.Partial):  # the receiver took the request and refused some of its spans
+                self.sent.append(document)
             raise answer
         self.sent.append(document)
 
@@ -326,17 +328,21 @@ def test_only_an_accepted_request_counts_as_sent(monkeypatch: pytest.MonkeyPatch
         tally = deliver(configured(f"http://127.0.0.1:{receiver.port}"), 2)
     finally:
         receiver.close()
-    assert (tally.sent, tally.queued) == (sent, 2 - sent)
+    if body == b"1":  # a receiver that takes a request and refuses one span of it: the other is accepted (TEL-B60)
+        assert (tally.sent, tally.queued, tally.rejected) == (1, 0, 1)
+    else:
+        assert (tally.sent, tally.queued) == (sent, 2 - sent)
 
 
-def test_a_partial_success_of_the_real_answer_is_a_rejection() -> None:  # TEL-AC11
+def test_a_partial_success_of_the_real_answer_counts_its_rejections() -> None:  # TEL-AC11
     pb2 = pytest.importorskip("opentelemetry.proto.collector.trace.v1.trace_service_pb2",
                               reason="tempergraph[otel] is not installed")
     answer = pb2.ExportTraceServiceResponse()
     answer.partial_success.rejected_spans = 1
     receiver = Receiver(body=answer.SerializeToString())
     try:
-        assert deliver(configured(f"http://127.0.0.1:{receiver.port}"), 2).queued == 2
+        tally = deliver(configured(f"http://127.0.0.1:{receiver.port}"), 2)
+        assert (tally.sent, tally.queued, tally.rejected) == (1, 0, 1)  # not kept to be sent again
     finally:
         receiver.close()
 

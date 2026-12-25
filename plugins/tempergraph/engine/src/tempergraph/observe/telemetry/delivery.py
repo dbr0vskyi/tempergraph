@@ -133,6 +133,7 @@ class Tally:
     sent: int = 0
     queued: int = 0
     failed: int = 0
+    rejected: int = 0  # accepted by the receiver's answer and then named rejected (OTLP's `partial_success`)
 
 
 def deliver(home: Path, sink: config.OtlpSink, resource: Mapping[str, Any], found: Sequence[Span],
@@ -146,6 +147,11 @@ def deliver(home: Path, sink: config.OtlpSink, resource: Mapping[str, Any], foun
     stopped = False
     for document in requests:
         why = None if stopped else send(transport, document)
+        if isinstance(why, wire.Partial):  # taken: the rest is accepted and the receiver's refusals are not retried
+            rejected = min(why.count, wire.count(document))
+            tally.sent += wire.count(document) - rejected
+            tally.rejected += rejected
+            continue
         if why is not None:
             error = str(why)
             stopped = isinstance(why, wire.Unreachable)
@@ -216,9 +222,12 @@ def _send_waiting(home: Path, name: str, folder: Path, result: dict[str, Any]) -
         with contextlib.suppress(OSError):
             os.utime(folder / "flush.lock")  # a long flush is not a dead holder
         why = send(transport, document)
-        if why is None:
+        if why is None or isinstance(why, wire.Partial):  # a partial answer is not sent again
+            rejected = min(why.count, wire.count(document)) if why is not None else 0
             path.unlink(missing_ok=True)
-            result["delivered"] += wire.count(document)
+            result["delivered"] += wire.count(document) - rejected
+            if rejected:  # the key is there only when a receiver refused spans of an accepted request
+                result["rejected"] = result.get("rejected", 0) + rejected
             continue
         failure = result["error"] = str(why)
         if isinstance(why, wire.Unreachable):
