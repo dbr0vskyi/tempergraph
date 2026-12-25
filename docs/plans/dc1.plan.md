@@ -99,11 +99,13 @@ Weight: heavy (many-tests)
 | 2.13 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | ICAP-AC9 | Overlapping filings expect one issue and one comment with no bound involved | | ICAP-B17's one issue and one comment |
 | 2.14 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | ISS-AC12 | The expected parameter list has no `seen_again.max_per_issue_per_day` | | |
 | 2.15 | test | R7 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | ISS-AC12 | Remove the parameter's entries from the golden document | | |
-| 2.16 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | New module: the record by repository and issue number (old entries read, since when from the next sighting), the figures from record, waiting writes and this sighting, and the comment's body with each cause's sentence | | |
-| 2.17 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | All sightings (own, bound, pre-bound, waiting create) use the running comment; comments read when the record names one; an unreadable recorded comment queues an edit that becomes an added comment when gone; a waiting first comment becomes an edit; remove `comments_by_day`, `comments_today`, `_comment_bound`'s bound, `comment_capped`, `comments_unreadable`; dry run writes `would_comment` with a `comment` draft | | |
-| 2.18 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Pass no `comments_today` to the filing | | |
-| 2.19 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/params.py` | | Remove `seen_again.max_per_issue_per_day` | | |
-| 2.20 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/reports.py` | | `comment_capped` stays only as a reason old rows are read with; no new row gets it | | |
+| 2.16 | test | R7 | `plugins/tempergraph/engine/tests/test_improve.py` | ISS-AC12 | Replace the parameter record test of the bound: `params.PARAMS` holds no `seen_again.max_per_issue_per_day` | | |
+| 2.17 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_child.py` | ISS-AC12 | Restate the three-exits test: one comment added and then edited, no `comment_capped` row, and `filing` has no `comments_by_day`, in place of the two day-count assertions | | |
+| 2.18 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | New module: the record by repository and issue number (old entries read, since when from the next sighting), the figures from record, waiting writes and this sighting, and the comment's body with each cause's sentence | | |
+| 2.19 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | All sightings (own, bound, pre-bound, waiting create) use the running comment; comments read when the record names one; an unreadable recorded comment queues an edit that becomes an added comment when gone; a waiting first comment becomes an edit; remove `comments_by_day`, `comments_today`, `_comment_bound`'s bound, `comment_capped`, `comments_unreadable`; dry run writes `would_comment` with a `comment` draft | | |
+| 2.20 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Pass no `comments_today` to the filing | | |
+| 2.21 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/params.py` | | Remove `seen_again.max_per_issue_per_day` | | |
+| 2.22 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/reports.py` | | `comment_capped` stays only as a reason old rows are read with; no new row gets it | | |
 
 ### Phase 3: A named duplicate is honoured
 
@@ -158,10 +160,10 @@ Weight: light
 | 6.1 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_mute_listing.py` | MUT-AC1, MUT-AC2, MUT-AC3, MUT-AC4 | New file: sightings kept without text, a dropped waiting create, a muted group under its leader, `improve mutes` and `report --loop` in text and JSON with no code host call, the newer-version mark, none kept by a dry run | | |
 | 6.2 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | MUT-AC3 | The expected entry of each workflow holds `mutes` | | |
 | 6.3 | test | R8 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | MUT-AC3 | Each workflow holds an empty `mutes` list | | |
-| 6.5 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/mutes.py` | | New module: sightings in `improve/muted-sightings.jsonl`, the running mutes (`mute.days`), their counts, versions and newer-version mark, as text and document | | |
-| 6.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Keep one sighting per report and muting cause for `muted` results and dropped creates, not in a dry run | | |
-| 6.7 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` gives the workflow's mutes and the text lists them, with no line for a workflow that has none | | |
-| 6.8 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Read-only verb `improve mutes [--json]` with help text | | |
+| 6.4 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/mutes.py` | | New module: sightings in `improve/muted-sightings.jsonl`, the running mutes (`mute.days`), their counts, versions and newer-version mark, as text and document | | |
+| 6.5 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Keep one sighting per report and muting cause for `muted` results and dropped creates, not in a dry run | | |
+| 6.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` gives the workflow's mutes and the text lists them, with no line for a workflow that has none | | |
+| 6.7 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Read-only verb `improve mutes [--json]` with help text | | |
 
 ### Phase 7: Candidates by shared fields
 
