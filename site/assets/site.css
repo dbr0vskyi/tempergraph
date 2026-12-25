@@ -669,6 +669,7 @@ table.args td:first-child code { overflow-wrap: normal; }
 .h-hero h1 { text-wrap: balance; }
 .h-hero h1 span { display: block; text-wrap: balance; }
 .h-hero-grid { display: grid; grid-template-columns: minmax(0, 21rem) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: start; }
+.h-is { font-size: clamp(20px, 2.1vw, 26px); line-height: 1.4; max-width: 44em; margin: 0 0 clamp(26px, 3vw, 38px); }
 .h-pitch p { font-size: 19px; }
 .h-pitch .ctas { margin: 28px 0 24px; }
 .h-pitch .h-small { font-size: 15px; }
@@ -856,6 +857,7 @@ table.args td:first-child code { overflow-wrap: normal; }
 .fit div { padding: 18px 0; border-top: 1px solid var(--line-2); }
 .fit dt { font-weight: 650; font-size: 18px; }
 .fit dd { margin: 4px 0 0; color: var(--ink-2); }
+@media (min-width: 801px) { .is-it div { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 32px; } .is-it dd { margin: 0; max-width: 42em; } }
 .fit .us { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
 .fit .us dd { color: var(--ink); }
 

@@ -6,7 +6,7 @@
 
 **Tempered rails for AI workflows.**
 
-An open-source engine for AI work you do more than once. An agent does each step, a script, a judge or you check the result, and the next step waits until it passes. You decide what good means.
+An open-source workflow engine for AI agents. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you. You decide what good means.
 
 ![status: pre-release](https://img.shields.io/badge/status-pre--release-C9773A)
 ![python 3.11+](https://img.shields.io/badge/python-3.11%2B-4A7FC1)
