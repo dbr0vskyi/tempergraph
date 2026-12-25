@@ -176,6 +176,28 @@ WHEN `store prune` applies the retention rule THE engine SHALL remove each recor
 - GIVEN a record written 89 days ago WHEN pruned THEN it remains
 - GIVEN a record written 91 days ago WHEN `store prune --older-than 200` runs THEN it remains
 
+### LOS-B23 The short record of a thread
+
+WHEN a process of a thread ends, whatever state it leaves the thread in, THE engine SHALL write the thread's short record `short-record.json` in its run folder `runs/<workflow>/<task_id>/` (LOS-B8), as the last file it writes there: the thread's state, exit code and exit reason, its cost figures, the unit, item, visit and attempt of its newest attempt, and the kind and time of the newest record of its run log.
+
+- GIVEN a thread that finishes WHEN its run folder is read THEN the short record holds the state `finished`, the exit code 0 and the exit reason of its last exit
+- GIVEN a thread that pauses at a gate of unit `a` WHEN its process ends THEN the short record holds the state `paused` and the unit `a`
+- GIVEN a thread that paused at a gate, was answered and then finished WHEN its last process ends THEN the short record holds the state `finished` and not the pause
+
+### LOS-B24 A finished thread is answered from its short record
+
+WHEN `attention`, or `status` printing lines, reads every thread and finds one whose short record says `finished` and is not older than the thread's run log THE engine SHALL answer for that thread from the short record, opening none of its run log and reading none of its checkpoint.
+
+- GIVEN a state root of 200 finished threads whose short records are current WHEN `attention` runs THEN no run log of those threads is opened and no checkpoint of them is read
+- GIVEN the same state root and one thread that is paused at a gate WHEN `attention` runs THEN the paused thread is read in full and its item is listed
+
+### LOS-B25 A thread with no current short record is read in full
+
+WHEN a thread's short record is missing, cannot be read, or is older than the thread's run log THE engine SHALL answer for the thread from its checkpoint and its run log, and write nothing.
+
+- GIVEN a finished thread with no short record WHEN `attention` runs THEN its checkpoint is read, its run log is opened only where its answer needs it, and the state root is unchanged
+- GIVEN a finished thread whose run log was appended to after its short record was written WHEN `status` prints lines THEN its line is built from its checkpoint and its run log
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -186,6 +208,9 @@ WHEN `store prune` applies the retention rule THE engine SHALL remove each recor
 - LOS-AC6 (LOS-B19, LOS-B20): A fixture run started in a created state root and home folder changes, outside its run folder and lock files, only files that LOS-B19 and LOS-B20 name, by tree comparison before and after
 - LOS-AC7 (LOS-B21, LOS-B14): `logs <thread> --kind process` on a fixture detached run that paused prints the text of its `process.log` and leaves the state root unchanged, and `logs --kind process` is one of the kinds `logs` names
 - LOS-AC8 (LOS-B22, LOS-B7): On a fixture state root, `store prune` removes kept judge records and waiting-trial material written longer ago than evidence files are kept, those of an interrupted measurement among them, keeps the younger ones, those that `--older-than` protects and the result rows, and every kept file is owner-only on POSIX
+
+- LOS-AC9 (LOS-B23): A fixture run that finishes, one that pauses at a gate and one that a person stops each leave in the run folder, as the last file its last process wrote, a short record whose state, exit code, exit reason, cost, unit, visit, attempt and newest record kind and time equal those of the thread's status row and run log, and a fixture thread that paused, was answered and finished holds the facts of its finish
+- LOS-AC10 (LOS-B24, LOS-B25): On a fixture state root of many finished threads with current short records and one paused thread, `attention` and `status` printing lines open no run log and read no checkpoint of a finished thread and list the paused thread's item, counted by wrapping the open and read calls; a thread whose run log was appended to after its short record, or whose short record was removed or cannot be read, is answered from its checkpoint and run log, and the state root's hash is unchanged
 
 ## Open questions
 
