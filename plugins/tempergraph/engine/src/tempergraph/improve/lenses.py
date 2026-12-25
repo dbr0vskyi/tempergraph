@@ -50,7 +50,7 @@ def _cost(row: Mapping[str, Any]) -> float:
 def _final_rows(root: Path, workflow: str, version: str | None) -> list[dict[str, Any]]:
     return [r for r in _jsonl(root / "ledger.jsonl") if r.get("kind") == "run_segment"
             and r.get("workflow") == workflow and same_version(r.get("workflow_version"), version)
-            and int(r.get("exit_code") or 0) in (0, 4, 5)]
+            and int(r.get("exit_code") or 0) in (0, 4, 5) and not r.get("suite_trial")]
 
 
 def decide(spec: WorkflowSpec, root: Path, thread: str, findings: Sequence[Mapping[str, Any]],

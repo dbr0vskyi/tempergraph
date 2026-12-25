@@ -342,7 +342,8 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
                                   units=decls, judged=judged_units(seg))
     except Exception:  # noqa: BLE001
         digests = []
-    if int(row.get("exit_code") or 0) in FINAL_EXITS:  # the outcome lens's candidates (SIL-B10, B3, B7)
+    final = int(row.get("exit_code") or 0) in FINAL_EXITS and not row.get("suite_trial")  # EVS-B41
+    if final:  # the outcome lens's candidates (SIL-B10, B3, B7)
         for c in (row.get("outcome") or {}).get("criteria") or ():
             if c.get("class") == "judge" and c.get("status") in OUTCOME_FAILED:
                 found.append({"unit": flow.OUTCOME_UNIT, "cause": f"outcome_unmet:{c.get('id')}", "count": 1,
@@ -371,7 +372,6 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
                       **({"lens": f["lens"]} if f.get("lens") else {}),
                       **{k: f[k] for k in ANSWER_FIELDS if k in f},  # FRC-B8, FRC-B9, FRC-B13: ids, enums, numbers
                       **({"rerun_of": rerun_of} if rerun_of else {})})
-    final = int(row.get("exit_code") or 0) in FINAL_EXITS
     stop = int(row.get("exit_code") or 0) == 4 and row.get("reason") == "person"
     earlier = unjudged_pause_findings(root, spec.name, task_id, thread) if final else []  # SIL-B28
     append_findings(root, spec.name, task_id, thread, lines)  # one document per thread; each segment appends (SIL-B8)

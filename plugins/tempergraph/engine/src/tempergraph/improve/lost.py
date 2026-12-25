@@ -116,7 +116,7 @@ def _settle_thread(root: Path, spec: WorkflowSpec, tid: str, registry: Registry,
                **runner.join_keys(root, settings), "exit_code": EXIT_CODE, "reason": REASON, "cost": cost.to_json(),
                "origin": started.get("origin") or settings.origin, "stage": runner._stage(spec, settings)[0],
                "settings_digest": started.get("settings_digest"), "overridden_keys": started.get("overridden_keys"),
-               "grants": []}
+               "grants": [], **({"suite_trial": True} if started.get("suite_trial") else {})}
         if caller:
             row["caller"] = dict(caller)  # CLI-B16, PRV-B16: who ran the verb, no text of the run
         ledger.append(row)

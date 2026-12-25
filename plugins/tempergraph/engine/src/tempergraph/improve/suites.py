@@ -9,12 +9,14 @@ from __future__ import annotations
 
 import dataclasses
 import fnmatch
+import functools
 import hashlib
 import json
 import os
 import re
 import shutil
 import tempfile
+import threading
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
@@ -28,6 +30,7 @@ from tempergraph.contracts import (
     MapItem,
     Param,
     ScriptSpec,
+    SessionResult,
     UnitSpec,
     WorkflowSpec,
 )
@@ -518,6 +521,44 @@ def _git_repo(workspace: Path | None, into: Path, package: Path | None) -> Path:
     return repo
 
 
+class TrialHooks:
+    """What a trial of a suite or bench run adds to its runs: the suite mark (EVS-B41), each session's cost as it is
+    learned (LVM-B14) and its answer, kept should the trial wait for a person (LVM-B17). A trial of a proposal takes
+    none."""
+
+    def __init__(self, root: Path | None, spend: Callable[[float], None] | None = None) -> None:
+        self.root, self.spend = root, spend  # `root` is where the material is kept; None keeps none
+        self.spent = 0.0
+        self.steps: list[dict[str, str]] = []
+        self.judges: list[dict[str, str]] = []
+        self._lock = threading.Lock()  # the items of a map end their sessions on threads of their own
+
+    def on_session(self, key: str, kind: str, result: SessionResult, cost_usd: float) -> None:
+        with self._lock:
+            self.spent += cost_usd
+            if self.spend is not None:
+                self.spend(cost_usd)
+            judged = kind.startswith("judge") or kind == "reader"
+            (self.judges if judged else self.steps).append({"session": key, "text": result.text})
+
+    def apply(self, rs: Any) -> Any:
+        return dataclasses.replace(rs, suite_trial=True, on_session=self.on_session)
+
+    def keep(self, row: Mapping[str, Any], *, given: Mapping[str, Any], returned: Mapping[str, str],
+             workspace: Path | None, work: Path, base: str | None) -> None:
+        """The material of a trial that waits for a person, written while its files are still there."""
+        from tempergraph import git as gitmod
+        from tempergraph.improve import measurements
+
+        if self.root is None or row["status"] != "needs_person":
+            return
+        there = work if work.is_dir() else None
+        measurements.keep_material(self.root, str(row["result_id"]), {
+            "given": dict(given), "returned": {"unit": dict(returned), "answers": self.steps},
+            "judge": self.judges}, given=workspace, work=there,
+            changed=gitmod.changed_paths(there, base) if there is not None else [])
+
+
 # STC-B12: the reasons of a pause that is no end of a step even where its case expects one
 _NO_END = frozenset({"usage_limit", "auth", "refused", "tool_access", "environmental", "machine_busy", "command_killed",
                      "answers_undelivered", "workflow_fault"})
@@ -532,7 +573,8 @@ def _ends_step(pause: Mapping[str, Any], case: StepCase) -> bool:
 
 
 def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int, run_id: str, *,
-                   judge_state: Callable[[str], str], settings: Callable[..., Any] | None = None) -> dict[str, Any]:
+                   judge_state: Callable[[str], str], settings: Callable[..., Any] | None = None,
+                   hooks: TrialHooks | None = None) -> dict[str, Any]:
     """One step trial in a fresh repository at the case's workspace: the step, its check and its judge exactly
     as in a run (EVS-B9, EVS-B2, EVS-B10)."""
     from tempergraph import git as gitmod
@@ -552,6 +594,9 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
                          judge_state=judge_state, observer=observer)
         if settings is not None:
             rs = settings(rs)
+        if hooks is not None:
+            rs = hooks.apply(rs)
+        case_base = gitmod.head(repo)
         task = re.sub(r"[^A-Za-z0-9._-]", "-", f"ev-{run_id[:8]}-{case.case_id}-{trial}")[:64]
         out = start(sub, task, {"request": case.inputs.get("request", ""), **_start_inputs(spec, case)}, repo,
                     registry, rs)
@@ -563,34 +608,40 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
         graded = not refused and out.reason != "infra" and not waits
         failures = assertion_failures(case.expect, repo, gitmod.changed_paths(repo), observer.returned, task) \
             if graded and (finished or case.expect_end) else []
-    attempts, by_code = _unit_end(recs, case.unit)
-    first_attempt = finished and attempts == 1
-    if refused:
-        status, by = "invalid", "code"
-    elif out.reason == "infra":
-        status, by = "infra_failed", "code"
-    elif waits:
-        status, by = "paused", "code"
-    elif case.expect_end:  # STC-B10: code decides, whatever the judge's state
-        met = (pause is not None and pause.get("reason") == "blocked") if case.expect_end == "blocked" \
-            else observer.sent_to == case.expect_end[5:]
-        status, by = "passed" if met and not failures else "failed", "code"
-        first_attempt = met and attempts == 1
-    elif spec.units[case.unit].gate.judge is None:  # EVS-B32
-        status, by = "passed" if finished and not failures else "failed", "code"
-    else:
-        status, by = grade(finished=finished, failures=failures, covered=case.covered, failed_by_code=by_code,
-                           judge_state=judge_state(case.unit))
-    return _row(run_id, "step", case.unit, case.case_id, case.role, trial, status, by, attempts=attempts,
-                first_attempt=first_attempt, cost_usd=round(run_cost(recs), 6),
-                failures=failures, binding=step_binding(spec, case.unit), artifacts=_given(case),
-                **({"reason": out.reason} if refused else {}))
+        attempts, by_code = _unit_end(recs, case.unit)
+        first_attempt = finished and attempts == 1
+        if refused:
+            status, by = "invalid", "code"
+        elif out.reason == "infra":
+            status, by = "infra_failed", "code"
+        elif waits:
+            status, by = "paused", "code"
+        elif case.expect_end:  # STC-B10: code decides, whatever the judge's state
+            met = (pause is not None and pause.get("reason") == "blocked") if case.expect_end == "blocked" \
+                else observer.sent_to == case.expect_end[5:]
+            status, by = "passed" if met and not failures else "failed", "code"
+            first_attempt = met and attempts == 1
+        elif spec.units[case.unit].gate.judge is None:  # EVS-B32
+            status, by = "passed" if finished and not failures else "failed", "code"
+        else:
+            status, by = grade(finished=finished, failures=failures, covered=case.covered, failed_by_code=by_code,
+                               judge_state=judge_state(case.unit))
+        row = _row(run_id, "step", case.unit, case.case_id, case.role, trial, status, by, attempts=attempts,
+                   first_attempt=first_attempt, cost_usd=round(run_cost(recs), 6),
+                   failures=failures, binding=step_binding(spec, case.unit), artifacts=_given(case),
+                   **({"reason": out.reason} if refused else {}))
+        if hooks is not None:  # before the scratch folder goes
+            item = None if case.item is None else {"id": case.item.id, "text": case.item.text}
+            hooks.keep(row, given={"request": case.inputs.get("request", ""), "inputs": dict(case.inputs),
+                                   "item": item, "artifacts": dict(case.artifacts)},
+                       returned=observer.returned, workspace=case.workspace, work=repo, base=case_base)
+    return row
 
 
 def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path, registry: Any, trial: int,
                        run_id: str, *, judge_state: Callable[[str], str],
                        settings: Callable[..., Any] | None = None, arm: str | None = None,
-                       token: str | None = None) -> dict[str, Any]:
+                       token: str | None = None, hooks: TrialHooks | None = None) -> dict[str, Any]:
     """One whole run on a fixed case as a dry run, with the recorded answers applied to its pauses in order
     (EVS-B12). `arm` tells apart the threads of one case and trial run under several setups (EVS-B21); a trial run
     again by a continuation takes a `token` of its own for its task id, so it never meets the killed thread."""
@@ -607,6 +658,9 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
     except gitmod.GitError:
         return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "invalid", "code",
                     reason="base_missing", binding=binding)
+    if hooks is not None:  # the start and every answered resume of the trial
+        inner = settings
+        settings = lambda rs: hooks.apply(rs if inner is None else inner(rs))  # noqa: E731
     runner = ChildRuns(repo=repo, registry=registry, settings=settings)
     runner(spec, case, arm or f"ev{trial}", token or run_id)
     task = runner.tasks[-1]
@@ -647,7 +701,11 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
     _, by_code = _unit_end(recs, last) if last else (0, True)
     status, by = grade(finished=finished, failures=failures, covered=bool(entry.get("covered")),
                        failed_by_code=by_code, judge_state=judge_state(grader) if grader else "unscored")
-    return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, status, by, **more)
+    row = _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, status, by, **more)
+    if hooks is not None:
+        given = {"request": case.request, "base": case.base, "answers": list(entry.get("answers") or [])}
+        hooks.keep(row, given=given, returned={}, workspace=None, work=work, base=case.base)
+    return row
 
 
 # -- planning a run, and what a continuation compares (LVM-B9, LVM-B11) ---------------------------------------
@@ -974,19 +1032,23 @@ def _execute(spec: WorkflowSpec, kind: str, root: Path, run_id: str, record: Any
             if spent >= cap:
                 partial = True
                 break
+            spend = None if record is None else functools.partial(record.spend, p["key"])
+            hooks = TrialHooks(None if record is None else root, spend)
             if kind == "step":
                 row = run_step_trial(spec, cases[(p["subject"], p["case"])], registry, p["trial"], run_id,
-                                     judge_state=state_of, settings=settings)
+                                     judge_state=state_of, settings=settings, hooks=hooks)
             else:
                 assert repo is not None
                 row = run_workflow_trial(spec, cases[p["case"]], repo, registry, p["trial"], run_id,
                                          judge_state=state_of, settings=settings,
-                                         token=uuid.uuid4().hex[:12] if continued else None)
+                                         token=uuid.uuid4().hex[:12] if continued else None, hooks=hooks)
             cost = float(row.get("cost_usd") or 0.0)
+            if spend is not None and cost - hooks.spent > 1e-9:  # a cost no session end told of
+                spend(cost - hooks.spent)
+            cost = max(cost, hooks.spent)  # LVM-B14: every session the trial started
+            row["cost_usd"] = round(cost, 6)
             spent += cost
             finished += 1
-            if record is not None:
-                record.spend(p["key"], cost)
             take(row)
             if progress is not None:
                 progress(f"{kind} {p['subject']} {p['case']} trial {p['trial']}: {finished} of {len(planned)}, "
@@ -1061,19 +1123,25 @@ def read_results(root: Path) -> list[dict[str, Any]]:
 
 
 def person_grade(root: Path, result_id: str, passed: bool, reason: str, by: str) -> dict[str, Any]:
-    """`evals grade`: a person's grade for a `needs_person` trial. No model call."""
+    """`evals grade`: a person's grade for a `needs_person` trial. No model call. The answer names the folder of the
+    trial's material; a trial whose material is gone takes no grade (LVM-B18, LVM-B19)."""
+    from tempergraph.improve import measurements
+
     row = next((r for r in read_results(root) if r.get("result_id") == result_id), None)
     if row is None:
         raise SuiteRefused(f"no eval result {result_id!r}")
     if row.get("status") != "needs_person":
         raise SuiteRefused(f"result {result_id} is {row.get('status')}, graded by {row.get('graded_by')}: "
                            "only a `needs_person` trial takes a person's grade")
+    folder = measurements.material_of(root, result_id)
+    if folder is None:
+        raise SuiteRefused(f"result {result_id}: what the trial kept is gone, so there is nothing to grade it by")
     if not reason.strip():
         raise SuiteRefused("a grade needs a reason")
     rec = {"schema_version": 1, "record": "grade", "result_id": result_id, "passed": bool(passed),
            "reason": reason.strip()[:400], "by": by, "at": now_iso()}
     append_jsonl(results_path(root), rec)
-    return rec
+    return {**rec, "material": str(folder)}
 
 
 def figures(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -1198,10 +1266,15 @@ def report(spec: WorkflowSpec, root: Path) -> dict[str, Any]:
                 if len(last) == GRADUATE_RUNS and all(
                         all(r.get("status") == "passed" for r in on_now if r.get("run_id") == rid) for rid in last):
                     graduation.append({"kind": kind, "subject": subject, "case": case})
-    waiting = [{"result_id": r.get("result_id"), "kind": r.get("kind"), "subject": r.get("subject"),
-                "case": r.get("case"), "command": f"tempergraph evals grade {r.get('result_id')} --pass|--fail "
-                                                  "--reason <text>"}
-               for r in rows if r.get("status") == "needs_person"]
+    waiting: list[dict[str, Any]] = []
+    for r in rows:
+        if r.get("status") != "needs_person":
+            continue
+        folder = measurements.material_of(root, str(r.get("result_id")))  # LVM-B18, LVM-B19
+        waiting.append({"result_id": r.get("result_id"), "kind": r.get("kind"), "subject": r.get("subject"),
+                        "case": r.get("case"), **({"gone": True} if folder is None else {
+                            "material": str(folder), "command": f"tempergraph evals grade {r.get('result_id')} "
+                                                                "--pass|--fail --reason <text>"})})
     return {"schema_version": 1, "workflow": spec.name, "suites": out, "graduation": graduation,
             "needs_person": waiting, "never_passed": never}
 

@@ -233,7 +233,8 @@ def recent_runs(root: Path, workflow: str, now: datetime | None = None, days: in
     """Per finished thread of the workflow whose last final exit is in the last `days`: cost, wall minutes,
     touches and outcome verdict, summed over its segments."""
     since = ((now or datetime.now(UTC)) - timedelta(days=days)).isoformat()
-    rows = [r for r in _jsonl(root / "ledger.jsonl") if r.get("kind") == "run_segment" and r.get("workflow") == workflow]
+    rows = [r for r in _jsonl(root / "ledger.jsonl") if r.get("kind") == "run_segment" and r.get("workflow") == workflow
+            and not r.get("suite_trial")]  # EVS-B41
     by: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
         by.setdefault(str(r.get("thread_id")), []).append(r)

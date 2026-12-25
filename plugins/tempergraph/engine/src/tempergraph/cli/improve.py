@@ -299,14 +299,17 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
         if a.action == "grade":
             by = os.environ.get("USER") or "unknown"
             doc: dict[str, Any] = suites.person_grade(root, a.result, bool(a.passed), a.reason, by)
-            text = f"result {a.result} graded {'passed' if a.passed else 'failed'}\n"
+            text = (f"result {a.result} graded {'passed' if a.passed else 'failed'}; "
+                    f"its material: {doc['material']}\n")
         elif a.action == "report":
             doc = suites.report(_spec(env, a.workflow), root)
             lines = [_suite_line(s) for s in doc["suites"]]
             lines += [f"{s['kind']} {s['subject']}: its judge is stale, {'; '.join(s['figures']['judge_graded']['why'])}"
                       for s in doc["suites"] if (s["figures"].get("judge_graded") or {}).get("why")]  # JCL-B26
             lines += [f"graduate: {g['kind']} {g['subject']} {g['case']}" for g in doc["graduation"]]
-            lines += [f"needs a person: {w['command']}" for w in doc["needs_person"]]
+            lines += [f"needs a person: {w['command']}; read {w['material']}" if "material" in w else
+                      f"needs a person: {w['result_id']} {w['kind']} {w['subject']} {w['case']}: its material is gone"
+                      for w in doc["needs_person"]]
             lines += [f"never passed, check the case first: {n['kind']} {n['subject']} {n['case']}"
                       for n in doc["never_passed"]]
             text = "\n".join(lines or [f"{a.workflow}: no eval result recorded"]) + "\n"
