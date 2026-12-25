@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <!-- include: head -->
-<title>tempergraph: an open engine for AI workflows that get checked</title>
-<meta name="description" content="tempergraph is an open-source engine for AI work you do more than once: an agent does each step, a script, a judge or you check the result, and the next step waits until it passes.">
+<title>tempergraph: an open-source workflow engine for AI agents</title>
+<meta name="description" content="tempergraph is an open-source workflow engine for AI agents. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.">
 <link rel="canonical" href="{site}">
-<meta property="og:title" content="tempergraph: an open engine for AI workflows that get checked">
-<meta property="og:description" content="An agent does each step. A script, a judge or you check the result, and the next step waits until it passes. You decide what good means. Free and open source.">
+<meta property="og:title" content="tempergraph: an open-source workflow engine for AI agents">
+<meta property="og:description" content="You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you. Free, and runs on your own computer.">
 <meta property="og:url" content="{site}">
 <script type="application/ld+json">
 {
@@ -14,7 +14,7 @@
   "@type": "SoftwareApplication",
   "name": "tempergraph",
   "alternateName": "Tempered rails for AI workflows",
-  "description": "tempergraph is an open-source engine for AI work you do more than once: an agent does each step, a script, a judge or you check the result, and the next step waits until it passes.",
+  "description": "tempergraph is an open-source workflow engine for AI agents. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.",
   "url": "{site}",
   "image": "{site}assets/social-preview.png",
   "applicationCategory": "DeveloperApplication",
@@ -38,15 +38,15 @@
 <section class="h-hero">
   <div class="wrap">
     <h1><span>The agent says it’s done.</span> <span>What checked it?</span></h1>
+    <p class="h-is"><b>tempergraph is an open-source workflow engine for AI agents.</b> You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.</p>
     <div class="h-hero-grid">
       <div class="h-pitch">
-        <p>AI is quick to say a job is finished, whether or not it is.</p>
-        <p>tempergraph checks the work after each step, against what you wrote down as good. Mistakes go back to be fixed. Only what can’t be settled comes to you.</p>
+        <p>You install it on your computer, and use it from a terminal or by asking Claude Code.</p>
         <div class="ctas">
           <a class="btn btn-dark" href="#start">Run your first workflow</a>
-          <a class="btn btn-line" href="#why">See why it helps</a>
+          <a class="btn btn-line" href="#what">What is it, exactly?</a>
         </div>
-        <p class="h-small">Free, open-source software for your own computer. It works with Claude Code, an AI assistant that does the tasks. Early version: things will still change.</p>
+        <p class="h-small">Free. Needs Claude Code, Anthropic’s AI coding assistant. Early version: things will still change.</p>
       </div>
 
       <figure class="run" data-run>
@@ -84,6 +84,18 @@
         <figcaption><span>An example, based on the release-notes workflow that comes with tempergraph. The judge is a second AI that didn’t do the work.</span> <button type="button" class="run-play" hidden>Pause</button></figcaption>
       </figure>
     </div>
+  </div>
+</section>
+
+<section class="alt" id="what">
+  <div class="wrap">
+    <h2>What it is, and what it isn’t</h2>
+    <dl class="fit is-it">
+      <div><dt>A harness?</dt><dd><b>No.</b> Claude Code is the harness. tempergraph runs it, one fresh session per agent step.</dd></div>
+      <div><dt>A library?</dt><dd><b>In part.</b> It’s a command-line tool and a Claude Code plugin. You write workflows with its Python library, or have Claude write them.</dd></div>
+      <div><dt>A platform?</dt><dd><b>No.</b> No account and no server. Runs and their records are kept in files on your machine.</dd></div>
+      <div><dt>A magic pill?</dt><dd><b>No.</b> You still have to say what a good result is, and a check can miss things.</dd></div>
+    </dl>
   </div>
 </section>
 
