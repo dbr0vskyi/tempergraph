@@ -1,5 +1,7 @@
 # A named duplicate binds on any close, and no count holds a sighting back
 
+Status: proposed. The operating agent proposes it; the owner has not decided it.
+
 Stands beside [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`](loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md): a loop issue carries no bound of comments a day; that record names a bound among what limits one fault filing many times.
 
 ## Context

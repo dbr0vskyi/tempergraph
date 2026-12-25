@@ -1,6 +1,6 @@
 # A closed loop issue mutes its fingerprint or links a possible regression
 
-Replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), which restates the mapping of close reasons for a close that names no duplicate. This record stays as it was accepted and holds the reasons.
+Proposed to be replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md): the operating agent proposes it, the owner has not decided. It restates the mapping of close reasons for a close that names no duplicate. This record stays as it was accepted and holds the reasons.
 
 ## Context
 

@@ -1,6 +1,6 @@
 # A close as a duplicate mutes a loop issue's cause like a close as not planned
 
-Replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), which restates this record's rule for a close that names no target. This record stays as it was accepted.
+Proposed to be replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md): the operating agent proposes it, the owner has not decided. It restates this record's rule for a close that names no target. This record stays as it was accepted.
 
 ## Context
 

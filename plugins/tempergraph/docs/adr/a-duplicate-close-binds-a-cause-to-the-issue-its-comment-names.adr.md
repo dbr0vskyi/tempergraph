@@ -1,6 +1,6 @@
 # A close as a duplicate binds a loop issue's cause to the issue its closing comment names
 
-Replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md), which restates what still holds: the target named in a comment, the record of it and its end by reopening. This record stays as it was accepted.
+Proposed to be replaced by [`a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting`](a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md): the operating agent proposes it, the owner has not decided. It restates what still holds: the target named in a comment, the record of it and its end by reopening. This record stays as it was accepted.
 
 ## Context
 
