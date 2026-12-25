@@ -1,0 +1,197 @@
+<!--
+title: The commit said "tidy". It turned off retries.
+date: 2026-12-25
+tags: guide, gates, getting started
+summary: Your first gated run, step by step: run a workflow on a tiny practice repository, read why its judge stopped, and make the decision it asks you for.
+author: yevhenii
+-->
+<div class="table-scroll"><table><thead><tr><th>Guide 1</th><th>Your first gated run</th></tr></thead><tbody><tr><td>For</td><td>Developers who use Claude Code and have never run tempergraph</td></tr><tr><td>You will</td><td>Run a workflow, read why it stopped, and make the decision it asks you for</td></tr><tr><td>Time</td><td>About 15 minutes, of which the run is 1 to 2</td></tr><tr><td>Cost</td><td>About $0.16 at list price in the three runs behind this guide: $0.11 to $0.12 for the run, and about $0.04 for a review that tempergraph does afterwards</td></tr><tr><td>Tested with</td><td>tempergraph 0.13.0, release-notes 0.1.1, Claude Code 2.1.357 and 2.1.358, on Linux, 25 December 2026. Not yet tried on macOS</td></tr></tbody></table></div>
+<p>Here is a commit title you have probably seen:</p>
+
+<div class="code"><div class="bar"><span>commit title</span></div><pre><code>chore: tidy client settings</code></pre></div>
+<p>And here is what it did:</p>
+
+<div class="code"><div class="bar"><span>diff</span></div><pre><code>-RETRIES = 3
++RETRIES = 0</code></pre></div>
+<p>Now ask a model for release notes. Would they mention that the client no longer retries? If they did, how would you know the model had read the change and not made up something plausible?</p>
+<p>In this guide you build a tiny repository with that commit in it and let a workflow write the notes. The model gets it right. The workflow stops anyway, and the reason why is what this guide is about.</p>
+<p>I build tempergraph, so I'm not neutral about it. The output below is from real runs, shortened where I say so.</p>
+<p>You type every command here, so that you see what each one does. In daily use an agent usually operates the runs for you, with skills that come with tempergraph. Step 7 shows how, and what stays with you.</p>
+
+<h2>Three words you need</h2>
+
+<div class="table-scroll"><table><thead><tr><th>Word</th><th>Meaning</th></tr></thead><tbody><tr><td>Step</td><td>A model session that does one piece of work. Here: write <code>notes.md</code>.</td></tr><tr><td>Gate</td><td>What follows a step. A script checks what rules can check. If it passes, a judge looks at the rest.</td></tr><tr><td>Judge</td><td>A separate model session that reads the result. It also gets the writer's closing report, marked as a claim to verify, and it can't edit the work.</td></tr></tbody></table></div>
+<p>Think of an editor who receives the article but wasn't at the interview. They can say "this is wrong", "this is right", or "I can't tell from what you gave me".</p>
+
+<h2>How to read the commands</h2>
+<p>The first time a command appears, a small table under it explains each part. Later tables explain only what's new.</p>
+
+<div class="table-scroll"><table><thead><tr><th>Kind of part</th><th>What it does</th><th>Example</th></tr></thead><tbody><tr><td><span class="part-program">Program</span></td><td>The tool that does the work</td><td><code class="part-program">tempergraph</code></td></tr><tr><td><span class="part-action">Action</span></td><td>What the program should do</td><td><code class="part-action">run</code></td></tr><tr><td><span class="part-name">Name or value</span></td><td>What it works on, or a setting's value</td><td><code class="part-name">release-notes</code></td></tr><tr><td><span class="part-option">Option</span></td><td>Changes how it's done. Starts with <code>-</code> or <code>--</code></td><td><code class="part-option">--check</code></td></tr><tr><td><span class="part-shell">Shell</span></td><td>Handled by your terminal, not by the program</td><td><code class="part-shell">$LAUNCHER</code></td></tr></tbody></table></div>
+<p>The colors are only there to make the parts easier to tell apart. They don't change what you type, and the tables say the same in words. Copy commands from the code boxes, not from the tables.</p>
+
+<h2>1. Install</h2>
+<p>You need macOS or Linux, Python 3.11 or newer, git with your name and email set, and Claude Code, signed in. In a terminal:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">claude</span> <span class="part-action">plugin</span> <span class="part-action">marketplace</span> <span class="part-action">add</span> <span class="part-name">dbr0vskyi/tempergraph</span>
+<span class="part-program">claude</span> <span class="part-action">plugin</span> <span class="part-action">install</span> <span class="part-name">tempergraph@tempergraph</span>
+<span class="part-program">claude</span> <span class="part-action">plugin</span> <span class="part-action">install</span> <span class="part-name">release-notes-tgraph@tempergraph</span>
+
+<span class="part-shell">LAUNCHER=$(</span><span class="part-program">ls</span> <span class="part-option">-d</span> <span class="part-name">~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph</span> <span class="part-shell">|</span> <span class="part-program">sort</span> <span class="part-option">-V</span> <span class="part-shell">|</span> <span class="part-program">tail</span> <span class="part-option">-1</span><span class="part-shell">)</span>
+<span class="part-shell">&quot;$LAUNCHER&quot;</span> <span class="part-action">install</span></code></pre></div>
+<p>The first three lines add the plugins to Claude Code:</p>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-program">claude</code></td><td>Program</td><td>Claude Code</td></tr><tr><td><code class="part-action">plugin</code></td><td>Action</td><td>Work with plugins, the add-ons for Claude Code</td></tr><tr><td><code class="part-action">marketplace add</code></td><td>Action</td><td>Tell Claude Code about a catalog of plugins</td></tr><tr><td><code class="part-name">dbr0vskyi/tempergraph</code></td><td>Name</td><td>The GitHub repository that holds the catalog: owner, then repository</td></tr><tr><td><code class="part-action">install</code></td><td>Action</td><td>Install one plugin from a catalog it knows</td></tr><tr><td><code class="part-name">tempergraph@tempergraph</code></td><td>Name</td><td>The plugin, then <code>@</code>, then its catalog. Here both have the same name</td></tr><tr><td><code class="part-name">release-notes-tgraph@tempergraph</code></td><td>Name</td><td>The example workflow, from the same catalog</td></tr></tbody></table></div>
+<p>The last two find tempergraph's installer and run it:</p>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-shell">LAUNCHER=$(…)</code></td><td>Shell</td><td>Run what's inside the parentheses and remember the result as <code>LAUNCHER</code></td></tr><tr><td><code class="part-program">ls -d ~/.claude/…/*/bin/tempergraph</code></td><td>Program</td><td>List the installer of every downloaded version. <code>*</code> stands for the version number</td></tr><tr><td><code class="part-program">sort -V | tail -1</code></td><td>Program</td><td>Sort by version and keep the last one, the newest</td></tr><tr><td><code class="part-shell">"$LAUNCHER"</code></td><td>Shell</td><td>Run the installer that was found</td></tr><tr><td><code class="part-action">install</code></td><td>Action</td><td>Install the engine, the <code>tempergraph</code> program itself</td></tr></tbody></table></div>
+<p>The last command builds the engine under <code>~/.tempergraph</code> and adds its folder to <code>PATH</code> in your shell's startup file. To edit <code>PATH</code> yourself, use <code>"$LAUNCHER" install --no-add-to-path</code>.</p>
+<p>Open a new terminal and check both halves:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">tempergraph</span> <span class="part-action">list</span>
+<span class="part-program">tempergraph</span> <span class="part-action">executors</span> <span class="part-option">--probe</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-program">tempergraph</code></td><td>Program</td><td>The engine you just installed</td></tr><tr><td><code class="part-action">list</code></td><td>Action</td><td>Show the workflows it knows</td></tr><tr><td><code class="part-action">executors</code></td><td>Action</td><td>Show the tools it can run model sessions with. Here, Claude Code</td></tr><tr><td><code class="part-option">--probe</code></td><td>Option</td><td>Also check the tool's version and sign-in, without calling a model</td></tr></tbody></table></div>
+<p>The first should show <code>"name": "release-notes"</code> and <code>"state": "ok"</code>. The second should show <code>"ok": true</code> under <code>probe</code>.</p>
+<p>If the probe says <code>signed_out</code>, run <code>claude</code> once, sign in, and probe again. If it says your Claude Code version is <code>outside</code> the recorded range, carry on. Mine was too.</p>
+
+<h2>2. Build the practice repository</h2>
+<p>Paste this somewhere you keep throwaway folders. The parentheses and <code>set -e</code> make it stop at the first error, so it can't write into the wrong folder:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-shell">(</span>
+<span class="part-shell">set</span> <span class="part-option">-e</span>
+<span class="part-program">mkdir</span> <span class="part-name">tempergraph-practice</span>
+<span class="part-program">cd</span> <span class="part-name">tempergraph-practice</span>
+<span class="part-program">git</span> <span class="part-action">init</span> <span class="part-option">-q</span> <span class="part-option">-b</span> <span class="part-name">main</span>
+
+<span class="part-program">printf</span> <span class="part-name">&#x27;RETRIES = 3\nTIMEOUT_S = 10\n&#x27;</span> <span class="part-shell">&gt;</span> <span class="part-name">client.py</span>
+<span class="part-program">printf</span> <span class="part-name">&#x27;.tempergraph/\n&#x27;</span> <span class="part-shell">&gt;</span> <span class="part-name">.gitignore</span>
+<span class="part-program">git</span> <span class="part-action">add</span> <span class="part-name">.</span>
+<span class="part-program">git</span> <span class="part-action">commit</span> <span class="part-option">-qm</span> <span class="part-name">&quot;feat: first version&quot;</span>
+<span class="part-program">git</span> <span class="part-action">tag</span> <span class="part-name">v1.0</span>
+
+<span class="part-program">printf</span> <span class="part-name">&#x27;def export_csv(rows):\n    return &quot;\\n&quot;.join(&quot;,&quot;.join(r) for r in rows)\n&#x27;</span> <span class="part-shell">&gt;</span> <span class="part-name">export.py</span>
+<span class="part-program">git</span> <span class="part-action">add</span> <span class="part-name">.</span>
+<span class="part-program">git</span> <span class="part-action">commit</span> <span class="part-option">-qm</span> <span class="part-name">&quot;feat: export rows as CSV&quot;</span>
+
+<span class="part-program">printf</span> <span class="part-name">&#x27;RETRIES = 0\nTIMEOUT_S = 10\n&#x27;</span> <span class="part-shell">&gt;</span> <span class="part-name">client.py</span>
+<span class="part-program">git</span> <span class="part-action">add</span> <span class="part-name">.</span>
+<span class="part-program">git</span> <span class="part-action">commit</span> <span class="part-option">-qm</span> <span class="part-name">&quot;chore: tidy client settings&quot;</span>
+
+<span class="part-program">printf</span> <span class="part-name">&#x27;def export_csv(rows):\n    return &quot;\\n&quot;.join(&quot;,&quot;.join(map(str, r)) for r in rows)\n&#x27;</span> <span class="part-shell">&gt;</span> <span class="part-name">export.py</span>
+<span class="part-program">git</span> <span class="part-action">add</span> <span class="part-name">.</span>
+<span class="part-program">git</span> <span class="part-action">commit</span> <span class="part-option">-qm</span> <span class="part-name">&quot;fix: export no longer fails on numbers&quot;</span>
+<span class="part-shell">)</span>
+<span class="part-program">cd</span> <span class="part-name">tempergraph-practice</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th></tr></thead><tbody><tr><td><code><span class="part-program">mkdir</span></code> and <code><span class="part-program">cd</span></code></td><td>Make a folder, then go into it</td></tr><tr><td><code><span class="part-program">git</span> <span class="part-action">init</span> <span class="part-option">-q</span> <span class="part-option">-b</span> <span class="part-name">main</span></code></td><td>Start a repository. <code>-q</code> prints less, <code>-b main</code> names its first branch</td></tr><tr><td><code><span class="part-program">printf</span> <span class="part-name">&#x27;…&#x27;</span> <span class="part-shell">&gt;</span> <span class="part-name">client.py</span></code></td><td>Write the quoted text into the file, replacing what was there. <code>\n</code> starts a new line</td></tr><tr><td><code><span class="part-program">git</span> <span class="part-action">add</span> <span class="part-name">.</span></code></td><td>Mark every change in this folder for the next commit</td></tr><tr><td><code><span class="part-program">git</span> <span class="part-action">commit</span> <span class="part-option">-qm</span> <span class="part-name">&quot;…&quot;</span></code></td><td>Save a commit. <code>-m</code> gives its title</td></tr><tr><td><code><span class="part-program">git</span> <span class="part-action">tag</span> <span class="part-name">v1.0</span></code></td><td>Mark this commit as release <code>v1.0</code></td></tr></tbody></table></div>
+<p>You now have a release, <code>v1.0</code>, and three commits after it. One has a misleading title. The <code>.gitignore</code> line keeps tempergraph's own run records out of git.</p>
+
+<h2>3. Ask what "good" means before you spend anything</h2>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">tempergraph</span> <span class="part-action">outcome</span> <span class="part-action">show</span> <span class="part-name">release-notes</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-action">outcome</code></td><td>Action</td><td>Work with a workflow's definition of a good result</td></tr><tr><td><code class="part-action">show</code></td><td>Action</td><td>Print it</td></tr><tr><td><code class="part-name">release-notes</code></td><td>Name</td><td>The workflow you're asking about</td></tr></tbody></table></div>
+<p>The output is JSON and lists three criteria by id. In plain words they are:</p>
+
+<div class="table-scroll"><table><thead><tr><th>Criterion</th><th>In plain words</th><th>Who decides</th></tr></thead><tbody><tr><td><code>rn-sections</code></td><td>The four headings are there, in order</td><td>A script</td></tr><tr><td><code>rn-faithful</code></td><td>Every entry matches what its change did</td><td>A judge</td></tr><tr><td><code>rn-complete</code></td><td>No change is missing</td><td>A judge, at the very end</td></tr></tbody></table></div>
+<p>A model never decides what a script can. Headings are a script's job. "Does this sentence match that change" isn't. You'll also see <code>uncalibrated</code> next to the judged ones: nobody has yet measured this judge against a person's own verdicts.</p>
+<p>Then ask whether the run would start. This spends nothing:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">tempergraph</span> <span class="part-action">run</span> <span class="part-name">release-notes</span> <span class="part-option">--check</span> <span class="part-name">v1.1</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-action">run</code></td><td>Action</td><td>Start a workflow, here <code>release-notes</code></td></tr><tr><td><code class="part-option">--check</code></td><td>Option</td><td>Only test whether the run would start</td></tr><tr><td><code class="part-name">v1.1</code></td><td>Value</td><td>Your request. This workflow reads it as the version to write notes for</td></tr></tbody></table></div>
+<p>Look for <code>"status": "ok"</code>.</p>
+
+<h2>4. Run it</h2>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">tempergraph</span> <span class="part-action">run</span> <span class="part-name">release-notes</span> <span class="part-option">--dry-run</span> <span class="part-option">--run-cost-cap</span> <span class="part-name">1</span> <span class="part-name">v1.1</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-option">--dry-run</code></td><td>Option</td><td>Don't file issues about problems tempergraph finds. The name is misleading: the steps run and cost money as usual. Keep it on for this example, whose issue address is a placeholder</td></tr><tr><td><code class="part-option">--run-cost-cap</code></td><td>Option</td><td>Start no new attempt at a step once the run has spent this much. A run can end a little over it</td></tr><tr><td><code class="part-name">1</code></td><td>Value</td><td>The cap, in US dollars</td></tr></tbody></table></div>
+<p>When a run ends, tempergraph reviews it with one or two more model sessions, also with <code>--dry-run</code>. That is the $0.04 in the table at the top. The run's own cost and its cap don't include it. To skip the review, put <code>TEMPERGRAPH_LOOP=off</code> in front of the <code>run</code> and <code>resume</code> commands. It's a setting that holds for that one command.</p>
+<p>In under a minute it stops:</p>
+
+<div class="code"><div class="bar"><span>output</span></div><pre><code>release-notes/t-eb79768c42 is waiting for a person</code></pre></div>
+<p>That isn't a crash. A long report follows. These are the lines to read, shortened:</p>
+
+<div class="code"><div class="bar"><span>output</span></div><pre><code>stopped at: draft
+decisions: proceed, retry, stop
+judged: 1 of 2 met
+unmet criteria:
+  rn-faithful UNVERIFIABLE
+gap statement: The entries agree with the commit titles and current code,
+  but the commit diffs were out of reach, so the 3-to-0 retry claim
+  for 052bb7f is unconfirmed.</code></pre></div>
+<p>Your commit ids and the judge's wording will differ. If you closed the terminal, <code>cd</code> back into <code>tempergraph-practice</code> and run <code>tempergraph attention</code>, which lists everything that waits for a person, to see the report again.</p>
+
+<h2>5. Read what the judge is telling you</h2>
+<p>The judge isn't saying the notes are wrong. It says it can't tell, and the <code>gap statement</code> line names the one claim it couldn't check.</p>
+<p>The two sessions had different evidence:</p>
+
+<div class="table-scroll"><table><thead><tr><th>Evidence</th><th>The step that wrote the notes</th><th>The judge</th></tr></thead><tbody><tr><td>Commit titles</td><td>Yes</td><td>Yes</td></tr><tr><td>The files as they are now</td><td>Yes</td><td>Yes</td></tr><tr><td>What each commit changed</td><td>Yes, through <code>git log</code></td><td>No</td></tr><tr><td>The writer's own report</td><td>Wrote it</td><td>Yes, but as a claim, not as evidence</td></tr></tbody></table></div>
+<p>So the writer knew that retries went from 3 to 0. The judge could see that <code>RETRIES</code> is 0 today and that a commit says "tidy". The notes said the value used to be 3. Nothing the judge could open did.</p>
+<p>A judge that approved this would have been guessing.</p>
+
+<h2>6. Make the decision</h2>
+<p>You can see what the judge couldn't. Run this in the practice repository:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">git</span> <span class="part-option">--no-pager</span> <span class="part-action">log</span> <span class="part-option">-p</span> <span class="part-name">v1.0..HEAD</span> <span class="part-option">--</span> <span class="part-name">client.py</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-program">git</code></td><td>Program</td><td>The version control tool</td></tr><tr><td><code class="part-option">--no-pager</code></td><td>Option</td><td>Print straight to the terminal instead of opening a viewer</td></tr><tr><td><code class="part-action">log</code></td><td>Action</td><td>List commits</td></tr><tr><td><code class="part-option">-p</code></td><td>Option</td><td>Show what each commit changed</td></tr><tr><td><code class="part-name">v1.0..HEAD</code></td><td>Value</td><td>Only the commits after <code>v1.0</code>, up to the latest</td></tr><tr><td><code class="part-option">--</code></td><td>Option</td><td>What follows is a file name</td></tr><tr><td><code class="part-name">client.py</code></td><td>Name</td><td>Only commits that changed this file</td></tr></tbody></table></div>
+<p>Then open the notes. The run worked in its own copy of the repository, next to yours, so your checkout is untouched:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">cat</span> <span class="part-name">../tempergraph-practice.worktrees/release-notes--t-eb79768c42/notes.md</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-program">cat</code></td><td>Program</td><td>Print a file</td></tr><tr><td><code class="part-name">../tempergraph-practice.worktrees/</code></td><td>Value</td><td>The folder that holds the runs' copies. <code>..</code> is one level up</td></tr><tr><td><code class="part-name">release-notes--t-eb79768c42/</code></td><td>Value</td><td>This run's copy: the workflow's name, then the run's id</td></tr><tr><td><code class="part-name">notes.md</code></td><td>Name</td><td>The file the step wrote</td></tr></tbody></table></div>
+<p>One of mine said:</p>
+
+<div class="code"><div class="bar"><span>notes.md</span></div><pre><code># Changed
+
+- The client&#x27;s retry setting is now 0 instead of 3, which turns off
+  retries wherever this setting is applied. [052bb7f]</code></pre></div>
+<p>It matches the diff, so let the run go on:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">tempergraph</span> <span class="part-action">resume</span> <span class="part-name">release-notes</span> <span class="part-name">t-eb79768c42</span> <span class="part-option">--decision</span> <span class="part-name">proceed</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-action">resume</code></td><td>Action</td><td>Continue a run that paused</td></tr><tr><td><code class="part-name">t-eb79768c42</code></td><td>Name</td><td>The run's id, printed when it stopped</td></tr><tr><td><code class="part-option">--decision</code></td><td>Option</td><td>Your answer to the pause</td></tr><tr><td><code class="part-name">proceed</code></td><td>Value</td><td>Accept what the step wrote and go on</td></tr></tbody></table></div>
+<p>The command tempergraph printed also has a <code>--reason</code> part. A person at a terminal can leave it out; an agent that answers a pause has to give one.</p>
+<p>If your notes are wrong, send them back and say why:</p>
+
+<div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div><pre><code><span class="part-program">tempergraph</span> <span class="part-action">resume</span> <span class="part-name">release-notes</span> <span class="part-name">t-eb79768c42</span> <span class="part-option">--decision</span> <span class="part-name">retry</span> <span class="part-option">--feedback</span> <span class="part-name">&#x27;RETRIES went from 3 to 0 in client.py; say so&#x27;</span></code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Part</th><th>Kind</th><th>What it means</th></tr></thead><tbody><tr><td><code class="part-name">retry</code></td><td>Value</td><td>Run the step again</td></tr><tr><td><code class="part-option">--feedback</code></td><td>Option</td><td>Tell the step what to change</td></tr><tr><td><code class="part-name">'RETRIES went … say so'</code></td><td>Value</td><td>Your words. The quotes keep them together as one value</td></tr></tbody></table></div>
+<p>The judge still won't see the diffs, so expect it to stop once more after a retry.</p>
+<p>After <code>proceed</code>, a last judge checks that no commit is missing, and the run ends:</p>
+
+<div class="code"><div class="bar"><span>output</span></div><pre><code>release-notes/t-eb79768c42 finished</code></pre></div>
+<p>The notes stay in that separate folder, uncommitted. Copy the file if you want to keep it. <code>tempergraph report</code> shows what the run cost and how each criterion was graded. Add <code>--loop</code> to see what the review cost.</p>
+
+<h2>7. Next time, let an agent operate it</h2>
+<p>The plugin you installed in step 1 also gave Claude Code a set of skills. One of them, <code>run</code>, operates a run for you and leaves the decisions with you. Open a new terminal, go to the practice repository and start <code>claude</code>. Sessions that were already open don't have the skills yet. Then ask:</p>
+<div class="code say"><div class="bar"><span>say this to Claude Code</span><button class="copy" type="button">Copy</button></div><pre><code>Run the release-notes workflow for v1.3, as a dry run, with a cost cap of 1 dollar.</code></pre></div>
+
+<div class="table-scroll"><table><thead><tr><th>Moment</th><th>The agent</th><th>You</th></tr></thead><tbody><tr><td>Before the run</td><td>Picks the workflow, asks for any value that's missing, and checks that the run would start</td><td>Say what you want</td></tr><tr><td>During the run</td><td>Starts it and waits until it pauses or ends</td><td>Approve its commands, if Claude Code asks</td></tr><tr><td>At a pause</td><td>Explains why it stopped and which answers are allowed</td><td>Look at the evidence and decide</td></tr><tr><td>After your answer</td><td>Passes your decision on, with a reason, and reports the result and the run's cost</td><td>Read the result</td></tr></tbody></table></div>
+<p>When I tried this, the run paused at the same place. The agent told me, shortened:</p>
+
+<div class="code"><div class="bar"><span>Claude Code</span></div><pre><code>The judge couldn&#x27;t see the commit diffs, so it couldn&#x27;t confirm that
+b648b4d changed retries from 3 to 0.
+[...]
+I read the three diffs, and all three entries match them.
+[...]
+This is my own check, not a passing grade from the judge.
+[...]
+Which do you want, and why?</code></pre></div>
+<p>It had read the diffs without being asked, and it leaned towards <code>proceed</code>. Then it waited. Treat that as a second opinion: step 6 is still yours. I asked "Show me what changed in client.py.", then answered "The notes match the diff. Proceed.", and it resumed the run.</p>
+<p>You can also hand the decisions over, for example for a batch of runs while you're away. You have to ask for that. A second skill, <code>operate</code>, then lets the agent answer what your repository's own documents settle, bring you the rest, and mark each answer as an agent's. Don't try it on this practice repository, which has no such documents.</p>
+<p>Both skills are instructions to an agent, not a lock. The run's record says whether a person or an agent decided, but tempergraph works that out from signals, so treat it as bookkeeping, not proof. The session you talk to also uses tokens of its own, which tempergraph doesn't count.</p>
+
+<h2>If something else happens</h2>
+
+<div class="table-scroll"><table><thead><tr><th>You see</th><th>Do this</th></tr></thead><tbody><tr><td><code>tempergraph: command not found</code></td><td>Open a new terminal. The install changed <code>PATH</code> for new ones only.</td></tr><tr><td><code>unknown workflow</code></td><td>Run the two <code>LAUNCHER</code> lines from step 1 again. They register workflow plugins you installed after the engine.</td></tr><tr><td><code>signed_out</code></td><td>Run <code>claude</code>, sign in, and run <code>--check</code> again.</td></tr><tr><td><code>already exists</code></td><td>You asked for <code>v1.1</code> in this repository before. Use another version, such as <code>v1.2</code>, and the thread name the run prints.</td></tr><tr><td>No pause at all</td><td>The judge was satisfied this time. To read its grades, ask for the run's status, with details: <code>tempergraph status release-notes/t-eb79768c42 --detail</code>.</td></tr></tbody></table></div>
+
+<h2>What to take with you</h2>
+<ul><li><strong>"I can't tell" is a real answer.</strong> If your AI reviewer can only say yes or no, ask what it does when it hasn't seen enough.</li><li><strong>A judge is as good as its evidence.</strong> Before you rewrite a judge's prompt, list what it can open.</li><li><strong>A good stop names one claim.</strong> You checked one line of <code>client.py</code>, not the whole release.</li></ul>
+<p>I ran this workflow three times on fresh copies of the repository. All three runs stopped here, for the same reason. That's a good lesson once and an annoyance every week.</p>
+<p>So I changed one command in the workflow's check, to hand the judge the diffs as well as the titles. In both runs after that, the gate passed without stopping. Both times a judge also added a remark I hadn't asked for: this "tidy" commit sets retries to 0, so someone should confirm it was intended. Two runs on a toy repository prove little, but that's the remark I'd want before a release.</p>
+<p>Making that change is the next guide.</p>
+<p><strong>Your next small step:</strong> run the same command in a repository of your own that has a tag, for the version you're about to ship. Pick a small release, a few dozen commits at most, add <code>.tempergraph/</code> to its <code>.gitignore</code>, and keep the cost cap. If it stops, read the gap statement first.</p>
+<p><a href="{root}docs/getting-started/index.html">Getting started</a> · <a href="{root}docs/running-workflows/index.html">Running workflows</a> · <a href="https://github.com/dbr0vskyi/tempergraph">Source</a></p>
