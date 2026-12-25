@@ -2428,6 +2428,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 held.enter_context(lock.exclusive(cause_folder / (name + ".lock")))
             except (lock.LockHeld, OSError):
                 unheld.add((repo, key))  # OVL-B1: this cause waits
+        for repo in sorted({r for r, _ in pairs}):  # OVL-B3: then one hold for each repository's running comments
+            name = re.sub(r"[^A-Za-z0-9._-]", "-", repo) + ".lock"
+            with contextlib.suppress(lock.LockHeld, OSError):  # a hold not got within its wait is not waited for again
+                held.enter_context(lock.exclusive(cause_folder / "running-comment" / name))
         return frozenset(unheld)
 
     if issue_cap is None:

@@ -85,6 +85,16 @@ def is_own(rec: Mapping[str, Any] | None, comment: Mapping[str, Any] | None) -> 
 
 def write(root: Path, repo: str, number: int, comment_id: int, state: Mapping[str, Any], body: str | None = None) -> None:
     """SAC-B7: ids, numbers, times and names only; a failed write never stops a filing (the comment is then foreign)."""
+    from tempergraph.durability import lock
+
+    try:  # OVL-B3: a second writer of the record waits, so neither update is lost
+        with lock.exclusive(root / "improve" / "seen-again-comments.lock", timeout_s=10):
+            _update(root, repo, number, comment_id, state, body)
+    except (lock.LockHeld, OSError):
+        _update(root, repo, number, comment_id, state, body)
+
+
+def _update(root: Path, repo: str, number: int, comment_id: int, state: Mapping[str, Any], body: str | None) -> None:
     data = _records(root)
     by_repo = data.get(repo)
     kept = {k: v for k, v in (by_repo if isinstance(by_repo, dict) else {}).items()

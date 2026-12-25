@@ -40,8 +40,16 @@ WHEN a filing holds causes of a repository THE loop SHALL read that repository's
 
 - GIVEN a filing that read the issues before it could hold a cause WHEN it holds the cause THEN it reads the issues again before it decides it
 
+### OVL-B3 Two causes on one issue share one running comment
+
+WHEN a filing writes or edits the running comment of an issue (SAC-B2) THE loop SHALL hold, after the holds of its causes (OVL-B1) and in the order of the repository names, one hold for each repository of its writes before it reads the comment's record, and keep it until the comment is written and recorded, and write the record of the comments (SAC-B7) under a lock of its own, so that two filings of different causes on one open issue leave one running comment; a repository's hold that is not got within its wait is not waited for again, and the filing goes on. The hold is that of the repository and not of the issue, since the issue is known only after the decision; a hold is kept on one machine and not across machines or state roots.
+
+- GIVEN two processes that each sight a different cause on one open issue at one moment WHEN both end THEN the issue holds one running comment of the loop
+- GIVEN two filings on different repositories WHEN both run THEN neither waits for the other's hold
+
 ## Acceptance criteria
 
 - ICAP-AC17 (ICAP-B17): Against a memory code host, two overlapping filings of one cause, the second begun before the first has ended and holding the cause within its wait, leave one new issue and one comment on it under a cap, under no cap and with a cap on one side only, also with engine home folders of their own, and two overlapping filings of two causes leave one new issue for each and no comment
 - OVL-AC1 (OVL-B1, OVL-B2, ICAP-B17): Against a memory code host, when the earlier filing has read the issues, the later one's wait runs out and only then the earlier one opens the cause's issue, the host holds one issue for the cause, the later filing keeps its sighting waiting with the note `cause_held`, sends its other cause, and reads the issues after its holds, and a later filing delivers the sighting to that issue
 - OVL-AC2 (OVL-B1): Against a memory code host, a filing that cannot hold the cause of a waiting create it would deliver sends nothing for that cause, leaves the entry in the outbox with the note `cause_held` and sends its other causes
+- OVL-AC3 (OVL-B3): With two real processes and a memory code host kept in one file, two causes sighted at once on one open issue leave one running comment
