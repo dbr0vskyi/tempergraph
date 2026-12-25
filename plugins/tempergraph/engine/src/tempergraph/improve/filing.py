@@ -27,6 +27,7 @@ from tempergraph.improve import (
     cause_ids,
     causes,
     events,
+    mutes,
     params,
     prebinding,
     remedy_rules,
@@ -1836,6 +1837,14 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
                     and now - _closed_at(last) < timedelta(days=float(params.value("mute.days")))):
                 results.append({"op": "outbox_dropped", "reason": "muted", "fingerprint": p.get("fingerprint")})
+                versions = (p.get("sighting") or {}).get("workflow_versions") or []
+                mutes.keep(outbox.path.parent, [{
+                    "cause_key": key, "repo": repo, "issue": last.get("number") if isinstance(last.get("number"), int)
+                    else mutes.issue_number(last.get("url")), "url": str(last.get("url") or ""),
+                    "closed_at": str(last.get("closed_at") or ""), "workflow": str(p.get("workflow") or ""),
+                    "workflow_version": versions[0] if versions and isinstance(versions[0], str) else None,
+                    "units": [str(u) for u in p.get("units") or () if isinstance(u, str)],
+                    "at": now.isoformat(timespec="seconds")}])  # MUT-B1: a dropped create is a sighting held back
                 return
         if issue_cap is not None:  # ICAP-B15: with no cap no count is read and every matched create is sent
             today = _today(host, repo, listed, now, counts)  # ICAP-B3, ICAP-B7: a create is sent only under the cap
@@ -1960,6 +1969,30 @@ class _Verdict:
     prebound: tuple[int, str] | None = None
     url: Any = None
     wait: bool = False
+    closed_at: str = ""  # a `muted` verdict: when the issue at `url` was closed (MUT-B1)
+
+
+def _sighting_row(ds: Sequence[Decision], repo: str, key: str, url: Any, closed_at: str, now: datetime,
+                  number: Any = None) -> dict[str, Any]:
+    """MUT-B1: what the machine keeps of a report a mute held back: the cause, the issue and its close time, the
+    workflow version, the units and the time; no text of the run."""
+    f = ds[0].candidate.finding
+    version = f.get("workflow_version")
+    return {"cause_key": key, "repo": repo, "issue": number if isinstance(number, int) else mutes.issue_number(url),
+            "url": str(url or ""), "closed_at": closed_at, "workflow": str(f.get("workflow") or ""),
+            "workflow_version": version if isinstance(version, str) and version else None,
+            "units": sorted({str(x.candidate.finding.get("unit")) for x in ds if x.candidate.finding.get("unit")}),
+            "at": now.isoformat(timespec="seconds")}
+
+
+def _keep_muted(root: Path, plan: _Plan, now: datetime) -> None:
+    """MUT-B1: one sighting for each report and muting cause of a filing, with every unit of the findings it holds."""
+    groups: dict[tuple[str, str, str], list[Decision]] = {}
+    for x, url in plan.muted:
+        key = plan.muted_as.get(id(x)) or cause_key(x.candidate.finding)
+        groups.setdefault((str(x.repo), str(url), key), []).append(x)
+    mutes.keep(root, [_sighting_row(xs, repo, key, url, plan.closes.get(url, ""), now)
+                      for (repo, url, key), xs in groups.items()])
 
 
 def _learn(host: CodeHost, repo: str, key: str, source: dict[str, Any], root: Path, now: datetime,
@@ -2031,7 +2064,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
                         last, reason = got.issue, str(got.issue.get("state_reason") or "")
             if match is None:
                 if reason in ("not_planned", "duplicate") and now - _closed_at(last) < timedelta(days=days):
-                    return _Verdict("muted", note=note, url=last.get("url"))  # ISS-B3
+                    return _Verdict("muted", note=note, url=last.get("url"),
+                                    closed_at=str(last.get("closed_at") or ""))  # ISS-B3
                 if reason == "completed" and last.get("number") is not None:
                     regression = int(last["number"])  # ISS-B4
     f = ds[0].candidate.finding
@@ -2353,6 +2387,8 @@ class _Plan:
     muted: list[tuple[Decision, Any]] = field(default_factory=list)
     forced: dict[tuple[str, str], Mapping[str, Any]] = field(default_factory=dict)
     waiting: list[tuple[Decision, dict[str, Any]]] = field(default_factory=list)
+    closes: dict[str, str] = field(default_factory=dict)  # the close time of each muting issue, by its URL (MUT-B1)
+    muted_as: dict[int, str] = field(default_factory=dict)  # a muted follower's sighting goes under the leading cause
 
 
 def _by_cause(ds: Sequence[Decision]) -> list[list[Decision]]:
@@ -2363,7 +2399,7 @@ def _by_cause(ds: Sequence[Decision]) -> list[list[Decision]]:
 
 
 def _muted(host: CodeHost, repo: str, ds: Sequence[Decision], listed: Listed, outbox: Outbox,
-           now: datetime) -> tuple[bool, Any]:
+           now: datetime, closes: dict[str, str] | None = None) -> tuple[bool, Any]:
     """OEV-B10, OEV-B12: whether a report of this cause alone would stop at the mute question of OEV-B15, and the close
     that mutes it."""
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
@@ -2371,6 +2407,8 @@ def _muted(host: CodeHost, repo: str, ds: Sequence[Decision], listed: Listed, ou
         v = _decide(host, repo, cause_key(ds[0].candidate.finding), ds, fps, listed, outbox, now, {}, [], True)
     except Exception:  # noqa: BLE001 - a cause that cannot be decided is not muted here; its own pass says why
         return False, None
+    if closes is not None and v.kind == "muted" and v.url:
+        closes[str(v.url)] = v.closed_at
     return v.kind == "muted", v.url
 
 
@@ -2422,7 +2460,7 @@ def _plan(filers: Sequence[Decision], host: CodeHost, queued: Sequence[dict[str,
             r = e.get("report")
             if e.get("op") == "create" and isinstance(r, Mapping) and mine & set(r.get("events") or ()) \
                     and (str(r.get("thread")), str(r.get("side")), str(r.get("workflow")), str(r.get("repository"))) == where:
-                muted, url = _muted(host, str(d.repo), [d], listed, outbox, now)
+                muted, url = _muted(host, str(d.repo), [d], listed, outbox, now, plan.closes)
                 if muted:
                     plan.muted.append((d, url))
                 else:
@@ -2435,7 +2473,7 @@ def _plan(filers: Sequence[Decision], host: CodeHost, queued: Sequence[dict[str,
             issue = _open_report(host, row, open_cache)
             if issue is None:
                 continue
-            muted, url = _muted(host, str(d.repo), [d], listed, outbox, now)
+            muted, url = _muted(host, str(d.repo), [d], listed, outbox, now, plan.closes)
             if muted:
                 plan.muted.append((d, url))
             else:
@@ -2463,7 +2501,7 @@ def _plan(filers: Sequence[Decision], host: CodeHost, queued: Sequence[dict[str,
         def muted_at(i: int, causes_: list[list[Decision]] = causes_,
                      state: dict[int, tuple[bool, Any]] = state, repo: str = repo) -> tuple[bool, Any]:
             if i not in state:
-                state[i] = _muted(host, repo, causes_[i], listed, outbox, now)
+                state[i] = _muted(host, repo, causes_[i], listed, outbox, now, plan.closes)
             return state[i]
 
         lead = order[0]
@@ -2474,6 +2512,8 @@ def _plan(filers: Sequence[Decision], host: CodeHost, queued: Sequence[dict[str,
                 for i, cg in enumerate(causes_):
                     own = muted_at(i)
                     plan.muted.extend((d, own[1] if own[0] else top) for d in cg)
+                    if not own[0]:  # MUT-B1: what this cause held back is kept under the leading cause
+                        plan.muted_as.update({id(d): cause_key(fnds[lead]) for d in cg})
                 continue
             lead = alt
         plan.lead.extend(causes_[lead])
@@ -2556,6 +2596,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         results.append({"op": "muted", "url": url, "fingerprint": str(x.candidate.finding.get("fingerprint")),
                         **_stamp_fields([x])})
     if not dry_run:
+        _keep_muted(outbox.path.parent, plan, now)  # MUT-B1
         for i, p in enumerate(queued):
             if unheld and p.get("op") == "create" and _entry_pair(p) in unheld:  # OVL-B1: nothing sent, kept waiting
                 outbox.add(_unmarked(p))
@@ -2618,6 +2659,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
                 opened.append((repo, int(v.p["number"]), ds))
             continue
         if v.kind == "muted":
+            mutes.keep(outbox.path.parent, [_sighting_row([*ds, *fl], repo, key, v.url, v.closed_at, now)])  # MUT-B1
             results += [{"op": "muted", "url": v.url, "fingerprint": fp, **({"note": v.note} if v.note else {})}
                         for fp in [*fps, *(str(x.candidate.finding.get("fingerprint")) for x in fl)]]  # ISS-B3, OEV-B13
             continue

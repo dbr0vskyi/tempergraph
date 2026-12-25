@@ -170,6 +170,7 @@ def expected_document() -> dict[str, Any]:
             "reviews": 0, "skipped_daily_cap": 0, "proposal_skips": {},  # IMD-AC11
             "proposal_volume": {"causes_seen": 8, "drafted": 0, "refused": {}, "opened": 0, "merged": 0,
                                 "closed_unmerged": 0, "cost_usd": 0.0, "runs": 0, "cost_per_run_usd": None},  # IMD-AC12
+            "mutes": [],  # MUT-AC3: a workflow with no mute holds an empty list
             "clusters": [{"cluster_id": cid, "side": "workflow", "unit": "draft", "cause": f"cause-{k}", "runs": THREADS,
                           "current_rate": _rate(w)} for cid, k in _cluster_ids(w)],
             "label_coverage": {"reliable": 0.0, "unmeasured": 1.0, "unreliable": 0.0} if w == "demo" else None})

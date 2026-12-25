@@ -90,6 +90,7 @@
         "runs": 0,
         "cost_per_run_usd": null
       },
+      "mutes": [],
       "clusters": [
         {
           "cluster_id": "07f7f63494afdaa9",
@@ -246,6 +247,7 @@
         "runs": 0,
         "cost_per_run_usd": null
       },
+      "mutes": [],
       "clusters": [
         {
           "cluster_id": "0c3d843b75c2f49a",
@@ -402,6 +404,7 @@
         "runs": 0,
         "cost_per_run_usd": null
       },
+      "mutes": [],
       "clusters": [
         {
           "cluster_id": "01a783eb3e68fe1f",
