@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p3",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-scope",
+      "evidence": "PARTIAL: Visible source files each match a row: cause_ids 1.5, artifact 1.7, kept_findings 1.8, hold 1.9, held 1.10, proposals 1.12, autonomy 1.13, running_comment 2.16, params 2.19, reports 2.20, child 2.18, bindings/codehost/filing 3.3-3.5, host/run tests 3.1-3.2, outbox test 2.4, the plan itself. About 4040 characters of the changed list are omitted from the evidence, so the remaining tests an…",
+      "fix": "Supply the full changed-path list and match the omitted paths against rows of phases 1-3.",
+      "status": "PARTIAL",
+      "place": "evidence list 'Changed since the phase step was entered' (omitted middle part)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-scope",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Visible source files each match a row: cause_ids 1.5, artifact 1.7, kept_findings 1.8, hold 1.9, held 1.10, proposals 1.12, autonomy 1.13, running_comment 2.16, params 2.19, reports 2.20, child 2.18, bindings/codehost/filing 3.3-3.5, host/run tests 3.1-3.2, outbox test 2.4, the plan itself. About 4040 characters of the changed list are omitted from the evidence, so the remaining tests and specs c…",
+      "place": "evidence list 'Changed since the phase step was entered' (omitted middle part)",
+      "fix": "Supply the full changed-path list and match the omitted paths against rows of phases 1-3.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

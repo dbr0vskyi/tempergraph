@@ -8,39 +8,39 @@
   "alias": "medium",
   "model": "claude-sonnet-5-5",
   "capture": "full",
-  "turns": 6,
-  "peak_context": 22923,
+  "turns": 14,
+  "peak_context": 23623,
   "turns_over_200k": 0,
   "tokens_before_first_write": 22923,
-  "files_reread": 0,
+  "files_reread": 1,
   "tools": {
     "Grep": {
       "capability": "search",
-      "calls": 1,
+      "calls": 3,
       "failures": 0,
       "refused": 0,
-      "duration_s": 0.062
+      "duration_s": 0.13
     },
     "Read": {
       "capability": "read",
-      "calls": 1,
+      "calls": 2,
       "failures": 0,
       "refused": 0,
-      "duration_s": 0.02
+      "duration_s": 0.04
     },
     "Edit": {
       "capability": "edit",
-      "calls": 1,
+      "calls": 2,
       "failures": 0,
       "refused": 0,
-      "duration_s": 0.0
+      "duration_s": 0.024
     },
     "Bash": {
       "capability": "shell",
-      "calls": 1,
+      "calls": 2,
       "failures": 0,
       "refused": 0,
-      "duration_s": 0.0
+      "duration_s": 6.686
     }
   },
   "declared_unused": [
@@ -57,7 +57,7 @@
   "cd_before_git": 0,
   "outside_workspace": 0,
   "end": {
-    "state": "partial"
+    "state": "ok"
   },
   "ended_on_failure": null,
   "_commands": [
