@@ -228,27 +228,28 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
     holder takes it from an open memo. An ask with a time computes its own, so no kept list answers another window.
     A holder lives for one pass and the pass makes a new one where it has written what the clusters hold (IMD-B38)."""
     if now is not None:
-        return _clusters(root, workflow, now, reads)
+        return _clusters(root, workflow, now, reads=reads)
     if reads is not None:
         kept = reads.kept_clusters(workflow)
         if kept is not None:
             return kept
     memo = _CLUSTER_MEMO.get()
     if memo is None:
-        result = _clusters(root, workflow, None, reads)
+        result = _clusters(root, workflow, None, reads=reads)
         if reads is not None:
             reads.keep_clusters(workflow, result)
         return result
     key = (str(root), workflow)
     if key not in memo:
-        memo[key] = _clusters(root, workflow, None, reads)
-    if reads is None:
-        return [dict(c) for c in memo[key]]
-    reads.keep_clusters(workflow, memo[key])
-    return memo[key]
+        memo[key] = _clusters(root, workflow, None, reads=reads)
+    mine = [dict(c) for c in memo[key]]  # a reader's change to a cluster never reaches the memo
+    if reads is not None:
+        reads.keep_clusters(workflow, mine)
+    return mine
 
 
-def _clusters(root: Path, workflow: str, now: datetime | None, reads: Reads | None) -> list[dict[str, Any]]:
+def _clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: Reads | None = None
+              ) -> list[dict[str, Any]]:
     """Fault findings grouped and ranked by `repeat_cost_usd + label_value × label_weight`, twins folded
     under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2. With a holder
     the record files are taken from it, each opened once for the call (IMD-B32)."""

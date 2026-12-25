@@ -127,7 +127,8 @@ def test_imd_ac14_a_pass_opens_each_file_once_and_computes_clusters_once(
     assert computed.count("alpha") == 2
 
 
-def test_imd_b38_a_kept_list_answers_no_ask_with_a_time_and_a_memo_serves_a_holder(repo: Path) -> None:  # IMD-AC14
+def test_imd_b38_a_kept_list_answers_no_ask_with_a_time_and_a_memo_serves_a_holder(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-AC14
     from datetime import UTC, datetime, timedelta
 
     root = state_root_path(repo)
@@ -138,7 +139,13 @@ def test_imd_b38_a_kept_list_answers_no_ask_with_a_time_and_a_memo_serves_a_hold
     later = datetime.now(UTC) + timedelta(days=400)  # past the window: nothing of the cost is inside it
     assert prp.clusters(root, "alpha", later, reads=reads) is not first
     assert reads.kept_clusters("alpha") is first
-    with prp.memo_clusters():  # the preview's memo and a holder together: computed once, never a copy of another root
+    computed: list[int] = []
+    real = prp._clusters
+    monkeypatch.setattr(prp, "_clusters", lambda *a, **k: (computed.append(1), real(*a, **k))[1])
+    with prp.memo_clusters():  # the preview's memo and a holder together: computed once
         a = prp.clusters(root, "alpha", reads=Reads(root))
         assert prp.clusters(root, "alpha") == a
-        assert prp.clusters(root, "alpha", reads=Reads(root)) is a
+        assert prp.clusters(root, "alpha", reads=Reads(root)) == a
+        a[0]['score'] = -1.0  # a change by a reader does not reach the next one
+        assert prp.clusters(root, "alpha", reads=Reads(root))[0]['score'] != -1.0
+    assert len(computed) == 1
