@@ -9,6 +9,7 @@ It opens no code host and writes no finding (ALN-B19).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import secrets
 from collections.abc import Mapping, Sequence
@@ -378,6 +379,7 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
                "criterion": o["criterion"], "unit": o["prompt"]["unit"] if o["prompt"] else None,
                "units": _units_of(o, root, wf, task, criteria)} for o in found]
     append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_done", "observations": public,
+                       "standard_ids": [o["standard_id"] for o in found],  # ALN-B34: one for each observation
                        "kept": sum(1 for o in found if o["check"] == "kept"),
                        "none_found": bool(block.get("none_found")),
                        **({"request_cut": view.request_cut} if view.request_cut else {}), **money})
@@ -483,6 +485,16 @@ def check(obs: Mapping[str, Any], held: Sequence[FileDiff], standards: Mapping[s
     return "kept" if diff_ok and crit and statuses.get(str(crit)) == "MET" else "unsupported"
 
 
+def _standard_id(std: tuple[str, int | None] | None, standards: Mapping[str, str | None]) -> str | None:
+    """CID-B1: a cited standard's id, its file with a digest of the cited line's text (no text is kept), so that the
+    line keeps its id when it moves; none when the line does not exist."""
+    content = standards.get(std[0]) if std else None
+    lines = content.splitlines() if content is not None else []
+    if std is None or std[1] is None or not 1 <= std[1] <= len(lines):
+        return None
+    return f"{std[0]}#{hashlib.sha256(lines[std[1] - 1].strip().encode()).hexdigest()[:16]}"
+
+
 def observations(block: Mapping[str, Any], *, held: Sequence[FileDiff], standards: Mapping[str, str | None],
                  statuses: Mapping[str, str], criteria: Sequence[Mapping[str, Any]],
                  prompts: Mapping[str, str | None] | None = None, request_lines: int = 0) -> list[dict[str, Any]]:
@@ -500,6 +512,7 @@ def observations(block: Mapping[str, Any], *, held: Sequence[FileDiff], standard
         crit = o.get("criterion")
         pr = _prompt(o)
         out.append({"category": o.get("category"), "remedy_class": o.get("remedy_class"), "confidence": conf,
+                    "standard_id": _standard_id(std, standards),
                     "check": check(o, held, standards, statuses, prompts=prompts, request_lines=request_lines),
                     "diff": [{"file": f, "line": ln} for f, ln in _cites(o)],
                     "standard": {"file": std[0], "line": std[1]} if std else None,

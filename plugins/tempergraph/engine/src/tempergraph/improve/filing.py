@@ -25,6 +25,7 @@ from tempergraph.docs import write_json
 from tempergraph.improve import (
     analysis_result,
     bindings,
+    cause_ids,
     causes,
     params,
     prebinding,
@@ -58,8 +59,9 @@ def _marker_line(fp: str) -> str:
 
 
 def cause_key(f: Mapping[str, Any]) -> str:
-    """ISS-B7: the finding's side, workflow and cause, without the unit: one issue holds a cause at every unit."""
-    return hashlib.sha256(f"{f.get('side')}|{f.get('workflow')}|{f.get('cause')}".encode()).hexdigest()[:16]
+    """ISS-B7, CID-B2: the finding's side, workflow, cause and key ids, without the unit: one issue holds a cause at
+    every unit."""
+    return cause_ids.cause_key(f)
 
 
 def _cause_line(key: str) -> str:
@@ -119,7 +121,8 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     f = c.finding
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
-    same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
+    same = [h for h in cause_ids.counted(history, f)  # CID-B4
+            if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
             and str(h.get("at") or "") >= since
             and h.get("repeat_class") not in ("polish", "undecided")]  # FFD-B15: a line with none counts
     runs = {str(h.get("thread")) for h in same} | {str(f.get("thread"))}
@@ -144,8 +147,25 @@ def _machines(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime 
     f = c.finding
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
-    same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
+    same = [h for h in cause_ids.counted(history, f)  # CID-B4, ENC-B4
+            if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
     return len({str(m) for m in [*(h.get("machine") for h in same), f.get("machine")] if m})  # a line with none counts none
+
+
+def _when(value: Any) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
+def ids_at(findings: Sequence[Mapping[str, Any]], fp: str, ts: Any) -> tuple[str, ...]:
+    """CID-B4: the key ids of an answer: those of the thread's latest finding of the fingerprint at or before it."""
+    at = _when(ts)
+    held = [(t, f) for f in findings if str(f.get("fingerprint")) == fp
+            and (t := _when(f.get("at"))) is not None and (at is None or t <= at)]
+    return cause_ids.key_ids(max(held, key=lambda h: h[0])[1]) if held else ()
 
 
 def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
@@ -154,9 +174,17 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
     root, per fingerprint, inside `pattern_rule.window_days` by the record's time, oldest first. `exclude` is a loop
     log left out: the loop child leaves out its own thread's, whose one answer for a fingerprint `decide` adds itself
     (SIL-B49, FFD-B1)."""
+    return {fp: [flag for _, flag in got] for fp, got in answers_by_ids(root, workflow, now, exclude).items()}
+
+
+def answers_by_ids(root: Path, workflow: str, now: datetime | None = None,
+                   exclude: Path | None = None) -> dict[str, list[tuple[tuple[str, ...], bool]]]:
+    """The answers of `recorded_answers`, each with the key ids it counts for (CID-B4)."""
+    from tempergraph.improve.record import read_findings
+
     now = now or datetime.now(UTC)
     since = now - timedelta(days=int(params.value("pattern_rule.window_days")))
-    rows: list[tuple[datetime, str, bool]] = []
+    rows: list[tuple[datetime, str, tuple[str, ...], bool]] = []
     for path in sorted((root / "runs" / workflow).glob("*/loop.jsonl")):
         if exclude is not None and path == exclude:
             continue
@@ -164,6 +192,7 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
             lines = path.read_text(encoding="utf-8").splitlines()
         except OSError:
             continue
+        findings = read_findings(root, workflow, path.parent.name)
         for ln in lines:
             try:
                 rec = json.loads(ln)
@@ -174,12 +203,13 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
                 if at < since:
                     continue
                 for a in rec.get("answers") or []:
-                    rows.append((at, str(a["fingerprint"]), bool(a["attributed"])))
+                    fp = str(a["fingerprint"])
+                    rows.append((at, fp, ids_at(findings, fp, rec.get("ts")), bool(a["attributed"])))
             except (ValueError, TypeError, KeyError, AttributeError):
                 continue
-    out: dict[str, list[bool]] = {}
-    for _, fp, flag in sorted(rows, key=lambda r: r[0]):
-        out.setdefault(fp, []).append(flag)
+    out: dict[str, list[tuple[tuple[str, ...], bool]]] = {}
+    for _, fp, ids, flag in sorted(rows, key=lambda r: r[0]):
+        out.setdefault(fp, []).append((ids, flag))
     return out
 
 
@@ -296,8 +326,8 @@ def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, 
         return Decision(action="record", reason="below_count", candidate=c, counted=counts)
     if base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
         n = int(f.get("count") or 0) + sum(
-            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
-            and h.get("thread") == f.get("thread"))
+            int(h.get("count") or 0) for h in cause_ids.counted(history, f)  # CID-B4
+            if h.get("fingerprint") == f.get("fingerprint") and h.get("thread") == f.get("thread"))
         if n >= 2:
             return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
         return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
@@ -1572,34 +1602,34 @@ _CATCH_ALL = causes.CATCH_ALL
 _NAMED = {cause: base for base, cause in _CATCH_ALL.items()}
 
 
-def _companions(f: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """JFF-B11: the (fingerprint, cause key) of each finding of the same pause at the same unit that the issue of this
-    one may already be filed under: the catch-all of a judge fault finding, and the judge fault findings that a
-    catch-all finding names in `named`, whichever of them filed first. Empty for any other finding."""
+def _companions(f: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+    """JFF-B13: the (fingerprint line, cause key, key without ids) of the cause that shares this one's issue: of a
+    named judge fault finding, the catch-all of its pause reason whose key id is the named criterion or that has none;
+    of a catch-all that names one criterion, the named cause of it. Empty for any other finding."""
     cause_ = str(f.get("cause") or "")
-    base = cause_.split(":", 1)[0]
-    if base in _CATCH_ALL:
-        causes_ = [_CATCH_ALL[base]]
-    elif cause_ in _NAMED:
-        causes_ = [f"{_NAMED[cause_]}:{cid}" for cid in f.get("named") or ()]
+    base, _, detail = cause_.partition(":")
+    others: list[dict[str, Any]]
+    if base in _CATCH_ALL and detail:
+        others = [{"cause": _CATCH_ALL[base], "named": [detail]}]
+    elif cause_ in _NAMED and len(f.get("named") or ()) == 1:
+        others = [{"cause": f"{_NAMED[cause_]}:{cid}"} for cid in f.get("named") or ()]
     else:
         return []
     side, workflow, unit = f.get("side"), f.get("workflow"), f.get("unit")
-    return [(hashlib.sha256(f"{side}|{workflow}|{c}|{unit}".encode()).hexdigest()[:16],
-             cause_key({"side": side, "workflow": workflow, "cause": c})) for c in causes_]
+    out = []
+    for o in others:
+        other = {"side": side, "workflow": workflow, **o}
+        fp = hashlib.sha256(f"{side}|{workflow}|{o['cause']}|{unit}".encode()).hexdigest()[:16]
+        out.append((_marker_line(fp), cause_key(other), cause_ids.plain_key(other)))
+    return out
 
 
-def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str,
-                companions: Sequence[tuple[str, str]] = ()) -> Mapping[str, Any] | None:
-    """SIL-B2, ISS-B7: the oldest open issue holding one of the fingerprints' lines, else one holding the cause
-    key's line; JFF-B11: the companions' fingerprints and cause keys are read besides the finding's own."""
+def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str, plain: str,
+                companions: Sequence[tuple[str, str, str]] = ()) -> Mapping[str, Any] | None:
+    """SIL-B2, ISS-B7, CID-B3, JFF-B13: the oldest open issue of the first tier of `cause_ids.match`."""
     order = sorted(issues, key=lambda i: int(i.get("number") or 0))
-    marks = [_marker_line(fp) for fp in fps] + [_marker_line(c[0]) for c in companions]
-    by_fp = [i for i in order if _holds(i, marks)]
-    if by_fp:
-        return by_fp[0]
-    causes_ = [_cause_line(key)] + [_cause_line(c[1]) for c in companions]
-    return next((i for i in order if _holds(i, causes_)), None)
+    got = cause_ids.match(order, [_marker_line(fp) for fp in fps], key, plain, companions)
+    return got[0] if got else None
 
 
 def comments_by_day(root: Path, workflow: str | None, now: datetime | None = None) -> dict[tuple[str, int], int]:
@@ -1749,9 +1779,13 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         if failed and lines and issue_cap is None:  # ICAP-B21: no match and no mute can be decided, so no create
             _keep_unread(p, outbox, results, "open", p.get("fingerprint"))
             return
+        key = next((ln[len(cause_ids.LINE):-len(" -->")] for ln in lines if ln.startswith(cause_ids.LINE)), "")
+        plain = str(p.get("keyless_cause_key") or key)  # CID-B3: a keyed entry keeps its key without ids
+        fp_lines = [ln for ln in lines if not ln.startswith(cause_ids.LINE)]
         if not failed and lines:
-            match = next((i for i in sorted(opened or [], key=lambda i: int(i.get("number") or 0))
-                          if _holds(i, lines)), None)
+            order = sorted(opened or [], key=lambda i: int(i.get("number") or 0))
+            match = next(iter(cause_ids.match(order, fp_lines, key, plain)), None) if key != plain \
+                else next((i for i in order if _holds(i, lines)), None)
             if match is not None:
                 ident = (repo, int(match["number"]))
                 fp = p.get("fingerprint")
@@ -1776,10 +1810,9 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             if cfailed and issue_cap is None:  # ICAP-B21: the mute cannot be decided, so no create
                 _keep_unread(p, outbox, results, "closed", p.get("fingerprint"))
                 return
-            mine = [i for i in closed or [] if _holds(i, lines)]
+            mine = cause_ids.match(closed or [], fp_lines, key, plain) if key != plain \
+                else [i for i in closed or [] if _holds(i, lines)]
             last = max(mine, key=_closed_at) if mine and not cfailed else None
-            key = next((ln[len("<!-- tempergraph:cause="):-len(" -->")] for ln in lines
-                        if ln.startswith("<!-- tempergraph:cause=")), "")
             if (last is not None and key and str(last.get("state_reason") or "") == "duplicate"
                     and isinstance(last.get("number"), int)):  # BND-B11: a bound cause's waiting create
                 got = bindings.learn(host, repo, key, last, outbox.path.parent, now)
@@ -1937,8 +1970,9 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
     opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
-    companions = _companions(ds[0].candidate.finding)  # JFF-B11
-    match = _match_open(opened or [], fps, key, companions)
+    companions = _companions(ds[0].candidate.finding)  # JFF-B13
+    plain = cause_ids.plain_key(ds[0].candidate.finding)  # CID-B3
+    match = _match_open(opened or [], fps, key, plain, companions)
     regression: int | None = None
     source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
     has_target = False  # BND-B1: a binding to a target wins over a pre-bind
@@ -1946,8 +1980,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         if (repo, "closed") not in listed:
             listed[(repo, "closed")] = _read(host, repo, "closed")
         closed, cfailed = listed[(repo, "closed")]
-        extra = [x for c in companions for x in (_marker_line(c[0]), _cause_line(c[1]))]
-        mine = [i for i in closed or [] if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key), *extra])]
+        mine = cause_ids.match(closed or [], [_marker_line(fp) for fp in fps], key, plain, companions, pooled=True)
         last = max(mine, key=_closed_at) if mine else None
         if cfailed:
             note = "closed_search_failed"  # no link and no mute can be decided: the create waits (ISS-B6)
@@ -2067,6 +2100,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
              "comment": issue_comment,  # ISS-B16: a later send as a comment carries the same context
              "workflow": _id(f.get("workflow"), names), "cause": _cause_shown(f.get("cause"), names),  # BND-B11
              "units": _units(ds, names)}
+        if plain != key:  # CID-B3: what a waiting create needs to meet an issue made without key ids
+            p["keyless_cause_key"] = plain
     return _Verdict("send", p=p, note=note, related=related, prebound=prebound)
 
 
@@ -2289,15 +2324,28 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         for p in sorted(outbox.take(), key=_queue_order):  # ICAP-B8: oldest queue time first, none last, before new creates
             _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, counts, confirmation)
     groups: dict[tuple[str, str], list[Decision]] = {}
+    keys_of: dict[str, set[str]] = {}
+    for d in decisions:
+        keys_of.setdefault(str(d.candidate.finding.get("fingerprint")), set()).add(cause_key(d.candidate.finding))
+
+    def tag(rows: Sequence[dict[str, Any]], key: str) -> None:
+        """CID-B2: a row of a fingerprint that holds two causes names which one it is of."""
+        for r in rows:
+            if len(keys_of.get(str(r.get("fingerprint")), ())) > 1:
+                r["cause_key"] = key
+
     for d in decisions:
         f = d.candidate.finding
         fp = str(f.get("fingerprint"))
         if d.action != "file" or d.repo is None:
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
+            tag(results[-1:], cause_key(f))
             continue
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
     opened: list[tuple[str, int, Sequence[Decision]]] = []  # LAR-B1: the causes with an open loop issue
+    tagged: list[tuple[int, str]] = []  # where each cause's rows start
     for (repo, key), ds in groups.items():
+        tagged.append((len(results), key))
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
         v = _decide(host, repo, key, ds, fps, listed, outbox, now, comments_today, sent_now, results, dry_run,
                     other_causes=_other_causes(groups, repo, key, ds))
@@ -2348,7 +2396,9 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
                         **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
-    written = set(analyses_written or ())  # LAR-B3: the loop logs' marks, the outbox's sends of this call and its waiting copies
+    for (start, key), end in zip(tagged, [*(s for s, _ in tagged[1:]), len(results)], strict=False):  # one end more than none
+        tag(results[start:end], key)
+    written =set(analyses_written or ())  # LAR-B3: the loop logs' marks, the outbox's sends of this call and its waiting copies
     written |= {(str(r.get("repo")), int(r.get("number") or 0), str(r.get("analysis_id")))
                 for r in results if r.get("op") == "analysis_commented"}
     written |= {(str(e.get("repo")), int(e.get("number") or 0), str(e.get("analysis_id")))

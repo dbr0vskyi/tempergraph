@@ -24,13 +24,25 @@ PREFIX = "artifact_observation:"
 NOT_MODEL_FREE = frozenset({"review", "artifact", "cost", "defect"})
 
 
-def kept(root: Path, workflow: str, task_id: str) -> set[tuple[str, str]]:
-    """The (unit, category) pairs the run's latest artifact review kept, one per unit it is about."""
+def cited(root: Path, workflow: str, task_id: str) -> set[tuple[str, str, str, str]]:
+    """The (unit, category, criterion, standard) of the observations the run's latest artifact review kept, one for
+    each unit it is about; a criterion or standard it cites none of is empty."""
     done = [r for r in _jsonl(run_dir(root, workflow, task_id) / "loop.jsonl") if r.get("kind") == "artifact_review_done"]
     if not done:
         return set()
-    return {(str(u), str(o.get("category"))) for o in done[-1].get("observations") or ()
-            if isinstance(o, Mapping) and o.get("check") == "kept" for u in o.get("units") or ()}
+    ids = done[-1].get("standard_ids")
+    out: set[tuple[str, str, str, str]] = set()
+    for n, o in enumerate(done[-1].get("observations") or ()):
+        if isinstance(o, Mapping) and o.get("check") == "kept":
+            standard = ids[n] if isinstance(ids, list) and n < len(ids) else None
+            out |= {(str(u), str(o.get("category")), str(o.get("criterion") or ""), str(standard or ""))
+                    for u in o.get("units") or ()}
+    return out
+
+
+def kept(root: Path, workflow: str, task_id: str) -> set[tuple[str, str]]:
+    """The (unit, category) pairs the run's latest artifact review kept, one per unit it is about."""
+    return {(u, category) for u, category, _, _ in cited(root, workflow, task_id)}
 
 
 def _runs_keeping(root: Path, workflow: str) -> dict[tuple[str, str], list[str]]:
@@ -48,23 +60,24 @@ def _model_free(f: Mapping[str, Any]) -> bool:
 
 
 def record_artifact(root: Path, workflow: str, task_id: str, thread: str) -> list[dict[str, Any]]:
-    """ALN-B34: one finding per kept and corroborated (unit, category) of the run, not yet recorded in the run;
-    appended to the thread's findings and returned."""
+    """ALN-B34: one finding per unit, category and cited criterion or standard that is kept and whose unit and category
+    are corroborated (ALN-B35), not yet recorded in the run; appended to the thread's findings and returned."""
     from tempergraph.improve.repeat import CARRIED
 
-    mine = kept(root, workflow, task_id)
+    mine = cited(root, workflow, task_id)
     if not mine:
         return []
     existing = read_findings(root, workflow, task_id)
-    done = {(str(f.get("unit")), str(f.get("cause"))) for f in existing}
+    done = {(str(f.get("unit")), str(f.get("cause")), str(f.get("criterion") or ""), str(f.get("standard") or ""))
+            for f in existing}
     carried = {k: existing[0][k] for k in CARRIED if existing and k in existing[0]}
     across = _runs_keeping(root, workflow)
     need = int(params.value("review.repeat_runs"))
     at = datetime.now(UTC).isoformat(timespec="seconds")
     lines: list[dict[str, Any]] = []
-    for unit, category in sorted(mine):
+    for unit, category, criterion, standard in sorted(mine):
         cause = PREFIX + category
-        if (unit, cause) in done:
+        if (unit, cause, criterion, standard) in done:
             continue
         runs = across.get((unit, category), [])
         by: str | None = None
@@ -83,6 +96,8 @@ def record_artifact(root: Path, workflow: str, task_id: str, thread: str) -> lis
         lines.append({"kind": "finding", "thread": thread, "workflow": workflow, **carried, "segment_exit": None,
                       "unit": unit, "cause": cause, "class": c.klass, "side": c.side, "count": max(len(runs), 1),
                       "remedy": c.remedy, "fingerprint": fingerprint(c.side, workflow, cause, unit), "at": at,
-                      "lens": "artifact", "category": category, "runs": runs, "corroborated_by": by})
+                      "lens": "artifact", "category": category, "runs": runs, "corroborated_by": by,
+                      **({"criterion": criterion} if criterion else {}),
+                      **({"standard": standard} if standard else {})})
     append_findings(root, workflow, task_id, thread, lines)
     return lines

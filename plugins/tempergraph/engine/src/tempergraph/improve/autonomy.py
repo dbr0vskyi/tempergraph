@@ -149,7 +149,9 @@ def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set
         seen = True
         if cid in done:
             continue
-        had = mine.get(cid, [])
+        # CID-B7: a keyed cluster with none of its own takes the latest proposal made without key ids
+        had = mine.get(cid) or sorted(mine.get(str(c.get("keyless_cluster_id")), []),
+                                      key=lambda d: str(d.get("at") or ""))[-1:]
         if any(d.get("state") in LIVE_STATES for d in had):
             skipped.append(("live_proposal", cid))
             continue

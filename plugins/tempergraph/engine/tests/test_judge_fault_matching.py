@@ -173,6 +173,26 @@ def test_jff_b11_the_named_finding_in_a_later_pass_joins_the_issue_the_catch_all
     assert len(host.issues) == 1 and host.comments
 
 
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_ac8_a_catch_all_of_another_criterion_does_not_take_the_named_finding(repo: Path, base: str) -> None:
+    """JFF-AC8 (JFF-B13): the catch-all's key id is `c2`, so the named finding of `c1` opens its own issue."""
+    other = {**finding("X", CATCH_ALL[base], 0), "named": ["c2"], "failed": ["c2"]}
+    host = seeded(base)
+    host.issues[0]["body"] = (f"<!-- {filing.marker(other['fingerprint'])} -->\n"
+                              f"<!-- tempergraph:cause={filing.cause_key(other)} -->\n")
+    run_loop(repo, host, base)
+    assert len(host.issues) == 2 and not host.comments
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_ac8_a_named_issue_closed_as_not_planned_mutes_the_catch_all(repo: Path, base: str) -> None:
+    """JFF-AC8 (JFF-B13): closed 5 days before with no named duplicate."""
+    host = seeded_named(base)
+    host.close(REPO, 1, "not_planned", (datetime.now(UTC) - timedelta(days=5)).isoformat())
+    results = run_loop(repo, host, base, catch_all=True)
+    assert len(host.issues) == 1 and [r["op"] for r in results] == ["muted"]
+
+
 def test_jff_b11_a_defect_record_finding_and_a_judge_fault_finding_of_one_criterion_stay_two_causes() -> None:
     """The defect finding of a criterion and the judge fault finding of the same criterion at one unit are told apart
     by cause, fingerprint and cause key, so no issue of one is matched to the other."""
