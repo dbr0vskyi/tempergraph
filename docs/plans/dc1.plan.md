@@ -61,55 +61,170 @@ specs: [plugins/tempergraph/docs/specs/loop-event-reports.spec.md, plugins/tempe
 Goal: two failing checks are two causes with their own count, mute, binding, issue and cluster, and an old issue still takes their sightings (R3, R4).
 Weight: heavy (refactor)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 1.1 | test | R3, R4 | `plugins/tempergraph/engine/tests/test_loop_cause_identity.py` | CID-AC1, CID-AC2, CID-AC3, CID-AC5 | New file, memory code host: the key ids of each source and none when the cause names them; failed `a` and `b` open two issues that mute alone; a standard line keeps its id when moved; the three tiers of an issue without key ids, its mute and duplicate binding; a keyless finding unchanged; no close, reopen or body edit | | |
+| 1.2 | test | R3 | `plugins/tempergraph/engine/tests/test_loop_cause_counts.py` | CID-AC4, CID-AC6 | New file: the pattern count, hold runs, judge answers (old `loop_judged` lines included), the reused answer of a thread, the thread count, the environment's machines and the held listing take the same key ids or none; backlog has one cluster for each; a keyless proposal counts as the latest | | |
+| 1.3 | test | R3 | `plugins/tempergraph/engine/tests/test_artifact_cited_findings.py` | ALN-AC24 | New file: kept observations give one finding per unit, category and cited criterion or standard; a standard's id is its file with a digest of the cited line and holds no text; observations citing different standards corroborate each other | | |
+| 1.4 | test | R4 | `plugins/tempergraph/engine/tests/test_judge_fault_matching.py` | JFF-AC8 | A catch-all whose key id is the named criterion alone, or none, shares the issue of either; one of another criterion does not; findings of one pause share an issue as before | | |
+| 1.5 | code | R3, R4 | `plugins/tempergraph/engine/src/tempergraph/improve/cause_ids.py` | | New module: key ids from `failed`, `check_id`, keys of `criteria`, `named`, `criterion`, `standard` (none when the cause's detail names each), the cause key with and without them, the three-tier issue match of CID-B3, and the filter a count applies (CID-B4) | | |
+| 1.6 | code | R3, R4 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | `cause_key` takes key ids (old digest for none); keyed findings match open and closed issues by CID-B3 and keep the keyless key, a binding kept under their own key; keyless ones keep ISS-B7; `_companions` stays only as the JFF-B13 match by key ids; `_pattern`, `_machines`, the thread count and `recorded_answers` (answers joined to the thread's latest finding of the fingerprint at or before them) count by key ids | | |
+| 1.7 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/artifact.py` | | `observations` adds to a cited standard a digest of the cited line's text, no text kept | | |
+| 1.8 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/kept_findings.py` | | `kept` and `record_artifact` record one finding per unit, category and cited criterion or standard, with `criterion` or `standard` on the finding; corroboration stays per unit and category | | |
+| 1.9 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/hold.py` | | `runs_seen` counts the findings of the same key ids or none | | |
+| 1.10 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/held.py` | | A held row is taken off, and holds merged, only for the same cause key | | |
+| 1.11 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | `recorded_judgements` reuses an answer only where it counts for the finding's key ids; `resume_no_progress` ids merge only within one set of key ids; `_latest` and the answers keep findings of one fingerprint with other key ids apart | | |
+| 1.12 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` | | Key ids are part of a cluster's leading cause (CID-B6); a cluster with key ids and no proposal takes the latest one without them (CID-B7) | | |
+| 1.13 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` | | `pick` reads a keyless proposal as the latest of a keyed cluster that has none | | |
+
 ### Phase 2: One running comment and no daily bound
 
 Goal: every sighting on an open issue is counted on the loop's one comment there, a refused write waits, and nothing is held back by a count (R7).
 Weight: heavy (many-tests)
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 2.1 | test | R7 | `plugins/tempergraph/engine/tests/test_seen_again_comment.py` | SAC-AC1, SAC-AC2, SAC-AC3, SAC-AC5, SAC-AC6, SAC-AC7, SAC-AC8, SAC-AC9 | Restate for one comment on any open issue: since when, count, versions, units, causes; one added per report; record by repository and issue, old-shape entries read; refused, waiting and unreadable cases; `would_comment` with draft in place of `would_edit`; canary | | |
+| 2.2 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_issues.py` | ISS-AC12 | Five sightings on one day are all on the one comment and nothing says a comment was held back; the bound's parameter is not set anywhere | | |
+| 2.3 | test | R7 | `plugins/tempergraph/engine/tests/test_cause_bindings_run.py` | BND-AC6 | Two causes on one target leave one running comment; drop the `comments_by_day` assertions; later sightings edit | | |
+| 2.4 | test | R7 | `plugins/tempergraph/engine/tests/test_cause_bindings_outbox.py` | BND-AC10 | A waiting create of a bound cause is counted on the target's running comment, with no `comment_capped` | | |
+| 2.5 | test | R7 | `plugins/tempergraph/engine/tests/test_cause_prebinding.py` | PBD-AC4, PBD-AC5 | Two causes pre-bound to one issue leave one comment counting both, with each cause's sentence at every edit | | |
+| 2.6 | test | R7 | `plugins/tempergraph/engine/tests/test_dry_run_drafts.py` | LFS-AC8, LFS-AC14 | Drop the bound cases: a second cause and a duplicate target give `would_comment` with a `comment` draft, as the filing | | |
+| 2.7 | test | R7 | `plugins/tempergraph/engine/tests/test_dry_run_matches_filing.py` | LFS-AC14 | An edit is a `would_comment` whose draft equals the text the filing sends; no `would_edit`, no bound | | |
+| 2.8 | test | R7 | `plugins/tempergraph/engine/tests/test_friction_replay.py` | ISS-AC12 | The fourth exit comments, the fifth edits; the parameter is not read | | |
+| 2.9 | test | R7 | `plugins/tempergraph/engine/tests/test_outbox_delivery.py` | ISS-AC15 | A waiting create that meets an open issue is counted on its running comment, within no bound; a second adds no comment | | |
+| 2.10 | test | R7 | `plugins/tempergraph/engine/tests/test_report_withheld.py` | LFS-AC17 | No filing writes `comment_capped`; an old row with that reason is still listed | | |
+| 2.11 | test | R7 | `plugins/tempergraph/engine/tests/test_report_ledger.py` | LFS-AC16 | Edited running comments leave `comment` rows on bound and pre-bound issues too | | |
+| 2.12 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_analysis_result.py` | LAR-AC4 | The analysis comment stays beside the running comment and is not counted, with no bound | | |
+| 2.13 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | ICAP-AC9 | Overlapping filings expect one issue and one comment with no bound involved | | ICAP-B17's one issue and one comment |
+| 2.14 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | ISS-AC12 | The expected parameter list has no `seen_again.max_per_issue_per_day` | | |
+| 2.15 | test | R7 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | ISS-AC12 | Remove the parameter's entries from the golden document | | |
+| 2.16 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | New module: the record by repository and issue number (old entries read, since when from the next sighting), the figures from record, waiting writes and this sighting, and the comment's body with each cause's sentence | | |
+| 2.17 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | All sightings (own, bound, pre-bound, waiting create) use the running comment; comments read when the record names one; an unreadable recorded comment queues an edit that becomes an added comment when gone; a waiting first comment becomes an edit; remove `comments_by_day`, `comments_today`, `_comment_bound`'s bound, `comment_capped`, `comments_unreadable`; dry run writes `would_comment` with a `comment` draft | | |
+| 2.18 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Pass no `comments_today` to the filing | | |
+| 2.19 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/params.py` | | Remove `seen_again.max_per_issue_per_day` | | |
+| 2.20 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/reports.py` | | `comment_capped` stays only as a reason old rows are read with; no new row gets it | | |
 
 ### Phase 3: A named duplicate is honoured
 
 Goal: a cause follows `duplicate of #<n>` after any close reason, from a person's or a marked agent's comment with standing (R5).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 3.1 | test | R5 | `plugins/tempergraph/engine/tests/test_cause_bindings_host.py` | BND-AC11 | Each comment read also gives the author's standing (owner, member, collaborator), a bot-classed account included, from both hosts | | |
+| 3.2 | test | R5 | `plugins/tempergraph/engine/tests/test_cause_bindings_run.py` | BND-AC1, BND-AC2, BND-AC13 | A naming comment binds on duplicate, not planned, completed and no reason; a marked agent's comment with standing binds; a loop comment or an unmarked bot does not; a close naming none is read by its reason | | |
+| 3.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` | | `issue_comments` of `GhCodeHost` and `MemoryCodeHost` give `standing` for each author | | |
+| 3.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/bindings.py` | | The newest counting comment that names binds: a person's, or a marker-line comment of an account with standing; a comment holding a loop line never counts | | |
+| 3.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | The decision and the waiting create read the binding for every close reason, then the reason when none is named | | |
+
 ### Phase 4: One report for one event
 
 Goal: the findings of one event are published as one issue or one comment, in this filing and later ones (R1, R2).
 Weight: heavy (refactor)
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 4.1 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_events.py` | OEV-AC1, OEV-AC8 | New file over fixture run logs and groups: events by `seq`, each finding's events, a spent budget with its send-backs, rebuilding for a stored finding with none, the rank order | | |
+| 4.2 | test | R2 | `plugins/tempergraph/engine/tests/test_loop_event_reports.py` | OEV-AC2, OEV-AC3, OEV-AC4, OEV-AC5, OEV-AC6, OEV-AC7, OEV-AC9, OEV-AC10 | New file, memory code host: one report per event, side and repository; leader and muted leader; followers in `## Summary` or the sighting; later and waiting followers; dropped create; unreadable binding; dry run; canary | | |
+| 4.3 | test | R2 | `plugins/tempergraph/engine/tests/test_loop_pause_causes.py` | LRC-AC8 | Two reports of one pause name each other's cause key; findings that make one report say `none` | | |
+| 4.4 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/events.py` | | New module: a segment's events, a finding's events (rebuilt from the run log when not stored), ranks and groups of OEV-B1 to OEV-B7 | | |
+| 4.5 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/causes.py` | | `derive` puts the event `seq` numbers on each finding; artifact, cost, outcome, defect and escape findings get none | | |
+| 4.6 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/record.py` | | `record_exit` keeps the events on each stored finding; a session review finding takes those of its sessions' attempts | | |
+| 4.7 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Group by event, side and repository in the order of OEV-B15; one report under the leader's cause; followers recorded `grouped` or `muted`; later findings follow from loop logs and outbox, the report's issue read by number; rows and entries keep events, side, workflow, repository and cause key; only the leader's hidden lines; `## Summary` and sighting name followers; `_other_causes` counts reports | | |
+| 4.8 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | A sighting names its report's following findings and counts one for the report | | |
+| 4.9 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Write events, side, workflow, repository and cause key into the loop log rows of the results | | |
+| 4.10 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Declare the fields of the line that names a following finding | | |
 
 ### Phase 5: Overlapping filings
 
 Goal: two filings of one cause on one machine leave one issue (R6).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 5.1 | test | R6 | `plugins/tempergraph/engine/tests/conftest.py` | ICAP-AC17 | Autouse fixture points the hold's folder constant at a temporary one (`raising=False`, so the suite loads where the constant is missing) | | no test writes the machine's hold folder |
+| 5.2 | test | R6 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | ICAP-AC17, OVL-AC1, OVL-AC2 | The order of #647 and #648 (wait runs out between read and create) leaves one issue and a `cause_held` entry; separate engine home folders share the hold; a waiting create's cause that cannot be held waits; issues read after the holds; lock files readable by all and not followed through a link | | |
+| 5.3 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/durability/lock.py` | | A hold on an empty lock file opened read-only without following a link, made readable by every account | | |
+| 5.4 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Module constant for the machine folder (`/tmp/tempergraph-loop-issue-cause`, `C:\ProgramData` on Windows; world-writable with sticky bit); hold all causes before any read; a cause not held sends nothing and queues with `cause_held` and no candidates; others go on | | |
+
 ### Phase 6: What a mute holds
 
 Goal: a person lists each running mute with what it held back and in which versions (R8).
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 6.1 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_mute_listing.py` | MUT-AC1, MUT-AC2, MUT-AC3, MUT-AC4 | New file: sightings kept without text, a dropped waiting create, a muted group under its leader, `improve mutes` and `report --loop` in text and JSON with no code host call, the newer-version mark, none kept by a dry run | | |
+| 6.2 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | MUT-AC3 | The expected entry of each workflow holds `mutes` | | |
+| 6.3 | test | R8 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | MUT-AC3 | Each workflow holds an empty `mutes` list | | |
+| 6.5 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/mutes.py` | | New module: sightings in `improve/muted-sightings.jsonl`, the running mutes (`mute.days`), their counts, versions and newer-version mark, as text and document | | |
+| 6.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Keep one sighting per report and muting cause for `muted` results and dropped creates, not in a dry run | | |
+| 6.7 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` gives the workflow's mutes and the text lists them, with no line for a workflow that has none | | |
+| 6.8 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Read-only verb `improve mutes [--json]` with help text | | |
 
 ### Phase 7: Candidates by shared fields
 
 Goal: a new issue lists what shares a field with its cause and says what was searched (R9).
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 7.1 | test | R9 | `plugins/tempergraph/engine/tests/test_cause_candidates.py` | PBD-AC11, PBD-AC12, PBD-AC13 | New file: matches by field only (a symptom word lists nothing), sources open and closed, loop and others, pull requests, proposals, order, five shown and all in `related`, unread sources named, paged read-only REST reads | | |
+| 7.2 | test | R9 | `plugins/tempergraph/engine/tests/test_cause_prebinding.py` | PBD-AC7, PBD-AC9 | `related` is a list of reference, source kind and fields; token-only candidates are not listed; a new issue after a closed target lists candidates | | |
+| 7.3 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` | | Reads of closed issues without the loop's label and of open pull requests, on both hosts | | |
+| 7.4 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/prebinding.py` | | Field matching and order of PBD-B11 to PBD-B16 and the `## Possibly related` lines; token matches only choose whose comments are read | | |
+| 7.5 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Every new issue lists candidates; `related`, `searched` and `unread` join the result | | |
+| 7.6 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Declare each new published field of the candidate lines | | |
+
 ### Phase 8: Proposals join existing work
 
 Goal: the loop drafts no second change for a cause that live work already covers (R10).
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 8.1 | test | R10 | `plugins/tempergraph/engine/tests/test_loop_own_proposals.py` | LOP-AC23, LOP-AC24, LOP-AC25, LOP-AC26 | A live proposal at another unit, an open pull request or another's open issue stops the proposer with `work_exists`; the loop's own issue is linked; the record names what was found; a failed read drafts nothing; a bound target is learned | | |
+| 8.2 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/existing_work.py` | | New module: looks for a live proposal, open pull request and open issue of the cause at any unit, learning a bound target as filing does | | |
+| 8.3 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` | | `act` looks before drafting and skips or drafts with what was found | | |
+| 8.4 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` | | Proposal records gain `cause_key` and what was found; a record with no key counts as the keyless one | | |
 
 ### Phase 9: Sentences of a defect report
 
 Goal: a report of a defect record's finding that holds no failed id says of no check or judge that it failed or blocked it (R11).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 9.1 | test | R11 | `plugins/tempergraph/engine/tests/test_defect_report_sentences.py` | LRF-AC13 | New file: the issue of a `defect:<kind>:<criterion>` finding with no judge block names the criterion as requirement, has no judge-block or failed-check line and shows costs in USD with their words | | |
+| 9.2 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/issue_context.py` | | The requirement takes the criterion the defect cause names; costs are formatted as figures in USD with words | | |
+| 9.3 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | No "Blocked by the judge" or failed-check line for a defect finding with no failed id | | |
+| 9.4 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Field table admits the cost figures and their words | | |
+
 ### Phase 10: The preview
 
 Goal: an operator sees, with no write, what the rules would do with the stored findings (R12).
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 10.1 | test | R12 | `plugins/tempergraph/engine/tests/test_loop_filing_preview.py` | PVW-AC1, PVW-AC2, PVW-AC3, PVW-AC4, PVW-AC5 | New file: counts equal a filing's, the issue and rule of each cause, no write request and unchanged state root, failed reads not decided, unread thread named, the count without the loop's issues, old artifact findings split | | |
+| 10.2 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/improve/preview.py` | | New module: two filing passes over a read-through host overlay and a temporary state root with the copied bindings, no hold, threads in time order with recorded answers and no session, the second pass hiding the loop's issues | | |
+| 10.3 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | The filing can run with no hold, for the preview | | |
+| 10.4 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Verb `improve preview [--json]` with help text | | |
+
 ### Phase 11: Proofs across phases, guide and change note
 
 Goal: the measured cases and the canary pass end to end, and the guide and the change note say the new rules (R13, R14).
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed | Guard |
+|---|---|---|---|---|---|---|---|
+| 11.1 | test | R13 | `plugins/tempergraph/engine/tests/test_loop_measured_cases.py` | AC 9 | New file, model-free, memory code host: one test per measured case (one pause with four findings, a changed key with old open, muted and bound issues, two filings at once, a refused edit) and a canary over every new published line; no change note id | | |
+| 11.2 | test | R14 | `plugins/tempergraph/engine/tests/test_hold_filing_guide.py` | AC 11 | The guide's words for the named duplicate, the running comment, `improve mutes` and `improve preview`; no daily bound or its parameter; the specs of the change keep within 30,720 bytes and 400 lines and name each behaviour in a criterion | | |
+| 11.3 | test | R14 | `plugins/tempergraph/engine/tests/test_loop_reporting_record.py` | AC 11 | The records naming the loop-reports record gain `a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md` | | the replaced records stay byte for byte and the list of naming records is exact |
+| 11.4 | docs | R14 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | State one report per event, key ids, the named duplicate on any close, the running comment with no daily bound, the hold, old `comment_capped` rows, the candidates and proposals, `improve mutes` and `improve preview` | | |
+| 11.5 | chore | R14 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | Add the next free id at the base, for a user, `line` within 25 words and 200 characters: one issue for one event, names what failed, honours "duplicate of", holds no sighting back | | |
 
 ## 3. Verification
 
@@ -117,6 +232,20 @@ Weight: light
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 - `python .github/check-versions.py --base origin/main --head HEAD`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_loop_event_reports.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_loop_cause_identity.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_cause_bindings_run.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_seen_again_comment.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 6 | `plugins/tempergraph/engine/tests/test_loop_mute_listing.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 7 | `plugins/tempergraph/engine/tests/test_cause_candidates.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 8 | `plugins/tempergraph/engine/tests/test_loop_own_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 9 | `plugins/tempergraph/engine/tests/test_loop_measured_cases.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 10 | `plugins/tempergraph/engine/tests/test_loop_filing_preview.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 11 | `plugins/tempergraph/engine/tests/test_hold_filing_guide.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
