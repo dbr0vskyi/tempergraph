@@ -27,6 +27,14 @@ def _named(command: str) -> list[tuple[str, str]]:
     return [(folder + path, test) for path, _, test in named if path.endswith(".py")]
 
 
+def _defined(text: str, test: str) -> bool:
+    """Whether `text` defines the test named `test`: `test_y`, `test_y[param]` or `TestX::test_y` (its class too)."""
+    *classes, name = test.split("::")
+    name = name.split("[")[0]
+    return (all(re.search(rf"^\s*class {re.escape(c)}\b", text, re.MULTILINE) for c in classes)
+            and re.search(rf"^\s*(?:async\s+)?def {re.escape(name)}\(", text, re.MULTILINE) is not None)
+
+
 def _gone(root: Path, commands: list[str]) -> list[str]:
     """The test files and `::test` names of `commands` that the tree under `root` does not hold."""
     gone = []
@@ -35,8 +43,7 @@ def _gone(root: Path, commands: list[str]) -> list[str]:
             file = root / path
             if not file.is_file():
                 gone.append(path)
-            elif test and not re.search(rf"^\s*(?:async\s+)?def {re.escape(test.split('[')[0])}\(",
-                                        file.read_text(encoding="utf-8"), re.MULTILINE):
+            elif test and not _defined(file.read_text(encoding="utf-8"), test):
                 gone.append(f"{path}::{test}")
     return gone
 
@@ -53,6 +60,15 @@ def test_ac_6_a_test_that_is_gone_from_a_scratch_tree_is_reported(tmp_path: Path
     command = ("cd sub && python -m pytest tests/test_a.py tests/test_a.py::test_one tests/test_a.py::test_two "
                "tests/test_b.py")
     assert _gone(tmp_path, [command]) == ["sub/tests/test_a.py::test_two", "sub/tests/test_b.py"]
+
+
+def test_a_class_qualified_test_name_is_found_when_it_exists(tmp_path: Path) -> None:
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_a.py").write_text(
+        "class TestX:\n    def test_y(self) -> None:\n        pass\n", encoding="utf-8")
+    command = ("python -m pytest tests/test_a.py::TestX::test_y tests/test_a.py::TestX::test_z "
+               "tests/test_a.py::TestW::test_y")
+    assert _gone(tmp_path, [command]) == ["tests/test_a.py::TestX::test_z", "tests/test_a.py::TestW::test_y"]
 
 
 def _files(folder: Path) -> dict[str, bytes]:
