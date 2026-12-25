@@ -151,3 +151,18 @@ def test_mut_ac4_a_version_first_seen_after_the_close_is_marked_and_named(tmp_pa
     by = {r["cause_key"]: r for r in mutes.listing(tmp_path, datetime.now(UTC))}
     assert by[key_of("judge_blocked:c1")]["newer_version"] is None
     assert by[key_of("judge_blocked:c2")]["newer_version"] == "v2"
+
+
+def test_mut_ac5_a_mute_only_the_loop_logs_know_is_listed_as_not_recorded(tmp_path: Path) -> None:  # MUT-AC5
+    now = datetime.now(UTC)
+    log = tmp_path / "runs" / "demo" / "T-1"
+    log.mkdir(parents=True)
+    url = "https://github.com/team/notes/issues/7"
+    old = {"ts": (now - timedelta(days=60)).isoformat(), "kind": "loop_result", "op": "muted", "url": url,
+           "cause_key": "c" * 16}
+    rows = [{**old, "ts": (now - timedelta(days=2)).isoformat()}, {**old, "ts": (now - timedelta(days=1)).isoformat()},
+            old, {**old, "url": "https://github.com/team/notes/issues/8", "ts": (now - timedelta(days=60)).isoformat()}]
+    (log / "loop.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    (row,) = mutes.listing(tmp_path, now)
+    assert (row["issue"], row["sightings"], row["since"], row["versions"]) == (7, 2, "not recorded", [])
+    assert "closed not recorded" in mutes.line(row)

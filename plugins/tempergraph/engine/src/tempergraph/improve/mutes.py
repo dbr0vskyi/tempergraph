@@ -18,6 +18,7 @@ from typing import Any
 from tempergraph.improve import params
 
 FILE = Path("improve") / "muted-sightings.jsonl"
+NOT_RECORDED = "not recorded"
 
 
 def _when(value: Any) -> datetime | None:
@@ -98,7 +99,33 @@ def listing(root: Path, now: datetime | None = None) -> list[dict[str, Any]]:
         rows.append({"workflow": workflow, "cause_key": cause, "repo": repo, "issue": issue,
                      "url": next((s["url"] for s in ss if s.get("url")), None), "since": closed,
                      "sightings": len(ss), "versions": versions, "newer_version": newer})
+    rows += _logged(root, now, days, {(r["repo"], r["issue"]) for r in rows})
     return sorted(rows, key=lambda r: (str(r["since"]), str(r["cause_key"]), str(r["repo"])))
+
+
+def _logged(root: Path, now: datetime, days: timedelta, known: set[tuple[str, int]]) -> list[dict[str, Any]]:
+    """MUT-B5: a mute that only the loop logs of the machine know, from before the sightings were kept: its issue, the
+    findings its `muted` records of the last `mute.days` held back, and `not recorded` for the close time and the
+    versions. A mute that no sighting and no record of the machine names is known to the code host alone."""
+    from tempergraph.improve.loop_reads import Reads
+
+    found: dict[tuple[str, str, str, int], dict[str, Any]] = {}
+    try:
+        logs = Reads(root).all_loop_logs()
+    except OSError:
+        return []
+    for workflow, _task, records in logs:
+        for r in records:
+            at, number = _when(r.get("ts")), issue_number(r.get("url"))
+            m = re.search(r"github\.com/([^/]+/[^/]+)/issues/", str(r.get("url") or ""))
+            if r.get("op") != "muted" or at is None or now - at >= days or number is None or m is None \
+                    or (m.group(1), number) in known:
+                continue
+            row = found.setdefault((workflow, str(r.get("cause_key") or ""), m.group(1), number), {
+                "workflow": workflow, "cause_key": str(r.get("cause_key") or ""), "repo": m.group(1), "issue": number,
+                "url": str(r["url"]), "since": NOT_RECORDED, "sightings": 0, "versions": [], "newer_version": None})
+            row["sightings"] += 1
+    return list(found.values())
 
 
 def for_workflow(rows: Sequence[Mapping[str, Any]], workflow: str) -> list[dict[str, Any]]:

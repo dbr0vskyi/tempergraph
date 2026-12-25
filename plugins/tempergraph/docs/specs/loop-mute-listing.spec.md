@@ -46,9 +46,17 @@ WHEN a sighting held back is in a workflow version that no record of the machine
 - GIVEN a mute whose held-back sightings are all in versions seen before the close WHEN the mutes are listed THEN the row is not marked
 - GIVEN one later sighting in a version first seen after the close WHEN the mutes are listed THEN the row is marked and names that version
 
+### MUT-B5 A mute the machine only knows from its logs is listed
+
+WHEN the machine holds no sighting of a mute (MUT-B1) but a `muted` record of a loop log of the last `mute.days` names its issue THE engine CLI SHALL list that mute too, with its issue and the number of such records, and `not recorded` for since when and for the versions; a mute that no sighting and no record of the machine names is known to the code host alone, and the verb makes no call to it.
+
+- GIVEN a loop log, written before sightings were kept, with two `muted` records of one issue WHEN the verb runs THEN the mute is listed with that issue, the count 2 and `not recorded` for since when and the versions
+- GIVEN that issue also held in the sightings WHEN the verb runs THEN it is listed once, with the sightings' figures
+
 ## Acceptance criteria
 
 - MUT-AC1 (MUT-B1): Against a fake code host, fixture muted findings, and a waiting create dropped as muted, leave on the machine the cause, issue, close time, version, units and time of each sighting and no canary of the run's free text, and a muted group whose following findings have no mute of their own leaves one sighting under the leading cause with every unit
 - MUT-AC2 (MUT-B1, MUT-B2): The verb that lists the mutes, over a fixture state root, shows each running mute of which the machine holds a sighting, with its issue, close time, count of held-back sightings and versions, omits an ended mute, prints an empty list for none, and a code host that records its calls receives none
 - MUT-AC3 (MUT-B3): `report --loop` over the same state root shows the same rows under their workflow, in text and in JSON
 - MUT-AC4 (MUT-B4): A fixture mute with a later sighting in a version that no record holds before the close is marked and names the version, and one whose versions all precede the close is not
+- MUT-AC5 (MUT-B5): Over a fixture state root whose loop log holds `muted` records and no sighting, the verb and `report --loop` list the mute with the count of records and `not recorded`, a mute held in the sightings is listed once, a record older than `mute.days` is not listed, and no call goes to a code host
