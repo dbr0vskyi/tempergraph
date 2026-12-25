@@ -277,3 +277,15 @@ def test_ts_code_notime_a_second_run_not_made_for_lack_of_time_keeps_the_fix_tha
                                        (f"{CMD} alpha", False): _no_time_left(stand)})
     assert fails(found)[0].fix == checks.FIX_NO_TIME and "do not change code" in fails(found)[0].fix, evidence
     assert "the cause is not known because no time was left" in evidence, evidence
+
+
+def test_ts_code_hang_the_two_cases_get_different_words_and_fixes(tmp_path: Path) -> None:
+    # ts-code-hang, ts-code-notime, AC 5: a gate run killed at its limit and a second run not made are told apart
+    stand = _Stand(tmp_path, DECLARED)
+    killed, killed_evidence, _ = judge(stand, {(CMD, False): stand.run(["alpha"], -9, timed_out=True)})
+    stand2 = _Stand(tmp_path / "two", DECLARED) if (tmp_path / "two").mkdir() is None else stand
+    unmade, unmade_evidence, _ = judge(stand2, {(CMD, False): stand2.run(["alpha"]),
+                                                (f"{CMD} alpha", False): _no_time_left(stand2)})
+    assert fails(killed)[0].fix != fails(unmade)[0].fix
+    assert checks.NO_TIME not in killed_evidence and checks.NO_TIME in unmade_evidence
+    assert checks.HANG in killed_evidence and checks.HANG not in unmade_evidence

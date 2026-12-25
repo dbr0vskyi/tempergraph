@@ -176,7 +176,8 @@ def _passed_again_line(ctx: Any) -> str:
     """PRD-B14: how many tests the gates counted as failed once and passed once (FTC-B14), with no name: the outcome
     check names them."""
     try:
-        count = len(verification.read_flaky(Path(ctx.workdir), str(ctx.task_id)))
+        keys = {str(ctx.task_id), str(((getattr(ctx, "request", None) or {}).get("task_id")) or "task")}
+        count = len({n for k in keys for n in verification.read_flaky(Path(ctx.workdir), k)})
     except (AttributeError, TypeError):
         return ""
     return (f"Tests that failed once and passed once: {count}; the outcome check names them." if count else "")
