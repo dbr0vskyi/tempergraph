@@ -1385,7 +1385,7 @@ def _recorded_comment(host: Any, repo: str, number: int, comment_id: int) -> tup
     return next((c for c in comments if int(c.get("id") or 0) == comment_id), None), False
 
 
-def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox) -> None:
+def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox, sent: Mapping[str, Any] | None = None) -> None:
     """SAC-B7: a delivered seen-again comment or edit of the loop's own is recorded; any other entry is recorded as
     nothing. A host that cannot say a created comment's id records nothing, so that comment is foreign."""
     s = p.get("seen_again")
@@ -1400,7 +1400,8 @@ def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox) -
         except (CodeHostError, ValueError, TypeError):
             cid = 0
     if cid:
-        running_comment.write(outbox.path.parent, str(p["repo"]), int(p["number"]), cid, s)
+        running_comment.write(outbox.path.parent, str(p["repo"]), int(p["number"]), cid, s,
+                              str((sent or p).get("body") or ""))  # SAC-B12: the digest of what was sent
 
 
 def _sighting(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None,
@@ -1759,6 +1760,8 @@ def _send_sighting(p: Mapping[str, Any], sighting: Mapping[str, Any], number: in
             return
         if carrying is None:
             rec = None
+        elif not running_comment.is_own(rec, carrying):
+            carrying = None  # SAC-B12: a person's now; the count goes on in a new comment
     held = running_comment.waiting([*outbox.entries(), *pending], repo, number)
     state = running_comment.merge([*([rec] if rec else []), *held], sighting)
     c = {"op": "comment", "repo": repo, "number": number, "fingerprint": p.get("fingerprint"),
@@ -1906,6 +1909,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             if unread:
                 outbox.add(_unmarked(p))  # back with its queue time
                 return
+            if shown is not None and not running_comment.is_own(rec, shown):
+                shown = None  # SAC-B12: a person's now: the sighting is an added comment
             if shown is not None:
                 m = re.search(r"^Sightings: (\d+)\s*$", str(shown.get("text") or ""), re.MULTILINE)
                 if m and isinstance(queued, Mapping) and int(m.group(1)) > int(queued.get("count") or 0):
@@ -1921,7 +1926,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
     except CodeHostError:
         outbox.add(_unmarked(p))  # the entry as it was: no confirmation in it
         return
-    _note_delivered(p, host, url, outbox)  # SAC-B7: a waiting seen-again entry is recorded when it is sent
+    _note_delivered(p, host, url, outbox, sent)  # SAC-B7: a waiting seen-again entry is recorded when it is sent
     if p.get("op") == "create":
         counts[repo] = counts.get(repo, 0) + 1
     _refresh(listed, repo, sent, url)
@@ -2236,6 +2241,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             carrying, unread = _recorded_comment(host, repo, number, rec["comment_id"])
             if carrying is None and not unread:
                 rec = None  # it is gone: the sighting starts a comment of its own
+            elif carrying is not None and not running_comment.is_own(rec, carrying):
+                carrying = None  # SAC-B12: a person's now; the count goes on in a new comment
         via = "duplicate" if source is not None else "bind" if prebound is not None else None
         gate = report_gate.Collector(names=_ds_names([*ds, *followers]), other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
         sighting = _sighting(ds, gate, others=other_causes, now=now, via=via, source=source, followers=followers)

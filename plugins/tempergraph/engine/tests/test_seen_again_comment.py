@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import filing
+from tempergraph.improve import filing, running_comment
 from tempergraph.improve.codehost import CodeHostError, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
@@ -202,7 +202,7 @@ def test_only_the_recorded_comment_is_the_loops_own(tmp_path: Path) -> None:  # 
         else True
 
 
-def test_a_record_of_the_old_shape_under_another_cause_key_has_its_comment_edited(tmp_path: Path) -> None:  # SAC-AC6
+def test_a_record_of_the_old_shape_under_another_cause_key_gets_a_new_comment_with_its_figures(tmp_path: Path) -> None:  # SAC-AC6
     host = MemoryCodeHost()
     file_one(host, tmp_path, 0)
     host.add_comment(REPO, 1, "an older comment", "other", "2026-11-01T00:00:00+00:00")
@@ -211,13 +211,14 @@ def test_a_record_of_the_old_shape_under_another_cause_key_has_its_comment_edite
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps({REPO: {"0123456789abcdef": {"number": 1, "comment_id": cid, "count": 4,
                                                            "units": ["old"]}}}), encoding="utf-8")
-    assert file_one(host, tmp_path, 1, "a")[0]["op"] == "comment_edited"
-    text = str(host.issue_comments(REPO, 1)[0]["text"])
+    assert file_one(host, tmp_path, 1, "a")[0]["op"] == "commented"  # SAC-B12: no digest, so a person's
+    assert host.issue_comments(REPO, 1)[0]["text"] == "an older comment"
+    text = str(host.issue_comments(REPO, 1)[-1]["text"])
     assert count_of(text) == 5 and "`old`" in text and "`a`" in text
     assert "2026-11-24T12:00:00+00:00" in line(text, "Since: ")
 
 
-def test_the_figures_come_from_the_record_not_the_host_text(tmp_path: Path) -> None:  # SAC-AC7
+def test_the_figures_come_from_the_record_not_the_host_text(tmp_path: Path) -> None:  # SAC-AC7, SAC-AC10
     host = MemoryCodeHost()
     file_one(host, tmp_path, 0)
     file_one(host, tmp_path, 1, "a")
@@ -226,15 +227,15 @@ def test_the_figures_come_from_the_record_not_the_host_text(tmp_path: Path) -> N
     for c in host.thread:
         if c["id"] == mine["id"]:
             c["text"] = foreign_text()
-    assert file_one(host, tmp_path, 3, "c")[0]["op"] == "comment_edited"
-    text = only(host)
+    edited = [c["text"] for c in host.thread if c["id"] == mine["id"]][0]
+    assert file_one(host, tmp_path, 3, "c")[0]["op"] == "commented"  # SAC-B12: left as the person made it
+    assert [c["text"] for c in host.thread if c["id"] == mine["id"]][0] == edited
+    text = host.thread[-1]["text"]
     assert count_of(text) == 3 and "demo/T-3" in text and all(f"`{u}`" in text for u in "abc")
     assert not any(w in text for w in ("foreignunit", CANARY, "Sightings: 9"))
-    for c in host.thread:
-        if c["id"] == mine["id"]:
-            c["text"] = f"{CANARY}, no count here"
-    file_one(host, tmp_path, 4, "a")
-    assert count_of(only(host)) == 4 and CANARY not in only(host)
+    assert file_one(host, tmp_path, 4, "a")[0]["op"] == "comment_edited"  # the added comment is the running one
+    assert count_of(host.thread[-1]["text"]) == 4 and CANARY not in host.thread[-1]["text"]
+    assert len(host.thread) == 2
 
 
 def queued_edit(tmp: Path) -> tuple[MemoryCodeHost, dict[str, Any]]:
@@ -248,21 +249,29 @@ def queued_edit(tmp: Path) -> tuple[MemoryCodeHost, dict[str, Any]]:
     return host, mine
 
 
-def show(host: MemoryCodeHost, comment_id: int, text: str) -> None:
+def show(host: MemoryCodeHost, comment_id: int, text: str, root: Path) -> None:
+    """The loop's own later edit: the text on the host and the digest in its record change together (SAC-B12)."""
     for c in host.thread:
         if c["id"] == comment_id:
             c["text"] = text
+    path = root / "improve" / "seen-again-comments.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for by_repo in data.values():
+        for rec in by_repo.values():
+            if rec.get("comment_id") == comment_id:
+                rec["digest"] = running_comment.digest_of(text)
+    path.write_text(json.dumps(data), encoding="utf-8")
 
 
 def test_a_late_edit_never_lowers_the_shown_count(tmp_path: Path) -> None:  # SAC-AC8
     host, mine = queued_edit(tmp_path)
     later = mine["text"].replace("Sightings: 1", "Sightings: 3")
-    show(host, mine["id"], later)
+    show(host, mine["id"], later, tmp_path)
     res = filing.file([], host, Outbox.at(tmp_path), now=NOW)
     assert not Outbox.at(tmp_path).entries() and not any(r["op"] == "outbox_dropped" for r in res)
     assert only(host) == later and len(host.issue_comments(REPO, 1)) == 1
     host, mine = queued_edit(tmp_path / "equal")  # the same count as the comment shows: delivered
-    show(host, mine["id"], mine["text"].replace("Sightings: 1", "Sightings: 2"))
+    show(host, mine["id"], mine["text"].replace("Sightings: 1", "Sightings: 2"), tmp_path / "equal")
     filing.file([], host, Outbox.at(tmp_path / "equal"), now=NOW)
     assert not Outbox.at(tmp_path / "equal").entries() and "demo/T-2" in only(host)
     host, mine = queued_edit(tmp_path / "down")  # the comment cannot be read: the entry stays
@@ -316,3 +325,21 @@ def test_a_dry_run_shows_an_edit_as_would_comment_with_its_draft(tmp_path: Path)
     draft = json.loads((tmp_path / "run" / res["draft"]).read_text(encoding="utf-8"))
     assert draft["op"] == "comment" and count_of(draft["body"]) == 2
     assert count_of(only(host)) == 1 and not Outbox.at(tmp_path).entries()  # nothing was written
+
+
+def test_line_ends_do_not_make_a_comment_a_persons(tmp_path: Path) -> None:  # SAC-AC10
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, 0)
+    file_one(host, tmp_path, 1, "a")
+    for c in host.thread:
+        c["text"] = c["text"].replace("\n", "\r\n") + "\n"
+    assert file_one(host, tmp_path, 2, "b")[0]["op"] == "comment_edited" and len(host.thread) == 1
+
+
+def test_a_person_who_appended_a_line_is_not_overwritten(tmp_path: Path) -> None:  # SAC-AC10
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, 0)
+    file_one(host, tmp_path, 1, "a")
+    host.thread[0]["text"] += "\nmy own note"
+    assert file_one(host, tmp_path, 2, "b")[0]["op"] == "commented"
+    assert host.thread[0]["text"].endswith("my own note") and len(host.thread) == 2

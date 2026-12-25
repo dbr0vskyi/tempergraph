@@ -63,7 +63,7 @@ WHEN the code host refuses the edit of the running comment or cannot be reached 
 
 ### SAC-B7 The loop records the comment it writes
 
-WHEN the loop adds or edits the running comment of an issue, at a sighting or by delivering a waiting entry, THE loop SHALL record in the machine's state root the comment's id, the repository, the issue, since when, the count, the versions, the units and causes it wrote in it and, for each cause a named duplicate (BND-B3) or a bind line (PBD-B4) sent there, its workflow and units, which of the two sent it and the number of a named duplicate's closed issue.
+WHEN the loop adds or edits the running comment of an issue, at a sighting or by delivering a waiting entry, THE loop SHALL record in the machine's state root the comment's id, a digest of the text it wrote, the repository, the issue, since when, the count, the versions, the units and causes it wrote in it and, for each cause a named duplicate (BND-B3) or a bind line (PBD-B4) sent there, its workflow and units, which of the two sent it and the number of a named duplicate's closed issue.
 
 - GIVEN an open issue with no comment of the loop WHEN a finding files THEN the comment is added and the record holds its id, the issue, since when, the count 1, the versions, the units and the cause of the finding
 - GIVEN a first comment that the code host refused and that waits in the outbox WHEN the next filing delivers it THEN the record holds that comment, and the next sighting edits it and adds none
@@ -81,9 +81,8 @@ WHEN the loop looks for its running comment on an open issue THE loop SHALL take
 
 WHEN the loop writes the running comment THE loop SHALL take since when, the count, the versions, the units, the causes and what SAC-B7 records of each cause from its record of that comment, the waiting sightings (SAC-B11) and this sighting alone, counting each sighting once, never from the text of a comment on the code host.
 
-- GIVEN the loop's comment with the count 2 and the units `a` and `b`, edited on the host to read `Sightings: 9` and the unit `x` WHEN a sighting of thread `t` at unit `c` files THEN the comment holds the count 3, thread `t` and the units `a`, `b` and `c`, and not the unit `x`
-- GIVEN the same comment edited on the host to hold no count line WHEN a sighting files THEN its count is 3
-- GIVEN a comment with a named duplicate's cause, edited on the host to name another closed issue WHEN a sighting of another cause rewrites it THEN the comment names the closed issue of the record
+- GIVEN the loop's comment with the count 2 and the units `a` and `b`, edited on the host to read `Sightings: 9` and the unit `x` WHEN a sighting of thread `t` at unit `c` files THEN the new running comment (SAC-B12) holds the count 3, thread `t` and the units `a`, `b` and `c`, and not the unit `x`
+- GIVEN the same comment edited on the host to hold no count line WHEN a sighting files THEN the new comment's count is 3
 
 ### SAC-B10 A waiting edit never lowers the count a comment shows
 
@@ -101,6 +100,15 @@ WHEN a sighting is made while a write of the issue's running comment waits in th
 - GIVEN a refused first comment that waits WHEN a second sighting files THEN the issue ends with one running comment that shows the count 2
 - GIVEN a comment with the count 2 and a sighting at unit `c` whose edit the host refused and that waits WHEN a sighting at unit `d` files and the host accepts its edit THEN the comment shows the count 4, the recorded 2 with the waiting and the new sighting, and names both `c` and `d`
 
+### SAC-B12 A comment that is no longer what the loop wrote is left alone
+
+WHEN the loop would edit its running comment and the comment's text on the host no longer has the digest the loop recorded when it wrote it (SAC-B7), or the record holds no digest THE loop SHALL change that comment in no way, add one comment as SAC-B1 says, carrying on the figures of the record, and record the new comment as the running one with its digest; a comment whose text still has the digest is edited as SAC-B2 says, so that a sighting costs one write in each case.
+
+- GIVEN a running comment that a person appended a line to WHEN a sighting files THEN that comment is unchanged, one comment is added with the count of the record plus one, and the next sighting edits the added comment
+- GIVEN a record made before this version, which holds no digest, and a comment of the loop WHEN a sighting files THEN the comment is unchanged and one is added
+- GIVEN a running comment whose text is unchanged and a host that gives it with other line ends WHEN a sighting files THEN it is edited
+- GIVEN a waiting edit whose comment was changed by a person since WHEN it is delivered THEN it is sent as an added comment and the changed comment is unchanged
+
 ## Acceptance criteria
 
 - SAC-AC1 (SAC-B1, SAC-B4): Against a fake code host, an open loop issue with older comments of the loop and a person's comment, none carrying the hidden line, and a person's issue that a cause is bound to each get one comment with the line, since when, the count 1, the thread, the versions, the units and the causes at the first sighting, and no older comment, person's comment or issue body is edited and no issue is closed
@@ -108,6 +116,7 @@ WHEN a sighting is made while a write of the issue's running comment waits in th
 - SAC-AC3 (SAC-B5): Against a fake code host that refuses edits, a sighting on an issue that has the comment adds no comment and leaves the edit in the outbox, and the next filing against a host that accepts edits the comment and leaves one running comment
 - SAC-AC5 (SAC-B7): Against a fake code host, the comment that a first sighting adds, the one that a waiting entry delivers at a later filing and the one that a second sighting edits are each recorded in the state root with the comment's id, the repository, the issue, since when, the count, the versions, the units and the causes written in it, and for a cause a named duplicate or a bind line sent there its workflow and units, which of the two and a named duplicate's closed issue number
 - SAC-AC6 (SAC-B8, SAC-B4, SAC-B9): Against a fake code host, an open issue with a person's and a bot's comment that copy the hidden line, and one with a comment carrying the line that no record names, get one added comment with the count 1 and none of the others is edited, a record made under another cause key of the issue has its comment edited, a recorded comment that is gone is replaced by one added comment, and a canary word in the foreign comments is in no comment, outbox entry or record of the loop
-- SAC-AC7 (SAC-B9): Against a fake code host whose copy of the loop's comment was edited to read another count, another unit or another closed issue, or to hold no count, the next sighting writes the figures, causes and closed issues of the loop's record, with this sighting and those that wait, and nothing of the edited text, a canary word planted in it included
+- SAC-AC7 (SAC-B9, SAC-B12): Against a fake code host whose copy of the loop's comment was edited to read another count, another unit or another closed issue, or to hold no count, the comment is left as the person made it and the added comment holds the figures, causes and closed issues of the loop's record, with this sighting and those that wait, and nothing of the edited text, a canary word planted in it included
 - SAC-AC8 (SAC-B10, SAC-B5): Against a fake code host that refuses one edit and takes a later sighting's edit, the first edit delivered afterwards leaves the count as the later edit made it, adds no comment and leaves the outbox; an edit of the same count as the comment shows is delivered; and an edit whose comment cannot be read stays in the outbox
 - SAC-AC9 (SAC-B11): Against a fake code host that refuses a write, of the first comment or of a later edit, then accepts, two or three fixture sightings leave one running comment whose count is the number of sightings, after the outbox is delivered
+- SAC-AC10 (SAC-B12): Against a fake code host, a running comment a person appended to, one of a record with no digest, one with other line ends and a waiting edit of a comment that a person changed are left alone, edited, edited and added as a comment in turn, the added comment is then the one edited, and each sighting is one write

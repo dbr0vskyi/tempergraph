@@ -9,6 +9,7 @@ sighting, the text `filing` built for it.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
@@ -63,16 +64,29 @@ def record(root: Path, repo: str, number: int) -> dict[str, Any] | None:
         got = max(old, key=lambda r: int(r["count"])) if old else None
     if got is None:
         return None
-    return {**state_of(got), "comment_id": int(got["comment_id"])}
+    return {**state_of(got), "comment_id": int(got["comment_id"]),
+            **({"digest": got["digest"]} if isinstance(got.get("digest"), str) else {})}
 
 
-def write(root: Path, repo: str, number: int, comment_id: int, state: Mapping[str, Any]) -> None:
+def digest_of(text: str) -> str:
+    """SAC-B12: a digest of the text of a comment, line ends and trailing blanks aside."""
+    return hashlib.sha256(text.replace("\r\n", "\n").rstrip().encode("utf-8")).hexdigest()
+
+
+def is_own(rec: Mapping[str, Any] | None, comment: Mapping[str, Any] | None) -> bool:
+    """SAC-B12: the comment on the host is still what the loop last wrote: its text has the recorded digest. A record
+    with no digest cannot tell, and the comment is taken as a person's."""
+    return bool(rec and comment and rec.get("digest") and digest_of(str(comment.get("text") or "")) == rec["digest"])
+
+
+def write(root: Path, repo: str, number: int, comment_id: int, state: Mapping[str, Any], body: str | None = None) -> None:
     """SAC-B7: ids, numbers, times and names only; a failed write never stops a filing (the comment is then foreign)."""
     data = _records(root)
     by_repo = data.get(repo)
     kept = {k: v for k, v in (by_repo if isinstance(by_repo, dict) else {}).items()
             if not (isinstance(v, dict) and v.get("number") == number)}
-    kept[str(number)] = {**state_of(state), "number": int(number), "comment_id": int(comment_id)}
+    kept[str(number)] = {**state_of(state), "number": int(number), "comment_id": int(comment_id),
+                         **({"digest": digest_of(body)} if body is not None else {})}
     data[repo] = kept
     with contextlib.suppress(Exception):
         write_json(root / FILE, data)
