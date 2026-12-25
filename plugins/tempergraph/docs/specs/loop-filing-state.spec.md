@@ -12,6 +12,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11); a trial's result comment (PRP-B25); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
 - `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); with no cap, one whose issue list cannot be read waits (ICAP-B21); what a dry run shows for the cap (ICAP-B11); delivery by hand is a filing (ICAP-B13)
+- `loop-event-reports.spec.md`: the questions that route a finding, in their order (OEV-B15), and a following finding named on its report's issue (OEV-B8)
 - `loop-issue-text.spec.md`: the first line of a write sent with no confirmation (LIT-B1)
 - `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); a waiting entry that is too old (ISS-B18)
 - `loop-report-fields.spec.md`: a report that would hold an undeclared field is withheld (LRF-B8)
@@ -21,7 +22,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - `run-options.spec.md`: dry run and no dry run on start and on resume (ROP-B9, ROP-B14)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); snapshot and resume (RST-B26); the config verb (RST-B31); refusals before spend (RST-B32)
 - `security.spec.md`: what a ledger row may hold (SEC-B9)
-- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2); filing by attribution or by count (SIL-B18); a code host that cannot be reached keeps the payload (SIL-B19); daily cap (SIL-B20); dry run files nothing (SIL-B6)
+- `self-improvement.spec.md`: filing by attribution or by count (SIL-B18); a code host that cannot be reached keeps the payload (SIL-B19); daily cap (SIL-B20); dry run files nothing (SIL-B6)
 - Outside: the code host's command-line tool and the account signed in to it
 
 ## Does not own
@@ -96,7 +97,7 @@ WHEN `filing` is `file` or `dry_run` THE loop child SHALL give `filing_source` t
 
 ### LFS-B8 A cause that matches an open loop issue shows as a would-be comment
 
-WHEN the loop runs dry and a cause's findings match an open loop issue (SIL-B2) THE loop SHALL write, in place of the `would_file` record of each finding, one `loop_result` record with op `would_comment` that holds the repository (`repo`), the issue's number (`number`), the fingerprint and the reason.
+WHEN the loop runs dry and a filing would sight a cause's findings on an open loop issue (ISS-B7, OEV-B8) THE loop SHALL write, in place of the `would_file` record of each finding, one `loop_result` record with op `would_comment` that holds the repository (`repo`), the issue's number (`number`), the fingerprint and the reason.
 
 - GIVEN an open loop issue of a cause that has findings at two units WHEN the loop child of a dry run ends THEN each of the two findings has one `would_comment` record that holds the repository, the issue's number, its fingerprint and its reason, and neither has a `would_file` record
 - GIVEN a cause that no open loop issue holds WHEN the loop child of a dry run ends THEN its findings have `would_file` records and no `would_comment` record
@@ -141,7 +142,7 @@ WHEN a thread runs dry at a final exit after an earlier final exit of the thread
 
 ### LFS-B14 A dry run decides each cause as a filing does
 
-WHEN the loop runs dry THE loop SHALL decide each cause by the reads and rules a filing applies to it (an open loop issue, a mute (ISS-B3), the open target of a closing comment (BND-B1) and a pre-bind (PBD-B4)), so that its records and its draft show what a filing of the same findings sends and keep no binding.
+WHEN the loop runs dry THE loop SHALL decide where each finding goes by the reads and questions a filing applies to it ([OEV-B15](loop-event-reports.spec.md)), so that its records and its draft show what a filing of the same findings sends and keep no binding.
 
 - GIVEN a cause whose latest closed loop issue was closed as a duplicate of an open issue WHEN the loop child of a dry run ends THEN each finding has a `would_comment` record that holds that open issue's number and a draft of the comment a filing sends there, and a later filing finds no binding that the dry run kept
 - GIVEN a cause whose binding cannot be read (BND-B6) WHEN the loop child of a dry run ends THEN it leaves one `binding_unreadable` record and no draft

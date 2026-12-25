@@ -6,18 +6,19 @@ A person or an agent who closes a loop issue and writes that it duplicates anoth
 
 ## Depends on
 
-- `loop-issues.spec.md`: the matching issue, the mute and the regression link (ISS-B3, ISS-B4, ISS-B5), the open issue of a cause and the "seen again" comment (ISS-B7), the run-log excerpt (ISS-B10)
+- `loop-issues.spec.md`: the matching issue, the mute and the regression link (ISS-B3, ISS-B4, ISS-B5), the open issue of a cause and the "seen again" comment (ISS-B7), the run-log excerpt (ISS-B10), the delivery of a waiting create (ISS-B16)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
-- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
+- `loop-event-reports.spec.md`: the questions that route a finding, in their order (OEV-B15)
 - `local-observability-store.spec.md`: the state root's top level (LOS-B7)
 - `loop-issue-text.spec.md`: the line every text of the loop begins with (LIT-B1)
 - `pull-request-read.spec.md`: the accounts that count as a person's (OUT-B25)
 - `security.spec.md`: sanctioned launch sites of the code host client (SEC-B7)
-- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2); a payload the code host refused waits in the outbox (SIL-B19); the hidden line of a finding (SIL-B18)
+- `self-improvement.spec.md`: the hidden line of a finding (SIL-B18)
 - Outside: the code host's REST interface for issues and their comments
 
 ## Does not own
 
+- The order of the questions that route a finding: `loop-event-reports.spec.md`
 - The mute after a close as not planned or as a duplicate that names no target, and the new issue that links a possible regression: `loop-issues.spec.md`
 - The sections of a "seen again" comment: `loop-issues.spec.md`
 - Keeping a payload the code host refused and delivering it with the next filing: `self-improvement.spec.md`
@@ -29,7 +30,7 @@ A person or an agent who closes a loop issue and writes that it duplicates anoth
 
 ### BND-B1 A closing comment names the target
 
-WHEN a finding that would file matches no open issue and its cause has a closed issue, whatever its close reason, THE loop SHALL take as the cause's target the first number written as `duplicate of #<n>`, in any letter case, in the newest comment that counts (BND-B17) and holds such a number, and no target when none does.
+WHEN a report reaches the duplicate question ([OEV-B15](loop-event-reports.spec.md)) and its cause has a closed issue, whatever its close reason, THE loop SHALL take as the cause's target the first number written as `duplicate of #<n>`, in any letter case, in the newest comment that counts (BND-B17) and holds such a number, and no target when none does.
 
 - GIVEN a closed issue, closed as not planned, as completed or with no reason, whose counting comment writes `duplicate of #<n>` for one issue and later for a second WHEN the cause files THEN its sighting goes to the first issue and the second gets none
 - GIVEN an older counting comment that names one issue, a newer that names another and a newest that names none WHEN the cause files THEN its sighting goes to the issue the newer one names
@@ -45,10 +46,10 @@ WHEN the number taken as a cause's target (BND-B1, BND-B9) is the number of the 
 
 ### BND-B3 A bound cause comments on its open target
 
-WHEN a finding routed on its own ([OEV-B14](loop-event-reports.spec.md)) matches no open issue and its cause's target (BND-B1) is open THE loop SHALL open no issue and write the sighting on the target's running comment ([SAC-B1, SAC-B2](loop-seen-again-comment.spec.md)), whether the close was less or more than `mute.days` days ago.
+WHEN the target that BND-B1 takes for a report's cause is open THE loop SHALL open no issue and write the sighting on the target's running comment ([SAC-B1, SAC-B2](loop-seen-again-comment.spec.md)), whether the close was less or more than `mute.days` days ago.
 
 - GIVEN a closed issue closed 10 days ago, or 31 days ago, whose comment names an open issue that carries no loop label WHEN the cause files THEN that issue gets one comment, no issue opens and the `issue_commented` record holds that issue's number
-- GIVEN that closed issue reopened WHEN the cause files THEN it gets the "seen again" comment ([SIL-B2](self-improvement.spec.md)) and the target gets none
+- GIVEN that closed issue reopened WHEN the cause files THEN it gets the "seen again" comment ([ISS-B7](loop-issues.spec.md)) and the target gets none
 - GIVEN two causes bound to one target WHEN both file THEN the target holds one running comment of the loop that counts both sightings
 
 ### BND-B4 A comment on a target says where it comes from
@@ -60,7 +61,7 @@ WHEN the loop writes the running comment on a target THE loop SHALL write it as 
 
 ### BND-B5 A closed target decides as a closed issue does
 
-WHEN a finding that would file matches no open issue and the target of its cause is closed THE loop SHALL decide for it from the target's close reason and close time what [ISS-B3, ISS-B4 and ISS-B5](loop-issues.spec.md) decide from those of the matching issue closed most recently, whatever the target's comments say.
+WHEN the target that BND-B1 takes for a report's cause is closed THE loop SHALL take that target's close as the one that decides the cause ([ISS-B3](loop-issues.spec.md)), whatever the target's comments say, and ask no person's issue.
 
 - GIVEN a target closed as completed, however long ago WHEN the cause files THEN one new issue opens whose `## Summary` names the target as a possible regression, the target gets no comment and the next finding of the cause comments on the new issue
 - GIVEN a target closed as not planned, or as a duplicate of a third issue, 10 days ago WHEN the cause files THEN no issue opens, no comment is added and each finding is recorded `muted` with the target's URL
@@ -70,8 +71,8 @@ WHEN a finding that would file matches no open issue and the target of its cause
 
 WHEN the read of the comments of a cause's closed issue, or of the target they name, fails twice for a reason other than that the code host holds no such issue (BND-B13), and BND-B16 does not apply, THE loop SHALL open no issue, add no comment and write one `loop_result` record with op `binding_unreadable` that holds the cause key and no text.
 
-- GIVEN a code host whose read of the comments fails twice WHEN the cause files THEN no issue opens, no comment is added and one `binding_unreadable` record holds the cause key and no text
-- GIVEN a code host whose read of the target fails twice WHEN the cause files THEN no issue opens, no comment is added and one `binding_unreadable` record is written
+- GIVEN a code host whose read of the comments, or of the target, fails twice WHEN the cause files THEN no issue opens, no comment is added and one `binding_unreadable` record holds the cause key and no text
+- GIVEN that host and a waiting create of the cause WHEN the next filing delivers it THEN nothing is sent and it stays in the outbox
 - GIVEN a code host whose read of the target fails once WHEN the cause files THEN the read is retried and the comment is added
 
 ### BND-B7 A learned binding is recorded
@@ -105,12 +106,11 @@ WHEN the record of a cause is missing, cannot be read or does not match the host
 - GIVEN a record whose closed issue was reopened and closed a second time, or that has a newer comment by a person that names another issue WHEN the cause files THEN the newer target gets the comment and the record names it
 - GIVEN a record file that cannot be read WHEN the cause files THEN the filing goes on, the target is learned from the host and the file is rebuilt
 
-### BND-B11 A waiting create of a bound cause goes to the target
+### BND-B11 A waiting create reads its target at delivery
 
-WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, [ISS-B7](loop-issues.spec.md) gives its cause no open loop issue, and its cause is bound to an open target THE loop SHALL deliver it as a sighting on the target's running comment and open no issue, whether the closed issue closed less or more than `mute.days` days ago.
+WHEN the loop delivers a waiting create ([ISS-B16](loop-issues.spec.md)) THE loop SHALL take its cause's target (BND-B1) from the closing comments as they stand then, whatever stood when the create was queued.
 
 - GIVEN an entry queued before its cause's loop issue was closed with a comment that names an open issue as its duplicate WHEN the next filing delivers it 31 days after the close THEN that issue gets one comment, no issue opens and the entry has left the outbox
-- GIVEN that target with a running comment added today WHEN the next filing delivers the entry THEN the comment counts it and the entry has left the outbox
 
 ### BND-B12 The comments of one issue are read through REST
 
@@ -162,13 +162,13 @@ WHEN the loop reads a comment of a closed issue for a named duplicate THE loop S
 - BND-AC1 (BND-B1, BND-B3): Against a fake code host that holds a person's issue with no loop label and a loop issue of a cause closed as a duplicate, as not planned, as completed or with no reason, by a comment of a collaborator that names that issue, a finding of the cause opens no issue and adds one comment to the person's issue when the close was 10 days ago and when it was 31 days ago, and a reopened loop issue takes the comment itself
 - BND-AC2 (BND-B1, BND-B14): Against a fake code host, a comment that writes `duplicate of #<n>` for two issues binds the cause to the first, a newer comment that counts and names another issue replaces the target, a newer one that names none changes nothing, and a comment by an author the host does not give as an owner, member or collaborator, or classes as a bot and that has no marker line, binds nothing
 - BND-AC3 (BND-B2): Against a fake code host, on a close as a duplicate, a closing comment whose first `duplicate of #<n>` is for the closed issue itself, a pull request or a number the host holds no issue for (`HTTP 404` or `HTTP 410`) binds nothing, also when the number comes from a record, so the finding is recorded `muted` while the close is under `mute.days` old and a new issue opens after it, and a later `duplicate of #<n>` in that comment is not tried
-- BND-AC4 (BND-B6): Against a fake code host whose read of the comments, or of the target, fails twice, a finding of the cause on the first or the second UTC day of its failures opens no issue, adds no comment and leaves one `loop_result` record with op `binding_unreadable` that holds the cause key and no text, and with one failure the read is retried and the comment is added
+- BND-AC4 (BND-B6): Against a fake code host whose read of the comments, or of the target, fails twice, a finding of the cause on the first or the second UTC day of its failures opens no issue, adds no comment and leaves one `loop_result` record with op `binding_unreadable` that holds the cause key and no text, a waiting create of the cause stays in the outbox, and with one failure the read is retried and the comment is added
 - BND-AC5 (BND-B4): The comment on a target begins with the line of LIT-B1 and one sentence that names the improvement loop, the cause, the workflow, the units and the closed issue's number and says that reopening that issue ends the comments, the sections of a "seen again" comment follow it, no `duplicate of #<n>` is in it, and a canary placed in a fixture run's free text is not in it
 - BND-AC6 (BND-B3): Against a fake code host, two causes bound to one target with an exit of each on one UTC day leave one running comment on the target that counts both and no result that says a comment was held back
-- BND-AC7 (BND-B3, BND-B5): Against a fake code host, a target closed as completed gives one new issue whose `## Summary` names it as a possible regression and the next finding comments on that issue; a target closed as not planned or as a duplicate of a third issue 10 days ago mutes the cause, with the third issue not read, and a new issue that names no regression opens when the close was 31 days ago; a target closed with no reason or another reason gives a new issue that names no regression; a reopened target takes the comments
+- BND-AC7 (BND-B3, BND-B5): Against a fake code host, a target closed as completed gives one new issue whose `## Summary` names it as a possible regression and the next finding comments on that issue; a target closed as not planned or as a duplicate of a third issue 10 days ago mutes the cause, with the third issue not read, and a new issue that names no regression opens when the close was 31 days ago; a target closed with no reason or another reason gives a new issue that names no regression; a reopened target takes the comments; and a person's issue that holds the bind line of a cause with a closed target gets no comment
 - BND-AC8 (BND-B7, BND-B8): The first filing of a bound cause leaves one `loop_result` record with op `bound` that holds the cause key and the two numbers and no text, and one record in `filing-bindings.json`, owner-only and keyed by repository and cause key, that holds numbers and times and no text, and a later filing with a record that matches the host leaves no second `bound` record
 - BND-AC9 (BND-B9, BND-B10): A second state root with no record and the same fake host comments on the same target and writes the same record, a record whose closed issue was reopened and closed a second time is not used, a newer comment by a person that names another issue replaces the target in the record, a record file that cannot be read is rebuilt from the host with the filing going on, and a record that matches the host leaves the comments of the closed issue unread
-- BND-AC10 (BND-B11): Against a fake code host, an outbox entry that would open an issue, queued before its cause's loop issue was closed with a comment naming an open issue and delivered 31 days after the close, is delivered as one comment on that issue and opens no issue, with a running comment of the same day it is counted there, and the entry has left the outbox in each case
+- BND-AC10 (BND-B3, BND-B11): Against a fake code host, an outbox entry that would open an issue, queued before its cause's loop issue was closed with a comment naming an open issue and delivered 31 days after the close, is delivered as one comment on that issue and opens no issue, with a running comment of the same day it is counted there, and the entry has left the outbox in each case
 - BND-AC11 (BND-B12, BND-B13, BND-B14): A GitHub client with a replaced `gh` reads the comments of an issue with no loop label, and an issue by its number, through read-only REST requests, makes no search and no GraphQL request, refuses a repository that is not `owner/name` and a number that is not a whole number before any request, classes comment authors as a person, a bot or other, and tells `HTTP 404` and `HTTP 410` from another failure; the fake code host answers the same two reads
 - BND-AC12 (BND-B1, BND-B3): Through the loop child with a scripted judge and a fake code host, a fixture workflow with one cause bound to a person's open issue and one whose loop issue was closed as a duplicate with no comment that names an issue, exiting on two UTC days, opens no issue, keeps one running comment on the person's issue that counts each sighting, and records each finding of the second cause `muted` while its close is under `mute.days` old
 - BND-AC13 (BND-B15, BND-B17, BND-B1): Against a fake code host, a closed issue whose `duplicate of #<n>` is in a collaborator's comment that starts with the marker line binds, one in a comment that holds a hidden line of the loop or comes from a bot with no marker line binds nothing, and an older comment that counts and names another issue is taken in its place

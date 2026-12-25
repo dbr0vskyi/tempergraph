@@ -9,18 +9,19 @@ When the findings of a cause would open a new issue and exactly one open issue t
 - `cause-bindings.spec.md`: a cause bound to a target by a closed duplicate (BND-B1), the REST read of the comments of one issue (BND-B12), the class of an author (BND-B14), the comment that is not a person's (BND-B15)
 - `loop-filing-state.spec.md`: the draft a dry run keeps of a pre-bind's comment and the field that names it (LFS-B9, LFS-B10)
 - `loop-issue-text.spec.md`: the line every text of the loop begins with (LIT-B1)
-- `loop-issues.spec.md`: the loop's label (ISS-B1), the body sections (ISS-B2), the mute (ISS-B3), the "seen again" comment (ISS-B7), the label list (ISS-B9), the run-log excerpt with no free text (ISS-B10)
+- `loop-issues.spec.md`: the loop's label (ISS-B1), the body sections (ISS-B2), the mute (ISS-B3), the label list (ISS-B9), the run-log excerpt with no free text (ISS-B10)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
 - `loop-cause-identity.spec.md`: the failing thing of a finding (CID-B1)
-- `loop-event-reports.spec.md`: the events of a finding (OEV-B1); which findings are routed on their own (OEV-B14)
+- `loop-event-reports.spec.md`: the events of a finding (OEV-B1); the questions that route a finding, in their order (OEV-B15)
 - `filed-finding-recurrence.spec.md`: the fix recorded for a fingerprint (FFR-B1)
 - `post-pass-defect-records.spec.md`: the fix commit of a defect record (PPD-B1)
 - `security.spec.md`: sanctioned launch sites of the code host client (SEC-B7)
-- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2), the dry run (SIL-B6), the criterion id of a cause (SIL-B12), a payload the code host refused waits in the outbox (SIL-B19)
+- `self-improvement.spec.md`: the dry run (SIL-B6), the criterion id of a cause (SIL-B12), a payload the code host refused waits in the outbox (SIL-B19)
 - Outside: the code host's REST interface for the open issues of a repository and the comments of an issue
 
 ## Does not own
 
+- The order of the questions that route a finding: `loop-event-reports.spec.md`
 - The reads of the comments of one issue and of one issue by its number, and the class of a comment's author: `cause-bindings.spec.md`
 - The sections of a "seen again" comment and the sections of a new issue's body: `loop-issues.spec.md`
 - Whether a thread runs dry, the words the loop child's summary keeps for it, and where a dry run keeps its drafts: `loop-filing-state.spec.md`
@@ -53,11 +54,10 @@ WHEN a finding would file, THE loop SHALL take as a candidate by line each open 
 
 ### PBD-B4 A cause goes to the one open issue that is its candidate by line
 
-WHEN a finding that would file is routed on its own (OEV-B14), the loop's open issues (ISS-B9) were read and none matches it (SIL-B2), its cause binds to no target (BND-B1) and is not muted (ISS-B3), and exactly one open issue is a candidate by line, THE loop SHALL open no issue and write the sighting on that issue's running comment (SAC-B1, SAC-B2), which begins with the line of LIT-B1 and a sentence naming the workflow, causes and units and holds no free text of the run (ISS-B10).
+WHEN a report reaches the person's-issue question ([OEV-B15](loop-event-reports.spec.md)) and exactly one open issue is a candidate by line (PBD-B3) THE loop SHALL open no issue and write the sighting on that issue's running comment (SAC-B1, SAC-B2), which begins with the line of LIT-B1 and a sentence naming the workflow, causes and units and holds no free text of the run (ISS-B10).
 
 - GIVEN an open issue with no loop label, filed by a bot account, that holds the line `tempergraph:bind=` of the cause, and no loop issue of the cause WHEN the cause files at two units THEN no issue opens and that issue gets one comment that begins with the line of LIT-B1 and a sentence naming the workflow, the cause and both units
-- GIVEN an open loop issue that holds the cause line and another open issue that holds the cause code WHEN the cause files THEN the loop issue gets the "seen again" comment and the other issue gets none
-- GIVEN a cause whose loop issue was closed as a duplicate by a comment that names an open issue, and another open issue that holds the cause code WHEN the cause files THEN the named issue gets the comment and the other gets none
+- GIVEN two open issues that hold the bind line of the cause WHEN the cause files THEN neither gets a comment and a new issue opens
 
 ### PBD-B5 A pre-bind is recorded
 
@@ -67,14 +67,14 @@ WHEN PBD-B4 applies to a cause THE loop SHALL write one `loop_result` record wit
 
 ### PBD-B6 A pre-bind is not remembered
 
-WHEN a cause that went to an open issue at one filing files at a later filing THE loop SHALL decide it from the open issues it reads then, as it does for a cause it has not met.
+WHEN a cause that went to an open issue by its line files at a later filing THE loop SHALL answer its person's-issue question from the open issues it reads then, keeping nothing of the earlier pre-bind.
 
 - GIVEN a cause pre-bound to one open issue by its line and, since then, a second open issue that holds the same line WHEN the cause files at the next exit THEN no comment is added and a new issue opens whose `## Possibly related` lists both numbers
 - GIVEN a cause pre-bound to an open issue that a person has since closed WHEN the cause files at the next exit THEN that issue gets no comment and a new issue opens
 
 ### PBD-B7 A new issue lists the candidates it leaves
 
-WHEN a finding would file, no open loop issue matches it, its cause binds to no target and is not muted, and PBD-B4 does not apply, THE loop SHALL list under `## Possibly related` in the new issue (ISS-B2) the first five of its candidates (PBD-B3, PBD-B11) in the order of PBD-B13, each as `#<n>` or a proposal id with its kind of source and the names of the shared fields and no other word of it, and record all of them in `related` of its `issue_filed` record.
+WHEN a report reaches the new-issue question (OEV-B15) THE loop SHALL list under `## Possibly related` in its new issue (ISS-B2) the first five of its candidates (PBD-B3, PBD-B11) in the order of PBD-B13, each as `#<n>` or a proposal id with its kind of source and the names of the shared fields and no other word of it, and record all of them in `related` of its `issue_filed` record.
 
 - GIVEN two issues whose titles hold a canary word and whose bodies hold the failing criterion WHEN the cause files THEN `## Possibly related` lists the two numbers with the shared field, the canary is in no part of the issue, and `related` holds the two
 - GIVEN one open issue that holds only the cause code and no bind line WHEN the cause files THEN a new issue opens with no `## Possibly related` and that issue gets no comment
@@ -82,7 +82,7 @@ WHEN a finding would file, no open loop issue matches it, its cause binds to no 
 
 ### PBD-B8 A failed search for candidates does not stop the filing
 
-WHEN the read of the open issues without the loop's label (PBD-B1), or of the comments that PBD-B3 reads, fails twice for a finding that would file and that no open loop issue matches, whose cause binds to no target and is not muted, THE loop SHALL file it with no pre-bind, listing the candidates of the sources it could read (PBD-B7), with the note `prebind_search_failed` on the records of its filing or, in a dry run, on its `would_file` records.
+WHEN the read of the open issues without the loop's label (PBD-B1), or of the comments that PBD-B3 reads, fails twice for a report that reaches the person's-issue question (OEV-B15) THE loop SHALL file it with no pre-bind, listing the candidates of the sources it could read (PBD-B7), with the note `prebind_search_failed` on the records of its filing or, in a dry run, on its `would_file` records.
 
 - GIVEN a code host whose read of the open issues fails twice and an open issue that holds the cause code WHEN the cause files THEN a new issue opens whose `issue_filed` record carries the note `prebind_search_failed` and no comment is added
 - GIVEN that read failing once WHEN the cause files THEN the read is retried and the open issue gets the comment
@@ -129,9 +129,9 @@ WHEN the loop looks for the events a source shares with a finding THE loop SHALL
 
 ### PBD-B14 What was searched and could not be read
 
-WHEN the loop has looked for candidates THE loop SHALL record with the new issue which of the sources of PBD-B11 it searched and which it could not read after two tries, name each unread source under `## Possibly related` and go on with the filing.
+WHEN the loop has looked for candidates for a new issue THE loop SHALL record in its `issue_filed` record (in a dry run, its `would_file` records) which sources of PBD-B11 it searched and which it could not read after two tries, name each unread source under `## Possibly related` and go on with the filing.
 
-- GIVEN a code host whose read of open pull requests fails twice WHEN the cause files THEN a new issue opens whose `## Possibly related` names pull requests as not read
+- GIVEN a code host whose read of open pull requests fails twice WHEN the cause files THEN a new issue opens whose `## Possibly related` names pull requests as not read, and its `issue_filed` record holds them as not read
 
 ### PBD-B15 Closed issues and pull requests are read through REST
 
@@ -152,5 +152,5 @@ WHEN the loop needs the closed issues without the loop's label or the open pull 
 - PBD-AC9 (PBD-B2, PBD-B3, PBD-B4, PBD-B7): Against a fake code host that holds an open issue with a criterion id and a bind line, one with a cause code and a bind line, one with neither and one that lists three cause codes, a filing of three groups gives `prebound` for the first two and a new issue with an empty `related` for the third, and a fourth group whose cause code only the listing issue holds opens a new issue
 - PBD-AC10 (PBD-B2, PBD-B3): Against a fake code host, for a finding `review_repeat:<category>` or `artifact_observation:<category>` an open issue that holds the category as a token is a candidate by token and one that holds only `review_repeat` is not, and an open issue whose body holds `tempergraph:bind=<workflow>/review_repeat:<category>` is a candidate by line while one that holds the line for another category is not
 - PBD-AC11 (PBD-B11, PBD-B12, PBD-B16): Against a fake code host, open and closed loop issues, issues a person and an agent wrote, an open pull request and a proposal record that share a failing thing, the unit, an event, the thread or a recorded fix commit are candidates with those fields named, only a source that the machine's records tie to an event of the finding shares one, a longer word than an id is no match, and a source that shares only the cause code is none
-- PBD-AC12 (PBD-B13, PBD-B14): Against a fake code host, candidates are listed by strongest shared field, then number of fields, then open before closed, then number, the first five in the issue and all in `related`, and a read that fails twice leaves a new issue that names the unread source
+- PBD-AC12 (PBD-B13, PBD-B14): Against a fake code host, candidates are listed by strongest shared field, then number of fields, then open before closed, then number, the first five in the issue and all in `related`, and a read that fails twice leaves a new issue that names the unread source, whose `issue_filed` record holds the sources searched and those not read
 - PBD-AC13 (PBD-B15, PBD-B10): A GitHub client with a replaced `gh` reads the closed issues without the loop's label and the open pull requests through read-only paged REST requests once per repository, with no search and no GraphQL request, and the fake code host answers the same reads in a filing and a dry run

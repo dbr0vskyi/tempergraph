@@ -11,10 +11,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `runs-without-a-final-exit.spec.md`: what the friction judge answered and what it is shown (SIL-B36, SIL-B38)
-- `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
-- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
-- `loop-cause-identity.spec.md`: the issue that a finding with a failing thing matches (CID-B3)
-- `loop-seen-again-comment.spec.md`: the sighting on an issue's running comment (SAC-B2)
+- `loop-issues.spec.md`: the match of a finding to an issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO
 - `supervision-metrics.spec.md`: SUP-B9
@@ -152,7 +149,7 @@ WHEN the friction judge gave no answer for a friction finding of class `fault` e
 
 ### SIL-B2 De-duplication by cause
 
-WHEN the loop files a finding routed on its own ([OEV-B14](loop-event-reports.spec.md)) whose fingerprint (side, workflow, leading cause, step) or cause matches an open issue ([ISS-B7](loop-issues.spec.md), [CID-B3](loop-cause-identity.spec.md)) THE loop SHALL put its sighting on that issue's running comment ([SAC-B2](loop-seen-again-comment.spec.md)), open no issue, and retry a failed read once, then keep the create waiting and record why ([ISS-B6](loop-issues.spec.md)).
+WHEN the loop looks whether a finding repeats a filed fault THE loop SHALL match it by its fingerprint (side, workflow, leading cause, step) and by its cause, as [ISS-B7](loop-issues.spec.md) says.
 
 - GIVEN an open issue with the same fingerprint and no comment of the loop WHEN the finding files THEN one comment is added and no issue is created
 

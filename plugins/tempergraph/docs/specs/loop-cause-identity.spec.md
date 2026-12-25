@@ -11,7 +11,6 @@ A finding often records which check, criterion or standard failed, and two such 
 - `cause-bindings.spec.md`: the binding a closed issue gives its cause (BND-B1)
 - `improvement-proposals.spec.md`: the clusters of the backlog (PRP-B12)
 - `artifact-lens.spec.md`: the finding of a corroborated observation (ALN-B34)
-- `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
 
 ## Does not own
 
@@ -31,7 +30,7 @@ WHEN a finding holds ids of what failed, as a failed check, a criterion that a d
 
 ### CID-B2 Different failing things are different causes
 
-WHEN a finding has a failing thing THE loop SHALL treat it as a cause of its own, keyed by side, workflow, cause code and failing thing, with its own count, mute and binding and, where it is routed on its own (OEV-B14), its own issue, its fingerprint staying as SIL-B2 makes it.
+WHEN a finding has a failing thing THE loop SHALL treat it as a cause of its own, keyed by side, workflow, cause code and failing thing, with its own count, mute and binding, its fingerprint staying as SIL-B2 makes it.
 
 - GIVEN `check_fail:<unit>` findings of failed `a` in one run and of failed `b` in another, with no issue of either WHEN they file THEN two issues open
 - GIVEN the issue of failed `a` closed as not planned 5 days ago WHEN a finding of failed `b` files THEN it is not muted
@@ -39,7 +38,7 @@ WHEN a finding has a failing thing THE loop SHALL treat it as a cause of its own
 
 ### CID-B3 The issue of a finding with a failing thing
 
-WHEN the loop looks for the open or closed issue of a finding with a failing thing ([ISS-B7](loop-issues.spec.md)) THE loop SHALL take the first of these: one that holds its fingerprint line and no cause line but its own or that of its cause code alone; one that holds its cause line; one that holds that line of its cause code alone.
+WHEN the loop looks for the open issue, or else the closed one, of a finding with a failing thing ([ISS-B7](loop-issues.spec.md)) THE loop SHALL take the first of these: one that holds its fingerprint line and no cause line but its own or that of its cause code alone; one that holds its cause line; one that holds that line of its cause code alone.
 
 - GIVEN an open issue that holds only the line of the cause code WHEN a finding of that code with a failing thing files at another unit THEN that issue takes the sighting and no issue opens
 - GIVEN an open issue of failed `a` and a finding of the same unit with failed `b` WHEN it files THEN it does not go to that issue, although the issue holds the finding's fingerprint line

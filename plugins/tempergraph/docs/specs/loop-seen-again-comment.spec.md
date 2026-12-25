@@ -10,6 +10,7 @@ A later sighting of a fault is shown on the open issue that holds it, a loop iss
 - `loop-issues.spec.md`: the issue a finding goes to (ISS-B7); the sections of a "seen again" comment (ISS-B8, ISS-B11, ISS-B12)
 - `cause-bindings.spec.md`: the open target of a bound cause (BND-B3)
 - `cause-prebinding.spec.md`: the open issue a cause is sent to (PBD-B4)
+- `loop-event-reports.spec.md`: a following finding named on its report's issue (OEV-B8)
 - `self-improvement.spec.md`: a write the code host refused waits in the outbox (SIL-B19)
 
 ## Does not own
@@ -25,7 +26,7 @@ A later sighting of a fault is shown on the open issue that holds it, a loop iss
 
 ### SAC-B1 A sighting on an issue without the loop's comment adds one
 
-WHEN a finding that has passed the hold ([HLF-B1](loop-held-findings.spec.md)) is sighted on an open issue ([ISS-B7](loop-issues.spec.md), [BND-B3](cause-bindings.spec.md), [PBD-B4](cause-prebinding.spec.md)) that holds no running comment of the loop's own (SAC-B8) THE loop SHALL add one comment that carries `<!-- tempergraph:seen_again=<cause key> -->`, the time of this sighting as since when, the count 1, the thread, the versions, the units and the causes of its findings.
+WHEN a finding that has passed the hold ([HLF-B1](loop-held-findings.spec.md)) is sighted on an open issue (ISS-B7, BND-B3, PBD-B4, OEV-B8) that holds no running comment of the loop's own (SAC-B8) THE loop SHALL add one comment that carries `<!-- tempergraph:seen_again=<cause key> -->`, the time of this sighting as since when, the count 1, the thread, the versions, the units and the causes of its findings.
 
 - GIVEN an open loop issue of a cause and no comment of the loop on it WHEN a finding of the cause files THEN the issue gets one comment with the line, since when, the count 1, the sighting's thread, its engine and workflow versions, its units and its causes
 - GIVEN an open issue a person opened, the target of a bound cause, that holds no comment of the loop WHEN a finding of the cause files THEN it gets that comment

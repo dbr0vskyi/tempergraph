@@ -14,8 +14,7 @@ A judge's repeatable faults become findings of the loop that name the gate and t
 - `judge-behaviour-counts.spec.md`: a flip (JBC-B6)
 - `judge-unopened-places.spec.md`: the files a grade cites (JUO-B1); the pause for an unread place (JUO-B5)
 - `loop-issue-cap.spec.md`: the daily cap on new issues (ICAP-B3)
-- `loop-issues.spec.md`: the match of a finding to an issue, open or closed (ISS-B3, ISS-B4, ISS-B7)
-- `loop-event-reports.spec.md`: the findings of one event that make one report (OEV-B4)
+- `loop-event-reports.spec.md`: the events of a finding (OEV-B1)
 - `repeated-block-pause.spec.md`: the pause for a repeated block and what it names (RBP-B1, RBP-B5)
 - `security.spec.md`: what leaves the state root (SEC-B9)
 - `self-improvement.spec.md`: the fingerprint (SIL-B2); the pattern rule (SIL-B3); class and side (SIL-B11)
@@ -24,7 +23,7 @@ A judge's repeatable faults become findings of the loop that name the gate and t
 
 - How any other finding is judged and filed, and the records of that decision: `friction-filing-decisions.spec.md`
 - The causes of every other pause and of a judge block: `friction-causes.spec.md`
-- What an issue or a comment holds: `loop-issues.spec.md`
+- What an issue or a comment holds, and which issue a named or catch-all finding goes to: `loop-issues.spec.md`
 - The pause for a repeated block and its payload: `repeated-block-pause.spec.md`
 - Counting a judge's faults from the run records: `judge-behaviour-counts.spec.md`
 
@@ -105,14 +104,12 @@ WHEN a gate pauses a run with the reason `unresolved_gap`, `unread_place` or `bl
 - GIVEN a pause with the reason `unresolved_gap` WHEN the segment exits THEN the findings hold `gap_escalation`
 - GIVEN a pause with the reason `block_repeat` WHEN the segment exits THEN the findings hold `escalation:block_repeat`
 
-### JFF-B11 A named finding matches the issue of its pause's catch-all cause
+### JFF-B11 A pause's named finding and its catch-all are of one event
 
-WHEN a finding made under JFF-B1 would file or comment THE loop SHALL take it and the catch-all finding of the same pause at the same unit (JFF-B10) as findings of one event (OEV-B4), matching the loop's issues, open and closed (ISS-B3, ISS-B4, ISS-B7), on the fingerprint and cause key of each, also when the other filed before it, so that no second issue opens.
+WHEN one pause gives a finding of JFF-B1 and the catch-all finding (JFF-B10) at a gate's unit THE loop SHALL take the two as findings of one event ([OEV-B1](loop-event-reports.spec.md)).
 
-- GIVEN an open loop issue that holds the fingerprint line of `escalation:unread_place` at gate `a` and a finding `judge_unread_place:c1` at `a` that files WHEN filing runs THEN the issue gets the comment that ISS-B7 gives an open issue and no issue opens
-- GIVEN that issue closed as not planned 10 days ago and no open issue WHEN the finding files THEN it is recorded `muted` with that issue's URL
-- GIVEN no issue of the catch-all cause WHEN the finding files THEN one issue opens with the finding's own fingerprint and cause lines
-- GIVEN an open loop issue of `judge_unread_place:c1` at gate `a` and a catch-all finding `escalation:unread_place` at `a` that names `c1` WHEN it files THEN the issue gets the comment and no issue opens
+- GIVEN an unread-place pause whose findings `judge_unread_place:c1` and `escalation:unread_place` both file WHEN filing runs THEN one report is made, under `c1`
+- GIVEN the report of that pause's catch-all finding on an open issue WHEN a later exit files the named finding of the pause THEN that issue takes its sighting
 
 ### JFF-B12 No text of a judge reaches these findings or what is made from them
 

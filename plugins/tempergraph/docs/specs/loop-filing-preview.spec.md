@@ -8,7 +8,7 @@ Before the loop's rules run on a machine, a person can ask what they would do wi
 
 - `loop-issues.spec.md`: the issue a finding goes to and the mute (ISS-B3, ISS-B7)
 - `loop-cause-identity.spec.md`: the issue of a finding with a failing thing (CID-B3)
-- `loop-event-reports.spec.md`: the reports of one event and the findings that follow in one (OEV-B4, OEV-B10)
+- `loop-event-reports.spec.md`: the reports of one event, the findings that follow in one and the questions that route a finding (OEV-B4, OEV-B5, OEV-B10, OEV-B15)
 - `cause-bindings.spec.md`: the target of a bound cause (BND-B1)
 - `cause-prebinding.spec.md`: the open issue a cause is sent to (PBD-B4)
 - `self-improvement.spec.md`: whether a finding files (SIL-B18)
@@ -22,14 +22,14 @@ Before the loop's rules run on a machine, a person can ask what they would do wi
 
 ### PVW-B1 The preview decides stored findings as a filing would
 
-WHEN the preview of stored findings runs THE engine CLI SHALL decide the stored findings of every thread of the state root by the rules a filing applies to them (SIL-B18, OEV-B4, CID-B3, ISS-B3, BND-B1, PBD-B4) over the code host's issues, and print how many issues those rules would open.
+WHEN the preview of stored findings runs THE engine CLI SHALL decide the stored findings of every thread of the state root by the rules a filing applies to them (SIL-B18, OEV-B4, OEV-B15) over the code host's issues, and print how many issues those rules would open.
 
 - GIVEN stored findings of two threads with one cause, no issue of it and each meeting the filing rules WHEN the preview runs THEN it prints one issue to open
 - GIVEN a thread whose findings cannot be read WHEN the preview runs THEN it names the thread as not read and decides the others
 
 ### PVW-B2 The preview names the issue each cause meets
 
-WHEN the preview decides a cause THE engine CLI SHALL print for it the number of the issue it meets and by which rule (cause line, fingerprint line, line of the cause code, binding, pre-bind or mute), that it would open a new one, or, when all its findings follow in reports (OEV-B10), the causes that lead them.
+WHEN the preview decides a cause THE engine CLI SHALL print for it the number of the issue it meets and by which rule (cause or fingerprint line (ISS-B7), line of the cause code (CID-B3), binding (BND-B1), pre-bind (PBD-B4) or mute (ISS-B3)), that it would open a new one, or, when all its findings follow in reports (OEV-B5, OEV-B10), the causes that lead them.
 
 - GIVEN an open issue that holds only the line of a cause code and stored findings of two failing things of that code, of separate events, WHEN the preview runs THEN both causes are printed with its number and the line of the cause code, and no issue to open
 - GIVEN a muted cause WHEN the preview runs THEN it is printed with the closed issue's number and `mute`
