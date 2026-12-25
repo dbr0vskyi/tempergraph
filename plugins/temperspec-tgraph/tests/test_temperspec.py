@@ -25,6 +25,7 @@ SPEC = load_package(ROOT).spec
 checks = importlib.import_module("tgwf_temperspec.checks")
 routing = importlib.import_module("tgwf_temperspec.routing")
 summary = importlib.import_module("tgwf_temperspec.summary")
+verification = importlib.import_module("tgwf_temperspec.verification")
 fmt = importlib.import_module("tgwf_temperspec.specfmt")
 OWNER = {key: unit for unit in SPEC.order for key in (SPEC.units[unit].step.produces if SPEC.units[unit].step else {})}
 
@@ -983,6 +984,19 @@ def test_the_description_states_the_starts_and_seconds_of_the_verification_comma
     assert len(got) == 1 and "3" in got[0] and "42" in got[0], got
     for facts in ({"outcome": {}}, {"outcome": {"verification-starts": "3"}}, {}):
         assert not any(ln.startswith("Verification commands:") for ln in described(facts))
+
+
+def test_the_description_counts_the_tests_that_failed_once_and_passed_once_and_names_none(tmp_path: Path) -> None:
+    # PRD-AC14 (AC 3)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "report.md").write_text("## Verification\n\n- `pytest`: passed\n")
+    ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+    assert not [ln for ln in summary.build(ctx).splitlines() if ln.startswith("Tests that failed once")]
+    verification.record_flaky(tmp_path, str(ctx.task_id), ["tests/test_zq.py::test_alpha", "tests/test_zq.py::test_bravo"])
+    text = summary.build(ctx)
+    got = [ln for ln in text.splitlines() if ln.startswith("Tests that failed once and passed once:")]
+    assert len(got) == 1 and " 2" in got[0], got
+    assert "test_alpha" not in text and "test_bravo" not in text, text
 
 
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------

@@ -18,7 +18,7 @@ from typing import Any
 
 from tempergraph.api import checks
 
-from . import continued, review
+from . import continued, review, verification
 from . import specfmt as fmt
 
 MAX_LINES = 14
@@ -172,6 +172,16 @@ def _verification_line(ctx: Any) -> str:
     return f"Verification commands: {starts} starts, {seconds} seconds."
 
 
+def _passed_again_line(ctx: Any) -> str:
+    """PRD-B14: how many tests the gates counted as failed once and passed once (FTC-B14), with no name: the outcome
+    check names them."""
+    try:
+        count = len(verification.read_flaky(Path(ctx.workdir), str(ctx.task_id)))
+    except (AttributeError, TypeError):
+        return ""
+    return (f"Tests that failed once and passed once: {count}; the outcome check names them." if count else "")
+
+
 def build(ctx: Any) -> str:
     """The description, as Markdown."""
     note_text, note_path = _text(ctx, "triage_note")
@@ -217,6 +227,8 @@ def build(ctx: Any) -> str:
             f"{len(records)} decision records."]
     out += [ln for ln in _section(report, "Verification")[:6]]
     if line := _verification_line(ctx):
+        out.append(line)
+    if line := _passed_again_line(ctx):
         out.append(line)
     if gaps := _existing_gaps(ctx):
         out.append("Existing gaps: " + ", ".join(gaps) + ".")

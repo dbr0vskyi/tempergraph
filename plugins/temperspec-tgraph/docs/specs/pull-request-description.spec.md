@@ -10,6 +10,7 @@ What the draft pull request's description holds and how it reaches the pull requ
 - `delivery-level.spec.md`: the level at which the last stage opens a pull request (DLV-B2)
 - `side-by-side-runs.spec.md`: the existing gaps the outcome check reports (SBS-B7)
 - `verification-commands.spec.md`: the starts and the seconds of the verification commands that the outcome check records (VCG-B5)
+- `failing-test-comparison.spec.md`: the tests that failed once and passed once, which the gates count (FTC-B14)
 - `../../../tempergraph/docs/specs/thread-continuation.spec.md`: the adjustment that the last stage reads (CTN-B14)
 
 ## Does not own
@@ -119,6 +120,13 @@ WHEN the last stage writes the description of a thread whose adjustment lists a 
 - GIVEN a thread that left out `c3` and changed `c1` WHEN the description is written THEN `Criteria not done` comes before `Criteria changed`
 - GIVEN a thread that left out a criterion and changed none, or one that continues none WHEN the description is written THEN the description has no `Criteria changed` heading
 
+### PRD-B14 The tests that failed once and passed once are counted on one line
+
+WHEN the gates of the run counted tests as failed once and passed once ([FTC-B14](failing-test-comparison.spec.md)) THE last stage SHALL write one line that starts `Tests that failed once and passed once:` and gives how many there are and that the outcome check names them, and no name of a test.
+
+- GIVEN a run in which the gates counted 2 tests as failed once and passed once WHEN the description is written THEN one line starts `Tests that failed once and passed once:` and gives 2, and no name of either test is in the description
+- GIVEN a run in which none was counted WHEN the description is written THEN the description has no such line
+
 ## Acceptance criteria
 
 - PRD-AC1 (PRD-B1): The description built from a triage note with one criterion lists it under `Acceptance criteria of the task`, from a note whose section holds 15 lines lists the first 14, and from a note of three criteria whose third the thread's adjustment left out lists the first two
@@ -134,3 +142,4 @@ WHEN the last stage writes the description of a thread whose adjustment lists a 
 - PRD-AC11 (PRD-B11): The description built from a run whose last outcome check holds 2 starts and 220 seconds of verification commands has one line that starts `Verification commands:` and gives both figures, and the description of a run whose last result holds neither has no such line
 - PRD-AC12 (PRD-B12): The description built in a fixture run started with `--continues` and a `--left-out` entry for the third of three criteria has a heading `Criteria not done` directly after `Acceptance criteria of the task` that says one criterion was left out and lists the third criterion with its reason, the outcome record of the same run holds the verdict `met_with_open`, an entry whose label names no criterion is listed with its label and reason, and the description of a run that only changed a criterion, or continues none, has no such heading
 - PRD-AC13 (PRD-B13): The description built in a fixture run started with `--continues`, a `--left-out` entry and a `--changed` entry lists the changed criterion and its reason under `Criteria changed` after `Criteria not done`, while `Acceptance criteria of the task` still lists the changed criterion, and the description of a run with no `--changed` entry has no such heading
+- PRD-AC14 (PRD-B14): The description built from a run in which the gates counted 2 tests as failed once and passed once has one line that starts `Tests that failed once and passed once:` and gives 2 and holds no name of either test, and the description of a run in which none was counted has no such line
