@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.2.judge",
+  "kind": "judge",
+  "unit": "discovery",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 68,
+  "peak_context": 228866,
+  "turns_over_200k": 12,
+  "tokens_before_first_write": null,
+  "files_reread": 3,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 38,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.582
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 19,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.594
+    }
+  },
+  "declared_unused": [
+    "list"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "1b1eb7324b6466c1",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 36,
+      "last_turn": 38
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 1,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "reads": [
+    "0438df84055b5986",
+    "053c6efcb90c39c7",
+    "171fc9d19fd8044b",
+    "22070e0e2e7a4d42",
+    "28a0778b6cc18932",
+    "300189375c7d60bf",
+    "32834f662ecdd39b",
+    "36a3a5213011bcbe",
+    "421363eb2be96877",
+    "433843c7b86819a0",
+    "4650d5a8532aba12",
+    "4b1eea50b2b76341",
+    "4d7894bd05eab67e",
+    "541417e4ead50323",
+    "5c6cd74bacb76fb4",
+    "663216d9226980b7",
+    "669226ee8ea82f6e",
+    "67afeb18b0a4b2ec",
+    "68eba674a0e8795b",
+    "6dffa63d19310d7a",
+    "72728bdd726aa599",
+    "80387f3d9c2974bb",
+    "954a146893fda2ff",
+    "9f6c68ab85ce78ba",
+    "a95b7fb73c42d638",
+    "abfffbcd92dbdd5f",
+    "b497324b6c2b8d4e",
+    "b6186be5f977e474",
+    "bb00f6e6ca84887e",
+    "cbb665c0eaa2b85f",
+    "d31156f682afc4b3",
+    "e38c15188f370f04",
+    "e55bb585837075a5",
+    "eecd5ca40d4dc8ef",
+    "f98cbdba85290a2e"
+  ],
+  "changed_total": 26,
+  "changed_read": 25,
+  "_commands": [],
+  "_wrote": []
+}

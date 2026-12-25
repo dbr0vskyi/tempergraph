@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: Two behaviours require opposite results for the same case. OEV-B5 (loop-event-reports.spec.md:56) covers a later finding of a reported event whose cause is neither muted nor bound to an open target: 'add its sighting to that issue, whatever other open issue the cause has, and open no issue for it'. ISS-B4 (loop-issues.spec.md:58) says of a finding that 'matches no open issue' and whose lat…",
+      "fix": "Except OEV-B4 and OEV-B5 findings in the WHEN of ISS-B4 and ISS-B5, as PBD-B4 is excepted (or have OEV-B5 except a cause closed as completed or otherwise); name a real finding in place of 'the send-back' in OEV-B4's scenario; reword 'those it had' to 'those of its side, workflow and cause code'.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/loop-issues.spec.md:58 and :66, against plugins/tempergraph/docs/specs/loop-event-reports.spec.md:56; also loop-event-reports.spec.md:50 and loop-cause-identity.spec.md:37",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "Two behaviours require opposite results for the same case. OEV-B5 (loop-event-reports.spec.md:56) covers a later finding of a reported event whose cause is neither muted nor bound to an open target: 'add its sighting to that issue, whatever other open issue the cause has, and open no issue for it'. ISS-B4 (loop-issues.spec.md:58) says of a finding that 'matches no open issue' and whose latest mat…",
+      "place": "plugins/tempergraph/docs/specs/loop-issues.spec.md:58 and :66, against plugins/tempergraph/docs/specs/loop-event-reports.spec.md:56; also loop-event-reports.spec.md:50 and loop-cause-identity.spec.md:37",
+      "fix": "Except OEV-B4 and OEV-B5 findings in the WHEN of ISS-B4 and ISS-B5, as PBD-B4 is excepted (or have OEV-B5 except a cause closed as completed or otherwise); name a real finding in place of 'the send-back' in OEV-B4's scenario; reword 'those it had' to 'those of its side, workflow and cause code'.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/loop-issues.spec.md": "a3d124a941e0ac8f",
+        "plugins/tempergraph/docs/specs/loop-event-reports.spec.md": "41a0dd6814a29c3e"
+      }
+    }
+  ]
+}

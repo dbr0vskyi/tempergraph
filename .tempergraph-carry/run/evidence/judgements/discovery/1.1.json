@@ -1,0 +1,56 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: (a) PBD-B12 (cause-prebinding.spec.md:111) says 'the event as the token of the finding's thread', but OEV-B1 (loop-event-reports.spec.md:26) defines events as send-backs, pauses and exits, each known by `seq`. One term has two meanings. (b) ISS-B16 (loop-issues.spec.md:146) delivers a waiting create to an open issue that 'holds one of its fingerprint lines or its cause line'. CID-B2 keeps …",
+      "fix": "Use another word than 'event' for the thread in PBD-B11 to B13 or match on OEV's events; make ISS-B16, ISS-B17 and BND-B11 match as CID-B3 does; let ICAP-B17 allow a waiting sighting; make OEV-B6 place every cause, with a catch-all rank.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/cause-prebinding.spec.md:111; loop-issues.spec.md:146,154; cause-bindings.spec.md:109; loop-overlapping-filings.spec.md:23,31; loop-event-reports.spec.md:62",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-depends",
+      "severity": "warning",
+      "status": "PARTIAL",
+      "evidence": "The lead is real. self-improvement.spec.md:13 lists `runs-without-a-final-exit.spec.md` for SIL-B36 and SIL-B38, which that spec defines (:135, :143). No behaviour or criterion in self-improvement.spec.md links that spec or those ids. The main checkout has the same row at line 13, so it appears to predate this run. It is a lead, not a failure.",
+      "place": "plugins/tempergraph/docs/specs/self-improvement.spec.md:13",
+      "fix": "Drop the Depends on row, or link SIL-B36 or SIL-B38 from the behaviour that uses it.",
+      "marks": {},
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/self-improvement.spec.md": "9a025b2bb408c5db"
+      }
+    },
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "(a) PBD-B12 (cause-prebinding.spec.md:111) says 'the event as the token of the finding's thread', but OEV-B1 (loop-event-reports.spec.md:26) defines events as send-backs, pauses and exits, each known by `seq`. One term has two meanings. (b) ISS-B16 (loop-issues.spec.md:146) delivers a waiting create to an open issue that 'holds one of its fingerprint lines or its cause line'. CID-B2 keeps one fin…",
+      "place": "plugins/tempergraph/docs/specs/cause-prebinding.spec.md:111; loop-issues.spec.md:146,154; cause-bindings.spec.md:109; loop-overlapping-filings.spec.md:23,31; loop-event-reports.spec.md:62",
+      "fix": "Use another word than 'event' for the thread in PBD-B11 to B13 or match on OEV's events; make ISS-B16, ISS-B17 and BND-B11 match as CID-B3 does; let ICAP-B17 allow a waiting sighting; make OEV-B6 place every cause, with a catch-all rank.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/cause-prebinding.spec.md": "6fe16be65caad185"
+      }
+    }
+  ]
+}

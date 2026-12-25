@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: Earlier blockers are fixed: ISS-B4 and ISS-B5 (loop-issues.spec.md:58,66) apply only to a finding routed on its own, OEV-B4's first scenario (:51) no longer counts a send-back as a finding, and CID-B2's third scenario (:38) no longer narrates the change. One conflict of the same shape remains, and the matching rule is written twice. JFF-B11 (judge-fault-findings.spec.md:110) says of any na…",
+      "fix": "State the two-line matching once: have JFF-B11 say only that the two are of one event and, when one of them leads or they stand alone, defer to OEV-B11; drop the 'so that' clause; add a scenario in which a third finding leads. While there, except OEV-B13's groups in OEV-B14 (:121) and say in PBD-B14 (cause-prebinding.spec.md:132) where the searched sources are recorded.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/judge-fault-findings.spec.md:108-115 against plugins/tempergraph/docs/specs/loop-event-reports.spec.md:96-104",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "Earlier blockers are fixed: ISS-B4 and ISS-B5 (loop-issues.spec.md:58,66) apply only to a finding routed on its own, OEV-B4's first scenario (:51) no longer counts a send-back as a finding, and CID-B2's third scenario (:38) no longer narrates the change. One conflict of the same shape remains, and the matching rule is written twice. JFF-B11 (judge-fault-findings.spec.md:110) says of any named fin…",
+      "place": "plugins/tempergraph/docs/specs/judge-fault-findings.spec.md:108-115 against plugins/tempergraph/docs/specs/loop-event-reports.spec.md:96-104",
+      "fix": "State the two-line matching once: have JFF-B11 say only that the two are of one event and, when one of them leads or they stand alone, defer to OEV-B11; drop the 'so that' clause; add a scenario in which a third finding leads. While there, except OEV-B13's groups in OEV-B14 (:121) and say in PBD-B14 (cause-prebinding.spec.md:132) where the searched sources are recorded.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/judge-fault-findings.spec.md": "e4ddd2afb722ead9",
+        "plugins/tempergraph/docs/specs/loop-event-reports.spec.md": "f0a9a760fce37198"
+      }
+    }
+  ]
+}

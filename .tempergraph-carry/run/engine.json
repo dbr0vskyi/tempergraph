@@ -22,6 +22,16 @@
       "workflow_version": "0.11.0+41f443a3547b",
       "shape_digest": "1c742ea33e102f9f2dd796663b57186ae2b9b133edcf460b1ce8856444ac0fb3",
       "checkpoint_format": 1,
+      "started_at": "2026-12-25T05:12:45.580Z"
+    },
+    {
+      "engine_version": "0.14.0",
+      "engine": "0.14.0-651122869254",
+      "engine_digest": "651122869254",
+      "program": "/home/dbr0vskyi/.tempergraph/engines/0.14.0-651122869254/lib/python3.13/site-packages/tempergraph/cli/detached.py",
+      "workflow_version": "0.11.0+41f443a3547b",
+      "shape_digest": "1c742ea33e102f9f2dd796663b57186ae2b9b133edcf460b1ce8856444ac0fb3",
+      "checkpoint_format": 1,
       "units": {
         "prepare": {
           "kind": "script",
@@ -163,7 +173,7 @@
           "produces": []
         }
       },
-      "started_at": "2026-12-25T05:12:45.580Z"
+      "started_at": "2026-12-25T05:36:32.478Z"
     }
   ]
 }
