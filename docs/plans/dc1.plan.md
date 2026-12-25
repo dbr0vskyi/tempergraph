@@ -155,13 +155,13 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 6.1 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_mute_listing.py` | MUT-AC1, MUT-AC2, MUT-AC3, MUT-AC4 | New file: sightings kept without text, a dropped waiting create, a muted group under its leader, `improve mutes` and `report --loop` in text and JSON with no code host call, the newer-version mark, none kept by a dry run | | |
-| 6.2 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | MUT-AC3 | The expected entry of each workflow holds `mutes` | | |
-| 6.3 | chore | R8 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | | Each workflow entry of the committed golden holds `"mutes": []`, the expectation that row 6.2's test (`test_loop_report_reads.py`, where the `"mutes": []` line carries MUT-AC3) reads; the golden is data, so it proves nothing itself | | |
-| 6.4 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/mutes.py` | | New module: sightings in `improve/muted-sightings.jsonl`, the running mutes (`mute.days`), their counts, versions and newer-version mark, as text and document | | |
-| 6.5 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Keep one sighting per report and muting cause for `muted` results and dropped creates, not in a dry run | | |
-| 6.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` gives the workflow's mutes and the text lists them, with no line for a workflow that has none | | |
-| 6.7 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Read-only verb `improve mutes [--json]` with help text | | |
+| 6.1 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_mute_listing.py` | MUT-AC1, MUT-AC2, MUT-AC3, MUT-AC4 | New file: sightings kept without text, a dropped waiting create, a muted group under its leader, `improve mutes` and `report --loop` in text and JSON with no code host call, the newer-version mark, none kept by a dry run | ✓ 2026-12-25 | |
+| 6.2 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | MUT-AC3 | The expected entry of each workflow holds `mutes` | ✓ 2026-12-25 | |
+| 6.3 | chore | R8 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | | Each workflow entry of the committed golden holds `"mutes": []`, the expectation that row 6.2's test (`test_loop_report_reads.py`, where the `"mutes": []` line carries MUT-AC3) reads; the golden is data, so it proves nothing itself | ✓ 2026-12-25 | |
+| 6.4 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/mutes.py` | | New module: sightings in `improve/muted-sightings.jsonl`, the running mutes (`mute.days`), their counts, versions and newer-version mark, as text and document | ✓ 2026-12-25 | |
+| 6.5 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Keep one sighting per report and muting cause for `muted` results and dropped creates, not in a dry run | ✓ 2026-12-25 | |
+| 6.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/improve/loop_report.py` | | `workflow_figures` gives the workflow's mutes and the text lists them, with no line for a workflow that has none | ✓ 2026-12-25 | |
+| 6.7 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Read-only verb `improve mutes [--json]` with help text | ✓ 2026-12-25 | |
 
 ### Phase 7: Candidates by shared fields
 
