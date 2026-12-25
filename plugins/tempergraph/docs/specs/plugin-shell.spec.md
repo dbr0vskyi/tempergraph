@@ -146,17 +146,24 @@ WHEN an operator reads a run that exited 0 and finds a defect its gates passed T
 
 ### SHL-B22 The skills name the call for each read
 
-WHEN the `run` skill or the operate skill tells a caller how to read runs THE skill SHALL name `status` with each thread named for several threads ([STL-B1](status-lines.spec.md)), `why <thread> --decisions` for the last gate decisions ([LGD-B1](last-gate-decisions.spec.md)), `status --turn` for the machine's turn ([TRR-B1](command-turn-reading.spec.md)) and `events` or `logs` with `--record`, `--unit` and `--last` for part of a log ([PLR-B1](partial-log-reads.spec.md)).
+WHEN the `run` skill or the operate skill tells a caller how to read runs THE skill SHALL name `status` with several threads, for one line each ([STL-B1](status-lines.spec.md)), `why <thread> --decisions` for the last gate decisions ([LGD-B1](last-gate-decisions.spec.md)), `status --turn` for the machine's turn ([TRR-B1](command-turn-reading.spec.md)) and `events` or `logs` with `--record`, `--unit` and `--last` for part of a log ([PLR-B1](partial-log-reads.spec.md)).
 
 - GIVEN the operate skill WHEN its text on reading a run is read THEN it names those four calls, each a verb of the CLI with options the parser builds (SHL-B5)
 - GIVEN the run skill WHEN its text on read-only questions is read THEN it names the same four calls
 
-### SHL-B23 The skills say that the engine's files are not read by hand
+### SHL-B23 The skills say that the engine's files are never read by hand
 
-WHEN the `run` skill or the operate skill tells a caller how to read runs THE skill SHALL say that the engine's files under the state root are not read by hand and ask a caller who had to read one, because no verb gives the read, to report the missing read as a finding that names the file and the answer a verb would give.
+WHEN the `run` skill or the operate skill tells a caller how to read runs THE skill SHALL say that the engine's own files under the state root and the home folder are never read by hand.
 
-- GIVEN the operate skill WHEN its rules are read THEN one says that files under `.tempergraph/` are not read by hand and none allows a hand read as a last resort
-- GIVEN a caller that read a file because no verb gives that read WHEN it follows the skill THEN it reports a finding with the file and the answer a verb would give
+- GIVEN the operate skill WHEN its rules are read THEN one says that files under `.tempergraph/` are never read by hand
+- GIVEN the run skill WHEN its text on read-only questions is read THEN it says the same and allows no hand read as a last resort
+
+### SHL-B24 The skills ask for a finding on a missing read
+
+WHEN the `run` skill or the operate skill tells a caller what to do when no verb gives a read the caller needs THE skill SHALL ask the caller to report the missing read as a finding that names the file the caller needed and the answer a verb would give.
+
+- GIVEN the operate skill WHEN its rules are read THEN it asks for a finding that names the file and the answer a verb would give
+- GIVEN a caller that needs a read no verb gives WHEN it follows the skill THEN it reports a finding with that file and that answer and reads no file by hand
 
 ### SHL-B14 Host hooks write the supervision journal
 
@@ -190,7 +197,8 @@ WHEN a tracker integration (issue states, autonomy levels, rollout) is wanted TH
 - SHL-AC9 (SHL-B20): The eval skill's text names the two commands a person runs in their own terminal to confirm a sheet and says that the person's own message to an agent that relays the confirmation must name `evals confirm`
 - SHL-AC10 (SHL-B21): The operator skill's step for a run that exited 0 holds, in two sentences, when to record a defect found after a pass and the call of the verb that records it with the thread, unit, criterion or `none`, kind, severity and decidability, a call that is a verb of the CLI with options the parser builds, and says that an agent's record is filed by the same rules as a person's
 - SHL-AC11 (SHL-B22): The text of the operate skill and of the run skill names, each as a call that is a verb of the CLI with options the parser builds, `status` with several threads, `why <thread> --decisions`, `status --turn`, and `events` and `logs` with `--record`, `--unit` and `--last`
-- SHL-AC12 (SHL-B23): The text of the operate skill and of the run skill says that the engine's files under the state root are not read by hand, holds no sentence that allows a hand read as a last resort, and asks a caller who had to read a file to report the missing read as a finding that names the file and the answer a verb would give
+- SHL-AC12 (SHL-B23): The text of the operate skill and of the run skill says that the engine's files under the state root and the home folder are never read by hand and holds no sentence that allows a hand read as a last resort
+- SHL-AC13 (SHL-B24): The text of the operate skill and of the run skill asks a caller that needs a read no verb gives to report the missing read as a finding that names the file and the answer a verb would give
 
 ## Open questions
 

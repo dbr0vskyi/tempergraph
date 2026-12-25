@@ -24,21 +24,22 @@ WHEN a read verb ([CLI-B8](engine-cli.spec.md)) is given a selector that names o
 - GIVEN four registered workflows and a thread of one of them WHEN `status <thread>` runs THEN the package of that workflow is the only one loaded
 - GIVEN the same workflows and a thread named by its alias WHEN `why <thread>` runs THEN the package of that thread's workflow is the only one loaded
 
-### RVL-B2 A package only where the answer needs it
+### RVL-B2 No package for an answer that the thread's files give
 
-WHEN a read verb answers for a thread from that thread's run log and files, reads no checkpoint and builds nothing from the thread's workflow definition, THE engine CLI SHALL load no workflow package for it.
+WHEN a read verb reads no checkpoint of the thread it is given and prints nothing built from that thread's workflow definition THE engine CLI SHALL load no workflow package for it.
 
-- GIVEN four registered workflows and a thread WHEN `events <thread>` or `logs <thread> --kind run` runs THEN no package is loaded
-- GIVEN the same thread WHEN `status <thread> --detail` runs THEN the package of its workflow is loaded, because the detail document is built from the workflow's definition
+- GIVEN four registered workflows and a thread WHEN `events <thread>` runs THEN no package is loaded
+- GIVEN the same workflows and thread WHEN `logs <thread> --kind check` runs THEN no package is loaded
+- GIVEN the same thread WHEN `status <thread> --detail` runs THEN the package of its workflow is the only one loaded
 
 ### RVL-B3 The graph library only for a checkpoint
 
 WHEN a read verb ends without having read a thread's checkpoint THE engine CLI SHALL have imported no module of the graph library.
 
-- GIVEN a thread WHEN `events <thread>` or `logs <thread>` ends THEN no module of the graph library has been imported
-- GIVEN the same thread WHEN `status <thread>` ends THEN the graph library has been imported, because the verb read the thread's checkpoint
+- GIVEN a thread WHEN `events <thread>` ends THEN no module of the graph library has been imported
+- GIVEN the same thread WHEN `logs <thread> --kind run` ends THEN no module of the graph library has been imported
 
 ## Acceptance criteria
 
 - RVL-AC1 (RVL-B1, RVL-B2): On a fixture home folder that registers four fixture workflows, each read verb that takes one thread, run on a thread of one workflow, loads at most that workflow's package, counted by the packages the loader imports, and `events` and `logs` load none, with no measure of seconds
-- RVL-AC2 (RVL-B3): A table of the test names, for each read verb, the modules of the graph library it must not have imported when it ends without reading a checkpoint; `events` and `logs` on a fixture thread end with none of them imported, and `status` and `why` on it end with the library imported
+- RVL-AC2 (RVL-B3): A table of the test names, for each read verb that reads no checkpoint, the modules of the graph library it must not have imported when it ends; `events` and `logs` on a fixture thread end with none of them imported

@@ -49,14 +49,15 @@ WHEN `status --turn` reads the turn THE engine CLI SHALL change no file of the h
 
 ### TRR-B5 The turn is read alone
 
-WHEN `--turn` is given with a selector, `--short`, `--full` or `--detail` THE engine CLI SHALL exit 2 naming both options, before it reads anything.
+WHEN `--turn` is given with a selector or with an option of `status` other than `--json` THE engine CLI SHALL exit 2 naming `--turn` and that selector or option, before it reads anything.
 
 - GIVEN `--turn` and a thread WHEN `status <thread> --turn` runs THEN it exits 2 naming the selector and `--turn`
 - GIVEN `--turn` and `--short` WHEN `status` runs THEN it exits 2 naming both
+- GIVEN `--turn` and `--json` WHEN `status` runs THEN it prints the JSON document of the turn
 
 ## Acceptance criteria
 
 - TRR-AC1 (TRR-B1, TRR-B2): On a fixture home folder whose turn file names a live fixture run as holder and whose queue holds three fixture runs that asked in order, `status --turn` prints the holder with its prefix and the instant it took the turn and the three runs at places 1, 2 and 3 with their prefixes and wait starts, and on a home folder with no turn file it prints that no run holds the turn and exits 0
 - TRR-AC2 (TRR-B3): `status --turn --json` of the same fixture prints one document whose first key is `schema_version`, whose `holder` and `waiting` hold the same facts as the text form, and none of whose keys holds the arguments of a command
 - TRR-AC3 (TRR-B4): With the hash and size of every file of the fixture home folder and state root taken before and after, `status --turn` leaves them unchanged and creates no file
-- TRR-AC4 (TRR-B5): `status --turn` with a selector, with `--short`, with `--full` or with `--detail` exits 2 naming both options
+- TRR-AC4 (TRR-B5): `status --turn` with a selector, and with each of `--short`, `--full`, `--detail`, `--all-roots` and `--finished`, exits 2 naming `--turn` and that selector or option, and with `--json` prints the JSON document

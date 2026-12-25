@@ -18,21 +18,23 @@
 
 ### PLR-B1 A log is read by kind of record
 
-WHEN `events` ([EVT-B22](run-events.spec.md)), or `logs` with `--kind run` ([LOS-B14](local-observability-store.spec.md)), is given `--record <kind>` once or more THE verb SHALL print only the run-log records ([EVT-B8](run-events.spec.md)) whose `kind` is one of the words given, in their order.
+WHEN `events` ([EVT-B22](run-events.spec.md)), or `logs` with `--kind run` ([LOS-B14](local-observability-store.spec.md)), is given `--record <kind>` once or more THE engine CLI SHALL print only the run-log records ([EVT-B8](run-events.spec.md)) whose `kind` is one of the words given, in their order.
 
 - GIVEN a run log with `gate`, `check` and `pause` records WHEN `events <thread> --record gate --record pause` runs THEN it prints the gate and pause records in order and no other
 - GIVEN the same run log WHEN `events <thread>` runs without `--record` THEN it prints every record
+- GIVEN a word that no record of the run log carries WHEN `events <thread> --record nosuchkind` runs THEN it prints nothing and exits 0
 
 ### PLR-B2 A log is read by unit
 
-WHEN `events`, or `logs` with `--kind run`, is given `--unit <name>` THE verb SHALL print only the records whose `unit` is that name, leaving out the records that name no unit.
+WHEN `events`, or `logs` with `--kind run`, is given `--unit <name>` THE engine CLI SHALL print only the records whose `unit` is that name, leaving out the records that name no unit.
 
 - GIVEN records of units `a` and `b` and a record that names no unit WHEN `events <thread> --unit a` runs THEN it prints the records of `a` and no other
 - GIVEN the same records WHEN `events <thread> --unit a --record check` runs THEN it prints the `check` records of `a`
+- GIVEN a name that no record carries as its unit WHEN `events <thread> --unit nosuchunit` runs THEN it prints nothing and exits 0
 
 ### PLR-B3 A log is read from its end
 
-WHEN `--last <n>` is given to `events`, or to `logs` with a `--kind`, THE verb SHALL print only the last n records, or lines, that remain after `--since`, `--record` and `--unit` have chosen them, in their order.
+WHEN `--last <n>` is given to `events`, or to `logs` with a `--kind`, THE engine CLI SHALL print only the last n records, or lines, that remain after `--since`, `--record` and `--unit` have chosen them, in their order.
 
 - GIVEN a run log of 100 records WHEN `events <thread> --last 3` runs THEN it prints records 98 to 100
 - GIVEN six `gate` records WHEN `events <thread> --record gate --last 3` runs THEN it prints the last three of them
@@ -40,7 +42,7 @@ WHEN `--last <n>` is given to `events`, or to `logs` with a `--kind`, THE verb S
 
 ### PLR-B4 An option that does not apply is refused
 
-WHEN `--record` or `--unit` is given to `logs` with a kind other than `run` or to `events` with `--activity`, or `--last` is given to `logs` with no `--kind` or with a value that is not a whole number above 0, THE verb SHALL exit 2 naming the option, before it reads.
+WHEN `--record` or `--unit` is given to `logs` with a kind other than `run` or to `events` with `--activity`, `--last` is given to `logs` with no `--kind`, or `--last` has a value that is not a whole number above 0, THE engine CLI SHALL exit 2 naming the option, before it reads.
 
 - GIVEN `logs <thread> --kind raw --session <key> --unit a` WHEN it runs THEN it exits 2 naming `--unit`
 - GIVEN `events <thread> --last 0` WHEN it runs THEN it exits 2 naming `--last`

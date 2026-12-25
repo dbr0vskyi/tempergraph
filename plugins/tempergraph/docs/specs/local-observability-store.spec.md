@@ -46,7 +46,7 @@ WHEN a state root (layout version 1) is created THE engine SHALL lay out `manife
 
 ### LOS-B8 Run folder
 
-WHEN a thread runs THE engine SHALL keep in `runs/<workflow>/<task_id>/` the run log `run.jsonl` ([OBS](observability-and-cost.spec.md), with the envelope of [EVT-B8](run-events.spec.md)); `evidence/` (request, outputs, feedback, `review/<session_key>.json` from the session reviewer and `prompts/<session_key>.txt`, a step's scrubbed prompt for the review; local only, [SEC-B9](security.spec.md), [SRV](session-review.spec.md)); `findings.json`; `loop.jsonl` (the loop's records for the thread); `engine.json` (engines and workflow versions each process ran on, [MIG](state-and-run-migration.spec.md)); `control/stop.json` only while a stop is pending ([RCT](run-control.spec.md)); `exit.json` (the last segment's exit code and reason word, [DUR-B5](durability-and-resume.spec.md)); `process.log` (what the thread's detached processes wrote, [DTR-B9](detached-runs.spec.md)); `lineage.json` ([RRN](reruns-and-feedback.spec.md)); `content/<workflow>/` (the package content the thread holds for its workflow and for each child workflow, [TPC](thread-package-content.spec.md)); `sessions/<session_key>/`; `checks/<unit>/<attempt>/<n>.out` (the n-th command a check ran, standard output and error together); `hooks/<event>-<seq>.<hook>.log` with `<event>-<seq>.facts.json` and `results.jsonl` beside it; and `answers/<unit>.json` ([ASK](ask-unit.spec.md)).
+WHEN a thread runs THE engine SHALL keep in `runs/<workflow>/<task_id>/` the run log `run.jsonl` ([OBS](observability-and-cost.spec.md), with the envelope of [EVT-B8](run-events.spec.md)); `evidence/` (request, outputs, feedback, `review/<session_key>.json` from the session reviewer and `prompts/<session_key>.txt`, a step's scrubbed prompt for the review; local only, [SEC-B9](security.spec.md), [SRV](session-review.spec.md)); `findings.json`; `loop.jsonl` (the loop's records for the thread); `engine.json` (engines and workflow versions each process ran on, [MIG](state-and-run-migration.spec.md)); `control/stop.json` only while a stop is pending ([RCT](run-control.spec.md)); `exit.json` (the last segment's exit code and reason word, [DUR-B5](durability-and-resume.spec.md)); `short-record.json` (the thread's short record, LOS-B23); `process.log` (what the thread's detached processes wrote, [DTR-B9](detached-runs.spec.md)); `lineage.json` ([RRN](reruns-and-feedback.spec.md)); `content/<workflow>/` (the package content the thread holds for its workflow and for each child workflow, [TPC](thread-package-content.spec.md)); `sessions/<session_key>/`; `checks/<unit>/<attempt>/<n>.out` (the n-th command a check ran, standard output and error together); `hooks/<event>-<seq>.<hook>.log` with `<event>-<seq>.facts.json` and `results.jsonl` beside it; and `answers/<unit>.json` ([ASK](ask-unit.spec.md)).
 
 - GIVEN a check that ran two commands WHEN its folder is read THEN it holds `1.out` and `2.out`
 
@@ -184,16 +184,24 @@ WHEN a process of a thread ends, whatever state it leaves the thread in, THE eng
 - GIVEN a thread that pauses at a gate of unit `a` WHEN its process ends THEN the short record holds the state `paused` and the unit `a`
 - GIVEN a thread that paused at a gate, was answered and then finished WHEN its last process ends THEN the short record holds the state `finished` and not the pause
 
-### LOS-B24 A finished thread is answered from its short record
+### LOS-B24 A finished thread's run log stays closed
 
-WHEN `attention`, or `status` printing lines, reads every thread and finds one whose short record says `finished` and is not older than the thread's run log THE engine SHALL answer for that thread from the short record, opening none of its run log and reading none of its checkpoint.
+WHEN `attention`, or `status` given no selector or the name of a workflow, reads a thread whose short record says `finished` and was written no earlier than the last write to the thread's run log THE engine SHALL open none of that thread's run log.
 
-- GIVEN a state root of 200 finished threads whose short records are current WHEN `attention` runs THEN no run log of those threads is opened and no checkpoint of them is read
+- GIVEN a state root of 200 finished threads whose short records are current WHEN `attention` runs THEN no run log of those threads is opened
+- GIVEN the same state root WHEN `status`, `status --short` and `status --full` run THEN no run log of those threads is opened by any of them
 - GIVEN the same state root and one thread that is paused at a gate WHEN `attention` runs THEN the paused thread is read in full and its item is listed
+
+### LOS-B26 A finished thread is answered from its short record
+
+WHEN `attention`, or `status` printing lines, reads a thread whose short record says `finished` and was written no earlier than the last write to the thread's run log THE engine SHALL answer for that thread from the short record and read none of its checkpoint.
+
+- GIVEN a state root of 200 finished threads whose short records are current WHEN `status --short --finished` runs THEN it prints 200 lines and reads no checkpoint of those threads
+- GIVEN the same state root and one thread that is paused at a gate WHEN `attention` runs THEN the checkpoint of the paused thread is read and no checkpoint of the finished threads
 
 ### LOS-B25 A thread with no current short record is read in full
 
-WHEN a thread's short record is missing, cannot be read, or is older than the thread's run log THE engine SHALL answer for the thread from its checkpoint and its run log, and write nothing.
+WHEN a thread's short record is missing, cannot be read, or was written earlier than the last write to the thread's run log THE engine SHALL answer for the thread from its checkpoint and its run log, and write nothing.
 
 - GIVEN a finished thread with no short record WHEN `attention` runs THEN its checkpoint is read, its run log is opened only where its answer needs it, and the state root is unchanged
 - GIVEN a finished thread whose run log was appended to after its short record was written WHEN `status` prints lines THEN its line is built from its checkpoint and its run log
@@ -208,9 +216,8 @@ WHEN a thread's short record is missing, cannot be read, or is older than the th
 - LOS-AC6 (LOS-B19, LOS-B20): A fixture run started in a created state root and home folder changes, outside its run folder and lock files, only files that LOS-B19 and LOS-B20 name, by tree comparison before and after
 - LOS-AC7 (LOS-B21, LOS-B14): `logs <thread> --kind process` on a fixture detached run that paused prints the text of its `process.log` and leaves the state root unchanged, and `logs --kind process` is one of the kinds `logs` names
 - LOS-AC8 (LOS-B22, LOS-B7): On a fixture state root, `store prune` removes kept judge records and waiting-trial material written longer ago than evidence files are kept, those of an interrupted measurement among them, keeps the younger ones, those that `--older-than` protects and the result rows, and every kept file is owner-only on POSIX
-
 - LOS-AC9 (LOS-B23): A fixture run that finishes, one that pauses at a gate and one that a person stops each leave in the run folder, as the last file its last process wrote, a short record whose state, exit code, exit reason, cost, unit, visit, attempt and newest record kind and time equal those of the thread's status row and run log, and a fixture thread that paused, was answered and finished holds the facts of its finish
-- LOS-AC10 (LOS-B24, LOS-B25): On a fixture state root of many finished threads with current short records and one paused thread, `attention` and `status` printing lines open no run log and read no checkpoint of a finished thread and list the paused thread's item, counted by wrapping the open and read calls; a thread whose run log was appended to after its short record, or whose short record was removed or cannot be read, is answered from its checkpoint and run log, and the state root's hash is unchanged
+- LOS-AC10 (LOS-B24, LOS-B26, LOS-B25): On a fixture state root of many finished threads with current short records and one paused thread, `attention` and `status` in the forms of `--short` and `--full` open no run log of a finished thread, `attention` and `status --short` read no checkpoint of one and list the paused thread, counted by wrapping the open and read calls; a thread whose run log was appended to after its short record, or whose short record was removed or cannot be read, is answered from its checkpoint and run log, and the state root's hash is unchanged
 
 ## Open questions
 
