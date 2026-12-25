@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/dc1",
+  "message": "temperspec/dc1 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--dc1",
+    "resume": "tempergraph resume temperspec dc1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g1",
+        "text": "G1: Criteria 3 and 5 go against `a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md` (and criterion 5 against the comment bound named in `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md`). Which wins? a) follow the criteria and, in the same run, write a new proposed record that replaces what they change, with a pointer paragraph in each old record b) keep the records and stop for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "g2",
+        "text": "G2: Criterion 3 goes against `a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md` for a close as not planned whose comment names a duplicate. Which wins? a) follow the criterion and, in the same run, write a new proposed record with a pointer paragraph in the old one b) keep the record and stop for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "u4",
+        "text": "U4: A closed loop issue has an older comment that names a duplicate and a newer comment by a person or agent with write access that names none. Does it bind? a) yes, the newest comment that holds the words decides, as today b) no, only the very latest such comment counts, so the cause mutes",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u5",
+        "text": "U5: Does \"no sighting is held back by a count\" also remove the opt-in cap on new issues? a) no, only the daily comment bound goes and the cap stays as it is b) yes, the cap goes too",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u6",
+        "text": "U6: Does the loop's own open issue of a cause stop the loop from drafting a change for it? a) no, a live proposal, an open pull request or an open issue that the loop did not write does, and the loop's own issue is recorded and linked b) yes, any open issue of the cause does",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-26T05:33:10+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [
+    "executor-version-untested: claude 2.1.357 is outside the versions its facts were recorded for (>=2.1.329,<=2.1.332); capabilities are projected"
+  ],
+  "next": [
+    "tempergraph status temperspec/dc1 --detail --unit ask_owner",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/dc1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "input",
+      "reason": "input",
+      "decisions": [
+        "answer:<name>=<value>",
+        "proceed",
+        "stop"
+      ],
+      "questions": [
+        {
+          "name": "g1",
+          "text": "G1: Criteria 3 and 5 go against `a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md` (and criterion 5 against the comment bound named in `loop-reports-go-upstream-by-default-in-a-p\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "g2",
+          "text": "G2: Criterion 3 goes against `a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md` for a close as not planned whose comment names a duplicate. Which wins? a) follow the criterion a\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "b",
+          "required": true
+        },
+        {
+          "name": "u4",
+          "text": "U4: A closed loop issue has an older comment that names a duplicate and a newer comment by a person or agent with write access that names none. Does it bind? a) yes, the newest comment that holds the\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u5",
+          "text": "U5: Does \"no sighting is held back by a count\" also remove the opt-in cap on new issues? a) no, only the daily comment bound goes and the cap stays as it is b) yes, the cap goes too",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        },
+        {
+          "name": "u6",
+          "text": "U6: Does the loop's own open issue of a cause stop the loop from drafting a change for it? a) no, a live proposal, an open pull request or an open issue that the loop did not write does, and the loop\u2026",
+          "choices": [
+            "a",
+            "b"
+          ],
+          "default": "a",
+          "required": true
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": null,
+    "cost": {
+      "reported": 17.728484,
+      "estimated": 12.689621,
+      "incomplete": false,
+      "sessions": 44
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "read_gap",
+        "figure": 15.585802,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 2.142681,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 0,
+      "last_seq": 237
+    },
+    "events": [
+      "234 2026-12-25T05:33:10.478Z paused at ask_owner (input): tempergraph resume temperspec dc1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge\u2026",
+      "233 2026-12-25T05:33:10.477Z gate ask_owner: ESCALATE -> human",
+      "232 2026-12-25T05:33:10.465Z entered ask_owner (visit 1, from proceed)",
+      "231 2026-12-25T05:33:10.309Z route ask_route -> ask_owner",
+      "230 2026-12-25T05:33:10.306Z gate ask_route: PROCEED -> ask_owner",
+      "229 2026-12-25T05:33:10.304Z check ask_route: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/dc1 --since 228",
+    "resume": [
+      "tempergraph resume temperspec dc1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {}
+  }
+}
+temperspec/dc1: temperspec/dc1 is waiting for a person
+  tempergraph resume temperspec dc1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/dc1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: input
+stopped at: ask_owner
+pause: input, reason input
+decisions: answer:<name>=<value>, proceed, stop
+questions:
+  g1: G1: Criteria 3 and 5 go against `a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md` (and criterion 5 against the comment bound named in `loop-reports-go-upstream-by-default-in-a-p…; choices: a, b; default: b; required
+  g2: G2: Criterion 3 goes against `a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md` for a close as not planned whose comment names a duplicate. Which wins? a) follow the criterion a…; choices: a, b; default: b; required
+  u4: U4: A closed loop issue has an older comment that names a duplicate and a newer comment by a person or agent with write access that names none. Does it bind? a) yes, the newest comment that holds the…; choices: a, b; default: a; required
+  u5: U5: Does "no sighting is held back by a count" also remove the opt-in cap on new issues? a) no, only the daily comment bound goes and the cap stays as it is b) yes, the cap goes too; choices: a, b; default: a; required
+  u6: U6: Does the loop's own open issue of a cause stop the loop from drafting a change for it? a) no, a live proposal, an open pull request or an open issue that the loop did not write does, and the loop…; choices: a, b; default: a; required
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: none recorded
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+units by cost:
+  read_gap: 15.585802 (complete)
+  triage: 2.142681 (complete)
+cost: reported 17.728484, estimated 12.689621, incomplete False, sessions 44
+run: engine 0.14.0, segment 0, last seq 237
+last records:
+  234 2026-12-25T05:33:10.478Z paused at ask_owner (input): tempergraph resume temperspec dc1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge…
+  233 2026-12-25T05:33:10.477Z gate ask_owner: ESCALATE -> human
+  232 2026-12-25T05:33:10.465Z entered ask_owner (visit 1, from proceed)
+  231 2026-12-25T05:33:10.309Z route ask_route -> ask_owner
+  230 2026-12-25T05:33:10.306Z gate ask_route: PROCEED -> ask_owner
+  229 2026-12-25T05:33:10.304Z check ask_route: PASS
+read on with: tempergraph events temperspec/dc1 --since 228
+resume:
+  tempergraph resume temperspec dc1 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/dc1 --detail --unit ask_owner
+        tempergraph attention
