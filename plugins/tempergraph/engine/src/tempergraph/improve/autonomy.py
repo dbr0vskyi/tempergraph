@@ -270,9 +270,12 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
         from tempergraph.improve.loop_reads import Reads
 
         reads = Reads(root)  # IMD-B36: one holder for the pass, so a workflow's clusters are computed once
+        asked_for = frozenset(prints)
         while True:
             with durability_lock.exclusive(lockdir / f"{wf}.pending.lock", timeout_s=60):
                 take_pending()
+            if frozenset(prints) != asked_for:  # IMD-B38: findings of runs that ended since are in no kept cluster
+                reads, asked_for = Reads(root), frozenset(prints)
             if short():
                 note("loop_skipped", step="propose", reason="daily_cap")
                 return out
@@ -334,6 +337,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 continue
             finally:
                 prp.release_reservation(root, pid)
+                reads = Reads(root)  # IMD-B38: the trial's child runs wrote findings the kept clusters do not hold
             tr["author"] = "loop"
             trl.save(root, tr)
             out["trial"] = out["trial"] or tr.get("trial_id")

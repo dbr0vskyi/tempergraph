@@ -1176,6 +1176,29 @@ def test_lop_ac20_a_third_child_hands_its_findings_to_the_one_that_waits(repo: P
     assert len({prp.proposal_cluster(p) for p in saved(repo)}) == 2
 
 
+def test_imd_ac14_a_finding_that_arrives_during_the_pass_is_proposed_for(
+        repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # IMD-AC14 (IMD-B38)
+    """A run that ends while the pass proposes hands its findings over; the clusters the pass kept do not hold them."""
+    finding(repo, "T-1")
+    lockdir = state_root_path(repo) / "locks" / "loop-proposal"
+    real = prp.propose
+    arrived: list[int] = []
+
+    def propose(*a: Any, **k: Any) -> Any:
+        if not arrived:
+            arrived.append(1)
+            other_cluster(repo, "fp3", "judge_blocked")  # recorded by a run that ended meanwhile
+            lockdir.mkdir(parents=True, exist_ok=True)
+            (lockdir / f"{WF}.pending.json").write_text(json.dumps(["fp3"]))
+        return real(*a, **k)
+
+    monkeypatch.setattr(prp, "propose", propose)
+    ex = standin("claude", steps=[drafting(), drafting()], judges=[judged(), judged()])
+    act(repo, ticket(repo, pkg), ex)
+    assert [c.kind for c in ex.calls].count("step") == 2
+    assert len({prp.proposal_cluster(p) for p in saved(repo)}) == 2
+
+
 def test_lop_ac21_a_record_without_a_unit_digest_is_proposed_for_once_more(repo: Path, pkg: Path) -> None:
     # LOP-AC21 (LOP-B15): an old refused record compares as different
     refused_by_the_judge(repo, pkg)
