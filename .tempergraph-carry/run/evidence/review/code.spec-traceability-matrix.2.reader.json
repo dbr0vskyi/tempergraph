@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-traceability-matrix.2.reader",
+  "view_chars": 24148,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        1,
+        8,
+        11
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader read only spec files and opened no changed source or test file, so any alignment or lead verdict it gave rests on specs alone, unless the evidence listed no changed files for it.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        3,
+        5
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The second Grep nearly repeats the first pattern and returned a much larger result, which suggests the search target was not stated precisely in the brief.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

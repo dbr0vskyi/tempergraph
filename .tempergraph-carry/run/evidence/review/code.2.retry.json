@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "session_key": "code.2.retry",
+  "view_chars": 35521,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        41,
+        43,
+        49
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The report was edited at turn 49 after the self-check preview started at turn 41, although the prompt says to change no file after the preview run."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        36,
+        37,
+        38,
+        39,
+        40,
+        49
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The same report file was edited five times in separate calls where one batched edit would have done."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        36,
+        37,
+        38,
+        39,
+        40
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "No turn opens task-notes.rule.md or plan.rule.md with the read tool, although the code report was rewritten in this retry."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

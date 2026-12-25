@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-command-run-reuse.2.reader",
+  "view_chars": 23402,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        3
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader reported that the item names no second file to compare against, so the brief for this item should say what the compare terms are to be checked against.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

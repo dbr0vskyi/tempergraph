@@ -763,3 +763,289 @@ resume:
   tempergraph resume temperspec fr1
 continue with: tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
 left out: units 4
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/fr1",
+  "message": "temperspec/fr1 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "review_verdict",
+    "item": null,
+    "reason": "block_repeat",
+    "artifacts": [],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": "plugins/temperspec-tgraph/workflow/temperspec/checks.py:3754",
+        "problem": "finding 1: `_unfinished_at_gate` gives a command that timed out at the gate itself the fix `FIX_NO_TIME` (\"do not change code for it\") and the words \"the cause is not known because no time was left\".\u2026",
+        "fix": "resolve the finding"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--fr1",
+    "resume": "tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "block_repeat": [
+      {
+        "criterion": "ts-rev-blockers",
+        "visits": [
+          {
+            "visit": 1,
+            "cost": null,
+            "completeness": "incomplete"
+          },
+          {
+            "visit": 3,
+            "cost": null,
+            "completeness": "incomplete"
+          }
+        ],
+        "cost": null,
+        "completeness": "incomplete"
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/fr1 --detail --unit review_verdict",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/fr1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "escalation",
+    "unit": "review_verdict",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "escalation",
+      "reason": "block_repeat",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:plan",
+        "back:code",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-rev-blockers] plugins/temperspec-tgraph/workflow/temperspec/checks.py:3754: finding 1: `_unfinished_at_gate` gives a command that timed out at the gate itself the fix `FIX_NO_TIME` (\"do not chang\u2026"
+      ],
+      "block_repeat": [
+        {
+          "criterion": "ts-rev-blockers",
+          "visits": [
+            1,
+            3
+          ],
+          "cost": null
+        }
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 2,
+      "check": {
+        "result": "FAIL",
+        "environmental": false,
+        "failed": [
+          "ts-rev-blockers"
+        ],
+        "evidence": "Blocking findings, go back to the `code` step: Blocking findings, go back to the `code` step: 1. `plugins/temperspec-tgraph/workflow/temperspec/checks.py:3754` `_unfinished_at_gate` gives a command t\u2026",
+        "output": null
+      },
+      "judge": null,
+      "gate": {
+        "verdict": "BACK",
+        "route_target": "human"
+      },
+      "repeat_cause": null,
+      "earlier": [
+        {
+          "number": 1,
+          "check": "FAIL",
+          "failed": [
+            "ts-rev-blockers"
+          ],
+          "met": null,
+          "total": null,
+          "gate": "BACK"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 76.978316,
+      "estimated": 55.232087,
+      "incomplete": false,
+      "sessions": 169
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "code.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "code.loops.discovery",
+        "used": 1,
+        "limit": 1,
+        "cause": "upstream_confirmed"
+      },
+      {
+        "name": "review_verdict.loops.code",
+        "used": 1,
+        "limit": 1,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "code",
+        "figure": 19.062809,
+        "completeness": "complete"
+      },
+      {
+        "name": "discovery",
+        "figure": 18.548304,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 12.501357,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 9.706263,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 3,
+      "last_seq": 910
+    },
+    "events": [
+      "907 2026-12-25T12:02:51.313Z paused at review_verdict (escalation): tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environme\u2026",
+      "906 2026-12-25T12:02:51.313Z gate review_verdict: BACK -> human",
+      "905 2026-12-25T12:02:51.267Z check review_verdict: FAIL",
+      "903 2026-12-25T12:02:49.715Z gate independent_review: PROCEED -> review_verdict",
+      "898 2026-12-25T12:02:26.629Z check independent_review: PASS",
+      "891 2026-12-25T11:58:37.715Z entered independent_review (visit 3, from proceed)"
+    ],
+    "events_command": "tempergraph events temperspec/fr1 --since 890",
+    "resume": [
+      "tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 4
+    }
+  }
+}
+temperspec/fr1: temperspec/fr1 is waiting for a person
+  tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/fr1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: escalation
+stopped at: review_verdict
+pause: escalation, reason block_repeat
+decisions: proceed, retry, back:plan, back:code, stop
+blockers:
+  1. [ts-rev-blockers] plugins/temperspec-tgraph/workflow/temperspec/checks.py:3754: finding 1: `_unfinished_at_gate` gives a command that timed out at the gate itself the fix `FIX_NO_TIME` ("do not chang…
+  block repeat, ts-rev-blockers: visits 1, 3, cost not recorded
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 2
+check: FAIL, environmental False
+failed criteria:
+  ts-rev-blockers
+evidence: Blocking findings, go back to the `code` step: Blocking findings, go back to the `code` step: 1. `plugins/temperspec-tgraph/workflow/temperspec/checks.py:3754` `_unfinished_at_gate` gives a command t…
+nothing was judged
+gate: BACK -> human
+earlier attempts:
+  attempt 1: check FAIL, failed ts-rev-blockers, judged not recorded, gate BACK
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause check_fail
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  code.retries: used 2 of 2, cause blockers
+  code.loops.discovery: used 1 of 1, cause upstream_confirmed
+  review_verdict.loops.code: used 1 of 1, cause check_fail
+units by cost:
+  code: 19.062809 (complete)
+  discovery: 18.548304 (complete)
+  phase: 12.501357 (complete)
+  read_gap: 9.706263 (complete)
+cost: reported 76.978316, estimated 55.232087, incomplete False, sessions 169
+run: engine 0.14.0, segment 3, last seq 910
+last records:
+  907 2026-12-25T12:02:51.313Z paused at review_verdict (escalation): tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environme…
+  906 2026-12-25T12:02:51.313Z gate review_verdict: BACK -> human
+  905 2026-12-25T12:02:51.267Z check review_verdict: FAIL
+  903 2026-12-25T12:02:49.715Z gate independent_review: PROCEED -> review_verdict
+  898 2026-12-25T12:02:26.629Z check independent_review: PASS
+  891 2026-12-25T11:58:37.715Z entered independent_review (visit 3, from proceed)
+read on with: tempergraph events temperspec/fr1 --since 890
+resume:
+  tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 4
+  next: tempergraph status temperspec/fr1 --detail --unit review_verdict
+        tempergraph attention

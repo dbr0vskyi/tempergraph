@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.spec-run-outcome.2.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 725,
+  "turns_so_far": 1,
+  "pgid": 2063668,
+  "last_event_at": "2026-12-25T12:04:41.768Z",
+  "updated_at": "2026-12-25T12:04:41.770Z",
+  "pid": 1868710,
+  "ended": false
+}
