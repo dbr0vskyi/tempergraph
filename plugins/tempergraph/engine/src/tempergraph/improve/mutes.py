@@ -99,7 +99,7 @@ def listing(root: Path, now: datetime | None = None, reads: Any = None) -> list[
         rows.append({"workflow": workflow, "cause_key": cause, "repo": repo, "issue": issue,
                      "url": next((s["url"] for s in ss if s.get("url")), None), "since": closed,
                      "sightings": len(ss), "versions": versions, "newer_version": newer})
-    rows += _logged(root, now, days, {(r["repo"], r["issue"]) for r in rows}, reads)
+    rows += _logged(root, now, days, {(str(r["repo"]), int(str(r["issue"]))) for r in rows}, reads)
     return sorted(rows, key=lambda r: (str(r["since"]), str(r["cause_key"]), str(r["repo"])))
 
 

@@ -514,7 +514,7 @@ def _key_suffix(f: Mapping[str, Any], names: frozenset[str], collector: Gate) ->
     ids = cause_ids.key_ids(f)
     if not ids:
         return ""
-    parts: list[tuple[str, str]] = []
+    parts: list[tuple[str, Any]] = []
     for i in ids:
         got = _id(i, names)
         parts.append(("key_id", got) if got else ("key_digest", hashlib.sha256(i.encode()).hexdigest()[:8]))
@@ -522,7 +522,7 @@ def _key_suffix(f: Mapping[str, Any], names: frozenset[str], collector: Gate) ->
     keep = 0
     while keep < len(shown) and len(", ".join(shown[:keep + 1])) <= KEY_ID_ROOM:
         keep += 1
-    kept, fields = shown[:keep], parts[:keep]
+    kept, fields = shown[:keep], list(parts[:keep])
     if keep < len(shown):
         whole = hashlib.sha256(json.dumps(list(ids)).encode()).hexdigest()[:8]
         kept += [f"+{len(shown) - keep}", whole]
