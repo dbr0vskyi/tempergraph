@@ -1,4 +1,4 @@
-The loop makes its own proposal in every improvement mode, by default, under a spend limit that holds in every mode, so that a workflow's findings lead to a proposed change just by running it, without anyone switching a mode (owner's decision of 2026-12-23; issues: none filed)
+The loop makes its own proposal in every improvement mode, by default, under a spend limit that holds in every mode, so that a workflow's findings lead to a proposed change just by running it, without anyone switching a mode (owner's decision of 2026-12-23; issues: #702)
 
 Ready (2026-12-23), small, one run, target 15 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

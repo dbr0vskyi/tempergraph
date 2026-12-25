@@ -1,4 +1,4 @@
-A defect that a later review finds in a run that passed all its gates can be recorded against that run, naming the gate and criterion that should have caught it, and the loop reads such records as findings, counts them and clusters them, so that what reviews keep finding becomes input for improving criteria, judges, prompts and checks (owner's direction of 2026-12-22; issues: none filed)
+A defect that a later review finds in a run that passed all its gates can be recorded against that run, naming the gate and criterion that should have caught it, and the loop reads such records as findings, counts them and clusters them, so that what reviews keep finding becomes input for improving criteria, judges, prompts and checks (owner's direction of 2026-12-22; issues: #448)
 
 Ready (2026-12-22), medium, one run, target 25 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

@@ -1,4 +1,4 @@
-The branch of a workflow upgrade publishes only its own commits, on a base the remote already holds, and never commits that exist on this machine only (found at the landing review of `pa1`; issues: none filed)
+The branch of a workflow upgrade publishes only its own commits, on a base the remote already holds, and never commits that exist on this machine only (found at the landing review of `pa1`; issues: #709)
 
 Ready when `pa1` has landed (2026-12-24), small, one run, target 12 USD. ENGINE, `plugins/tempergraph`.
 

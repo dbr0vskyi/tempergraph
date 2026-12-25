@@ -1,4 +1,4 @@
-An expired sign-in of the model command is read as a sign-in failure in the shape the command really gives it, so that a run pauses for the sign-in with no counter spent and nothing judged, continues by one resume with no decision, and the loop records the host's cause and never a judge's or a step's (issues: none filed; found on the operator's machine on 2026-12-23)
+An expired sign-in of the model command is read as a sign-in failure in the shape the command really gives it, so that a run pauses for the sign-in with no counter spent and nothing judged, continues by one resume with no decision, and the loop records the host's cause and never a judge's or a step's (issues: #712; found on the operator's machine on 2026-12-23)
 
 Ready (2026-12-23), small, one run, target 15 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests from the shapes under Measured.
 

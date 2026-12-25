@@ -1,4 +1,4 @@
-The triage judge asks about the failure that stands next to the one the task names, and the criterion on flagged tests says when it does not apply (found by grading the judges on their built cases, 2026-12-23; issues: none filed)
+The triage judge asks about the failure that stands next to the one the task names, and the criterion on flagged tests says when it does not apply (found by grading the judges on their built cases, 2026-12-23; issues: #711)
 
 Ready (2026-12-24), small, one run, target 12 USD. PACKAGE, `plugins/temperspec-tgraph` only: two criteria, two judge briefs, their cases.
 

@@ -1,4 +1,4 @@
-What real runs already show about a judge counts, by kind of evidence and with no person's label required: the engine reads it from the records a machine already holds and from every later run (first build slice of the evidence rules; owner's decision of 2026-12-23; issues: none filed)
+What real runs already show about a judge counts, by kind of evidence and with no person's label required: the engine reads it from the records a machine already holds and from every later run (first build slice of the evidence rules; owner's decision of 2026-12-23; issues: #693)
 
 Ready (2026-12-24), large, one run, target 45 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

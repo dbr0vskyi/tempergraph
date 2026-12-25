@@ -1,4 +1,4 @@
-The loop's report counts every stage from the true top, sessions first, with what each stage took in, kept and dropped by a closed reason word, and a gap that no reason explains is itself recorded as a finding, so that no signal is lost unseen and the loop notices its own misses (owner's decision of 2026-12-23; issues: none filed; related #655)
+The loop's report counts every stage from the true top, sessions first, with what each stage took in, kept and dropped by a closed reason word, and a gap that no reason explains is itself recorded as a finding, so that no signal is lost unseen and the loop notices its own misses (owner's decision of 2026-12-23; issues: #699; related #655)
 
 Ready (2026-12-23), medium, one run, target 25 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

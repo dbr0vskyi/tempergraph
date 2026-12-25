@@ -1,4 +1,4 @@
-The package declares the rule files it installs, so that a judge and a step are measured with the files they have in a real run (follow-up of `es1`; issues: none filed)
+The package declares the rule files it installs, so that a judge and a step are measured with the files they have in a real run (follow-up of `es1`; issues: #704)
 
 Ready (2026-12-25), small, one run, target 10 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
 

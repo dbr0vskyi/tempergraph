@@ -1,4 +1,4 @@
-A paid measurement keeps every result it paid for, as it goes, with the judge's reasons, can be continued after an interruption, and says truly what it measured (owner's direction of 2026-12-23 to run paid measurements for their value; issues: none filed)
+A paid measurement keeps every result it paid for, as it goes, with the judge's reasons, can be continued after an interruption, and says truly what it measured (owner's direction of 2026-12-23 to run paid measurements for their value; issues: #694)
 
 Ready (2026-12-24), medium, one run, target 25 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

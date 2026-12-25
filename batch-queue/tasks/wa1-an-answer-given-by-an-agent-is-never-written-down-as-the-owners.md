@@ -1,4 +1,4 @@
-An answer that an agent or a deadline gave to a question for the owner is never written down as the owner's: the step is told who answered and with which words, the documents say so, and a question the owner has not decided stays an open question of the owner (found on the operator's machine on 2026-12-24; issues: none filed)
+An answer that an agent or a deadline gave to a question for the owner is never written down as the owner's: the step is told who answered and with which words, the documents say so, and a question the owner has not decided stays an open question of the owner (found on the operator's machine on 2026-12-24; issues: #710)
 
 Ready (2026-12-24), medium, one run, target 25 USD. PACKAGE, `plugins/temperspec-tgraph`. If the engine does not hand a step who gave each answer (search `ask-unit.spec.md` and the provenance of a decision), the smallest engine change that does is part of this task, spec first, generic, and says so in the report.
 

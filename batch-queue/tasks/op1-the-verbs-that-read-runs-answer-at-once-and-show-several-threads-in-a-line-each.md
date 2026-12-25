@@ -1,4 +1,4 @@
-The verbs that read runs answer at once, whatever is registered and however large the store is, and show several threads in one line each, so that nobody who operates runs, a person or an agent, has a reason to read the engine's files by hand (owner's direction of 2026-12-24; issues: #247, #352 in part)
+The verbs that read runs answer at once, whatever is registered and however large the store is, and show several threads in one line each, so that nobody who operates runs, a person or an agent, has a reason to read the engine's files by hand (owner's direction of 2026-12-24; issues: #697; related #247, #352)
 
 Ready (2026-12-24), medium, one run, target 35 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

@@ -1,4 +1,4 @@
-A reading before the design starts from what a program has already found, is started only for a point that is still open, and is not read again by the steps after it once it is confirmed, so that a run pays for each reading once and the design gets facts it can rely on (found by the operator from the store on 2026-12-25; issues: none filed)
+A reading before the design starts from what a program has already found, is started only for a point that is still open, and is not read again by the steps after it once it is confirmed, so that a run pays for each reading once and the design gets facts it can rely on (found by the operator from the store on 2026-12-25; issues: #714)
 
 Ready (2026-12-25), medium, one run, target 35 USD. PACKAGE, `plugins/temperspec-tgraph`; engine source only if a criterion cannot be met without it: then the run stops and asks, naming the missing capability.
 

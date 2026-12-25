@@ -1,4 +1,4 @@
-The code judge is never told to trust that a spec is unrelated when the program cannot know it, reads fewer specs that only share an ordinary word with the change, and no wide change pauses because a list was cut (found by grading the judges and by a paused run, 2026-12-23 and 24; issues: none filed)
+The code judge is never told to trust that a spec is unrelated when the program cannot know it, reads fewer specs that only share an ordinary word with the change, and no wide change pauses because a list was cut (found by grading the judges and by a paused run, 2026-12-23 and 24; issues: #696)
 
 Ready (2026-12-24), medium, one run, target 25 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
 

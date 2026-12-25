@@ -1,4 +1,4 @@
-Before the loop opens an issue or drafts a change it finds the similar ones and reads whether they have the same root cause, with cited evidence, and acts on the answer in a way that a person can see and undo (second of two slices of the owner's direction of 2026-12-24; issues: parts of #196, #210, #278)
+Before the loop opens an issue or drafts a change it finds the similar ones and reads whether they have the same root cause, with cited evidence, and acts on the answer in a way that a person can see and undo (second of two slices of the owner's direction of 2026-12-24; issues: #689, parts of #196, #210, #278)
 
 Ready when `dc1` has landed (2026-12-24), large, one run, target 50 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

@@ -1,4 +1,4 @@
-Six more tests that fail under load or by chance prove the same thing without depending on the clock, so that a random red never sends a run back (second set after `fl1`; issues: none filed)
+Six more tests that fail under load or by chance prove the same thing without depending on the clock, so that a random red never sends a run back (second set after `fl1`; issues: #288)
 
 Ready (2026-12-24), small, one run, target 15 USD. TESTS ONLY, `plugins/tempergraph/engine/tests`, unless one of them turns out to show a real defect: then the defect is fixed, spec first, and the report says so.
 

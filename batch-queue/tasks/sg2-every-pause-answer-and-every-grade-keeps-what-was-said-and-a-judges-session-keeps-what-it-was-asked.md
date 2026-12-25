@@ -1,4 +1,4 @@
-Every answer at a pause keeps its words and its reason, every grade a judge gives keeps the judge's words whether it blocks or not, a re-read keeps the grade it replaced, and a judge's session keeps the prompt it was given, so that the loop can learn from what operators and judges actually said and not only from that they said something (owner's decision of 2026-12-23; issues: none filed)
+Every answer at a pause keeps its words and its reason, every grade a judge gives keeps the judge's words whether it blocks or not, a re-read keeps the grade it replaced, and a judge's session keeps the prompt it was given, so that the loop can learn from what operators and judges actually said and not only from that they said something (owner's decision of 2026-12-23; issues: #692)
 
 Ready (2026-12-23), medium, one run, target 25 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

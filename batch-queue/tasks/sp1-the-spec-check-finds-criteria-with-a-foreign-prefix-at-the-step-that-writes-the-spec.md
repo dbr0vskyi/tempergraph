@@ -1,4 +1,4 @@
-The spec check finds criteria with a second or foreign id prefix at the step that writes the spec, so that a run learns the package's own written rule there and not hours later from a repository's test suite (found by the operator in three runs on 2026-12-24; issues: none filed)
+The spec check finds criteria with a second or foreign id prefix at the step that writes the spec, so that a run learns the package's own written rule there and not hours later from a repository's test suite (found by the operator in three runs on 2026-12-24; issues: #708)
 
 Ready (2026-12-24), small, one run, target 12 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
 

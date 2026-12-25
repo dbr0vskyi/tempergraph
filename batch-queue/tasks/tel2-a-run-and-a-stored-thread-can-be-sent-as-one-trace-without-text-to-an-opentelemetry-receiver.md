@@ -1,4 +1,4 @@
-A run, while it runs, and a stored thread, afterwards, can be sent as one trace without any text to an OpenTelemetry receiver the operator names, so that a person can read runs in a trace browser (first build slice of the trace export; owner's decisions of 2026-12-23; issues: none filed)
+A run, while it runs, and a stored thread, afterwards, can be sent as one trace without any text to an OpenTelemetry receiver the operator names, so that a person can read runs in a trace browser (first build slice of the trace export; owner's decisions of 2026-12-23; issues: #100 in part)
 
 Ready (2026-12-23), large, one run, target 45 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests. Every workflow, shipped or created later, gets the export with no work by its author.
 

@@ -1,4 +1,4 @@
-The cost report counts the items of a map as first visits and not as repeats, and splits each unit's cost by step, judge and model, so that a rise in cost can be read from the report and not only from the files (found on 2026-12-25; issues: none filed)
+The cost report counts the items of a map as first visits and not as repeats, and splits each unit's cost by step, judge and model, so that a rise in cost can be read from the report and not only from the files (found on 2026-12-25; issues: #715)
 
 Ready (2026-12-25), small, one run, target 15 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

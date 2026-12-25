@@ -1,4 +1,4 @@
-The CI source tells a run which tests failed, and answers as soon as the jobs that run the asked command have ended, so that a suite that failed in CI is settled by its test names and a run does not wait for jobs that are not its own (follow-up of `s4`, `s5` and `fr1`; issues: none filed)
+The CI source tells a run which tests failed, and answers as soon as the jobs that run the asked command have ended, so that a suite that failed in CI is settled by its test names and a run does not wait for jobs that are not its own (follow-up of `s4`, `s5` and `fr1`; issues: #698)
 
 Ready (2026-12-24), small, one run, target 15 USD. REPOSITORY only: `.github/ci-suite-source.py`, `.github/workflows/ci.yml` only if a name cannot be read otherwise, their tests and the guide's section. No engine or package source changes.
 

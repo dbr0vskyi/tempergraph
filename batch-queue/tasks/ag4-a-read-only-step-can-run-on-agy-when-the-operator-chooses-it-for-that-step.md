@@ -1,4 +1,4 @@
-A read-only step can run on `agy` when the operator chooses that executor for that step, with the engine starting the tool, reading its stream, naming its outcome and refusing whatever the tool cannot hold, so that the first real work moves off the default executor (Antigravity stream, slice 4; related #35, #340)
+A read-only step can run on `agy` when the operator chooses that executor for that step, with the engine starting the tool, reading its stream, naming its outcome and refusing whatever the tool cannot hold, so that the first real work moves off the default executor (Antigravity stream, slice 4; issues: #88 in part; related #35, #340)
 
 Ready (2026-12-24), medium, one run, target 30 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests. PRIORITY: below every request of the self-improvement track (owner, 2026-12-24: "it's lower priority than self improvement related improvements and fixes"); it fills a free place and takes none.
 

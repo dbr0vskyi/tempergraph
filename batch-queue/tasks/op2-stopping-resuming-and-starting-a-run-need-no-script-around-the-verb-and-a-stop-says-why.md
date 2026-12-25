@@ -1,4 +1,4 @@
-Stopping, resuming and starting a run need no script around the verb, and a stop says why, so that what an operator decides reaches the loop and an agent can operate runs with the verbs alone (owner's direction of 2026-12-24; issues: none filed)
+Stopping, resuming and starting a run need no script around the verb, and a stop says why, so that what an operator decides reaches the loop and an agent can operate runs with the verbs alone (owner's direction of 2026-12-24; issues: #707, #691)
 
 Ready (2026-12-24), small to medium, one run, target 25 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

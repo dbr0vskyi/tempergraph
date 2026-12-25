@@ -1,4 +1,4 @@
-What an operator tells a run is read as evidence of what the workflow was missing: every answer, correction and rescue from the session above a run becomes loop input with its source, its class and whether it helped, and guidance that repeats becomes a proposal instead of being given again (owner, 2026-12-24; issues: none filed)
+What an operator tells a run is read as evidence of what the workflow was missing: every answer, correction and rescue from the session above a run becomes loop input with its source, its class and whether it helped, and guidance that repeats becomes a proposal instead of being given again (owner, 2026-12-24; issues: #700)
 
 Ready (2026-12-24), medium to large, one run, target 40 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

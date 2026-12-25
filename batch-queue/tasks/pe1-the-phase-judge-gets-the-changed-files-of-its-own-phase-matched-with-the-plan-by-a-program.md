@@ -1,4 +1,4 @@
-The judge of a phase gets the files that its own phase changed, each already matched with the plan's row by a program, so that a long run is not stopped because a list was cut from the evidence (found on 2026-12-25; issues: none filed)
+The judge of a phase gets the files that its own phase changed, each already matched with the plan's row by a program, so that a long run is not stopped because a list was cut from the evidence (found on 2026-12-25; issues: #695)
 
 Ready (2026-12-25), small, one run, target 12 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
 

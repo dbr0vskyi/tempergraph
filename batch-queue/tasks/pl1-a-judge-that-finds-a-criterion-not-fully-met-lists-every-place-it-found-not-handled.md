@@ -1,4 +1,4 @@
-A judge that finds a criterion not fully met lists every scenario it did not find handled, and the step is told to close all of them and to look for their kin, so that one more edge does not cost one more attempt each time (found by the operator in two runs on 2026-12-25; issues: none filed)
+A judge that finds a criterion not fully met lists every scenario it did not find handled, and the step is told to close all of them and to look for their kin, so that one more edge does not cost one more attempt each time (found by the operator in two runs on 2026-12-25; issues: #713)
 
 Ready (2026-12-25), small to medium, one run, target 20 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
 

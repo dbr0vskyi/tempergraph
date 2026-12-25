@@ -1,4 +1,4 @@
-A case built with a known answer counts for its judge once its answer is recorded, and a package's answers are recorded in one go instead of one criterion at a time (second build slice of the evidence rules; owner's decision of 2026-12-23; issues: none filed)
+A case built with a known answer counts for its judge once its answer is recorded, and a package's answers are recorded in one go instead of one criterion at a time (second build slice of the evidence rules; owner's decision of 2026-12-23; issues: #703)
 
 Ready (2026-12-24), medium, one run, target 30 USD. ENGINE (generic), `plugins/tempergraph`, with the answers of the shipped packages recorded in a commit of its own at the end.
 

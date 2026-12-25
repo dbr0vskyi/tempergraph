@@ -1,4 +1,4 @@
-How each judge behaves is counted from the records of ordinary runs at no model cost, every grade keeps its reason and place, and a judge's repeatable faults become findings that name the criterion, so that an unreliable judge is measured by the loop and not noticed by a person (owner's direction of 2026-12-22; issues: none filed)
+How each judge behaves is counted from the records of ordinary runs at no model cost, every grade keeps its reason and place, and a judge's repeatable faults become findings that name the criterion, so that an unreliable judge is measured by the loop and not noticed by a person (owner's direction of 2026-12-22; issues: #701)
 
 Ready (2026-12-22), medium, one run, target 25 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 

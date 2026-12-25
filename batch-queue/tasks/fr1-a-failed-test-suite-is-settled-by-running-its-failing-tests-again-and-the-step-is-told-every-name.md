@@ -1,4 +1,4 @@
-A failed test suite is settled by running only its failing tests again, here and at the base, instead of the whole suite at the base, the step is told the name of every failing test, and tests that need seconds run before the suite that needs hours, so that a failure made by load or by a forgotten generated file costs minutes and not half a day (found by the operator from the store on 2026-12-24; issues: none filed)
+A failed test suite is settled by running only its failing tests again, here and at the base, instead of the whole suite at the base, the step is told the name of every failing test, and tests that need seconds run before the suite that needs hours, so that a failure made by load or by a forgotten generated file costs minutes and not half a day (found by the operator from the store on 2026-12-24; issues: #690, #591 in part)
 
 Ready (2026-12-24), medium, one run, target 30 USD. PACKAGE, `plugins/temperspec-tgraph`, plus this repository's own declaration (`tempergraph.commands.json`): no engine source changes. If a criterion cannot be met without one, the run stops and asks, naming the missing engine capability.
 

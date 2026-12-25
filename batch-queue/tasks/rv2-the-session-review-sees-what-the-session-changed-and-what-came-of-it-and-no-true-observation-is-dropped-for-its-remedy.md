@@ -1,4 +1,4 @@
-The session review sees what the session changed and what came of it, and no true observation is dropped because of the remedy it names, so that the loop's main spend can point at the defects that matter (measured on 2026-12-24; related #172, #655; issues: none filed)
+The session review sees what the session changed and what came of it, and no true observation is dropped because of the remedy it names, so that the loop's main spend can point at the defects that matter (measured on 2026-12-24; related #172, #655; issues: #705, #661)
 
 Ready (2026-12-24), medium, one run, target 30 USD. ENGINE (generic), `plugins/tempergraph`: no workflow, unit or criterion of a package is named in source or tests; fixtures are made by the tests.
 
@@ -25,6 +25,7 @@ Known to bear on it, read before the plan: `session-review.spec.md` (the view, t
 8. The stored reviews and sessions let the effect be measured again: a verb or a documented way builds the new view for a stored session without starting a model, so that the operator can repeat the measurement on the same 30 sessions (paid, after the landing). The brief's and the view's digests are recorded with each review from now on.
 9. Tests, generic and model-free, each failing at the base: a step whose check failed next; a judge that passed work a later record faults; a session with nothing after it; an observation with a remedy not allowed; a doubled observation; a change larger than the bound; the canary proofs that no text reaches an issue or a pull request.
 10. Every changed behaviour has a spec behaviour with an acceptance criterion a test can decide; each spec stays within 30,720 bytes and 400 lines.
+11. The retry context belongs to the retry (#661). For a retried step the view shows the blockers of the judgement that sent that attempt back, matched by unit, item and attempt, never of a later one; when a failed check caused the retry, no judge's blocker is shown as its cause; the section and SRV-B17 agree on whether fix lines are shown. Tests cover the four rows of the table in #661.
 
 The fails-on-the-base proof is made at the landing review.
 

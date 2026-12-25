@@ -1,4 +1,4 @@
-The code step has cases that measure it, and each case is proven to be decided by what the step does and not by how the case is built, so that the most expensive step of the workflow can be measured before and after a change of its prompt (follows the engine's new step-case form; issues: none filed)
+The code step has cases that measure it, and each case is proven to be decided by what the step does and not by how the case is built, so that the most expensive step of the workflow can be measured before and after a change of its prompt (follows the engine's new step-case form; issues: #706)
 
 Ready (2026-12-24), small to medium, one run, target 18 USD. PACKAGE, `plugins/temperspec-tgraph` only: no engine source changes.
 
