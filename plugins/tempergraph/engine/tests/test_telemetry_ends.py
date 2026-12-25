@@ -174,6 +174,7 @@ def test_a_gate_pause_that_is_stopped_and_then_continued(repo: Path, live: Any) 
     stop = resume(two_step(), "S-1", repo, registry(ex), decision="stop", settings=NO_SLEEP)
     assert stop.exit_code is ExitCode.STOPPED, stop.message
     ex.steps, ex.judges = [DRAFT, REVIEW], [judge(), judge()]
-    done = resume(two_step(), "S-1", repo, registry(ex), settings=NO_SLEEP)
+    done = resume(two_step(), "S-1", repo, registry(ex), decision="retry", settings=NO_SLEEP)
     assert done.exit_code is ExitCode.FINISHED, done.message
-    same_live_and_stored(repo, live, "S-1")
+    stored = same_live_and_stored(repo, live, "S-1")
+    assert sorted(decision(a) for a in named(stored, "answer")) == ["retry", "stop"]
