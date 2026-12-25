@@ -1,4 +1,4 @@
-// tempergraph site: theme toggle, phone menu, copy buttons, docs search, figures that appear in order, the file tabs. The home page's drawings move with line.js. The pages read fully without it.
+// tempergraph site: theme toggle, phone menu, copy buttons, docs search. The home page's drawings move with line.js. The pages read fully without it.
 (function () {
   var root = document.documentElement;
   root.classList.add("js");
@@ -51,45 +51,6 @@
           setTimeout(function () { b.textContent = "Copy"; }, 1600);
         });
       });
-    });
-
-    // Figures that show themselves in order when they come into view, and the files of a workflow.
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.querySelectorAll("[data-reveal]").forEach(function (box) {
-      if (still || !("IntersectionObserver" in window)) return;
-      box.classList.add("wait");
-      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); box.classList.remove("wait"); } }, { threshold: .25 });
-      seen.observe(box);
-    });
-    // The temperspec diagram: a dot takes one route through it, once.
-    document.querySelectorAll(".dg-token").forEach(function (dot) {
-      var route = dot.ownerSVGElement.querySelector(".dg-route");
-      if (still || !route || !("IntersectionObserver" in window)) return;
-      var long = route.getTotalLength(), began = null, follow = true;
-      // On a narrow screen the diagram scrolls sideways: keep the dot in view until the reader scrolls it.
-      var pane = dot.ownerSVGElement.closest(".scroll-x") || dot.ownerSVGElement.parentNode;
-      ["pointerdown", "wheel", "keydown"].forEach(function (n) { pane.addEventListener(n, function () { follow = false; }, { passive: true }); });
-      var step = function (now) {
-        if (began === null) began = now;
-        var p = Math.min(1, (now - began) / 14000), at = route.getPointAtLength(long * p);
-        dot.setAttribute("cx", at.x);
-        dot.setAttribute("cy", at.y);
-        if (follow && pane.scrollWidth > pane.clientWidth) {
-          var d = dot.getBoundingClientRect(), v = pane.getBoundingClientRect();
-          pane.scrollLeft += d.left - v.left - v.width / 2;
-        }
-        if (p < 1) requestAnimationFrame(step);
-      };
-      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); dot.classList.add("go"); requestAnimationFrame(step); } }, { threshold: .5 });
-      seen.observe(pane);
-    });
-    document.querySelectorAll("[data-files]").forEach(function (box) {
-      var open = function (name) {
-        box.querySelectorAll("pre").forEach(function (p) { p.hidden = p.getAttribute("data-name") !== name; });
-        box.querySelectorAll("[data-file]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-file") === name ? "true" : "false"); });
-      };
-      box.querySelectorAll("[data-file]").forEach(function (b) { b.addEventListener("click", function () { open(b.getAttribute("data-file")); }); });
-      open(box.querySelector("[aria-pressed=true]").getAttribute("data-file"));
     });
 
     var wrap = document.querySelector(".doc-nav-wrap");

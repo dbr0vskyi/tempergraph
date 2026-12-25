@@ -38,7 +38,7 @@
 <section class="l-hero l-wrap" aria-labelledby="h1">
   <div class="l-say">
     <h1 id="h1">An open-source workflow engine for AI agents</h1>
-    <p>You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.</p>
+    <p>Agents say “done” when the work isn’t. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.</p>
     <p class="l-form">A free command-line tool and Claude Code plugin for macOS and Linux. Built on LangGraph. Early version.</p>
     <p class="l-act"><a class="l-go" href="#start">Get started</a><a class="l-gh" href="https://github.com/dbr0vskyi/tempergraph">GitHub</a></p>
   </div>
@@ -51,12 +51,31 @@
   </figure>
 </section>
 
-<section class="l-doc l-white" aria-labelledby="h2">
+<section class="l-real l-white" id="a-real-run" aria-labelledby="h2">
+  <div class="l-wrap" data-clock>
+    <div class="l-tale">
+      <h2 id="h2"><span>The agent said “done”.</span> <span>One of its tests tested nothing.</span></h2>
+      <p>On 30 November an agent finished a small task on this project. One of its 43 tests could never fail. A script and a judge let it pass. A fresh reviewer, whose one job is to look for problems, sent it back.</p>
+      <div class="l-t43"><!-- include: home-tests --><p>43 tests, one of them empty</p></div>
+    </div>
+    <figure class="l-clock" role="group" aria-labelledby="alt2">
+      <div class="visually-hidden" id="alt2"><p>The run on its own clock, 11 minutes 12 seconds from start to finish.</p><ul><li>0:29, script, sent back: the task note names a folder it hadn’t listed.</li><li>4:31, stop, asked: a test command can’t start. Answered in 34 seconds.</li><li>8:13, fresh reviewer, sent back: finds the test that proves nothing.</li><li>9:28, agent, fixed: the test now does its job.</li><li>11:12, done: checked once more and handed over.</li></ul></div>
+      <!-- include: home-clock -->
+    </figure>
+    <div class="l-after">
+      <p>Times from the run’s commits and records. Two smaller retries aren’t marked. An agent gave the answer.</p>
+      <p class="l-links"><a href="https://github.com/dbr0vskyi/tempergraph/commit/b4e8ceff531251358e79503ff3c158b762965c89">The review</a><a href="https://github.com/dbr0vskyi/tempergraph/commit/bace8ffa595a6919c831a79a0450e592b2987d4a">The fix</a></p>
+      <p class="l-play"><button class="l-pause" type="button" aria-label="Pause the clock">Pause</button></p>
+    </div>
+  </div>
+</section>
+
+<section class="l-doc" aria-labelledby="h3">
   <div class="l-wrap" data-flow>
-    <h2 id="h2">Work can branch, go back and stop, so it is a graph</h2>
+    <h2 id="h3">Work can branch, go back and stop, so it is a graph</h2>
     <div class="l-how">
-    <figure role="group" aria-labelledby="alt2">
-      <div class="visually-hidden" id="alt2"><p>One document moves through the graph. Outline, a script step, then a check. Draft, a Claude Code step, then a check and a judge. A problem found by either sends it back to draft with the reason; when the tries are spent the run stops and asks you. A branch sends a minor rewrite to done and a major one to review. Review is a fresh Claude Code session, read by a judge. Then the run always stops and asks you: your yes finishes it, or you send it back to draft.</p></div>
+    <figure role="group" aria-labelledby="alt3">
+      <div class="visually-hidden" id="alt3"><p>One document moves through the graph. Outline, a script step, then a check. Draft, a Claude Code step, then a check and a judge. A problem found by either sends it back to draft with the reason; when the tries are spent the run stops and asks you. A branch sends a minor rewrite to done and a major one to review. Review is a fresh Claude Code session, read by a judge. Then the run always stops and asks you: your yes finishes it, or you send it back to draft.</p></div>
       <!-- include: home-doc -->
     </figure>
     <ul class="l-why"><!-- include: home-why --></ul>
@@ -68,25 +87,6 @@
       <button class="l-pause" type="button" aria-label="Pause the document's run">Pause</button>
     </div>
     <ol class="l-frames"><!-- include: home-frames --></ol>
-  </div>
-</section>
-
-<section class="l-real" id="a-real-run" aria-labelledby="h3">
-  <div class="l-wrap" data-clock>
-    <div class="l-tale">
-      <h2 id="h3"><span>The agent said “done”.</span> <span>One of its tests tested nothing.</span></h2>
-      <p>On 30 November an agent finished a small task on this project. One of its 43 tests could never fail. A script and a judge let it pass. A fresh reviewer, whose one job is to look for problems, sent it back.</p>
-      <div class="l-t43"><!-- include: home-tests --><p>43 tests, one of them empty</p></div>
-    </div>
-    <figure class="l-clock" role="group" aria-labelledby="alt3">
-      <div class="visually-hidden" id="alt3"><p>The run on its own clock, 11 minutes 12 seconds from start to finish.</p><ul><li>0:29, script, sent back: the task note names a folder it hadn’t listed.</li><li>4:31, stop, asked: a test command can’t start. Answered in 34 seconds.</li><li>8:13, fresh reviewer, sent back: finds the test that proves nothing.</li><li>9:28, agent, fixed: the test now does its job.</li><li>11:12, done: checked once more and handed over.</li></ul></div>
-      <!-- include: home-clock -->
-    </figure>
-    <div class="l-after">
-      <p>Times from the run’s commits and records. Two smaller retries aren’t marked. An agent gave the answer.</p>
-      <p class="l-links"><a href="https://github.com/dbr0vskyi/tempergraph/commit/b4e8ceff531251358e79503ff3c158b762965c89">The review</a><a href="https://github.com/dbr0vskyi/tempergraph/commit/bace8ffa595a6919c831a79a0450e592b2987d4a">The fix</a></p>
-      <p class="l-play"><button class="l-pause" type="button" aria-label="Pause the clock">Pause</button></p>
-    </div>
   </div>
 </section>
 

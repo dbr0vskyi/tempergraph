@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <!-- include: head -->
+<link rel="stylesheet" href="{root}assets/line.css">
 <title>temperspec: from a task to a pull request, with the proof named first</title>
 <meta name="description" content="temperspec is a coding workflow for tempergraph. You give it a task with acceptance criteria. It updates the specs, names the test that will prove each criterion, writes the code and opens a draft pull request.">
 <link rel="canonical" href="{site}temperspec/">
@@ -13,225 +14,91 @@
 <body>
 <!-- include: header -->
 
-<main id="main" class="home tone-blue">
+<main id="main" class="line">
+<section class="l-hero l-even l-wrap" aria-labelledby="h1">
+  <div class="l-say">
+    <h1 id="h1">Name the test first. Then write the code.</h1>
+    <p>temperspec is a coding workflow that runs on tempergraph. You say what must be true when a task is done. It updates the specs, names a test for each point, writes the code and opens a draft pull request.</p>
+    <p class="l-form">Free and open source. I build tempergraph with it.</p>
+    <p class="l-act"><a class="l-go" href="#start">Run it on a task</a><a class="l-gh" href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/temperspec-tgraph">The code</a></p>
+  </div>
+  <figure>
+    <ol class="l-thread" aria-label="One criterion, followed through a real run">
+      <li><!-- include: glyph-sheet --><div><h2>Your task asks</h2><p><b>AC 3.</b> A run whose plan removes a file ends with the file gone and no pause.</p></div></li>
+      <li><!-- include: glyph-sheet --><div><h2>The spec says</h2><p>When a session ends, the workflow removes that file before the check reads the workspace.</p></div></li>
+      <li><!-- include: glyph-sheet --><div><h2>The plan names the test</h2><p><code>test_file_removal_run.py</code></p></div></li>
+      <li><!-- include: glyph-agent --><div><h2>The test carries the number</h2><p><code># FRM-AC2, AC 3</code></p></div></li>
+      <li><!-- include: glyph-script --><div><h2>A script runs it</h2><p>The agent’s word isn’t used.</p></div></li>
+      <li><!-- include: glyph-you --><div><h2>You read the pull request</h2></div></li>
+    </ol>
+    <figcaption>From <a href="https://github.com/dbr0vskyi/tempergraph/pull/265">pull request 265</a>, shortened. It wasn’t perfect: two test jobs failed on it afterwards and needed another fix.</figcaption>
+  </figure>
+</section>
 
-<section class="h-hero">
-  <div class="wrap">
-    <h1><span>Name the test first.</span> <span>Then write the code.</span></h1>
-    <div class="h-hero-grid">
-      <div class="h-pitch">
-        <p>temperspec turns a written task into tested code. You list what must be true when it’s done. It settles how each point will be proved, writes the code, and shows you what was checked.</p>
-        <p>It’s a workflow that runs on tempergraph, and I build tempergraph with it.</p>
-        <div class="ctas">
-          <a class="btn btn-dark" href="#start">Run it on a task</a>
-          <a class="btn btn-line" href="#measured">What it costs</a>
-        </div>
-        <p class="h-small">Free, Apache 2.0. <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/temperspec-tgraph">Every prompt and check is in the repository.</a></p>
-      </div>
-      <figure class="sheet">
-        <p class="sheet-top">One criterion, followed through a real run</p>
-        <ol class="thread seq" data-reveal>
-          <li class="by-you"><b>The task asks</b><p>3. A fixture run whose plan removes a file ends with the file gone and no pause.</p></li>
-          <li><b>The spec says</b><p>When a session ends and a removal row is marked, the workflow removes that file before the check reads the workspace.</p></li>
-          <li><b>The plan names the proof, before any code</b><pre>AC 3 | tests/test_file_removal_run.py</pre></li>
-          <li><b>The test carries the number</b><pre>def test_frm_ac2_a_marked_removal_row_ends_
-        with_the_file_absent_and_no_pause(…):
-    # FRM-AC2, AC 3</pre></li>
-          <li class="by-script"><b>A script runs it</b><p>The agent’s word isn’t used. The gate runs the command from the plan itself.</p></li>
-          <li class="by-you"><b>You read the pull request</b><p>“The gates of the run checked this change; a person has not yet read it.”</p></li>
-        </ol>
-        <figcaption>From <a href="https://github.com/dbr0vskyi/tempergraph/pull/265">pull request 265</a>, 28 November 2026. Entries are shortened, and “fixture” means the test uses a stand-in for the model. The gates didn’t catch everything: two test jobs failed on the pull request afterwards and needed another fix.</figcaption>
-      </figure>
-    </div>
+<section class="l-white l-doc" id="flow" aria-labelledby="h2">
+  <div class="l-wrap">
+    <h2 id="h2">A big task takes the whole graph. A small fix goes straight to code.</h2>
+    <div class="l-full" role="img" aria-label="Your task goes to triage, which sorts it. For each gap a reading session looks for the answer; what only you can decide comes to you in one stop. Then come the specs, a plan that names each test, the code with tests first, a check that runs your tests, a review by a fresh reader, a last check of the whole result, and a pull request. A small fix goes from triage straight to code. A problem found in review sends the work back once. If something the task asked for is missing, it goes back to the step that owes it."><!-- include: spec-graph --></div>
+    <p class="l-under">Simplified: every step also has its own check, and most can send work back. A “small fix” that touches more than 2 code files or 200 lines goes back to be planned.</p>
   </div>
 </section>
 
-<section id="problem">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>A spec doesn’t check itself.</h2>
-      <p>You can already ask an agent to write a spec first. Then the same agent writes the code and tells you the two match. This is what went wrong for me, and what temperspec does about it.</p>
-    </div>
-    <div class="parts" id="answer">
-      <div class="part">
-        <p class="part-why">“All criteria done,” says the report.</p>
-        <div><h3 class="by-script">A proof table</h3><p>The plan ends with a table: for each criterion, the test file that will prove it and the command that runs it. After the coding step a script runs those commands, and checks that a test carries the criterion’s number and isn’t skipped.</p></div>
-      </div>
-      <div class="part">
-        <p class="part-why">The tests pass, and one of them tests nothing.</p>
-        <div><h3 class="by-judge">A reader who hasn’t seen the plan</h3><p>A fresh session gets the change, the criteria and the repository. It doesn’t get the plan, the coding agent’s report or any earlier verdict. If it finds something that blocks, the work goes back once. The second time, the run stops and asks you. <a href="../index.html#a-real-run">It caught this one.</a></p></div>
-      </div>
-      <div class="part">
-        <p class="part-why">The spec says one thing, the code another.</p>
-        <div><h3>One order of who’s right</h3><p>The task’s criteria come first, then specs and decision records, then the plan, then the code. The lower one is the mistake. A code change that makes a spec false changes the spec in the same run.</p></div>
-      </div>
-      <div class="part">
-        <p class="part-why">Two lines of spec changed, and ten files with them.</p>
-        <div><h3 class="by-script">Specs with no bookkeeping</h3><p>No version, date, status or change log inside a spec, because git has all that. Links use an id that never changes. A script rejects a spec that breaks the format.</p></div>
-      </div>
-      <div class="part">
-        <p class="part-why">It guessed, and you found out in review.</p>
-        <div><h3 class="by-you">One set of questions, up front</h3><p>The run first looks for answers in the code, the documents and public sources. What only you can decide comes to you in one pause, with options and a default. <a href="#owner">You can also turn the pause off.</a></p></div>
-      </div>
-      <div class="part">
-        <p class="part-why">Forty files changed. Where do you start?</p>
-        <div><h3>A pull request that says what to read</h3><p>It lists the criteria, the behaviours that changed in each spec, the decisions taken, and the assumptions to confirm. A script writes it from the run’s own files.</p></div>
-      </div>
-    </div>
+<section id="answer" aria-labelledby="h3">
+  <div class="l-wrap">
+    <h2 id="h3">What went wrong for me, and what checks it now</h2>
+    <ul class="l-why"><li><!-- include: glyph-script --><p><strong>“All criteria done.”</strong> A script runs the test named for each point. The report doesn’t count.</p></li><li><!-- include: glyph-agent --><p><strong>A test that tested nothing.</strong> A fresh reader checks the change and never sees the plan. <a href="../index.html#a-real-run">It caught this one.</a></p></li><li><!-- include: glyph-you --><p><strong>It guessed.</strong> What only you can decide comes in one stop, with options and a default.</p></li><li><!-- include: glyph-sheet --><p><strong>Spec and code disagreed.</strong> A change that makes a spec false must change the spec too.</p></li><li><!-- include: glyph-sheet --><p><strong>Forty files changed.</strong> The pull request says what to read first, and what was assumed.</p></li></ul>
   </div>
 </section>
 
-<section class="alt" id="flow">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>What happens between the task and the pull request.</h2>
-      <p>Work out what’s asked, settle the design, plan the proof, write the code, have it read by someone fresh. A small diamond is a gate: the step before it has to pass before the run goes on, or stop for an answer. Solid lines go forward. Dashed lines are trips back, which a gate can order by itself.</p>
-    </div>
-    <figure class="figure">
-      <div class="scroll-x">
-      <svg class="dg" viewBox="0 0 1000 420" role="img" aria-labelledby="tf-t tf-d">
-        <title id="tf-t">The temperspec flow</title>
-        <desc id="tf-d">Prepare, a script, sets up the repository. Triage writes the triage note and picks the route: a small fix goes straight to code, then review, in the quick lane. Otherwise read-only reading sessions, three at a time, read each gap; one optional pause asks the owner; discovery writes the specs, decision records and research notes; plan writes the plan with its proof table. The switch code_mode picks single, straight to code, or phases, through expand and one session per phase. Then regeneration, a script; the independent review; the outcome gate; and the draft pull request. A blocking review finding sends the run back to code; the outcome gate sends it back to the step that serves an unmet criterion.</desc>
-        <defs>
-          <marker id="f-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker>
-          <marker id="f-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-back"/></marker>
-          <marker id="f-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-pause"/></marker>
-          <marker id="f-o" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-ok"/></marker>
-        </defs>
-                <rect x="20" y="60" width="96" height="52" rx="10" class="b-steel dash"/><text x="68" y="82" class="t" text-anchor="middle">prepare</text><text x="68" y="100" class="ts" text-anchor="middle">script</text>
-        <rect x="146" y="60" width="104" height="52" rx="10" class="b-bronze"/><text x="198" y="82" class="t" text-anchor="middle">triage</text><text x="198" y="100" class="ts" text-anchor="middle">gaps, route</text>
-        <rect x="292" y="54" width="112" height="52" rx="10" class="b-bronze" opacity=".55"/>
-        <rect x="286" y="60" width="112" height="52" rx="10" class="b-bronze"/><text x="342" y="82" class="t" text-anchor="middle">read a gap</text><text x="342" y="100" class="ts" text-anchor="middle">read-only, ×3</text>
-        <rect x="438" y="60" width="104" height="52" rx="10" class="b-purple"/><text x="490" y="82" class="t" text-anchor="middle">ask owner</text><text x="490" y="100" class="ts" text-anchor="middle">if needed</text>
-        <rect x="572" y="60" width="112" height="52" rx="10" class="b-bronze"/><text x="628" y="82" class="t" text-anchor="middle">discovery</text><text x="628" y="100" class="ts" text-anchor="middle">specs, records</text>
-        <rect x="714" y="60" width="104" height="52" rx="10" class="b-bronze"/><text x="766" y="82" class="t" text-anchor="middle">plan</text><text x="766" y="100" class="ts" text-anchor="middle">+ proof table</text>
-        <path class="dg-route" d="M68 86H880V160H398V272H686C680 346 400 346 390 298V272H949" fill="none"/>
-        <path d="M116 86 H143" class="ln" marker-end="url(#f-a)"/>
-        <path d="M250 86 H283" class="ln" marker-end="url(#f-a)"/>
-        <path d="M398 86 H435" class="ln" marker-end="url(#f-a)"/>
-        <path d="M542 86 H569" class="ln" marker-end="url(#f-a)"/>
-        <path d="M684 86 H711" class="ln" marker-end="url(#f-a)"/>
-        <path d="M818 86 H857" class="ln" marker-end="url(#f-a)"/>
-        <path d="M262 80 l5 5 -5 5 -5 -5z" class="gate"/>
-        <path d="M696 80 l5 5 -5 5 -5 -5z" class="gate"/>
-        <path d="M830 80 l5 5 -5 5 -5 -5z" class="gate"/>
-        <path d="M410 80 l5 5 -5 5 -5 -5z" class="gate"/>
-        <path d="M880 64 L902 86 L880 108 L858 86 Z" class="gate"/>
-        <text x="880" y="54" class="tm" text-anchor="middle">code_mode</text>
-        <text x="628" y="132" class="ts" text-anchor="middle">a docs-only run ends here</text>
-
-        <path d="M880 108 V160 H398 V242" class="ln ok" marker-end="url(#f-o)"/>
-        <text x="640" y="153" class="ts" style="fill:var(--a-blue)">single: the whole plan in one session</text>
-        <path d="M880 108 V186 H70 V242" class="ln ok" marker-end="url(#f-o)"/>
-        <text x="96" y="179" class="ts" style="fill:var(--a-blue)">phases: a plan over the complexity limits</text>
-        <path d="M198 112 V214 H372 V242" class="ln" style="stroke:var(--a-straw)" marker-end="url(#f-a)"/>
-        <text x="206" y="230" class="ts" style="fill:var(--a-straw)">quick lane</text>
-
-                <rect x="20" y="246" width="100" height="52" rx="10" class="b-bronze"/><text x="70" y="268" class="t" text-anchor="middle">expand</text><text x="70" y="286" class="ts" text-anchor="middle">task rows</text>
-        <rect x="156" y="240" width="112" height="52" rx="10" class="b-bronze" opacity=".55"/>
-        <rect x="150" y="246" width="112" height="52" rx="10" class="b-bronze"/><text x="206" y="268" class="t" text-anchor="middle">phase</text><text x="206" y="286" class="ts" text-anchor="middle">tests first, commit</text>
-        <rect x="334" y="246" width="104" height="52" rx="10" class="b-bronze"/><text x="386" y="268" class="t" text-anchor="middle">code</text><text x="386" y="286" class="ts" text-anchor="middle">tests first</text>
-        <rect x="474" y="246" width="116" height="52" rx="10" class="b-steel dash"/><text x="532" y="268" class="t" text-anchor="middle">regeneration</text><text x="532" y="286" class="ts" text-anchor="middle">script</text>
-        <rect x="622" y="246" width="128" height="52" rx="10" class="b-purple"/><text x="686" y="268" class="t" text-anchor="middle">independent</text><text x="686" y="286" class="ts" text-anchor="middle">review, read-only</text>
-        <rect x="782" y="246" width="104" height="52" rx="10" class="b-straw"/><text x="834" y="268" class="t" text-anchor="middle">outcome</text><text x="834" y="286" class="ts" text-anchor="middle">gate</text>
-        <rect x="910" y="252" width="78" height="40" rx="10" class="term"/><text x="949" y="277" class="term-t" text-anchor="middle">draft PR</text>
-        <path d="M120 272 H147" class="ln" marker-end="url(#f-a)"/>
-        <path d="M262 272 H331" class="ln" marker-end="url(#f-a)"/>
-        <path d="M438 272 H471" class="ln" marker-end="url(#f-a)"/>
-        <path d="M590 272 H619" class="ln" marker-end="url(#f-a)"/>
-        <path d="M750 272 H779" class="ln" marker-end="url(#f-a)"/>
-        <path d="M886 272 H907" class="ln" marker-end="url(#f-a)"/>
-        <path d="M450 266 l5 5 -5 5 -5 -5z" class="gate"/>
-        <path d="M280 266 l5 5 -5 5 -5 -5z" class="gate"/>
-        <path d="M762 266 l5 5 -5 5 -5 -5z" class="gate"/>
-
-        <path d="M680 298 C680 346 400 346 390 302" class="ln back" marker-end="url(#f-b)"/>
-        <text x="535" y="350" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">blocking finding: back to code</text>
-        <path d="M834 298 C834 390 210 392 204 302" class="ln back" marker-end="url(#f-b)"/>
-        <text x="520" y="394" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">unmet criterion: back to the step that serves it</text>
-      <circle class="dg-token" r="9" cx="949" cy="272"/></svg>
-      </div>
-      <figcaption>The orange dot follows one possible run, sent back once by the review. Redrawn from the output of <code>tempergraph graph temperspec</code>. Brown boxes and the independent review are model sessions, grey dashed boxes are scripts. Small diamonds are gates, and the large one picks one coding session or several. Left out: first-time setup of a repository, a short version of discovery, the direct way from triage to the plan, two gates, and most of the trips back.</figcaption>
-    </figure>
-
-    <div class="h-sub" id="lanes">
-      <h2>A small fix takes the short way.</h2>
-      <p>Triage proposes a lane. After the coding step a script measures the real change, and a “small fix” that grew past the limits goes back to be planned properly. A run never moves to a lighter lane.</p>
-    </div>
-    <div class="scroll-x" tabindex="0" role="region" aria-label="The three lanes">
-    <table class="jobs">
-      <thead><tr><td></td><th scope="col">Quick</th><th scope="col">Standard</th><th scope="col">Full</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">For</th><td data-job="Quick">A small fix</td><td data-job="Standard">An ordinary change</td><td data-job="Full">A big plan: for example, more than 3 phases, 12 task rows or 10 files</td></tr>
-        <tr><th scope="row">Steps</th><td data-job="Quick">Triage, code, review</td><td data-job="Standard">Triage, discovery, plan, code, review</td><td data-job="Full">Triage, discovery, plan, then one session per phase, code, review</td></tr>
-        <tr><th scope="row" class="by-script">A script holds it to</th><td data-job="Quick">3 criteria, 2 code files, 200 changed lines and a small spec edit at most</td><td data-job="Standard">The limits in the plan rule</td><td data-job="Full">Each phase’s own rows, before the next one starts</td></tr>
-      </tbody>
-    </table>
-    </div>
-  </div>
-</section>
-
-<section id="owner">
-  <div class="wrap h-fit">
-    <div class="h-head">
-      <h2>How much should it ask you?</h2>
-      <p>You choose with one setting. Whichever you pick, each open decision is written down with its options, a default, and what it costs if the default is wrong.</p>
-    </div>
-    <dl class="fit">
-      <div class="us"><dt>Once, for what only you can decide <code>blocking</code></dt><dd>The default. One planned pause, before the specs are written, and none if there’s nothing to ask.</dd></div>
-      <div><dt>Never <code>never</code></dt><dd>For overnight runs. It takes every default and lists them in the pull request under “Assumptions to confirm”. It still stops for other reasons, such as a gate that’s out of tries or a spent budget.</dd></div>
-      <div><dt>Once, and show me your reading <code>always</code></dt><dd>The same pause, plus what it understood from the code for each gap, for you to mark right or wrong.</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="alt" id="measured">
-  <div class="wrap h-improve">
+<section class="l-white" id="measured" aria-labelledby="h4">
+  <div class="l-wrap l-two">
     <div>
-      <h2>About $20 a task, half of it spent before the plan.</h2>
-      <p>That’s the median of 203 tasks on this project, 25 November to 25 December, as Claude Code reports the cost. It includes retries, reviews and judges. The statistics page shows $15.52, because it uses the engine’s own estimate.</p>
-      <p>The 14 tasks that used the newer Sonnet 5.6, from 23 December on, cost far more: a median of $48. They were different tasks, so I can’t say how much of that is the model.</p>
-      <p>Reading the code for gaps and writing the specs is the expensive part. Coding costs less but takes about 60% of the working time, test suite included.</p>
-      <p><strong>What the money buys.</strong> Specs that stay current, a test named for every criterion, and a record of what was checked. If you don’t need those, you don’t need this workflow.</p>
-      <p><strong>It still needs someone.</strong> 137 of the 203 tasks stopped at least once for something other than a planned question: tries used up, a spent budget, a problem with the machine. An agent I put in charge answered most of those.</p>
-      <p><strong>What isn’t shown yet.</strong> None of its judges has passed its bar yet. Only the review judge has been scored, on made-up cases whose labels I confirmed in bulk. All 203 tasks are from one project, which is this one. And I let most runs stop at a pushed branch, so only one of them opened its own pull request.</p>
-      <p><a href="../stats/index.html">See the run statistics</a></p>
+      <h2 id="h4">About $20 a task, half of it before the plan</h2>
+      <p>The median of 203 tasks on this project, 25 November to 25 December, as Claude Code reports it. Retries, reviews and judges are in it. 14 recent tasks that used Sonnet 5.6 cost far more: a median of $48.</p>
+      <p><strong>It still needs someone.</strong> 137 of the 203 stopped at least once for something unplanned. An agent I put in charge answered most of those.</p>
+      <p><strong>Not shown yet.</strong> No judge has passed its bar, and all 203 tasks come from one project. I let most runs stop at a pushed branch, so only one of them opened its own pull request.</p>
+      <p class="l-links"><a href="{root}stats/index.html">Statistics</a></p>
     </div>
-    <figure>
-      <figcaption class="fig-title"><b>Where $4,597 went, over 203 tasks</b></figcaption>
-      <ul class="bars" data-reveal aria-label="Reported spend by step over 203 tasks, in US dollars">
-        <li><span class="lab">Discovery</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">$1,571</span></li>
-        <li><span class="lab">Coding by phase</span><span class="track"><span class="fill" style="width:46.9%"></span></span><span class="val">$737</span></li>
-        <li><span class="lab">Reading for gaps</span><span class="track"><span class="fill" style="width:45%"></span></span><span class="val">$707</span></li>
-        <li><span class="lab">Planning</span><span class="track"><span class="fill" style="width:38.4%"></span></span><span class="val">$603</span></li>
-        <li><span class="lab">Coding</span><span class="track"><span class="fill" style="width:36.6%"></span></span><span class="val">$575</span></li>
-        <li><span class="lab">Review</span><span class="track"><span class="fill" style="width:15.6%"></span></span><span class="val">$245</span></li>
-        <li><span class="lab">Triage, final gate</span><span class="track"><span class="fill" style="width:10.2%"></span></span><span class="val">$160</span></li>
-      </ul>
-      <p class="h-small">Each step’s sessions, retries and judges together. Counted from the <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats/accumulated">published run records</a>. Three tasks have no full cost record, so the real total is a little higher.</p>
-    </figure>
+    <figure><figcaption>Where $4,597 went. Blue: reading and specs</figcaption><!-- include: spec-cost --></figure>
   </div>
 </section>
 
-<section id="start">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Run it on a task.</h2>
-      <p>You need macOS or Linux, Python 3.11 or newer, a signed-in <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>, and a git repository with at least one commit. To open the pull request it also needs a remote named <code>origin</code> and a signed-in <a href="https://cli.github.com/"><code>gh</code></a>. Without them it stops at the branch and tells you what’s left to do by hand.</p>
-    </div>
-    <div class="h-start">
+<section id="owner" aria-labelledby="h5">
+  <div class="l-wrap">
+    <h2 id="h5">You choose how much it asks</h2>
+    <ul class="l-three">
+      <li><h3><code>blocking</code></h3><p>One stop before the specs, for what only you can decide. This is the default.</p></li>
+      <li><h3><code>never</code></h3><p>For overnight runs. It takes each default and lists them in the pull request. It can still stop when something breaks or runs out.</p></li>
+      <li><h3><code>always</code></h3><p>The same stop, and you also mark what it understood as right or wrong.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="l-white" id="start" aria-labelledby="h6">
+  <div class="l-wrap">
+    <h2 id="h6">Run it on a task</h2>
+    <div class="l-two l-steps">
       <div>
-        <h3>Install, once per machine</h3>
-        <div class="code">
-          <div class="bar"><span>terminal</span><button class="copy" type="button">Copy</button></div>
-<pre>claude plugin marketplace add dbr0vskyi/tempergraph
-claude plugin install tempergraph@tempergraph
-claude plugin install temperspec-tgraph@tempergraph
-LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
-"$LAUNCHER" install --add-to-path</pre>
-        </div>
-        <p class="h-small">The last line builds the engine, registers every workflow plugin you’ve installed, and changes your PATH. Run it again after adding a workflow. Then open a new terminal: <code>tempergraph list</code> must show temperspec.</p>
-        <details class="more">
+        <h3>Once per machine</h3>
+        <div class="l-cmds code"><button class="copy" type="button">Copy</button><pre tabindex="0" aria-label="Commands to install"><code><span>claude plugin marketplace add dbr0vskyi/tempergraph</span>
+<span>claude plugin install tempergraph@tempergraph</span>
+<span>claude plugin install temperspec-tgraph@tempergraph</span>
+<span>LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph <i>| sort -V | tail -1)</i></span>
+<span>"$LAUNCHER" install --add-to-path</span></code></pre></div>
+        <p>Then open a new terminal. You need macOS or Linux, Python 3.11 or newer, git and a signed-in Claude Code. The pull request also needs a remote named <code>origin</code> and a signed-in <code>gh</code>.</p>
+      </div>
+      <div>
+        <h3>In your repository</h3>
+        <div class="l-cmds code"><button class="copy" type="button">Copy</button><pre tabindex="0" aria-label="Commands to start a run"><code><span>echo '.tempergraph/' >> .gitignore</span>
+<span>git add .gitignore tasks/expiry.md</span>
+<span>git commit -m "chore: add the first task"</span>
+<span>tempergraph run temperspec --check tasks/expiry.md</span>
+<span>tempergraph run temperspec tasks/expiry.md</span></code></pre></div>
+        <p>Number the criteria in your task file: “AC 1: …”. The <code>--check</code> line spends nothing. If a run pauses, <code>tempergraph attention</code> says why.</p>
+      </div>
+    </div>
+    <p class="l-warn"><strong>Two things to know.</strong> The first run in a repository costs extra, because it adds document rules and writes starting specs: name the folder you care about, or it reads them all. And problems the engine finds are filed in the public tempergraph repository from your account, without your request or code; <code>--dry-run</code> turns that off.</p>
+    <details class="more">
           <summary>Or paste one prompt into Claude Code</summary>
           <div class="code"><div class="bar"><span>prompt</span><button class="copy" type="button">Copy</button></div>
 <pre>Set up tempergraph on this machine from https://github.com/dbr0vskyi/tempergraph, with the temperspec workflow. Do these steps in order, run each command yourself, and stop and tell me if one fails:
@@ -241,40 +108,12 @@ LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergra
 4. In the current repository, add .tempergraph/ to .gitignore and show me the change without committing it.
 5. Tell me the command that starts my first run, and that a new terminal is needed before tempergraph is on its PATH.</pre></div>
         </details>
-      </div>
-      <div>
-        <h3>Then, in your repository</h3>
-        <div class="code">
-          <div class="bar"><span>terminal</span><button class="copy" type="button">Copy</button></div>
-<pre>echo '.tempergraph/' &gt;&gt; .gitignore
-git add .gitignore tasks/expiry.md
-git commit -m "chore: add the first task"
-tempergraph run temperspec --check tasks/expiry.md
-tempergraph run temperspec tasks/expiry.md</pre>
-        </div>
-        <p class="h-small">The <code>--check</code> line spends nothing. The task is a file, or the text itself in quotes. Number its criteria: “AC 1: …”. A run works on a copy of your last commit, so commit the task file first.</p>
-        <p><strong>The first run in a repository costs extra.</strong> It adds the document rules and a note to CLAUDE.md, and writes starting specs. Name the folder you care about, or it reads them all. If the project isn’t Python, list your test commands in <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/temperspec-tgraph/docs/specs/repository-commands.spec.md"><code>tempergraph.commands.json</code></a> first.</p>
-        <p>If it stops with a question, <code>tempergraph attention</code> shows what’s waiting. <a href="{root}docs/running-workflows/index.html">Running workflows</a> covers every kind of pause.</p>
-        <p><strong>It files issues in public.</strong> By default, problems the engine finds in a run go to the tempergraph repository, from your GitHub account. They hold the task’s name, ids, numbers and machine details, never your request or code. Add <code>--dry-run</code> to keep them on your machine. <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/temperspec-tgraph/README.md#what-a-run-files">What a run files</a></p>
-      </div>
-    </div>
-
-    <div class="h-sub">
-      <h2>It also helps outside a run.</h2>
-      <p>The plugin adds six skills to your own Claude Code sessions.</p>
-    </div>
-    <dl class="cols">
-      <div><dt><code>task</code></dt><dd>Turn a rough idea into a task with numbered criteria, and start the run</dd></div>
-      <div><dt><code>answer</code></dt><dd>Go through a paused run’s questions and resume it</dd></div>
-      <div><dt><code>extract</code></dt><dd>Write the spec for code that has none</dd></div>
-      <div><dt><code>groom</code></dt><dd>Bring old specs up to the rules without losing a requirement</dd></div>
-      <div><dt><code>review</code></dt><dd>Take a second look at a plan, or at a finished change</dd></div>
-      <div><dt><code>setup</code></dt><dd>Install or update the rules for how documents are written</dd></div>
-    </dl>
-    <p class="h-after">Doesn’t fit the way your team works? <a href="../build-a-workflow/index.html">Build your own</a>. temperspec has no special access to the engine; it’s a package like any other.</p>
+    <details class="more"><summary>Six skills for your own Claude Code sessions</summary>
+      <dl class="l-skills"><dt>task</dt><dd>Turn a rough idea into a task with numbered criteria, and start the run</dd><dt>answer</dt><dd>Go through a stopped run’s questions and resume it</dd><dt>extract</dt><dd>Write the spec for code that has none</dd><dt>groom</dt><dd>Bring old specs up to the rules without losing a requirement</dd><dt>review</dt><dd>Take a second look at a plan or a finished change</dd><dt>setup</dt><dd>Install or update the rules for how documents are written</dd></dl>
+    </details>
+    <p class="l-links l-end"><a href="{root}docs/running-workflows/index.html">Running workflows</a><a href="{root}build-a-workflow/index.html">Build your own instead</a></p>
   </div>
 </section>
-
 </main>
 
 <!-- include: footer -->
