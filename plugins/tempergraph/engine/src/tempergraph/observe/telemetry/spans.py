@@ -8,7 +8,7 @@ missing list and never filled in. No record field that holds text is read into a
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -78,6 +78,7 @@ class _Attempt:
 class _Session:
     span: Span
     seq: int
+    segment: int
     kind: str
     key: str
     unit: str | None
@@ -146,6 +147,8 @@ class _Builder:
         self.judged: dict[tuple[str, str | None], Mapping[str, Any]] = {}
         self.last_gate: dict[str, Span] = {}
         self.pauses: dict[str, tuple[float, Span | None]] = {}
+        self.early: dict[int, list[Mapping[str, Any]]] = {}
+        self.breaks: list[tuple[int, str, float]] = []  # operator breakpoints not yet answered: segment, unit, time
         self.outcome: Mapping[str, Any] | None = None
 
     # -- spans ------------------------------------------------------------------------------------------------
@@ -208,6 +211,8 @@ class _Builder:
             if kind == "run_started":
                 self.started(r, segment, at)
             if segment not in self.segments:
+                if kind == "human":  # a `stop` of a breakpoint is written before the segment that follows it starts
+                    self.early.setdefault(segment, []).append(r)
                 continue
             seg = self.segments[segment]
             if kind != "export":  # written after the live export's last build, so it moves no end (TSX-B1)
@@ -234,6 +239,10 @@ class _Builder:
         _put(span, n.SPANS_DROPPED, self.dropped.get(segment))
         self.segments[segment] = span
         self.versions[segment] = r.get("workflow_version")
+        for held in self.early.pop(segment, []):
+            when = _ts(held.get("ts"))
+            if when is not None:
+                self.on_human(held, segment, when, _name(held, held.get("unit")))
 
     def on_run_exit(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         span = self.segments[segment]
@@ -270,23 +279,26 @@ class _Builder:
             parent = attempt.span
         seq = int(r.get("seq") or 0)
         span = self.span("session", n.ROWS["session"].name.format(kind=kind), ("session", str(seq)), parent, at)
-        session = _Session(span=span, seq=seq, kind=kind, key=key, unit=unit, start=r)
+        session = _Session(span=span, seq=seq, segment=segment, kind=kind, key=key, unit=unit, start=r)
         self.sessions.setdefault(key, []).append(session)
         if attempt is not None:
             attempt.sessions.append(session)
 
+    def _waiting(self, r: Mapping[str, Any], segment: int, done: Callable[[_Session], bool]) -> _Session | None:
+        """The first session of the record's key, in the record's own segment, that the record has not reached. A
+        process killed inside a session leaves its start with no run and the resume starts the key again in a later
+        segment, so a record never belongs to a session of another segment."""
+        return next((s for s in self.sessions.get(str(r.get("session_key") or ""), [])
+                     if s.segment == segment and not done(s)), None)
+
     def on_session_opened(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
-        for session in self.sessions.get(str(r.get("session_key") or ""), []):
-            if not session.opened:
-                session.opened, session.model = True, r.get("model")
-                return
+        if (session := self._waiting(r, segment, lambda s: s.opened)) is not None:
+            session.opened, session.model = True, r.get("model")
 
     def on_agent_run(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
-        for session in self.sessions.get(str(r.get("session_key") or ""), []):
-            if session.run is None:
-                session.run = r
-                session.span.end = max(session.span.start, at)
-                return
+        if (session := self._waiting(r, segment, lambda s: s.run is not None)) is not None:
+            session.run = r
+            session.span.end = max(session.span.start, at)
 
     def on_check(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         if unit is None:
@@ -363,13 +375,18 @@ class _Builder:
         span.events.append(event)
         if unit is not None:
             self.pauses[unit] = (at, self.last_gate.get(unit))
+            if r.get("pause_kind") == "breakpoint":
+                self.breaks.append((segment, unit, at))
 
     def on_human(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         if unit is None or segment == min(self.segments):
             return
+        held = next((b for b in self.breaks if b[1] == unit and b[0] < segment), None)
+        if held is not None:  # the record answers a breakpoint (a `stop`); no span is made up for it at the end
+            self.breaks.remove(held)
         parent = self.segments[segment]
         span = self.span("answer", n.ROWS["answer"].name.format(unit=unit), ("answer", str(r.get("seq"))), parent,
-                         parent.start, at)
+                         parent.start, max(at, parent.start))
         span.closed = True
         word = str(r.get("decision") or "")
         _put(span, n.DECISION, "answer" if word.startswith("answer:") else word)  # the value is a person's text
@@ -377,6 +394,20 @@ class _Builder:
         _put(span, n.WAIT_S, round(at - paused[0], 3) if paused else None)
         if paused and paused[1] is not None:
             span.links.append(Link(trace_id=self.trace_id, span_id=paused[1].span_id))
+
+    def answered_breakpoints(self) -> None:
+        """A resume of an operator's `--pause-before` breakpoint writes no `human` record when it goes on: the
+        thread's next segment is the answer, with the decision `proceed`, the only word besides `stop` (TTM-B6)."""
+        for paused, unit, at in self.breaks:
+            later = min((s for s in self.segments if s > paused), default=None)
+            if later is None:
+                continue
+            parent = self.segments[later]
+            span = self.span("answer", n.ROWS["answer"].name.format(unit=unit),
+                             ("answer", "breakpoint", unit, str(paused)), parent, parent.start, parent.start)
+            span.closed = True
+            span.attributes[n.DECISION] = "proceed"
+            span.attributes[n.WAIT_S] = round(max(parent.start - at, 0), 3)
 
     def on_outcome(self, r: Mapping[str, Any], segment: int, at: float, unit: str | None) -> None:
         self.outcome = r
@@ -483,6 +514,7 @@ class _Builder:
     # -- the end ----------------------------------------------------------------------------------------------
 
     def finish(self) -> list[Span]:
+        self.answered_breakpoints()
         for key, sessions in self.sessions.items():
             for session in sessions:
                 self.finish_session(session)

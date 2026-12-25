@@ -595,3 +595,27 @@ def test_credentials_are_replaced_and_long_values_cut(tmp_path: Path) -> None:  
     assert session.attributes["gen_ai.agent.name"] == "flow.[redacted].step"
     assert len(session.attributes["tempergraph.cli_version"]) == 256
     assert re.fullmatch(r"[0-9a-f]{16}", session.span_id) and re.fullmatch(r"[0-9a-f]{32}", session.trace_id)
+
+
+# -- a killed process and the resume that reruns its session (TTM-B8, TTM-B10) ----------------------------------
+
+
+def test_a_session_killed_and_rerun_under_one_key_keeps_each_segments_own_figures(tmp_path: Path) -> None:
+    t = Thread(tmp_path)
+    t.started(0)
+    t.entered(1, "a")
+    t.session("a.1.step", 2, None)  # the process dies inside the session: no `agent_run`, no `run_exit`
+    t.started(100, segment=1)
+    t.entered(101, "a")
+    t.session("a.1.step", 102, 110, usage={"input_tokens": 77, "output_tokens": 88, "estimated_cost_usd": 1.5})
+    t.gate(112, "a", "PROCEED", "end")
+    t.exit(113)
+    trace = t.build(tmp_path / "home")
+    killed, rerun = sorted(named(trace, "invoke_agent step"), key=lambda s: s.start)
+    assert killed.segment == 0 and rerun.segment == 1
+    assert killed.end <= epoch(2) and "tempergraph.usage.input_tokens" not in killed.attributes
+    assert {"gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens"} <= set(missing(killed))
+    assert rerun.attributes["gen_ai.usage.input_tokens"] == 77 and rerun.end == epoch(110)
+    first, second = children(trace, one(trace, "invoke_workflow flow"))
+    assert first.end <= second.start  # the killed session does not stretch its segment into the later one
+    assert not missing(rerun) or "gen_ai.usage.input_tokens" not in missing(rerun)
