@@ -188,3 +188,376 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/fr1 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/fr1",
+  "message": "temperspec/fr1 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "code",
+    "item": null,
+    "reason": "retry_budget",
+    "artifacts": [
+      "code_report",
+      "regeneration_report",
+      "tests_passed"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-code-rows",
+        "text": "Every task row of the plan is marked completed with its date in a plan whose status is `completed`, checked before any command runs",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-code-changed",
+        "text": "The file of every task row marked completed changed in the run, whichever visit of the code step changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-code-verify",
+        "text": "Every verification command the plan lists exits 0 when the gate runs it, whatever the step reported about its own run",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-code-proof",
+        "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-code-without",
+        "text": "Each test file that a test row of the plan proves a criterion with, where a command runs that file alone, fails when run at the run's base commit with only the change's test-side files laid over it, unless the plan marks its row a guard (PTB-B1, PTB-B4, PTB-B5)",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-code-lane",
+        "text": "A change in the quick lane edits only the files its triage note names, with at most 2 code files, a bookkeeping path not counting as one (RGN-B17), and at most 200 changed lines, the lines of a bookkeeping file counting (RGN-B18), with spec edits that are in at most 2 spec files that the note's `Specs:` line names, add or reword at most 2 behaviour ids and 3 criterion ids, remove no id, change at most 30 spec lines, which do not count toward the 200, add or remove no spec file and change no decision record, where a run over a limit fails naming the number measured and the limit, and goes back to triage",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-code-ruleread",
+        "text": "Each rule file the code prompt names (task-notes.rule.md, plan.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-code-order",
+        "text": "A phase's source files are not changed before the phase's test files are first written",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-code-commit",
+        "text": "Every file the code step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 10,
+        "id": "ts-code-aligned",
+        "text": "The code change agrees by meaning with every behaviour of each spec the run edited",
+        "severity": "blocker"
+      },
+      {
+        "n": 11,
+        "id": "ts-code-related",
+        "text": "The code change breaks no behaviour of a related spec that the run did not edit",
+        "severity": "blocker"
+      },
+      {
+        "n": 12,
+        "id": "ts-code-change",
+        "text": "Each task row's change is in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 13,
+        "id": "ts-code-tests",
+        "text": "Each test that carries an acceptance criterion id asserts what that criterion states",
+        "severity": "blocker"
+      },
+      {
+        "n": 14,
+        "id": "ts-code-scope",
+        "text": "No file is changed that no task row names",
+        "severity": "warning"
+      },
+      {
+        "n": 15,
+        "id": "ts-code-named",
+        "text": "Each acceptance criterion of the task has a test that the code report names, that a test file holds, that carries the criterion's id and that is not skipped, or a reason of one sentence why no test through a public entry point exists (CRT-B3, CRT-B4)",
+        "severity": "blocker"
+      },
+      {
+        "n": 16,
+        "id": "ts-code-leads",
+        "text": "Each test the change adds or edits that replaces a function a source file of the change defines, or that writes by hand a file a source file of the repository writes without calling that source file, is listed as a lead in a finding that fails nothing (CRT-B5, CRT-B6)",
+        "severity": "warning"
+      },
+      {
+        "n": 17,
+        "id": "ts-code-realpath",
+        "text": "No test that is the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about (CRT-B8, CRT-B10, CRT-B11)",
+        "severity": "blocker"
+      },
+      {
+        "n": 18,
+        "id": "ts-code-flagged",
+        "text": "No test that is not the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about, where the flag of one that does is an unmet warning in the gate's result and blocks nothing (CRT-B8, CRT-B10, CRT-B12)",
+        "severity": "warning"
+      },
+      {
+        "n": 19,
+        "id": "ts-code-entry",
+        "text": "Each acceptance criterion of the task has a named test that starts at a public entry point, or a reason of one sentence that no public entry point contradicts (CRT-B13, CRT-B14)",
+        "severity": "blocker"
+      },
+      {
+        "n": 20,
+        "id": "ts-code-covered",
+        "text": "A file the run changed that a test of a spec the run did not touch reads is listed as a lead that names the spec, the file and the test, and fails nothing (FSI-B9)",
+        "severity": "warning"
+      },
+      {
+        "n": 21,
+        "id": "ts-code-lean",
+        "text": "Each test the change adds that duplicates another test, asserts nothing the code could fail, or is pinned to an implementation detail (a private name, a call count, the exact wording of a document or a message) is named with its `path:line` as a lead in an unmet warning that blocks nothing, or graded not applicable when the change adds no test",
+        "severity": "warning"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-code-tests",
+        "place": "plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py:21-25",
+        "problem": "PARTIAL: FTC-AC5 says the environmental result of FTC-AC1, which includes tests run alone at the base, `names the tests that stay failing and says that each fails at the run's base commit`. The tests tagged FTC-AC5 (test_failing_test_comparison_run.py:199-220) use a declaration with no run_named, so they cover only the whole-command path. The run-alone test (test_failing_test_base_by_name.py:25) asserts only `res.environmental`. A search of the package tests for that wording found no assertion on it for the run-alone path, so removing `each fails at the base commit` (checks.py:3457) or the names line there fails no test (FTC-B5, second scenario). Weaker on their own, though the behaviour is asserted elsewhere: test_code_base.py:332-345 carries ts-code-verify but asserts only outcome.json text; test_repository_commands.py:419-426 carries VCG-AC15 but asserts only is_long (run order is asserted at test_run_first.py:119-122). The other criterion tests I read assert their results, includi\u2026",
+        "fix": "Tag test_ftc_ac10_each_test_that_failed_twice with FTC-AC5 and assert the evidence line names alpha and bravo and says `each fails at the base commit`."
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:discovery",
+      "back:triage",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--fr1",
+    "resume": "tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/fr1 --detail --unit code",
+    "tempergraph attention"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/fr1",
+    "workflow": "temperspec",
+    "state": "paused",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 3,
+    "exit_reason": "budget",
+    "unit": "code",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": {
+      "kind": "budget",
+      "reason": "retry_budget",
+      "decisions": [
+        "proceed",
+        "retry",
+        "back:plan",
+        "back:discovery",
+        "back:triage",
+        "stop"
+      ],
+      "blockers": [
+        "1. [ts-code-tests] plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py:21-25: PARTIAL: FTC-AC5 says the environmental result of FTC-AC1, which includes tests run alone at the base, `names \u2026"
+      ]
+    },
+    "last_pause": null,
+    "attempt": {
+      "number": 3,
+      "check": null,
+      "judge": {
+        "met": 18,
+        "total": 21,
+        "not_applicable": 1,
+        "unmet": [
+          {
+            "id": "ts-code-tests",
+            "status": "PARTIAL"
+          },
+          {
+            "id": "ts-code-lean",
+            "status": "UNMET"
+          }
+        ]
+      },
+      "gate": {
+        "verdict": "RETRY",
+        "route_target": "human"
+      },
+      "repeat_cause": "blocker:ts-code-tests",
+      "earlier": [
+        {
+          "number": 2,
+          "check": null,
+          "failed": null,
+          "met": 16,
+          "total": 21,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 48.909524,
+      "estimated": 35.706276,
+      "incomplete": false,
+      "sessions": 100
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "expand.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      },
+      {
+        "name": "code.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 12.312249,
+        "completeness": "complete"
+      },
+      {
+        "name": "code",
+        "figure": 10.131428,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 9.706263,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 7.778583,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 1,
+      "last_seq": 531
+    },
+    "events": [
+      "528 2026-12-25T04:59:12.101Z paused at code (budget): tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|enviro\u2026",
+      "527 2026-12-25T04:59:12.099Z gate code: RETRY -> human",
+      "442 2026-12-25T04:49:01.847Z check code: MAYBE",
+      "434 2026-12-25T03:56:59.217Z budget retries: 2/2 (blockers)",
+      "433 2026-12-25T03:56:59.215Z gate code: RETRY -> code",
+      "348 2026-12-25T03:46:47.488Z check code: MAYBE"
+    ],
+    "events_command": "tempergraph events temperspec/fr1 --since 347",
+    "resume": [
+      "tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "ruling_words": "A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).",
+    "left_out": {
+      "units": 3
+    }
+  }
+}
+temperspec/fr1: temperspec/fr1 is waiting for a person
+  tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+thread: temperspec/fr1 (temperspec)
+state: paused
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 3 reason: budget
+stopped at: code
+pause: budget, reason retry_budget
+decisions: proceed, retry, back:plan, back:discovery, back:triage, stop
+blockers:
+  1. [ts-code-tests] plugins/temperspec-tgraph/tests/test_failing_test_base_by_name.py:21-25: PARTIAL: FTC-AC5 says the environmental result of FTC-AC1, which includes tests run alone at the base, `names …
+ruling: A ruling may say how to read a criterion or settle a dispute between judges; it does not change what a run must deliver. A criterion is left out or changed by starting a continued thread: tempergraph run <workflow> <request> --continues <workflow>/<task id> --left-out <label>=<reason> (--changed for a change).
+attempt: 3
+no check recorded
+judged: 18 of 21 met, 1 not applicable
+unmet criteria:
+  ts-code-tests PARTIAL
+  ts-code-lean UNMET
+gate: RETRY -> human
+repeat cause: blocker:ts-code-tests
+earlier attempts:
+  attempt 2: check not recorded, failed not recorded, 16 of 21 met, gate RETRY
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause blockers
+  expand.retries: used 1 of 2, cause check_fail
+  phase.retries: used 1 of 2, cause check_fail
+  code.retries: used 2 of 2, cause blockers
+units by cost:
+  discovery: 12.312249 (complete)
+  code: 10.131428 (complete)
+  read_gap: 9.706263 (complete)
+  phase: 7.778583 (complete)
+cost: reported 48.909524, estimated 35.706276, incomplete False, sessions 100
+run: engine 0.14.0, segment 1, last seq 531
+last records:
+  528 2026-12-25T04:59:12.101Z paused at code (budget): tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|enviro…
+  527 2026-12-25T04:59:12.099Z gate code: RETRY -> human
+  442 2026-12-25T04:49:01.847Z check code: MAYBE
+  434 2026-12-25T03:56:59.217Z budget retries: 2/2 (blockers)
+  433 2026-12-25T03:56:59.215Z gate code: RETRY -> code
+  348 2026-12-25T03:46:47.488Z check code: MAYBE
+read on with: tempergraph events temperspec/fr1 --since 347
+resume:
+  tempergraph resume temperspec fr1 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/fr1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 3
+  next: tempergraph status temperspec/fr1 --detail --unit code
+        tempergraph attention
