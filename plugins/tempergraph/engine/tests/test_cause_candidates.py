@@ -101,7 +101,7 @@ def test_pbd_ac12_a_dead_proposal_counts_as_closed_and_a_live_one_as_open() -> N
 
 
 def test_pbd_ac11_sources_open_and_closed_loop_and_others_and_pull_requests_are_listed_with_their_fields(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 7, PBD-AC11
     host = MemoryCodeHost()
     word = _issue(host, "slow_step again", "slow_step is slow")                       # #1 the cause code only
     person = _issue(host, "person", f"c-fixture fails {CANARY}")                      # #2 open, a person's

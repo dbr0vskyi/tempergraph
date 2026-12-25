@@ -2652,7 +2652,13 @@ def _add_followers(e: dict[str, Any], fs: Sequence[Decision]) -> None:
         return
 
     def put(text: str, rows: Sequence[str]) -> str:
-        return text.replace("\n\n## Environment", "\n" + "\n".join(rows) + "\n\n## Environment", 1)
+        """The rows end the summary: they go before the first heading that follows it (a body's `## Summary`, else
+        the start of the text), whichever section comes next."""
+        start = text.find("## Summary\n")
+        at = text.find("\n\n## ", max(start, 0))
+        if at < 0:
+            return text
+        return text[:at] + "\n" + "\n".join(rows) + text[at:]
 
     e["body"] = put(str(e.get("body") or ""), body_rows)
     e["comment"] = put(str(e.get("comment") or ""), comment_rows)

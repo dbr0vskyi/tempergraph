@@ -115,7 +115,7 @@ def test_five_sightings_of_two_causes_leave_one_comment(tmp_path: Path) -> None:
     assert count_of(only(host)) == 6
 
 
-def test_a_refused_edit_waits_and_adds_no_comment(tmp_path: Path) -> None:  # SAC-AC3
+def test_a_refused_edit_waits_and_adds_no_comment(tmp_path: Path) -> None:  # AC 5, SAC-AC3
     host = opened(MemoryCodeHost(), tmp_path)
     file_one(host, tmp_path, 1)
     host.fail_edit = 1

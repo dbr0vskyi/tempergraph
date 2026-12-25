@@ -161,7 +161,7 @@ def _short_wait(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_ovl_ac1_a_wait_that_runs_out_between_read_and_create_leaves_one_issue(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # OVL-AC1, ICAP-AC17; AC 5
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 4, OVL-AC1, ICAP-AC17
     _short_wait(monkeypatch)
     host = SlowCreate(delay=0.8)
     results: dict[str, list[dict[str, Any]]] = {}

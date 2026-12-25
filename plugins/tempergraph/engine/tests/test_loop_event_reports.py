@@ -67,7 +67,7 @@ def four(**kw: Any) -> list[Decision]:
 
 
 def test_oev_ac2_one_pause_with_four_findings_is_one_issue_under_the_leading_cause(tmp_path: Path) -> None:
-    """OEV-AC2, OEV-AC6: one issue under the criterion; the others `grouped` with its URL and named under
+    """AC 1, OEV-AC2, OEV-AC6: one issue under the criterion; the others `grouped` with its URL and named under
     `## Summary` in ids and numbers only; no hidden line of a following finding; no free text."""
     host = MemoryCodeHost()
     results = file_all(host, tmp_path, *four())

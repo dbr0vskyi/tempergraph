@@ -57,7 +57,7 @@ def marker(f: dict[str, Any]) -> str:
 
 
 def test_cid_ac1_two_failed_checks_are_two_issues_that_mute_alone(tmp_path: Path) -> None:
-    # CID-AC1 (CID-B1, CID-B2)
+    # AC 2, CID-AC1 (CID-B1, CID-B2)
     host = MemoryCodeHost()
     send(host, tmp_path, finding(["a"]))
     send(host, tmp_path, finding(["b"], thread="demo/T-2"))

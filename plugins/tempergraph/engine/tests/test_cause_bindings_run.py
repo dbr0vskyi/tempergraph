@@ -525,7 +525,7 @@ def test_a_newer_loop_line_comment_leaves_an_older_plain_one_binding(  # BND-AC1
 
 
 @pytest.mark.parametrize("reason", ["duplicate", "not_planned", "completed", ""])
-def test_a_named_duplicate_binds_on_any_close_reason(  # BND-AC1, BND-AC2
+def test_a_named_duplicate_binds_on_any_close_reason(  # AC 3, BND-AC1, BND-AC2
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
     host = MemoryCodeHost()
     seed(host, [("person", "duplicate of #1")], closed_days_ago=10, reason=reason)
