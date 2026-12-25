@@ -2411,6 +2411,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         come before any read; the path with no cap takes no repository lock, so the two orders cannot wait on each
         other. The causes not held are returned: nothing is sent for them."""
         pairs = {(d.repo, cause_key(d.candidate.finding)) for d in decisions if d.action == "file" and d.repo}
+        pairs |= {(d.repo, cause_ids.plain_key(d.candidate.finding)) for d in decisions if d.action == "file" and d.repo}
         for e in outbox.entries():
             if e.get("op") == "create" and e.get("repo"):
                 for ln in str(e.get("body") or "").splitlines():

@@ -56,6 +56,7 @@ def seeded(path: Path, causes: list[str]) -> None:
 
 
 def child(root: str, hostpath: str, cause: str, delay: str) -> None:
+    filing.CAUSE_HOLD_FOLDER = Path(root).parent / "holds"  # the holds of these two processes only
     host = FileHost(hostpath, float(delay))
     f = finding(["a"], cause=cause, unit="u", thread=f"demo/{cause}")
     c = Candidate(finding=f, confidence=0.9, attributed=True, lens="friction")
@@ -76,3 +77,22 @@ def test_two_causes_on_one_issue_make_one_running_comment(tmp_path: Path) -> Non
 
 if __name__ == "__main__":
     child(*sys.argv[1:5])
+
+
+def keyed_child(root: str, hostpath: str, failed: str, delay: str) -> None:
+    filing.CAUSE_HOLD_FOLDER = Path(root).parent / "holds"
+    host = FileHost(hostpath, float(delay))
+    f = finding(failed.split(","), cause="judge_blocked:c1", unit="u", thread=f"demo/{failed}")
+    c = Candidate(finding=f, confidence=0.9, attributed=True, lens="friction")
+    filing.file([decide(c, [], REPO)], host, Outbox.at(Path(root)), issue_cap=None)
+
+
+def test_a_finding_with_key_ids_and_one_without_make_one_issue(tmp_path: Path) -> None:  # OVL-AC4
+    (tmp_path / "host.json").write_text(json.dumps({f: [] for f in FIELDS}))
+    env = {**os.environ, "HOME": str(tmp_path / "home"), "TEMPERGRAPH_LOOP": "off"}
+    procs = [subprocess.Popen([sys.executable, "-c",
+                               "from tests.test_loop_running_comment_hold import keyed_child as k; import sys; k(*sys.argv[1:5])",
+                               str(tmp_path / "root"), str(tmp_path / "host.json"), failed, "0.6"], env=env)
+             for failed in ("c1", "c1,c2")]  # the first names no key id (its cause names `c1`), the second has `c1` and `c2`
+    assert [p.wait(timeout=240) for p in procs] == [0, 0]
+    assert len(json.loads((tmp_path / "host.json").read_text())["issues"]) == 1
