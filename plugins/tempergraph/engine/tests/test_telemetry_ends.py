@@ -177,4 +177,5 @@ def test_a_gate_pause_that_is_stopped_and_then_continued(repo: Path, live: Any) 
     done = resume(two_step(), "S-1", repo, registry(ex), decision="retry", settings=NO_SLEEP)
     assert done.exit_code is ExitCode.FINISHED, done.message
     stored = same_live_and_stored(repo, live, "S-1")
-    assert sorted(decision(a) for a in named(stored, "answer")) == ["retry", "stop"]
+    # the `retry` that reopens a stopped thread is in the ledger and not in `run.jsonl`: no span can be made of it
+    assert sorted(decision(a) for a in named(stored, "answer")) == ["stop"]
