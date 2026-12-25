@@ -211,3 +211,12 @@
 .l-cmds.code .copy{position:absolute;right:0;top:0;min-width:72px;min-height:44px;border:0;background:var(--plate);color:#fff;font:700 17px/1 var(--sans)}
 .l-cmds.code .copy:hover{background:#fff;color:#14181a}
 @media(max-width:760px){.l-cmds.code{margin-inline:-20px}.l-cmds.code pre{margin:0;padding:44px 20px 24px;font-size:16px}}
+/* a diagram in the docs: the wide drawing, or the tall one on a phone */
+.l-draw{margin:26px 0 30px;padding:22px 20px;background:var(--paper);border:1px solid var(--line)}
+.l-draw .l-graph{max-width:760px;margin:0 auto}
+.l-draw .l-graph.l-tall{max-width:380px}
+.l-draw .l-graph .l-b{font-size:18px}.l-draw .l-graph .l-m{font-size:15.5px}.l-draw .l-graph .l-c{font:400 15.5px var(--mono)}
+.l-draw .l-graph .l-inv{fill:#fff}
+.l-draw .l-dash .l-tip{fill:var(--ink);stroke:none}
+.l-doc .l-more{margin:-40px 0 64px}
+@media(max-width:760px){.l-draw{padding:18px 8px}.l-draw .l-wide{display:none}.l-draw .l-tall{display:block}}

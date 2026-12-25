@@ -71,9 +71,9 @@ Chaining model calls is easy. Trusting the result is not. Most AI workflows chec
 tempergraph is an opinionated Python engine on [LangGraph](https://github.com/langchain-ai/langgraph) that builds the practices of careful AI engineering into the framework, so people who are not AI-engineering experts still end up with workflows that behave well:
 
 - **Outcome first.** Every workflow states what a good result is, as criteria that a check, a judge or a person verifies. Anything unverified is shown as unverified.
-- **Rules before models.** Deterministic checks run first. An independent judge, which cannot see the step's reasoning or edit its work, covers what rules cannot express. The verdict comes from a rule, not from a model's mood.
+- **Rules before models.** Deterministic checks run first. An independent judge covers what rules cannot express. It cannot edit the work or see how the agent got there; the agent's own report reaches it only as claims to verify. The verdict comes from a rule, not from a model's mood.
 - **Verdicts drive the graph.** Retries, trips back to an earlier step and pauses for a person are graph edges, each with a budget.
-- **People decide pauses.** An agent can relay a person's decision but never makes one, and one command lists everything waiting on a person.
+- **Pauses are answered on the record.** A person answers, or an agent you put in charge, which must give its reason. One command lists everything that waits.
 - **Tempered over time.** Self-improvement, observability, cost tracking and reports are part of the engine, not add-ons ([below](#built-in-not-bolted-on)).
 
 ## How it works

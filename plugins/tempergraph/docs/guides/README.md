@@ -8,6 +8,7 @@ How-to guides for people who use tempergraph: install it, run workflows, create 
 | Guide | Read it when you want to |
 |---|---|
 | [Getting started](getting-started.guide.md) | Install tempergraph, prepare a repository, and try an example workflow |
+| [How tempergraph works](how-it-works.guide.md) | See what runs where, how a workflow is a graph, and what happens in a run, a gate and a pause, in drawings |
 | [Workflows, agents and the dial](workflows-and-agents.guide.md) | Know what code decides and what an agent decides, and choose how free each step is |
 | [Running workflows](running-workflows.guide.md) | Start a run, answer its pauses and questions, see what it did and what it cost, run outside git, get notified |
 | [Authoring workflows](authoring-workflows.guide.md) | Turn a process, script, template or idea into a workflow you can trust; effort ladders, risk and routing by size |

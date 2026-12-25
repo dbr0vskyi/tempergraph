@@ -14,6 +14,8 @@ Every step runs on Claude Code. The other executors are designed but not built y
 
 ## The parts, in four words
 
+![You ask Claude Code, or type the command yourself. tempergraph reads the workflow folder, walks its graph, starts a fresh Claude Code session for each agent step or judge, and saves state and records in .tempergraph. After the run a review session reads the records.](diagrams/architecture.svg)
+
 - The **engine** is the `tempergraph` command. It runs workflows and keeps the state of every run.
 - A **plugin** is a package Claude Code installs. The `tempergraph` plugin carries the engine's installer and the skills that let you drive it in plain words.
 - A **workflow package** is a plugin whose name ends in `-tgraph` (`temperspec-tgraph`, `release-notes-tgraph`). It holds one workflow.

@@ -28,7 +28,7 @@ Useful options on `run`:
 
 | Option | Does |
 |---|---|
-| `--run-cost-cap USD` | Stop the run before it spends more than this |
+| `--run-cost-cap USD` | Start no new attempt once the run has spent this much; the attempt under way can end above it |
 | `--auto-reopen N` | Retry the whole run up to N times after a failure |
 | `--approve <step>` | Pause for your approval after that step |
 | `--model`, `--judge-model` | Pick model aliases for steps and judges |
@@ -42,19 +42,23 @@ Useful options on `run`:
 
 ## How a run ends
 
+![The states of a run. Running, with its state saved after every part, leads to finished with exit 0, to paused with exit 3 when a gate needs an answer, to unfinished after a crash, a stop request or the cost cap, or to stopped with exit 4 or 5 by a stop rule or failed tools. Paused goes on with an answer, unfinished with a plain resume, stopped with a retry.](diagrams/states.svg)
+
 | Exit | Meaning | What to do |
 |---|---|---|
-| 0 | Finished; every step passed its gate | Read the outcome verdict, cost and branch |
+| 0 | Finished: every step passed its gate, or someone accepted it at a pause | Read the outcome verdict, cost and branch |
 | 2 | Refused; nothing ran or was spent | Follow the message; `run --check` shows the same refusal |
 | 3 | Paused for a person | Decide, then resume (below) |
 | 4 | Stopped or drained | Resume with the command the message gives |
-| 5 | Retries spent, a run's own timeout, loop budget or infrastructure failure (never a `wait`'s time limit) | Not a success. Read the logs, then rerun or fix the workflow |
+| 5 | The cost cap, failed tools, or a budget of tries whose gate is set to stop; by default spent tries pause with 3 (never a `wait`'s time limit) | Not a success. At the cost cap, resume with a higher cap; otherwise read the logs, then rerun or fix the workflow |
 | 124 | A `wait` whose time limit passed with a thread still running (`wait` alone) | The run did not fail. Wait again, or tell the person; `--timeout 0` waits with no limit |
 | 127 | Engine not installed | See [Getting started](getting-started.guide.md) |
 
 At exit 3, 4 and 5 the command also prints the stop document (the text `tempergraph why <thread>` prints) after the resume command and before the `next` reads, as `stop` with `--json`; exit 4 prints no `next` read. `tempergraph attention` prints each paused thread's stop document once, beneath the thread's first item (`stop` on each item with `--json`). `tempergraph status <thread> --detail [--unit <unit>]` holds each unit's `answered_pauses` (the blockers, questions, refused tool access, guard, the answer and its reason word) and each attempt's `check.duration_s` and `self_checks`. At exit 3 and exit 5 the run also prints the reads that explain it, after the resume command: `tempergraph status <thread> --detail --unit <step>` and `tempergraph attention` for a pause, `tempergraph status <thread> --detail` and `tempergraph logs <thread>` for exit 5 (as `next` with `--json`). For a paused thread `tempergraph status <thread> --detail` always holds a `pause` block (the unit, the kind, the reason, each blocker, the refused tool access and the guard's facts) with a `lines` list that reads as the pause's facts, one numbered line each.
 
 ## Answer a pause
+
+![A step's output goes to a check. If the check fails, no judge runs. If it passes, a judge grades it. A rule in code then picks: the next step, the same step again with the reasons, an earlier step when the fault is there, or asking you when there is no clear answer or the tries are spent.](diagrams/gate.svg)
 
 A pause says which step paused, why, the failing criteria, where the output is, and which decisions it accepts:
 

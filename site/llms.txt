@@ -15,6 +15,7 @@
 - [README](https://github.com/dbr0vskyi/tempergraph/blob/main/README.md): quick start, features, CLI, roadmap
 - [Documentation]({site}docs/): the guides and the CLI reference, with search
 - [Getting started]({site}docs/getting-started/): install tempergraph and the example workflows, then make a first run
+- [How tempergraph works]({site}docs/how-it-works/): the architecture, the eleven kinds of step, the life of a run, a gate, pause and resume, the files of a workflow and the improvement loop, each with a diagram described in words
 - [Workflows, agents and the dial]({site}docs/workflows-and-agents/): how a workflow differs from an agent, what is the same on every run, and the kinds of step from most fixed to most free
 - [Running workflows]({site}docs/running-workflows/): start runs, wait for them, read why one paused and answer it
 - [Authoring workflows]({site}docs/authoring-workflows/): create a workflow from what a good result is, with its checks and judges
