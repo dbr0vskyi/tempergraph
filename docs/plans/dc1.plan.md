@@ -97,15 +97,13 @@ Weight: heavy (many-tests)
 | 2.11 | test | R7 | `plugins/tempergraph/engine/tests/test_report_ledger.py` | LFS-AC16 | Edited running comments leave `comment` rows on bound and pre-bound issues too | | |
 | 2.12 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_analysis_result.py` | LAR-AC4 | The analysis comment stays beside the running comment and is not counted, with no bound | | |
 | 2.13 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py` | ICAP-AC9 | Overlapping filings expect one issue and one comment with no bound involved | | ICAP-B17's one issue and one comment |
-| 2.14 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_report_reads.py` | ISS-AC12 | The expected parameter list has no `seen_again.max_per_issue_per_day` | | |
-| 2.15 | test | R7 | `plugins/tempergraph/engine/tests/golden/loop_report_reads.json` | ISS-AC12 | Remove the parameter's entries from the golden document | | |
-| 2.16 | test | R7 | `plugins/tempergraph/engine/tests/test_improve.py` | ISS-AC12 | Replace the parameter record test of the bound: `params.PARAMS` holds no `seen_again.max_per_issue_per_day` | | |
-| 2.17 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_child.py` | ISS-AC12 | Restate the three-exits test: one comment added and then edited, no `comment_capped` row, and `filing` has no `comments_by_day`, in place of the two day-count assertions | | |
-| 2.18 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | New module: the record by repository and issue number (old entries read, since when from the next sighting), the figures from record, waiting writes and this sighting, and the comment's body with each cause's sentence | | |
-| 2.19 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | All sightings (own, bound, pre-bound, waiting create) use the running comment; comments read when the record names one; an unreadable recorded comment queues an edit that becomes an added comment when gone; a waiting first comment becomes an edit; remove `comments_by_day`, `comments_today`, `_comment_bound`'s bound, `comment_capped`, `comments_unreadable`; dry run writes `would_comment` with a `comment` draft | | |
-| 2.20 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Pass no `comments_today` to the filing | | |
-| 2.21 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/params.py` | | Remove `seen_again.max_per_issue_per_day` | | |
-| 2.22 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/reports.py` | | `comment_capped` stays only as a reason old rows are read with; no new row gets it | | |
+| 2.14 | test | R7 | `plugins/tempergraph/engine/tests/test_improve.py` | ISS-AC12 | Replace the parameter record test of the bound: `params.PARAMS` holds no `seen_again.max_per_issue_per_day` | | |
+| 2.15 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_child.py` | ISS-AC12 | Restate the three-exits test: one comment added and then edited, no `comment_capped` row, and `filing` has no `comments_by_day`, in place of the two day-count assertions | | |
+| 2.16 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | New module: the record by repository and issue number (old entries read, since when from the next sighting), the figures from record, waiting writes and this sighting, and the comment's body with each cause's sentence | | |
+| 2.17 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | All sightings (own, bound, pre-bound, waiting create) use the running comment; comments read when the record names one; an unreadable recorded comment queues an edit that becomes an added comment when gone; a waiting first comment becomes an edit; remove `comments_by_day`, `comments_today`, `_comment_bound`'s bound, `comment_capped`, `comments_unreadable`; dry run writes `would_comment` with a `comment` draft | | |
+| 2.18 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Pass no `comments_today` to the filing | | |
+| 2.19 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/params.py` | | Remove `seen_again.max_per_issue_per_day` | | |
+| 2.20 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/reports.py` | | `comment_capped` stays only as a reason old rows are read with; no new row gets it | | |
 
 ### Phase 3: A named duplicate is honoured
 
