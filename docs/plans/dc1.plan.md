@@ -112,11 +112,11 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 3.1 | test | R5 | `plugins/tempergraph/engine/tests/test_cause_bindings_host.py` | BND-AC11 | Each comment read also gives the author's standing (owner, member, collaborator), a bot-classed account included, from both hosts | | |
-| 3.2 | test | R5 | `plugins/tempergraph/engine/tests/test_cause_bindings_run.py` | BND-AC1, BND-AC2, BND-AC13 | A naming comment binds on duplicate, not planned, completed and no reason; a marked agent's comment with standing binds; a loop comment or an unmarked bot does not; a close naming none is read by its reason | | |
-| 3.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` | | `issue_comments` of `GhCodeHost` and `MemoryCodeHost` give `standing` for each author | | |
-| 3.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/bindings.py` | | The newest counting comment that names binds: a person's, or a marker-line comment of an account with standing; a comment holding a loop line never counts | | |
-| 3.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | The decision and the waiting create read the binding for every close reason, then the reason when none is named | | |
+| 3.1 | test | R5 | `plugins/tempergraph/engine/tests/test_cause_bindings_host.py` | BND-AC11 | Each comment read also gives the author's standing (owner, member, collaborator), a bot-classed account included, from both hosts | ✓ 2026-12-25 | |
+| 3.2 | test | R5 | `plugins/tempergraph/engine/tests/test_cause_bindings_run.py` | BND-AC1, BND-AC2, BND-AC13 | A naming comment binds on duplicate, not planned, completed and no reason; a marked agent's comment with standing binds; a loop comment or an unmarked bot does not; a close naming none is read by its reason | ✓ 2026-12-25 | |
+| 3.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` | | `issue_comments` of `GhCodeHost` and `MemoryCodeHost` give `standing` for each author | ✓ 2026-12-25 | |
+| 3.4 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/bindings.py` | | The newest counting comment that names binds: a person's, or a marker-line comment of an account with standing; a comment holding a loop line never counts | ✓ 2026-12-25 | |
+| 3.5 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | The decision and the waiting create read the binding for every close reason, then the reason when none is named | ✓ 2026-12-25 | |
 
 ### Phase 4: One report for one event
 
