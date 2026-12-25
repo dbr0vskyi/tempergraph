@@ -3678,8 +3678,8 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
     result, `run` for a started command, `not run` for one that did not start. Every command is asked for with the
     run's five notes left out of the question whether the tree changed (VCG-B1) and each start is added to the tally
     (VCG-B5). With `compare` (the code gate), a command that fails is judged by `_compared`: its failing tests are run
-    a second time and alone at the run's base commit, or the whole command is run at the base, and a failure that was
-    there before the change is environmental. The run-first commands run first; one that fails keeps
+    a second time and each that fails again is run alone at the run's base commit, or the whole command is run at the
+    base, and a failure that was there before the change is environmental. The run-first commands run first; one that fails keeps
     the long commands of its folder from starting (VCG-B14), which are added to `held` when it is given."""
     found = _commands(ctx, plan, criterion)
     if found:
@@ -4059,7 +4059,9 @@ def code_check(ctx: Any) -> Any:
     The marks come first: a plan with a row not marked completed goes back to the code step at once, with no
     command run. Marks are claims, so a marked plan is then verified as before, and each marked row's file must
     be among the paths the run changed. Every verification command is run here whatever the step reported; one that
-    fails is run once at the run's base commit, and a failure that was there before the change escalates.
+    fails has its failing tests run again by name and each that fails again run alone at the run's base commit (the
+    whole command is run there only where the names cannot be used), and a failure that was there before the change
+    escalates.
 
     In a preview (the session's own call of the check, before its report is handed over and before the commit
     that follows it) the marks still come first, and the commands run; the report is not read for failures and
