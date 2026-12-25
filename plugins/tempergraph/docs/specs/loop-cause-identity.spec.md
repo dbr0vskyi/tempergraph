@@ -78,6 +78,7 @@ WHEN the loop writes the title of an issue for a finding that has key ids THE lo
 - GIVEN two findings of `check_fail:<unit>` of failed `a` and failed `b` WHEN they file THEN the titles end ` (a)` and ` (b)`
 - GIVEN two failed ids that the type does not admit, or two lists of ids that are cut at the same place WHEN they file THEN the two titles differ
 - GIVEN a finding with no key id WHEN it files THEN its title is as before, and an issue already open keeps its title
+- GIVEN two creates of causes with key ids `a, b` and `a, c` kept waiting by a cap WHEN they are delivered THEN each is titled as a direct filing titles it, and a create queued before this version, with no ids in its title, keeps its title as it was read
 
 ## Acceptance criteria
 

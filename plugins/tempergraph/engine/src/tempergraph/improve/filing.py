@@ -1822,12 +1822,15 @@ def _with_line(text: str, confirmation: str | None = None) -> str:
 def _old_title(title: str) -> str:
     """LIT-B2, LIT-B3: the title of an entry queued before the checks: its workflow left out when it holds `@` and its
     cause as a title shows it."""
+    ids = ""
+    if (k := re.search(r" \([A-Za-z0-9._~+, -]*\)$", title)) is not None:  # CID-B8: the key ids a title ends with
+        title, ids = title[:k.start()], k.group(0)
     m = re.match(r"\[loop\] (.*?): (.*)$", title)
     cause = _cause_shown(m.group(2) if m else title[len("[loop] "):]) if title.startswith("[loop] ") else ""
     if not cause:  # no cause to show (or no loop title): the title as it is, without the character
-        return title.replace("@", "")
+        return (title + ids).replace("@", "")
     workflow = _noat(m.group(1)) if m else ""
-    return f"[loop] {workflow}: {cause}" if workflow else f"[loop] {cause}"
+    return (f"[loop] {workflow}: {cause}" if workflow else f"[loop] {cause}") + ids
 
 
 def _current(p: dict[str, Any], confirmation: str | None = None) -> dict[str, Any]:

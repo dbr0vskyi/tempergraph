@@ -70,3 +70,24 @@ def test_a_declared_id_is_shown_as_it_is() -> None:
     assert filing.title(finding(["a"]), names).endswith("check_fail:draft (a)")
     assert filing.title(finding(["a", "b"]), names).endswith("(a, b)")
     assert filing.title(finding(["a", "x@y"]), names).count("@") == 0
+
+
+def test_a_queued_create_is_delivered_under_the_title_of_a_direct_filing(tmp_path: Path) -> None:  # CID-AC6
+    from tempergraph.improve.filing import Candidate, Outbox, decide
+
+    fs = [finding(["a", "b"], thread="demo/T-1"), finding(["a", "c"], thread="demo/T-2")]
+    direct = MemoryCodeHost()
+    for n, f in enumerate(fs):
+        send(direct, tmp_path / f"d{n}", f)
+    host = MemoryCodeHost()
+    box = Outbox.at(tmp_path / "q")
+    for f in fs:
+        c = Candidate(finding=f, confidence=0.9, attributed=True, lens="friction")
+        filing.file([decide(c, [], "team/notes")], host, box, issue_cap=0)
+    assert not host.issues and len(box.entries()) == 2
+    filing.file([], host, box, issue_cap=None)
+    got = sorted(i["title"] for i in host.issues)
+    assert got == sorted(i["title"] for i in direct.issues) and len(set(got)) == 2 and all("~" in t for t in got)
+    old = {"op": "create", "repo": "team/notes", "title": "[loop] demo: check_fail:draft", "body": "x", "labels": []}
+    assert filing._old_title(old["title"]) == "[loop] demo: check_fail:draft"
+    assert filing._old_title("[loop] demo: check_fail:draft (a, ~12345678)") == "[loop] demo: check_fail:draft (a, ~12345678)"
