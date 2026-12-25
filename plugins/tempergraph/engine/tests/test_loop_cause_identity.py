@@ -5,9 +5,12 @@ Against a memory code host; no live session."""
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from tempergraph import git as gitmod
 from tempergraph.improve import artifact, filing, record
@@ -63,6 +66,22 @@ def test_cid_ac1_two_failed_checks_are_two_issues_that_mute_alone(tmp_path: Path
     assert [r["op"] for r in send(host, tmp_path, finding(["a"], thread="demo/T-3"))] == ["muted"]
     assert "muted" not in [r["op"] for r in send(host, tmp_path, finding(["b"], thread="demo/T-4"))]
     assert len(host.issues) == 2
+
+
+@pytest.mark.parametrize("source", [
+    lambda i: {"check_id": i},
+    lambda i: {"criteria": {i: "failed"}},
+    lambda i: {"named": [i]},
+    lambda i: {"criterion": i},
+], ids=["check_id", "criteria", "named", "criterion"])
+def test_cid_ac1_a_key_id_of_each_source_keeps_two_causes_apart(
+        tmp_path: Path, source: Callable[[str], dict[str, Any]]) -> None:
+    # CID-AC1 (CID-B1, CID-B2)
+    host = MemoryCodeHost()
+    for n, key_id in enumerate(("a", "b")):  # the artifact lens: friction would hold these back (FFD-B17)
+        send(host, tmp_path, finding(thread=f"demo/T-{n}", lens="artifact", **source(key_id)), lens="artifact")
+    assert len(host.issues) == 2
+    assert not any(plain_line("check_fail:draft") in i["body"].splitlines() for i in host.issues)
 
 
 def test_cid_ac1_a_cause_that_names_its_criterion_and_a_finding_with_no_id_have_no_key_id(tmp_path: Path) -> None:
