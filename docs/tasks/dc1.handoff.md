@@ -9,7 +9,7 @@ The engine's loop can file several reports for one event, keys a cause without w
 - G1: `plugins/tempergraph/docs/adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md` (new, proposed), with `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1, BND-B17) and `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B13)
 - G2: the same record, with `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1) and `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B3 to ISS-B5)
 - G3: `plugins/tempergraph/docs/specs/loop-event-reports.spec.md` (OEV-B1 to OEV-B15), `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md` (JFF-B11, JFF-B13), `plugins/tempergraph/docs/specs/loop-report-conditions.spec.md` (LRC-B14). OEV-B15 is the one ordered list of the questions that decide where a finding goes; each other rule of a destination answers one of its questions or points at it: `loop-issues.spec.md` (ISS-B3 to ISS-B7, ISS-B16, ISS-B17), `cause-bindings.spec.md` (BND-B1, BND-B3, BND-B5, BND-B11), `cause-prebinding.spec.md` (PBD-B4, PBD-B6 to PBD-B8), `self-improvement.spec.md` (SIL-B2), `loop-filing-state.spec.md` (LFS-B8, LFS-B14), `loop-filing-preview.spec.md` (PVW-B1, PVW-B2), `loop-held-findings.spec.md` (HLF-B7), `loop-mute-listing.spec.md` (MUT-B1), `loop-seen-again-comment.spec.md` (SAC-B1), `loop-overlapping-filings.spec.md` (OVL-B1), all under `plugins/tempergraph/docs/specs/`
-- G4: `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B1, CID-B2, CID-B4, CID-B6), `plugins/tempergraph/docs/specs/artifact-lens.spec.md` (ALN-B34 to ALN-B36), `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B7)
+- G4: `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B1, CID-B2, CID-B4, CID-B6), `plugins/tempergraph/docs/specs/artifact-lens.spec.md` (ALN-B34 to ALN-B36), `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B7). CID-B4 is the one rule of what a count takes, and each count points to it: `plugins/tempergraph/docs/specs/self-improvement.spec.md` (SIL-B3), `plugins/tempergraph/docs/specs/loop-held-findings.spec.md` (HLF-B3, and the held list in HLF-B9 and HLF-B12), `plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md` (FFD-B1, FFD-B7, FFD-B8), `plugins/tempergraph/docs/specs/runs-without-a-final-exit.spec.md` (SIL-B49), `plugins/tempergraph/docs/specs/environment-causes.spec.md` (ENC-B4)
 - G5: `plugins/tempergraph/docs/specs/loop-cause-identity.spec.md` (CID-B3, CID-B5, CID-B7)
 - G6: `plugins/tempergraph/docs/specs/cause-bindings.spec.md` (BND-B1, BND-B17), `plugins/tempergraph/docs/specs/loop-issues.spec.md` (ISS-B3); whose standing is taken as write access rests on `plugins/tempergraph/docs/research/dc1-commenter-write-access.rsrch.md` and the new record
 - G7: `plugins/tempergraph/docs/specs/loop-overlapping-filings.spec.md` (ICAP-B17, OVL-B1, OVL-B2; its Purpose says why a hold alone fails), split from `loop-issue-cap.spec.md`. Why the hold did not hold for the two issues: a hold not got within 60 s is skipped without a record (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 2161-2162; `plugins/tempergraph/engine/src/tempergraph/durability/lock.py`, lines 96-113) while a filing keeps its holds across code host calls of up to 60 s each (`plugins/tempergraph/engine/src/tempergraph/improve/codehost.py`, lines 135-148), so the second can read before the first one's creates and create later, and filings with engine home folders of their own share no lock file (`plugins/tempergraph/engine/src/tempergraph/store/layout.py`, lines 66-67); which of the two happened is not recorded here
@@ -57,6 +57,9 @@ The engine's loop can file several reports for one event, keys a cause without w
 - `plugins/tempergraph/docs/specs/artifact-lens.spec.md`: edited
 - `plugins/tempergraph/docs/specs/self-improvement.spec.md`: edited
 - `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md`: edited
+- `plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md`: edited
+- `plugins/tempergraph/docs/specs/runs-without-a-final-exit.spec.md`: edited
+- `plugins/tempergraph/docs/specs/environment-causes.spec.md`: edited
 - `plugins/tempergraph/docs/specs/README.md`: edited
 
 ## Decisions
@@ -84,7 +87,9 @@ The engine's loop can file several reports for one event, keys a cause without w
 - OEV-B11, OEV-B12, OEV-B13: a group goes where its leading cause goes, a muted leader gives way when the report is made (a waiting create keeps its leader) and a muted group is recorded whole; from criterion 1, ISS-B3 and JFF-B11
 - ISS-B7: a waiting create and a new report of one cause make one issue between them; tested (`plugins/tempergraph/engine/tests/test_outbox_delivery.py`, lines 111-128)
 - ISS-B16: a waiting create is also asked the person's-issue question, so that it and a new report of its cause end on one issue; from OEV-B15 and ISS-B7. Today no waiting create is pre-bound (`filing.py`, lines 1726-1835)
-- CID-B3: the fingerprint line stays ahead of the cause line, as ISS-B7 orders them and as the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` restates (line 70); only an issue of other key ids is passed over, being another cause's
+- CID-B3: the fingerprint line stays ahead of the cause line, as ISS-B7 orders them and as the accepted record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` restates (line 70); only an issue of other key ids is passed over, being another cause's. The kind of line decides before the age or close time, so that the issue of the cause with these key ids comes ahead of a later-closed one without
+- HLF-B9, HLF-B12: the held list takes a finding off, and merges holds, only for the same key ids; from criterion 2 and CID-B4. Today both go by fingerprint
+- SIL-B49: an earlier answer of the thread is used only where it counts for the finding's key ids; from FFD-B1's count of answers and criterion 2. Today answers are kept and read by fingerprint (`plugins/tempergraph/engine/src/tempergraph/improve/child.py`, lines 369-384)
 - OVL-B1: a cause of a waiting create that cannot be held waits too; read (`filing.py`, lines 2153-2162)
 - PBD-B7: every new issue lists candidates, also one opened after a closed target, which today lists none (`filing.py`, line 1981); from criterion 7
 - PBD-B16: an event is shared only through the machine's records, since a free text holds no event; from criterion 7 and OEV-B1
@@ -132,6 +137,8 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - Is the "write access" of criterion 3 the standing the loop trusts, or the host's write permission? a) Standing, as written (BND-B17): an owner, member or collaborator, also one with read only, can name a duplicate; no read is added. b) Write or admin permission only (option D of the new record): the loop reads each naming account's permission, which the host may refuse where the machine has no push access. Until answered: a. Owner: owner, when accepting the record
 - Should the loop-reports record be replaced? Its restated rules (`plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md`, line 70) key a cause by side, workflow and cause and send a finding to the open issue that holds its fingerprint line, else its cause line. The specs now send a follower to its event's report (OEV-B5, OEV-B15) and key a cause by its key ids too (CID-B2, CID-B3). a) Keep it: its rule is read for a finding no report of its event covers, the key ids being part of the cause; its new pointer line names only the comment bound. b) Replace it whole with a record that restates its rules with these two, and name that record in each spec that names this one. Until answered: a. Owner: owner, when accepting the new record
 
+- Does the running comment's count, and its since when, take in the sighting that opened a loop issue? a) As written (SAC-B1, SAC-B2): the comment counts the sightings written in it and the issue body holds the one that opened it, as the count is kept today (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 2025-2029). b) Both include the opening sighting, which the loop then records when it opens the issue. Until answered: a. Owner: owner
+
 ## Left to the plan
 
 - The verb that lists the mutes, its output and where the since-when and versions are kept (U7); MUT-B1 and MUT-B4 state the facts kept and the rule for a newer version
@@ -141,7 +148,10 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - Filings of different causes that send to one issue at overlapping times hold different causes, so each may find no running comment there and add one (SAC-B1); ICAP-B17 speaks of one cause, and no criterion asks for a hold by issue
 - A cause bound by a closed issue that is later reopened or closed anew keeps what the old target's comment says of it at later edits of that comment (BND-B4, SAC-B7); no criterion asks to take it out
 - A source that names only the run's thread shares no field with a cause (PBD-B11): criterion 7 lists no thread
-- The held list drops and merges held findings by fingerprint (HLF-B9, HLF-B12), which holds no key id, so a report for other key ids takes a held finding off the list, although CID-B2 gives the two their own counts
+- An `answers[]` entry of `loop_judged` holds no key id (SIL-B36), and the history lines a count reads are matched by fingerprint: the counts of CID-B4 and the reuse of SIL-B49 need the key ids of each finding and of the finding each answer is about, also for records written before key ids existed
+- Two rows of `improve held` that differ only in key ids show the same columns (HLF-B8 lists no key id)
+- `improve filed` and `improve fix` stay by fingerprint (FFR-B7 to FFR-B12): a fingerprint whose key ids open two issues is listed once, with the issue of its earliest filing
+- `improve reports show` names a finding by thread and fingerprint (LFR-B1), so findings of one thread that differ only in key ids share the command
 - `_companions` (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 1575-1603) stays only as the match of JFF-B13: findings of one pause are joined by OEV-B4 and OEV-B5 alone, so no second rule joins them (triage assumption A2)
 - A catch-all cause with several criteria as key ids (CID-B1) shares its issue with no named cause across threads (JFF-B13); within one thread they are one event
 - A comment read gives the author's kind (BND-B12), and BND-B17 also needs the standing of an account that is classed as a bot
@@ -164,7 +174,7 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 
 ## Reach
 
-- `plugins/tempergraph/engine/src/tempergraph/improve/child.py` (lines 715-834): calls the filing and records its results
+- `plugins/tempergraph/engine/src/tempergraph/improve/child.py` (lines 369-384, 634-649, 715-834): reads the thread's and the workflow's earlier answers by fingerprint, calls the filing and records its results
 - `plugins/tempergraph/engine/src/tempergraph/improve/bindings.py` (lines 38-57, 140-185): reads closing comments for the words
 - `plugins/tempergraph/engine/src/tempergraph/improve/prebinding.py` (lines 83-137): finds candidates from the open issues
 - `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` (lines 86-94, 135-200): standing of an author and the reads of issues
@@ -190,15 +200,18 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - `plugins/tempergraph/docs/specs/loop-filing-preview.spec.md` (PVW-B1 to PVW-B5): the preview
 - `plugins/tempergraph/docs/specs/loop-filing-state.spec.md` (LFS-B8, LFS-B14, LFS-B17): dry runs and withheld reasons
 - `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md` (JFF-B10, JFF-B11, JFF-B13): the catch-all finding and the named one are of one event and share an issue
-- `plugins/tempergraph/docs/specs/loop-held-findings.spec.md` (HLF-B3, HLF-B7): the count of the hold, by key ids as CID-B4 says, and a held finding that files later goes the same way
+- `plugins/tempergraph/docs/specs/loop-held-findings.spec.md` (HLF-B3, HLF-B7, HLF-B9, HLF-B12): the count and the list of the hold by key ids, and a held finding that files later goes the same way
+- `plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md` (FFD-B1, FFD-B7, FFD-B8): the answers and the thread count a friction finding files by
+- `plugins/tempergraph/docs/specs/runs-without-a-final-exit.spec.md` (SIL-B49): when an earlier answer of the thread is used
+- `plugins/tempergraph/docs/specs/environment-causes.spec.md` (ENC-B4): the count of machines
 - `plugins/tempergraph/engine/src/tempergraph/improve/hold.py` (lines 54-66): the hold counts runs by fingerprint and class today, which CID-B4 narrows to the same key ids
-- `plugins/tempergraph/docs/specs/self-improvement.spec.md` (SIL-B2): the fingerprint and its match
+- `plugins/tempergraph/docs/specs/self-improvement.spec.md` (SIL-B2, SIL-B3): the fingerprint and its match, and the pattern rule by key ids
 - `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md` (LOP-B17, LOP-B19 to LOP-B21): the proposals
 - `plugins/tempergraph/docs/specs/loop-report-fields.spec.md` (LRF-B13, LRF-B15, LRF-B24): sentences of a defect report
 - `plugins/tempergraph/docs/specs/artifact-lens.spec.md` (ALN-B34 to ALN-B36): one finding per cited criterion or standard
 - `plugins/tempergraph/docs/specs/loop-report-conditions.spec.md` (LRC-B14): the other causes of a pause
 - `plugins/tempergraph/docs/adr/a-named-duplicate-binds-on-any-close-and-no-count-holds-a-sighting.adr.md` (lines 55-81): why a named duplicate binds on any close and what is taken as write access
-- `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` (lines 232, 1492, 1655-1801, 1920-2052, 2128-2182): deciding, reading issues, comments, close reasons and holds
+- `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` (lines 115-183, 232-303, 1492, 1655-1801, 1920-2052, 2128-2182): the counts and recorded answers (all by fingerprint today), deciding, reading issues, comments, close reasons and holds
 - `plugins/tempergraph/engine/src/tempergraph/improve/causes.py` (lines 452-460, 518-700): failed ids and how findings are derived
 - `plugins/tempergraph/engine/src/tempergraph/improve/codehost.py` (lines 33-60, 158-200): the reads a code host offers
 - `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` (lines 130-170): the loop's choice of what to draft

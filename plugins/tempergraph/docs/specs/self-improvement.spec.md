@@ -10,6 +10,8 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `environment-causes.spec.md`: when a finding of class `infra` files (ENC-B3)
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
+- `improvement-data.spec.md`: the machines counted across stores (IMD-B1)
+- `loop-cause-identity.spec.md`: the records a count takes for a finding's key ids (CID-B4)
 - `loop-issues.spec.md`: the match of a finding to an issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO
@@ -154,7 +156,7 @@ WHEN the loop looks whether a finding repeats a filed fault THE loop SHALL match
 
 ### SIL-B3 Pattern rule
 
-WHEN a finding would file by the pattern rule THE loop SHALL require at least three runs with three distinct requests in 30 days, counting the exit's run, each run once and by the first request it recorded for the fingerprint, and counting the machines, from the shared store when one is reachable and otherwise from the local ledger with a note saying so ([IMD-B1](improvement-data.spec.md)); one clear engine fault of the outcome lens is enough.
+WHEN a finding would file by the pattern rule THE loop SHALL require, among the records [CID-B4](loop-cause-identity.spec.md) counts, at least three runs with three distinct requests in 30 days, the exit's run included and each run once by the first request it recorded for the fingerprint, counting machines from the shared store when reachable, else from the local ledger with a note saying so ([IMD-B1](improvement-data.spec.md)); one clear engine fault of the outcome lens is enough.
 
 - GIVEN two runs with the same gap in 30 days WHEN filing runs THEN nothing is filed
 - GIVEN the exit's run and an earlier run under one request, and a third run that recorded the fingerprint under a second request and later under a third WHEN the rule counts THEN it counts three runs and two requests and is not met

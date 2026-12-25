@@ -153,7 +153,7 @@ WHEN an artifact review keeps an observation on a unit of `units` that is corrob
 
 - GIVEN a kept `output_below_standard` whose cited file the unit `a` wrote and a `tool_repeat` fault of the run on `a` WHEN the loop child ends THEN one `artifact_observation:output_below_standard` finding on `a` names `finding:tool_repeat` and one issue is opened for it with no note text
 - GIVEN the same category kept on `a` by the artifact reviews of three runs and no other finding WHEN the third run's loop child ends THEN its finding names the three runs and files
-- GIVEN two observations of one category on `a` that cite two different standard lines, both corroborated WHEN the loop child ends THEN two findings stand, one for each
+- GIVEN two observations of one category on `a` that cite two standard lines of different text, both corroborated WHEN the loop child ends THEN two findings stand, one for each
 
 ### ALN-B35 What corroborates an observation
 
