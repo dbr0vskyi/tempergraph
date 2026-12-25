@@ -125,3 +125,20 @@ def test_imd_ac14_a_pass_opens_each_file_once_and_computes_clusters_once(
     autonomy.pick(root, "alpha", {_fp("alpha", 0)}, None, set(), reads=pass_two)
     _once(counter.seen)
     assert computed.count("alpha") == 2
+
+
+def test_imd_b38_a_kept_list_answers_no_ask_with_a_time_and_a_memo_serves_a_holder(repo: Path) -> None:  # IMD-AC14
+    from datetime import UTC, datetime, timedelta
+
+    root = state_root_path(repo)
+    _build(root)
+    reads = Reads(root)
+    first = prp.clusters(root, "alpha", reads=reads)
+    assert prp.clusters(root, "alpha", reads=reads) is first  # kept for the holder
+    later = datetime.now(UTC) + timedelta(days=400)  # past the window: nothing of the cost is inside it
+    assert prp.clusters(root, "alpha", later, reads=reads) is not first
+    assert reads.kept_clusters("alpha") is first
+    with prp.memo_clusters():  # the preview's memo and a holder together: computed once, never a copy of another root
+        a = prp.clusters(root, "alpha", reads=Reads(root))
+        assert prp.clusters(root, "alpha") == a
+        assert prp.clusters(root, "alpha", reads=Reads(root)) is a

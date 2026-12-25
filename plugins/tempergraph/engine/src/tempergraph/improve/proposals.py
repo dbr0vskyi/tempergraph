@@ -223,33 +223,35 @@ def memo_clusters() -> Iterator[None]:
 
 def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: Reads | None = None
              ) -> list[dict[str, Any]]:
-    """The clusters of the workflow (`_clusters`), read from the memo of `memo_clusters` when one is open."""
-    memo = _CLUSTER_MEMO.get()
-    if memo is None or now is not None or reads is not None:
-        return _clusters(root, workflow, now, reads=reads)
-    key = (str(root), workflow)
-    if key not in memo:
-        memo[key] = _clusters(root, workflow, None)
-    return [dict(c) for c in memo[key]]
-
-
-def _clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: Reads | None = None
-              ) -> list[dict[str, Any]]:
-    """Fault findings grouped and ranked by `repeat_cost_usd + label_value × label_weight`, twins folded
-    under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2. With a holder
-    the record files are taken from it, each opened once for the call (IMD-B32), and the result is kept in it: a later
-    ask for the workflow gets the kept list (IMD-B36)."""
+    """The clusters of the workflow (`_clusters`), computed once where one holder or one memo is open (IMD-B36,
+    IMD-B37, PVW-B7): a holder keeps the result for its life, a memo for each state root for its scope, and the
+    holder takes it from an open memo. An ask with a time computes its own, so no kept list answers another window.
+    A holder lives for one pass and the pass makes a new one where it has written what the clusters hold (IMD-B38)."""
+    if now is not None:
+        return _clusters(root, workflow, now, reads)
     if reads is not None:
         kept = reads.kept_clusters(workflow)
         if kept is not None:
             return kept
-        result = _clusters(root, workflow, now, reads)
-        reads.keep_clusters(workflow, result)
+    memo = _CLUSTER_MEMO.get()
+    if memo is None:
+        result = _clusters(root, workflow, None, reads)
+        if reads is not None:
+            reads.keep_clusters(workflow, result)
         return result
-    return _clusters(root, workflow, now, None)
+    key = (str(root), workflow)
+    if key not in memo:
+        memo[key] = _clusters(root, workflow, None, reads)
+    if reads is None:
+        return [dict(c) for c in memo[key]]
+    reads.keep_clusters(workflow, memo[key])
+    return memo[key]
 
 
 def _clusters(root: Path, workflow: str, now: datetime | None, reads: Reads | None) -> list[dict[str, Any]]:
+    """Fault findings grouped and ranked by `repeat_cost_usd + label_value × label_weight`, twins folded
+    under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2. With a holder
+    the record files are taken from it, each opened once for the call (IMD-B32)."""
     from tempergraph.improve.reliability import read_labels
 
     now = now or datetime.now(UTC)

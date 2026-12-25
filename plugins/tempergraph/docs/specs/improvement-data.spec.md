@@ -268,6 +268,12 @@ WHEN the steps of one pass ask for the clusters of the same workflow more than o
 - GIVEN a pass in which the proposing step asks three times and the filing step twice for the clusters of workflow `w` WHEN the pass runs THEN the clusters of `w` are computed once
 - GIVEN a pass that asks for the clusters of workflows `w` and `x` WHEN it runs THEN the clusters of each are computed once
 
+### IMD-B38 A kept list answers only an ask without a time
+
+WHEN the clusters of a workflow are asked for with a time THE engine SHALL compute them for that time and not answer from a list kept for a pass or a preview; AND WHEN a pass and a preview both keep clusters THE engine SHALL compute a workflow's clusters once for the two.
+
+- GIVEN a kept list of a workflow's clusters WHEN the clusters are asked for with a time THEN they are computed for that time and the kept list is not used
+
 ## Acceptance criteria
 
 - IMD-AC1 (IMD-B20, IMD-B2, IMD-B10): Every record kind that crosses passes the canary test over the sink, the fleet copy, the outbox and label rows: no planted request, output or feedback text crosses to the aggregate
@@ -283,7 +289,7 @@ WHEN the steps of one pass ask for the clusters of the same workflow more than o
 - IMD-AC12 (IMD-B34): Over a fixture state root with proposals refused, merged and closed without a merge, `report --loop` shows each count, their cost and the cost per run, and an empty window shows zeros
 - IMD-AC11 (IMD-B22, IMD-B33): Over a fixture state root, `report --loop` shows the proposals and how many of them the loop made, and counts each reason of the proposal step's records inside the window, in text and in `--json`, counting no judges' record and no record before the window
 - IMD-AC13 (IMD-B35): `improve backlog` on a fixture state root of several workflows with several threads each and clusters whose threads overlap, counted by wrapping the open and read calls of the paths under the state root, opens each `findings.json`, `run.jsonl` and `loop.jsonl` at most once and lists the clusters of a golden file built by hand
-- IMD-AC14 (IMD-B36, IMD-B37): A fixture pass of the loop whose proposing and filing steps ask several times for the clusters of one workflow opens each thread's `findings.json`, `run.jsonl` and `loop.jsonl` at most once and computes that workflow's clusters once, counted by wrapping the open and read calls and the cluster computation
+- IMD-AC14 (IMD-B36, IMD-B37, IMD-B38): A fixture pass of the loop whose proposing and filing steps ask several times for the clusters of one workflow opens each thread's `findings.json`, `run.jsonl` and `loop.jsonl` at most once and computes that workflow's clusters once, counted by wrapping the open and read calls and the cluster computation
 
 ## Open questions
 
