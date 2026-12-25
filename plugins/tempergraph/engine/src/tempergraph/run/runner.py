@@ -439,7 +439,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
            judges: Mapping[str, str], first_input: Any, settled: Settled, *,
            before: Callable[[Any], None] | None = None, executors: Mapping[str, str] | None = None,
            ruling_records: Sequence[Mapping[str, Any]] = (), rerun_of: Mapping[str, Any] | None = None,
-           workspace: Mapping[str, Any] | None = None, skip_breakpoint: str | None = None) -> RunOutcome:
+           workspace: Mapping[str, Any] | None = None, skip_breakpoint: str | None = None,
+           lead_warnings: Sequence[str] = ()) -> RunOutcome:
     """Run the graph from `first_input` while holding the lock, then turn the thread state into an exit."""
     tid = thread_id(spec.name, task_id)
     stops = [flow.step_node(u) for u in settings.pause_before if u != skip_breakpoint]  # FLX-B10
@@ -632,18 +633,17 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         outcome.thread_id = tid
         outcome.auto_reopen = int(settled.run.get("auto_reopen") or 0)
         paused = outcome.exit_code is ExitCode.PAUSED
-        if live is not None:
-            outcome.warnings = [*live.warnings, *outcome.warnings]
+        outcome.warnings = [*(live.warnings if live is not None else ()), *lead_warnings, *outcome.warnings]
         return outcome
     finally:
         if not paused:  # OSO-B11: a pause keeps the base layout; every other end removes it
             with contextlib.suppress(Exception):  # a failure to remove never changes the exit
                 remove_run_layouts(root, spec.name, task_id)
         saver.conn.close()
+        if live is not None:  # its `export` records are run-log records and reach the observers (EVT-B23)
+            live.close()
         if hub is not None:
             hub.close()
-        if live is not None:
-            live.close()
 
 
 def loop_filing(root: Path, spec: WorkflowSpec, task_id: str, settings: RunSettings | None,

@@ -314,3 +314,67 @@ def test_waiting_spans_go_only_to_the_receiver_of_their_repository(monkeypatch: 
     assert sinks.main(["flush"]) == 0  # the background flush, which is given no repository
     assert {endpoint for endpoint, _ in got} == {"http://127.0.0.1:6007"}
     assert sum(n for _, n in got) == queued and outbox_spans() == 0
+
+
+# -- a surplus at one gate, a refused file, a partial answer, the order of warnings ---------------------------------
+
+
+def test_more_than_the_queue_holds_closing_at_one_gate_is_not_dropped_by_a_healthy_receiver(
+        monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B34
+    many = answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s-draft", tools=("Read",) * 2500)
+    fake = recording(monkeypatch)
+    configure({})
+    assert go(repo, happy(many)).exit_code is ExitCode.FINISHED
+    [row] = exports(repo)
+    assert row["dropped"] == {} and row["outbox"] == 0 and row["sent"] == len(sent_spans(fake)) > 2500
+    assert len({s["spanId"] for s in sent_spans(fake)}) == len(whole_trace(repo))
+
+
+def test_a_partial_answer_is_counted_and_not_kept(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B60
+    fake = recording(monkeypatch, wire.Partial(1))
+    configure({})
+    assert go(repo, happy()).exit_code is ExitCode.FINISHED
+    [row] = exports(repo)
+    assert row["dropped"] == {"rejected": 1} and row["outbox"] == 0 and row["sent"] == len(sent_spans(fake)) - 1
+    assert outbox_spans() == 0
+
+
+def test_a_sinks_file_refused_as_a_whole_is_said_once_per_segment(monkeypatch: pytest.MonkeyPatch,
+                                                                  repo: Path) -> None:  # TSX-B3
+    fake = recording(monkeypatch)
+    folder = home_path() / "config"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "sinks.json").write_text(json.dumps({"sinks": [
+        {"name": "obs", "kind": "otlp", "endpoint": "http://127.0.0.1:6006"}, {"name": "d", "kind": "directory"}]}),
+        encoding="utf-8")
+    out = go(repo, happy())
+    assert out.exit_code is ExitCode.FINISHED and fake.sent == []
+    assert len(out.warnings) == 1 and out.warnings[0].startswith("bad_setting: sink 'sinks.json':")
+    assert str(home_path()) not in out.warnings[0]
+    [row] = exports(repo)
+    assert (row["sink"], row["reason"], row["sent"]) == ("sinks.json", "bad_setting", 0)
+
+
+def test_run_check_says_which_otlp_sink_a_run_would_refuse(monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:
+    # TEL-B38, TSX-B3 (the preflight of `run --check`)
+    from tempergraph.observe.telemetry import export
+
+    monkeypatch.setattr(wire, "missing_extra", lambda: True)
+    configure({}, {"name": "later", "content": "messages"})
+    said = export.refusals(home_path(), state_root_path(repo))
+    assert [w.split(":")[0] for w in said] == ["no_extra", "not_in_release"] or any(w.startswith("no_extra") for w in said)
+    assert any(INSTALL in w for w in said)
+
+
+def test_a_rerun_gives_the_install_command_first_and_exports_its_own_thread(monkeypatch: pytest.MonkeyPatch,
+                                                                         repo: Path) -> None:  # TEL-B38
+    from tempergraph.run.rerun import rerun
+
+    configure({})
+    assert go(repo, happy()).exit_code is ExitCode.FINISHED
+    monkeypatch.setattr(wire, "missing_extra", lambda: True)
+    ex = standin("claude", steps=[REVIEW], judges=[judge()])
+    out = rerun(two_step(), "T-1", repo, registry(ex), start_at="review", task_id="T-2", settings=NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert out.warnings[0].startswith("no_extra: sink 'obs':") and out.warnings[0].endswith(INSTALL)
+    assert [(r["sink"], r["reason"]) for r in exports(repo, "T-2")] == [("obs", "no_extra")]

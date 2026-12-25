@@ -257,8 +257,8 @@ def _rerun(spec: WorkflowSpec, source_task: str, target: Path, registry: Registr
         run_spec, kept = held_content.on_start(run_spec, children_of(run_spec), run_dir(root, spec.name, new_task))
         with subworkflow.holding(kept):  # TPC-B1: the new thread holds the content registered now
             out = _drive(run_spec, new_task, root, registry, settings, rep.judges, first_input, settled, before=before,
-                         executors=rep.step_executors, rerun_of=rerun_of, workspace=rec.to_json())
-        out.warnings = list(plan.warnings) + out.warnings
+                         executors=rep.step_executors, rerun_of=rerun_of, workspace=rec.to_json(),
+                         lead_warnings=plan.warnings)  # after the export's own, which are first
         return out
     finally:
         lock.release()

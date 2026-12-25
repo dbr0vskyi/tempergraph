@@ -24,6 +24,7 @@ from tempergraph.observe.telemetry import config, delivery, names, spans, wire
 from tempergraph.run.log import RunLog
 
 MAX_WAITING = 2048  # spans queued or in flight for one sink (TEL-B34)
+WHOLE_FILE = "sinks.json"  # the sink name of an `export` record when the file is refused and names none
 TRIGGERS = frozenset({"gate", "unit_entered", "pause", "run_exit"})  # the records that close spans
 
 
@@ -45,6 +46,7 @@ class _Lane:
         self.reason: str | None = None  # set when the spans could not be built
         self.closing = False  # nothing more will be queued
         self.abandoned = False  # the bound is spent: the sender's answer no longer counts
+        self.halted = False  # the run ends: a feeder that waits for room stops waiting
         self.cond = threading.Condition()
         threading.Thread(target=self._send, daemon=True, name=f"export-{sink.name}").start()
 
@@ -56,13 +58,32 @@ class _Lane:
         with self.cond:
             return sum(self.dropped.values())
 
-    def offer(self, span: spans.Span, *, outer: bool = False) -> None:
-        """Queues one span once. The `outer` ones, the thread's and the segment's, take the place of the newest span of
-        a full queue, so the trace keeps them; the segment's span then says what was dropped, that one included."""
-        if span.span_id in self.seen:
-            return
-        self.seen.add(span.span_id)
+    def _room(self) -> bool:
+        return len(self.queue) + len(self.flight) < MAX_WAITING or self.abandoned
+
+    def wait_room(self, timeout: float) -> None:
         with self.cond:
+            self.cond.wait_for(lambda: self._room() or self.halted, timeout)
+
+    def halt(self) -> None:
+        with self.cond:
+            self.halted = True
+            self.cond.notify_all()
+
+    def offer(self, span: spans.Span, *, outer: bool = False, wait: bool | float = False) -> bool:
+        """Queues one span once; False when `wait` is True, the queue is full and the span is left for a later try.
+        With a time in `wait` (a monotonic deadline) the offer waits for room until then and drops the span as `full`
+        after it. The `outer` ones, the thread's and the segment's, take the place of the newest span of a full queue,
+        so the trace keeps them; the segment's span then says what was dropped, that one included."""
+        if span.span_id in self.seen:
+            return True
+        with self.cond:
+            if wait is not False and not outer:
+                if wait is not True:
+                    self.cond.wait_for(self._room, max(wait - time.monotonic(), 0))
+                if wait is True and not self._room():
+                    return False
+            self.seen.add(span.span_id)
             full = len(self.queue) + len(self.flight) >= MAX_WAITING
             if full and outer and self.queue:
                 self.queue.pop()
@@ -74,15 +95,16 @@ class _Lane:
                 encoded = wire.span_json(span)
             except Exception:
                 self.drop("failed")
-                return
+                return True
             if full:
                 self.drop("full")
-                return
+                return True
             if outer:
                 self.queue.appendleft(encoded)  # the newest ordinary span stays at the end that gives way
             else:
                 self.queue.append(encoded)
             self.cond.notify_all()
+            return True
 
     def _send(self) -> None:
         while True:
@@ -96,7 +118,11 @@ class _Lane:
             with self.cond:
                 if self.abandoned:
                     return
-                if why is None:
+                if isinstance(why, wire.Partial):  # taken; the receiver's refusals are dropped and not sent again
+                    refused = min(why.count, len(batch))
+                    self.sent += len(batch) - refused
+                    self.dropped["rejected"] = self.dropped.get("rejected", 0) + refused
+                elif why is None:
                     self.sent += len(batch)
                 else:
                     self.error = str(why)
@@ -183,14 +209,20 @@ class LiveExport:
             self._wake.clear()
             if self._stop:
                 return
-            self._build(final=False)
+            if self._build(final=False):  # spans left for want of room: when the sender has made some, again
+                for lane in self.lanes:
+                    lane.wait_room(1.0)
+                self._wake.set()
 
-    def _build(self, *, final: bool) -> None:
+    def _build(self, *, final: bool, until: float | None = None) -> bool:
         """Queues the closed spans of this segment, and at the end all of them and the thread's own. The segment and
-        thread spans wait for the end: records written after `run_exit` still move their end (TSX-B1)."""
+        thread spans wait for the end: records written after `run_exit` still move their end (TSX-B1). Before the end a
+        span that finds the queue full is left for the next try, so a gate that closes more than 2 048 spans loses
+        none to a receiver that is answering; at the end the wait is bound by `until`. True when some were left."""
         segment = self.log.segment
+        left = False
         if segment is None:
-            return
+            return left
         for lane in self.lanes:
             try:
                 trace = spans.build(self.folder, key=lane.key, sink=lane.sink, home=self.home,
@@ -203,13 +235,14 @@ class LiveExport:
                     if span.parent_id is None or names.SEGMENT in span.attributes:
                         last.append(span)
                     elif final or span.closed:
-                        lane.offer(span)
+                        left = not lane.offer(span, wait=until if final and until is not None else not final) or left
                 if final:
                     for span in last:
                         lane.offer(span, outer=True)
             except Exception:
                 if final:
                     lane.reason = "failed"
+        return left
 
     def close(self) -> None:
         """The last build, the bounded drain of every sink at once and one `export` record per sink (TEL-B45)."""
@@ -218,8 +251,11 @@ class LiveExport:
             began = time.monotonic()
             self._stop = True
             self._wake.set()
+            for lane in self.lanes:
+                lane.halt()
             self._feeder.join()
-            self._build(final=True)
+            longest = max((ln.sink.max_wait_s for ln in self.lanes), default=0)
+            self._build(final=True, until=began + longest * 0.9 - self.preflight_s)  # as the drain's bound below
             for lane in self.lanes:
                 lane.finish()
             for lane in self.lanes:  # each sender runs on its own, so the bounds overlap and do not add up
@@ -238,10 +274,39 @@ class LiveExport:
             self.log.write("export", sink=sink, sent=sent, dropped=dict(dropped), outbox=outbox, reason=reason)
 
 
+def refusals(home: Path, state_root: Path | None) -> list[str]:
+    """The warning of each `otlp` sink in force that a run would refuse or disable, for `run --check`."""
+    try:
+        entries = sinks.otlp_entries(home, state_root)
+    except sinks.SinkConfigError:
+        return [_warning(WHOLE_FILE, "bad_setting", "the file is refused as a whole, so no `otlp` sink exports; "
+                                                     "`tempergraph stats export` names the cause")]
+    out: list[str] = []
+    for entry in entries:
+        try:
+            sink = config.read(entry, home)
+            if sink.reason is not None:
+                out.append(_warning(sink.name, sink.reason, sink.cause))
+        except Exception as exc:
+            out.append(_warning(str(entry.get("name") or ""), "failed", type(exc).__name__))
+    return out
+
+
 def start(folder: Path, home: Path, state_root: Path, log: RunLog) -> LiveExport | None:
-    """The live export of the segment that `log` is about to write; None when no `otlp` sink is configured."""
+    """The live export of the segment that `log` is about to write; None when no `otlp` sink is configured. A
+    `sinks.json` that is refused as a whole gives an export with no sink, one warning and one `export` record
+    (TSX-B3): the file's cause is told by `stats export`, and no path is put in the warning."""
     try:
         entries = sinks.otlp_entries(home, state_root)
         return LiveExport(folder, home, log, entries) if entries else None
-    except Exception:  # a sink file the engine refuses is told by the `stats` verbs (TEL-B4)
+    except sinks.SinkConfigError:
+        try:
+            out = LiveExport(folder, home, log, [])
+            out.refused.append((WHOLE_FILE, "bad_setting"))
+            out.warnings.append(_warning(WHOLE_FILE, "bad_setting", "the file is refused as a whole, so no `otlp` "
+                                         "sink exports; `tempergraph stats export` names the cause"))
+            return out
+        except Exception:
+            return None
+    except Exception:
         return None
