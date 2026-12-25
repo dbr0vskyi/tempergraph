@@ -208,3 +208,30 @@ def test_pvw_ac4_a_cause_that_needs_a_failed_read_is_not_decided_and_not_counted
     assert rows["retry_burst"]["outcome"] == "not_decided" and rows["retry_burst"]["unread"] == "closed"
     assert rows["idle_burn"]["outcome"] == "meets"
     assert got["to_open"] == 0
+
+
+def test_pvw_ac6_the_preview_reads_proposals_fixes_and_running_comments_of_the_root(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PVW-AC6
+    from tempergraph.improve import prebinding
+
+    root = state_root_path(repo)
+    two_threads(root)
+    (root / "improve" / "proposals").mkdir(parents=True)
+    (root / "improve" / "proposals" / "p1.json").write_text(json.dumps({"proposal_id": "p1"}), encoding="utf-8")
+    (root / "improve" / "fixes.jsonl").write_text("", encoding="utf-8")
+    (root / "improve" / "seen-again-comments.json").write_text("{}", encoding="utf-8")
+    seen: dict[str, bool] = {}
+    real_sources = prebinding.proposal_sources
+
+    def spy(scratch: Path, workflow: str, events: Any = None) -> Any:
+        seen["proposal"] = (scratch / "improve" / "proposals" / "p1.json").is_file() or seen.get("proposal", False)
+        seen["fixes"] = (scratch / "improve" / "fixes.jsonl").is_file() or seen.get("fixes", False)
+        seen["comments"] = (scratch / "improve" / "seen-again-comments.json").is_file() or seen.get("comments", False)
+        return real_sources(scratch, workflow, events)
+
+    monkeypatch.setattr(prebinding, "proposal_sources", spy)
+    host = RecordingHost()
+    before = snapshot(root)
+    preview(repo, host, monkeypatch)
+    assert seen == {"proposal": True, "fixes": True, "comments": True}
+    assert snapshot(root) == before and not host.writes

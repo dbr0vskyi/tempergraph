@@ -53,6 +53,13 @@ WHEN the preview of stored findings runs THE engine CLI SHALL print, beside the 
 
 - GIVEN stored findings of one cause that each meet the filing rules and an open loop issue of the cause WHEN the preview runs THEN it prints none to open and one that the rules would have made
 
+### PVW-B6 The preview reads what a filing reads from the state root
+
+WHEN the preview of stored findings runs THE engine CLI SHALL give each filing it simulates the proposal records, the recorded fixes and, while the loop's own issues are shown, the running comments' records of the state root, read and never written, so that the candidates of those kinds and the running comments a filing finds are found and the sources reported searched are those searched.
+
+- GIVEN a state root with a proposal record and a recorded fix of a finding WHEN the preview runs THEN the filing it simulates reads both, and the root is unchanged
+- GIVEN a recorded running comment of an open loop issue WHEN the preview runs THEN the sighting is previewed as an edit or an added comment as a filing would make it
+
 ## Acceptance criteria
 
 - PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints a number of issues to open that equals the number a filing of the same findings opens under no cap, counts one issue for one cause seen in two threads, and names a thread it could not read
@@ -60,3 +67,4 @@ WHEN the preview of stored findings runs THE engine CLI SHALL print, beside the 
 - PVW-AC2 (PVW-B2): Against a fake code host with open, closed and person-written issues, the preview prints for each cause the issue number and the rule it met, that it would open one, or the causes that lead the reports its findings follow in
 - PVW-AC3 (PVW-B3): Against a fake code host that records every request, the preview makes no write request and leaves every file of the fixture state root unchanged
 - PVW-AC4 (PVW-B4): Against a fake code host whose read of closed issues fails twice, the preview prints each cause that needs that read as not decided and does not count it
+- PVW-AC6 (PVW-B6): Over a fixture state root with a proposal record, a recorded fix and a running comment's record, the preview's simulated filings read each of them, the root's files are unchanged and a code host that records its calls gets no write

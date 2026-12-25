@@ -285,6 +285,21 @@ def _rows(rows: dict[str, dict[str, Any]], decisions: Sequence[filing.Decision],
     return opened
 
 
+def _copy_reads(root: Path, tmp: Path, hide_loop: bool) -> None:
+    """PVW-B6: what a filing reads from the state root besides the findings (the proposal records, the recorded fixes
+    and, while the loop's own issues show, its running comments) is copied to the scratch root, so that the preview finds
+    what a filing finds and the real root is never written."""
+    from tempergraph.improve import fixes, running_comment
+
+    with contextlib.suppress(OSError):
+        if (root / "improve" / "proposals").is_dir():
+            shutil.copytree(root / "improve" / "proposals", tmp / "improve" / "proposals", dirs_exist_ok=True)
+    for rel in (Path(fixes.STORE), *(() if hide_loop else (Path(running_comment.FILE),))):
+        with contextlib.suppress(OSError):
+            (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / rel, tmp / rel)
+
+
 def _pass(root: Path, threads: Sequence[tuple[str, str]], data: Mapping[tuple[str, str], list[dict[str, Any]]],
           specs: Mapping[str, Any], host: Any, *, hide_loop: bool, shared: dict[tuple[str, ...], Any],
           now: datetime) -> tuple[int, dict[str, dict[str, Any]]]:
@@ -297,6 +312,7 @@ def _pass(root: Path, threads: Sequence[tuple[str, str]], data: Mapping[tuple[st
         if not hide_loop:
             with contextlib.suppress(OSError):
                 shutil.copyfile(root / bindings.FILE, tmp / bindings.FILE)
+        _copy_reads(root, tmp, hide_loop)
         outbox = filing.Outbox.at(tmp)
         for wf, task in threads:
             spec = specs.get(wf)
