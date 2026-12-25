@@ -194,3 +194,10 @@ def test_two_threads_asking_for_one_package_load_it_once(  # RVL-AC3
     [t.start() for t in ts]
     [t.join() for t in ts]
     assert seen == [True, True] and len(count) == 1
+
+
+def test_the_registered_names_hold_a_package_that_did_not_load(tmp_path: Path, repo: Path) -> None:  # RVL-AC3
+    cat = from_registry(_registry(tmp_path))
+    before = cat.names()
+    assert "gone" not in cat.specs and cat.broken_reason("gone") is not None
+    assert cat.names() == before and "gone" in before

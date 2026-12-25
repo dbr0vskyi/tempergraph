@@ -27,14 +27,14 @@ TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 TRACKER_KEY = re.compile(r"^[A-Z][A-Z0-9]{0,9}-[0-9]{1,9}$")
 
 
-class _Known(dict):  # type: ignore[type-arg]
+class _Known(dict):
     """What the catalog knows of the packages, as a plain dict that every reader sees complete (RVL-B4): a read of it
     first loads each package not yet loaded, so a package that does not load is in `broken` for any reader, as
     before packages loaded on first access. The loader writes to it with the dict's own methods, which read nothing."""
 
     ensure: Callable[[], None] = staticmethod(lambda: None)
 
-    __hash__ = None  # type: ignore[assignment]
+    __hash__ = None
 
     def __bool__(self) -> bool:
         self.ensure()
@@ -82,20 +82,22 @@ class LazySpecs(MutableMapping[str, WorkflowSpec]):
     def __init__(self, initial: Mapping[str, WorkflowSpec] | None = None) -> None:
         self._loaded: dict[str, WorkflowSpec] = dict(initial or {})
         self._pending: dict[str, Path] = {}
+        self._registered: set[str] = set()  # every registered name, loaded, broken or not yet loaded
         self._rank: dict[str, int] = {}
         self._load_one: Callable[[str, Path], WorkflowSpec | None] | None = None
         self._lock = threading.RLock()  # two threads asking for one package load it once and both see the result
 
     def register(self, name: str, path: Path) -> None:
         self._rank.setdefault(name, len(self._rank))
+        self._registered.add(name)
         self._pending[name] = path
 
     def names(self) -> list[str]:
         """Every name registered or loaded, in registry order, loading nothing."""
-        return sorted({*self._loaded, *self._pending}, key=lambda n: self._rank.get(n, len(self._rank)))
+        return sorted({*self._loaded, *self._registered}, key=lambda n: self._rank.get(n, len(self._rank)))
 
     def registered(self, name: str) -> bool:
-        return name in self._loaded or name in self._pending
+        return name in self._loaded or name in self._registered
 
     def _fetch(self, name: str) -> None:
         with self._lock:
@@ -119,9 +121,11 @@ class LazySpecs(MutableMapping[str, WorkflowSpec]):
 
     def __setitem__(self, name: str, spec: WorkflowSpec) -> None:
         self._pending.pop(name, None)
+        self._registered.discard(name)  # a workflow set by hand shadows the registered one of that name
         self._loaded[name] = spec
 
     def __delitem__(self, name: str) -> None:
+        self._registered.discard(name)
         if name in self._pending:
             self._pending.pop(name)
             if name not in self._loaded:

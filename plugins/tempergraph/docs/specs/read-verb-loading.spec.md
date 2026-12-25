@@ -46,6 +46,7 @@ WHEN any code reads the packages known to the catalog (its `broken`, `broken_det
 - GIVEN a registered package that does not load and one that does WHEN a reader asks for the catalog's `broken` before any other access THEN it holds the package that does not load with its reason
 - GIVEN the same catalog WHEN `packages` or `compat` is read before any other access THEN each lists the package that loaded
 - GIVEN a name that is registered and does not load WHEN the catalog is asked for that name's reason THEN only that package is loaded
+- GIVEN a registered package that does not load WHEN its name is asked for and then the registered names are listed THEN the list holds it as it did before
 - GIVEN two threads that ask for the same unloaded package WHEN both return THEN the loader ran once and both got the workflow
 
 ## Acceptance criteria
