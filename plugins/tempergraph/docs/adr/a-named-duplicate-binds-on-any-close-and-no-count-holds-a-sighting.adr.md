@@ -4,7 +4,7 @@ Stands beside [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a
 
 ## Context
 
-This record replaces [`a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression`](a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md) whole, replaces [`a-close-as-a-duplicate-mutes-a-loop-issues-cause`](a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md) whole and replaces [`a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names`](a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md) whole. All three decide what follows a closed loop issue; three rules change: the loop reads a named duplicate only on a close as a duplicate, never from an agent's comment, and it adds at most one comment a day to an issue. A person or an agent who closes an issue as not planned or completed and writes which issue it repeats is not heard, so later sightings are muted or open a second issue; a bound of comments hides how often a fault returns. The owner asks for matching by cause and for no numeric limit (task `dc1`).
+This record replaces [`a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression`](a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression.adr.md) whole, replaces [`a-close-as-a-duplicate-mutes-a-loop-issues-cause`](a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md) whole and replaces [`a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names`](a-duplicate-close-binds-a-cause-to-the-issue-its-comment-names.adr.md) whole. All three decide what follows a closed loop issue, and three of their rules change: a named duplicate is read on a close as a duplicate only, never from an agent's comment, and an issue gets at most one comment a day. So a close as not planned or completed that names the repeated issue is not heard, later sightings are muted or open a second issue, and the bound hides how often a fault returns. The owner asks for matching by cause and for no numeric limit (task `dc1`).
 
 ## Current state
 
@@ -60,7 +60,7 @@ We will take option A.
 2. A close that names no target keeps its reading. With no matching issue open, the matching issue closed most recently decides: not planned, or a duplicate, mutes for `mute.days` (30, provenance `default_no_data`, from the close time the host gives); completed opens a new issue that names it a possible regression, at any age, a link only; any other reason or none opens a new issue with no link and no mute; a read of closed issues that fails twice keeps the create waiting (ISS-B6). An open issue wins over any closed one, so reopening ends a mute.
 3. The target takes the sighting while it is open, and a closed target decides as a closed loop issue does, whatever its comments say. A number that is the closed issue itself, a pull request or no issue binds nothing. Reopening the closed issue ends the binding.
 4. The learned target is kept in a record of the state root, keyed by repository and cause, holding numbers and times only, and replaced from the host when the closed issue changes.
-5. No count holds a sighting back. An issue has one running comment of the loop that each sighting edits; no bound of comments a day applies to it.
+5. No count holds a sighting back: a state root keeps one comment on an issue, which each of its sightings edits, with no bound a day.
 
 ## Decision rationale
 
@@ -71,7 +71,7 @@ We will take option A.
 - F6: given up in part: a read-only account can name a target; closing this costs option D's read.
 - F7: met, no read is added.
 - The regression link and the mute of a close that names a target are given up, since the person said where the fault is tracked.
-- Item 4: a record saves reading an unchanged closed issue's comments and marks the first learning, which the results report.
+- Item 4 saves reading an unchanged closed issue's comments and marks the first learning for the results.
 
 Item 2 keeps the replaced records' reasons:
 
@@ -83,14 +83,14 @@ Item 2 keeps the replaced records' reasons:
 ## Consequences
 
 - A sighting of a bound cause reaches the named issue, also after a close as not planned or completed.
-- The records `comment_capped` and the parameter of the bound are gone; an issue grows by at most one running comment of the loop.
+- `comment_capped` and the bound's parameter are gone; an issue grows by at most one comment of the loop for each state root.
 - A read-only member or collaborator can bind a cause, which is wider than the task's wording of write access.
 
 ## Risks
 
 - A comment such as "not a duplicate of #5" names issue 5. Limited by: only standing accounts' comments on a closed loop issue are read; reopening it ends the binding. Noticed by: the `bound` result and the comment on the named issue.
 - A read-only member names a target. Limited by: it is an issue of the same repository, whose comment says where it comes from. Noticed by: the same result.
-- A frequent fault edits one comment many times. Limited by: one comment per issue, and an edit adds no timeline entry. Noticed by: the comment's count and the filing's results.
+- A frequent fault edits one comment many times. Limited by: one comment per issue and state root, and an edit adds no timeline entry. Noticed by: the comment's count and the filing's results.
 
 ## Assumptions
 

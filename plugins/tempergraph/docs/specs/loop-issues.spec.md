@@ -10,7 +10,7 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 - `loop-cause-identity.spec.md`: the issue of a finding with key ids (CID-B3)
 - `loop-event-reports.spec.md`: the order of the questions that route a finding, what a muted report records and the lines a body holds (OEV-B9, OEV-B13, OEV-B15)
 - `cause-prebinding.spec.md`: the candidates a new issue lists (PBD-B7)
-- `judge-fault-findings.spec.md`: the named and the catch-all finding of a pause (JFF-B11)
+- `judge-fault-findings.spec.md`: the named and the catch-all cause that share an issue (JFF-B13)
 - `friction-causes.spec.md`: the causes whose issues say what was answered (FRC-B7 to FRC-B12)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `loop-failure-facts.spec.md`: the records the run-log excerpt keeps first (LFF-B11)
@@ -78,11 +78,11 @@ WHEN a read of the loop's issues (ISS-B9) that a question of OEV-B15 needs fails
 
 ### ISS-B7 One issue per cause
 
-WHEN reports of one cause key (it holds no unit), waiting creates included, would file THE loop SHALL give them at most one issue between them: an issue, open or closed, is a cause's by a finding's fingerprint line or the cause line `<!-- tempergraph:cause=<key> -->`, the pair of JFF-B11 counting each other's lines and key ids matched as CID-B3 says, and the oldest open one, a fingerprint's first, takes their sighting (SAC-B2).
+WHEN reports of one cause key (it holds no unit), waiting creates included, would file THE loop SHALL give them at most one issue between them: an issue, open or closed, is a cause's by a finding's fingerprint line or the cause line `<!-- tempergraph:cause=<key> -->`, with key ids matched as CID-B3 says and the two causes of JFF-B13 counting each other's issues, and the oldest open one, a fingerprint's first, takes their sighting (SAC-B2).
 
 - GIVEN one cause with findings at three units that pass the hold WHEN the loop files THEN one issue opens, titled with the workflow and the cause, whose Summary names the three units and whose body holds the three hidden lines, two findings are recorded `grouped` with its URL, and a fourth unit filed later is named in its one comment
 - GIVEN an open issue that holds only a fingerprint's hidden line and no cause line WHEN that fingerprint files THEN it gets the comment, and WHEN another unit of its cause files THEN one new issue opens with a cause line
-- GIVEN an open issue that holds the fingerprint line of a pause's catch-all finding WHEN the named finding of that pause files THEN that issue gets the comment and no issue opens
+- GIVEN an open issue that holds only the fingerprint line of the catch-all finding of a thread's pause WHEN the named finding of another thread's pause at that unit files THEN that issue gets the comment and no issue opens
 
 ### ISS-B8 Environment
 

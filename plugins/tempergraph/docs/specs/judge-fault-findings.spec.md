@@ -14,6 +14,8 @@ A judge's repeatable faults become findings of the loop that name the gate and t
 - `judge-behaviour-counts.spec.md`: a flip (JBC-B6)
 - `judge-unopened-places.spec.md`: the files a grade cites (JUO-B1); the pause for an unread place (JUO-B5)
 - `loop-issue-cap.spec.md`: the daily cap on new issues (ICAP-B3)
+- `loop-issues.spec.md`: the issue of a named or catch-all cause (ISS-B7)
+- `loop-cause-identity.spec.md`: the key id of a cause (CID-B1)
 - `loop-event-reports.spec.md`: the events of a finding (OEV-B1); the order of the leading finding (OEV-B6)
 - `repeated-block-pause.spec.md`: the pause for a repeated block and what it names (RBP-B1, RBP-B5)
 - `security.spec.md`: what leaves the state root (SEC-B9)
@@ -23,7 +25,7 @@ A judge's repeatable faults become findings of the loop that name the gate and t
 
 - How any other finding is judged and filed, and the records of that decision: `friction-filing-decisions.spec.md`
 - The causes of every other pause and of a judge block: `friction-causes.spec.md`
-- What an issue or a comment holds, and which issue a named or catch-all finding goes to: `loop-issues.spec.md`
+- What an issue or a comment holds, and the rule of one issue for one cause: `loop-issues.spec.md`
 - The pause for a repeated block and its payload: `repeated-block-pause.spec.md`
 - Counting a judge's faults from the run records: `judge-behaviour-counts.spec.md`
 
@@ -111,6 +113,14 @@ WHEN one pause gives a finding of JFF-B1 and the catch-all finding (JFF-B10) at 
 - GIVEN an unread-place pause whose findings `judge_unread_place:c1` and `escalation:unread_place` both file WHEN filing runs THEN one report is made, under `c1`
 - GIVEN the report of that pause's catch-all finding on an open issue WHEN a later exit files the named finding of the pause THEN that issue takes its sighting
 
+### JFF-B13 A named cause and its catch-all share an issue
+
+WHEN the loop looks for the issue ([ISS-B7](loop-issues.spec.md)) of a named cause of JFF-B1, or of the catch-all cause of the same pause reason (JFF-B10), THE loop SHALL take an issue of the other of the two at that unit as its own too, the catch-all cause being the one whose key id ([CID-B1](loop-cause-identity.spec.md)) is the named criterion alone, or that has none.
+
+- GIVEN an open issue of the catch-all of a thread's pause for `c1` at gate `a` WHEN the named finding of `c1` of another thread files at `a` THEN that issue takes its sighting and no issue opens
+- GIVEN an open issue of a catch-all whose key id is `c2` WHEN the named finding of `c1` files THEN that issue does not take it
+- GIVEN the issue of a named cause of `c1` closed as not planned 5 days ago WHEN the catch-all finding of `c1` of another thread files THEN it is recorded `muted`
+
 ### JFF-B12 No text of a judge reaches these findings or what is made from them
 
 WHEN the loop makes a finding of a cause of JFF-B1 or JFF-B2, or writes an issue, a comment, a report or a cluster from one, THE loop SHALL put in them only ids, words, counts and digests, so that no evidence, fix, reason, summary or free-form place a judge wrote reaches any of them (FRC-B18, SEC-B9); the one place they may show is a path that the record's `places` holds, written as LRRP-B3 and LRRP-B4 say, so as a path only in a report to the run's own repository.
@@ -126,8 +136,9 @@ WHEN the loop makes a finding of a cause of JFF-B1 or JFF-B2, or writes an issue
 - JFF-AC3 (JFF-B4): Against a fake code host, fixture `judge_unread_place:c1` findings at one gate of three runs under three distinct requests file one issue with no friction judge session asked about them, the same findings of two runs file none and are recorded `below_count`, a friction judge that would answer not attributed changes neither, and findings of five criteria that pass the rule file no more issues in a day than the cap of ICAP-B3 allows
 - JFF-AC4 (JFF-B5, JFF-B6, JFF-B7, JFF-B8): The `repeat_facts` of fixture `judge_repeated_block:c1` findings hold the counts of `same`, `different` and `not recorded` for the evidence digest, of `changed`, `unchanged` and `not recorded` for the cited files and of each operator reason, `not given` and `not answered` for the answers, and hold no other member
 - JFF-AC5 (JFF-B9): `improve backlog --json` over fixture findings of one cluster holds `repeat_facts` with the sums of their counts, and holds none for a cluster of another cause
-- JFF-AC6 (JFF-B10, JFF-B11): Fixture pauses with the reasons `unresolved_gap`, `unread_place` and `block_repeat` make `gap_escalation`, `escalation:unread_place` and `escalation:block_repeat` beside the named findings, and against a fake code host, with no finding of the pause ranking above the named one ([OEV-B6](loop-event-reports.spec.md)), a named finding comments on an open issue that holds the fingerprint of its catch-all finding and opens no second issue, is recorded `muted` when that issue was closed as not planned 10 days before, and opens one issue with its own lines when none exists
+- JFF-AC6 (JFF-B10, JFF-B11, JFF-B13): Fixture pauses with the reasons `unresolved_gap`, `unread_place` and `block_repeat` make `gap_escalation`, `escalation:unread_place` and `escalation:block_repeat` beside the named findings, and against a fake code host, with no finding of the pause ranking above the named one ([OEV-B6](loop-event-reports.spec.md)), a named finding comments on an open issue that holds the fingerprint of its catch-all finding and opens no second issue (JFF-B13), is recorded `muted` when that issue was closed as not planned 10 days before, and opens one issue with its own lines when none exists
 - JFF-AC7 (JFF-B12): Against a fake code host, a fixture run whose judge's evidence, fix, summary and free-form place hold a canary word and whose gate pauses for an unread place, and one whose repeat cites a file named by a canary word, leave no canary in any finding, issue body, comment, `report --loop` output or `improve backlog` output, filed to the run's own repository and to another; a path held by `places` shows in the issue to the run's own repository only
+- JFF-AC8 (JFF-B13): Against a fake code host, a named and a catch-all finding of separate threads at one unit share the issue of either, which takes the other's sighting while open and mutes it when closed as not planned 5 days before, and each opens an issue of its own when the catch-all's key id is another criterion
 
 ## Open questions
 

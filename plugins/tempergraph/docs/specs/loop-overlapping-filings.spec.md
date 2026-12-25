@@ -7,7 +7,7 @@ Two filings on one machine can send findings of one cause at the same time, and 
 ## Depends on
 
 - `loop-issues.spec.md`: one issue per cause (ISS-B7); the delivery of a waiting create (ISS-B16, ISS-B17)
-- `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B2)
+- `loop-seen-again-comment.spec.md`: the running comment of the loop's own on an issue (SAC-B8)
 - `loop-event-reports.spec.md`: which findings are routed on their own (OEV-B14)
 - Outside: the code host's list of a repository's issues
 
@@ -21,7 +21,7 @@ Two filings on one machine can send findings of one cause at the same time, and 
 
 ### ICAP-B17 Overlapping filings of one cause leave one issue
 
-WHEN two filings on one machine send findings of one cause key ([ISS-B7](loop-issues.spec.md)) to one repository at overlapping times THE loop SHALL leave one issue for the cause and no second running comment on it ([SAC-B2](loop-seen-again-comment.spec.md)), however long the earlier one takes and whatever their state roots and engine home folders, with a cap in force for both, for one or for neither.
+WHEN two filings on one machine send findings of one cause key ([ISS-B7](loop-issues.spec.md)) to one repository at overlapping times THE loop SHALL leave one issue for the cause, with at most one running comment of each state root on it ([SAC-B8](loop-seen-again-comment.spec.md)), however long the earlier one takes and whatever their state roots and engine home folders, with a cap in force for both, for one or for neither.
 
 - GIVEN a cap of 5, no issue of the cause open and two filings of it, the second begun before the first has ended and holding the cause within its wait, WHEN both end THEN the code host holds one new issue for the cause and one comment on it
 - GIVEN no cap and a filing whose wait for the cause runs out after the earlier one has read the issues and before it has opened the cause's issue WHEN both have ended THEN the code host holds one issue for the cause and the later one's sighting waits (OVL-B1)

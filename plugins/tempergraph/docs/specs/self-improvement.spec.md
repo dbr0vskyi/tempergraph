@@ -10,7 +10,6 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `environment-causes.spec.md`: when a finding of class `infra` files (ENC-B3)
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
-- `runs-without-a-final-exit.spec.md`: what the friction judge answered and what it is shown (SIL-B36, SIL-B38)
 - `loop-issues.spec.md`: the match of a finding to an issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO

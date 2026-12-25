@@ -24,7 +24,7 @@ A finding often records which check, criterion or standard failed, and two such 
 
 ### CID-B1 The key ids of a finding
 
-WHEN the loop takes the cause of a finding THE loop SHALL take as its key ids, in text order, the ids of criteria, checks and standards it holds as failed by a check, named by a decision or a pause or cited by an artifact observation ([ALN-B34](artifact-lens.spec.md)), and none when there is no such id or its cause already names each.
+WHEN the loop takes the cause of a finding THE loop SHALL take as its key ids, in text order, the ids of criteria, checks and standards it holds as failed by a check, named by a decision or a pause or cited by an artifact observation ([ALN-B34](artifact-lens.spec.md)), a cited standard's id being its file with the text of the cited line, and take none when there is no such id or its cause already names each.
 
 - GIVEN a `check_fail:<unit>` finding whose failed id is `a` WHEN its key ids are taken THEN they are `a`, and a finding of a cause `judge_blocked:c1` that holds `c1` has none
 - GIVEN observations of one category citing two lines of one standard file that differ in text WHEN their key ids are taken THEN they differ, and the same line moved to another line number keeps its key id
