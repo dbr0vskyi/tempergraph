@@ -246,3 +246,46 @@ def test_a_package_that_declares_nothing_keeps_the_state_of_its_score(tmp_path: 
     assert cal.state(load(pkg), "draft").state == "below_bar"
     declare(pkg, ENTRIES)  # a score that holds no digest, on a package that now installs files
     assert cal.state(load(pkg), "draft").changed == ["files_digest"]
+
+
+class Killed(BaseException):
+    """The suite process dies inside a session."""
+
+
+@pytest.mark.parametrize(("entries", "refused"), [(ENTRIES, True), (None, False)], ids=["declared", "none"])
+def test_a_run_is_not_continued_after_an_installed_file_changed(tmp_path: Path, entries: Any, refused: bool) -> None:
+    # LVM-AC3 (LVM-B11), CWS-B1
+    pkg = package(tmp_path / "market", entries)
+    case = pkg / "evals" / "steps" / "draft" / "basic"
+    write(case, "workspace/README.md", "base\n")
+    write(case, "case.json", {"case_id": "basic", "inputs": {"request": "v1.2"}, "trials": 2, "covered": True})
+
+    def step(req: SessionRequest) -> SessionResult:
+        (req.workdir / "notes.md").write_text(NOTES, encoding="utf-8")
+        return answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s")
+
+    def killed(req: SessionRequest) -> SessionResult:
+        raise Killed
+
+    registry = Registry()
+    ex = standin("claude", steps=[step, killed], judges=[judge(verdict_block("MET", "MET"))])
+    registry.register(ex)
+    spec, root = load(pkg), tmp_path / "state"
+    with pytest.raises(Killed):
+        suites.run(spec, "step", root, registry=registry, executor=ex, judge_state=lambda unit: "accepted")
+    from tempergraph.improve import measurements
+
+    (run,) = measurements.recorded_runs(root, spec.name)
+    write(pkg, "rules/a.md", "edited\n")
+    ex2 = standin("claude", steps=[step], judges=[judge(verdict_block("MET", "MET"))])
+    registry2 = Registry()
+    registry2.register(ex2)
+    if refused:
+        with pytest.raises(suites.SuiteRefused, match="installed files"):
+            suites.continue_run(load(pkg), root, run.run_id, registry=registry2, executor=ex2,
+                                judge_state=lambda unit: "accepted")
+        assert ex2.calls == []
+    else:
+        doc = suites.continue_run(load(pkg), root, run.run_id, registry=registry2, executor=ex2,
+                                  judge_state=lambda unit: "accepted")
+        assert [r["status"] for r in doc["results"]] == ["passed", "passed"]

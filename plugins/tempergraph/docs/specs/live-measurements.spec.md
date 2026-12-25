@@ -22,9 +22,10 @@ WHEN a trial of a `step` or `workflow` suite run ends THE engine SHALL record it
 
 ### LVM-B2 Each judge session that grades a case is kept
 
-WHEN a judge session of a scoring, of a `judge` suite run or of a seed grading ends THE engine SHALL keep in the state root, before it starts the next session, the grade of each criterion with the judge's evidence, place and fix, its confidence and remarks, the case, the round, the model, the session's cost and the digests that a score of its gate binds to ([JCL-B14](judge-calibration.spec.md)).
+WHEN a judge session of a scoring, of a `judge` suite run or of a seed grading ends THE engine SHALL keep in the state root, before it starts the next session, the grade of each criterion with the judge's evidence, place and fix, its confidence and remarks, the case, the round, the model, the session's cost and the digests that a score of its gate binds to ([JCL-B14](judge-calibration.spec.md)); each text of the judge is scrubbed, on one line and cut to 400 characters, as a run keeps a judgement's ([GJF-B1](gate-judgement-files.spec.md)).
 
 - GIVEN a scoring of two repeats WHEN its first session has ended THEN the state root holds that session's grades and reasons, its case and its round
+- GIVEN a judge whose evidence is 500 characters long WHEN its session ends THEN the kept evidence is at most 400 characters long
 - GIVEN a session whose answer cannot be read WHEN it ends THEN its record says so beside the status that each criterion counts as
 
 ### LVM-B3 No kept text leaves the state root
@@ -85,11 +86,12 @@ WHEN a run is continued THE engine SHALL count what the run already spent agains
 
 ### LVM-B11 A changed subject is not continued
 
-WHEN a run is continued after a change to a planned case, or to the prompt, model (executor, alias, the model the alias names or effort) or judge (brief, model, effort, criteria or the engine's judge instructions) of what it measures (each planned unit of a `step` run, each unit and the outcome judge of a `workflow` run, each planned gate's judge alone of a `judge` run) THE engine SHALL refuse with exit 2, starting no session and naming what changed.
+WHEN a run is continued after a change to a planned case, or to the prompt, model (executor, alias, the model the alias names or effort) or judge (brief, model, effort, criteria or the engine's judge instructions) of what it measures (each planned unit of a `step` run, each unit and the outcome judge of a `workflow` run, each planned gate's judge alone of a `judge` run), or to the files that the package installs into a case's workspace ([CWS-B1](case-workspaces.spec.md)), THE engine SHALL refuse with exit 2, starting no session and naming what changed.
 
 - GIVEN an interrupted `step` run WHEN the step's prompt is edited and the run is continued THEN it exits 2 naming the prompt
 - GIVEN an interrupted `workflow` run WHEN a criterion of its outcome judge is edited and the run is continued THEN it exits 2 naming that judge
 - GIVEN an interrupted `judge` run WHEN a step's prompt is edited and the run is continued THEN its planned judge sessions run
+- GIVEN an interrupted run of a package that declares installed files WHEN one of them is edited and the run is continued THEN it exits 2 naming the installed files
 
 ### LVM-B12 A run in progress is not continued
 
@@ -130,6 +132,7 @@ WHEN a seed grading ends before its last judge session THE engine SHALL keep the
 WHEN a trial of a suite run ends `needs_person` ([EVS-B16](eval-suites.spec.md)) THE engine SHALL keep in the state root what a person needs to grade it: what the trial was given, what it returned, the files it changed and the judge's words.
 
 - GIVEN a step trial that waits for a person WHEN the run ends and its scratch folder is removed THEN its input, its output, its changed files and the judge's words can still be read
+- GIVEN a `workflow` trial that waits for a person, whose run removed its clean worktree at its end (`worktree.cleanup` `on_finish`) WHEN the run ends THEN its changed files can still be read, and its end-state assertions were read from them
 
 ### LVM-B18 The waiting trial says where to read it
 

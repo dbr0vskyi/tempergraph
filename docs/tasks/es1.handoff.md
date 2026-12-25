@@ -24,9 +24,9 @@ Paid measurements (eval suites, seed gradings, scorings) lose what they paid for
 
 - U1: Assumed: a run is running while a process runs it, so `evals report` shows its unfinished suites `running` and a continuation of it is refused, as a running thread is (`plugins/tempergraph/engine/src/tempergraph/run/runner.py`, lines 966-971); a seed record reads `interrupted` from before the grading's first judge session until it finishes. If wrong: a second command repeats paid trials of a live run, or a reader takes a live grading for a dead one
 - U2: Assumed: only a change of a planned case, or of the prompt, model or judge of what the run measures, refuses (each planned unit of a `step` run, each unit and the outcome judge of a `workflow` run, each planned gate's judge of a `judge` run); a changed check, tool list, script or executor version does not, an added case does not run, role, unit, trial count and executor are the run's own, and the cap is the continuation's when given (LVM-B9 to LVM-B11). If wrong: a continued run mixes trials graded under different conditions in one figure
-- U3: Owner: b, one judge session is the finished unit of a `judge` suite, gates and levels keeping their rows and reading partial while sessions are missing (LVM-B2, LVM-B8, LVM-B9)
-- U4: Owner: a, a general `installed_files` declaration in the manifest, with no package changed here (CWS-B1, CWS-B2, PKG-B13). The engine cannot tell without guessing that a package installs files and declares none, so no validation message names one
-- U5: Owner: c, only scores of packages that declare installed files read stale, from the declaration on and after an edit of a file (JCL-B32, JCL-B26, CWS-B9), so criterion 7's earlier score is one of such a package
+- U3: Answered by the orchestrating agent, not confirmed by the owner: b, one judge session is the finished unit of a `judge` suite, gates and levels keeping their rows and reading partial while sessions are missing (LVM-B2, LVM-B8, LVM-B9)
+- U4: Answered by the orchestrating agent, not confirmed by the owner: a, a general `installed_files` declaration in the manifest, with no package changed here (CWS-B1, CWS-B2, PKG-B13). The engine cannot tell without guessing that a package installs files and declares none, so no validation message names one
+- U5: Answered by the orchestrating agent, not confirmed by the owner: c, only scores of packages that declare installed files read stale, from the declaration on and after an edit of a file (JCL-B32, JCL-B26, CWS-B9), so criterion 7's earlier score is one of such a package
 - U6: Assumed: calibration cases, seeds and step trials hold the files; a step trial commits its repository from the case's `workspace/` (`plugins/tempergraph/engine/src/tempergraph/improve/suites.py`, lines 502-583), so files placed first are no change, while assertions and checks read the folder as it is, as in a run; a workflow trial runs in the real repository. If wrong: an installed file satisfies an assertion that the step's own work should have
 - U7: Assumed: `evals run` of the live kinds, `evals score` and seed grading are the live measurements; `evals bench run`, the trial of `author verify` and judge replays keep their behaviour. If wrong: those commands lose or hide paid results as the suites did
 - U8: Assumed: over a wait of twenty seconds or more on one session, processor time of the engine's own process of at most a twentieth of the wait (EXI-B31); the reading did not find where the measured 1.3 minutes go: the launcher wakes every 0.05 s (`plugins/tempergraph/engine/src/tempergraph/executors/launcher.py`, lines 150-282), the run log writes per event (`plugins/tempergraph/engine/src/tempergraph/run/log.py`, lines 448-490) and a sampler lists processes every 10 s (`plugins/tempergraph/engine/src/tempergraph/run/resources.py`). If wrong: the bound is too loose to help or too tight for a verbose session
@@ -54,11 +54,11 @@ Paid measurements (eval suites, seed gradings, scorings) lose what they paid for
 
 ## Decisions
 
-- G9: answered a: a trial of an eval suite starts no loop session, a person can still ask for a review of a kept thread, and a new record replaces the one on review depth. That record's status field and the record index say `proposed`; `decision.rule.md` counts a record the base branch holds, and no record there replaces, as accepted whatever its status text says, so it was handled as accepted
+- G9: answered a, by the orchestrating agent: a trial of an eval suite starts no loop session, a person can still ask for a review of a kept thread, and a new record replaces the one on review depth. That record's status field and the record index say `proposed`; `decision.rule.md` counts a record the base branch holds, and no record there replaces, as accepted whatever its status text says, so it was handled as accepted
 - U3: answered b
 - U4: answered a
 - U5: answered c
-- The four answers reached this step as the owner's. An earlier attempt recorded them as given by the run's operating agent, which nothing in the workspace confirms or rules out
+- The four answers (G9, U3, U4, U5) were given by the orchestrating agent. The owner has not confirmed them
 - What a paid measurement keeps and the files a case's workspace holds are two new specs, because the specs that own the neighbouring rules have little or no room (U11)
 
 ## Architectural behaviours
@@ -74,7 +74,7 @@ Paid measurements (eval suites, seed gradings, scorings) lose what they paid for
 - LVM-B3, its part on trial material: the publish boundary SEC-B9; the task asks it for the kept reasons only
 - CWS-B2: its part on absolute paths and `..` follows PKG-B13's rule for `step_files`; refusing `.git` and `.tempergraph` is new, after the engine leaving both out of a case workspace it builds from a run (`plugins/tempergraph/engine/src/tempergraph/author/trial.py`, line 388)
 - CWS-B5 to CWS-B8: read in `plugins/tempergraph/engine/src/tempergraph/improve/calibration.py` (lines 502-571) and `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` (lines 262-276, 2439-2544); criterion 7 asks the spec to say what differs
-- CWS-B9: from SCF-B19, which keys a seed pass by the judge's binding; the code takes named parts of it (`plugins/tempergraph/engine/src/tempergraph/author/trial.py`, lines 74-85), so the installed files need naming. The owner's answer on U5 speaks of scores only
+- CWS-B9: from SCF-B19, which keys a seed pass by the judge's binding; the code takes named parts of it (`plugins/tempergraph/engine/src/tempergraph/author/trial.py`, lines 74-85), so the installed files need naming. The answer on U5 speaks of scores only
 - LVM-B4, its part on risk levels: JRK-B9 (`plugins/tempergraph/docs/specs/judge-model-by-risk.spec.md`) keeps a score per level. Its part on unfinished runs: from LVM-B2, which keeps each session as it ends
 - LVM-B13, the status of a judge session: read in `plugins/tempergraph/engine/src/tempergraph/author/trial.py` (lines 174-183); a session gives a status per criterion and none of its own
 
