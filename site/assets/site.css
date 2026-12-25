@@ -401,7 +401,7 @@ figcaption { font-size: 14px; color: var(--ink-3); margin-top: 14px; }
 .prose code { overflow-wrap: anywhere; }
 .prose .code { margin: 14px 0 18px; }
 .prose .table-scroll td:first-child { min-width: 8.5em; }
-.prose .table-scroll td:last-child code { overflow-wrap: break-word; }
+.prose .table-scroll td code { overflow-wrap: break-word; }
 .prose .code.say pre { white-space: pre-wrap; }
 @media (max-width: 560px) { .prose .table-scroll td, .prose .table-scroll th { padding: 8px 9px; } .prose .table-scroll td:first-child { min-width: 6.5em; } }
 

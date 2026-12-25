@@ -91,16 +91,23 @@
     document.querySelectorAll(".dg-token").forEach(function (dot) {
       var route = dot.ownerSVGElement.querySelector(".dg-route");
       if (still || !route || !("IntersectionObserver" in window)) return;
-      var long = route.getTotalLength(), began = null;
+      var long = route.getTotalLength(), began = null, follow = true;
+      // On a narrow screen the diagram scrolls sideways: keep the dot in view until the reader scrolls it.
+      var pane = dot.ownerSVGElement.closest(".scroll-x") || dot.ownerSVGElement.parentNode;
+      ["pointerdown", "wheel", "keydown"].forEach(function (n) { pane.addEventListener(n, function () { follow = false; }, { passive: true }); });
       var step = function (now) {
         if (began === null) began = now;
         var p = Math.min(1, (now - began) / 14000), at = route.getPointAtLength(long * p);
         dot.setAttribute("cx", at.x);
         dot.setAttribute("cy", at.y);
+        if (follow && pane.scrollWidth > pane.clientWidth) {
+          var d = dot.getBoundingClientRect(), v = pane.getBoundingClientRect();
+          pane.scrollLeft += d.left - v.left - v.width / 2;
+        }
         if (p < 1) requestAnimationFrame(step);
       };
       var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); dot.classList.add("go"); requestAnimationFrame(step); } }, { threshold: .5 });
-      seen.observe(dot.ownerSVGElement);
+      seen.observe(pane);
     });
     document.querySelectorAll("[data-dial]").forEach(function (box) {
       var range = box.querySelector("input"), stops = box.querySelectorAll(".stop");
