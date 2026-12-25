@@ -644,3 +644,191 @@ continue with: tempergraph run temperspec <request> --continues temperspec/dc1 -
 left out: earlier 3
   next: tempergraph status temperspec/dc1 --detail
         tempergraph logs temperspec/dc1
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "stopped_by_request",
+  "thread_id": "temperspec/dc1",
+  "message": "temperspec/dc1 stopped at a boundary (stopped_by_request); resume continues it",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/dc1",
+    "workflow": "temperspec",
+    "state": "unfinished",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 4,
+    "exit_reason": "stopped_by_request",
+    "unit": "phase",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": {
+      "unit": "ask_owner",
+      "item": null,
+      "kind": "input",
+      "reason": "input"
+    },
+    "attempt": {
+      "number": 1,
+      "check": {
+        "result": "FAIL",
+        "environmental": false,
+        "failed": [
+          "ts-phs-proof"
+        ],
+        "evidence": "ts-phs-proof: no test in the file carries ICAP-AC9 ts-phs-proof: no test in the file carries ICAP-AC9 Changed since the phase step was entered: docs/plans/dc1.plan.md, plugins/tempergraph/engine/src/\u2026",
+        "output": null,
+        "commands": {
+          "count": 2,
+          "run": 2,
+          "reused": 0,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": null,
+      "gate": {
+        "verdict": "RETRY",
+        "route_target": "phase"
+      },
+      "repeat_cause": "check:FAIL",
+      "earlier": []
+    },
+    "cost": {
+      "reported": 91.043332,
+      "estimated": 71.642743,
+      "incomplete": false,
+      "sessions": 77
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "plan.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "expand.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "phase.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "check_fail"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 55.45287,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 15.585802,
+        "completeness": "complete"
+      },
+      {
+        "name": "phase",
+        "figure": 9.753657,
+        "completeness": "complete"
+      },
+      {
+        "name": "plan",
+        "figure": 5.221401,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 3,
+      "last_seq": 479
+    },
+    "events": [
+      "476 2026-12-25T09:43:47.221Z stop requested (drain)",
+      "475 2026-12-25T09:43:47.219Z budget retries: 1/2 (check_fail)",
+      "474 2026-12-25T09:43:47.218Z gate phase[p2]: RETRY -> phase",
+      "473 2026-12-25T09:43:47.217Z check phase[p2]#1: FAIL",
+      "467 2026-12-25T09:30:54.793Z gate phase[p1]: PROCEED -> phase",
+      "462 2026-12-25T09:30:03.971Z check phase[p1]#3: PASS"
+    ],
+    "events_command": "tempergraph events temperspec/dc1 --since 461",
+    "resume": [
+      "tempergraph resume temperspec dc1"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {
+      "units": 2
+    }
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/dc1: temperspec/dc1 stopped at a boundary (stopped_by_request); resume continues it
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/dc1 (temperspec)
+state: unfinished
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 4 reason: stopped_by_request
+stopped at: phase
+attempt: 1
+check: FAIL, environmental False
+commands: 2 (2 run)
+failed criteria:
+  ts-phs-proof
+evidence: ts-phs-proof: no test in the file carries ICAP-AC9 ts-phs-proof: no test in the file carries ICAP-AC9 Changed since the phase step was entered: docs/plans/dc1.plan.md, plugins/tempergraph/engine/src/…
+nothing was judged
+gate: RETRY -> phase
+repeat cause: check:FAIL
+last answered pause: ask_owner, input, reason input
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 1 of 2, cause blockers
+  plan.retries: used 1 of 2, cause blockers
+  expand.retries: used 2 of 2, cause blockers
+  phase.retries: used 1 of 2, cause check_fail
+units by cost:
+  discovery: 55.45287 (complete)
+  read_gap: 15.585802 (complete)
+  phase: 9.753657 (complete)
+  plan: 5.221401 (complete)
+cost: reported 91.043332, estimated 71.642743, incomplete False, sessions 77
+run: engine 0.14.0, segment 3, last seq 479
+last records:
+  476 2026-12-25T09:43:47.221Z stop requested (drain)
+  475 2026-12-25T09:43:47.219Z budget retries: 1/2 (check_fail)
+  474 2026-12-25T09:43:47.218Z gate phase[p2]: RETRY -> phase
+  473 2026-12-25T09:43:47.217Z check phase[p2]#1: FAIL
+  467 2026-12-25T09:30:54.793Z gate phase[p1]: PROCEED -> phase
+  462 2026-12-25T09:30:03.971Z check phase[p1]#3: PASS
+read on with: tempergraph events temperspec/dc1 --since 461
+resume:
+  tempergraph resume temperspec dc1
+continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+left out: units 2
