@@ -11,6 +11,7 @@ A finding often records which check, criterion or standard failed, and two such 
 - `cause-bindings.spec.md`: the binding a closed issue gives its cause (BND-B1)
 - `improvement-proposals.spec.md`: the clusters of the backlog (PRP-B12)
 - `artifact-lens.spec.md`: the finding of a corroborated observation (ALN-B34)
+- `loop-held-findings.spec.md`: the runs that saw a finding (HLF-B3)
 
 ## Does not own
 
@@ -47,10 +48,11 @@ WHEN the loop looks for the open issue, or else the closed one, of a finding wit
 
 ### CID-B4 Runs are counted for the same key ids
 
-WHEN a finding would file by a rule that counts the runs, requests or machines of its fingerprint (SIL-B3) THE loop SHALL count the records of that fingerprint that hold the same key ids or none.
+WHEN the loop counts the runs, requests or machines of a finding's fingerprint, for a rule by which it files (SIL-B3) or for its hold ([HLF-B3](loop-held-findings.spec.md)), THE loop SHALL count the records of that fingerprint that hold the same key ids or none.
 
 - GIVEN three runs whose records of one fingerprint hold the key ids `a`, `b` and `b` WHEN a finding of `a` is counted THEN one run is counted
 - GIVEN two runs of records with no key id and one that holds `a` WHEN a finding of `a` is counted THEN three runs are counted
+- GIVEN a finding of `a` and one earlier run whose record of its fingerprint holds `b` WHEN the hold counts the runs that saw it THEN one run saw it
 
 ### CID-B5 No issue is closed or rewritten
 
@@ -72,9 +74,9 @@ WHEN the loop looks for the latest proposal of a cluster that has key ids and no
 
 ## Acceptance criteria
 
-- CID-AC1 (CID-B1, CID-B2): Against a fake code host, findings of one cause and unit with failed `a` and failed `b`, of separate runs, open two issues and each mutes alone, a finding whose cause names its criterion has no key id, observations citing two standard lines open two issues, and a finding with no key id files under its side, workflow and cause alone
+- CID-AC1 (CID-B1, CID-B2): Against a fake code host, findings of one cause and unit with failed `a` and failed `b`, of separate runs, open two issues and each mutes alone, a finding whose cause names the one criterion it holds has no key id, observations citing two standard lines of different text open two issues, and a finding with no key id files under its side, workflow and cause alone
 - CID-AC2 (CID-B3): Against a fake code host, an open issue of a cause without key ids takes the sighting of a finding of that cause with key ids at any unit and no issue opens, an issue of other key ids does not take it although it holds the fingerprint line, and an issue that holds the fingerprint line is taken before one that holds only the finding's cause line
-- CID-AC3 (CID-B3): Against a fake code host, a finding with key ids is `muted` when the issue of its cause without key ids was closed as not planned 10 days ago, and, when that issue was closed as a duplicate that names an open issue, goes to the named issue although a binding kept for the cause without key ids names another, its own binding kept under its own cause key
-- CID-AC4 (CID-B4): Over fixture ledger rows, a rule that counts runs counts those with the same key ids and those with none, and not those with others
+- CID-AC3 (CID-B3): Against a fake code host, a finding with key ids is `muted` when the issue of its cause without key ids was closed as not planned 10 days ago with no named duplicate, and, when that issue was closed as a duplicate that names an open issue, goes to the named issue although a binding kept for the cause without key ids names another, its own binding kept under its own cause key ([BND-B8](cause-bindings.spec.md))
+- CID-AC4 (CID-B4): Over fixture ledger rows, a rule that counts runs, and the hold's count of the runs that saw a finding, count those with the same key ids and those with none, and not those with others
 - CID-AC5 (CID-B5): Against a fake code host that records its calls, filing findings with key ids makes no close, reopen or body edit of an issue made without them
-- CID-AC6 (CID-B6, CID-B7): `improve backlog` over fixture findings of failed `a` and `b` lists two clusters, and a rejected proposal of the cluster without key ids counts as the latest proposal of each
+- CID-AC6 (CID-B6, CID-B7): `improve backlog` over fixture findings of failed `a` and `b` of one cause at one unit lists two clusters, and a rejected proposal of the cluster without key ids counts as the latest proposal of each that has none of its own

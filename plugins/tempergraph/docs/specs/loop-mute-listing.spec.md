@@ -49,6 +49,6 @@ WHEN a sighting held back is in a workflow version that no record of the machine
 ## Acceptance criteria
 
 - MUT-AC1 (MUT-B1): Against a fake code host, fixture muted findings, and a waiting create dropped as muted, leave on the machine the cause, issue, close time, version, units and time of each sighting and no canary of the run's free text, and a muted group whose following findings have no mute of their own leaves one sighting under the leading cause with every unit
-- MUT-AC2 (MUT-B2): The verb that lists the mutes, over a fixture state root, shows each running mute with its issue, close time, count of held-back sightings and versions, omits an ended mute, prints an empty list for none, and a code host that records its calls receives none
+- MUT-AC2 (MUT-B1, MUT-B2): The verb that lists the mutes, over a fixture state root, shows each running mute of which the machine holds a sighting, with its issue, close time, count of held-back sightings and versions, omits an ended mute, prints an empty list for none, and a code host that records its calls receives none
 - MUT-AC3 (MUT-B3): `report --loop` over the same state root shows the same rows under their workflow, in text and in JSON
 - MUT-AC4 (MUT-B4): A fixture mute with a later sighting in a version that no record holds before the close is marked and names the version, and one whose versions all precede the close is not

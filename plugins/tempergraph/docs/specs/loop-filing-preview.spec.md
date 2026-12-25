@@ -55,8 +55,8 @@ WHEN the preview of stored findings runs THE engine CLI SHALL print, beside the 
 
 ## Acceptance criteria
 
-- PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints a number of issues to open that equals the number a filing of the same findings opens, counts one issue for one cause seen in two threads, and names a thread it could not read
-- PVW-AC5 (PVW-B5): Over the same fixture against a fake code host that holds open and closed loop issues of its causes, the preview also prints the number that a filing of the findings opens against a host that holds none of them
+- PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints a number of issues to open that equals the number a filing of the same findings opens under no cap, counts one issue for one cause seen in two threads, and names a thread it could not read
+- PVW-AC5 (PVW-B5): Over the same fixture against a fake code host that holds open and closed loop issues of its causes, the preview also prints the number that a filing of the findings under no cap opens against a host that holds none of them
 - PVW-AC2 (PVW-B2): Against a fake code host with open, closed and person-written issues, the preview prints for each cause the issue number and the rule it met, that it would open one, or the causes that lead the reports its findings follow in
 - PVW-AC3 (PVW-B3): Against a fake code host that records every request, the preview makes no write request and leaves every file of the fixture state root unchanged
 - PVW-AC4 (PVW-B4): Against a fake code host whose read of closed issues fails twice, the preview prints each cause that needs that read as not decided and does not count it

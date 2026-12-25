@@ -26,14 +26,14 @@ A later sighting of a fault is shown on the open issue that holds it, a loop iss
 
 ### SAC-B1 A sighting on an issue without the loop's comment adds one
 
-WHEN a report's findings that have passed the hold ([HLF-B1](loop-held-findings.spec.md)) are sighted on an open issue (ISS-B7, BND-B3, PBD-B4, OEV-B8) that holds no running comment of the loop's own (SAC-B8) THE loop SHALL add one comment that carries `<!-- tempergraph:seen_again=<cause key> -->` of the report's cause, the time of this sighting as since when, the count 1, and those findings' thread, versions, units and causes.
+WHEN a report's findings that have passed the hold ([HLF-B1](loop-held-findings.spec.md)) are sighted on an open issue (ISS-B7, BND-B3, PBD-B4, OEV-B8) that holds no running comment of the loop's own (SAC-B8) THE loop SHALL add one comment that carries `<!-- tempergraph:seen_again=<cause key> -->` of the report's cause, counts this sighting and each waiting one (SAC-B11) and holds their versions, units and causes, this sighting's thread and, as since when, the time of the first of them.
 
 - GIVEN an open loop issue of a cause and no comment of the loop on it WHEN a finding of the cause files THEN the issue gets one comment with the line, since when, the count 1, the sighting's thread, its engine and workflow versions, its units and its causes
 - GIVEN an open issue a person opened, the target of a bound cause, that holds no comment of the loop WHEN a finding of the cause files THEN it gets that comment
 
 ### SAC-B2 A later sighting edits that comment
 
-WHEN findings that have passed the hold are sighted on an open issue that holds the loop's own running comment (SAC-B8) THE loop SHALL edit that comment in place to hold its count plus one for each report ([OEV-B4](loop-event-reports.spec.md)) they are of, the thread of this sighting, each unit, version and cause seen at any sighting once and the same since when, and add no comment.
+WHEN findings that have passed the hold are sighted on an open issue that holds the loop's own running comment (SAC-B8) THE loop SHALL edit that comment in place to hold the recorded count (SAC-B7) plus one for each report ([OEV-B4](loop-event-reports.spec.md)) of these findings and each waiting sighting (SAC-B11) not yet in it, the thread of this sighting, each unit, version and cause seen at any sighting once and the same since when, and add no comment.
 
 - GIVEN a comment with the count 2, the units `a` and `b` and the version `1` WHEN a sighting of thread `t` at unit `c` of version `2` files THEN the issue still holds that one comment, with the count 3, thread `t`, the units `a`, `b` and `c`, the versions `1` and `2` and the same since when
 - GIVEN two causes of separate events that are sighted on one issue WHEN both file THEN one comment of the loop holds both, with the count 2 and no second comment
@@ -79,7 +79,7 @@ WHEN the loop looks for its running comment on an open issue THE loop SHALL take
 
 ### SAC-B9 The figures come from the loop's record
 
-WHEN the loop writes the running comment THE loop SHALL take since when, the count, the versions, the units, the causes and what SAC-B7 records of each cause from its record of that comment and this sighting alone, never from the text of a comment on the code host.
+WHEN the loop writes the running comment THE loop SHALL take since when, the count, the versions, the units, the causes and what SAC-B7 records of each cause from its record of that comment, the waiting sightings (SAC-B11) and this sighting alone, counting each sighting once, never from the text of a comment on the code host.
 
 - GIVEN the loop's comment with the count 2 and the units `a` and `b`, edited on the host to read `Sightings: 9` and the unit `x` WHEN a sighting of thread `t` at unit `c` files THEN the comment holds the count 3, thread `t` and the units `a`, `b` and `c`, and not the unit `x`
 - GIVEN the same comment edited on the host to hold no count line WHEN a sighting files THEN its count is 3
@@ -99,6 +99,7 @@ WHEN a sighting is made while a write of the issue's running comment waits in th
 
 - GIVEN a refused edit that waits with the count 2 WHEN a third sighting files and the host accepts THEN the comment shows the count 3 and, after the waiting entry is delivered or dropped, still 3
 - GIVEN a refused first comment that waits WHEN a second sighting files THEN the issue ends with one running comment that shows the count 2
+- GIVEN a comment with the count 2 and a sighting at unit `c` whose edit the host refused and that waits WHEN a sighting at unit `d` files and the host accepts its edit THEN the comment shows the count 4, the recorded 2 with the waiting and the new sighting, and names both `c` and `d`
 
 ## Acceptance criteria
 
@@ -106,7 +107,7 @@ WHEN a sighting is made while a write of the issue's running comment waits in th
 - SAC-AC2 (SAC-B2, SAC-B3): Against a fake code host, five fixture sightings of two causes on one open issue leave one comment of the loop, with the count 5, the thread of the fifth, every unit, version and cause once, the same since when, each of the five sections once as the fifth reads it and only the fifth's following findings, and a later report of three findings of one event adds one to the count
 - SAC-AC3 (SAC-B5): Against a fake code host that refuses edits, a sighting on an issue that has the comment adds no comment and leaves the edit in the outbox, and the next filing against a host that accepts edits the comment and leaves one running comment
 - SAC-AC5 (SAC-B7): Against a fake code host, the comment that a first sighting adds, the one that a waiting entry delivers at a later filing and the one that a second sighting edits are each recorded in the state root with the comment's id, the repository, the issue, since when, the count, the versions, the units and the causes written in it, and for a cause a named duplicate or a bind line sent there its workflow and units, which of the two and a named duplicate's closed issue number
-- SAC-AC6 (SAC-B8, SAC-B4): Against a fake code host, an open issue with a person's and a bot's comment that copy the hidden line, and one with a comment carrying the line that no record names, get one added comment with the count 1 and none of the others is edited, a record made under another cause key of the issue has its comment edited, a recorded comment that is gone is replaced by one added comment, and a canary word in the foreign comments is in no comment, outbox entry or record of the loop
-- SAC-AC7 (SAC-B9): Against a fake code host whose copy of the loop's comment was edited to read another count, another unit or another closed issue, or to hold no count, the next sighting writes the figures and causes of the loop's record with this sighting and nothing of the edited text, a canary word planted in it included
+- SAC-AC6 (SAC-B8, SAC-B4, SAC-B9): Against a fake code host, an open issue with a person's and a bot's comment that copy the hidden line, and one with a comment carrying the line that no record names, get one added comment with the count 1 and none of the others is edited, a record made under another cause key of the issue has its comment edited, a recorded comment that is gone is replaced by one added comment, and a canary word in the foreign comments is in no comment, outbox entry or record of the loop
+- SAC-AC7 (SAC-B9): Against a fake code host whose copy of the loop's comment was edited to read another count, another unit or another closed issue, or to hold no count, the next sighting writes the figures, causes and closed issues of the loop's record, with this sighting and those that wait, and nothing of the edited text, a canary word planted in it included
 - SAC-AC8 (SAC-B10, SAC-B5): Against a fake code host that refuses one edit and takes a later sighting's edit, the first edit delivered afterwards leaves the count as the later edit made it, adds no comment and leaves the outbox; an edit of the same count as the comment shows is delivered; and an edit whose comment cannot be read stays in the outbox
-- SAC-AC9 (SAC-B11): Against a fake code host that refuses the first write, then accepts, two or three fixture sightings leave one running comment whose count is the number of sightings, after the outbox is delivered
+- SAC-AC9 (SAC-B11): Against a fake code host that refuses a write, of the first comment or of a later edit, then accepts, two or three fixture sightings leave one running comment whose count is the number of sightings, after the outbox is delivered

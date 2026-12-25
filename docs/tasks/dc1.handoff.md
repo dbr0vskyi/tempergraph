@@ -141,6 +141,7 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - Filings of different causes that send to one issue at overlapping times hold different causes, so each may find no running comment there and add one (SAC-B1); ICAP-B17 speaks of one cause, and no criterion asks for a hold by issue
 - A cause bound by a closed issue that is later reopened or closed anew keeps what the old target's comment says of it at later edits of that comment (BND-B4, SAC-B7); no criterion asks to take it out
 - A source that names only the run's thread shares no field with a cause (PBD-B11): criterion 7 lists no thread
+- The held list drops and merges held findings by fingerprint (HLF-B9, HLF-B12), which holds no key id, so a report for other key ids takes a held finding off the list, although CID-B2 gives the two their own counts
 - `_companions` (`plugins/tempergraph/engine/src/tempergraph/improve/filing.py`, lines 1575-1603) stays only as the match of JFF-B13: findings of one pause are joined by OEV-B4 and OEV-B5 alone, so no second rule joins them (triage assumption A2)
 - A catch-all cause with several criteria as key ids (CID-B1) shares its issue with no named cause across threads (JFF-B13); within one thread they are one event
 - A comment read gives the author's kind (BND-B12), and BND-B17 also needs the standing of an account that is classed as a bot
@@ -189,7 +190,8 @@ Each cell is one outcome and the id that decides it. A row is the state of the c
 - `plugins/tempergraph/docs/specs/loop-filing-preview.spec.md` (PVW-B1 to PVW-B5): the preview
 - `plugins/tempergraph/docs/specs/loop-filing-state.spec.md` (LFS-B8, LFS-B14, LFS-B17): dry runs and withheld reasons
 - `plugins/tempergraph/docs/specs/judge-fault-findings.spec.md` (JFF-B10, JFF-B11, JFF-B13): the catch-all finding and the named one are of one event and share an issue
-- `plugins/tempergraph/docs/specs/loop-held-findings.spec.md` (HLF-B7): a held finding that files later goes the same way
+- `plugins/tempergraph/docs/specs/loop-held-findings.spec.md` (HLF-B3, HLF-B7): the count of the hold, by key ids as CID-B4 says, and a held finding that files later goes the same way
+- `plugins/tempergraph/engine/src/tempergraph/improve/hold.py` (lines 54-66): the hold counts runs by fingerprint and class today, which CID-B4 narrows to the same key ids
 - `plugins/tempergraph/docs/specs/self-improvement.spec.md` (SIL-B2): the fingerprint and its match
 - `plugins/tempergraph/docs/specs/loop-own-proposals.spec.md` (LOP-B17, LOP-B19 to LOP-B21): the proposals
 - `plugins/tempergraph/docs/specs/loop-report-fields.spec.md` (LRF-B13, LRF-B15, LRF-B24): sentences of a defect report

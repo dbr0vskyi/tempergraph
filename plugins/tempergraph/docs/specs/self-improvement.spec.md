@@ -201,7 +201,7 @@ WHEN the cost lens runs THE loop SHALL apply six rules, each a finding per unit 
 
 - SIL-AC1 (SIL-B8): Every exit writes findings, evidence and one ledger row, with no model call
 - SIL-AC2 (SIL-B8, SIL-B1): The canary test shows no request text in any issue, comment, ticket or ledger row
-- SIL-AC3 (SIL-B2, SIL-B18): A repeated cause produces one open issue with one running comment of its later sightings, never a second open issue
+- SIL-AC3 (SIL-B2, SIL-B18): A cause repeated on one state root produces one open issue with one running comment of its later sightings, never a second open issue
 - SIL-AC4 (SIL-B4, SIL-B11): An executor-attributed cause is filed with the executor label and CLI version, never against the workflow
 - SIL-AC5 (SIL-B1, SIL-B17): A loop child that fails leaves the parent's exit code unchanged, and a child that runs writes its loop records and one `loop` ledger row, its friction judge launched with no tools
 - SIL-AC6 (SIL-B9, SIL-B10): Each lens runs on the exits its triggers name and on no others

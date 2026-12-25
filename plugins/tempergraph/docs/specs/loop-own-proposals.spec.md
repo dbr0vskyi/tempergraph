@@ -203,7 +203,7 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC4 (LOP-B4, LOP-B5): A `dev` workflow at `trial` caps the trial at the lower of the trial cap and what the day leaves, and one with no reviewed case records `refused` and asks for no pull request
 - LOP-AC5 (LOP-B6): A fixture for each reason of LOP-B6 leaves exactly one record of the proposal step with that reason
 - LOP-AC6 (LOP-B7, LOP-B8): An untried proposal's record holds `untried` `true`, and the body of its draft pull request says that nothing measured the change, claims no improvement and holds none of a canary text planted in the run ([SEC-B9](security.spec.md))
-- LOP-AC7 (LOP-B9): With a code host that refuses or cannot be reached, and with no `gh`, the loop's proposal stays `drafted` with no pull request and the run's exit code is unchanged
+- LOP-AC7 (LOP-B9, LOP-B21): With a code host whose reads for LOP-B17 and LOP-B19 answer and that then refuses the pull request or cannot be reached for it, the loop's proposal stays `drafted` with no pull request and the run's exit code is unchanged, and with no `gh` the run's exit code is unchanged
 - LOP-AC8 (LOP-B10): `attention --json` holds the waiting proposal under `proposals` with `untried` and its `improve open` command, drops it once its pull request has opened, and holds no proposal of a person
 
 - LOP-AC9 (LOP-B2, LOP-B10): A proposal record that cannot be read or that a newer engine wrote blocks no proposal and is counted as `unreadable_record`, and `attention` leaves it out
@@ -211,7 +211,7 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC11 (LOP-B12): While its judge runs, and after its judge session raised, a proposal of the loop is not in `attention`, is refused by `improve open` and by a trial
 - LOP-AC12 (LOP-B13): A declared level of the wrong spelling or type, a `tempergraph.json` that cannot be read and a `TEMPERGRAPH_AUTONOMY` of `recrod` each give `file`, an empty variable gives the declared level, and the loop records `level` and the source once and starts no proposer session
 
-- LOP-AC15 (LOP-B2): A run with findings of three clusters gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
+- LOP-AC15 (LOP-B2): A run with findings of three clusters of three causes gets three proposals, best ranked first, with no limit on their number, and two loop children that start together leave one proposal for each cluster
 - LOP-AC16 (LOP-B15): A cluster whose proposal the judge refused is passed over as `nothing_new` at each later run until a finding joins the cluster, the cluster's unit changes or the brief changes, and one that ended `proposer_not_finished` is tried again
 - LOP-AC17 (LOP-B1): A loop child killed in the proposer session leaves its reserved cap counted for the day, a session that ends replaces its reservation by its cost, and a trial that runs counts its cap
 - LOP-AC18 (LOP-B15): A proposer that fails the same way at two runs is not started at a third until something new
