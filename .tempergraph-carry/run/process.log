@@ -257,3 +257,195 @@ resume:
 continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/dc1 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 5,
+  "reason": "budget",
+  "thread_id": "temperspec/dc1",
+  "message": "temperspec/dc1 stopped at discovery (budget)",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/dc1 --detail",
+    "tempergraph logs temperspec/dc1"
+  ],
+  "stop": {
+    "schema_version": 1,
+    "thread_id": "temperspec/dc1",
+    "workflow": "temperspec",
+    "state": "stopped",
+    "workflow_version": "0.11.0+41f443a3547b",
+    "registered_version": "0.11.0+41f443a3547b",
+    "exit_code": 5,
+    "exit_reason": "budget",
+    "unit": "discovery",
+    "item": null,
+    "runner_lost": false,
+    "hand_over": null,
+    "pause": null,
+    "last_pause": {
+      "unit": "ask_owner",
+      "item": null,
+      "kind": "input",
+      "reason": "input"
+    },
+    "attempt": {
+      "number": 3,
+      "check": {
+        "result": "MAYBE",
+        "environmental": false,
+        "failed": [],
+        "evidence": "28 checked 28 checked Changed paths since the run's base: docs/tasks/dc1.handoff.md, docs/tasks/dc1.triage.md, plugins/tempergraph/docs/adr/a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md, pl\u2026",
+        "output": "tempergraph logs temperspec/dc1 --kind check --session discovery.3",
+        "commands": {
+          "count": 44,
+          "run": 44,
+          "reused": 0,
+          "killed": 0,
+          "not_started": 0
+        }
+      },
+      "judge": {
+        "met": 24,
+        "total": 26,
+        "not_applicable": 1,
+        "unmet": [
+          {
+            "id": "ts-dis-general",
+            "status": "UNMET"
+          }
+        ]
+      },
+      "gate": {
+        "verdict": "RETRY",
+        "route_target": "end"
+      },
+      "repeat_cause": "blocker:ts-dis-general",
+      "earlier": [
+        {
+          "number": 2,
+          "check": "MAYBE",
+          "failed": [],
+          "met": 24,
+          "total": 26,
+          "gate": "RETRY"
+        },
+        {
+          "number": 1,
+          "check": "MAYBE",
+          "failed": [],
+          "met": 23,
+          "total": 26,
+          "gate": "RETRY"
+        }
+      ]
+    },
+    "cost": {
+      "reported": 42.873167,
+      "estimated": 33.331599,
+      "incomplete": false,
+      "sessions": 50
+    },
+    "budgets": [
+      {
+        "name": "read_gap.retries",
+        "used": 1,
+        "limit": 2,
+        "cause": "blockers"
+      },
+      {
+        "name": "discovery.retries",
+        "used": 2,
+        "limit": 2,
+        "cause": "blockers"
+      }
+    ],
+    "units": [
+      {
+        "name": "discovery",
+        "figure": 25.144683,
+        "completeness": "complete"
+      },
+      {
+        "name": "read_gap",
+        "figure": 15.585802,
+        "completeness": "complete"
+      },
+      {
+        "name": "triage",
+        "figure": 2.142681,
+        "completeness": "complete"
+      }
+    ],
+    "run": {
+      "engine": "0.14.0",
+      "segment": 1,
+      "last_seq": 290
+    },
+    "events": [
+      "287 2026-12-25T07:00:58.184Z gate discovery: RETRY -> end",
+      "282 2026-12-25T06:56:30.770Z check discovery: MAYBE",
+      "273 2026-12-25T06:42:38.566Z budget retries: 2/2 (blockers)",
+      "272 2026-12-25T06:42:38.565Z gate discovery: RETRY -> discovery",
+      "267 2026-12-25T06:38:19.127Z check discovery: MAYBE",
+      "258 2026-12-25T06:18:12.579Z budget retries: 1/2 (blockers)"
+    ],
+    "events_command": "tempergraph events temperspec/dc1 --since 257",
+    "resume": [
+      "tempergraph resume temperspec dc1 --decision <retry|back:<unit>|rewind:<unit>> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    ],
+    "continue_with": "tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "left_out": {}
+  },
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/dc1: temperspec/dc1 stopped at discovery (budget)
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+thread: temperspec/dc1 (temperspec)
+state: stopped
+version: 0.11.0+41f443a3547b registered: 0.11.0+41f443a3547b
+exit: 5 reason: budget
+stopped at: discovery
+attempt: 3
+check: MAYBE, environmental False
+commands: 44 (44 run)
+evidence: 28 checked 28 checked Changed paths since the run's base: docs/tasks/dc1.handoff.md, docs/tasks/dc1.triage.md, plugins/tempergraph/docs/adr/a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md, pl…
+output: tempergraph logs temperspec/dc1 --kind check --session discovery.3
+judged: 24 of 26 met, 1 not applicable
+unmet criteria:
+  ts-dis-general UNMET
+gate: RETRY -> end
+repeat cause: blocker:ts-dis-general
+earlier attempts:
+  attempt 2: check MAYBE, failed none, 24 of 26 met, gate RETRY
+  attempt 1: check MAYBE, failed none, 23 of 26 met, gate RETRY
+last answered pause: ask_owner, input, reason input
+budgets:
+  read_gap.retries: used 1 of 2, cause blockers
+  discovery.retries: used 2 of 2, cause blockers
+units by cost:
+  discovery: 25.144683 (complete)
+  read_gap: 15.585802 (complete)
+  triage: 2.142681 (complete)
+cost: reported 42.873167, estimated 33.331599, incomplete False, sessions 50
+run: engine 0.14.0, segment 1, last seq 290
+last records:
+  287 2026-12-25T07:00:58.184Z gate discovery: RETRY -> end
+  282 2026-12-25T06:56:30.770Z check discovery: MAYBE
+  273 2026-12-25T06:42:38.566Z budget retries: 2/2 (blockers)
+  272 2026-12-25T06:42:38.565Z gate discovery: RETRY -> discovery
+  267 2026-12-25T06:38:19.127Z check discovery: MAYBE
+  258 2026-12-25T06:18:12.579Z budget retries: 1/2 (blockers)
+read on with: tempergraph events temperspec/dc1 --since 257
+resume:
+  tempergraph resume temperspec dc1 --decision <retry|back:<unit>|rewind:<unit>> --reason <engine_defect|judge_error|environment|plan|request|other>
+continue with: tempergraph run temperspec <request> --continues temperspec/dc1 --left-out <label>=<reason> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/dc1 --detail
+        tempergraph logs temperspec/dc1

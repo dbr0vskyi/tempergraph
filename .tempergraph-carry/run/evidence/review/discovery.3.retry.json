@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.3.retry",
+  "view_chars": 83345,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        3,
+        11,
+        12,
+        14,
+        16,
+        21,
+        24,
+        48,
+        59,
+        64
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.75,
+      "check": "kept",
+      "corroborated": false,
+      "note": "A retry with one named contradiction to fix reloaded the hand-off, task, rules and many large documents before its first edit (about 276k tokens, peak about 350k), so give a retry the findings with the affected lines and tell it to read only those first."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        127,
+        128,
+        129,
+        130,
+        131
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Consecutive small edits to the same file were sent one per turn while the context was very large, so ask for independent edits to be batched into one response."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Discovery",
+      "status": "followed",
+      "turns": [
+        2,
+        141
+      ]
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        64,
+        113
+      ]
+    },
+    {
+      "item": "Rules to follow",
+      "status": "followed",
+      "turns": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "not_followed",
+      "turns": [
+        11,
+        12,
+        14,
+        16,
+        48,
+        59
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        104,
+        124,
+        137
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "followed",
+      "turns": [
+        113,
+        122
+      ]
+    },
+    {
+      "item": "Commands you may run",
+      "status": "followed",
+      "turns": [
+        104,
+        124,
+        137
+      ]
+    },
+    {
+      "item": "Check your work before you end",
+      "status": "followed",
+      "turns": [
+        104,
+        124,
+        137
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        25,
+        64,
+        104
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        141
+      ]
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        141
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        104,
+        137
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "unclear",
+      "turns": [
+        93,
+        121
+      ]
+    },
+    {
+      "item": "The previous attempt was not accepted",
+      "status": "followed",
+      "turns": [
+        63,
+        72,
+        141
+      ]
+    }
+  ],
+  "none_found": false
+}

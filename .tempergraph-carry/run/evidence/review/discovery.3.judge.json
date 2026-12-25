@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.3.judge",
+  "view_chars": 26078,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        25,
+        26,
+        40,
+        57,
+        66
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge read 21 of 27 changed files and looked up some behaviour ids by search only before reporting five criteria met, so give it the list of changed files and require each to be opened or named as unread.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
