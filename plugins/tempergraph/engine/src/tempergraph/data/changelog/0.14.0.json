@@ -17,7 +17,7 @@
       "proof": [],
       "line": "The engine version 0.14.0 is opened; its change notes start here.",
       "group": "Release notes",
-      "note": "The version is raised from 0.13.0 to 0.14.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+      "note": "The version is raised from 0.13.0 to 0.14.0 so that the next changes land in a new notes file. Raising the version changes no behaviour of the engine by itself."
     },
     {
       "id": "E0.14.0-2",
