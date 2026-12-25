@@ -3,103 +3,79 @@
 <head>
 <!-- include: head -->
 <title>Build your own workflow · tempergraph</title>
-<meta name="description" content="Turn a process you repeat into a tempergraph workflow you own: start from what a good result is, let Claude interview you, then scaffold, verify and register the package.">
+<meta name="description" content="How to build your own workflow on tempergraph: say what a good result is, let Claude interview you, decide what a script, a judge or a person checks, then test it before you trust it.">
 <link rel="canonical" href="{site}build-a-workflow/">
 <meta property="og:title" content="Build your own workflow on tempergraph">
-<meta property="og:description" content="Start from what a good result is. Claude interviews you, works backwards to the steps and their checks, writes the package and verifies it rung by rung.">
+<meta property="og:description" content="Say what a good result is. Claude interviews you, works back to the steps and their checks, writes the files and tests them before the first real run.">
 <meta property="og:url" content="{site}build-a-workflow/">
 <meta name="tg-section" content="build">
 </head>
 <body>
 <!-- include: header -->
 
-<main id="main">
+<main id="main" class="home tone-purple">
 
-<div class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <div class="eyebrow">
-        <span class="pill hot">Authoring</span>
-        <span class="pill">The <code>author</code> skill</span>
+<section class="h-hero">
+  <div class="wrap">
+    <h1><span>Start with a result</span> <span>you’d be happy with.</span></h1>
+    <div class="h-hero-grid">
+      <div class="h-pitch">
+        <p>Building a workflow is an interview. Claude asks what a good result looks like, works back from it to the steps, and settles with you who checks what. Then it writes the files and tests them.</p>
+        <p>You bring examples, a script or just the idea. You don’t write Python unless you want to.</p>
+        <div class="ctas">
+          <a class="btn btn-dark" href="#start">Start building</a>
+          <a class="btn btn-line" href="{root}docs/authoring-workflows/index.html">Read the guide</a>
+        </div>
       </div>
-      <h1>Your process, <span class="temper-text">tempered.</span></h1>
-      <p class="lede">Turn something your team does again and again into a workflow you own. You say <strong>what a good result is</strong>; Claude interviews you, works backwards to the steps and how each one is checked, then writes, verifies and registers the package.</p>
-      <div class="ctas">
-        <a class="btn btn-primary" href="#start">Start building</a>
-        <a class="btn btn-ghost" href="{root}docs/authoring-workflows/index.html">Authoring guide</a>
-        <a class="btn btn-ghost" href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/release-notes-tgraph">See an example</a>
-      </div>
-      <p class="hero-note">No hand-written package files: the skill drafts every answer from your material, asks at most three questions at a time, and leaves each decision to you.</p>
+      <figure class="sheet">
+        <p class="sheet-top">A weekly report, and who’d check each part</p>
+        <table class="says seq" data-reveal>
+          <thead><tr><th scope="col">You say</th><th scope="col">It becomes</th></tr></thead>
+          <tbody>
+            <tr><td>“Every number matches the sheet.”</td><td class="by-script"><b>A script</b> compares them, one by one.</td></tr>
+            <tr><td>“The summary doesn’t oversell.”</td><td class="by-judge"><b>A judge</b> reads each sentence against the figures.</td></tr>
+            <tr><td>“Nothing goes out without me.”</td><td class="by-you"><b>You</b> get a pause before the last step.</td></tr>
+            <tr><td>“It should be good.”</td><td><b>Nobody can check that yet.</b> It asks for one report you liked and one you’d never send, and works out the difference with you.</td></tr>
+          </tbody>
+        </table>
+        <figcaption>An illustration of how the interview sorts what you say. This workflow doesn’t exist.</figcaption>
+      </figure>
     </div>
-    <figure class="hero-card">
-      <svg class="hd" viewBox="0 0 560 380" role="img" aria-labelledby="bh-t bh-d">
-        <title id="bh-t">Authoring works backwards from the outcome</title>
-        <desc id="bh-d">You start from the good outcome. From it come the final criteria, then what each step must produce, then how each criterion is verified, then the steps themselves. The result is a workflow package that is verified and registered.</desc>
-        <defs><marker id="bh-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker></defs>
-        <text x="24" y="36" class="tl">START FROM THE END, WORK BACKWARDS</text>
-        <rect x="24" y="56" width="512" height="54" rx="12" class="node" style="stroke:var(--straw);fill:rgba(227,176,75,.14)"/>
-        <text x="44" y="80" class="t">Good outcome</text><text x="44" y="98" class="ts">"Release notes that cover every merged change, faithfully."</text>
-        <path d="M280 110 V128" class="ln" marker-end="url(#bh-a)"/>
-        <rect x="24" y="130" width="248" height="54" rx="12" class="node n-step"/>
-        <text x="44" y="154" class="t">Final criteria</text><text x="44" y="172" class="ts">each one testable</text>
-        <rect x="288" y="130" width="248" height="54" rx="12" class="node n-step"/>
-        <text x="308" y="154" class="t">What each step produces</text><text x="308" y="172" class="ts">so the criteria can hold</text>
-        <path d="M272 157 H285" class="ln" marker-end="url(#bh-a)"/>
-        <path d="M280 184 V202" class="ln" marker-end="url(#bh-a)"/>
-        <rect x="24" y="204" width="248" height="54" rx="12" class="node n-check"/>
-        <text x="44" y="228" class="t">How each is verified</text><text x="44" y="246" class="ts">check, judge or a person</text>
-        <rect x="288" y="204" width="248" height="54" rx="12" class="node n-judge"/>
-        <text x="308" y="228" class="t">The steps</text><text x="308" y="246" class="ts">script or model, inputs, limits</text>
-        <path d="M272 231 H285" class="ln" marker-end="url(#bh-a)"/>
-        <path d="M280 258 V282" class="ln" marker-end="url(#bh-a)"/>
-        <rect x="120" y="286" width="320" height="50" rx="12" class="term"/>
-        <text x="280" y="316" class="term-t" text-anchor="middle">a verified, registered workflow package</text>
-        <text x="280" y="362" class="ts" text-anchor="middle">You approve once, on the diagram and both tables, before anything is written.</text>
-      </svg>
-    </figure>
   </div>
-</div>
+</section>
 
 <section id="fit">
-  <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">Is it a good fit?</div>
-      <h2>Good candidates share three traits.</h2>
-      <p>If nobody can yet say what good looks like, the skill says the workflow is not a fit yet and keeps the session for later. That is a feature: a workflow without a gradeable outcome can't be trusted or improved.</p>
+  <div class="wrap h-fit">
+    <div class="h-head">
+      <h2>Is your job a good candidate?</h2>
+      <p>If nobody can say what good looks like, it tells you the job isn’t a fit yet, and keeps your answers for when you have an example.</p>
     </div>
-    <div class="grid g3">
-      <div class="card good reveal"><div class="icon i-straw">↻</div><h3>Done again and again</h3><p>Release notes, a review checklist, a doc refresh, a triage routine. Repetition is what lets runs be measured and the workflow tempered.</p></div>
-      <div class="card good reveal"><div class="icon i-blue">✓</div><h3>Ends in something gradeable</h3><p>A file, a page, a pull request: something a deterministic check or an independent judge can grade against stated criteria.</p></div>
-      <div class="card good reveal"><div class="icon i-purple">3</div><h3>Splits into two to six steps</h3><p>Each step hands a file to the next, and each one gets a gate. Fewer is simpler to trust; more usually means two workflows.</p></div>
-    </div>
+    <dl class="fit">
+      <div><dt>It comes back</dt><dd>Release notes, a review checklist, a page that goes stale. Doing it again is what makes the setup worth it, and what lets you see whether a change helped.</dd></div>
+      <div><dt>It ends in something you can look at</dt><dd>A file, a page, a pull request. A script or a judge needs something to hold against your criteria.</dd></div>
+      <div><dt>It splits into a few steps, six at most</dt><dd>Each step leaves a file for the next one and gets its own check. If you need more, it’s probably two workflows.</dd></div>
+    </dl>
   </div>
 </section>
 
 <section class="alt" id="ways-in">
   <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">Three ways in</div>
-      <h2>Bring what you have. Mix them freely.</h2>
-      <p>The first drafts of every answer come from your material, so you review instead of writing. You can add sources at any point in the interview.</p>
+    <div class="h-head">
+      <h2>What to bring.</h2>
+      <p>Claude writes the first draft of every answer from your material, so you correct instead of starting from nothing. You can mix these, and add more halfway through.</p>
     </div>
-    <div class="grid g3">
-      <div class="card reveal">
-        <div class="icon i-bronze">⚙</div>
-        <h3>Something that works today</h3>
-        <p>A script, a prompt chain, a runbook, a skill, past outputs. Drafts come from its stages, its tests and assertions, and its outputs.</p>
-        <div class="cmds"><code>--from solution</code></div>
+    <div class="parts">
+      <div class="part">
+        <p class="part-why">Something that works today</p>
+        <div><p>A script, a chain of prompts, a runbook, a skill, past results. The steps come from its stages, and the checks from its tests and from what it produced.</p></div>
       </div>
-      <div class="card reveal">
-        <div class="icon i-blue">▤</div>
-        <h3>Your standards</h3>
-        <p>Templates, good and bad examples, checklists, a Definition of Done, style guides, tickets. Bad examples become fixtures that must fail.</p>
-        <div class="cmds"><code>--from sources</code></div>
+      <div class="part">
+        <p class="part-why">Your standards</p>
+        <div><p>Templates, checklists, a style guide, good and bad examples. A bad example becomes a case the checks must reject.</p></div>
       </div>
-      <div class="card reveal">
-        <div class="icon i-purple">✎</div>
-        <h3>Only an idea</h3>
-        <p>Your answers come first. Then the skill shows two contrasting sample outputs for you to grade, which turns taste into criteria.</p>
-        <div class="cmds"><code>--from chat</code></div>
+      <div class="part">
+        <p class="part-why">Only an idea</p>
+        <div><p>You answer first. Then it shows you two sample results that differ, and asks which one is better and why.</p></div>
       </div>
     </div>
   </div>
@@ -107,278 +83,183 @@
 
 <section id="phases">
   <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">The interview</div>
-      <h2>Nine phases, one approval.</h2>
-      <p>Each phase ends when you agree with it. Nothing outside the authoring session's folder is written before your approval in phase 7, and every choice you make against a draft is kept as a decision record in the workflow's own docs.</p>
+    <div class="h-head">
+      <h2>How the interview goes.</h2>
+      <p>At most three questions at a time, and one topic at a time. Until you approve the whole design, nothing is written outside the interview’s own folder.</p>
     </div>
-    <figure class="figure reveal">
-      <div class="scroll-x">
-      <svg class="dg" viewBox="0 0 1000 300" role="img" aria-labelledby="ph-t ph-d">
-        <title id="ph-t">The nine authoring phases</title>
-        <desc id="ph-d">Define what good is: 1 intake, 2 final outcome, 3 work backwards, 4 verifications. Design the steps: 5 steps, 6 start and routing. Approve and ship: 7 approval, one yes on the diagram, the outcome table and the verification table; 8 scaffold; 9 verify, rung by rung, then register and stamp.</desc>
-        <defs><marker id="p-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker></defs>
-        <rect x="16" y="24" width="452" height="252" rx="18" class="band bd-straw"/>
-        <text x="36" y="54" class="tl">DEFINE WHAT GOOD IS</text>
-        <rect x="488" y="24" width="230" height="252" rx="18" class="band bd-blue"/>
-        <text x="508" y="54" class="tl">DESIGN THE STEPS</text>
-        <rect x="738" y="24" width="246" height="252" rx="18" class="band bd-purple"/>
-        <text x="758" y="54" class="tl">APPROVE AND SHIP</text>
-
-        <g class="ph">
-          <rect x="36" y="80" width="96" height="120" rx="12" class="box"/>
-          <text x="52" y="110" class="t" style="font-size:22px;fill:var(--a-straw)">1</text>
-          <text x="52" y="138" class="t">Intake</text>
-          <text x="52" y="158" class="ts">the process</text><text x="52" y="174" class="ts">in six bullets</text>
-          <rect x="144" y="80" width="96" height="120" rx="12" class="box"/>
-          <text x="160" y="110" class="t" style="font-size:22px;fill:var(--a-straw)">2</text>
-          <text x="160" y="138" class="t">Outcome</text>
-          <text x="160" y="158" class="ts">statement,</text><text x="160" y="174" class="ts">final criteria</text>
-          <rect x="252" y="80" width="96" height="120" rx="12" class="box"/>
-          <text x="268" y="110" class="t" style="font-size:22px;fill:var(--a-straw)">3</text>
-          <text x="268" y="138" class="t">Backwards</text>
-          <text x="268" y="158" class="ts">what steps</text><text x="268" y="174" class="ts">must produce</text>
-          <rect x="360" y="80" width="96" height="120" rx="12" class="box"/>
-          <text x="376" y="110" class="t" style="font-size:22px;fill:var(--a-straw)">4</text>
-          <text x="376" y="138" class="t">Verify how</text>
-          <text x="376" y="158" class="ts">check, judge</text><text x="376" y="174" class="ts">or a person</text>
-
-          <rect x="500" y="80" width="96" height="120" rx="12" class="box"/>
-          <text x="516" y="110" class="t" style="font-size:22px;fill:var(--a-blue)">5</text>
-          <text x="516" y="138" class="t">Steps</text>
-          <text x="516" y="158" class="ts">kind, inputs,</text><text x="516" y="174" class="ts">gate, limits</text>
-          <rect x="608" y="80" width="96" height="120" rx="12" class="box"/>
-          <text x="624" y="110" class="t" style="font-size:22px;fill:var(--a-blue)">6</text>
-          <text x="624" y="138" class="t">Start</text>
-          <text x="624" y="158" class="ts">inputs and</text><text x="624" y="174" class="ts">routing</text>
-
-          <path d="M800 92 L830 140 L800 188 L770 140 Z" class="gate"/>
-          <text x="800" y="147" class="t" text-anchor="middle" style="fill:#1a1208">7</text>
-          <text x="800" y="214" class="t" text-anchor="middle">Approval</text>
-          <rect x="852" y="80" width="54" height="120" rx="12" class="box"/>
-          <text x="879" y="110" class="t" text-anchor="middle" style="font-size:22px;fill:var(--a-purple)">8</text>
-          <text x="879" y="144" class="ts" text-anchor="middle" transform="rotate(-90 879 150)">Scaffold</text>
-          <rect x="916" y="80" width="54" height="120" rx="12" class="box"/>
-          <text x="943" y="110" class="t" text-anchor="middle" style="font-size:22px;fill:var(--a-purple)">9</text>
-          <text x="943" y="144" class="ts" text-anchor="middle" transform="rotate(-90 943 150)">Verify</text>
-        </g>
-        <path d="M132 140 H141" class="ln" marker-end="url(#p-a)"/>
-        <path d="M240 140 H249" class="ln" marker-end="url(#p-a)"/>
-        <path d="M348 140 H357" class="ln" marker-end="url(#p-a)"/>
-        <path d="M456 140 H497" class="ln" marker-end="url(#p-a)"/>
-        <path d="M596 140 H605" class="ln" marker-end="url(#p-a)"/>
-        <path d="M704 140 H767" class="ln" marker-end="url(#p-a)"/>
-        <path d="M830 140 H849" class="ln" marker-end="url(#p-a)"/>
-        <path d="M906 140 H913" class="ln" marker-end="url(#p-a)"/>
-        <text x="36" y="246" class="ts">You confirm drafts, at most three questions at a time.</text>
-        <text x="758" y="246" class="ts">One yes on the diagram, the</text>
-        <text x="758" y="262" class="ts">outcome and the verifications.</text>
-      </svg>
-      </div>
+    <figure class="backwards" data-reveal>
+      <figcaption><b>It works backwards from the result.</b> The weekly report again: start at the last step and follow the arrows back.</figcaption>
+      <ol>
+        <li style="--n:2"><b>Collect the numbers</b><span class="by-script">A script checks they match the sheet</span></li>
+        <li style="--n:1"><b>Write the summary</b><span class="by-judge">A judge checks it says what the numbers say</span></li>
+        <li style="--n:0"><b>The report goes out</b><span class="by-you">You say yes first</span></li>
+      </ol>
     </figure>
+    <div class="acts">
+      <div><h3>What good means</h3>
+        <ol>
+          <li><b>The job</b>, played back to you in six bullets or fewer</li>
+          <li><b>The final result</b>, as criteria you could test</li>
+          <li><b>Each step’s result</b>, worked out backwards from there</li>
+          <li><b>Who checks each one</b>: a script, a judge, you, or nobody</li>
+        </ol></div>
+      <div><h3>How it runs</h3>
+        <ol start="5">
+          <li><b>The steps</b>: a script or a model, what each reads, how many tries it gets</li>
+          <li><b>The start</b>: what a run asks for</li>
+        </ol></div>
+      <div><h3>Your yes, then the files</h3>
+        <ol start="7">
+          <li><b>One approval</b>, on a diagram and two tables together</li>
+          <li><b>The files</b> are written to a folder you choose</li>
+          <li><b>The tests</b> run, and the workflow is registered</li>
+        </ol></div>
+    </div>
+    <p class="h-after">When you overrule a draft, your choice is saved with the workflow, so in half a year you can see why a check is the way it is.</p>
   </div>
 </section>
 
 <section class="alt" id="verification">
-  <div class="wrap split">
-    <div class="reveal">
-      <div class="kicker">Rules that hold throughout</div>
-      <h2>A check beats a judge. A judge beats nothing.</h2>
-      <p style="color:var(--ink-2)">Phase 4 decides who verifies each criterion, from the top of the ladder down. A criterion nobody can verify stays in the outcome, flagged as unverified, so you always see where trust is thin.</p>
-      <ul class="ticks">
-        <li>A script that asserts its own success is a claim, not a verification.</li>
-        <li>A prompt that asks the model whether it succeeded is a claim too.</li>
-        <li>A judge is a separate, read-only session that sees the result and its references, never the step's reasoning.</li>
-        <li>Each blocker criterion must be verified, or the package does not pass rung 5.</li>
-      </ul>
+  <div class="wrap h-improve">
+    <div>
+      <h2>A script if possible, a judge if not.</h2>
+      <p>A script gives the same answer every time and costs no model call, so it’s the first choice. A judge is for what a rule can’t express. You’re the third choice, because your time is the scarce part.</p>
+      <p>Some criteria can’t be checked by anyone yet. They stay on the list, marked as unchecked, so you can see where you’re still trusting the model.</p>
     </div>
-    <figure class="figure reveal">
-      <svg class="dg" viewBox="0 0 440 330" role="img" aria-labelledby="vl-t vl-d">
-        <title id="vl-t">The verification ladder</title>
-        <desc id="vl-d">From best to weakest: a deterministic check, exact and free; an independent judge, for what rules cannot express; a person, at an approval pause; and openly unverified, flagged and never hidden.</desc>
-        <path d="M30 20 V310 M410 20 V310" style="stroke:var(--line-2);stroke-width:3"/>
-        <rect x="46" y="24" width="348" height="58" rx="12" class="b-blue"/>
-        <text x="66" y="48" class="t">1 · Deterministic check</text><text x="66" y="68" class="ts">a Python function: exact, repeatable, no model cost</text>
-        <rect x="46" y="96" width="348" height="58" rx="12" class="b-purple"/>
-        <text x="66" y="120" class="t">2 · Independent judge</text><text x="66" y="140" class="ts">a brief and criteria, for what rules cannot express</text>
-        <rect x="46" y="168" width="348" height="58" rx="12" class="b-straw"/>
-        <text x="66" y="192" class="t">3 · A person</text><text x="66" y="212" class="ts">an approval or sign-off pause in the run</text>
-        <rect x="46" y="240" width="348" height="58" rx="12" class="box dash"/>
-        <text x="66" y="264" class="t">4 · Openly unverified</text><text x="66" y="284" class="ts">kept in the outcome, flagged, never hidden</text>
-      </svg>
-    </figure>
+    <div>
+      <h3>These don’t count as checks</h3>
+      <ul class="plain">
+        <li>A script that prints “success” at the end</li>
+        <li>A prompt that asks the model whether it did well</li>
+        <li>A judge that only reads the agent’s explanation</li>
+      </ul>
+      <p>The interview marks the first two as claims when it finds them in what you brought.</p>
+    </div>
   </div>
 </section>
 
 <section id="verify">
   <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">Phase 9</div>
-      <h2>Verified rung by rung, before it ever runs for real.</h2>
-      <p><code>tempergraph author verify &lt;folder&gt;</code> stops at the first rung that fails. Rungs 8 and 9 spend money, so the skill tells you the number of sessions and the cap and waits for your yes.</p>
+    <div class="h-head">
+      <h2>It’s tested before it does real work.</h2>
+      <p>One command runs ten checks in order and stops at the first that fails. Two of them call a model, so you’re told how many sessions and the spending cap, and nothing starts until you say yes.</p>
     </div>
-    <div class="table-wrap reveal">
-      <table class="status">
-        <thead><tr><th>Rung</th><th>Checks</th><th>Cost</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>The package loads and validates</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>2</td><td>The workflow matches the approved blueprint</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>3</td><td>No literals copied from one example: ticket ids, URLs, paths</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>4</td><td>The generated tests pass</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>5</td><td>Every final criterion is covered, and every blocker is verified</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>6</td><td>The audit has no errors</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>7</td><td>The workflow registers</td><td><span class="tag built">free</span></td></tr>
-          <tr><td>8</td><td>Each judge grades its seed examples consistently</td><td><span class="tag measured">spends</span></td></tr>
-          <tr><td>9</td><td>A first trial run on a real case, capped at $5 by default</td><td><span class="tag measured">spends</span></td></tr>
-          <tr><td>10</td><td>The package is stamped</td><td><span class="tag built">free</span></td></tr>
-        </tbody>
-      </table>
+    <div class="acts">
+      <div><h3>Free, every time</h3>
+        <ul class="plain">
+          <li>The files load and match the design you approved</li>
+          <li>Nothing was copied from one example, such as a ticket id or a path</li>
+          <li>The generated tests pass</li>
+          <li>Every final criterion is covered, and every one that can block a run has someone or something checking it, or your recorded reason why not</li>
+        </ul></div>
+      <div><h3>Spends a little</h3>
+        <ul class="plain">
+          <li>Each judge grades example results you’ve already marked, and must agree with you</li>
+          <li>One trial run on a real case, capped at $5 unless you change it</li>
+        </ul></div>
+      <div><h3>Then it’s your turn</h3>
+        <p>You grade the trial’s result yourself before you see what the checks said. Where you disagree is where the workflow is weakest.</p></div>
     </div>
-    <div class="callout reveal" style="margin-top:24px">
-      <div class="mark">!</div>
-      <p><strong>Passing means "ready to run and be measured", not "trusted".</strong> After the trial you grade the output criterion by criterion yourself, before you see the verifiers' grades. Each disagreement points at the likeliest weak spot in the outcome or its verification.</p>
-    </div>
+    <p class="h-after"><strong>Passing means it’s ready to run and be measured.</strong> It doesn’t mean you can stop looking.</p>
   </div>
 </section>
 
 <section class="alt" id="package">
-  <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">What you get</div>
-      <h2>A Claude Code plugin you own, with a Python part.</h2>
-      <p>Its plugin name is the workflow name plus <code>-tgraph</code>, for example <code>release-notes-tgraph</code>. Prompts and judge briefs live in text files; steps, gates and flow are typed Python builders; the good outcome is data.</p>
+  <div class="wrap h-open">
+    <div>
+      <h2>What you end up with.</h2>
+      <p>A folder of files you own, packaged as a Claude Code plugin. Prompts, criteria and the judges’ instructions are plain text. The steps and the checks are Python, which Claude writes and you can edit.</p>
+      <p>Keep it in your own repository. Share it with your team the way you’d share any plugin. Problems with your workflow are filed as issues in the repository you name. Problems with the engine are filed in mine, in public, unless you add <code>--dry-run</code>.</p>
+      <p>The one shown here is <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/release-notes-tgraph">release-notes-tgraph</a>, the smallest that ships with tempergraph. <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/doc-refresh-tgraph">doc-refresh-tgraph</a> adds a script step, a trip back and an approval.</p>
+      <p class="h-small">So far I’m the only one who has built workflows with it. If you try, <a href="https://github.com/dbr0vskyi/tempergraph/issues">tell me where it got stuck</a>.</p>
     </div>
-    <div class="grid g2">
-      <div class="code reveal">
-        <div class="bar"><span>release-notes-tgraph/</span></div>
-<pre><code>.claude-plugin/plugin.json   <span class="c"># the plugin, named &lt;workflow&gt;-tgraph</span>
-tempergraph.json             <span class="c"># the workflow manifest</span>
-outcome.json                 <span class="c"># the good outcome and its verifiers</span>
-workflow/release_notes/
-  __init__.py                <span class="c"># steps, gates and flow</span>
-  checks.py                  <span class="c"># deterministic checks</span>
-prompts/draft.md             <span class="c"># what the step is told</span>
-judges/draft.md              <span class="c"># what the judge checks</span>
-evals/                       <span class="c"># cases, must-fail fixtures, judge seeds</span>
-docs/specs/                  <span class="c"># the workflow's own specs and decisions</span>
-blueprint.json               <span class="c"># the approved design</span>
-authoring.json               <span class="c"># the authoring record</span></code></pre>
+    <div class="files" data-files>
+      <div class="files-bar" role="group" aria-label="Files of the release-notes workflow">
+        <button type="button" aria-pressed="true" data-file="tree">The folder</button>
+        <button type="button" aria-pressed="false" data-file="check">checks.py</button>
+        <button type="button" aria-pressed="false" data-file="judge">judges/draft.md</button>
       </div>
-      <div style="display:grid;gap:18px;min-width:0">
-        <div class="code reveal">
-          <div class="bar"><span>workflow/release_notes/checks.py (trimmed)</span></div>
-<pre><code><span class="k">def</span> <span class="n">draft_check</span>(ctx):
-    path = ctx.workdir / <span class="s">"notes.md"</span>
-    lines = [ln.strip() <span class="k">for</span> ln <span class="k">in</span> path.read_text().splitlines()]
-    found = [h <span class="k">for</span> h <span class="k">in</span> lines <span class="k">if</span> h <span class="k">in</span> HEADINGS]
+      <pre data-name="tree"><b>outcome.json</b>        what good means, and who checks it
+<b>prompts/</b>            what each step is told
+<b>judges/</b>             what each judge looks for
+<b>workflow/</b>           the steps, gates and checks
+<b>evals/</b>              example cases, and results
+                    that must fail
+<b>docs/</b>               its specs and your decisions
+blueprint.json      the design you approved
+authoring.json      the record of the interview
+tempergraph.json    its name and version
+.claude-plugin/     makes it a plugin</pre>
+      <pre data-name="check">def draft_check(ctx):
+    path = ctx.workdir / "notes.md"
+    lines = [ln.strip() for ln
+             in path.read_text().splitlines()]
+    found = [h for h in lines if h in HEADINGS]
     ok = tuple(found) == HEADINGS
-    <span class="k">return</span> CheckResult(
-        result=<span class="s">"PASS"</span> <span class="k">if</span> ok <span class="k">else</span> <span class="s">"FAIL"</span>,
-        evidence=changes_evidence(ctx),  <span class="c"># git log since the last tag</span>
-        findings=[CheckFinding(status=<span class="s">"pass"</span> <span class="k">if</span> ok <span class="k">else</span> <span class="s">"fail"</span>,
-                               criterion=<span class="s">"rn-sections"</span>)])</code></pre>
-        </div>
-        <div class="code reveal">
-          <div class="bar"><span>judges/draft.md</span></div>
-<pre><code><span class="p"># Stance</span>
-Verify the release notes against the repository's history.
-Trust the history, not the notes' own claims.
+    return CheckResult(
+        result="PASS" if ok else "FAIL",
+        <b># the git log, handed to the judge</b>
+        evidence=changes_evidence(ctx),
+        …)</pre>
+      <pre data-name="judge"><b># Stance</b>
 
-<span class="p"># Brief</span>
-Read notes.md. The check's evidence lists the changes since
-the last tag ... Compare each change with the entry that
-names its commit id, and each entry with its change.</code></pre>
-        </div>
-      </div>
+Verify the release notes against the repository's
+history. Trust the history, not the notes' own claims.
+
+<b># Brief</b>
+
+Read `notes.md`. The check's evidence lists the changes
+since the last tag, one per line with its short commit
+id; …</pre>
+      <p>Shortened and simplified. A judge can’t run git, so the script hands it the history.</p>
     </div>
-    <p class="source reveal">From <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/release-notes-tgraph">release-notes-tgraph</a>, the smallest package in the repository. A judge can't run git, so the check hands it the history as evidence. <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/doc-refresh-tgraph">doc-refresh-tgraph</a> adds a script, a route on a value, a trip back, an approval and a finalizer.</p>
   </div>
 </section>
 
 <section id="grow">
   <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">After the first run</div>
-      <h2>From dev to stable, on evidence.</h2>
-      <p>A new workflow starts in <code>dev</code> mode on your machine. Every run records its friction, the improvement loop turns repeated causes into issues on the repository your package names, and you move it to <code>stable</code> once its judges clear the bar.</p>
+    <div class="h-head">
+      <h2>After the first run.</h2>
+      <p>A new workflow starts in <code>dev</code> mode on your machine. Moving it on is your decision, and the engine holds you to the evidence.</p>
     </div>
-    <figure class="figure reveal">
-      <div class="scroll-x">
-      <svg class="dg" viewBox="0 0 1000 210" role="img" aria-labelledby="lc-t lc-d">
-        <title id="lc-t">A workflow's lifecycle</title>
-        <desc id="lc-d">Authored and verified, then dev mode with real runs and the improvement loop filing issues to the workflow's own repository, then judges calibrated against your labels, then stable mode, refused until every gate is ready. Running in a pipeline is designed and not built yet.</desc>
-        <defs><marker id="c-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker>
-        <marker id="c-l" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-loop"/></marker></defs>
-        <rect x="16" y="60" width="160" height="64" rx="12" class="b-steel"/><text x="96" y="88" class="t" text-anchor="middle">Authored</text><text x="96" y="108" class="ts" text-anchor="middle">verified, registered</text>
-        <rect x="216" y="60" width="190" height="64" rx="12" class="b-bronze"/><text x="311" y="88" class="t" text-anchor="middle">dev mode</text><text x="311" y="108" class="ts" text-anchor="middle">real runs, measured</text>
-        <rect x="446" y="60" width="190" height="64" rx="12" class="b-purple"/><text x="541" y="88" class="t" text-anchor="middle">Judges calibrated</text><text x="541" y="108" class="ts" text-anchor="middle">your labels, evals bar</text>
-        <rect x="676" y="60" width="150" height="64" rx="12" class="b-blue"/><text x="751" y="88" class="t" text-anchor="middle">stable</text><text x="751" y="108" class="ts" text-anchor="middle">every gate ready</text>
-        <rect x="866" y="60" width="118" height="64" rx="12" class="box dash"/><text x="925" y="88" class="t" text-anchor="middle">pipeline</text><text x="925" y="108" class="ts" text-anchor="middle">designed</text>
-        <path d="M176 92 H213" class="ln" marker-end="url(#c-a)"/>
-        <path d="M406 92 H443" class="ln" marker-end="url(#c-a)"/>
-        <path d="M636 92 H673" class="ln" marker-end="url(#c-a)"/>
-        <path d="M826 92 H863" class="ln dash" marker-end="url(#c-a)"/>
-        <path d="M290 124 C290 186 340 186 340 130" class="ln loop" marker-end="url(#c-l)"/>
-        <text x="352" y="170" class="ts" style="fill:var(--a-straw)">friction becomes issues on your repo,</text>
-        <text x="352" y="186" class="ts" style="fill:var(--a-straw)">proposals are trialled old vs new</text>
-        <text x="16" y="36" class="ts">A workflow declaring <tspan class="tm">stable</tspan> is refused until every gate's judge is accepted on its labelled error rates.</text>
-      </svg>
+    <div class="parts">
+      <div class="part">
+        <p class="part-why">See where it struggles</p>
+        <div><p>Every run records its retries, pauses and cost for each step. Repeated problems are grouped by cause and can be filed as issues.</p></div>
       </div>
-    </figure>
-
-    <div class="grid g3" style="margin-top:28px">
-      <div class="card reveal">
-        <h3>Spend more only on evidence</h3>
-        <p>A step names one model and one effort, and says why. An effort ladder, a one-tier escalation or a stronger judge for risky attempts act only on evidence, never on just any failure.</p>
-        <div class="cmds"><code>effort_ladder</code><code>Escalation</code><code>Risk</code></div>
+      <div class="part">
+        <p class="part-why">Score the judges</p>
+        <div><p>You mark some of their verdicts right or wrong. A workflow can’t be declared <code>stable</code> until every judge clears its bar. <em>None of mine has yet.</em></p></div>
       </div>
-      <div class="card reveal">
-        <h3>Route by size</h3>
-        <p>A complexity switch picks a short path for a small task and the detailed path for a large one, from measures that cost nothing. Any doubt takes the safe arm.</p>
-        <div class="cmds"><code>report --switch</code></div>
+      <div class="part">
+        <p class="part-why">Use a stronger setting where a step keeps failing</p>
+        <div><p>Small tasks can take a shorter path. A step can retry at a higher effort, but only after a script check fails it on a criterion or a judge you’ve scored finds a fault.</p></div>
       </div>
-      <div class="card reveal">
-        <h3>Ask, wait, work side by side</h3>
-        <p><code>Ask</code> puts typed questions to a person, <code>Wait</code> holds for an outside value, <code>Parallel</code> runs read-only steps together, and <code>self_check</code> lets a step preview its gate.</p>
+      <div class="part">
+        <p class="part-why">Move it to your pipeline</p>
+        <div><p>That’s the goal, and it’s designed but not built. Today it runs on your machine, by hand or on a schedule.</p></div>
       </div>
     </div>
+    <p class="h-after"><a href="{root}docs/improving-workflows/index.html">Improving workflows</a> covers scoring, evals and proposals.</p>
   </div>
 </section>
 
 <section class="alt" id="start">
   <div class="wrap">
-    <div class="section-head reveal">
-      <div class="kicker">Start building</div>
-      <h2>Say what you want automated, and what you bring.</h2>
-      <p>With the tempergraph plugin installed (<a href="../index.html#start">quick start</a>), ask in Claude Code. The <code>author</code> skill takes it from there.</p>
+    <div class="h-head">
+      <h2>Tell Claude Code what you want automated.</h2>
+      <p>With <a href="../index.html#start">tempergraph installed</a>, say it in your own words. Any of these starts the interview.</p>
     </div>
-    <div class="grid g2">
-      <div class="reveal">
-        <p class="prompt">Turn our release checklist into a tempergraph workflow. Here's the script we use today: scripts/release.sh.</p>
-        <p class="prompt">I want a workflow that drafts our weekly customer update from the support tickets. Here are three good ones and one we'd never send.</p>
-        <p class="prompt">Revise the release-notes workflow: entries must link their pull request.</p>
-        <p class="source">A revision that weakens a criterion needs your explicit yes.</p>
-      </div>
-      <div class="code reveal"><div class="bar"><span>the CLI underneath</span><button class="copy" type="button">Copy</button></div>
-<pre><code>tempergraph author start &lt;name&gt; --from solution|sources|chat [&lt;path&gt;…]
-tempergraph author intake &lt;id&gt; &lt;path&gt;…   <span class="c"># add sources</span>
-tempergraph author check &lt;id&gt;            <span class="c"># lint the drafts</span>
-tempergraph author approve &lt;id&gt; &lt;phase&gt;
-tempergraph scaffold &lt;id&gt; --out &lt;folder&gt;
-tempergraph author verify &lt;folder&gt; --json
-tempergraph workflows register &lt;folder&gt;
-tempergraph audit &lt;workflow&gt;            <span class="c"># advisory, no model call</span></code></pre></div>
-    </div>
-
-    <div class="promo reveal" style="margin-top:64px">
+    <div class="h-start">
       <div>
-        <div class="kicker">Publish it your way</div>
-        <h2>Your workflow lives in your repository.</h2>
-        <p>Publish the package in your own Claude Code marketplace or repository. When it has trouble in other people's hands, the loop files the cause to the repository the package names, not to ours.</p>
+        <p class="ask">Turn our release checklist into a tempergraph workflow. Here’s the script we use today: scripts/release.sh.</p>
+        <p class="ask">I want a workflow that drafts our weekly customer update from the support tickets. Here are three good ones and one we’d never send.</p>
+        <p class="ask">Revise the release-notes workflow: entries must link their pull request.</p>
+        <p class="h-small">A revision that makes a criterion weaker needs your explicit yes.</p>
       </div>
-      <div style="display:grid;gap:12px">
-        <a class="btn btn-primary" href="{root}docs/authoring-workflows/index.html">Read the authoring guide →</a>
-        <a class="btn btn-ghost" href="{root}docs/improving-workflows/index.html">Improving workflows →</a>
+      <div>
+        <h3>Prefer the command line?</h3>
+        <p>The interview runs on ordinary commands: <code>tempergraph author start</code>, <code>author check</code>, <code>scaffold</code> and <code>author verify</code>. The <a href="{root}docs/authoring-workflows/index.html">authoring guide</a> goes through all of them.</p>
       </div>
     </div>
   </div>

@@ -1,12 +1,12 @@
 # tempergraph
 
-> Tempered rails for AI workflows. tempergraph is an open-source, LangGraph-based engine and Claude Code plugin for AI workflows you can trust: state the good outcome first, check every step with rules and an independent LLM judge, let the verdict route the run (next step, retry with findings, go back, or pause for a person), and temper the workflow over repeated runs with a self-improvement loop. Pre-release; Python 3.11+, macOS or Linux, Apache-2.0.
+> An open engine for AI work that gets checked. tempergraph is an open-source, LangGraph-based engine and Claude Code plugin for AI work you do more than once: you write down what a good result is, an agent does each step, and a script, an independent LLM judge or a person checks the result before the next step starts. A fixed rule routes the run (next step, retry with findings, go back, or pause for a person), every run leaves a record, and an improvement loop files the problems it finds as issues. Not a hosted product: it runs in your own Claude Code. Pre-release; Python 3.11+, macOS or Linux, Apache-2.0.
 
 ## Start
 
-- [Home]({site}): what tempergraph is, how a step is checked, how the self-improvement loop works and what it has done so far (`#improve`), measured results, how to start
+- [Home]({site}): the problem it solves, what checks, judges, gates, scoring and evals are for (`#problem`), how much freedom each step gets (`#dial`), which jobs it runs (`#features`), how far self-improvement has come (`#improve`), measured results, when to use something else (`#fit`), how to start
 - [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
-- [temperspec]({site}temperspec/): a delivery workflow on tempergraph, from a task's acceptance criteria through specs and a plan to tested code and a draft pull request
+- [temperspec]({site}temperspec/): a coding workflow on tempergraph, from a task's acceptance criteria through specs and a plan that names the proof to tested code and a branch or draft pull request, with what 111 tasks cost and what is not shown yet
 - [Run statistics]({site}stats/): what the engine measures about a workflow, shown on the project's own temperspec runs: how runs end, friction by step and kind, where an operator steps in and why, what to fix first, and the figures by engine version, with counts, denominators and what is not measured
 - [Blog]({site}blog/): a post for every engine release, generated from the engine's change notes, and articles by its creator on measured runs, on why tempergraph exists, and step-by-step guides ([RSS feed]({site}blog/rss.xml), every post in full)
 
@@ -15,6 +15,7 @@
 - [README](https://github.com/dbr0vskyi/tempergraph/blob/main/README.md): quick start, features, CLI, roadmap
 - [Documentation]({site}docs/): the guides and the CLI reference, with search
 - [Getting started]({site}docs/getting-started/): install tempergraph and the example workflows, then make a first run
+- [Workflows, agents and the dial]({site}docs/workflows-and-agents/): how a workflow differs from an agent, what is the same on every run, and the kinds of step from most fixed to most free
 - [Running workflows]({site}docs/running-workflows/): start runs, wait for them, read why one paused and answer it
 - [Authoring workflows]({site}docs/authoring-workflows/): create a workflow from what a good result is, with its checks and judges
 - [Improving workflows]({site}docs/improving-workflows/): temper a workflow over repeated runs: findings, issues, calibration, proposals and trials

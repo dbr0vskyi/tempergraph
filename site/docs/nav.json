@@ -7,6 +7,8 @@
       "guides": [
         {"slug": "getting-started", "source": "getting-started.guide.md",
          "description": "Install tempergraph and the example workflows, then make a first run, from nothing to a finished run."},
+        {"slug": "workflows-and-agents", "source": "workflows-and-agents.guide.md",
+         "description": "What a workflow decides, what an agent decides, and how to set the freedom of each step."},
         {"slug": "running-workflows", "source": "running-workflows.guide.md",
          "description": "Start runs, wait for them, read why one paused and answer it: the run skill and the CLI underneath."},
         {"slug": "authoring-workflows", "source": "authoring-workflows.guide.md",

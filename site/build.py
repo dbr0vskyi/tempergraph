@@ -17,7 +17,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
   out, with no problem; a written file of any wrong shape is a problem that names the version and the fault, and
   the post shows only its well-formed parts),
   one post per article in `site/_posts/`, the index `blog/index.html` and the full-text feed `blog/rss.xml`, all
-  laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
+  laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts,
+  `<!-- blog: articles -->` the newest ones a person wrote; every post names its
   author from `site/blog/authors.json` (release posts the automated release-notes author) and
   `<!-- author: KEY -->` on a page shows that author's card, with the photo when `site/assets/` holds it;
 - writes the docs section `docs/` (see `docsgen.py`): the user guides rendered from their markdown, a CLI
@@ -521,14 +522,15 @@ def minutes(p: Post) -> int:
 
 
 def row(p: Post) -> str:
+    """A post in a list: an article with its summary, a release as its title only."""
     kind = p.kind.lower()
-    who = authors()[p.author]["name"]
+    more = "" if kind == "release" else (f'<span>{html.escape(p.summary)}</span><span class="post-meta">'
+                                         f'{html.escape(authors()[p.author]["name"])} · {minutes(p)} min read</span>')
+    year = "" if kind == "release" else f" {p.date.year}"
     return (
-        f'<li class="post-row" data-post-kind="{kind}"><a href="{{root}}{p.path}index.html">'
-        f'<time datetime="{p.date.isoformat()}">{p.date:%b} {p.date.day}</time>'
-        f'<span class="post-body"><span class="post-meta"><span class="tag {kind}">{p.kind}</span> {html.escape(who)}'
-        f" · {minutes(p)} min read</span><strong>{html.escape(p.title)}</strong><span>{html.escape(p.summary)}</span>"
-        "</span></a></li>"
+        f'<li class="post-row {kind}"><a href="{{root}}{p.path}index.html">'
+        f'<time datetime="{p.date.isoformat()}">{p.date.day} {p.date:%b}{year}</time>'
+        f'<span class="post-body"><strong>{html.escape(p.title)}</strong>{more}</span></a></li>'
     )
 
 
@@ -537,24 +539,18 @@ def post_list(posts: list[Post]) -> str:
 
 
 def blog_index(posts: list[Post]) -> str:
-    """The latest post as a featured card, a filter by kind (shown by the script), then every post by year."""
+    """The articles first, with their summaries, then every release by year as a line each."""
     parts = []
-    if posts:
-        p = posts[0]
-        parts.append(
-            f'<a class="featured" href="{{root}}{p.path}index.html"><span class="post-meta">Latest · '
-            f'<span class="tag {p.kind.lower()}">{p.kind}</span> · <time datetime="{p.date.isoformat()}">'
-            f"{human(p.date)}</time></span><strong>{html.escape(p.title)}</strong>"
-            f"<span>{html.escape(p.summary)}</span><span class=\"more\">Read the post →</span></a>"
-        )
-    kinds = sorted({p.kind for p in posts})
-    buttons = [f'<button type="button" data-kind="all" aria-pressed="true">Everything <span>{len(posts)}</span></button>']
-    for k in kinds:
-        n = sum(1 for p in posts if p.kind == k)
-        buttons.append(f'<button type="button" data-kind="{k.lower()}" aria-pressed="false">{k}s <span>{n}</span></button>')
-    parts.append('<div class="post-filter" role="group" aria-label="Show posts" hidden>' + "".join(buttons) + "</div>")
-    for year in sorted({p.date.year for p in posts}, reverse=True):
-        parts.append(f'<div class="post-year"><h2>{year}</h2>{post_list([p for p in posts if p.date.year == year])}</div>')
+    articles = [p for p in posts if p.kind != "Release"]
+    releases = sorted((p for p in posts if p.kind == "Release"), reverse=True,
+                      key=lambda p: (p.date, [int(n) for n in re.findall(r"\d+", p.slug)]))
+    if articles:
+        parts.append(f'<h2 class="list-head">Articles</h2>\n{post_list(articles)}')
+    if releases:
+        parts.append('<h2 class="list-head" id="releases">Releases</h2>\n<p class="list-note">Generated from the change notes '
+                     "the engine shows before an update.</p>")
+    for year in sorted({p.date.year for p in releases}, reverse=True):
+        parts.append(f'<div class="post-year"><h3>{year}</h3>{post_list([p for p in releases if p.date.year == year])}</div>')
     return "\n".join(parts)
 
 
@@ -674,6 +670,7 @@ def stats() -> dict[str, str]:
 
 def fill_page(text: str, posts: list[Post], counts: dict[str, str]) -> str:
     text = text.replace("<!-- blog: latest -->", post_list(posts[:LATEST]))
+    text = text.replace("<!-- blog: articles -->", post_list([p for p in posts if p.kind == "Article"][:LATEST]))
     text = AUTHOR_CARD.sub(lambda m: author_card(m.group(1)), text)
     return re.sub(r"\{stat:([a-z]+)\}", lambda m: counts.get(m.group(1), m.group(0)), text)
 
