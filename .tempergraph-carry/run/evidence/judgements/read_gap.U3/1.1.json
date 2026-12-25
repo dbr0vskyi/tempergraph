@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "read_gap",
+  "item": "U3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/dc1.triage.md:58: 'U3 existing behaviour: which comments besides the one on a loop issue are written per sighting (...), and must each become a running comment?'. Wrong citation: the finding says 'Criterion 5 (docs/tasks/dc1.triage.md line 17) says \"an issue has one running comment\"'. That text is at line 13 ('5. No sighting is held back by a count... an issue has one …",
+      "fix": "Cite criterion 5 at docs/tasks/dc1.triage.md line 13, not line 17.",
+      "status": "PARTIAL",
+      "place": "gap_finding (U3), the sentence 'Criterion 5 (`docs/tasks/dc1.triage.md` line 17) says ...'",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-rdg-answers",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Gap row docs/tasks/dc1.triage.md:58: 'U3 existing behaviour: which comments besides the one on a loop issue are written per sighting (...), and must each become a running comment?'. Wrong citation: the finding says 'Criterion 5 (docs/tasks/dc1.triage.md line 17) says \"an issue has one running comment\"'. That text is at line 13 ('5. No sighting is held back by a count... an issue has one running c…",
+      "place": "gap_finding (U3), the sentence 'Criterion 5 (`docs/tasks/dc1.triage.md` line 17) says ...'",
+      "fix": "Cite criterion 5 at docs/tasks/dc1.triage.md line 13, not line 17.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/tasks/dc1.triage.md": "10cab72ee58b8754"
+      }
+    }
+  ]
+}

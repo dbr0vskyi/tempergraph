@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "unit": "read_gap",
+  "item": "G4",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/dc1.triage.md:69: 'the cause holds the failing thing (check id, criterion, standard; several or none), and what that does to cause key, fingerprint..., count, mute, binding and cluster key'. The claims checked are in their files: filing.py:62 hashes side|workflow|cause; record.py:411 adds ':check_id' to the unit only when set; causes.py:688 splits only if len(ids) >= 2…",
+      "fix": "Add `criteria` on answer_overrode findings (improve/causes.py:451-457, improve/filing.py:312) and `named` on catch-all findings (improve/causes.py:700) as fields that hold criterion ids, and say what their causes hold today.",
+      "status": "PARTIAL",
+      "place": "gap_finding (G4), the 'Holder: `failed`...' sentences and the reach note 'improve/filing.py:307-315 (uses `failed`)'",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-rdg-answers",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Gap row docs/tasks/dc1.triage.md:69: 'the cause holds the failing thing (check id, criterion, standard; several or none), and what that does to cause key, fingerprint..., count, mute, binding and cluster key'. The claims checked are in their files: filing.py:62 hashes side|workflow|cause; record.py:411 adds ':check_id' to the unit only when set; causes.py:688 splits only if len(ids) >= 2; filing.…",
+      "place": "gap_finding (G4), the 'Holder: `failed`...' sentences and the reach note 'improve/filing.py:307-315 (uses `failed`)'",
+      "fix": "Add `criteria` on answer_overrode findings (improve/causes.py:451-457, improve/filing.py:312) and `named` on catch-all findings (improve/causes.py:700) as fields that hold criterion ids, and say what their causes hold today.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

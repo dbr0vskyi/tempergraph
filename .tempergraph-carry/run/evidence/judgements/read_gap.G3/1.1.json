@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "read_gap",
+  "item": "G3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row docs/tasks/dc1.triage.md:68: 'which record fields make findings of one thread one event, which leads, how followers are named; capability `loop-issues` (ISS-B7), absorbing JFF-B11'. The findings address all three. Confirmed: loop-issues.spec.md:78 'one issue... for each cause key of the filing'; filing.py:2298 `groups.setdefault((d.repo, cause_key(f)), [])` and 2350 `\"op\": \"group…",
+      "fix": "State that a child unit's finding does hold its path as `child`, with `parent` and `workflow` (record.py:244-245, 412), and that only the pause/gate seq and `item` are missing.",
+      "status": "PARTIAL",
+      "place": "gap_finding G3, the sentence 'A stored finding holds ... but no general pause/gate record seq, `item` or child path', against plugins/tempergraph/engine/src/tempergraph/improve/record.py:221-245 and 405-412",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-rdg-answers",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Gap row docs/tasks/dc1.triage.md:68: 'which record fields make findings of one thread one event, which leads, how followers are named; capability `loop-issues` (ISS-B7), absorbing JFF-B11'. The findings address all three. Confirmed: loop-issues.spec.md:78 'one issue... for each cause key of the filing'; filing.py:2298 `groups.setdefault((d.repo, cause_key(f)), [])` and 2350 `\"op\": \"grouped\"... \"w…",
+      "place": "gap_finding G3, the sentence 'A stored finding holds ... but no general pause/gate record seq, `item` or child path', against plugins/tempergraph/engine/src/tempergraph/improve/record.py:221-245 and 405-412",
+      "fix": "State that a child unit's finding does hold its path as `child`, with `parent` and `workflow` (record.py:244-245, 412), and that only the pause/gate seq and `item` are missing.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/src/tempergraph/improve/record.py": "00539c8672243bc0"
+      }
+    }
+  ]
+}

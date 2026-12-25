@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-tri-uncertain",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Category limits / existing behaviour. The task says 'no sighting is held back by a count' (task line 1) and 'No sighting is held back by a count' (line 27), and lists the record `a-loop-finding-files-on-a-second-run-or-a-remedy-rule` as bearing on it (line 9). The loop holds sightings by a run count today. loop-held-findings.spec.md:36 (HLF-B1): 'only one run saw it (HLF-B3) ... THE loop SHALL ho…",
+      "place": "docs/tasks/dc1.triage.md:54-62 (Uncertainties), also 31-47 (Existing documents) and 80-101 (Owner decisions)",
+      "fix": "Add an owner question on whether 'no sighting is held back by a count' also removes the second-run hold (HLF-B1, HLF-B6), at least for a sighting of a cause with an open issue, with its Owner decisions entry naming the accepted record, and list that spec and record under Existing documents.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/tasks/dc1.triage.md": "10cab72ee58b8754"
+      }
+    }
+  ]
+}

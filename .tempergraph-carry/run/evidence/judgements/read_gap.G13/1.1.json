@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "read_gap",
+  "item": "G13",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row, docs/tasks/dc1.triage.md:78: 'G13 spec gap: a dry run over stored threads that writes nothing and prints the issues the rules would make and the old issue each cause meets'. Confirmed: loop-filing-state.spec.md:106 'WHEN a thread's final exit runs dry'; :144 'keep no binding'; :149 'the outbox is left as it is'. cli/main.py:431 '--dry-run'. child.py:787 'filing.file(decisions, h…",
+      "fix": "Say that a would_file record holds no old issue number, but the create's draft body names it ('Possible regression of #N') after a completed close; cite filing.py:2110-2125 for creates.",
+      "status": "PARTIAL",
+      "place": "gap_finding (G13), item (b) of 'Missing against criterion 10'; plugins/tempergraph/engine/src/tempergraph/improve/filing.py:1976-1977, 2058, 831-834, 2124",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-rdg-answers",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Gap row, docs/tasks/dc1.triage.md:78: 'G13 spec gap: a dry run over stored threads that writes nothing and prints the issues the rules would make and the old issue each cause meets'. Confirmed: loop-filing-state.spec.md:106 'WHEN a thread's final exit runs dry'; :144 'keep no binding'; :149 'the outbox is left as it is'. cli/main.py:431 '--dry-run'. child.py:787 'filing.file(decisions, host, ...'…",
+      "place": "gap_finding (G13), item (b) of 'Missing against criterion 10'; plugins/tempergraph/engine/src/tempergraph/improve/filing.py:1976-1977, 2058, 831-834, 2124",
+      "fix": "Say that a would_file record holds no old issue number, but the create's draft body names it ('Possible regression of #N') after a completed close; cite filing.py:2110-2125 for creates.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/src/tempergraph/improve/filing.py": "fd5960358663d298"
+      }
+    }
+  ]
+}

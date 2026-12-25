@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.judge",
+  "kind": "judge",
+  "unit": "triage",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-6",
+  "capture": "full",
+  "turns": 30,
+  "peak_context": 123744,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": null,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 16,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.904
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.149
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 6,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.631
+    }
+  },
+  "declared_unused": [],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 1,
+  "end": {
+    "state": "ok"
+  },
+  "ended_on_failure": null,
+  "reads": [
+    "0438df84055b5986",
+    "300189375c7d60bf",
+    "4650d5a8532aba12",
+    "4d7894bd05eab67e",
+    "541417e4ead50323",
+    "5b64e5f92139a6ce",
+    "663216d9226980b7",
+    "669226ee8ea82f6e",
+    "67afeb18b0a4b2ec",
+    "80eefe86d725db5f",
+    "abfffbcd92dbdd5f",
+    "b497324b6c2b8d4e",
+    "cbb665c0eaa2b85f",
+    "d31156f682afc4b3",
+    "d457e3a5e15c8b78",
+    "f0c5d643cccc9394"
+  ],
+  "changed_total": 0,
+  "changed_read": 0,
+  "_commands": [],
+  "_wrote": []
+}
