@@ -6,7 +6,7 @@ A person or an agent who closes a loop issue and writes that it duplicates anoth
 
 ## Depends on
 
-- `loop-issues.spec.md`: the matching issue, the mute and the regression link (ISS-B3, ISS-B4, ISS-B5), the "seen again" comment (ISS-B7), the run-log excerpt (ISS-B10)
+- `loop-issues.spec.md`: the matching issue, the mute and the regression link (ISS-B3, ISS-B4, ISS-B5), the open issue of a cause and the "seen again" comment (ISS-B7), the run-log excerpt (ISS-B10)
 - `loop-seen-again-comment.spec.md`: the running comment of an issue (SAC-B1, SAC-B2)
 - `local-observability-store.spec.md`: the state root's top level (LOS-B7)
 - `loop-issue-text.spec.md`: the line every text of the loop begins with (LIT-B1)
@@ -106,7 +106,7 @@ WHEN the record of a cause is missing, cannot be read or does not match the host
 
 ### BND-B11 A waiting create of a bound cause goes to the target
 
-WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, no open loop issue holds its fingerprint lines or its cause line, and its cause is bound to an open target THE loop SHALL deliver it as a sighting on the target's running comment and open no issue, whether the closed issue closed less or more than `mute.days` days ago.
+WHEN the loop delivers an entry of the outbox ([SIL-B19](self-improvement.spec.md)) that would open an issue, [ISS-B7](loop-issues.spec.md) gives its cause no open loop issue, and its cause is bound to an open target THE loop SHALL deliver it as a sighting on the target's running comment and open no issue, whether the closed issue closed less or more than `mute.days` days ago.
 
 - GIVEN an entry queued before its cause's loop issue was closed with a comment that names an open issue as its duplicate WHEN the next filing delivers it 31 days after the close THEN that issue gets one comment, no issue opens and the entry has left the outbox
 - GIVEN that target with a running comment added today WHEN the next filing delivers the entry THEN the comment counts it and the entry has left the outbox

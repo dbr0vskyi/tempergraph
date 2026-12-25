@@ -42,13 +42,20 @@ WHEN the preview runs THE engine CLI SHALL write no file of the state root and s
 
 ### PVW-B4 A read that fails is said
 
-WHEN a read of the code host fails twice for a cause the preview decides THE engine CLI SHALL print that cause as not decided, with what it could not read, and count it in no number of issues to open.
+WHEN a read of the code host fails twice for a cause the preview decides THE engine CLI SHALL print that cause as not decided, with what it could not read, and count it in no number of issues.
 
 - GIVEN a code host whose read of closed issues fails twice WHEN the preview runs THEN a cause that matches no open issue is printed as not decided
 
+### PVW-B5 The preview counts the issues the rules would have made
+
+WHEN the preview of stored findings runs THE engine CLI SHALL print, beside the number of PVW-B1, how many issues the same rules would make of those findings if the repositories held none of the loop's own issues.
+
+- GIVEN stored findings of one cause that each meet the filing rules and an open loop issue of the cause WHEN the preview runs THEN it prints none to open and one that the rules would have made
+
 ## Acceptance criteria
 
-- PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints one number of issues to open that equals the number a filing of the same findings opens, counts one issue for one cause seen in two threads, and names a thread it could not read
+- PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints a number of issues to open that equals the number a filing of the same findings opens, counts one issue for one cause seen in two threads, and names a thread it could not read
+- PVW-AC5 (PVW-B5): Over the same fixture against a fake code host that holds open and closed loop issues of its causes, the preview also prints the number that a filing of the findings opens against a host that holds none of them
 - PVW-AC2 (PVW-B2): Against a fake code host with open, closed and person-written issues, the preview prints for each cause the issue number and the rule it met, or that it would open one
 - PVW-AC3 (PVW-B3): Against a fake code host that records every request, the preview makes no write request and leaves every file of the fixture state root unchanged
 - PVW-AC4 (PVW-B4): Against a fake code host whose read of closed issues fails twice, the preview prints each cause that needs that read as not decided and does not count it

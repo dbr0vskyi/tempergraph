@@ -11,6 +11,7 @@ The proposals the self-improvement loop makes without a person: when it makes on
 - `engine-cli.spec.md`: what waits on a person (CLI-B6)
 - `security.spec.md`: what a pull request's text may hold (SEC-B9)
 - `loop-cause-identity.spec.md`: what makes two findings one cause (CID-B2)
+- `loop-issues.spec.md`: the cause line (ISS-B7)
 - `cause-prebinding.spec.md`: the bind line of a person's issue (PBD-B3)
 - `cause-bindings.spec.md`: the target a cause is bound to (BND-B3)
 - `post-pass-defect-records.spec.md`: the finding of a defect record and the pass that decides it (PPD-B15, PPD-B20)
@@ -102,17 +103,17 @@ WHEN a cluster's last proposal was refused by a rule or by its judge, or its tri
 
 ### LOP-B17 A proposal or pull request for the cause stops a second draft
 
-WHEN the loop is about to propose for a cluster and a live proposal of the same cause ([CID-B2](loop-cause-identity.spec.md)) at any unit exists, or an open pull request holds the cause's line or names the number of an open loop issue of the cause, THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
+WHEN the loop is about to propose for a cluster and a live proposal of the same cause key ([CID-B2](loop-cause-identity.spec.md)) at any unit exists, or an open pull request holds the cause line ([ISS-B7](loop-issues.spec.md)) or the bind line (PBD-B3) of the cause or names the number of an open loop issue of it, THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
 
 - GIVEN a live proposal of the cause at unit `a` WHEN a finding of that cause at unit `b` is handled THEN no proposer starts and one record holds `work_exists` with the cluster
 - GIVEN an open pull request that names the number of the cause's open loop issue WHEN the cause would be proposed for THEN no proposer starts
 
-### LOP-B19 Another's open issue stops a draft only when somebody works on it
+### LOP-B19 Another's open issue of the cause stops a draft
 
-WHEN the cause the loop is about to propose for has an open issue that the loop did not write, holding its bind line (PBD-B3) or bound as its target (BND-B3), THE loop SHALL pass it over as `work_exists` only when that issue has an assignee or a label `in progress` or `in-progress`, and otherwise link it in the proposal it drafts.
+WHEN the cause the loop is about to propose for has an open issue that the loop did not write, holding its bind line (PBD-B3) or bound as its target (BND-B3), THE loop SHALL draft no proposal for it and pass it over as `work_exists`.
 
-- GIVEN such an issue with an assignee WHEN the cause would be proposed for THEN no proposer starts
-- GIVEN such an issue with no assignee and no such label, and the loop's own open issue of the cause WHEN the cause is proposed for THEN the proposal links both
+- GIVEN an open issue a person wrote that holds the cause's bind line, which nobody is assigned to, WHEN the cause would be proposed for THEN no proposer starts and one record holds `work_exists` with the cluster
+- GIVEN only the loop's own open issue of the cause WHEN the cause is proposed for THEN the proposer runs and the proposal links that issue
 
 ### LOP-B20 The record says what was found
 
@@ -219,7 +220,7 @@ WHEN a package declares no level THE engine SHALL read `file`, so that the loop 
 - LOP-AC21 (LOP-B15): A refused record with no unit digest is proposed for once more
 - LOP-AC22 (LOP-B18): The cluster of a defect record gets a proposal at the next ordinary final exit and none at the pass of the record
 - LOP-AC23 (LOP-B17): Against a fake code host and a stand-in proposer, a live proposal of the cause at another unit, and an open pull request naming the cause's open loop issue, each leave no proposer session and one `work_exists` record with the cluster
-- LOP-AC24 (LOP-B19): Against a fake code host, another's open issue holding the cause's bind line with an assignee or a label `in progress` stops the proposer, one with neither does not and is linked in the proposal, and the loop's own open issue stops nothing
+- LOP-AC24 (LOP-B19): Against a fake code host, another's open issue that holds the cause's bind line, or that the cause is bound to, stops the proposer whether or not anybody is assigned to it, and the loop's own open issue stops nothing and is named on the proposal
 - LOP-AC25 (LOP-B20): The skip record of a cause passed over, and the proposal record of one drafted, name the live proposals, pull requests and issues found, the loop's own included
 - LOP-AC26 (LOP-B21): Against a fake code host whose read of open pull requests fails twice, no proposer session starts and one record holds `error` and names what could not be read
 - LOP-AC13 (LOP-B14): With a bare local remote, the base is the default branch for a checkout at it and the pushed branch for one ahead of it with a diff of one commit; a branch with a local commit, a detached head, an unreachable remote and a stale tracking ref leave every ref of the remote as it was, record `publish_blocked`, list the proposal in `attention`, and leave the loop's exit code; a dirty checkout publishes no uncommitted text
