@@ -7,14 +7,18 @@
   "task_id": "dc1",
   "workflow_version": "0.11.0+41f443a3547b",
   "seq": 489,
-  "lease": null,
-  "pushed_at": "2026-12-25T09:45:15.227Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 992817,
+    "since": "2026-12-25T09:45:39.855Z"
+  },
+  "pushed_at": "2026-12-25T09:45:46.291Z",
   "scrubbed": {
     "run/sessions/read_gap.U2.1.judge/activity.jsonl": 1
   },
   "files": {
     "checkpoint.sqlite": "82e9847f4a19a942438cbb8c5489a800b5f8f0f0d3f237376e91aa302039747e",
-    "ledger.jsonl": "1538a89e5ee43dfbfe74e5cf096b7a2ab8fb7a70b1264106b3fb124e40c5864a",
+    "ledger.jsonl": "da742c0434c3f91db281be67a723ed7368e3502dd45ceca9a1fd219c40b4334b",
     "run/answers/ask_owner.json": "19aadfd1a706d9dd7079388d1951a5af048fba20ef23a72df222c290a43d4e16",
     "run/command_runs.jsonl": "82525d215f3e3d2e1fc368b7d1d0b53eeadb7c47e236e23405519ec265ba066e",
     "run/content/temperspec/.claude-plugin/plugin.json": "fb7dd981eb8b66618be0d44ebb687e3c4f54c0e5e1f594d8b4b4ff9ed0f1041b",
@@ -150,7 +154,7 @@
     "run/evidence/review/triage.1.step.json": "70d13fe0206fc6e5c5c44f90a50923b96256a3738e0c6e0cb3b53880c91b03f7",
     "run/exit.json": "8718d613c189d9ccb3268f1baa726459137cc1156530508addc1e9d315be46f8",
     "run/findings.json": "6a90fc8f3e8f277d1132c7903cad64c344d8d147a31e73685d8ddccb1ca7c97a",
-    "run/loop.jsonl": "8a810c1dda4bd56763cc2cf2f29b91e81bb4b3ece7e1b8e0f3111d1ff70b2a9c",
+    "run/loop.jsonl": "69221822209a5c8ca44020087a7958122a73a8f99c3183e2af51852cb215cfdd",
     "run/loop/sessions/friction-04a2251c929d4f86/activity.jsonl": "f6482c0cccd4d41e08701875447c20bde8497fb4cbee1a432e3e8367fd57ee8b",
     "run/loop/sessions/friction-04a2251c929d4f86/live.json": "f6165b6aee04832e2dd719a311789c02dbdb078a2ab4d5fdafde45ae6a5540d6",
     "run/loop/sessions/friction-04a2251c929d4f86/raw.jsonl": "56a9525054f450113b69db5a7e74663eb5e5380f6846eb0cb7f2714bbeb47ea3",
@@ -332,7 +336,7 @@
     "run/loop/sessions/review.triage.1.step.1/live.json": "50d1f397b36dcf0469a8554cb7dc0dd43caec94970f0c8a8707ffba329f18927",
     "run/loop/sessions/review.triage.1.step.1/raw.jsonl": "ef9b5428418a83ee37c61598b289f69531923fe64bd199a841c41580ccf63ed0",
     "run/pause-workspace.json": "a9470d622d936e2bd216145dd1e8032b4ddb375655b383000eea770c5974286e",
-    "run/process.log": "c0a3c8a37b1ffa431aaeb5a57f338826e9e90a5c9c4429cf2e7a4e80e8ced8d4",
+    "run/process.log": "8ce1eca7bbc46d5f4b11df275ddf4e3ab897f874105097fff8943386d21987af",
     "run/run.jsonl": "d39241a58ca4ca91a1d7db129f928c44f19bc8266433db0a3a89a4946e14986e",
     "run/sessions/discovery.1.judge/activity.jsonl": "30d8d693ec1d2a6b45d3c589aa61c02dfb65b74fa66f8adf9463e6468fbd91a1",
     "run/sessions/discovery.1.judge/digest.json": "0c393f778e5b446a2e0c707455ac41aa119f9cef426453ccd0c3ce04ed5aa33c",
