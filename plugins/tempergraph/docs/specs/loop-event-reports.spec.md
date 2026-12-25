@@ -146,6 +146,14 @@ WHEN the report of a group stops (the report gate refuses what it would write, o
 - GIVEN a group whose leading cause has a binding that cannot be read and a following trip back WHEN it files THEN the leader is recorded `binding_unreadable` and the trip back opens an issue of its own
 - GIVEN a group of three whose second finding brings a value the gate refuses WHEN it files THEN one issue opens that names the third, and the second is recorded with the gate's reason
 
+### OEV-B18 A failure of the first two ranks is not a consequence
+
+WHEN a report holds a following finding of rank 1 or 2 (OEV-B6), a failure of its own, THE loop SHALL name it in its issue's `## Summary` and in the running comment under `Failed at the same time`, with its cause, its key ids (CID-B1) and its unit and count, and in the running comment with the number of sightings it was in, and name only findings of ranks 3 to 5 under `Followed from this`; such a failure gets an issue of its own when it is seen without the leading finding, so it comes up by itself once the leading one is fixed. This reading of criterion 1 was decided by the operating agent; the owner has not decided it.
+
+- GIVEN a report under a failing check that holds a second failing check and a trip back WHEN it files THEN `## Summary` names the second check, with its ids, under `Failed at the same time` and the trip back under `Followed from this`
+- GIVEN that report on two sightings WHEN the running comment is read THEN it lists the second check with its sightings, 2, and the first sighting's count of the comment is unchanged
+- GIVEN the second check seen alone at a later exit WHEN it files THEN it opens an issue of its own
+
 ## Acceptance criteria
 
 - OEV-AC1 (OEV-B1, OEV-B2, OEV-B3): Over fixture run logs, the events of a retry, a trip back, a pause and an exit with no pause are each told by their record number, a finding takes the events that ended its attempts, the send-backs of a spent budget are one event with its pause, a finding of a passed attempt takes none from it, and a repaired failure and a later pause at another unit are two events
@@ -160,3 +168,4 @@ WHEN the report of a group stops (the report gate refuses what it would write, o
 - OEV-AC10 (OEV-B15): Against a fake code host, a cause with an open issue takes it over an earlier close as not planned; a closed issue that names an open duplicate sends the sighting there, with no mute and no comment on a person's issue that holds the bind line; and a muted cause with such a person's issue writes on nothing and opens nothing
 - OEV-AC11 (OEV-B16): Against a fake code host, the dry run of a pause with four findings records the leading finding `would_file` with one draft and the three following `grouped`, writes nothing, and a filing of the same findings records the same ops with `filed` for the leader
 - OEV-AC12 (OEV-B17): Against a fake code host, a group whose leading binding cannot be read gives every finding a record and the trip back an issue of its own, and a following value the gate refuses is recorded with the gate's reason while the leader and the other follower file
+- OEV-AC13 (OEV-B18): Against a fake code host, a report of a failing check, a second failing check and a trip back names the second check under `Failed at the same time` with its ids and the trip back under `Followed from this`, the running comment counts the second check's sightings, and the second check seen alone opens an issue

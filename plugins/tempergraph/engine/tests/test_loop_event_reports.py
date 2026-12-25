@@ -242,3 +242,21 @@ def test_oev_ac12_a_value_only_a_follower_brings_does_not_take_the_leader_down(
     by = {r["fingerprint"]: r["op"] for r in got if r.get("fingerprint")}
     assert by[fp(1)] == "filed" and by[fp(3)] == "grouped" and by[fp(2)] in ("refused_value", "undeclared_field")
     assert len(host.issues) == 1 and "trip_back" not in host.issues[0]["body"]
+
+
+def test_oev_ac13_a_second_failure_stands_under_failed_at_the_same_time(tmp_path: Path) -> None:
+    host = MemoryCodeHost()
+    ds = [d("judge_blocked:c1", 1, [9]), d("judge_blocked:c2", 2, [9]), d("trip_back:a", 3, [9])]
+    file_all(host, tmp_path, *ds)
+    (issue,) = host.issues
+    rows = summary(issue["body"])
+    assert "Failed at the same time: `judge_blocked:c2`" in rows and "Followed from this: `trip_back:a`" in rows
+    assert "Followed from this: `judge_blocked:c2`" not in rows
+    # a later sighting counts the failure at the same time on the running comment
+    file_all(host, tmp_path, d("judge_blocked:c1", 1, [10], thread="demo/T-2"), d("judge_blocked:c2", 2, [10], thread="demo/T-2"))
+    comment = host.thread[-1]["text"] if host.thread else ""
+    assert "Failed at the same time: `judge_blocked:c2`" in comment and "(sightings: 1)" in comment
+    # seen alone, the second failure opens an issue of its own
+    alone = MemoryCodeHost()
+    file_all(alone, tmp_path / "alone", d("judge_blocked:c2", 2, [11]))
+    assert len(alone.issues) == 1 and "judge_blocked:c2" in alone.issues[0]["title"]

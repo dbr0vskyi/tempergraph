@@ -872,8 +872,42 @@ def _follower_rows(followers: Sequence[Decision], section: str, collector: Gate 
         if unit:
             _emit(collector, section, "unit", unit)
         _emit(collector, section, "follower_count", count)
-        rows.append(f"Followed from this: `{shown}`" + (f" at unit `{unit}`" if unit else "") + f", count {count}.")
+        if not _same_time(f):
+            rows.append(f"Followed from this: `{shown}`" + (f" at unit `{unit}`" if unit else "") + f", count {count}.")
+            continue
+        ids = [t for _, t in _key_texts(f, names)]  # OEV-B18: a failure of its own, with the ids that name it
+        for kind, text in _key_texts(f, names):
+            _emit(collector, section, kind, text)
+        rows.append(f"Failed at the same time: `{shown}`" + (f" with ids {', '.join(f'`{i}`' for i in ids)}" if ids else "")
+                    + (f" at unit `{unit}`" if unit else "") + f", count {count}.")
     return rows
+
+
+def _same_time(f: Mapping[str, Any]) -> bool:
+    """OEV-B18: a finding of rank 1 or 2 is a failure of its own, not a consequence of the leading finding."""
+    return events.rank(f.get("cause")) <= 2
+
+
+def _key_texts(f: Mapping[str, Any], names: frozenset[str]) -> list[tuple[str, str]]:
+    """The key ids of a finding as the `id` type admits them, else as `~` with 8 characters of a digest."""
+    out = []
+    for i in cause_ids.key_ids(f):
+        got = _id(i, names)
+        out.append(("key_id", got) if got else ("key_digest", hashlib.sha256(i.encode()).hexdigest()[:8]))
+    return out
+
+
+def _followed_labels(followers: Sequence[Decision], same_time: bool) -> list[str]:
+    """The causes a running comment lists: those that followed, or those that failed at the same time, with ids."""
+    out = []
+    for x in followers:
+        f = x.candidate.finding
+        if _same_time(f) != same_time:
+            continue
+        names = _cand_names(x.candidate)
+        ids = [t if k == "key_id" else "~" + t for k, t in _key_texts(f, names)]
+        out.append(_cause_shown(f.get("cause"), names) + (f" ({', '.join(ids)})" if ids else ""))
+    return out
 
 
 def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str, Any] | None = None,
@@ -1434,7 +1468,7 @@ def _sighting(ds: Sequence[Decision], collector: Gate = None, *, others: Sequenc
             "workflow_versions": [v for e in seen if (v := _kind(e.get("workflow_version"), "version"))],
             "at": now.astimezone(UTC).isoformat(timespec="seconds") if now else "", "markers": fps, "via": via,
             "source": source, "context": "\n".join(rows),
-            "followed": [_cause_shown(x.candidate.finding.get("cause"), _cand_names(x.candidate)) for x in followers]}
+            "followed": _followed_labels(followers, False), "failed_with": _followed_labels(followers, True)}
 
 
 def comment_body(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None) -> str:
@@ -2701,8 +2735,8 @@ def _add_followers(e: dict[str, Any], fs: Sequence[Decision]) -> None:
     sight = e.get("sighting")
     if isinstance(sight, dict):
         sight["context"] = put(str(sight.get("context") or ""), comment_rows)
-        sight["followed"] = [*(sight.get("followed") or []),
-                             *(_cause_shown(x.candidate.finding.get("cause"), _cand_names(x.candidate)) for x in fs)]
+        sight["followed"] = [*(sight.get("followed") or []), *_followed_labels(fs, False)]
+        sight["failed_with"] = [*(sight.get("failed_with") or []), *_followed_labels(fs, True)]
 
 
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,

@@ -144,7 +144,7 @@ def _table() -> dict[tuple[str, str], str]:
                     "regression_of": "number", "related_issue": "number", "text": "engine text",
                     "related_proposal": "digest", "related_source": "enum", "related_field": "enum",
                     "related_unread": "enum",  # PBD-B7, PBD-B14: a candidate's source kind, its shared fields, an unread source
-                    "follower_count": "number", **_ANSWERS})  # OEV-B8: a following finding's cause, unit and count
+                    "follower_count": "number", "key_id": "id", "key_digest": "digest", **_ANSWERS})  # OEV-B8: a following finding's cause, unit and count
     add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",
                         "models": "model name", "aliases": "id", "efforts": "enum", "judge_executor": "enum",
@@ -199,7 +199,7 @@ def _table() -> dict[tuple[str, str], str]:
     add("comment", {"first_line": "engine text", "marker": "digest", "cause_code": "enum", "cause_detail": "id",
                     "unit": "id", "analysis_remedy_class": "enum", "analysis_place": "enum",
                     "analysis_confidence": "number", "analysis_share": "number", "analysis_id": "digest",
-                    "follower_count": "number", **_ANSWERS})
+                    "follower_count": "number", "key_id": "id", "key_digest": "digest", **_ANSWERS})
     return t
 
 

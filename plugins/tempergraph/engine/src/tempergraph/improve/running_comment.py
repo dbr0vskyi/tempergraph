@@ -20,7 +20,7 @@ from tempergraph.improve import bindings, prebinding
 from tempergraph.improve.loop_text import first_line
 
 FILE = "improve/seen-again-comments.json"  # LOS-B19: a file in the state root's `improve/` folder
-_LISTS = ("units", "engine_versions", "workflow_versions", "causes", "followed")  # `followed`: OEV-B8, causes that followed
+_LISTS = ("units", "engine_versions", "workflow_versions", "causes", "followed", "failed_with")  # `followed`: OEV-B8, causes that followed
 
 
 def seen_again_line(key: str) -> str:
@@ -47,8 +47,12 @@ def state_of(raw: Mapping[str, Any]) -> dict[str, Any]:
                            "sent": [dict(s) for s in raw.get("sent") or [] if isinstance(s, Mapping)]}
     for key in _LISTS:
         out[key] = [str(v) for v in raw.get(key) or [] if isinstance(v, str)]
-    if not out["followed"]:
-        del out["followed"]  # a record or write of a report that held no following finding has none
+    for key in ("followed", "failed_with"):
+        if not out[key]:
+            del out[key]  # a record or write of a report that held no such finding has none
+    counts = raw.get("failed_counts")
+    if isinstance(counts, Mapping):
+        out["failed_counts"] = {str(k): int(v) for k, v in counts.items() if isinstance(v, int)}
     return out
 
 
@@ -113,8 +117,15 @@ def merge(states: Sequence[Mapping[str, Any]], sighting: Mapping[str, Any]) -> d
     for key in _LISTS:
         mine = [sighting["cause"]] if key == "causes" else sighting.get(key) or []
         state[key] = _union(*(s.get(key) or [] for s in seen), [str(v) for v in mine if v])
-        if key == "followed" and not state[key]:
+        if key in ("followed", "failed_with") and not state[key]:
             del state[key]
+    if state.get("failed_with"):  # OEV-B18: the sightings each failure at the same time was seen in
+        counts: dict[str, int] = {}
+        for label in state["failed_with"]:
+            counts[label] = max((int((s.get("failed_counts") or {}).get(label, 0)) for s in seen), default=0)
+        for label in dict.fromkeys(sighting.get("failed_with") or []):
+            counts[label] = counts.get(label, 0) + 1
+        state["failed_counts"] = counts
     sent: dict[str, dict[str, Any]] = {}
     via = sighting.get("via")
     mine_sent = [{k: sighting.get(k) for k in ("cause_key", "cause", "workflow", "units", "via", "source")}] \
@@ -162,6 +173,9 @@ def render(state: Mapping[str, Any], sighting: Mapping[str, Any]) -> str:
         ("Since", _quoted([state["since"]] if state.get("since") else [])),
         ("Causes", _quoted(state.get("causes") or [])),
         ("Followed from the leading cause", _quoted(state.get("followed") or [])),
+        ("Failed at the same time", ", ".join(
+            f"`{label}` (sightings: {int((state.get('failed_counts') or {}).get(label, 1))})"
+            for label in state.get("failed_with") or [] if "@" not in label)),
         ("Engine versions", _quoted(state.get("engine_versions") or [])),
         ("Workflow versions", _quoted(state.get("workflow_versions") or []))) if text]
     rows = [first_line(), *_sentences(state.get("sent") or []),
