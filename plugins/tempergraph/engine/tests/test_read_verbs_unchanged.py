@@ -47,7 +47,7 @@ READS = [
 def test_a_read_verb_writes_nothing(paused: Path, argv: tuple[str, ...]) -> None:  # AC 8
     before = _hashes(state_root_path(paused), home_path())
     code, _, err = cli(paused, None, *argv)
-    assert code in (0, 2), err
+    assert code == 0, err  # an option the verb does not know would exit 2 and leave the state root as it was
     assert _hashes(state_root_path(paused), home_path()) == before
 
 
