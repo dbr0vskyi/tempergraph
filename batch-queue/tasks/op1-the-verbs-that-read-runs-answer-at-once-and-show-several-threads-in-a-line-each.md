@@ -16,6 +16,7 @@ Known to bear on it, read before the plan: `plugins/tempergraph/docs/specs/engin
 | `logs <thread> --kind check` | 8.3 | 11.7 MB |
 | `status` (every thread) | 84 | 419 kB |
 | `attention` | 94 | 5.6 kB |
+| `improve backlog <workflow>` (351 clusters) | over 200, ended by the caller's limit; the same computation measured alone: 278 | |
 | the operator's own script: three threads, state, cost, unit, last record | 0.1 | 3 lines |
 
 - Of 8.6 s of one `why`, 5.0 s load every registered package though the thread belongs to one, and about 2.5 s import the graph library and what it brings, which a read does not use.
@@ -27,6 +28,7 @@ Known to bear on it, read before the plan: `plugins/tempergraph/docs/specs/engin
 1. A read loads what it needs. A verb that reads one thread loads at most that thread's package, and only where its answer needs the package; a verb that reads no checkpoint does not import the graph library. A test counts packages loaded and names the modules that must not be imported by each read verb, so that it holds on any machine; no test measures seconds.
 2. A read of all threads grows with what is live or waiting and not with the history: `attention`, and `status` of every thread, open the run log of a finished thread only when its short record does not exist or is older than the log. A test counts files opened on a store of many finished threads.
 3. One line per thread. `status` takes any number of threads and has a short text form, the default for a person at a terminal and for more than one thread: state, reason of the last end, cost so far, unit with visit and attempt, the last record and its age, and, when it waits, for what (a person, a usage limit, the command turn with its place and holder, an outside result). `--json` gives the same fields as one small document. The full documents stay as they are behind their options.
+   The same holds for `improve backlog` and for the loop's own use of it: the findings of a finished thread are read once and their part of a cluster is kept or indexed, and a step of the loop that asks for the clusters several times in one pass computes them once.
 4. Finished threads are left out of the list of every thread unless asked for; the line that says how many were left out names the option.
 5. The last decisions. One call shows the last gate decisions of a thread (unit, attempt, verdict, failing criteria, the first line of each blocker, where it went), a stated number by default with an option for more; for the whole text it names `why --full`.
 6. A log can be read in part: `logs` and `events` take the kinds of record, the unit and the last lines wanted; without them they behave as today.
