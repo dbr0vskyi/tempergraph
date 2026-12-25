@@ -1261,6 +1261,8 @@ def cmd_status(env: Env, a: argparse.Namespace) -> int:
 
 def _stdout_is_terminal(env: Env) -> bool:
     """STL-B2: whether standard output is a terminal."""
+    if env.signals is not None and not env.signals[1]:  # the process's own terminal signal, when given
+        return False
     isatty = getattr(env.out, "isatty", None)
     return bool(isatty()) if callable(isatty) else False
 
