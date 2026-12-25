@@ -50,7 +50,7 @@ def build(root: Path, workflow: str, task_id: str, row: dict[str, Any]) -> dict[
             "unit": newest.get("unit") if newest else None, "item": newest.get("item") if newest else None,
             "visit": visit, "attempt": newest.get("attempt") if newest else None,
             "last": recs[-1].get("kind") if recs else None, "last_ts": recs[-1].get("ts") if recs else None,
-            "log_bytes": size}
+            "log_bytes": size, "manual": bool(row.get("finalizer"))}
 
 
 def write(root: Path, workflow: str, task_id: str, row: dict[str, Any], log_bytes: int | None = None) -> bool:
@@ -84,7 +84,7 @@ def read_current(root: Path, workflow: str, task_id: str) -> dict[str, Any] | No
     version = doc.get("schema_version")
     if not isinstance(version, int) or isinstance(version, bool) or version > SCHEMA_VERSION:
         return None
-    if doc.get("log_bytes") != stat.st_size:
+    if doc.get("log_bytes") != stat.st_size or not isinstance(doc.get("manual"), bool):  # LOS-B29: unknown is not current
         return None
     return doc if wrote >= logged else None
 

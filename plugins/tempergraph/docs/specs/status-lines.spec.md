@@ -114,6 +114,13 @@ WHEN the line form lists the threads of one workflow or of every workflow THE en
 - GIVEN the same state root WHEN `status --short --json` runs THEN `left_out` holds `finished` 5 and `option` `--finished`, and `finished` 0 when none is left out
 - GIVEN a finished thread WHEN `status <thread> --short` runs THEN its line is printed and no left-out line
 
+### STL-B15 A finished thread that leaves steps for a person is listed
+
+WHEN a finished thread's finalizer left steps for a person or ended in error (DUR-B11) THE engine CLI SHALL list its line in the line form without `--finished`, with the wait `person:manual_steps` and no text of the steps, and SHALL not count it among the threads left out.
+
+- GIVEN a finished thread whose finalizer left manual steps, one that ended in error and two that finished clean WHEN `status --short` runs THEN it prints the two first, each with `waits=person:manual_steps`, and a line that gives 2 left out
+- GIVEN the same threads with short records that do not say it WHEN it runs THEN the result is the same, answered from the checkpoint and the log
+
 ### STL-B9 The option that lists finished threads
 
 WHEN `--finished` is given with the line form THE engine CLI SHALL list the threads whose state is `finished` with the others and print no line about threads left out.
@@ -137,3 +144,4 @@ WHEN `--short` is given with `--full`, `--detail` is given with `--short`, `--fu
 - STL-AC5 (STL-B7): `status` with a selector that selects no fixture thread among selectors that select two prints the two lines, names the unknown selector and exits 2, and leaves the state root's hash unchanged
 - STL-AC6 (STL-B8, STL-B9): On a fixture state root of five finished threads and two others, the line form prints two lines and a line that gives 5 and names `--finished`, with `--finished` it prints seven lines and no such line, and a finished thread named by its thread id or its alias is always printed
 - STL-AC7 (STL-B10): `--short` with `--full`, `--detail` with `--short`, with `--full` or with two selectors, and `--all-roots` with `--short` or with two selectors each exit 2 naming the options and leave the state root's hash unchanged
+- STL-AC8 (STL-B15): On fixture threads whose finalizer left manual steps and ended in error, and two that finished clean, the line form prints the first two with the wait `person:manual_steps` and counts two left out, from current records and from records without the fact, and no line holds the text of a step

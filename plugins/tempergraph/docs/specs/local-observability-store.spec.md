@@ -224,6 +224,12 @@ WHEN a loop child (SIL-B22) has taken its last ticket THE engine SHALL, for each
 - GIVEN a thread whose state cannot be read WHEN the child ends THEN its record says `unreadable` and a second child leaves it
 - GIVEN a state root WHEN the records are made THEN every other file of every run folder is as it was, and `store prune --dry-run` plans what it planned before
 
+### LOS-B29 The record says whether steps wait for a person
+
+WHEN a short record is written THE engine SHALL hold in it whether the thread's finalizer left steps for a person, as a yes or no and not their text, AND WHEN a reader finds a record without that fact THE reader SHALL treat it as not current (LOS-B25).
+
+- GIVEN a record without the fact WHEN `status` prints lines THEN the thread is read from its checkpoint and its run log
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -239,6 +245,8 @@ WHEN a loop child (SIL-B22) has taken its last ticket THE engine SHALL, for each
 - LOS-AC11 (LOS-B27): A fixture finished thread whose record is later than its run log by a clock that went back and whose run log was then appended to, and a record written while another process holds the thread, are each answered from the checkpoint and run log and never listed as finished while the thread is not finished
 
 - LOS-AC12 (LOS-B28): On a fixture state root of finished threads whose records were removed, a loop child's end writes a current record for each, a second writes none, a held thread, a thread whose log grew and an unreadable thread are each handled as the behaviour says, no other file of any run folder changes by a hash, and the prune plan is equal before and after
+
+- LOS-AC13 (LOS-B29): A record written for a thread whose finalizer left steps holds the fact as yes, one without the fact is not current, and a reader answers such a thread from its checkpoint and log
 
 ## Open questions
 

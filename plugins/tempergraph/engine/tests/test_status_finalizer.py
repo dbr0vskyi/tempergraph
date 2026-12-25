@@ -58,3 +58,34 @@ def test_dur_ac7_status_rows_carry_the_finalizer_only_when_steps_remain(repo: Pa
         for key in FIELDS:
             assert key in row, (row["thread_id"], key)
         assert row["workflow"] == "demo" and row["exit_code"] == 0
+
+
+def test_stl_ac8_a_thread_that_leaves_steps_is_listed_and_not_counted_as_left_out(repo: Path) -> None:  # STL-AC8
+    import json
+
+    from tempergraph.observe import status_lines
+    from tempergraph.store import short_record
+
+    specs = {}
+    for task, fn in {"M-1": skips, "E-1": raises, "P-1": opens, "Q-1": skips_quietly}.items():
+        specs[task] = spec_with(fn)
+        assert go(repo, happy(), specs[task], task=task).exit_code is ExitCode.FINISHED
+    root = state_root_path(repo)
+    cat = {"demo": specs["M-1"]}
+
+    def shown() -> tuple[dict[str, list[str]], int]:
+        got = status_lines.select_lines(root, cat, [], False)
+        return {f["thread_id"]: f["waits"] for f in got.threads}, got.left_out
+
+    for cut in (False, True):
+        if cut:  # records made before the fact was kept
+            for t in ("M-1", "E-1", "P-1", "Q-1"):
+                p = root / "runs" / "demo" / t / "short-record.json"
+                doc = json.loads(p.read_text())
+                del doc["manual"]
+                p.write_text(json.dumps(doc))
+                assert short_record.read_current(root, "demo", t) is None
+        listed, left = shown()
+        assert listed == {"demo/M-1": ["person:manual_steps"], "demo/E-1": ["person:manual_steps"]}, cut
+        assert left == 2
+    assert "add a remote" not in json.dumps(status_lines.document(status_lines.select_lines(root, cat, [], False).threads, 2))

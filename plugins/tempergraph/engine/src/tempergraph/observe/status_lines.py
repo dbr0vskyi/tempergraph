@@ -44,6 +44,8 @@ def _waits(row: Mapping[str, Any]) -> list[str]:
             out.append(f"usage_limit:{_dash(gate['usage_limit_resets_at'])}")
         else:
             out.append(f"person:{_dash(gate.get('kind'))}")
+    if row.get("finalizer"):  # STL-B15: steps that a person still has to take, never their text
+        out.append("person:manual_steps")
     turn = row.get("turn_wait")
     if isinstance(turn, Mapping):
         out.append(f"turn:{_dash(turn.get('place'))}:{_dash(turn.get('holder'))}")
@@ -74,6 +76,7 @@ def facts(state_root: Path, spec: WorkflowSpec, tid: str, record: Mapping[str, A
                     "unit": None, "visit": None, "attempt": None, "last": None, "age_s": None, "waits": []}
     else:
         exit_word = record.get("exit_reason")
+        waits = ["person:manual_steps"] if record.get("manual") else []
     return {"thread_id": tid, "state": record.get("state"), "exit": exit_word, "cost": _cost(record),
             "unit": record.get("unit"), "visit": record.get("visit"), "attempt": record.get("attempt"),
             "last": record.get("last"), "age_s": _age(record.get("last_ts")), "waits": waits}
@@ -151,7 +154,7 @@ def select_lines(state_root: Path, specs: Mapping[str, WorkflowSpec], selectors:
     left = 0
     for tid, (spec, record, named) in got.threads.items():
         f = facts(state_root, spec, tid, record)
-        if f["state"] == "finished" and not named and not finished:
+        if f["state"] == "finished" and not named and not finished and "person:manual_steps" not in f["waits"]:
             left += 1
             continue
         threads.append(f)
