@@ -250,7 +250,7 @@ WHEN a setting of an `otlp` sink holds a value it does not take, or its `endpoin
 
 ### TEL-B51 Reason words are a closed set
 
-WHEN the engine records why a sink was refused or disabled or why spans were dropped THE engine SHALL use one of `not_local`, `unresolved`, `bad_setting`, `not_in_release`, `no_extra`, `no_headers`, `moved`, `redirect`, `full` or `failed`, and no other word.
+WHEN the engine records why a sink was refused or disabled or why spans were dropped THE engine SHALL use one of `not_local`, `unresolved`, `bad_setting`, `not_in_release`, `no_extra`, `no_headers`, `moved`, `redirect`, `full`, `failed` or `rejected`, and no other word.
 
 - GIVEN a sink refused for a host that does not resolve WHEN the refusal is read THEN its reason is `unresolved`
 - GIVEN spans that an error inside the exporter left unsent and unsaved WHEN the drops are read THEN their reason is `failed`
@@ -307,7 +307,7 @@ WHEN a sink names a `headers_profile` THE engine SHALL read its header lines fro
 
 ### TEL-B60 A flush removes only what was accepted
 
-WHEN a flush of an `otlp` sink ends THE exporter SHALL keep in the sink's outbox, for a later flush, every span that the receiver did not accept, apart from the spans that TEL-B42 or TEL-B43 drops.
+WHEN a flush of an `otlp` sink ends THE exporter SHALL keep in the sink's outbox, for a later flush, every span that the receiver did not accept, apart from the spans that TEL-B42 or TEL-B43 drops and the spans a `partial_success` answer rejects, which are dropped with the reason `rejected`.
 
 - GIVEN 300 waiting spans and a receiver that accepts 100 of them before it stops answering WHEN `stats flush` ends THEN 200 spans still wait
 - GIVEN a receiver that answers every request with an error WHEN `stats flush` ends THEN all the spans still wait

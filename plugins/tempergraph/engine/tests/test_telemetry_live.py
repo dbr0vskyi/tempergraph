@@ -323,6 +323,13 @@ def test_more_than_the_queue_holds_closing_at_one_gate_is_not_dropped_by_a_healt
         monkeypatch: pytest.MonkeyPatch, repo: Path) -> None:  # TEL-B34
     many = answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s-draft", tools=("Read",) * 2500)
     fake = recording(monkeypatch)
+    send = fake.send
+
+    def slowly(document: dict[str, Any], timeout_s: float | None = None) -> None:
+        time.sleep(0.02)  # a receiver that answers, but not within the time the spans take to close
+        send(document, timeout_s)
+
+    monkeypatch.setattr(fake, "send", slowly)
     configure({})
     assert go(repo, happy(many)).exit_code is ExitCode.FINISHED
     [row] = exports(repo)
@@ -368,8 +375,14 @@ def test_run_check_says_which_otlp_sink_a_run_would_refuse(monkeypatch: pytest.M
 
 def test_a_rerun_gives_the_install_command_first_and_exports_its_own_thread(monkeypatch: pytest.MonkeyPatch,
                                                                          repo: Path) -> None:  # TEL-B38
+    import dataclasses
+
+    from tempergraph.run import rerun as rerun_module
     from tempergraph.run.rerun import rerun
 
+    real = rerun_module._workspace_plan
+    monkeypatch.setattr(rerun_module, "_workspace_plan", lambda *a, **k: dataclasses.replace(
+        real(*a, **k), warnings=("plan_note: stands for any warning of the rerun's own plan",)))
     configure({})
     assert go(repo, happy()).exit_code is ExitCode.FINISHED
     monkeypatch.setattr(wire, "missing_extra", lambda: True)
@@ -377,4 +390,5 @@ def test_a_rerun_gives_the_install_command_first_and_exports_its_own_thread(monk
     out = rerun(two_step(), "T-1", repo, registry(ex), start_at="review", task_id="T-2", settings=NO_SLEEP)
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert out.warnings[0].startswith("no_extra: sink 'obs':") and out.warnings[0].endswith(INSTALL)
+    assert out.warnings[1].startswith("plan_note:"), out.warnings  # the plan's own warnings follow the export's
     assert [(r["sink"], r["reason"]) for r in exports(repo, "T-2")] == [("obs", "no_extra")]

@@ -480,6 +480,9 @@ class _Builder:
                 if (s.run or {}).get("tools"):
                     s.span.missing.add(n.TOOL_NAME)
             return
+        done = [s for s in sessions if s.run is not None]
+        if len(tries) < len(sessions) and len(tries) == len(done):
+            sessions = done  # a killed session whose buffered journal never reached the disk has no try of its own
         for s, lines in zip(sessions, tries, strict=False):
             calls: dict[str, tuple[int, Mapping[str, Any], list[Mapping[str, Any]]]] = {}
             found: list[tuple[int, Mapping[str, Any], list[Mapping[str, Any]]]] = []

@@ -12,27 +12,39 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import standin
-from tempergraph.observe.telemetry import names, wire
+from tempergraph.observe.telemetry import config, delivery, names, spans, wire
 from tempergraph.run.runner import resume, start
+from tempergraph.store.layout import home_path, run_dir, state_root_path
 
+from .fixtures.workflows import two_step
 from .test_fallback_breakpoint import FAIL, PASS, WORK, wf
 from .test_fallback_breakpoint import go as go_breakpoint
 from .test_map import THREE, item_ok, mapped, p2_fails_once, planner
 from .test_map_concurrent import FOUR, ByItem, concurrent
-from .test_run import NO_SLEEP, registry
+from .test_run import NO_SLEEP, judge, records, registry
 from .test_telemetry_delivery import recording
-from .test_telemetry_live import configure, sent_spans, whole_trace
-
-AMBIENT = {names.SPANS_DROPPED, names.MISSING}  # what a live export counts at the end and a stored one cannot
+from .test_telemetry_live import configure, sent_spans
 
 
 def values(span: dict[str, Any]) -> dict[str, Any]:
-    return {a["key"]: a["value"] for a in span["attributes"] if a["key"] not in AMBIENT}
+    return {a["key"]: a["value"] for a in span["attributes"]}
+
+
+def as_stats_export_builds(repo: Path, task: str) -> list[spans.Span]:
+    """The spans `stats export` builds for the thread: the drops of each segment from its `export` records."""
+    folder = run_dir(state_root_path(repo), "demo", task)
+    recs = [r for r in records(repo, task)]
+    dropped = {r["segment"]: 0 for r in recs if r.get("kind") == "run_exit"}
+    dropped |= {r["segment"]: sum((r.get("dropped") or {}).values()) for r in recs
+                if r.get("kind") == "export" and r.get("sink") == "obs"}
+    entry = {"name": "obs", "kind": "otlp", "endpoint": "http://127.0.0.1:6006"}
+    return spans.build(folder, key=delivery.sink_key(home_path(), "obs"), sink=config.read(entry, home_path()),
+                       home=home_path(), dropped=dropped).spans
 
 
 def same_live_and_stored(repo: Path, fake: Any, task: str) -> dict[str, dict[str, Any]]:
     """Every span the live export sent, the last time it was sent, is the span the stored records give."""
-    stored = {s.span_id: wire.span_json(s) for s in whole_trace(repo, task=task)}
+    stored = {s.span_id: wire.span_json(s) for s in as_stats_export_builds(repo, task)}
     live = {s["spanId"]: s for s in sent_spans(fake)}
     assert set(live) == set(stored), (sorted(stored[i]["name"] for i in set(stored) - set(live)),
                                       sorted(live[i]["name"] for i in set(live) - set(stored)))
@@ -137,3 +149,31 @@ def test_a_concurrent_map(repo: Path, live: Any) -> None:
     out = start(concurrent(concurrency=2), "M-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
     assert out.exit_code is ExitCode.FINISHED, out.message
     same_live_and_stored(repo, live, "M-1")
+
+
+def test_a_usage_limit_pause_and_its_resume(repo: Path, live: Any) -> None:
+    import time
+
+    from .test_run import DRAFT, REVIEW, go
+    from .test_usage_limit import refused
+
+    ex = standin("claude", steps=[refused(time.time() + 3600)])
+    assert go(repo, ex, two_step(), task="U-1").exit_code is ExitCode.PAUSED
+    ex.steps, ex.judges = [DRAFT, REVIEW], [judge(), judge()]
+    done = resume(two_step(), "U-1", repo, registry(ex), settings=NO_SLEEP)
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    stored = same_live_and_stored(repo, live, "U-1")
+    assert {s["name"] for s in stored.values()} >= {"segment 0", "segment 1"}
+
+
+def test_a_gate_pause_that_is_stopped_and_then_continued(repo: Path, live: Any) -> None:
+    from .test_run import DRAFT, REVIEW, go, verdict_block
+
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex, two_step(), task="S-1").exit_code is ExitCode.PAUSED
+    stop = resume(two_step(), "S-1", repo, registry(ex), decision="stop", settings=NO_SLEEP)
+    assert stop.exit_code is ExitCode.STOPPED, stop.message
+    ex.steps, ex.judges = [DRAFT, REVIEW], [judge(), judge()]
+    done = resume(two_step(), "S-1", repo, registry(ex), settings=NO_SLEEP)
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    same_live_and_stored(repo, live, "S-1")

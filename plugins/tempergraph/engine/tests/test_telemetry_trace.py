@@ -608,6 +608,8 @@ def test_a_session_killed_and_rerun_under_one_key_keeps_each_segments_own_figure
     t.started(100, segment=1)
     t.entered(101, "a")
     t.session("a.1.step", 102, 110, usage={"input_tokens": 77, "output_tokens": 88, "estimated_cost_usd": 1.5})
+    t.journal("a.1.step", {"n": 1, "ev": "tool_started", "call_id": "c1", "name": "Read", "t": 1.0},
+              {"n": 2, "ev": "tool_finished", "call_id": "c1", "ok": True, "t": 2.0})  # the killed try wrote none
     t.gate(112, "a", "PROCEED", "end")
     t.exit(113)
     trace = t.build(tmp_path / "home")
@@ -619,3 +621,20 @@ def test_a_session_killed_and_rerun_under_one_key_keeps_each_segments_own_figure
     first, second = children(trace, one(trace, "invoke_workflow flow"))
     assert first.end <= second.start  # the killed session does not stretch its segment into the later one
     assert not missing(rerun) or "gen_ai.usage.input_tokens" not in missing(rerun)
+    (tool,) = named(trace, "execute_tool Read")
+    assert tool.parent_id == rerun.span_id  # the rerun's journal is not given to the killed session
+
+
+def test_the_resource_names_are_the_ones_the_spec_lists_and_no_other(tmp_path: Path) -> None:  # TEL-AC4, TEL-AC1
+    text = (SPEC.parent / "telemetry-export.spec.md").read_text(encoding="utf-8")
+    listed: set[str] = set()
+    for head in ("### TEL-B32 ", "### TEL-B33 "):
+        block = text.split(head, 1)[1].split("\n### ", 1)[0]
+        listed |= {m for m in re.findall(r"`([a-z_.]+)`", block.split("\n- GIVEN", 1)[0]) if "." in m}
+    assert listed == {"service.name", "service.version", "tempergraph.machine_id", "tempergraph.semconv",
+                      "tempergraph.user", "tempergraph.repo_id"}
+    trace = paused_thread(tmp_path).build(tmp_path / "home")
+    assert set(trace.resource) == listed  # an extra name or a missing one fails here
+    none = paused_thread(tmp_path / "other").build(tmp_path / "home", user="none")
+    assert set(none.resource) == listed - {"tempergraph.user"}
+    assert trace.resource["tempergraph.semconv"] == config.SEMCONV

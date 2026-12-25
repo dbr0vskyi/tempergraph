@@ -70,19 +70,15 @@ class _Lane:
             self.halted = True
             self.cond.notify_all()
 
-    def offer(self, span: spans.Span, *, outer: bool = False, wait: bool | float = False) -> bool:
+    def offer(self, span: spans.Span, *, outer: bool = False, wait: bool = False) -> bool:
         """Queues one span once; False when `wait` is True, the queue is full and the span is left for a later try.
-        With a time in `wait` (a monotonic deadline) the offer waits for room until then and drops the span as `full`
-        after it. The `outer` ones, the thread's and the segment's, take the place of the newest span of a full queue,
+        The `outer` ones, the thread's and the segment's, take the place of the newest span of a full queue,
         so the trace keeps them; the segment's span then says what was dropped, that one included."""
         if span.span_id in self.seen:
             return True
         with self.cond:
-            if wait is not False and not outer:
-                if wait is not True:
-                    self.cond.wait_for(self._room, max(wait - time.monotonic(), 0))
-                if wait is True and not self._room():
-                    return False
+            if wait and not outer and not self._room():
+                return False
             self.seen.add(span.span_id)
             full = len(self.queue) + len(self.flight) >= MAX_WAITING
             if full and outer and self.queue:
@@ -218,30 +214,47 @@ class LiveExport:
         """Queues the closed spans of this segment, and at the end all of them and the thread's own. The segment and
         thread spans wait for the end: records written after `run_exit` still move their end (TSX-B1). Before the end a
         span that finds the queue full is left for the next try, so a gate that closes more than 2 048 spans loses
-        none to a receiver that is answering; at the end the wait is bound by `until`. True when some were left."""
+        none to a receiver that is answering. At the end every sink is offered its spans in turn until `until`, so a
+        silent sink does not use the time of a healthy one, and what still does not fit is dropped as `full`. True
+        when some were left."""
         segment = self.log.segment
-        left = False
         if segment is None:
-            return left
+            return False
+        waiting: dict[_Lane, list[spans.Span]] = {}
+        last: dict[_Lane, list[spans.Span]] = {}  # the thread's span and the segment's, in that order
         for lane in self.lanes:
             try:
                 trace = spans.build(self.folder, key=lane.key, sink=lane.sink, home=self.home,
                                     dropped={segment: lane.lost()})
                 lane.resource = trace.resource
-                last: list[spans.Span] = []  # the thread's span and the segment's, in that order
+                last[lane] = []
                 for span in trace.spans:
                     if span.segment not in (None, segment):
                         continue
                     if span.parent_id is None or names.SEGMENT in span.attributes:
-                        last.append(span)
+                        last[lane].append(span)
                     elif final or span.closed:
-                        left = not lane.offer(span, wait=until if final and until is not None else not final) or left
-                if final:
-                    for span in last:
-                        lane.offer(span, outer=True)
+                        waiting.setdefault(lane, []).append(span)
             except Exception:
                 if final:
                     lane.reason = "failed"
+                last.pop(lane, None)
+        while waiting:
+            for lane in list(waiting):
+                waiting[lane] = [s for s in waiting[lane] if not lane.offer(s, wait=True)]
+                if not waiting[lane]:
+                    del waiting[lane]
+            if not final or not waiting or until is None or time.monotonic() >= until:
+                break
+            time.sleep(0.02)
+        left = bool(waiting)
+        if final:
+            for lane, rest in waiting.items():  # the time is spent: what does not fit goes the way of a full queue
+                for span in rest:
+                    lane.offer(span)
+            for lane, ending in last.items():
+                for span in ending:
+                    lane.offer(span, outer=True)
         return left
 
     def close(self) -> None:
@@ -279,6 +292,8 @@ def refusals(home: Path, state_root: Path | None) -> list[str]:
     try:
         entries = sinks.otlp_entries(home, state_root)
     except sinks.SinkConfigError:
+        if not _mentions_otlp(home, state_root):
+            return []
         return [_warning(WHOLE_FILE, "bad_setting", "the file is refused as a whole, so no `otlp` sink exports; "
                                                      "`tempergraph stats export` names the cause")]
     out: list[str] = []
@@ -292,6 +307,18 @@ def refusals(home: Path, state_root: Path | None) -> list[str]:
     return out
 
 
+def _mentions_otlp(home: Path, state_root: Path | None) -> bool:
+    """Whether a `sinks.json` in force names the kind `otlp` at all, so that a file refused for a folder sink only
+    stays unsaid here."""
+    for folder in (home, state_root):
+        try:
+            if folder is not None and '"otlp"' in (folder / "config" / sinks.SINKS_FILE).read_text(encoding="utf-8"):
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def start(folder: Path, home: Path, state_root: Path, log: RunLog) -> LiveExport | None:
     """The live export of the segment that `log` is about to write; None when no `otlp` sink is configured. A
     `sinks.json` that is refused as a whole gives an export with no sink, one warning and one `export` record
@@ -301,6 +328,8 @@ def start(folder: Path, home: Path, state_root: Path, log: RunLog) -> LiveExport
         return LiveExport(folder, home, log, entries) if entries else None
     except sinks.SinkConfigError:
         try:
+            if not _mentions_otlp(home, state_root):
+                return None
             out = LiveExport(folder, home, log, [])
             out.refused.append((WHOLE_FILE, "bad_setting"))
             out.warnings.append(_warning(WHOLE_FILE, "bad_setting", "the file is refused as a whole, so no `otlp` "

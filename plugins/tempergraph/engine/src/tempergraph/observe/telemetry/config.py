@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 SEMCONV = "1.41.0"
 REASONS = ("not_local", "unresolved", "bad_setting", "not_in_release", "no_extra", "no_headers", "moved",
-           "redirect", "full", "failed")  # TEL-B51
+           "redirect", "full", "failed", "rejected")  # TEL-B51
 PORTS = {"grpc": 4317, "grpcs": 4317, "http": 80, "https": 443}
 MAX_LOOKUP_S = 5.0
 _PROFILE = re.compile(r"[A-Za-z0-9_-]+")
