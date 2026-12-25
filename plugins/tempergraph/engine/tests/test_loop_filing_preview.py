@@ -178,6 +178,24 @@ def test_pvw_ac3_no_write_request_is_sent_and_the_state_root_is_unchanged(
     assert snapshot(root) == before
 
 
+def test_pvw_ac1_artifact_findings_of_different_cited_standards_are_counted_apart(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PVW-AC1, PVW-AC5; AC 10: artifact findings that cite different standards are one issue each, as a filing opens them
+    root = state_root_path(repo)
+    for task, minutes in (("T-1", 60), ("T-2", 30)):
+        store(root, task, [
+            finding(task, "no_change", unit="review", failed=("style.md#aaaa",), minutes=minutes),
+            finding(task, "no_change", unit="review", failed=("style.md#bbbb",), minutes=minutes),
+        ])
+    got = preview(repo, MemoryCodeHost(), monkeypatch)
+    rows = [r for r in got["causes"] if r["cause"] == "no_change"]
+    assert len(rows) == 2 and {r["outcome"] for r in rows} == {"open"}
+    assert got["to_open"] == 2
+    real = MemoryCodeHost()
+    real_filing(root, real, ["T-1", "T-2"])
+    assert len(real.issues) == got["to_open"]
+
+
 def test_pvw_ac4_a_cause_that_needs_a_failed_read_is_not_decided_and_not_counted(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # PVW-AC4; AC 10
