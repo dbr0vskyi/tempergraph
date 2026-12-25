@@ -221,6 +221,7 @@ The marketplace also carries:
 | Guide | Covers |
 |---|---|
 | [Getting started](plugins/tempergraph/docs/guides/getting-started.guide.md) | Requirements, install, preparing a repository, a first run |
+| [Workflows, agents and the dial](plugins/tempergraph/docs/guides/workflows-and-agents.guide.md) | What code decides, what an agent decides, and the kinds of step |
 | [Running workflows](plugins/tempergraph/docs/guides/running-workflows.guide.md) | Checking and starting runs, exit codes, pauses, reruns, logs and cost |
 | [Authoring workflows](plugins/tempergraph/docs/guides/authoring-workflows.guide.md) | The outcome-first interview, verification, the package layout, revisions |
 | [Improving workflows](plugins/tempergraph/docs/guides/improving-workflows.guide.md) | Labels, judge calibration, proposals and trials, dev and stable mode |
