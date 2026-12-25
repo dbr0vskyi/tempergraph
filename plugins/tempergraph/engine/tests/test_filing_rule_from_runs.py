@@ -112,7 +112,7 @@ def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path
     both = [x for x in read_findings(state_root_path(repo), "demo", "T-1") if x["cause"] == "check_fail:draft"]
     assert sorted(x["failed"] for x in both) == [["c-x"], ["c-y"]] and {x["class"] for x in both} == {"fault"}
     # the one issue holds both findings: the second is `grouped` with the first
-    assert got["check_fail:draft"]["op"] in (("would_file",) if dry_run else ("filed", "grouped"))
+    assert got["check_fail:draft"]["op"] in (("would_file", "grouped") if dry_run else ("filed", "grouped"))
     assert len(host.issues) == (0 if dry_run else 1)
     no_canary(repo, "T-1", host)
 
@@ -177,20 +177,22 @@ def test_a_judge_block_repaired_by_its_retry_is_recorded_and_files_nothing(repo:
 
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_a_trip_back_and_the_block_that_began_it_are_avoidable_and_file(repo: Path, dry_run: bool) -> None:
-    # FFD-AC18, FFD-AC11, FFD-AC17, FRC-AC19, AC 2, AC 3
+    # FFD-AC18, FFD-AC11, FFD-AC17, FRC-AC19, OEV-AC2, OEV-AC11: one send-back is one event, so one report under the
+    # block (rank 1) and the trip back (rank 3) follows it, the same in a dry run and in a filing
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge()])
     assert run(repo, chain(), ex, "T-1").exit_code is ExitCode.FINISHED
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("trip_back:draft", "judge_blocked:c-review"):
         assert found[cause]["class"] == "fault", cause
         assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
-        assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
-    assert len(host.issues) == (0 if dry_run else 2)
+    assert got["judge_blocked:c-review"]["op"] == ("would_file" if dry_run else "filed")
+    assert got["trip_back:draft"]["op"] == "grouped"
+    assert len(host.issues) == (0 if dry_run else 1)
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, dry_run: bool) -> None:
-    # FFD-AC18, FFD-AC11, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
+    # FFD-AC18, FFD-AC11, FRC-AC19, FRC-AC20, OEV-AC2: the second block met the spent budget; its gate said BACK and paused
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
                  judges=[judge(), judge(BACK_A), judge(), judge(BACK_B)])  # the second block is on the second criterion
     out = run(repo, chain(loop_budget=1, second=True), ex, "T-1")
@@ -199,12 +201,13 @@ def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, 
     for cause in ("loop_budget_spent", "trip_back:draft", "judge_blocked:c-review"):
         assert found[cause]["class"] == "fault", cause
         assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
-    for cause in ("trip_back:draft", "judge_blocked:c-review"):
-        assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
+    # the first block and its trip back are one event; the block on `c-review-b` is the event of the spent budget
+    assert got["judge_blocked:c-review"]["op"] == ("would_file" if dry_run else "filed")
+    assert got["trip_back:draft"]["op"] == "grouped"
     # HLF-B5: a spent loop budget no rule of the remedy table holds for is never filed, however many runs saw it
     assert (got["loop_budget_spent"]["op"], got["loop_budget_spent"]["reason"]) == ("recorded", "never_filed")
     assert found["judge_blocked:c-review"]["count"] == 1  # the count follows the criteria blocked: `c-review` once
-    assert len(host.issues) == (0 if dry_run else 3)  # the block on `c-review-b` is a cause of its own
+    assert len(host.issues) == (0 if dry_run else 2)  # the block on `c-review-b` is a cause of its own
 
 
 def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault() -> None:  # FRC-AC19, AC 2

@@ -132,6 +132,13 @@ WHEN a finding that would file neither follows in a report (OEV-B10) nor belongs
 - GIVEN a following finding whose cause is bound to an open target, under a leading finding with an open issue of its own, WHEN they file THEN the target gets no comment
 - GIVEN a finding that shares no event with another and whose cause was last closed as completed WHEN it files THEN a new issue opens for its cause
 
+### OEV-B16 A dry run groups as a filing does
+
+WHEN the loop runs dry (SIL-B6) and a report holds following findings THE loop SHALL record each following finding `grouped` with the leading finding's fingerprint, as a filing does, and give it no draft and no `would_file` record of its own.
+
+- GIVEN a pause of four findings whose group has a leading check failure WHEN the loop runs dry THEN the leading finding has one `would_file` record and a draft, and the other three are recorded `grouped`
+- GIVEN the same findings WHEN a filing then runs THEN each finding has the same op as in the dry run, the leading one `filed` where the dry run said `would_file`
+
 ## Acceptance criteria
 
 - OEV-AC1 (OEV-B1, OEV-B2, OEV-B3): Over fixture run logs, the events of a retry, a trip back, a pause and an exit with no pause are each told by their record number, a finding takes the events that ended its attempts, the send-backs of a spent budget are one event with its pause, a finding of a passed attempt takes none from it, and a repaired failure and a later pause at another unit are two events
@@ -144,3 +151,4 @@ WHEN a finding that would file neither follows in a report (OEV-B10) nor belongs
 - OEV-AC8 (OEV-B6): Over fixture groups, a failing check leads a trip back, a spent budget and a pause finding, a refused tool leads a spent budget and `check_repeat`, and a trip back leads a spent budget and `check_repeat`
 - OEV-AC9 (OEV-B14): Against a fake code host, a following finding whose cause was last closed as completed opens no issue, one whose cause is bound to an open target or has a candidate by line puts no sighting on that issue, a member of a muted group opens none, and a finding that shares no event with another is filed by the questions of OEV-B15
 - OEV-AC10 (OEV-B15): Against a fake code host, a cause with an open issue takes it over an earlier close as not planned; a closed issue that names an open duplicate sends the sighting there, with no mute and no comment on a person's issue that holds the bind line; and a muted cause with such a person's issue writes on nothing and opens nothing
+- OEV-AC11 (OEV-B16): Against a fake code host, the dry run of a pause with four findings records the leading finding `would_file` with one draft and the three following `grouped`, writes nothing, and a filing of the same findings records the same ops with `filed` for the leader

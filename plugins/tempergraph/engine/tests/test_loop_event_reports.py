@@ -199,11 +199,13 @@ def test_oev_ac10_an_open_issue_takes_the_sighting_over_an_earlier_close(tmp_pat
     assert ops(got)[fp(1)] in ("commented", "comment_edited") and len(host.issues) == 2
 
 
-def test_oev_ac2_a_dry_run_gives_each_follower_the_leaders_draft(tmp_path: Path) -> None:
-    """OEV-AC2: a dry run writes nothing and records the follower of a would-be issue as `would_file`."""
+def test_oev_ac11_a_dry_run_groups_each_follower_as_a_filing_does(tmp_path: Path) -> None:
+    """OEV-AC11: a dry run writes nothing, records the leader `would_file` with one draft and each follower `grouped`."""
     host = MemoryCodeHost()
     drafts = filing.Drafts(tmp_path / "drafts", "t")
     got = filing.file(four(), host, Outbox.at(tmp_path), dry_run=True, drafts=drafts)
     assert not host.issues and not host.comments
-    assert {r["op"] for r in got} == {"would_file"} and len(got) == 4
-    assert len({r["draft"] for r in got}) == 1
+    assert sorted(r["op"] for r in got) == ["grouped"] * 3 + ["would_file"] and len(got) == 4
+    assert len({r["draft"] for r in got if "draft" in r}) == 1 and not [r for r in got if r["op"] == "grouped" and "draft" in r]
+    real = filing.file(four(), MemoryCodeHost(), Outbox.at(tmp_path / "real"))
+    assert sorted(r["op"] for r in real) == ["filed", "grouped", "grouped", "grouped"]

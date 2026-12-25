@@ -2769,10 +2769,11 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         if dry_run:  # PBD-B9, PBD-B10, LFS-B9: what a filing decides, shown and drafted; no write
             rows = _dry_records(v, host, repo, key, ds, listed, issue_cap, now, counts, drafts)
             results += rows
-            if fl and rows and rows[0].get("op") in ("would_file", "would_comment"):  # a follower has the leader's draft
-                results += [{**rows[0], "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason,
-                             **({"title": title(x.candidate.finding, _cand_names(x.candidate))}
-                                if rows[0]["op"] == "would_file" else {})} for x in fl]
+            if v.kind == "muted":  # a muted cause's followers are copies of its record, as before
+                results += [{**rows[0], "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason}
+                            for x in fl if rows]
+            else:
+                results += grouped(None)  # OEV-B16: a follower is `grouped` in a dry run as in a filing, no draft
             if v.kind == "send" and v.p["op"] in ("comment", "edit_comment") and v.prebound is None:
                 opened.append((repo, int(v.p["number"]), ds))
             continue
