@@ -17,7 +17,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
   out, with no problem; a written file of any wrong shape is a problem that names the version and the fault, and
   the post shows only its well-formed parts),
   one post per article in `site/_posts/`, the index `blog/index.html` and the full-text feed `blog/rss.xml`, all
-  laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
+  laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts,
+  `<!-- blog: articles -->` the newest ones a person wrote; every post names its
   author from `site/blog/authors.json` (release posts the automated release-notes author) and
   `<!-- author: KEY -->` on a page shows that author's card, with the photo when `site/assets/` holds it;
 - writes the docs section `docs/` (see `docsgen.py`): the user guides rendered from their markdown, a CLI
@@ -674,6 +675,7 @@ def stats() -> dict[str, str]:
 
 def fill_page(text: str, posts: list[Post], counts: dict[str, str]) -> str:
     text = text.replace("<!-- blog: latest -->", post_list(posts[:LATEST]))
+    text = text.replace("<!-- blog: articles -->", post_list([p for p in posts if p.kind == "Article"][:LATEST]))
     text = AUTHOR_CARD.sub(lambda m: author_card(m.group(1)), text)
     return re.sub(r"\{stat:([a-z]+)\}", lambda m: counts.get(m.group(1), m.group(0)), text)
 

@@ -1,4 +1,4 @@
-// tempergraph site: theme toggle, phone menu, blog filter, copy buttons, docs search, reveal on scroll. The pages read fully without it.
+// tempergraph site: theme toggle, phone menu, blog filter, copy buttons, docs search, the home page's two figures. The pages read fully without it.
 (function () {
   var root = document.documentElement;
   root.classList.add("js");
@@ -68,6 +68,31 @@
           setTimeout(function () { b.textContent = "Copy"; }, 1600);
         });
       });
+    });
+
+    // Home page: who checks the draft, and the files of a workflow.
+    document.querySelectorAll(".proof").forEach(function (fig) {
+      var sums = [
+        "Three mistakes go out, and one claim nobody looked at.",
+        "One mistake caught. A script sees a missing heading. It can\u2019t tell PDF from CSV.",
+        "Three mistakes go back to the agent, with the reason. One claim the judge can\u2019t confirm.",
+        fig.querySelector(".proof-sum").textContent
+      ];
+      var set = function (level, say) {
+        fig.querySelectorAll("[data-by]").forEach(function (l) { l.classList.toggle("on", +l.getAttribute("data-by") <= level); });
+        fig.querySelectorAll("[data-set]").forEach(function (b) { b.setAttribute("aria-pressed", +b.getAttribute("data-set") === level ? "true" : "false"); });
+        if (say) fig.querySelector(".proof-sum").textContent = sums[level];
+      };
+      fig.querySelectorAll("[data-set]").forEach(function (b) { b.addEventListener("click", function () { set(+b.getAttribute("data-set"), true); }); });
+      set(3, false);
+    });
+    document.querySelectorAll("[data-files]").forEach(function (box) {
+      var open = function (name) {
+        box.querySelectorAll("pre").forEach(function (p) { p.hidden = p.getAttribute("data-name") !== name; });
+        box.querySelectorAll("[data-file]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-file") === name ? "true" : "false"); });
+      };
+      box.querySelectorAll("[data-file]").forEach(function (b) { b.addEventListener("click", function () { open(b.getAttribute("data-file")); }); });
+      open("judge");
     });
 
     var wrap = document.querySelector(".doc-nav-wrap");
@@ -148,12 +173,5 @@
         if ((e.key === "/" && !typing) || (e.key === "k" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); q.focus(); q.select(); }
       });
     }
-
-    var items = document.querySelectorAll(".reveal");
-    if (!("IntersectionObserver" in window)) { items.forEach(function (el) { el.classList.add("in"); }); return; }
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { rootMargin: "0px 0px -8% 0px" });
-    items.forEach(function (el) { io.observe(el); });
   });
 })();

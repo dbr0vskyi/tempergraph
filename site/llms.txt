@@ -1,10 +1,10 @@
 # tempergraph
 
-> Tempered rails for AI workflows. tempergraph is an open-source, LangGraph-based engine and Claude Code plugin for AI workflows you can trust: state the good outcome first, check every step with rules and an independent LLM judge, let the verdict route the run (next step, retry with findings, go back, or pause for a person), and temper the workflow over repeated runs with a self-improvement loop. Pre-release; Python 3.11+, macOS or Linux, Apache-2.0.
+> An open engine for AI work that gets checked. tempergraph is an open-source, LangGraph-based engine and Claude Code plugin for AI work you do more than once: you write down what a good result is, an agent does each step, and a script, an independent LLM judge or a person checks the result before the next step starts. A fixed rule routes the run (next step, retry with findings, go back, or pause for a person), every run leaves a record, and an improvement loop files the problems it finds as issues. Not a hosted product: it runs in your own Claude Code. Pre-release; Python 3.11+, macOS or Linux, Apache-2.0.
 
 ## Start
 
-- [Home]({site}): what tempergraph is, how a step is checked, how the self-improvement loop works and what it has done so far (`#improve`), measured results, how to start
+- [Home]({site}): the problem it solves, what checks, judges, gates, scoring and evals are for (`#problem`), which jobs it runs (`#features`), how far self-improvement has come (`#improve`), measured results, when to use something else (`#fit`), how to start
 - [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
 - [temperspec]({site}temperspec/): a delivery workflow on tempergraph, from a task's acceptance criteria through specs and a plan to tested code and a draft pull request
 - [Run statistics]({site}stats/): what the engine measures about a workflow, shown on the project's own temperspec runs: how runs end, friction by step and kind, where an operator steps in and why, what to fix first, and the figures by engine version, with counts, denominators and what is not measured
