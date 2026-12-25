@@ -1602,25 +1602,36 @@ _CATCH_ALL = causes.CATCH_ALL
 _NAMED = {cause: base for base, cause in _CATCH_ALL.items()}
 
 
-def _companions(f: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+def _companions(f: Mapping[str, Any], issues: Sequence[Mapping[str, Any]] = ()) -> list[tuple[str, str, str]]:
     """JFF-B13: the (fingerprint line, cause key, key without ids) of the cause that shares this one's issue: of a
     named judge fault finding, the catch-all of its pause reason whose key id is the named criterion or that has none;
-    of a catch-all that names one criterion, the named cause of it. Empty for any other finding."""
+    of a catch-all that names one criterion, the named cause of it; of a catch-all with no key id, each named cause
+    that one of `issues` shows beside its fingerprint line at this unit. Empty for any other finding."""
     cause_ = str(f.get("cause") or "")
     base, _, detail = cause_.partition(":")
-    others: list[dict[str, Any]]
-    if base in _CATCH_ALL and detail:
-        others = [{"cause": _CATCH_ALL[base], "named": [detail]}]
-    elif cause_ in _NAMED and len(f.get("named") or ()) == 1:
-        others = [{"cause": f"{_NAMED[cause_]}:{cid}"} for cid in f.get("named") or ()]
-    else:
-        return []
     side, workflow, unit = f.get("side"), f.get("workflow"), f.get("unit")
-    out = []
-    for o in others:
+
+    def companion(o: Mapping[str, Any]) -> tuple[str, str, str]:
         other = {"side": side, "workflow": workflow, **o}
         fp = hashlib.sha256(f"{side}|{workflow}|{o['cause']}|{unit}".encode()).hexdigest()[:16]
-        out.append((_marker_line(fp), cause_key(other), cause_ids.plain_key(other)))
+        return _marker_line(fp), cause_key(other), cause_ids.plain_key(other)
+
+    if base in _CATCH_ALL and detail:
+        return [companion({"cause": _CATCH_ALL[base], "named": [detail]})]
+    if cause_ not in _NAMED:
+        return []
+    named = f.get("named") or ()
+    if len(named) == 1:
+        return [companion({"cause": f"{_NAMED[cause_]}:{cid}"}) for cid in named]
+    if cause_ids.key_ids(f):
+        return []
+    shown = re.compile(rf"`({re.escape(_NAMED[cause_])}:[^`\s]+)`")
+    out = []
+    for issue in issues:
+        for other_cause in dict.fromkeys(shown.findall(str(issue.get("body") or ""))):
+            got = companion({"cause": other_cause})
+            if _holds(issue, [got[0]]):
+                out.append(got)
     return out
 
 
@@ -1970,7 +1981,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
     opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
-    companions = _companions(ds[0].candidate.finding)  # JFF-B13
+    companions = _companions(ds[0].candidate.finding, opened or [])  # JFF-B13
     plain = cause_ids.plain_key(ds[0].candidate.finding)  # CID-B3
     match = _match_open(opened or [], fps, key, plain, companions)
     regression: int | None = None
@@ -1980,6 +1991,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         if (repo, "closed") not in listed:
             listed[(repo, "closed")] = _read(host, repo, "closed")
         closed, cfailed = listed[(repo, "closed")]
+        companions = _companions(ds[0].candidate.finding, closed or [])  # JFF-B13: a closed named issue too
         mine = cause_ids.match(closed or [], [_marker_line(fp) for fp in fps], key, plain, companions, pooled=True)
         last = max(mine, key=_closed_at) if mine else None
         if cfailed:
