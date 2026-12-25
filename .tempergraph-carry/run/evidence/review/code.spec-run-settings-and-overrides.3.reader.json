@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-run-settings-and-overrides.3.reader",
+  "view_chars": 23430,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        3
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader said its item gave only bare words and no second text to compare, so the brief for this reader place did not say what to check in the spec.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

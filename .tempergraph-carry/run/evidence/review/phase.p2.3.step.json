@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p2.3.step",
+  "view_chars": 16197,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        1,
+        6,
+        10,
+        14,
+        18
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session loaded the whole plan, the 297k-character checks.py and several test files before its first edit, reaching about 244k of context with 36 turns above 200k, for a phase with few new tests and one code change.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        22,
+        49,
+        52
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Most phase code and tests were already on the branch and two new cases passed without a code change, yet all 25 rows were marked complete instead of raising `UPSTREAM expand` for rows already satisfied."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.2,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The test file and checks.py were each changed through six or seven separate small edits, which probably could have been one or two edits each."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

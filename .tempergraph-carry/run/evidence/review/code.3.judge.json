@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "session_key": "code.3.judge",
+  "view_chars": 31701,
+  "observations": [
+    {
+      "category": "judge_out_of_reach",
+      "turns": [
+        59,
+        60,
+        82,
+        83
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The check evidence's changed-path list was cut off, so the judge had to rebuild it by globbing and may have graded scope and reading order on an incomplete list.",
+      "reason": "fact_not_held"
+    },
+    {
+      "category": "judge_unread",
+      "turns": [
+        85
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The digest shows one of six changed files was not read, and the turns do not show whether it fell within the reading budget.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

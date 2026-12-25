@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.spec-command-turns.3.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 384,
+  "turns_so_far": 1,
+  "pgid": 2019050,
+  "last_event_at": "2026-12-25T12:00:50.134Z",
+  "updated_at": "2026-12-25T12:00:50.134Z",
+  "pid": 1868710,
+  "ended": false
+}

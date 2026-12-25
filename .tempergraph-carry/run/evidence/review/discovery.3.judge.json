@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.3.judge",
+  "view_chars": 23754,
+  "observations": [
+    {
+      "category": "judge_out_of_reach",
+      "turns": [
+        29
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge tried to read a file outside the workspace while checking source and test details and was refused, so any claim that depended on it could not be confirmed from that file.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

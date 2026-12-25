@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.spec-gate-and-human.2.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 335,
+  "turns_so_far": 1,
+  "pgid": 2045113,
+  "last_event_at": "2026-12-25T12:03:02.690Z",
+  "updated_at": "2026-12-25T12:03:02.690Z",
+  "pid": 1868710,
+  "ended": false
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.4.retry",
+  "view_chars": 19106,
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        9,
+        10,
+        11,
+        12,
+        14
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The check message already said to empty the Completed cell of row 5.3, yet the session spent about five turns reading checker source, a gate test and a loose grep (checks.py twice) before making the one-cell edit.",
+      "reason": "fact_not_held"
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        2
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The procedure says to read the triage note first, but the session only globbed it and never opened it, which is likely harmless for a one-cell retry fix but is not what the prompt says."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "plan.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "documents.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "On a trip back, empty the Completed cell of a row that changed and keep the others",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Plan keeps status planned",
+      "status": "followed",
+      "turns": [
+        16,
+        18
+      ]
+    },
+    {
+      "item": "Write the plan and no other file; do not run git",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Read the triage note, then hand-off and specs",
+      "status": "not_followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "End with ARTIFACT plan and ARTIFACT complexity lines",
+      "status": "followed",
+      "turns": [
+        18
+      ]
+    }
+  ],
+  "none_found": false
+}

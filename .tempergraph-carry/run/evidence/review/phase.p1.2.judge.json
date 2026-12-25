@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.2.judge",
+  "view_chars": 8133,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge grepped for runner.py and run-first symbols (turn 5) but never opened those files, then graded all 11 rows MET (turn 9), so any row resting only on grep lines should have been PARTIAL.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

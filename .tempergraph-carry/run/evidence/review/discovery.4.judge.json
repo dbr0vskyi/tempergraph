@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.4.judge",
+  "view_chars": 24623,
+  "observations": [
+    {
+      "category": "environment_fault",
+      "turns": [
+        20,
+        21
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Two searches of the main checkout were refused with a permission message about test-running, so the judge could not look up the helper names and comparison markers it wanted to check.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "judge_out_of_reach",
+      "turns": [
+        35,
+        44
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge reports it could not open the base-branch versions of the files the new decision record cites, so the record's Current state was verified only against the working tree."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "session_key": "code.5.step",
+  "view_chars": 36140,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        85,
+        91
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.7,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Step 9 says to change no file after the single preview run, but the code report was edited at turn 91 after the preview at turn 85, so the gate cannot reuse the preview result."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        89
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session read a file outside the working directory (probably the background preview output) although it was told to stay inside the workspace; the preview should hand its result back inside the workspace.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        1,
+        51
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "About 170k tokens of context were spent reading the whole plan, checks.py, engine files and three specs before the first edit at turn 52, so 15 turns ran above 200k; the review blockers could point to the files and lines to open."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        57,
+        61,
+        64,
+        66,
+        67,
+        68
+      ],
+      "remedy_class": "lessons",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The fix for finding 2 was applied in two rounds, with three edits to the same checks.py target at turns 66-68, because the first version missed the reused run of a test alone at the base."
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        85,
+        87,
+        89,
+        91
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The gate preview ran in the background and the session idled for about 40 minutes (turns 81-91) before it could read the result.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow: open task-notes.rule.md and plan.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Procedure 1: read the plan, the triage note and the specs",
+      "status": "followed",
+      "turns": [
+        1,
+        6,
+        12,
+        13,
+        18
+      ]
+    },
+    {
+      "item": "Procedure 3: write the test first and see it fail for the right reason",
+      "status": "followed",
+      "turns": [
+        53,
+        54
+      ]
+    },
+    {
+      "item": "Procedure 6: run only the test files the phase's rows name, as plain commands",
+      "status": "unclear",
+      "turns": [
+        54,
+        61,
+        69
+      ]
+    },
+    {
+      "item": "Procedure 7: check specs outside the plan's front matter that the change could make false",
+      "status": "unclear",
+      "turns": [
+        30,
+        33
+      ]
+    },
+    {
+      "item": "Procedure 9: call the preview once and change no file after it",
+      "status": "not_followed",
+      "turns": [
+        85,
+        91
+      ]
+    },
+    {
+      "item": "Limits: stay inside the working directory",
+      "status": "not_followed",
+      "turns": [
+        89
+      ]
+    },
+    {
+      "item": "Limits: if the plan conflicts with a spec, say the plan is at fault instead of working around it",
+      "status": "followed",
+      "turns": [
+        83,
+        93
+      ]
+    },
+    {
+      "item": "Limits: do not run git commit, git push or gh",
+      "status": "followed",
+      "turns": [
+        4,
+        9,
+        10,
+        84
+      ]
+    },
+    {
+      "item": "Quick lane and failed-regeneration sections",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

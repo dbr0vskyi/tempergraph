@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p4.2.step",
+  "view_chars": 11742,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        9,
+        14,
+        15
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Rows 4.6 and 4.7 already held their change in checks.py, so the prompt called for an UPSTREAM expand line, but the session marked them and handed over a phase_note without checking that the files changed in this run."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Test first, see tests fail for the right reason",
+      "status": "not_applicable",
+      "turns": [
+        11
+      ]
+    },
+    {
+      "item": "Run only the test files the rows name, as plain commands",
+      "status": "followed",
+      "turns": [
+        11
+      ]
+    },
+    {
+      "item": "Run no git commit, push or gh",
+      "status": "followed",
+      "turns": [
+        9
+      ]
+    },
+    {
+      "item": "Change only the plan's Completed cells of rows built",
+      "status": "followed",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "UPSTREAM expand for a row whose change its file already holds",
+      "status": "not_followed",
+      "turns": [
+        14,
+        15
+      ]
+    },
+    {
+      "item": "End with ARTIFACT phase_note line",
+      "status": "followed",
+      "turns": [
+        15
+      ]
+    },
+    {
+      "item": "Check specs touched but not named by the plan",
+      "status": "unclear",
+      "turns": [
+        8,
+        12
+      ]
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.3.step",
+  "view_chars": 15453,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        1,
+        35,
+        37
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The prompt says the plan has no task rows yet, but the plan already had rows with empty Completed cells, and the prompt does not say whether the step should rework such unmarked rows or leave them, so the step made no edits.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        10,
+        13,
+        18,
+        33
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "checks.py was read once with a 101-character result and again at turn 13, and test_repository_commands.py was read twice, adding avoidable context before the step ended with no edit.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "plan.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "edit and write tools (declared)",
+      "status": "not_applicable",
+      "turns": [
+        37
+      ]
+    }
+  ],
+  "none_found": false
+}

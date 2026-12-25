@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "session_key": "code.5.judge",
+  "view_chars": 25025,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        6,
+        7,
+        14
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The digest shows only 1 of 5 changed files read, so grades of alignment and related specs rest on a thin reading of the change.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        15,
+        17
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The final turn defends a claim about the second run dropping command options instead of grading the listed criteria, which suggests the judge was unsure what to grade.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

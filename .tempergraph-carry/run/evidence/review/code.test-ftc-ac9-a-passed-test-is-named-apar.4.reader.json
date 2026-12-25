@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac9-a-passed-test-is-named-apar.4.reader",
+  "view_chars": 25061,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader ran five overlapping regex searches to find where the gate builds the 'failed once / passed once' finding, and a pointer to that function in the evidence would have saved them.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

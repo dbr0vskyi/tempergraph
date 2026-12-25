@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.test-ftc-ac8-a-test-that-fails-twice-kee.2.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 601,
+  "turns_so_far": 1,
+  "pgid": 2039023,
+  "last_event_at": "2026-12-25T12:02:41.262Z",
+  "updated_at": "2026-12-25T12:02:41.263Z",
+  "pid": 1868710,
+  "ended": false
+}

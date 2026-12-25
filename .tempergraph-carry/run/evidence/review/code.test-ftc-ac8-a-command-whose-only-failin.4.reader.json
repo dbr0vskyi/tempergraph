@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac8-a-command-whose-only-failin.4.reader",
+  "view_chars": 25214,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        3,
+        4
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The turn 4 search repeats the turn 3 search with a few more terms, and the criterion text was only found by reading the triage note at turn 15, so naming the triage note in the brief would save turns.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.spec-command-run-environment.3.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 649,
+  "turns_so_far": 1,
+  "pgid": 2023189,
+  "last_event_at": "2026-12-25T12:01:10.749Z",
+  "updated_at": "2026-12-25T12:01:10.750Z",
+  "pid": 1868710,
+  "ended": false
+}

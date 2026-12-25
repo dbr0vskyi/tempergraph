@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac8-a-command-whose-only-failin.2.reader",
+  "view_chars": 24855,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        3,
+        4,
+        6
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader ran three overlapping grep patterns for the same symbols before opening checks.py, which the brief could have prompted it to read directly.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

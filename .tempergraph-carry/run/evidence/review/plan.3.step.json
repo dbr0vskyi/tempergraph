@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.3.step",
+  "view_chars": 25299,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        16,
+        50,
+        75,
+        53,
+        12
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "About 204k tokens were read before the first edit, and the run stayed above 200k for 69 turns, so whole large files (checks.py, the 25 KB and 26 KB specs) were read where line ranges or a hand-off reading list would have done."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        16,
+        50,
+        75,
+        39,
+        57
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "checks.py was read three times and test_failing_test_no_time.py twice, which the plan could have avoided by noting the needed line ranges the first time.",
+      "reason": "fact_not_held"
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        43,
+        44,
+        45,
+        46,
+        58,
+        59,
+        60,
+        61,
+        62,
+        72
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "A run of near-identical greps with shifting patterns returned almost nothing (16 chars on several), meaning the searched names were not in those files, and the search was not narrowed after the first empty result.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read triage note, then hand-off, then specs",
+      "status": "followed",
+      "turns": [
+        1,
+        4,
+        11,
+        12
+      ]
+    },
+    {
+      "item": "Open plan.rule.md and documents.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Edit existing plan in place on a trip back",
+      "status": "followed",
+      "turns": [
+        87,
+        143
+      ]
+    },
+    {
+      "item": "Write plan only, no other file, no git",
+      "status": "followed",
+      "turns": [
+        87,
+        143
+      ]
+    },
+    {
+      "item": "Verification commands start with a command declared in tempergraph.commands.json",
+      "status": "unclear",
+      "turns": [
+        20
+      ]
+    },
+    {
+      "item": "Section 0 names each extra file opened and why",
+      "status": "unclear",
+      "turns": [
+        8,
+        9,
+        52,
+        53,
+        65
+      ]
+    },
+    {
+      "item": "End with ARTIFACT plan and ARTIFACT complexity lines",
+      "status": "unclear",
+      "turns": [
+        150
+      ]
+    },
+    {
+      "item": "Lessons, skills and subagents",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

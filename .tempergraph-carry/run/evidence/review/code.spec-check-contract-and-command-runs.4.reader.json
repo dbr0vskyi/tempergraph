@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-check-contract-and-command-runs.4.reader",
+  "view_chars": 23445,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        1,
+        3
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader's report covers only lines 30-139 of a spec whose full text it received, so behaviours outside that range may reach the judge without a reading, though the view does not show the reader's assignment.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

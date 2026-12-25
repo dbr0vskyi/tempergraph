@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.spec-judge-reading.4.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 589,
+  "turns_so_far": 1,
+  "pgid": 1954682,
+  "last_event_at": "2026-12-25T11:57:24.596Z",
+  "updated_at": "2026-12-25T11:57:24.597Z",
+  "pid": 1868710,
+  "ended": false
+}

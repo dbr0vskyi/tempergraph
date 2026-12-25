@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.2.step",
+  "view_chars": 14947,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        16
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session tried an inline `python3 - --version` shell call, which the Limits section rules out, and it was denied."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        3,
+        4,
+        5,
+        10,
+        11,
+        12,
+        14
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "About 80k tokens of context were read before the first edit, with traceability.py read twice and several overlapping greps (one returned nothing), though all stayed within the phase's scope.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

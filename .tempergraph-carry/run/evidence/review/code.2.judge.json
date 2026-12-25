@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_key": "code.2.judge",
+  "view_chars": 31376,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        54,
+        55,
+        56
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge ran the same spec search three times in a row on related specs before listing the spec files, which added nothing.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "judge_unread",
+      "turns": [
+        10,
+        12,
+        16,
+        24
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The digest shows 4 changed files with 3 read, so one listed source file may not have been opened before grading alignment and related specs.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

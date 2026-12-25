@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p3.2.step",
+  "view_chars": 12258,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        10,
+        11,
+        14,
+        15,
+        16,
+        18
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Rows 3.6 to 3.9 were found already built in the files, yet the session marked them complete and handed over a phase_note instead of ending with the `UPSTREAM expand` line the prompt requires for a row whose change its file already holds."
+    },
+    {
+      "category": "false_completion",
+      "turns": [
+        15,
+        16,
+        18
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The rows were marked complete from a read of the code and a passing run of tests the session did not write, without checking that each test row's criterion id is carried by a test.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        4,
+        8,
+        16
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "No turn searches the spec folders for behaviours the changed source files expose, so the procedure's step 7 check appears to have been skipped before the rows were marked."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        10,
+        11
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "checks.py was read in two large chunks, about 73k characters in all, to confirm code that was already present, and nearly 96k tokens were used before the single edit.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read the plan rows and triage note first",
+      "status": "followed",
+      "turns": [
+        1,
+        2
+      ]
+    },
+    {
+      "item": "Build only rows with empty Completed cell, test first",
+      "status": "unclear",
+      "turns": [
+        10,
+        11,
+        12,
+        14
+      ]
+    },
+    {
+      "item": "Run only the test files the phase's rows name, as plain commands",
+      "status": "followed",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Check specs touched by changed source files (step 7)",
+      "status": "not_followed",
+      "turns": [
+        4,
+        8
+      ]
+    },
+    {
+      "item": "Write all completed marks in one edit of the plan",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "UPSTREAM expand for a row whose change its file already holds",
+      "status": "not_followed",
+      "turns": [
+        15,
+        16,
+        18
+      ]
+    },
+    {
+      "item": "End with ARTIFACT phase_note line",
+      "status": "followed",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "Run no git commit/push/gh",
+      "status": "followed",
+      "turns": [
+        6,
+        14
+      ]
+    }
+  ],
+  "none_found": false
+}

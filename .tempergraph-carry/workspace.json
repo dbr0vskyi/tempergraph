@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "land/es1",
-  "base_commit": null,
+  "branch": "tg/temperspec/fr1",
+  "base_commit": "aabe5fbe8a312d0d9ef8a79ed9e75baf6b4eed60",
   "root_kind": "sibling"
 }

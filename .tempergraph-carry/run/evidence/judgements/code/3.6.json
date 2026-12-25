@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 3,
+  "attempt": 6,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Duplicate: test_failing_test_second_run.py:164-168 `test_ftc_ac8_a_test_that_fails_twice_keeps_the_command_from_passing` makes the same call `gate(tmp_path, [\"alpha\",\"bravo\"], flaky=[\"alpha\"])` as :170-180 and asserts only `\"fail\" in verdicts(res)`. The FTC-AC9 test at :170-180 asserts that fail finding and more. Minor: :160 `(\"base\", []) not in starts(tmp_path)` repeats :161. I did not read ever…",
+      "place": "plugins/temperspec-tgraph/tests/test_failing_test_second_run.py:164",
+      "fix": "Fold the :164 assertion into the :170 test, or give the :164 test its own input.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/temperspec-tgraph/tests/test_failing_test_second_run.py": "e0da00184103069d"
+      }
+    }
+  ]
+}

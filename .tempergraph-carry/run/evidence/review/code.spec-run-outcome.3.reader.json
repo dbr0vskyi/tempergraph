@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-run-outcome.3.reader",
+  "view_chars": 23385,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        3
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader said the item does not state what the words after 'Compare' are to be compared against, so it reported every cited behaviour instead of answering one question; the brief should name the comparison target.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

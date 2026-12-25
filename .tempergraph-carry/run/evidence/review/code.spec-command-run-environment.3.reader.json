@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-command-run-environment.3.reader",
+  "view_chars": 23421,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        3
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader had to guess that 'compare run at lines 34-72' meant the senses of the word 'run', so the brief could state what is to be compared.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

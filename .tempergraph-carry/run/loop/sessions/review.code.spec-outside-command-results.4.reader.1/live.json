@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.code.spec-outside-command-results.4.reader.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 431,
+  "turns_so_far": 1,
+  "pgid": 1969078,
+  "last_event_at": "2026-12-25T11:58:15.732Z",
+  "updated_at": "2026-12-25T11:58:15.732Z",
+  "pid": 1868710,
+  "ended": false
+}

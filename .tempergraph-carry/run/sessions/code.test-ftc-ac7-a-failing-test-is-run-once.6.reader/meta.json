@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.test-ftc-ac7-a-failing-test-is-run-once.6.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.test-ftc-ac7-a-failing-test-is-run-once.6.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T11:56:27.924Z",
+  "ended_at": "2026-12-25T11:56:40.815Z",
+  "session_id": "e4496239-9765-40c2-9022-5cee3b415e12",
+  "model": "claude-sonnet-5-5",
+  "pgid": 1945812,
+  "cli_version": "2.1.358"
+}

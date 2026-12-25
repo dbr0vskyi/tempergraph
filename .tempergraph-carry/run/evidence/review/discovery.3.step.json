@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.3.step",
+  "view_chars": 69564,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        14,
+        15,
+        16,
+        17,
+        18,
+        40,
+        45,
+        53,
+        56
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "About 225k tokens were read before the first write at turn 62, with whole large specs and prior hand-off, review and report files read where the findings already gave line ranges, so most of the run sat above 200k context."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        104,
+        105,
+        107,
+        108,
+        110,
+        111,
+        112,
+        113,
+        114
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The decision record was grown past the roughly 10 KB lead and then rewritten and re-edited across about ten turns and three previews, with no visible change in the preview output, where sizing it while drafting would have avoided the rework."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

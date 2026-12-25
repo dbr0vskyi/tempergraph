@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.4.judge",
+  "view_chars": 16518,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        8,
+        45
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge said it did not open every related spec the check evidence lists, although the Intent requires opening them, so its MET grades for ts-plan-spec and ts-plan-arch rest on a partial reading.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

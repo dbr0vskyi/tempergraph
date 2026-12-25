@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "session_key": "code.4.retry",
+  "view_chars": 35363,
+  "observations": [
+    {
+      "category": "environment_fault",
+      "turns": [
+        29,
+        31,
+        32,
+        33,
+        38
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The self-check preview ran in the background for about an hour with no output and was stopped, so the session ended with no preview result and tests_passed could not be grounded in one.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        29,
+        36
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The code report was edited at turn 36 after the preview was started at turn 29, although the prompt says to change no file after the preview run, since that invalidates its reuse."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        3,
+        7,
+        10,
+        11,
+        15,
+        17,
+        18,
+        19
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "About 114k tokens of plan, spec, checks.py and test files were read before the first edit for a single-assertion fix, though the feedback also asked for a search of other criteria.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "task-notes.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "plan.rule.md opened with the read tool",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Run the preview once, after the last change, and change no file afterwards",
+      "status": "not_followed",
+      "turns": [
+        29,
+        36
+      ]
+    },
+    {
+      "item": "Run only the declared plain commands, no whole suites",
+      "status": "followed",
+      "turns": [
+        23,
+        25
+      ]
+    }
+  ],
+  "none_found": false
+}

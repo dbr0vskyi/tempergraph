@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-run-settings-and-overrides.4.reader",
+  "view_chars": 23430,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        3
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The reader said the item's Compare list pairs each behaviour with words (run, text, judge, change) without saying what to compare against, so it could only report what the cited lines say.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

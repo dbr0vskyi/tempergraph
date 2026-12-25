@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "code.4.judge",
+  "view_chars": 30897,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        64,
+        73,
+        76
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The digest shows one of seven changed files was not read by the judge, so ts-code-aligned or ts-code-scope may rest partly on an unopened file unless it fell beyond the reading budget.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

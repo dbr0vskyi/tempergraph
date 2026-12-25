@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.4.retry",
+  "view_chars": 72845,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        13,
+        25,
+        27,
+        33,
+        35,
+        39,
+        42
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "A narrow send-back (one false sentence and the option-dropping rule) led to whole-file reads of five large specs and two big slices of checks.py, so the first edit came at turn 57 after about 210k tokens of context."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        43,
+        44
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "A grep with an unescaped brace pattern failed on a regex parse error and had to be repeated.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read each rule file before writing a document of that type",
+      "status": "followed",
+      "turns": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "item": "Check your work with the check preview before ending",
+      "status": "followed",
+      "turns": [
+        78,
+        83
+      ]
+    },
+    {
+      "item": "Read narrowly: grep first, read line ranges",
+      "status": "not_followed",
+      "turns": [
+        13,
+        25,
+        33,
+        35,
+        39,
+        42
+      ]
+    },
+    {
+      "item": "Do not run git / no shell except the preview",
+      "status": "followed",
+      "turns": [
+        78,
+        83
+      ]
+    }
+  ],
+  "none_found": false
+}

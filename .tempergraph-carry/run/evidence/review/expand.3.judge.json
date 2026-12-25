@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.3.judge",
+  "view_chars": 13192,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        5,
+        6,
+        7,
+        12,
+        34,
+        36
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge gives one overall MET after reading only the relevant parts of some files and leaning on search output, without the per-criterion quoted lines with path and line number that the intent requires."
+    },
+    {
+      "category": "judge_unread",
+      "turns": [
+        9,
+        36
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The verdict cites README.md lines 84-88 although the README read in turn 9 was only 3951 characters, so the cited lines may not come from a file the judge opened.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
