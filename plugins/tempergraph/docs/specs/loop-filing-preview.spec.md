@@ -60,6 +60,13 @@ WHEN the preview of stored findings runs THE engine CLI SHALL give each filing i
 - GIVEN a state root with a proposal record and a recorded fix of a finding WHEN the preview runs THEN the filing it simulates reads both, and the root is unchanged
 - GIVEN a recorded running comment of an open loop issue WHEN the preview runs THEN the sighting is previewed as an edit or an added comment as a filing would make it
 
+### PVW-B7 The preview computes what does not change once
+
+WHEN the preview of stored findings runs over many threads THE engine CLI SHALL compute the clusters of each workflow once for the whole run and use them for every thread, with the same result as computing them each time, and write to standard error, for each thread, `preview: thread <n> of <m>`; a filing keeps computing them as it did.
+
+- GIVEN a state root of four threads of one workflow WHEN the preview runs THEN the clusters of the workflow are computed once and the document equals the one made with no memo
+- GIVEN the preview WHEN it runs THEN standard error names each thread with its place in the run
+
 ## Acceptance criteria
 
 - PVW-AC1 (PVW-B1): Over a fixture state root with stored findings of several threads against a fake code host, the preview prints a number of issues to open that equals the number a filing of the same findings opens under no cap, counts one issue for one cause seen in two threads, and names a thread it could not read
@@ -68,3 +75,4 @@ WHEN the preview of stored findings runs THE engine CLI SHALL give each filing i
 - PVW-AC3 (PVW-B3): Against a fake code host that records every request, the preview makes no write request and leaves every file of the fixture state root unchanged
 - PVW-AC4 (PVW-B4): Against a fake code host whose read of closed issues fails twice, the preview prints each cause that needs that read as not decided and does not count it
 - PVW-AC6 (PVW-B6): Over a fixture state root with a proposal record, a recorded fix and a running comment's record, the preview's simulated filings read each of them, the root's files are unchanged and a code host that records its calls gets no write
+- PVW-AC7 (PVW-B7): Over a fixture state root of several threads, the clusters of the workflow are computed once in a preview and the document equals that of a run with no memo, standard error shows each thread's place, and a filing computes the clusters as before

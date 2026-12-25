@@ -15,6 +15,7 @@ import contextlib
 import json
 import re
 import shutil
+import sys
 import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -314,7 +315,8 @@ def _pass(root: Path, threads: Sequence[tuple[str, str]], data: Mapping[tuple[st
                 shutil.copyfile(root / bindings.FILE, tmp / bindings.FILE)
         _copy_reads(root, tmp, hide_loop)
         outbox = filing.Outbox.at(tmp)
-        for wf, task in threads:
+        for n, (wf, task) in enumerate(threads, 1):
+            sys.stderr.write(f"preview: thread {n} of {len(threads)}\n")  # PVW-B7
             spec = specs.get(wf)
             declared = None
             if spec is not None:
@@ -353,8 +355,11 @@ def run(root: Path, host: CodeHost, specs: Mapping[str, Any], now: datetime | No
                 data[(wf_dir.name, task_dir.name)] = got
     order = sorted(data, key=lambda k: (min(str(f.get("at") or "") for f in data[k]), k))
     shared: dict[tuple[str, ...], Any] = {}
-    opened, rows = _pass(root, order, data, specs, host, hide_loop=False, shared=shared, now=now)
-    would, _ = _pass(root, order, data, specs, host, hide_loop=True, shared=shared, now=now)
+    from tempergraph.improve import proposals as prp
+
+    with prp.memo_clusters():  # PVW-B7: the clusters of a workflow do not change while the preview runs
+        opened, rows = _pass(root, order, data, specs, host, hide_loop=False, shared=shared, now=now)
+        would, _ = _pass(root, order, data, specs, host, hide_loop=True, shared=shared, now=now)
     return {"schema_version": 1, "threads": len(order), "threads_not_read": sorted(unread), "to_open": opened,
             "would_have_made": would, "causes": list(rows.values())}
 

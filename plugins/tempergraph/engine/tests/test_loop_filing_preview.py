@@ -235,3 +235,27 @@ def test_pvw_ac6_the_preview_reads_proposals_fixes_and_running_comments_of_the_r
     preview(repo, host, monkeypatch)
     assert seen == {"proposal": True, "fixes": True, "comments": True}
     assert snapshot(root) == before and not host.writes
+
+
+def test_pvw_ac7_the_clusters_are_computed_once_and_the_document_is_the_same(
+        repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:  # PVW-AC7
+    from tempergraph.improve import proposals as prp
+
+    root = state_root_path(repo)
+    for n, task in enumerate(("T-1", "T-2", "T-3", "T-4")):
+        store(root, task, [finding(task, "retry_burst", minutes=60 - n), finding(task, "idle_burn", minutes=60 - n)])
+    calls: list[str] = []
+    real = prp._clusters
+
+    def counting(root_: Path, workflow: str, now: Any = None, *, reads: Any = None) -> Any:
+        calls.append(workflow)
+        return real(root_, workflow, now, reads=reads)
+
+    monkeypatch.setattr(prp, "_clusters", counting)
+    with_memo = preview(repo, MemoryCodeHost(), monkeypatch)
+    assert len(calls) <= 1 and "preview: thread 4 of 4" in capsys.readouterr().err
+    calls.clear()
+    monkeypatch.setattr(prp, "memo_clusters", lambda: __import__("contextlib").nullcontext())
+    without = preview(repo, MemoryCodeHost(), monkeypatch)
+    assert len(calls) > 1  # a pass with no memo computes them again and again
+    assert with_memo == without

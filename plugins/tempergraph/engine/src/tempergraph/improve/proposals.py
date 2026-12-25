@@ -10,6 +10,8 @@ host for a draft.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import dataclasses
 import hashlib
 import json
@@ -18,7 +20,7 @@ import re
 import shutil
 import tempfile
 import uuid
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -203,8 +205,35 @@ def _issues(root: Path, workflow: str, threads: Iterable[str], fps: set[str], re
     return urls
 
 
+_CLUSTER_MEMO: contextvars.ContextVar[dict[tuple[str, str], list[dict[str, Any]]] | None] = contextvars.ContextVar(
+    "cluster_memo", default=None)
+
+
+@contextlib.contextmanager
+def memo_clusters() -> Iterator[None]:
+    """PVW-B7: inside, the clusters of a workflow are computed once for each state root and read from then on; for a
+    pass over records that do not change while it runs, as the preview of stored findings is."""
+    token = _CLUSTER_MEMO.set({})
+    try:
+        yield
+    finally:
+        _CLUSTER_MEMO.reset(token)
+
+
 def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: Reads | None = None
              ) -> list[dict[str, Any]]:
+    """The clusters of the workflow (`_clusters`), read from the memo of `memo_clusters` when one is open."""
+    memo = _CLUSTER_MEMO.get()
+    if memo is None or now is not None or reads is not None:
+        return _clusters(root, workflow, now, reads=reads)
+    key = (str(root), workflow)
+    if key not in memo:
+        memo[key] = _clusters(root, workflow, None)
+    return [dict(c) for c in memo[key]]
+
+
+def _clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: Reads | None = None
+              ) -> list[dict[str, Any]]:
     """Fault findings grouped and ranked by `repeat_cost_usd + label_value × label_weight`, twins folded
     under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2. With a holder
     the record files are taken from it, each opened once for the call (IMD-B32)."""
