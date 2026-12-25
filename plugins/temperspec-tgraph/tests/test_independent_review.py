@@ -1310,7 +1310,7 @@ def test_rbv_ac6_the_verdict_unit_follows_the_review_with_a_check_only_gate_and_
 def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show_the_unit() -> None:
     # IRV-AC1, RVF-AC1 (AC 1, AC 10), AC 4: the pin of the IRV behaviours is the one existing test row 5.1 changes
     for spec, prefix, count in (("independent-review.spec.md", "IRV", 28),("review-findings.spec.md", "RVF", 10),
-                                ("pull-request-description.spec.md", "PRD", 13)):
+                                ("pull-request-description.spec.md", "PRD", 14)):
         behaviours, criteria = _ids(spec, prefix)
         assert behaviours == {f"{prefix}-B{n}" for n in range(1, count + 1)}, spec
         text = (ROOT / "docs" / "specs" / spec).read_text()
