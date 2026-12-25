@@ -11,7 +11,7 @@ import dataclasses
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -26,15 +26,84 @@ TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 TRACKER_KEY = re.compile(r"^[A-Z][A-Z0-9]{0,9}-[0-9]{1,9}$")
 
 
+class LazySpecs(MutableMapping[str, WorkflowSpec]):
+    """The workflows by name. A registered package loads on the first access by its name (RVL-B1, RVL-B2); `names`
+    and `registered` list and test names without loading. Iteration, `len`, `items` and `values` load every package
+    they list, so a verb that uses the whole mapping sees what it saw before."""
+
+    def __init__(self, initial: Mapping[str, WorkflowSpec] | None = None) -> None:
+        self._loaded: dict[str, WorkflowSpec] = dict(initial or {})
+        self._pending: dict[str, Path] = {}
+        self._rank: dict[str, int] = {}
+        self._load_one: Callable[[str, Path], WorkflowSpec | None] | None = None
+
+    def register(self, name: str, path: Path) -> None:
+        self._rank.setdefault(name, len(self._rank))
+        self._pending[name] = path
+
+    def names(self) -> list[str]:
+        """Every name registered or loaded, in registry order, loading nothing."""
+        return sorted({*self._loaded, *self._pending}, key=lambda n: self._rank.get(n, len(self._rank)))
+
+    def registered(self, name: str) -> bool:
+        return name in self._loaded or name in self._pending
+
+    def _fetch(self, name: str) -> None:
+        path = self._pending.pop(name, None)
+        if path is not None and self._load_one is not None:
+            spec = self._load_one(name, path)  # a package that does not load is recorded as broken by the loader
+            if spec is not None:
+                self._loaded[name] = spec
+
+    def __getitem__(self, name: str) -> WorkflowSpec:
+        if name not in self._loaded and name in self._pending:
+            self._fetch(name)
+        return self._loaded[name]
+
+    def __setitem__(self, name: str, spec: WorkflowSpec) -> None:
+        self._pending.pop(name, None)
+        self._loaded[name] = spec
+
+    def __delitem__(self, name: str) -> None:
+        if name in self._pending:
+            self._pending.pop(name)
+            if name not in self._loaded:
+                return
+        del self._loaded[name]
+
+    def __contains__(self, name: object) -> bool:
+        if isinstance(name, str) and name in self._pending:
+            self._fetch(name)
+        return name in self._loaded
+
+    def __iter__(self) -> Iterator[str]:
+        for name in list(self._pending):
+            self._fetch(name)
+        return iter(sorted(self._loaded, key=lambda n: self._rank.get(n, len(self._rank))))
+
+    def __len__(self) -> int:
+        return len(list(iter(self)))
+
+
 @dataclass(kw_only=True)
 class Catalog:
-    specs: dict[str, WorkflowSpec] = field(default_factory=dict)
+    specs: MutableMapping[str, WorkflowSpec] = field(default_factory=LazySpecs)
     broken: dict[str, str] = field(default_factory=dict)  # name -> not_loaded reason
     broken_detail: dict[str, tuple[str, str]] = field(default_factory=dict)  # name -> (detail, remedy) of an engine_too_old refusal
     packages: dict[str, LoadedPackage] = field(default_factory=dict)  # name -> digests and load findings
     compat: dict[str, str] = field(default_factory=dict)  # name -> VER-B2, VER-B5 state
 
+    def __post_init__(self) -> None:
+        if not isinstance(self.specs, LazySpecs):
+            self.specs = LazySpecs(self.specs)
+
+    def names(self) -> list[str]:
+        """The workflow names this catalog knows, loading no package."""
+        specs = self.specs
+        return specs.names() if isinstance(specs, LazySpecs) else list(specs)
+
     def to_json(self) -> dict[str, Any]:
+        list(self.specs)  # a catalog document lists every package, so every one loads
         rows = [{"name": n, "version": s.version, "state": "ok", "description": s.routing.description,
                  "when_to_use": s.routing.when_to_use, "task_kind": s.routing.task_kind, "input": s.input.kind,
                  "units": list(s.order),
@@ -80,18 +149,25 @@ def from_registry(home: Path | None = None) -> Catalog:
         entries = json.loads(reg.read_text(encoding="utf-8")).get("workflows") or []
     except (OSError, ValueError, AttributeError):
         return builtins(cat)
-    for e in entries:
-        name = str(e.get("name") or "")
-        if not name:
-            continue
+    def load_one(name: str, path: Path) -> WorkflowSpec | None:
         try:
-            loaded = _load(Path(str(e.get("path") or "")))
-            cat.specs[name], cat.packages[name] = loaded.spec, loaded
+            loaded = _load(path)  # looked up when called, so a package is loaded when first asked for (RVL-B1)
+            cat.packages[name] = loaded
             cat.compat[name] = _compat(loaded)
+            return loaded.spec
         except PackageNotLoaded as exc:
             cat.broken[name] = exc.reason
             if exc.reason == "engine_too_old":
                 cat.broken_detail[name] = (exc.detail, exc.remedy)
+            return None
+
+    lazy = cat.specs
+    assert isinstance(lazy, LazySpecs)
+    lazy._load_one = load_one
+    for e in entries:
+        name = str(e.get("name") or "")
+        if name:
+            lazy.register(name, Path(str(e.get("path") or "")))
     return builtins(cat)
 
 

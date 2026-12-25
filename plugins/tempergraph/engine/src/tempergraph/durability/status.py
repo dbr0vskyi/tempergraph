@@ -15,23 +15,19 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tempergraph.constants import SCHEMA, ExitCode
 from tempergraph.contracts import ThreadState, WorkflowSpec, thread_id
 from tempergraph.durability import alias as aliases
 from tempergraph.durability import engine_file
-from tempergraph.durability.checkpoint import (
-    Snapshot,
-    classify_snapshot,
-    observer_graph,
-    open_readonly,
-    snapshot,
-    thread_ids,
-)
 from tempergraph.durability.lock import is_held
+from tempergraph.durability.thread_list import thread_ids_of
 from tempergraph.model import flow
 from tempergraph.store.layout import checkpoint_path, lock_path, now_iso, run_dir
+
+if TYPE_CHECKING:  # the graph library is imported only where a checkpoint is read (RVL-B3)
+    from tempergraph.durability.checkpoint import Snapshot
 
 RUN_FIELDS = ("attempt_in_flight", "last_verdict", "cost", "executors", "label", "origin", "rerun_of", "reruns",
               "settings_digest", "overridden_keys", "parent", "schedule", "resume_count", "engine", "engine_pin", "exit_code")
@@ -43,6 +39,8 @@ def split_thread(tid: str) -> tuple[str, str]:
 
 
 def _read(state_root: Path, spec: WorkflowSpec, tid: str) -> tuple[Snapshot, bool]:
+    from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_readonly, snapshot
+
     _, task = split_thread(tid)
     held = is_held(lock_path(state_root, spec.name, task))
     with open_readonly(engine_file.checkpoint_of(state_root, spec.name, task)) as saver:
@@ -61,6 +59,8 @@ def breakpoint_at(state_root: Path, workflow: str, task_id: str) -> dict[str, An
 
 
 def _state(state_root: Path, spec: WorkflowSpec, tid: str, snap: Snapshot, held: bool) -> ThreadState:
+    from tempergraph.durability.checkpoint import classify_snapshot
+
     state = classify_snapshot(snap, held)
     if state is ThreadState.UNFINISHED and breakpoint_at(state_root, spec.name, split_thread(tid)[1]):
         return ThreadState.PAUSED  # nothing of the next unit ran; a person's `proceed` runs it
@@ -267,16 +267,22 @@ class Selector:
     value: str | None = None
 
 
-def _threads(state_root: Path, spec: WorkflowSpec) -> list[str]:
-    """Every thread in the databases of the checkpoint formats this engine resumes (MIG-B12, MIG-B13, MIG-B14)."""
+def thread_names(state_root: Path, workflow: str) -> list[str]:
+    """Every thread of a workflow in the databases of the checkpoint formats this engine resumes (MIG-B12, MIG-B13,
+    MIG-B14), listed without the graph library and without the workflow's package."""
     out: list[str] = []
     for fmt in sorted({*engine_file.resumes(), engine_file.checkpoint_format()}):
-        with open_readonly(checkpoint_path(state_root, spec.name, fmt)) as saver:
-            out += [t for t in (thread_ids(saver) if saver is not None else []) if t not in out]
+        out += [t for t in thread_ids_of(checkpoint_path(state_root, workflow, fmt)) if t not in out]
     return out
 
 
+def _threads(state_root: Path, spec: WorkflowSpec) -> list[str]:
+    return thread_names(state_root, spec.name)
+
+
 def select(state_root: Path, specs: Mapping[str, WorkflowSpec], sel: Selector) -> list[tuple[WorkflowSpec, str]]:
+    """The threads a selector names. `specs` may load a package on the first access of its name (RVL-B1): a thread
+    id or an alias loads the package of that thread's workflow only."""
     v = sel.value
     if v is None or v in specs:
         names = [v] if v else sorted(specs)
@@ -285,6 +291,8 @@ def select(state_root: Path, specs: Mapping[str, WorkflowSpec], sel: Selector) -
         return [(specs[split_thread(v)[0]], v)]
 
     def live(t: str) -> bool:
+        from tempergraph.durability.checkpoint import classify_snapshot
+
         w = split_thread(t)[0]
         return w in specs and classify_snapshot(*_read(state_root, specs[w], t)) not in (
             ThreadState.FINISHED, ThreadState.NONE)

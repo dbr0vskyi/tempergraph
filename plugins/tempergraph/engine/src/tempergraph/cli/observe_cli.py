@@ -107,11 +107,11 @@ def add_parsers(sub: Any) -> None:
 
 
 def cmd_logs(env: Any, a: argparse.Namespace) -> int:
-    from tempergraph.cli.main import UsageError, _emit, _one, _root
+    from tempergraph.cli.main import UsageError, _emit, _root, _thread_of
     from tempergraph.store import logs
 
     root = _root(env)
-    _spec, tid = _one(env, a.selector)
+    tid = _thread_of(env, a.selector)  # RVL-B2: no package and no checkpoint
     t = logs.find(root, tid)
     if not a.kind:
         files = logs.run_files(t)

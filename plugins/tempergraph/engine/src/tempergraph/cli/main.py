@@ -1088,11 +1088,40 @@ def _one(env: Env, selector: str) -> tuple[WorkflowSpec, str]:
     return found[0]
 
 
+def _thread_of(env: Env, selector: str) -> str:
+    """RVL-B2: the thread id a selector names (a workflow with one thread, a thread id, an alias), from the registered
+    names, the thread lists and the alias table; it loads no package and reads no checkpoint. Of two threads that share
+    an alias the one whose run lock is held wins, else the latest. A selector that names no thread is refused (CLI-B29)."""
+    from tempergraph.durability import alias as aliases
+    from tempergraph.durability.lock import is_held
+    from tempergraph.durability.status import split_thread, thread_names
+    from tempergraph.store.layout import lock_path
+
+    root, names = _root(env), env.catalog.names()
+    if selector in names:
+        found = thread_names(root, selector)
+        if len(found) > 1:
+            raise UsageError(f"{selector!r} names more than one thread")
+        if found:
+            return found[0]
+    elif "/" in selector and split_thread(selector)[0] in names:
+        return selector
+
+    def live(t: str) -> bool:
+        workflow, task = split_thread(t)
+        return is_held(lock_path(root, workflow, task))
+
+    tid = aliases.resolve(root, selector, live)
+    if tid and split_thread(tid)[0] in names:
+        return tid
+    raise UsageError(_no_thread(env, selector))
+
+
 def _no_thread(env: Env, selector: str) -> str:
     """CLI-B29: the refusal of a selector that names no thread, with the threads whose task id it is."""
-    from tempergraph.durability.status import Selector, select
+    from tempergraph.durability.status import thread_names
 
-    same = [t for _, t in select(_root(env), env.catalog.specs, Selector()) if t.split("/", 1)[-1] == selector]
+    same = [t for w in env.catalog.names() for t in thread_names(_root(env), w) if t.split("/", 1)[-1] == selector]
     hint = f"; did you mean {', '.join(sorted(same))}" if same else ""
     return (f"{selector!r} names no thread: name a thread as <workflow>/<task id> or by its alias, or give a "
             f"workflow name{hint}")
@@ -1178,12 +1207,13 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.run import events as evmod
     from tempergraph.store.layout import lock_path, run_dir, session_dir
 
-    spec, tid = _one(env, a.selector)
-    root, task = _root(env), tid.split("/", 1)[1]
-    log = run_dir(root, spec.name, task) / "run.jsonl"
+    tid = _thread_of(env, a.selector)  # RVL-B2: no package and no checkpoint
+    workflow, task = tid.split("/", 1)
+    root = _root(env)
+    log = run_dir(root, workflow, task) / "run.jsonl"
     if not log.exists():
         raise UsageError(f"{tid} has no run log")
-    lock = lock_path(root, spec.name, task)
+    lock = lock_path(root, workflow, task)
 
     def held() -> bool:
         return is_held(lock)
@@ -1193,7 +1223,7 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
         env.out.flush()
 
     if a.activity:
-        sdir = session_dir(root, spec.name, task, a.activity)
+        sdir = session_dir(root, workflow, task, a.activity)
         journal = sdir / "activity.jsonl"
         if not sdir.is_dir():
             raise UsageError(f"{tid} has no session {a.activity!r}")
