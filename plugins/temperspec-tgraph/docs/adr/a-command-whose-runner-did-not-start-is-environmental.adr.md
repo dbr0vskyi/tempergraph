@@ -2,7 +2,7 @@
 
 Stands beside [`a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`](a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md): that record decides how a failing verification command is judged and that a command that ran no test is retried; this record decides the case in which the command's runner did not start.
 
-Stands beside [`a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base`](a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md), which the operating agent proposes as the replacement of the record named above; the owner has not decided.
+Stands beside [`a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base`](a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md), which the operating agent proposes as the replacement of the record named above; the owner approved its merge to the integration branch on 2026-12-25.
 
 ## Context
 
