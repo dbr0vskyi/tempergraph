@@ -2,21 +2,7 @@
   "schema_version": 1,
   "session_key": "read_gap.U1.1.step",
   "view_chars": 12124,
-  "observations": [
-    {
-      "category": "context_bloat",
-      "turns": [
-        6,
-        7,
-        8
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.3,
-      "check": "kept",
-      "corroborated": false,
-      "note": "The reader loaded filing.py in three reads, one of about 44,500 characters, although the brief asked for narrow line ranges and `filing.py` is only one of the files the row concerns."
-    }
-  ],
+  "observations": [],
   "conformance": [
     {
       "item": "When a previous attempt was not accepted",
@@ -35,9 +21,9 @@
       "status": "followed",
       "turns": [
         1,
-        3,
         4,
         10,
+        13,
         25,
         27
       ]
@@ -54,6 +40,7 @@
       "status": "followed",
       "turns": [
         1,
+        2,
         25,
         27
       ]
@@ -75,10 +62,34 @@
       ]
     },
     {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        27
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        27
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
       "item": "Notes from the previous review",
       "status": "not_applicable",
       "turns": []
     }
   ],
-  "none_found": false
+  "none_found": true
 }

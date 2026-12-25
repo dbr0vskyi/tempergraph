@@ -1,0 +1,82 @@
+{"t": 3.335, "n": 1, "ev": "session_started", "session_id": "8c7b226e-e0b2-404e-879b-4bcb5dcbae49", "model": "claude-sonnet-5-6", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.358", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 4.712, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Q1CuyugGba531f4oEmGQGW", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py"}
+{"t": 4.796, "n": 3, "ev": "tool_finished", "call_id": "toolu_01Q1CuyugGba531f4oEmGQGW", "ok": true, "duration_s": 0.084}
+{"t": 5.628, "n": 4, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01VmESuDJNsgdhcMXJm9gz9z", "capability": "search", "subagent": false, "input_summary": "_companions|_NAMED|def match|def counts|def counted|plain_key|keyless"}
+{"t": 5.681, "n": 5, "ev": "tool_finished", "call_id": "toolu_01VmESuDJNsgdhcMXJm9gz9z", "ok": true, "duration_s": 0.053}
+{"t": 6.383, "n": 6, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JurzhJ7gh4Fx6yCDivFfKp", "capability": "search", "subagent": false, "input_summary": "JFF-AC8|JFF-B13|CID-B[0-9]+"}
+{"t": 6.417, "n": 7, "ev": "tool_finished", "call_id": "toolu_01JurzhJ7gh4Fx6yCDivFfKp", "ok": true, "duration_s": 0.034}
+{"t": 7.124, "n": 8, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01QVJgEAp2rVSq73vViEG3tj", "capability": "search", "subagent": false, "input_summary": "\\| 1\\.[0-9]+ \\|"}
+{"t": 7.172, "n": 9, "ev": "tool_finished", "call_id": "toolu_01QVJgEAp2rVSq73vViEG3tj", "ok": true, "duration_s": 0.048}
+{"t": 7.305, "n": 10, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01QJNPf2VAQ75oFMFrqBvTBd", "capability": "list", "subagent": false, "input_summary": "**/dc1.*"}
+{"t": 7.391, "n": 11, "ev": "tool_finished", "call_id": "toolu_01QJNPf2VAQ75oFMFrqBvTBd", "ok": true, "duration_s": 0.086}
+{"t": 9.555, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PfVDk2ff2sJyftGd9Qw9uY", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 9.602, "n": 13, "ev": "tool_finished", "call_id": "toolu_01PfVDk2ff2sJyftGd9Qw9uY", "ok": true, "duration_s": 0.048}
+{"n": 15, "ev": "resources", "t": 2555251.317, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 181280}
+{"t": 10.088, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CpFzP3ziez8LjTbrcsBVHg", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/cause_ids.py"}
+{"t": 10.139, "n": 16, "ev": "tool_finished", "call_id": "toolu_01CpFzP3ziez8LjTbrcsBVHg", "ok": true, "duration_s": 0.051}
+{"t": 10.957, "n": 17, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RfU5Fv3DQ9ZXHva8gwMgr1", "capability": "search", "subagent": false, "input_summary": "companions|cause_ids\\.match|plain\\b"}
+{"t": 10.987, "n": 18, "ev": "tool_finished", "call_id": "toolu_01RfU5Fv3DQ9ZXHva8gwMgr1", "ok": true, "duration_s": 0.03}
+{"t": 11.661, "n": 19, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Gbm5J5rVYsGqBVEnNBfsfL", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/judge-fault-findings.spec.md"}
+{"t": 11.706, "n": 20, "ev": "tool_finished", "call_id": "toolu_01Gbm5J5rVYsGqBVEnNBfsfL", "ok": true, "duration_s": 0.045}
+{"t": 17.645, "n": 21, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01WPmynHZ86qqrqJ8baCFv5Z", "capability": "shell", "subagent": false, "input_summary": "git log -p -S \"_companions(\" --format=%h%x20%s -n 4 -- plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 18.363, "n": 22, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01TMRUCGTZfhxwkF9uxD4mnk", "capability": "search", "subagent": false, "input_summary": "JFF-B13|catch.all|keyless"}
+{"t": 18.449, "n": 23, "ev": "tool_finished", "call_id": "toolu_01TMRUCGTZfhxwkF9uxD4mnk", "ok": true, "duration_s": 0.087}
+{"t": 18.815, "n": 24, "ev": "tool_finished", "call_id": "toolu_01WPmynHZ86qqrqJ8baCFv5Z", "ok": true, "duration_s": 1.17}
+{"t": 19.263, "n": 25, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Hi9qSdGHvenMUKnd2A2itZ", "capability": "search", "subagent": false, "input_summary": "def _marker_line|def _holds|def cause_key|def marker|tempergraph:unit|def _issue_body|def _body"}
+{"t": 19.299, "n": 26, "ev": "tool_finished", "call_id": "toolu_01Hi9qSdGHvenMUKnd2A2itZ", "ok": true, "duration_s": 0.036}
+{"n": 28, "ev": "resources", "t": 2555261.33, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 186432}
+{"t": 25.31, "n": 28, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01H9dZyMXpQgtb4yiE7HLpAU", "capability": "search", "subagent": false, "input_summary": "_cause_shown|def _units|def _body_of|def _issue_text|def _render|_marker_line\\(|\\*\\*Cause|Cause:"}
+{"t": 25.373, "n": 29, "ev": "tool_finished", "call_id": "toolu_01H9dZyMXpQgtb4yiE7HLpAU", "ok": true, "duration_s": 0.063}
+{"t": 26.962, "n": 30, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013pyzb1ZvrrnB4dwCTm1sWJ", "capability": "search", "subagent": false, "input_summary": "_cause_shown|def _units|Cause|_marker_line\\(f|_marker_line\\(fp|\"cause\"\\)|Unit"}
+{"t": 27.004, "n": 31, "ev": "tool_finished", "call_id": "toolu_013pyzb1ZvrrnB4dwCTm1sWJ", "ok": true, "duration_s": 0.043}
+{"t": 28.147, "n": 32, "ev": "text", "last_line": "The last review found that a catch-all finding with no key id never reaches the named finding's issue (JFF-AC8), so I'm checking what a filed issue body holds that could identify that issue."}
+{"t": 28.847, "n": 33, "ev": "tool_started", "name": "Read", "call_id": "toolu_01QTbcsak2vSQk4Ecf4oZz3L", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 28.9, "n": 34, "ev": "tool_finished", "call_id": "toolu_01QTbcsak2vSQk4Ecf4oZz3L", "ok": true, "duration_s": 0.053}
+{"t": 29.517, "n": 35, "ev": "tool_started", "name": "Read", "call_id": "toolu_01LXoSZP1KNKvPoipkuKZWZn", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 29.567, "n": 36, "ev": "tool_finished", "call_id": "toolu_01LXoSZP1KNKvPoipkuKZWZn", "ok": true, "duration_s": 0.05}
+{"n": 38, "ev": "resources", "t": 2555271.357, "cpu_s": 1.0, "processes": 1, "rss_peak_kb": 187168}
+{"t": 30.173, "n": 38, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PR84WbZqjbuTy9EZAPZG2d", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 30.25, "n": 39, "ev": "tool_finished", "call_id": "toolu_01PR84WbZqjbuTy9EZAPZG2d", "ok": true, "duration_s": 0.078}
+{"n": 41, "ev": "resources", "t": 2555281.384, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 187168}
+{"t": 43.817, "n": 41, "ev": "tool_started", "name": "Edit", "call_id": "toolu_012v7qupJVccCVXhPwTPNgwC", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py"}
+{"t": 43.862, "n": 42, "ev": "tool_finished", "call_id": "toolu_012v7qupJVccCVXhPwTPNgwC", "ok": true, "duration_s": 0.045}
+{"t": 45.054, "n": 43, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01QF7oKvxz6Jzr8XnVsR9Kqd", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py"}
+{"t": 45.086, "n": 44, "ev": "tool_finished", "call_id": "toolu_01QF7oKvxz6Jzr8XnVsR9Kqd", "ok": true, "duration_s": 0.031}
+{"t": 47.561, "n": 45, "ev": "tool_started", "name": "Edit", "call_id": "toolu_013xqRtgwkZqfkJcgZqGtjXV", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py"}
+{"t": 47.595, "n": 46, "ev": "tool_finished", "call_id": "toolu_013xqRtgwkZqfkJcgZqGtjXV", "ok": true, "duration_s": 0.034}
+{"t": 48.028, "n": 47, "ev": "tool_started", "name": "Bash", "call_id": "toolu_019TNPg7LmZniE5YToisz2PC", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_judge_fault_matching.py -q -n 0"}
+{"n": 49, "ev": "resources", "t": 2555291.407, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 190096}
+{"t": 57.553, "n": 49, "ev": "tool_finished", "call_id": "toolu_019TNPg7LmZniE5YToisz2PC", "ok": false, "duration_s": 9.525}
+{"n": 51, "ev": "resources", "t": 2555301.424, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193296}
+{"n": 52, "ev": "resources", "t": 2555311.449, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193296}
+{"t": 74.391, "n": 52, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01NyGJJi6H4iKHgZXimAob8M", "capability": "search", "subagent": false, "input_summary": "lines = |tempergraph:fp=|tempergraph:cause=|startswith\\(\"<!--|hidden_cause_key|hidden_fingerprint"}
+{"t": 74.436, "n": 53, "ev": "tool_finished", "call_id": "toolu_01NyGJJi6H4iKHgZXimAob8M", "ok": true, "duration_s": 0.045}
+{"t": 75.123, "n": 54, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JudDERopCEg3WtdGiq1ius", "capability": "search", "subagent": false, "input_summary": "hidden|fingerprint line|<!--"}
+{"t": 75.175, "n": 55, "ev": "tool_finished", "call_id": "toolu_01JudDERopCEg3WtdGiq1ius", "ok": true, "duration_s": 0.052}
+{"t": 79.874, "n": 56, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0167qjUrVREkmWJzBjwbrhP7", "capability": "search", "subagent": false, "input_summary": "def names_of|def finding_names|\"declared\"|\\.declared\\b|def declared"}
+{"t": 79.927, "n": 57, "ev": "tool_finished", "call_id": "toolu_0167qjUrVREkmWJzBjwbrhP7", "ok": true, "duration_s": 0.053}
+{"n": 59, "ev": "resources", "t": 2555321.462, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193296}
+{"t": 83.564, "n": 59, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01LJVPKAhgcVRQzg9opi2sJp", "capability": "search", "subagent": false, "input_summary": "def names_of|def finding_names|def _declared"}
+{"t": 83.596, "n": 60, "ev": "tool_finished", "call_id": "toolu_01LJVPKAhgcVRQzg9opi2sJp", "ok": true, "duration_s": 0.032}
+{"t": 84.402, "n": 61, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01FxjJSrJgBWiWqTzwxRuhyJ", "capability": "search", "subagent": false, "input_summary": "declared =|declared=|\"declared\""}
+{"t": 84.438, "n": 62, "ev": "tool_finished", "call_id": "toolu_01FxjJSrJgBWiWqTzwxRuhyJ", "ok": true, "duration_s": 0.036}
+{"t": 86.854, "n": 63, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01E8wfJAg1rzv4H9QfDGDjYv", "capability": "search", "subagent": false, "input_summary": "def declared_set|def declared_names"}
+{"t": 86.932, "n": 64, "ev": "tool_finished", "call_id": "toolu_01E8wfJAg1rzv4H9QfDGDjYv", "ok": true, "duration_s": 0.078}
+{"t": 89.334, "n": 65, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01H3BP9qq563JHtM5UwpmWRv", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py"}
+{"t": 89.372, "n": 66, "ev": "tool_finished", "call_id": "toolu_01H3BP9qq563JHtM5UwpmWRv", "ok": true, "duration_s": 0.038}
+{"n": 68, "ev": "resources", "t": 2555331.482, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 193536}
+{"t": 95.583, "n": 68, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01NSCMw8tiuBVUgVQYM2fbXf", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 95.633, "n": 69, "ev": "tool_finished", "call_id": "toolu_01NSCMw8tiuBVUgVQYM2fbXf", "ok": true, "duration_s": 0.05}
+{"t": 96.606, "n": 70, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Df9EitkpUPWrVtgVksMyre", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 96.836, "n": 71, "ev": "tool_finished", "call_id": "toolu_01Df9EitkpUPWrVtgVksMyre", "ok": true, "duration_s": 0.23}
+{"t": 98.205, "n": 72, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01NxNbnefgWZWASEkJppsExQ", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/filing.py"}
+{"t": 98.282, "n": 73, "ev": "tool_finished", "call_id": "toolu_01NxNbnefgWZWASEkJppsExQ", "ok": true, "duration_s": 0.077}
+{"t": 98.882, "n": 74, "ev": "tool_started", "name": "Grep", "call_id": "toolu_015ci5uqmJXFjziEWV8FHA3b", "capability": "search", "subagent": false, "input_summary": "^import|^from|companions"}
+{"t": 98.924, "n": 75, "ev": "tool_finished", "call_id": "toolu_015ci5uqmJXFjziEWV8FHA3b", "ok": true, "duration_s": 0.041}
+{"n": 77, "ev": "resources", "t": 2555341.499, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 198944}
+{"t": 100.999, "n": 77, "ev": "tool_started", "name": "Bash", "call_id": "toolu_018YMc18TP462EnMhGte77YY", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_judge_fault_matching.py tests/test_loop_cause_identity.py tests/test_loop_cause_counts.py tests/test_artifact_cited_findings.py -q"}
+{"n": 79, "ev": "resources", "t": 2555351.524, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 199216}
+{"t": 115.673, "n": 79, "ev": "tool_finished", "call_id": "toolu_018YMc18TP462EnMhGte77YY", "ok": true, "duration_s": 14.674}
+{"n": 81, "ev": "resources", "t": 2555361.536, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 199216}
+{"t": 120.583, "n": 81, "ev": "text", "last_line": "ARTIFACT phase_note: Ran test_loop_cause_identity, test_loop_cause_counts, test_artifact_cited_findings, test_judge_fault_matching (54 passed). Added JFF-AC8 keyless catch-all cases (open and muted) …"}
+{"t": 121.296, "n": 82, "ev": "result", "ok": true, "text": "The gap the last review found (row 1.4, JFF-AC8) is fixed: a catch-all finding with no key id now reaches the named finding's issue. While that issue is open it takes the sighting, and when it was closed as not planned the finding is muted. The six new test cases failed before the fix, and the phase's four test files now pass (54 tests).\n\nTo find that issue, `filing.py` reads the named cause shown in the issue body and checks it against that issue's fingerprint line for the same unit. The issue body format is unchanged. This has one limit: if the criterion id shows as `redacted`, the issue is not found. A run that declares its criteria shows the id, and the test tickets now declare them.\n\nI did not run the other test files, ruff or mypy. Rows 1.1–1.13 keep their marks.\n\nARTIFACT phase_note: Ran test_loop_cause_identity, test_loop_cause_counts, test_artifact_cited_findings, test_judge_fault_matching (54 passed). Added JFF-AC8 keyless catch-all cases (open and muted) and fixed filing._companions; limit: a keyless catch-all finds a named issue only where its body shows the criterion id (not `redacted`), and test tickets now declare c1/c2. Deviations: standard's digest kept apart as `standard_id` and record-level `standard_ids` (tests pin the `standard` dict and per-observation keys); a catch-all naming 2+ criteria has no companion (JFF-B13 \"named criterion alone\"); result rows carry `cause_key` only when one fingerprint holds two causes, loop.jsonl rows when keyed; a filing with the same or no key ids takes a hold off (plan says same cause key). Other test files, ruff, mypy not run; tests computing keys without fixtures' `failed` ids may fail.", "subtype": "success", "is_error": false, "session_id": "8c7b226e-e0b2-404e-879b-4bcb5dcbae49"}

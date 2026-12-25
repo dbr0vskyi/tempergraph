@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 1.4 is partial. It asks: 'A catch-all whose key id is the named criterion alone, or none, shares the issue of either' (docs/plans/dc1.plan.md:69; same in JFF-AC8, judge-fault-findings.spec.md:141). In tests/test_judge_fault_matching.py every catch-all that files has `\"named\": [\"c1\"]` (line 68: `lines.append({**finding(f\"{prefix}-{n}\", CATCH_ALL[base], n), \"named\": [\"c1\"], \"failed\": […",
+      "fix": "Add a JFF-AC8 case where a named finding's issue exists (open, and closed as not planned) and a catch-all with no key id files, and make filing._companions or the match reach that issue.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py:57-193 (row 1.4); plugins/tempergraph/engine/src/tempergraph/improve/filing.py:1605-1624",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-change",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Row 1.4 is partial. It asks: 'A catch-all whose key id is the named criterion alone, or none, shares the issue of either' (docs/plans/dc1.plan.md:69; same in JFF-AC8, judge-fault-findings.spec.md:141). In tests/test_judge_fault_matching.py every catch-all that files has `\"named\": [\"c1\"]` (line 68: `lines.append({**finding(f\"{prefix}-{n}\", CATCH_ALL[base], n), \"named\": [\"c1\"], \"failed\": [\"c1\"]})`)…",
+      "place": "plugins/tempergraph/engine/tests/test_judge_fault_matching.py:57-193 (row 1.4); plugins/tempergraph/engine/src/tempergraph/improve/filing.py:1605-1624",
+      "fix": "Add a JFF-AC8 case where a named finding's issue exists (open, and closed as not planned) and a catch-all with no key id files, and make filing._companions or the match reach that issue.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_judge_fault_matching.py": "dbfc8a3e7487a6ba",
+        "plugins/tempergraph/engine/src/tempergraph/improve/filing.py": "b9aa274b27d110c0"
+      }
+    }
+  ]
+}

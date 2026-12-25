@@ -12,7 +12,7 @@
       "confidence": 0.95,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The session ran `wc -c -l` in the shell although the prompt allowed only the check preview and forbade `wc` by name, and the call was not blocked.",
+      "note": "The session ran `wc -c -l` in the shell although the prompt allows only the self-check command and names `wc` as forbidden, and the call succeeded, so the limit is not enforced.",
       "reason": "remedy_not_allowed"
     },
     {
@@ -28,6 +28,7 @@
         44,
         45,
         46,
+        103,
         113,
         114,
         115,
@@ -36,58 +37,92 @@
         118,
         119,
         120,
-        122,
-        123,
-        124,
         126,
         127,
-        128,
-        366,
-        496,
-        540,
-        559
+        128
       ],
       "remedy_class": "tools",
       "confidence": 0.75,
       "check": "kept",
       "corroborated": false,
-      "note": "With no permitted way to get a spec's size, the session probed it through repeated regex searches and still found an over-size spec only at the check preview, so give the step a size listing."
+      "note": "With no way to measure a file, the session ran batches of catch-all regex searches to estimate spec sizes, so give the step a size-and-line-count tool or print each spec's remaining budget in the prompt."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        112,
+        297,
+        305,
+        475,
+        496,
+        541,
+        546,
+        559,
+        560,
+        565,
+        567,
+        572,
+        575
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The cap spec grew past its budget unnoticed until the check preview, which forced a late split into a new spec with follow-up edits to the index and hand-off.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        373,
+        376,
+        378,
+        380,
+        382,
+        384,
+        483,
+        485,
+        579,
+        581,
+        583,
+        584
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session repeatedly searched an escaped record for what appears to be its own instructions and judge criteria, so keep the step prompt available across context summarisation or as a plain readable file."
     },
     {
       "category": "context_bloat",
       "turns": [
         20,
+        22,
         24,
         25,
-        140,
-        141,
+        69,
+        70,
+        71,
         143,
         147,
         152,
-        376,
-        384,
-        483,
-        485,
-        528,
-        579,
-        584,
+        428,
         596
       ],
       "remedy_class": "flow",
-      "confidence": 0.65,
+      "confidence": 0.7,
       "check": "kept",
       "corroborated": false,
-      "note": "One session closing 13 gaps grew to 365k tokens, reread large specs and rule files and apparently searched for its own instructions again, so consider splitting discovery by gap group."
+      "note": "One session handled all 13 gaps, peaked near 365k tokens with 347 turns over 200k and reread many large files, so split discovery by gap group or pass section-level reading ranges from the reading sessions."
     }
   ],
   "conformance": [
     {
-      "item": "Discovery (role and task)",
+      "item": "Discovery",
       "status": "followed",
       "turns": [
         2,
         166,
-        200,
         478
       ]
     },
@@ -118,11 +153,9 @@
       "status": "followed",
       "turns": [
         2,
-        13,
-        166,
+        165,
         478,
         496,
-        576,
         620
       ]
     },
@@ -166,8 +199,10 @@
     },
     {
       "item": "Limits of this attempt",
-      "status": "unclear",
-      "turns": []
+      "status": "followed",
+      "turns": [
+        622
+      ]
     },
     {
       "item": "What to end with",
@@ -178,12 +213,11 @@
     },
     {
       "item": "How this output will be judged",
-      "status": "followed",
+      "status": "unclear",
       "turns": [
         579,
         581,
-        587,
-        620
+        586
       ]
     },
     {
@@ -199,7 +233,8 @@
         171,
         172,
         173,
-        174
+        174,
+        331
       ]
     }
   ],

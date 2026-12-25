@@ -10,29 +10,18 @@
         15,
         16,
         17,
+        18,
+        21,
         22,
-        33,
-        47,
-        138,
-        255
+        27,
+        29,
+        99
       ],
       "remedy_class": "flow",
       "confidence": 0.75,
       "check": "kept",
       "corroborated": false,
-      "note": "A retry with four named findings reread large specs and code broadly and reached a 366k peak context, so consider handing a retry only the cited passages and their linked behaviours."
-    },
-    {
-      "category": "instruction_ignored",
-      "turns": [
-        29
-      ],
-      "remedy_class": "tools",
-      "confidence": 0.7,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "The session read a file outside the working directory although the prompt limits reads to inside it, so enforce that limit in the read tool if it matters.",
-      "reason": "remedy_not_allowed"
+      "note": "The retry read many large specs whole and reached about 331k tokens before its first write (peak 366k, 122 turns over 200k), so consider starting a retry from the rejected behaviours and their line ranges and requiring ranged reads beyond those."
     },
     {
       "category": "dead_end_repeated",
@@ -40,25 +29,32 @@
         73,
         88
       ],
-      "remedy_class": "lessons",
-      "confidence": 0.8,
+      "remedy_class": "tools",
+      "confidence": 0.65,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The search tool rejected a glob with nested braces twice for the same reason, so a short lesson that nested alternate groups are not supported would prevent it.",
-      "reason": "fact_not_held"
+      "note": "A search with nested brace globs was rejected and the same kind of pattern was tried again later, so the search tool's description should say that nested alternate groups are not supported.",
+      "reason": "remedy_not_allowed"
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        29
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "One read went outside the working directory despite the limit against it, though the view does not show whether this was only a tool output saved by the harness, which the prompt could explicitly allow."
     }
   ],
   "conformance": [
     {
-      "item": "Rules to follow",
+      "item": "Discovery (role and task inputs)",
       "status": "followed",
       "turns": [
-        3,
-        4,
-        5,
-        6,
-        7,
-        8
+        9,
+        28
       ]
     },
     {
@@ -72,20 +68,35 @@
       ]
     },
     {
-      "item": "Procedure",
+      "item": "Rules to follow",
       "status": "followed",
       "turns": [
-        9,
-        193,
-        218,
-        235
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "unclear",
+      "turns": [
+        12,
+        22,
+        47,
+        235,
+        283
       ]
     },
     {
       "item": "Limits",
-      "status": "not_followed",
+      "status": "unclear",
       "turns": [
-        29
+        29,
+        99,
+        193
       ]
     },
     {
@@ -110,6 +121,7 @@
       "status": "followed",
       "turns": [
         235,
+        237,
         273,
         283
       ]
@@ -124,10 +136,25 @@
       ]
     },
     {
+      "item": "Limits of this attempt",
+      "status": "followed",
+      "turns": [
+        285
+      ]
+    },
+    {
       "item": "What to end with",
       "status": "unclear",
       "turns": [
         285
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        235,
+        283
       ]
     },
     {
@@ -137,11 +164,12 @@
     },
     {
       "item": "Notes from the previous review",
-      "status": "unclear",
+      "status": "followed",
       "turns": [
-        114,
-        173,
-        285
+        115,
+        121,
+        193,
+        198
       ]
     },
     {

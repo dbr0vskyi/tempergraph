@@ -2,7 +2,20 @@
   "schema_version": 1,
   "session_key": "read_gap.G12.1.judge",
   "view_chars": 7913,
-  "observations": [],
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        28
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The text under grade appears to have carried bracketed G1–G9 blocks alongside the G12 findings, so the judge had to infer that they were earlier readings and not to be graded; showing only the graded gap's findings, or labelling the others, would remove that guess.",
+      "reason": "remedy_not_allowed"
+    }
+  ],
   "conformance": [],
-  "none_found": true
+  "none_found": false
 }

@@ -6,17 +6,17 @@
     {
       "category": "judge_unread",
       "turns": [
+        24,
         25,
         26,
         40,
-        57,
         66
       ],
       "remedy_class": "judge_view",
-      "confidence": 0.45,
+      "confidence": 0.3,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge read 21 of 27 changed files and looked up some behaviour ids by search only before reporting five criteria met, so give it the list of changed files and require each to be opened or named as unread.",
+      "note": "The judge graded after reading 21 of 27 changed files, so check whether any of the six unread ones is a document its criteria cover, since the view does not name them.",
       "reason": "remedy_not_allowed"
     }
   ],

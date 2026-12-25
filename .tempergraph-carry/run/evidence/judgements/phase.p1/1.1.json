@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p1",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 1.1 holds only part of its change: it asks for 'the key ids of each source', but plugins/tempergraph/engine/tests/test_loop_cause_identity.py (read whole) exercises only `failed` (line 59 `send(host, tmp_path, finding([\"a\"]))`), `standard` (line 93) and the cause-names-it case (lines 71-73); no case takes key ids from `check_id`, `criteria`, `named` or `criterion`. Rows 1.2-1.13 are …",
+      "fix": "Add CID-AC1 cases to test_loop_cause_identity.py where the key ids come from `check_id`, the keys of `criteria`, `named` and `criterion`.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/engine/tests/test_loop_cause_identity.py:56-94 (row 1.1)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-change",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Row 1.1 holds only part of its change: it asks for 'the key ids of each source', but plugins/tempergraph/engine/tests/test_loop_cause_identity.py (read whole) exercises only `failed` (line 59 `send(host, tmp_path, finding([\"a\"]))`), `standard` (line 93) and the cause-names-it case (lines 71-73); no case takes key ids from `check_id`, `criteria`, `named` or `criterion`. Rows 1.2-1.13 are in their …",
+      "place": "plugins/tempergraph/engine/tests/test_loop_cause_identity.py:56-94 (row 1.1)",
+      "fix": "Add CID-AC1 cases to test_loop_cause_identity.py where the key ids come from `check_id`, the keys of `criteria`, `named` and `criterion`.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/engine/tests/test_loop_cause_identity.py": "1d20d9b27438af39"
+      }
+    }
+  ]
+}

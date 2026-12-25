@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "PARTIAL: R11 goes beyond every behaviour. docs/plans/dc1.plan.md:51: 'A report of a cause that no judge blocked names no block or failed check, names its criterion and writes costs in USD with their word'. The only behaviour with that prohibition is narrower: loop-report-fields.spec.md:213 (LRF-B24) 'a report of a finding of a defect record (PPD-B17) that holds no failed id THE loop SHALL write n…",
+      "fix": "Narrow R11 and the Phase 9 goal to a report of a defect record's finding that holds no failed id (LRF-B24), keeping the criterion and USD clauses.",
+      "status": "PARTIAL",
+      "place": "docs/plans/dc1.plan.md:51 (R11), also the Phase 9 goal at line 101",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-plan-spec",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "R11 goes beyond every behaviour. docs/plans/dc1.plan.md:51: 'A report of a cause that no judge blocked names no block or failed check, names its criterion and writes costs in USD with their word'. The only behaviour with that prohibition is narrower: loop-report-fields.spec.md:213 (LRF-B24) 'a report of a finding of a defect record (PPD-B17) that holds no failed id THE loop SHALL write no line th…",
+      "place": "docs/plans/dc1.plan.md:51 (R11), also the Phase 9 goal at line 101",
+      "fix": "Narrow R11 and the Phase 9 goal to a report of a defect record's finding that holds no failed id (LRF-B24), keeping the criterion and USD clauses.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/plans/dc1.plan.md": "46e5eae2973c1adf"
+      }
+    }
+  ]
+}

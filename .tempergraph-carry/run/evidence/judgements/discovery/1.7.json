@@ -1,0 +1,40 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 7,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "UNMET: Both earlier blockers are fixed (cause-prebinding.spec.md:161; loop-seen-again-comment.spec.md:29, :36, :82, :102). A new conflict remains: two specs give different counts for one case. loop-cause-identity.spec.md:51 (CID-B4): 'for a rule by which it files (SIL-B3) or for its hold (HLF-B3), THE loop SHALL count the records of that fingerprint that hold the same key ids or none', and :55 'o…",
+      "fix": "Make HLF-B3 and SIL-B3 count only records with the same key ids or none, pointing to CID-B4, and add the Depends on row in each spec.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/specs/loop-held-findings.spec.md:52 and :7-18; plugins/tempergraph/docs/specs/self-improvement.spec.md:157; against plugins/tempergraph/docs/specs/loop-cause-identity.spec.md:49-55",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-general",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "Both earlier blockers are fixed (cause-prebinding.spec.md:161; loop-seen-again-comment.spec.md:29, :36, :82, :102). A new conflict remains: two specs give different counts for one case. loop-cause-identity.spec.md:51 (CID-B4): 'for a rule by which it files (SIL-B3) or for its hold (HLF-B3), THE loop SHALL count the records of that fingerprint that hold the same key ids or none', and :55 'one earl…",
+      "place": "plugins/tempergraph/docs/specs/loop-held-findings.spec.md:52 and :7-18; plugins/tempergraph/docs/specs/self-improvement.spec.md:157; against plugins/tempergraph/docs/specs/loop-cause-identity.spec.md:49-55",
+      "fix": "Make HLF-B3 and SIL-B3 count only records with the same key ids or none, pointing to CID-B4, and add the Depends on row in each spec.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/tempergraph/docs/specs/loop-held-findings.spec.md": "953bf2ca718d3884",
+        "plugins/tempergraph/docs/specs/self-improvement.spec.md": "33d201608df7196d",
+        "plugins/tempergraph/docs/specs/loop-cause-identity.spec.md": "ee45fcf62c72fea9"
+      }
+    }
+  ]
+}

@@ -2,23 +2,10 @@
   "schema_version": 1,
   "session_key": "read_gap.U3.1.step",
   "view_chars": 11794,
-  "observations": [
-    {
-      "category": "context_bloat",
-      "turns": [
-        3,
-        4
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.3,
-      "check": "kept",
-      "corroborated": false,
-      "note": "After a first 12k-character read of filing.py, the session pulled another 52k characters of it in one read, although the brief asked for narrow line ranges; the view does not show how much of that the answer needed."
-    }
-  ],
+  "observations": [],
   "conformance": [
     {
-      "item": "Gap reading",
+      "item": "Gap reading (role and witness framing)",
       "status": "followed",
       "turns": [
         1,
@@ -34,6 +21,7 @@
       "item": "What is yours",
       "status": "followed",
       "turns": [
+        1,
         22
       ]
     },
@@ -43,7 +31,7 @@
       "turns": [
         1,
         2,
-        6,
+        4,
         7,
         11,
         12,
@@ -62,12 +50,14 @@
       "status": "followed",
       "turns": [
         1,
-        22
+        2,
+        19,
+        20
       ]
     },
     {
       "item": "What to hand over",
-      "status": "followed",
+      "status": "unclear",
       "turns": [
         22
       ]
@@ -112,5 +102,5 @@
       "turns": []
     }
   ],
-  "none_found": false
+  "none_found": true
 }

@@ -2,7 +2,23 @@
   "schema_version": 1,
   "session_key": "discovery.1.judge",
   "view_chars": 26943,
-  "observations": [],
+  "observations": [
+    {
+      "category": "judge_out_of_reach",
+      "turns": [
+        64,
+        65,
+        66,
+        67
+      ],
+      "remedy_class": "judge_view",
+      "confidence": 0.45,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge had no view of what the run changed against the base branch, so it compared edited specs with a file outside the workspace (the main checkout, by its own account), which may not match that base; give it the diff or the base text of edited documents.",
+      "reason": "fact_not_held"
+    }
+  ],
   "conformance": [],
-  "none_found": true
+  "none_found": false
 }

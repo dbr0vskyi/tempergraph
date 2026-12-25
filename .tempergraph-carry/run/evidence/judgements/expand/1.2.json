@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "expand",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-exp-design",
+      "evidence": "PARTIAL: The earlier blocker is fixed. Row 2.16 (line 102) covers test_improve.py:346 `p = params.PARAMS[\"seen_again.max_per_issue_per_day\"]`. Row 2.17 (line 103) covers test_loop_child.py:350 `assert filing.comments_by_day(root, \"demo\", today) == ...`. Rows 2.14 and 2.15 (lines 100-101) name the wrong target. 2.14 says 'The expected parameter list has no `seen_again.max_per_issue_per_day`' and 2…",
+      "fix": "Delete rows 2.14 and 2.15 and renumber Phase 2; rows 6.2 and 6.3 already cover the real change to those two files (the `mutes` entry).",
+      "status": "PARTIAL",
+      "place": "docs/plans/dc1.plan.md:100-101 (rows 2.14, 2.15)",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-exp-design",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "The earlier blocker is fixed. Row 2.16 (line 102) covers test_improve.py:346 `p = params.PARAMS[\"seen_again.max_per_issue_per_day\"]`. Row 2.17 (line 103) covers test_loop_child.py:350 `assert filing.comments_by_day(root, \"demo\", today) == ...`. Rows 2.14 and 2.15 (lines 100-101) name the wrong target. 2.14 says 'The expected parameter list has no `seen_again.max_per_issue_per_day`' and 2.15 says …",
+      "place": "docs/plans/dc1.plan.md:100-101 (rows 2.14, 2.15)",
+      "fix": "Delete rows 2.14 and 2.15 and renumber Phase 2; rows 6.2 and 6.3 already cover the real change to those two files (the `mutes` entry).",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/plans/dc1.plan.md": "64561384e36ed572"
+      }
+    }
+  ]
+}

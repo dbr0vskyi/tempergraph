@@ -5,7 +5,7 @@
   "observations": [],
   "conformance": [
     {
-      "item": "Gap reading (role and row scope)",
+      "item": "Gap reading",
       "status": "followed",
       "turns": [
         1,
@@ -21,7 +21,6 @@
       "item": "What is yours",
       "status": "followed",
       "turns": [
-        25,
         37
       ]
     },
@@ -33,6 +32,7 @@
         2,
         7,
         10,
+        29,
         37
       ]
     },
@@ -68,8 +68,10 @@
     },
     {
       "item": "Limits of this attempt",
-      "status": "unclear",
-      "turns": []
+      "status": "followed",
+      "turns": [
+        37
+      ]
     },
     {
       "item": "What to end with",

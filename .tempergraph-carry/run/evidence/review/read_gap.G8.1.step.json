@@ -8,21 +8,19 @@
       "turns": [
         2,
         3,
-        4,
         9,
         10,
         12,
         13,
-        14,
         17,
         21,
         22
       ],
       "remedy_class": "prompt",
-      "confidence": 0.4,
+      "confidence": 0.45,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The session ran many searches with heavily overlapping patterns for the same spec ids and `comment_capped`, so the brief could ask for one combined search of the row's ids before reading.",
+      "note": "The session searched repeatedly with overlapping patterns for the same ids (mostly ISS-B13 and comment_capped), so consider asking readers to run one combined search and then read the matching line ranges.",
       "reason": "fact_not_held"
     }
   ],
@@ -38,7 +36,8 @@
       "turns": [
         1,
         5,
-        25
+        8,
+        20
       ]
     },
     {
@@ -46,12 +45,11 @@
       "status": "followed",
       "turns": [
         1,
+        2,
         5,
         6,
         7,
-        8,
-        21,
-        25
+        8
       ]
     },
     {
@@ -66,7 +64,7 @@
       "status": "followed",
       "turns": [
         1,
-        2,
+        5,
         23
       ]
     },
@@ -76,6 +74,44 @@
       "turns": [
         25
       ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        19
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "unclear",
+      "turns": [
+        25
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        25
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "not_applicable",
+      "turns": []
     }
   ],
   "none_found": false

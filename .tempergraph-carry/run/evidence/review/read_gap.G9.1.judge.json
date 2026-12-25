@@ -9,10 +9,10 @@
         25
       ],
       "remedy_class": "brief",
-      "confidence": 0.5,
+      "confidence": 0.55,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge reported that G1–G6 entries were listed under \"What to grade\" alongside G9, so it had to choose which reading to grade and left the others unchecked; pass the judge only the briefed gap's findings.",
+      "note": "The judge reported that \"What to grade\" also listed G1–G6 entries although the reading was briefed on one gap, so it graded only G9 and left the others unchecked; have the brief list only the findings to be graded, or say how to treat the rest.",
       "reason": "remedy_not_allowed"
     }
   ],

@@ -3,6 +3,109 @@
   "session_key": "read_gap.G13.2.retry",
   "view_chars": 16668,
   "observations": [],
-  "conformance": [],
+  "conformance": [
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        4,
+        5,
+        18
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        4,
+        5,
+        6,
+        7,
+        18
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "Tools for this step",
+      "status": "followed",
+      "turns": [
+        1,
+        4,
+        16
+      ]
+    },
+    {
+      "item": "Limits of this attempt",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "What to end with",
+      "status": "followed",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "How this output will be judged",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "If you are blocked",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    }
+  ],
   "none_found": true
 }

@@ -6,14 +6,15 @@
     {
       "category": "request_ambiguous",
       "turns": [
+        1,
         41,
         67
       ],
       "remedy_class": "judge_view",
-      "confidence": 0.5,
+      "confidence": 0.55,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge was told the reading covered one gap but graded findings for G1 through G7, so check whether its grading input should be limited to the G7 findings or the intent should say all seven are in scope.",
+      "note": "The judge for gap G7 graded G1–G7 although its brief speaks of one gap, so check that \"What to grade\" hands it only that gap's row and findings.",
       "reason": "remedy_not_allowed"
     }
   ],

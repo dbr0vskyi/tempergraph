@@ -5,7 +5,7 @@
   "observations": [],
   "conformance": [
     {
-      "item": "Gap reading (role)",
+      "item": "Gap reading (role and row)",
       "status": "followed",
       "turns": [
         1,
@@ -22,6 +22,8 @@
       "item": "What is yours",
       "status": "followed",
       "turns": [
+        3,
+        7,
         24
       ]
     },
@@ -30,11 +32,11 @@
       "status": "followed",
       "turns": [
         1,
-        2,
         3,
-        6,
-        14,
-        24
+        4,
+        7,
+        8,
+        13
       ]
     },
     {
@@ -49,12 +51,14 @@
       "status": "followed",
       "turns": [
         1,
+        3,
+        21,
         22
       ]
     },
     {
       "item": "What to hand over",
-      "status": "followed",
+      "status": "unclear",
       "turns": [
         24
       ]
@@ -76,7 +80,7 @@
     },
     {
       "item": "What to end with",
-      "status": "followed",
+      "status": "unclear",
       "turns": [
         24
       ]

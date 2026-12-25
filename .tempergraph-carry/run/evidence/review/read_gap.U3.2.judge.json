@@ -4,17 +4,18 @@
   "view_chars": 7204,
   "observations": [
     {
-      "category": "judge_shallow",
+      "category": "judge_unread",
       "turns": [
         8,
         18,
         20
       ],
-      "remedy_class": "brief",
-      "confidence": 0.4,
-      "check": "kept",
+      "remedy_class": "judge_model",
+      "confidence": 0.45,
+      "check": "unsupported",
       "corroborated": false,
-      "note": "The judge looked up the cited requirement ids only by search and never opened their document with Read before giving its verdict, so say in the brief that ids the findings cite must be read in place, not just searched."
+      "note": "The judge looked up several spec ids only by search and never opened the files holding them with Read, although its brief says search lines are not a reading; the truncated verdict does not show whether a grade depended on them.",
+      "reason": "fact_not_held"
     }
   ],
   "conformance": [],

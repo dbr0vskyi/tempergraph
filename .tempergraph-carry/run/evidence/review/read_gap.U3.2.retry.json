@@ -2,7 +2,91 @@
   "schema_version": 1,
   "session_key": "read_gap.U3.2.retry",
   "view_chars": 15381,
-  "observations": [],
-  "conformance": [],
-  "none_found": true
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        12
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The attempt was rejected for one wrong line number, with the other checked claims reported as holding, yet the retry searched and read the code again, so consider a retry path that only repairs the named citation.",
+      "reason": "fact_not_held"
+    }
+  ],
+  "conformance": [
+    {
+      "item": "When a previous attempt was not accepted",
+      "status": "followed",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "What is yours",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        14
+      ]
+    },
+    {
+      "item": "Procedure",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        8,
+        14
+      ]
+    },
+    {
+      "item": "What a program checks before a judge reads your line",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Limits",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "item": "What to hand over",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Notes from the previous review",
+      "status": "unclear",
+      "turns": [
+        9,
+        10,
+        11,
+        14
+      ]
+    }
+  ],
+  "none_found": false
 }
