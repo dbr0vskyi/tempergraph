@@ -326,7 +326,8 @@ def _table(caption: str, heads: list[str], rows: list[tuple[str, list[str]]]) ->
 def _section(slug: str, title: str, lede: str, body: str, alt: bool = False) -> str:
     cls = "stats-page alt" if alt else "stats-page"
     return (f'<section class="{cls}" aria-labelledby="{slug}">\n<div class="wrap">\n<div class="section-head">\n'
-            f'<h2 id="{slug}">{title}</h2>\n<p>{lede}</p>\n</div>\n{body}\n</div>\n</section>\n')
+            f'<h2 id="{slug}">{title}</h2>\n' + (f"<p>{lede}</p>\n" if lede else "")
+            + f"</div>\n{body}\n</div>\n</section>\n")
 
 
 # The figures of a group (RSP-B3 to RSP-B8) -------------------------------------------------------------------------------
@@ -408,18 +409,15 @@ def _opening(data: dict[str, Any]) -> str:
     return (
         '<div class="hero stats-hero">\n<div class="wrap">\n'
         f'<h1 id="stats-title">{everything["runs"]} real runs of one workflow, counted</h1>\n'
-        '<p class="lede">tempergraph writes down every pause, retry, trip back and dollar. These are the records of '
-        '<a href="../temperspec/index.html">temperspec</a>, the coding workflow I build tempergraph with: '
+        '<p class="lede"><a href="../temperspec/index.html">temperspec</a>, the coding workflow I build tempergraph with: '
         f"{_plural(everything['runs'], 'run', 'runs')} on {_plural(everything['machines'], 'machine', 'machines')} "
         f"from {_date(period['start'])} to {_date(period['end'])}, across "
-        f"{_plural(releases, 'engine release', 'engine releases')}. They come from one project, so they show how this "
-        "workflow behaves and not how yours would.</p>\n"
+        f"{_plural(releases, 'engine release', 'engine releases')}.</p>\n"
         f'<div class="kpis">\n' + "\n".join(tiles) + "\n</div>\n"
-        '<p class="hero-note">These figures are real and demonstrative: computed from the published run rows of this '
-        "project's own development runs, a small sample from one project and not a benchmark. An orchestrating agent, "
-        "not a person, answered the pauses of these runs, so human in the loop is measured as operator answers. "
-        'See <a href="#stats-method">how this is counted</a>, <a href="#stats-friction">which steps were repeated</a>, '
-        '<a href="#stats-versions">release over release</a> and <a href="#stats-tables">every number in tables</a>.</p>\n'
+        '<p class="hero-note">These figures are real and demonstrative: one project, not a benchmark. An orchestrating '
+        "agent, not a person, answered the pauses, so human in the loop is measured as operator answers.</p>\n"
+        '<p class="hero-links"><a href="#stats-friction">Repeated steps</a> <a href="#stats-versions">Releases</a> '
+        '<a href="#stats-method">How this is counted</a> <a href="#stats-tables">Every number in tables</a></p>\n'
         "</div>\n</div>\n"
     )
 
@@ -488,8 +486,8 @@ def _focus(data: dict[str, Any]) -> str:
         cards.append(_insight(
             "Biggest friction", f"{share}%", f"{_e(_kind_noun(kind))} in {_e(step_word(step).lower())}",
             f"{cell['runs']} of the {cell['denominator']} runs that reached {_e(step_word(step).lower())} "
-            f"{_kind_phrase(kind, step)}, {_plural(cell['events'], 'time', 'times')} in all. "
-            "The step where a fix pays back most often.", "stats-friction"))
+            f"{_kind_phrase(kind, step)}, {_plural(cell['events'], 'time', 'times')} in all.",
+            "stats-friction"))
     answers = group["answers"]
     total = answers["answers_total"]
     top_step = _top(answers["by_step"])
@@ -499,28 +497,23 @@ def _focus(data: dict[str, Any]) -> str:
             "Where operators step in", f"{_percent(entry['answers'], total)}%",
             f"of operator answers came during {_e(step_word(step).lower())}",
             f"{entry['answers']} of {total} answers were given during {_e(step_word(step).lower())}, in "
-            f"{entry['count']} of {entry['denominator']} runs. Make this step more self-sufficient and the "
-            "operator has less to do.", "stats-answers"))
+            f"{entry['count']} of {entry['denominator']} runs.", "stats-answers"))
     top_cause = _top(answers["by_cause"])
     if top_cause:
         cause, entry = top_cause
         cards.append(_insight(
             "Most common reason to pause", str(entry["answers"]), f"pauses: {_e(cause_word(cause).lower())}",
-            f"\"{_e(cause_word(cause))}\" stopped {entry['count']} of {entry['denominator']} runs to ask an "
-            f"operator, {_plural(entry['answers'], 'time', 'times')} in all: the first reason to look at.", "stats-answers"))
+            f"It stopped {entry['count']} of {entry['denominator']} runs.", "stats-answers"))
     proceed = answers["by_decision"].get("proceed")
     if proceed and total:
         cards.append(_insight(
             "Pauses a rule could answer", f"{_percent(proceed['answers'], total)}%",
             "of operator answers were a plain proceed",
-            f"{proceed['answers']} of {total} answers only said go on. A pause that nearly always ends this way is "
-            "a candidate for a rule that answers it, so the run does not stop at all.", "stats-decisions"))
+            f"{proceed['answers']} of {total} answers only said go on.", "stats-decisions"))
     if not cards:
         return ""
-    return _section("stats-focus", "What these runs point at",
-                    "Each card is read from the numbers further down, for all runs. The figures say where runs "
-                    "needed help; they do not say why. That is what the run logs are for.",
-                    '<div class="grid g2 insights">\n' + "\n".join(cards) + "\n</div>")
+    return _section("stats-focus", "Where these runs needed help", "",
+                    '<div class="grid g4 insights">\n' + "\n".join(cards) + "\n</div>", alt=True)
 
 
 # Stacked bars (RSP-B16, RSP-B17) ---------------------------------------------------------------------------------------------
@@ -551,17 +544,14 @@ def _ended(data: dict[str, Any]) -> str:
             rows[i][1].append(f"{n} of {group['runs']}")
     everything = data["groups"]["all_runs"]
     last = everything["by_last_exit"]
-    said = (f"{last['finished']} of {everything['runs']} runs ran to the end. {last['stopped']} were stopped by an "
-            f"operator and {last['paused']} are paused, waiting for an answer.")
+    title = f"{last['finished']} of {everything['runs']} runs ran to the end"
     table = _table("Runs by how their last segment ended", ["Last segment ended"] + [n for _, n in GROUPS], rows)
-    note = ("<p class=\"note\">\"Finished\" counts every run whose last segment ended with the work done, also one an "
-            "operator had stopped and restarted earlier; the headline \"Finished with no operator stop\" leaves those "
-            "out, so it can be lower.</p>")
-    body = (f'<figure class="chart" aria-labelledby="chart-exit">\n<figcaption id="chart-exit">{said}</figcaption>\n'
+    again = last["finished"] - everything["finished_without_operator_stop"]["count"]
+    note = (f'<p class="note">{again} of the finished runs had been stopped by an operator and started again.</p>'
+            if again > 0 else "")
+    body = ('<figure class="chart" aria-labelledby="stats-ended">\n'
             + "\n".join(bars) + f"\n{note}\n</figure>\n" + _details("Show the numbers", table, "table-exit"))
-    return _section("stats-ended", "How runs end",
-                    "Every run ends one of a few ways: it finishes, it waits for an answer, an operator stops it, or it "
-                    "runs out of budget. Each bar is the runs of a group by how their last segment ended.", body)
+    return _section("stats-ended", title, "", body)
 
 
 # Friction: the heat map (RSP-B24 to RSP-B27, RSP-B30, RSP-B31) -------------------------------------------------------------
@@ -652,30 +642,33 @@ def _friction(data: dict[str, Any]) -> str:
         f"{heat_legend()}\n{heat_map('All runs', everything, 'heat-all')}\n"
         + _details("The same map for the last 20 runs and for each engine version of 10 runs or more",
                    '<div class="heat-more">\n' + "\n".join(more) + "\n</div>")
-        + f'\n<h3>What each column counts</h3>\n{_kind_legend(kinds)}\n'
-        + '<p class="note">Every count of every cell, and the maps of the smaller versions, are in '
-          '<a href="#tables-friction">the friction tables</a>.</p>'
+        + "\n" + _details("What each column counts", _kind_legend(kinds))
+        + '\n<p class="note"><a href="#tables-friction">Every count, in tables</a></p>'
     )
-    lede = (f"A run's friction is every time it had to redo work: a retried step, a killed command, a loop back to an "
-            f"earlier step. These runs had {per}, summed over {_plural(len(headline['kinds_summed']), 'kind', 'kinds')}. "
-            "Each cell is the share of the runs that reached a step and had that kind of event there; the stronger "
-            "the colour, the more often. Steps stand in the order the workflow runs them.")
-    return _section("stats-friction", "Which steps had to be repeated", lede, body, alt=True)
+    hot = _hot_cell(everything)
+    title = f"{_e(step_word(hot[0]))} is repeated most" if hot else "Which steps had to be repeated"
+    lede = f"The share of runs that had to redo work at each step. In all, {per}."
+    return _section("stats-friction", title, lede, body, alt=True)
 
 
 # Where an operator steps in (RSP-B36) -------------------------------------------------------------------------------------
 
 
+BARS_SHOWN = 6  # the longest bars of a card; the others stand in a disclosure under them
+
+
 def _bars(title: str, items: list[tuple[str, str, int, int, int]], total: int, slug: str) -> str:
     """Horizontal bars of answers, the largest first: (word, file word, answers, runs, runs of the group)."""
     top = max((a for _, _, a, _, _ in items), default=1)
-    rows = "".join(
+    rows = [
         f'<li><span class="label">{_named(word, raw)}</span>'
         f'<span class="track"><span class="fill" {_w(a, top)}></span></span>'
         f'<span class="value"><strong>{a}</strong> <small>in {runs} of {den} runs</small></span></li>'
-        for word, raw, a, runs, den in items)
+        for word, raw, a, runs, den in items]
+    rest = rows[BARS_SHOWN:]
+    more = "\n" + _details(f"The other {len(rest)}", f'<ul class="hbars">{"".join(rest)}</ul>') if rest else ""
     return (f'<div class="card bars-card" id="{slug}">\n<h3>{title} <small>{total} answers</small></h3>\n'
-            f'<ul class="hbars">{rows}</ul>\n</div>')
+            f'<ul class="hbars">{"".join(rows[:BARS_SHOWN])}</ul>{more}\n</div>')
 
 
 def _answer_items(group: dict[str, Any], field: str, word_of: Any) -> list[tuple[str, str, int, int, int]]:
@@ -709,18 +702,18 @@ def _answers(data: dict[str, Any]) -> str:
     mix = [_stack(f"{name} <small>{g['answers']['answers_total']} answers</small>", _mix_parts(g),
                   g["answers"]["answers_total"]) for key, name in GROUPS for g in [data["groups"][key]]]
     decisions = ('<h3 id="stats-decisions">What the operator decided</h3>\n'
-                 '<p class="note">At each pause the operator chose to go on, retry the step, send the run back to an '
-                 "earlier step, or stop it. The bars show what the operator chose, not whether the choice was right."
+                 '<p class="note">What was chosen, not whether it was right.'
                  + (f" Sent back: {sent}." if sent else "") + "</p>\n"
                  '<figure class="chart" aria-labelledby="stats-decisions">\n' + "\n".join(mix) + "\n</figure>")
     per = group["answers"]["answers_per_run"]
-    lede = (f"A run pauses when it cannot go on by itself, and an operator answers. These runs needed {total} answers"
-            + (f", {per:.1f} per run" if group["runs"] >= THRESHOLD and per is not None else "")
-            + ". The bars show where the answers were given and why the run asked, the largest first.")
+    lede = (f"{total} answers in {_plural(group['runs'], 'run', 'runs')}"
+            + (f", {per:.1f} per run" if group["runs"] >= THRESHOLD and per is not None else "") + ".")
+    top_step = _top(group["answers"]["by_step"])
+    title = f"{_e(step_word(top_step[0]))} stops to ask most often" if top_step else "Where a run stopped to ask"
     body = (f'<div class="grid g2">\n{cards}\n</div>\n'
             + _details("The same bars for the last 20 runs", more)
-            + f"\n{decisions}\n<p class=\"note\">Every count is in <a href=\"#tables-answers\">the answer tables</a>.</p>")
-    return _section("stats-answers", "Where a run stopped to ask", lede, body)
+            + f"\n{decisions}\n<p class=\"note\"><a href=\"#tables-answers\">Every count, in tables</a></p>")
+    return _section("stats-answers", title, lede, body)
 
 
 # Release over release (RSP-B37) -------------------------------------------------------------------------------------------
@@ -744,8 +737,7 @@ def _columns(data: dict[str, Any]) -> str:
         f'<li><span class="col-n">{groups[v]["runs"]}</span><span class="col" {_w(groups[v]["runs"], top)}></span>'
         f'<span class="col-v">{_e(v)}</span></li>' for v in versions)
     return (f'<figure class="chart" aria-labelledby="chart-releases">\n<figcaption id="chart-releases">Runs counted '
-            f"under each engine version, oldest first: {_plural(len(versions), 'release', 'releases')} over the "
-            "period.</figcaption>\n"
+            "under each engine version, oldest first</figcaption>\n"
             f'<ol class="columns" role="img" aria-label="Runs of each engine version">{cols}</ol>\n</figure>')
 
 
@@ -806,20 +798,14 @@ def _compare(data: dict[str, Any]) -> str:
            "</small></li></ul>")
     return (f'<h3>The first and the latest version of 10 runs or more</h3>\n{key}\n<ul class="dumbbells">'
             + "".join(rows) + "</ul>\n"
-            '<p class="note">Each row has its own scale from zero. Engine and workflow versions changed together and '
-            "the tasks of the runs differ, so this shows what the runs of each version needed, not what a version "
-            "caused. From 23 December 2026 some runs used Claude Sonnet 5.6 instead of 5.5 and cost more, so a rise in cost "
-            "after that date is not the engine's alone. Versions of fewer than 10 runs show counts only, in the tables.</p>")
+            '<p class="note">Each row has its own scale from zero. The tasks and the workflow changed too, so this is not '
+            "what a version caused. Since 23 December 2026 some runs use Claude Sonnet 5.6, which cost more here.</p>")
 
 
 def _versions(data: dict[str, Any]) -> str:
     body = (f"{_columns(data)}\n{_compare(data)}\n"
-            '<p class="note">Every figure of every engine and workflow version is in '
-            '<a href="#tables-versions">the version tables</a>.</p>')
-    lede = ("Every run is counted under the engine and workflow versions it started on, so each release gets its own "
-            "figures. The engine shipped often in this period; most releases ran only a couple of runs, too few for a "
-            "rate.")
-    return _section("stats-versions", "The figures, release by release", lede, body, alt=True)
+            '<p class="note"><a href="#tables-versions">Every version, in tables</a></p>')
+    return _section("stats-versions", "The figures, release by release", "", body, alt=True)
 
 
 # How we count (RSP-B11 to RSP-B15) -------------------------------------------------------------------------------------------
@@ -851,15 +837,15 @@ def _method(data: dict[str, Any]) -> str:
                          "range means few runs.")),
         ("Counts only", "a group of fewer than 10 runs shows its counts, never a rate, a per-run value or a median."),
     )
-    dl = "".join(f"<dt>{t}</dt><dd>{d}</dd>" for t, d in terms)
+    dl_block = '<dl class="terms">' + "".join(f"<dt>{t}</dt><dd>{d}</dd>" for t, d in terms) + "</dl>"
     body = (
         '<div class="grid g2 method">\n<div>\n<h3>What the figures are</h3>\n<div class="disclaimer">\n'
         "<p><strong>These figures are real and demonstrative.</strong> They are computed from the published run rows "
-        "of this project's own development runs: a small sample from one project, shown to make visible how much "
-        "supervision the runs needed, not a benchmark.</p>\n"
+        "of this project's own development runs. They show how much supervision the runs needed and are not a "
+        "benchmark.</p>\n"
         f"<p>All runs: {_plural(everything['runs'], 'run', 'runs')} on "
-        f"{_plural(everything['machines'], 'machine', 'machines')}. Runs of each version:</p>\n"
-        + "\n".join(lists) +
+        f"{_plural(everything['machines'], 'machine', 'machines')}.</p>\n"
+        + _details("Runs of each version", "\n".join(lists)) +
         "\n<p>An orchestrating agent, not a person, answered the pauses of these runs, so human in the loop is "
         "measured as operator answers.</p>\n</div>\n"
         '<h3>Not measured yet</h3>\n<ul class="not-measured">\n'
@@ -874,11 +860,11 @@ def _method(data: dict[str, Any]) -> str:
         f'to {_date(period["end"])}. The counting rules are in '
         '<a href="https://github.com/dbr0vskyi/tempergraph/blob/main/site/tools/run-stats-counting-rules.md">'
         "run-stats-counting-rules.md</a>.</p>\n</div>\n"
-        f'<div>\n<h3>The words on this page</h3>\n<dl class="terms">{dl}</dl>\n</div>\n</div>'
+        f'<div>\n<h3>The words on this page</h3>\n{_details("Eight definitions", dl_block)}\n</div>\n</div>'
     )
     return _section("stats-method", "How this is counted",
-                    "Every number on this page comes from one data file that the engine writes from the published run "
-                    "rows, and from nothing else. Here is what the numbers are, and what they leave out.", body)
+                    "Every number comes from one file that the engine writes from the published run rows.", body,
+                    alt=True)
 
 
 # Every number in tables (RSP-B16, RSP-B24, RSP-B28, RSP-B32) ---------------------------------------------------------------
@@ -972,8 +958,7 @@ def _tables(data: dict[str, Any]) -> str:
     ]
     body = "\n".join(f'<h3 id="{slug}">{title}</h3>\n{_details("Show the table", table)}' for slug, title, table in parts)
     return _section("stats-tables", "Every number, in tables",
-                    "The charts above draw from these tables. Each figure has its count and its denominator.", body,
-                    alt=True)
+                    "The charts draw from these.", body)
 
 
 def render(data: dict[str, Any]) -> str:
@@ -987,14 +972,8 @@ def _yours() -> str:
     return (
         '<section class="stats-page stats-cta" aria-labelledby="stats-yours">\n<div class="wrap">\n<div class="cta-card">\n'
         '<div>\n<h2 id="stats-yours">You get the same numbers for your own workflow</h2>\n'
-        "<p>Nothing on this page is special to temperspec. Every workflow that runs on tempergraph records the same "
-        "pauses, answers, retries, loops, cost and time, per step and per release. <code>tempergraph report</code> "
-        "reads them on your machine, and <code>tempergraph aggregate</code> turns published run rows into the data "
-        "file behind this page.</p>\n"
-        "<p>Why record it at all: in METR's randomised trial of early 2025, experienced developers took 19% longer "
-        "with AI tools and afterwards still believed they had been 20% faster "
-        '(<a href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/">METR, 10 July 2025</a>; '
-        "METR has since marked the slowdown figure out of date). How a run felt is not a measure of it.</p>\n</div>\n"
+        "<p>Every workflow that runs on tempergraph records them. <code>tempergraph report</code> reads them on your "
+        "machine; <code>tempergraph aggregate</code> turns published runs into the file behind this page.</p>\n</div>\n"
         '<div class="ctas">\n<a class="btn btn-primary" href="../docs/getting-started/index.html">Get started</a>\n'
         '<a class="btn btn-line" href="../build-a-workflow/index.html">Build a workflow</a>\n</div>\n'
         "</div>\n</div>\n</section>\n"

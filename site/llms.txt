@@ -4,7 +4,7 @@
 
 ## Start
 
-- [Home]({site}): what it is and is not (`#what`), the problem it solves, what checks, judges, gates, scoring and evals are for (`#problem`), how much freedom each step gets (`#dial`), which jobs it runs (`#features`), how far self-improvement has come (`#improve`), measured results, when to use something else (`#fit`), how to start
+- [Home]({site}): what tempergraph is, a workflow drawn as a graph next to the code that defines it, what each kind of part does, one real run on its clock (`#a-real-run`), how often checks sent work back or stopped to ask over 203 tasks, example workflows, how to start (`#start`)
 - [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
 - [temperspec]({site}temperspec/): a coding workflow on tempergraph, from a task's acceptance criteria through specs and a plan that names the proof to tested code and a branch or draft pull request, with what 203 tasks cost and what is not shown yet
 - [Run statistics]({site}stats/): what the engine measures about a workflow, shown on the project's own temperspec runs: how runs end, friction by step and kind, where an operator steps in and why, what to fix first, and the figures by engine version, with counts, denominators and what is not measured
@@ -15,6 +15,7 @@
 - [README](https://github.com/dbr0vskyi/tempergraph/blob/main/README.md): quick start, features, CLI, roadmap
 - [Documentation]({site}docs/): the guides and the CLI reference, with search
 - [Getting started]({site}docs/getting-started/): install tempergraph and the example workflows, then make a first run
+- [How tempergraph works]({site}docs/how-it-works/): the architecture, the eleven kinds of step, the life of a run, a gate, pause and resume, the files of a workflow and the improvement loop, each with a diagram described in words
 - [Workflows, agents and the dial]({site}docs/workflows-and-agents/): how a workflow differs from an agent, what is the same on every run, and the kinds of step from most fixed to most free
 - [Running workflows]({site}docs/running-workflows/): start runs, wait for them, read why one paused and answer it
 - [Authoring workflows]({site}docs/authoring-workflows/): create a workflow from what a good result is, with its checks and judges

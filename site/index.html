@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <!-- include: head -->
+<link rel="stylesheet" href="{root}assets/line.css">
 <title>tempergraph: an open-source workflow engine for AI agents</title>
 <meta name="description" content="tempergraph is an open-source workflow engine for AI agents. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.">
 <link rel="canonical" href="{site}">
@@ -33,383 +34,106 @@
 <body>
 <!-- include: header -->
 
-<main id="main" class="home">
-
-<section class="h-hero">
-  <div class="wrap">
-    <h1><span>The agent says it’s done.</span> <span>What checked it?</span></h1>
-    <p class="h-is"><b>tempergraph is an open-source workflow engine for AI agents.</b> You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.</p>
-    <div class="h-hero-grid">
-      <div class="h-pitch">
-        <p>You install it on your computer, and use it from a terminal or by asking Claude Code.</p>
-        <div class="ctas">
-          <a class="btn btn-dark" href="#start">Run your first workflow</a>
-          <a class="btn btn-line" href="#what">What is it, exactly?</a>
-        </div>
-        <p class="h-small">Free. Needs Claude Code, Anthropic’s AI coding assistant. Early version: things will still change.</p>
-      </div>
-
-      <figure class="run" data-run>
-        <div class="run-track" aria-hidden="true">
-          <span class="rn"><i></i><b>Agent</b><small>does the work</small></span>
-          <span class="rn by-script"><i></i><b>Script</b><small>same rules every time</small></span>
-          <span class="rn by-judge"><i></i><b>Judge</b><small>a second AI reads it</small></span>
-          <span class="rn by-you"><i></i><b>You</b><small>settle the rest</small></span>
-          <span class="rn"><i></i><b>Done</b><small>with a record</small></span>
-          <em class="run-token"></em>
-        </div>
-        <div class="run-body">
-          <div class="run-doc">
-            <p class="run-title">What’s new in version 1.2</p>
-            <p class="run-h">Added</p>
-            <p>Export a report as <span class="run-pdf"><del>PDF</del> <ins>CSV</ins></span></p>
-            <p class="run-h run-changed"><ins>Changed</ins></p>
-            <p><span class="run-retry">Failed requests are no longer retried</span></p>
-            <p class="run-h">Fixed</p>
-            <p>The date filter keeps the last day</p>
-            <p class="run-h">Removed</p>
-            <p>The old API</p>
-          </div>
-          <ol class="run-log">
-            <li data-at="0"><b>Agent</b> The notes are ready.</li>
-            <li data-at="1" class="by-script back"><b>Script</b> The heading “Changed” is missing.</li>
-            <li data-at="0"><b>Agent</b> Adds it.</li>
-            <li data-at="2" class="by-judge back"><b>Judge</b> It says PDF. The change added CSV.</li>
-            <li data-at="0"><b>Agent</b> Corrects it.</li>
-            <li data-at="2" class="by-judge"><b>Judge</b> I can’t confirm the line about retries.</li>
-            <li data-at="3" class="by-you"><b>You</b> I looked. It’s true.</li>
-            <li data-at="4"><b>Done</b> Two mistakes fixed, one question asked.</li>
-          </ol>
-        </div>
-        <figcaption><span>An example, based on the release-notes workflow that comes with tempergraph. The judge is a second AI that didn’t do the work.</span> <button type="button" class="run-play" hidden>Pause</button></figcaption>
-      </figure>
-    </div>
+<main id="main" class="line">
+<section class="l-hero l-wrap" aria-labelledby="h1">
+  <div class="l-say">
+    <h1 id="h1">An open-source workflow engine for AI agents</h1>
+    <p>Agents say “done” when the work isn’t. You describe a job as a graph of steps. It runs Claude Code through them, checks each result, then goes on, goes back or asks you.</p>
+    <p class="l-form">A free command-line tool and Claude Code plugin for macOS and Linux. Built on LangGraph. Early version.</p>
+    <p class="l-act"><a class="l-go" href="#start">Get started</a><a class="l-gh" href="https://github.com/dbr0vskyi/tempergraph">GitHub</a></p>
   </div>
+  <figure data-flow role="group" aria-labelledby="alt1">
+    <div class="visually-hidden" id="alt1">
+      <p>The doc-refresh workflow drawn as a graph, each part joined by a line to the line of code that defines it. The command tempergraph run doc-refresh starts it. A script makes the outline and a check follows. Claude Code writes the draft, then a check and a judge read it. If either finds a problem, the work goes back to draft to try again. A branch sends a minor rewrite straight to done and a major one to review. Claude Code reviews it, a judge checks that, and the run asks you. From there it goes to done or back to draft.</p>
+    </div>
+    <!-- include: home-hero -->
+    <button class="l-pause" type="button" aria-label="Pause the run in the drawing">Pause</button>
+  </figure>
 </section>
 
-<section class="alt" id="what">
-  <div class="wrap">
-    <h2>What it is, and what it isn’t</h2>
-    <dl class="fit is-it">
-      <div><dt>A harness?</dt><dd><b>No.</b> Claude Code is the harness. tempergraph runs it, one fresh session per agent step.</dd></div>
-      <div><dt>A library?</dt><dd><b>In part.</b> It’s a command-line tool and a Claude Code plugin. You write workflows with its Python library, or have Claude write them.</dd></div>
-      <div><dt>A platform?</dt><dd><b>No.</b> No account and no server. Runs and their records are kept in files on your machine.</dd></div>
-      <div><dt>A magic pill?</dt><dd><b>No.</b> You still have to say what a good result is, and a check can miss things.</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section id="why">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Put your judgment into every run.</h2>
-      <p>You know what good work looks like in your job. Write it down once, and tempergraph checks it on every run. The routine decisions get settled without you, so you can hand over more work and look at the runs that need you.</p>
+<section class="l-real l-white" id="a-real-run" aria-labelledby="h2">
+  <div class="l-wrap" data-clock>
+    <div class="l-tale">
+      <h2 id="h2"><span>The agent said “done”.</span> <span>One of its tests tested nothing.</span></h2>
+      <p>On 30 November an agent finished a small task on this project. One of its 43 tests could never fail. A script and a judge let it pass. A fresh reviewer, whose one job is to look for problems, sent it back.</p>
+      <div class="l-t43"><!-- include: home-tests --><p>43 tests, one of them empty</p></div>
     </div>
-    <div class="tally" id="measured">
-      <div>
-        <h3>Most of the back-and-forth isn’t yours.</h3>
-        <p>I build tempergraph with its own coding workflow. Over 203 tasks, this is how often work was sent back to be fixed, and how often a run stopped for an answer. 160 of the tasks finished.</p>
-        <dl class="tally-key">
-          <div><dt>1,582</dt><dd>times sent back with the reason, and tried again without asking</dd></div>
-          <div class="k-ask"><dt>410</dt><dd>stops for an answer. Another AI, which I put in charge, gave nearly all of them</dd></div>
-        </dl>
-      </div>
-      <figure class="squares">
-        <figcaption><b>How often did a task stop?</b> One square is one task.</figcaption>
-        <div class="squares-cols" role="img" aria-label="44 tasks never stopped, 60 tasks stopped once, 34 tasks stopped 2 times, 25 tasks stopped 3 times, 21 tasks stopped 4 times, 6 tasks stopped 5 times, 8 tasks stopped 6 times, 5 stopped 7 times or more."><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>0</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>1</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>2</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>3</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>4</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><b>5</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><b>6</b></div><div><span aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><b>7+</b></div></div>
-        <p class="h-small">stops for an answer</p>
-      </figure>
-    </div>
-    <p class="h-small tally-src">Coding on this project, recorded on my main machine from 25 November to 25 December 2026. A task here is one run. Some stops were real questions, others were spent tries or a problem with the machine. Some defects still got past the checks. <a href="stats/index.html">Statistics</a> · <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats">Raw records</a></p>
-  </div>
-</section>
-
-<section class="alt" id="problem">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Telling an agent to check its work isn’t a check.</h2>
-      <p>The agent still decides whether it did. These are the ways that goes wrong, and the part that answers each one.</p>
-    </div>
-    <div class="parts" id="how">
-      <div class="part">
-        <p class="part-why">It skips what you asked for.</p>
-        <div><h3 class="by-script">A check</h3><p>A small program looks, every time. It can’t be talked out of it.</p>
-          <details><summary>More</summary><p>The engine runs it after the agent, at no model cost. It answers yes-or-no questions: does the file exist, do the tests pass, are the four headings there?</p></details></div>
-      </div>
-      <div class="part">
-        <p class="part-why">Everything is there, and it’s wrong.</p>
-        <div><h3 class="by-judge">A judge</h3><p>A second AI reads the result against what you wrote down as good.</p>
-          <details><summary>More</summary><p>It’s a separate model session. It didn’t do the work, treats the agent’s own report as claims to verify, and can’t edit anything. It gets only what a script can’t check, because a judge can be wrong too.</p></details></div>
-      </div>
-      <div class="part">
-        <p class="part-why">It fails. Now what?</p>
-        <div><h3>A gate</h3><p>A fixed rule picks the next move: go on, try again, go back, or ask.</p>
-          <details><summary>More</summary><p>The findings go along with the retry, so the agent knows what to fix. The rule is code, so the agent doing a step can’t skip its check or pass its own work.</p></details></div>
-      </div>
-      <div class="part">
-        <p class="part-why">It runs all night.</p>
-        <div><h3>Limits</h3><p>You set how many tries it gets, and you can cap what it spends. Then it stops.</p>
-          <details><summary>More</summary><p>When a step has used up its tries, the run stops and asks, unless you told it to end there. No spending cap is set by default. If you set one, no new attempt starts once it’s reached. It keeps its place, so you can answer tomorrow.</p></details></div>
-      </div>
-      <div class="part">
-        <p class="part-why">Someone asks why this was accepted.</p>
-        <div><h3>A record</h3><p>Every check and every answer is written down.</p>
-          <details><summary>More</summary><p>They’re files on your machine: what each session did, what it cost as Claude Code reports it, what checked it, and who let it through.</p></details></div>
-      </div>
-      <div class="part">
-        <p class="part-why">You changed the instructions. Did it help?</p>
-        <div><h3>Scoring and evals</h3><p>You can test the judge, and test a change before you keep it.</p>
-          <details><summary>More</summary><p>Scoring: mark some of a judge’s verdicts right or wrong, and the engine shows how often it agrees with you. Evals: run the old version and the new one on the same example jobs, and compare. Both are built. None of my own judges has passed its bar yet, and I haven’t used the comparison on real work.</p></details></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="h-dark" id="story-i288">
-  <div class="wrap">
-    <div class="h-story">
-      <h2>43 tests passed. One of them tested nothing.</h2>
-      <div>
-        <p>On 30 November an agent finished a small task on this project and marked everything “done”. One of its tests was there to prove that the program stays safe when saving fails. In one case, nothing ever failed. It was a fire drill where the alarm never rang.</p>
-        <p>The first script and the first judge let it through. The next step didn’t: a fresh reviewer whose one job is to look for problems. The work went back and was fixed.</p>
-      </div>
-    </div>
-    <figure class="real" data-reveal>
-      <figcaption><b>The real run, 11 minutes from start to finish</b></figcaption>
-      <ol><li class="by-script" style="--t:0.0432;--n:0"><time>0:29</time><b>Sent back</b><span>The task note mentions a folder it hadn’t listed.</span></li><li class="by-you" style="--t:0.4033;--n:1"><time>4:31</time><b>Stopped to ask</b><span>A test command can’t start. It gets an answer in 34 seconds.</span></li><li class="by-judge" style="--t:0.7336;--n:2"><time>8:13</time><b>Sent back</b><span>A fresh reviewer finds the test that proves nothing.</span></li><li style="--t:0.8452;--n:3"><time>9:28</time><b>Fixed</b><span>The test now fails if the alarm doesn’t ring.</span></li><li style="--t:1.0;--n:4"><time>11:12</time><b>Done</b><span>Checked once more and handed over.</span></li></ol>
-      <p class="h-small">The times come from the run’s commits and records. Two smaller retries aren’t marked, and an agent gave the answer at the stop. The run cost $2.89, of which the reviewer cost $0.37.</p>
-      <details><summary>See the actual lines</summary>
-        <ol class="trail">
-          <li><b>The agent’s report</b>
-            <pre>AC 1 | done
-AC 2 | done
-AC 3 | done
-… passed in my own earlier run (43 tests, one process)</pre></li>
-          <li class="by-judge"><b>The review</b> <a href="https://github.com/dbr0vskyi/tempergraph/commit/b4e8ceff531251358e79503ff3c158b762965c89">b4e8cef</a>
-            <pre>… the case passes without injecting any failure.</pre></li>
-          <li class="by-script"><b>The fix</b> <a href="https://github.com/dbr0vskyi/tempergraph/commit/bace8ffa595a6919c831a79a0450e592b2987d4a">bace8ff</a>
-            <pre>+ assert injected and set(injected) == {"S9"}</pre></li>
-        </ol>
-      </details>
+    <figure class="l-clock" role="group" aria-labelledby="alt2">
+      <div class="visually-hidden" id="alt2"><p>The run on its own clock, 11 minutes 12 seconds from start to finish.</p><ul><li>0:29, script, sent back: the task note names a folder it hadn’t listed.</li><li>4:31, stop, asked: a test command can’t start. Answered in 34 seconds.</li><li>8:13, fresh reviewer, sent back: finds the test that proves nothing.</li><li>9:28, agent, fixed: the test now does its job.</li><li>11:12, done: checked once more and handed over.</li></ul></div>
+      <!-- include: home-clock -->
     </figure>
-  </div>
-</section>
-
-<section id="dial">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Choose how much freedom each step gets.</h2>
-      <p>In a workflow, code decides what happens next. With an agent, the model does. In tempergraph the path between steps is code, and inside a step an agent can work as freely as you allow. You set that step by step.</p>
-    </div>
-    <div class="dial" data-dial>
-      <div class="dial-side">
-        <svg class="knob" viewBox="0 0 300 240" aria-hidden="true"><path class="knob-arc" d="M24.5 109.2A132 132 0 0 1 275.5 109.2"/><g class="knob-ticks"><path d="M51.1 117.9L34.0 112.3"/><path d="M88.9 65.9L78.3 51.3"/><path d="M150.0 46.0L150.0 28.0"/><path d="M211.1 65.9L221.7 51.3"/><path d="M248.9 117.9L266.0 112.3"/></g><circle class="knob-face" cx="150" cy="150" r="88"/><path class="knob-needle" d="M150 150V74"/></svg>
-        <div class="dial-ends" aria-hidden="true"><span>fixed</span><span>free</span></div>
-        <input type="range" min="0" max="4" step="1" value="1" aria-label="How much freedom the step gets" hidden>
-      </div>
-      <ol class="stops">
-        <li class="stop" data-stop="0">
-          <svg viewBox="0 0 300 142" role="img" aria-label="A straight line from start to check."><path class="band" d="M20 52H262V68H20z"/><path class="path" pathLength="1" d="M20 60H262"/><circle class="start" cx="20" cy="60" r="6"/><text x="14" y="134">start</text><text x="288" y="134" text-anchor="end">check</text><path class="gate" d="M274 46l14 14-14 14-14-14z"/></svg>
-          <div><h3>Nothing left to a model</h3><p>Your code does it, the same way every time.</p><p class="stop-eg"><b>For example</b> Collect the changes since the last release.</p><p class="h-small">In the package: <code>Script</code></p></div>
-        </li>
-        <li class="stop" data-stop="1">
-          <svg viewBox="0 0 300 142" role="img" aria-label="A slightly winding path in a narrow lane."><path class="band" d="M20 42H262V78H20z"/><path class="path" pathLength="1" d="M20 60C50 44 70 76 102 62S160 46 190 60 236 70 262 60"/><circle class="start" cx="20" cy="60" r="6"/><text x="14" y="134">start</text><text x="288" y="134" text-anchor="end">check</text><path class="gate" d="M274 46l14 14-14 14-14-14z"/></svg>
-          <div><h3>One small task</h3><p>An agent does one narrow thing, with few tools.</p><p class="stop-eg"><b>For example</b> Turn those changes into readable notes.</p><p class="h-small">In the package: <code>Step</code></p></div>
-        </li>
-        <li class="stop" data-stop="2">
-          <svg viewBox="0 0 300 142" role="img" aria-label="Three lanes side by side, each with its own check."><path class="band" d="M20 12H232V36H20zM20 48H232V72H20zM20 84H232V108H20z"/><path class="path" pathLength="1" d="M20 24C60 14 90 34 130 24S200 18 228 24"/><path class="path" pathLength="1" d="M20 60C60 70 90 50 130 60S200 66 228 60"/><path class="path" pathLength="1" d="M20 96C60 86 90 106 130 96S200 92 228 96"/><path class="gate" d="M232 17l7 7-7 7-7-7zM232 53l7 7-7 7-7-7zM232 89l7 7-7 7-7-7z"/><path class="join" d="M239 24L262 56M239 60H262M239 96L262 64"/><circle class="start" cx="20" cy="60" r="6"/><text x="14" y="134">start</text><text x="288" y="134" text-anchor="end">check</text><path class="gate" d="M274 46l14 14-14 14-14-14z"/></svg>
-          <div><h3>The same task, over a list</h3><p>One agent per item. Each result is checked on its own.</p><p class="stop-eg"><b>For example</b> Read every part of a system before changing it.</p><p class="h-small">In the package: <code>Map</code></p></div>
-        </li>
-        <li class="stop" data-stop="3">
-          <svg viewBox="0 0 300 142" role="img" aria-label="Three paths leave one start, and one is taken to the check."><path class="band" d="M20 8H262V112H20z"/><path class="path thin" pathLength="1" d="M20 60C60 10 120 14 200 26"/><path class="path thin" pathLength="1" d="M20 60C60 110 120 106 200 94"/><path class="path" pathLength="1" d="M20 60C70 44 110 78 150 60S230 60 262 60"/><circle class="start" cx="20" cy="60" r="6"/><text x="14" y="134">start</text><text x="288" y="134" text-anchor="end">check</text><path class="gate" d="M274 46l14 14-14 14-14-14z"/></svg>
-          <div><h3>Several agents, one question</h3><p>They try the same job and a fixed rule keeps the best, or they each answer and the answers are summed up or voted on.</p><p class="stop-eg"><b>For example</b> Compare three attempts at a hard change.</p><p class="h-small">In the package: <code>Council, Contest</code>. Each has passed one small live run so far.</p></div>
-        </li>
-        <li class="stop" data-stop="4">
-          <svg viewBox="0 0 300 142" role="img" aria-label="A path that wanders over a wide area and still ends at the check."><path class="band" d="M20 4H262V116H20z"/><path class="path" pathLength="1" d="M20 60C40 10 80 8 86 44S50 100 92 104 132 40 118 22 178 6 176 50 130 82 160 104 222 100 214 66 190 22 226 20 246 60 262 60"/><circle class="start" cx="20" cy="60" r="6"/><text x="14" y="134">start</text><text x="288" y="134" text-anchor="end">check</text><path class="gate" d="M274 46l14 14-14 14-14-14z"/></svg>
-          <div><h3>A whole job in one step</h3><p>The agent decides how to do it, with the tools you allow. The result still has to pass.</p><p class="stop-eg"><b>For example</b> Build a feature, then run the tests.</p><p class="h-small">In the package: <code>Step, wide tools</code></p></div>
-        </li>
-      </ol>
-    </div>
-    <div class="mix">
-      <div>
-        <h3>One real workflow, set step by step</h3>
-        <p>These are the main steps of <a href="temperspec/index.html">temperspec</a>, my coding workflow. Two of them are open: settling the design and writing the code. The rest are on a short lead.</p>
-        <p>The path and the rules are fixed. The model isn’t, so what it does inside a step can still surprise you, and a judge can be wrong. That’s why a script checks first whatever a script can.</p>
-        <p><a href="docs/workflows-and-agents/index.html">Workflows, agents and the dial</a>: every kind of step</p>
-      </div>
-      <ol class="mix-rows"><li><span>Set up the workspace</span><i aria-hidden="true" style="--at:0"></i><small>A script</small></li><li><span>Work out what’s asked</span><i aria-hidden="true" style="--at:1"></i><small>An agent step</small></li><li><span>Research each gap</span><i aria-hidden="true" style="--at:2"></i><small>An agent per gap</small></li><li><span>Settle the design</span><i aria-hidden="true" style="--at:4"></i><small>An open agent step</small></li><li><span>Write the plan</span><i aria-hidden="true" style="--at:1"></i><small>An agent step</small></li><li><span>Write the code</span><i aria-hidden="true" style="--at:4"></i><small>An open agent step</small></li><li><span>Review it with fresh eyes</span><i aria-hidden="true" style="--at:1"></i><small>An agent step</small></li><li><span>Decide on the findings</span><i aria-hidden="true" style="--at:0"></i><small>A script</small></li></ol>
+    <div class="l-after">
+      <p>Times from the run’s commits and records. Two smaller retries aren’t marked. An agent gave the answer.</p>
+      <p class="l-links"><a href="https://github.com/dbr0vskyi/tempergraph/commit/b4e8ceff531251358e79503ff3c158b762965c89">The review</a><a href="https://github.com/dbr0vskyi/tempergraph/commit/bace8ffa595a6919c831a79a0450e592b2987d4a">The fix</a></p>
+      <p class="l-play"><button class="l-pause" type="button" aria-label="Pause the clock">Pause</button></p>
     </div>
   </div>
 </section>
 
-<section id="features">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Release notes, a stale guide, a coding task: one engine.</h2>
-      <p>A workflow lists the steps and what good means after each one. The engine knows nothing else about the job, so the parts above come with every workflow you write. Three exist today. The weekly report is an idea, to show what you’d write down for a job with no code in it.</p>
-    </div>
-    <div class="scroll-x" tabindex="0" role="region" aria-label="Workflows compared">
-    <table class="jobs">
-      <thead><tr><td></td><th scope="col">Release notes</th><th scope="col">Refresh a document</th><th scope="col"><a href="temperspec/index.html">Coding task</a></th><th scope="col" class="yours">Weekly report <small>not built</small></th></tr></thead>
-      <tbody>
-        <tr><th scope="row">Steps</th><td data-job="Release notes">Write the notes</td><td data-job="Refresh a document">Outline, rewrite, review</td><td data-job="Coding task">Triage, specs, plan, code, review</td><td class="yours" data-job="Weekly report (not built)">Collect the numbers, write, review</td></tr>
-        <tr><th scope="row" class="by-script">A script decides</th><td data-job="Release notes">The four headings are there, in order</td><td data-job="Refresh a document">No heading was lost</td><td data-job="Coding task">The tests that prove each criterion exist and pass</td><td class="yours" data-job="Weekly report (not built)">Every figure matches the source sheet</td></tr>
-        <tr><th scope="row" class="by-judge">A judge decides</th><td data-job="Release notes">Every entry matches its change; none is missing</td><td data-job="Refresh a document">Every rewritten statement is true of the repository today</td><td data-job="Coding task">The specs, plan and code do what the task asked</td><td class="yours" data-job="Weekly report (not built)">The summary says what the figures say</td></tr>
-        <tr><th scope="row" class="by-you">You decide</th><td data-job="Release notes">What the judge can’t confirm</td><td data-job="Refresh a document">Whether a major rewrite is ready to keep</td><td data-job="Coding task">Questions only the owner can answer, and the merge</td><td class="yours" data-job="Weekly report (not built)">Whether it goes out</td></tr>
-        <tr><th scope="row">So far</th><td data-job="Release notes">Example, run for real a few times</td><td data-job="Refresh a document">Example, run for real a few times</td><td data-job="Coding task">203 tasks on this project</td><td class="yours" data-job="Weekly report (not built)"><a href="build-a-workflow/index.html">How to build one</a></td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="h-after">It fits work that an agent can do with files and commands, and whose result you can describe. The three real ones work on a git repository, but a run can also live in a plain folder.</p>
-  </div>
-</section>
-
-<section id="fit">
-  <div class="wrap h-fit">
-    <div class="h-head">
-      <h2>Do you need it?</h2>
-      <p>Often you don’t. It’s for a job that comes back every week, where someone else relies on the result and you’d otherwise check it by hand.</p>
-    </div>
-    <dl class="fit">
-      <div><dt>A one-off task you’ll read yourself</dt><dd>One Claude Code session is enough. You’re the check.</dd></div>
-      <div><dt>You want a finished method, or a service that hosts it all</dt><dd>Use one. tempergraph gives you parts and three examples. You run them on your own machine and decide what good means.</dd></div>
-      <div><dt>You’d rather write the gates yourself</dt><dd>Use <a href="https://docs.langchain.com/oss/python/langgraph/overview">LangGraph</a>, which tempergraph is built on.</dd></div>
-      <div class="us"><dt>A job you repeat, held to your own standard</dt><dd>tempergraph. You write down what good means once, and every run is held to it and recorded.</dd></div>
-    </dl>
-  </div>
-</section>
-
-<section class="alt" id="approach">
-  <div class="wrap h-open">
-    <div>
-      <h2>It’s an engine you build on.</h2>
-      <h3>Not a factory</h3>
-      <p>You decide what “good” means. tempergraph lets you build the workflows that hold agents to it, by your standards. If those are factories, you could call it a meta factory: a factory for building your own.</p>
-      <h3>Every part is a file you can open</h3>
-      <p>That goes for prompts, criteria, checks and the judge’s instructions. The one shown here is a whole judge. If it’s too strict for you, edit it.</p>
-      <h3>Free, but the model isn’t</h3>
-      <p>There’s no account and no paid tier. Steps run in your own Claude Code and count against your plan or API bill. A small release-notes run cost about $0.16 with its review. A coding task with the pull-request workflow had a median of about $20, as Claude Code reports it.</p>
-      <p class="h-small">Claude Code is the only agent it can run today. Others are planned.</p>
-      <h3>Know this before your first run</h3>
-      <p>By default, tempergraph files problems it finds as GitHub issues, from your account. Problems with the engine go to the public tempergraph repository, whichever workflow you run, and so do problems with the coding workflow. They hold ids, numbers, the task’s name and machine details, never your prompts or code. <code>--dry-run</code> turns it off for a run.</p>
-    </div>
-    <div class="files" data-files>
-      <div class="files-bar" role="group" aria-label="Files of the release-notes workflow">
-        <button type="button" aria-pressed="true" data-file="judge">judges/draft.md</button>
-        <button type="button" aria-pressed="false" data-file="good">outcome.json</button>
-        <button type="button" aria-pressed="false" data-file="check">checks.py</button>
-      </div>
-      <pre data-name="judge"><b># Stance</b>
-
-Verify the release notes against the repository's
-history. Trust the history, not the notes' own claims.
-
-<b># Brief</b>
-
-Read `notes.md`. The check's evidence lists the changes
-since the last tag, one per line with its short commit
-id; that list is the repository's history, so do not
-look for it in `.git`. Compare each change with the
-entry that names its commit id, and each entry with
-its change.</pre>
-      <pre data-name="good">"statement": "Release notes that cover every merged
-  change since the last tag, faithfully.",
-
-"criteria": [
-  { "id": "rn-sections",
-    "verified_by": "<b>check</b>",
-    "text": "The notes have the template's four
-      headings in order" },
-  { "id": "rn-faithful",
-    "verified_by": "<b>judge</b>",
-    "text": "Every entry matches what its merged
-      change did" }
-]</pre>
-      <pre data-name="check">HEADINGS = ("# Added", "# Changed",
-            "# Fixed", "# Removed")
-
-<b>def draft_check(ctx):</b>
-    …
-    found = [h for h in lines if h in HEADINGS]
-    if tuple(found) == HEADINGS:
-        return CheckResult(result="PASS", …)
-    return CheckResult(result="FAIL", …)</pre>
-      <p>From <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/release-notes-tgraph">release-notes-tgraph</a>. The judge is whole, the other two are trimmed.</p>
-    </div>
-  </div>
-</section>
-
-<section id="improve">
-  <div class="wrap h-improve">
-    <div>
-      <h2>Does it improve itself? Partly.</h2>
-      <p>This is the part I’m building it for: a workflow that needs me less each month.</p>
-      <p><strong>Today it finds its own problems.</strong> After a run, the engine groups what went wrong by cause and files the ones that pass its rules as GitHub issues. It has filed about 60 on this project. At least three fixes trace back to them.</p>
-      <p><strong>Once, it drafted the fix.</strong> Agents kept re-running the whole test suite by hand, which is slow. I started the drafting myself, and it changed two lines of its own prompt.</p>
-      <p><strong>It hasn’t yet proved that a change helped.</strong> The part that runs the old version against the new one on the same cases is built, and has never been used on real work. Whatever it proposes, you decide what gets merged.</p>
-      <p><a href="docs/improving-workflows/index.html">How the improvement loop works</a></p>
-    </div>
-    <figure class="dots">
-      <figcaption><b>Runs where an agent re-ran the whole suite by hand</b></figcaption>
-      <div><span>Before the change: 10 of 29</span><p role="img" aria-label="10 of 29 runs"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
-      <div><span>After: 0 of 6</span><p role="img" aria-label="0 of 6 runs"><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
-      <p class="h-small">Six runs are too few to call it a win, and another change in the same days may have helped. Counted on 2 December 2026.</p>
+<section class="l-doc" aria-labelledby="h3">
+  <div class="l-wrap" data-flow>
+    <h2 id="h3">Work can branch, go back and stop, so it is a graph</h2>
+    <div class="l-how">
+    <figure role="group" aria-labelledby="alt3">
+      <div class="visually-hidden" id="alt3"><p>One document moves through the graph. Outline, a script step, then a check. Draft, a Claude Code step, then a check and a judge. A problem found by either sends it back to draft with the reason; when the tries are spent the run stops and asks you. A branch sends a minor rewrite to done and a major one to review. Review is a fresh Claude Code session, read by a judge. Then the run always stops and asks you: your yes finishes it, or you send it back to draft.</p></div>
+      <!-- include: home-doc -->
     </figure>
+    <ul class="l-why"><!-- include: home-why --></ul>
+    </div>
+    <p class="l-links l-more"><a href="docs/how-it-works/index.html">How it works, in seven drawings</a></p>
+    <div class="l-bar">
+      <h3>Every step leaves a record</h3>
+      <ul class="l-key" aria-label="Colours in the drawing"><li class="l-k1">working</li><li class="l-k2">sent back</li><li class="l-k3">waiting for you</li><li class="l-k4">passed</li></ul>
+      <button class="l-pause" type="button" aria-label="Pause the document's run">Pause</button>
+    </div>
+    <ol class="l-frames"><!-- include: home-frames --></ol>
   </div>
 </section>
 
-<section class="alt" id="start">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Start with a small one.</h2>
-      <p>Setting it up takes someone who’s comfortable in a terminal. If that’s not you, send them this page.</p>
-      <p>You need macOS or Linux, Python 3.11 or newer, git and a signed-in <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>.</p>
-    </div>
-    <div class="h-start">
-      <div>
-        <h3>Install the engine and an example</h3>
-        <div class="code">
-          <div class="bar"><span>terminal</span><button class="copy" type="button">Copy</button></div>
-<pre>claude plugin marketplace add dbr0vskyi/tempergraph
-claude plugin install tempergraph@tempergraph
-claude plugin install release-notes-tgraph@tempergraph
-LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
-"$LAUNCHER" install</pre>
-        </div>
-        <p class="h-small">The last command adds <code>tempergraph</code> to your PATH, so open a new terminal afterwards. <a href="docs/getting-started/index.html">Getting started</a> explains each line.</p>
-        <p><a href="docs/getting-started/index.html#install-with-one-prompt">Or paste one prompt</a> and let Claude Code do the steps, asking before it touches your shell.</p>
-      </div>
-      <div>
-        <h3>Then ask Claude Code</h3>
-        <p class="ask">Run the release-notes workflow for v1.2.</p>
-        <p>It checks the run before spending anything, starts it, and brings every question back to you.</p>
-        <p class="ask">Turn our release checklist into a tempergraph workflow.</p>
-        <p>It interviews you, starting with what a good result is, then writes the files and tests them. <a href="build-a-workflow/index.html">How building one works</a></p>
-      </div>
+<section class="l-saves l-white" aria-labelledby="h4">
+  <div class="l-wrap">
+    <h2 id="h4"><span>One check in five sent the work back.</span> <span>One in twenty stopped to ask.</span></h2>
+    <div role="img" class="l-share" aria-label="8,397 checks split three ways, each stream as thick as its share: 6,411 went on, 1,582 were sent back with the reason and tried again, 404 stopped to ask."><!-- include: home-share --></div>
+    <div class="l-note">
+      <p>203 coding tasks on this project, 25&nbsp;November to 25&nbsp;December 2026. Another AI, which I put in charge, gave nearly all the answers. Some defects still got through.</p>
+      <p class="l-links"><a href="stats/index.html">Statistics</a></p>
     </div>
   </div>
 </section>
 
-<section id="story">
-  <div class="wrap h-by">
-    <div>
-      <h2>Who’s behind this</h2>
-      <!-- author: yevhenii -->
-      <p>Hi, I’m Yevhenii. Chaining model calls was never the hard part. Trusting the result was.</p>
-      <p>Speed you can’t trust isn’t speed: if every result needs a full review, you drown in reviews and the gain is gone. Trust shouldn’t be blind either. What you need is to know where your attention is needed, so you spend it where it counts.</p>
-      <p>The plan is to temper a workflow on your own machine until it needs you less and less, then move it into the pipeline.</p>
-      <p id="roadmap"><a href="https://github.com/dbr0vskyi/tempergraph/issues">What’s planned</a> is in GitHub issues.</p>
-    </div>
-    <div class="latest">
-      <h2>From the blog</h2>
-      <!-- blog: articles -->
-      <p><a href="blog/index.html">All posts</a></p>
-    </div>
+<section class="l-uses" aria-labelledby="h5">
+  <div class="l-wrap">
+    <h2 id="h5">You write the workflow, so it fits your job</h2>
+    <p class="l-lead-in">At each step you say what good means: a rule a script can test, or a sentence for the judge. If those workflows are factories, you could call it a meta factory: a factory for building your own.</p>
+    <ul class="l-four">
+      <li><h3><a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/release-notes-tgraph">Release notes</a></h3><p>Every entry must match its change.</p><div role="img" aria-label="Claude Code drafts, a check and a judge follow, then done. Check and judge can send it back to draft. The run stops and asks you when the judge can’t confirm something."><!-- include: home-g1 --></div></li>
+      <li><h3><a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/doc-refresh-tgraph">Refresh a document</a></h3><p>No heading lost, nothing untrue.</p><div role="img" aria-label="The doc-refresh graph from the first screen, drawn small: outline, draft, branch, review, a stop for you, done."><!-- include: home-g2 --></div></li>
+      <li><h3><a href="temperspec/index.html">A coding task</a></h3><p>Specs, plan, code, review: each one checked.</p><div role="img" aria-label="Triage, a stop to ask the owner’s questions, discovery, plan, code, review, done. A small fix goes from triage straight to code. Review can send work back to code or to plan."><!-- include: home-g3 --></div></li>
+      <li><h3><a href="build-a-workflow/index.html">Yours</a></h3><p>Tell Claude what good is. It drafts the workflow with you.</p><div role="img" aria-label="A graph in dashed outline, not there yet."><!-- include: home-g4 --></div></li>
+    </ul>
   </div>
 </section>
 
+<section class="l-start l-white" id="start" aria-labelledby="h6">
+  <div class="l-wrap">
+    <h2 id="h6">It runs on your computer, through your own Claude Code</h2>
+    <div class="l-parts" role="img" aria-label="Inside your computer: your workflow, Python and prompts in a folder, is read by tempergraph, which runs the graph, checks and decides. It starts Claude Code, one fresh session per agent step or judge, and writes records, files on your machine."><!-- include: home-parts --></div>
+    <p class="l-plain">No account, no server, no paid tier. Claude Code counts against your own plan. It is no magic pill: you say what good is, and a check can miss things.</p>
+    <div class="l-do">
+      <div class="l-cmds code"><button class="copy" type="button">Copy</button><pre tabindex="0" aria-label="Commands to install"><code><span>claude plugin marketplace add dbr0vskyi/tempergraph</span>
+<span>claude plugin install tempergraph@tempergraph</span>
+<span>claude plugin install release-notes-tgraph@tempergraph</span>
+<span>LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph <i>| sort -V | tail -1)</i></span>
+<span>"$LAUNCHER" install</span></code></pre></div>
+      <div class="l-next"><p class="l-ask">Then ask Claude Code: “Run the release-notes workflow for v1.2.”</p>
+      <p>You need Python 3.11 or newer, git and a signed-in Claude Code. Problems it finds are filed as GitHub issues from your account; <code>--dry-run</code> turns that off.</p>
+      <p class="l-links"><a href="docs/getting-started/index.html">Getting started, line by line</a></p></div>
+    </div>
+  </div>
+</section>
 </main>
 
 <!-- include: footer -->
+<script src="{root}assets/line.js"></script>
 </body>
 </html>

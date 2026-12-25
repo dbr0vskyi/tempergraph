@@ -1,4 +1,4 @@
-// tempergraph site: theme toggle, phone menu, copy buttons, docs search, the run and the dial on the home page, the file tabs. The pages read fully without it.
+// tempergraph site: theme toggle, phone menu, copy buttons, docs search. The home page's drawings move with line.js. The pages read fully without it.
 (function () {
   var root = document.documentElement;
   root.classList.add("js");
@@ -51,91 +51,6 @@
           setTimeout(function () { b.textContent = "Copy"; }, 1600);
         });
       });
-    });
-
-    // Home page: the run in the first screen plays once when it comes into view; the dial; the files of a workflow.
-    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.querySelectorAll("[data-run]").forEach(function (fig) {
-      if (still) return;
-      var lines = fig.querySelectorAll(".run-log li"), token = fig.querySelector(".run-token"), b = fig.querySelector(".run-play");
-      var last = lines.length - 1, at = 0, timer = null;
-      var show = function (n) {
-        at = n;
-        fig.setAttribute("data-f", n);
-        token.style.setProperty("--at", lines[n].getAttribute("data-at"));
-        lines.forEach(function (l, k) { l.classList.toggle("said", k <= n); l.classList.toggle("now", k === n); });
-      };
-      var stop = function () { clearTimeout(timer); timer = null; b.textContent = at === last ? "Play again" : "Play"; };
-      var next = function () {
-        if (at === last) { stop(); return; }
-        show(at + 1);
-        timer = setTimeout(next, at === last ? 0 : 2300);
-      };
-      var play = function () { if (at === last) show(0); b.textContent = "Pause"; timer = setTimeout(next, 1800); };
-      fig.classList.add("live");
-      b.hidden = false;
-      b.textContent = "Play";
-      show(0);
-      b.addEventListener("click", function () { if (timer) stop(); else play(); });
-      if (!("IntersectionObserver" in window)) { show(last); stop(); return; }
-      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); if (!timer && at === 0) play(); } }, { threshold: .35 });
-      seen.observe(fig);
-    });
-    document.querySelectorAll("[data-reveal]").forEach(function (box) {
-      if (still || !("IntersectionObserver" in window)) return;
-      box.classList.add("wait");
-      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); box.classList.remove("wait"); } }, { threshold: .25 });
-      seen.observe(box);
-    });
-    // The temperspec diagram: a dot takes one route through it, once.
-    document.querySelectorAll(".dg-token").forEach(function (dot) {
-      var route = dot.ownerSVGElement.querySelector(".dg-route");
-      if (still || !route || !("IntersectionObserver" in window)) return;
-      var long = route.getTotalLength(), began = null, follow = true;
-      // On a narrow screen the diagram scrolls sideways: keep the dot in view until the reader scrolls it.
-      var pane = dot.ownerSVGElement.closest(".scroll-x") || dot.ownerSVGElement.parentNode;
-      ["pointerdown", "wheel", "keydown"].forEach(function (n) { pane.addEventListener(n, function () { follow = false; }, { passive: true }); });
-      var step = function (now) {
-        if (began === null) began = now;
-        var p = Math.min(1, (now - began) / 14000), at = route.getPointAtLength(long * p);
-        dot.setAttribute("cx", at.x);
-        dot.setAttribute("cy", at.y);
-        if (follow && pane.scrollWidth > pane.clientWidth) {
-          var d = dot.getBoundingClientRect(), v = pane.getBoundingClientRect();
-          pane.scrollLeft += d.left - v.left - v.width / 2;
-        }
-        if (p < 1) requestAnimationFrame(step);
-      };
-      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); dot.classList.add("go"); requestAnimationFrame(step); } }, { threshold: .5 });
-      seen.observe(pane);
-    });
-    document.querySelectorAll("[data-dial]").forEach(function (box) {
-      var range = box.querySelector("input"), stops = box.querySelectorAll(".stop");
-      var turn = function () {
-        box.style.setProperty("--v", range.value);
-        stops.forEach(function (s, k) { s.classList.toggle("on", k === +range.value); });
-        range.setAttribute("aria-valuetext", stops[+range.value].querySelector("h3").textContent);
-      };
-      range.hidden = false;
-      range.addEventListener("input", turn);
-      var knob = box.querySelector(".knob");
-      var point = function (e) {
-        var r = knob.getBoundingClientRect(), k = r.width / 300;
-        var a = Math.atan2(e.clientX - r.left - 150 * k, r.top + 150 * k - e.clientY) * 180 / Math.PI;
-        var v = Math.max(0, Math.min(4, Math.round(a / 36 + 2)));
-        if (v !== +range.value) { range.value = v; turn(); }
-      };
-      knob.addEventListener("pointerdown", function (e) { knob.setPointerCapture(e.pointerId); point(e); });
-      knob.addEventListener("pointermove", function (e) { if (knob.hasPointerCapture(e.pointerId)) point(e); });
-      turn();
-    });
-    document.querySelectorAll("[data-files]").forEach(function (box) {
-      var open = function (name) {
-        box.querySelectorAll("pre").forEach(function (p) { p.hidden = p.getAttribute("data-name") !== name; });
-        box.querySelectorAll("[data-file]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-file") === name ? "true" : "false"); });
-      };
-      box.querySelectorAll("[data-file]").forEach(function (b) { b.addEventListener("click", function () { open(b.getAttribute("data-file")); }); });
-      open(box.querySelector("[aria-pressed=true]").getAttribute("data-file"));
     });
 
     var wrap = document.querySelector(".doc-nav-wrap");
