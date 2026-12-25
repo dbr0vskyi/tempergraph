@@ -343,3 +343,12 @@ def test_a_person_who_appended_a_line_is_not_overwritten(tmp_path: Path) -> None
     host.thread[0]["text"] += "\nmy own note"
     assert file_one(host, tmp_path, 2, "b")[0]["op"] == "commented"
     assert host.thread[0]["text"].endswith("my own note") and len(host.thread) == 2
+
+
+def test_a_host_that_rewrites_the_text_does_not_make_the_comment_a_persons(tmp_path: Path) -> None:  # SAC-AC10
+    host = MemoryCodeHost()
+    host.rewrite = lambda t: t.replace("<", "&lt;").replace("`", "'")[:4000] + "\n"
+    file_one(host, tmp_path, 0)
+    file_one(host, tmp_path, 1, "a")
+    assert file_one(host, tmp_path, 2, "b")[0]["op"] == "comment_edited"
+    assert file_one(host, tmp_path, 3, "c")[0]["op"] == "comment_edited" and len(host.thread) == 1

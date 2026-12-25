@@ -1419,6 +1419,12 @@ def _recorded_comment(host: Any, repo: str, number: int, comment_id: int) -> tup
     return next((c for c in comments if int(c.get("id") or 0) == comment_id), None), False
 
 
+def _held_text(host: Any, sent: Mapping[str, Any]) -> str:
+    """SAC-B12: the text of a comment as the host returned it for the create or the edit, else the text that was sent."""
+    got = getattr(host, "returned_text", None)
+    return got if isinstance(got, str) else str(sent.get("body") or "")
+
+
 def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox, sent: Mapping[str, Any] | None = None) -> None:
     """SAC-B7: a delivered seen-again comment or edit of the loop's own is recorded; any other entry is recorded as
     nothing. A host that cannot say a created comment's id records nothing, so that comment is foreign."""
@@ -1435,7 +1441,7 @@ def _note_delivered(p: Mapping[str, Any], host: Any, url: str, outbox: Outbox, s
             cid = 0
     if cid:
         running_comment.write(outbox.path.parent, str(p["repo"]), int(p["number"]), cid, s,
-                              str((sent or p).get("body") or ""))  # SAC-B12: the digest of what was sent
+                              _held_text(host, sent or p))  # SAC-B12: the digest of the text the host holds
 
 
 def _sighting(ds: Sequence[Decision], collector: Gate = None, *, others: Sequence[str] | None = None,

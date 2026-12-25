@@ -259,8 +259,11 @@ class GhCodeHost:
         return str((got or {}).get("html_url") or "")
 
     def comment(self, repo: str, number: int, body: str) -> str:
+        self.returned_text = None
         got = self._gh(["api", f"repos/{_check(repo)}/issues/{int(number)}/comments", "--method", "POST",
                         "--input", "-"], {"body": body})
+        text = (got or {}).get("body")
+        self.returned_text = text if isinstance(text, str) else None  # SAC-B12: the text the host holds
         return str((got or {}).get("html_url") or "")
 
     def comment_id(self, url: str) -> int:
@@ -271,8 +274,11 @@ class GhCodeHost:
     def edit_comment(self, repo: str, number: int, comment_id: int, body: str) -> None:
         """SAC-B2: one PATCH of the comment's text; the issue number only checks that the call names an issue."""
         _number(number)
-        self._gh(["api", f"repos/{_check(repo)}/issues/comments/{_number(comment_id)}", "--method", "PATCH",
-                  "--input", "-"], {"body": body})
+        self.returned_text = None
+        got = self._gh(["api", f"repos/{_check(repo)}/issues/comments/{_number(comment_id)}", "--method", "PATCH",
+                        "--input", "-"], {"body": body})
+        text = (got or {}).get("body")
+        self.returned_text = text if isinstance(text, str) else None  # SAC-B12
 
     def issue_state(self, repo: str, number: int) -> str | None:
         """DRV-B2: `open` or `closed`, None when the issue cannot be read."""
@@ -425,6 +431,8 @@ class MemoryCodeHost:
     thread: list[dict[str, Any]] = field(default_factory=list)
     down: bool = False
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)  # a test sets it; stamps `created_at` (ICAP-B4)
+    rewrite: Callable[[str], str] | None = None  # a test sets it: the host keeps a changed text (SAC-B12)
+    returned_text: str | None = None
 
     def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str,
                     standing: bool | None = None) -> None:
@@ -565,7 +573,9 @@ class MemoryCodeHost:
     def comment(self, repo: str, number: int, body: str) -> str:
         if self.down:
             raise CodeHostError("unreachable")
-        self.add_comment(repo, number, body, "other", "")
+        kept = self.rewrite(body) if self.rewrite else body
+        self.add_comment(repo, number, kept, "other", "")
+        self.returned_text = kept if self.rewrite else None
         self.comments.append({"repo": repo, "number": number, "body": body, "id": self.thread[-1]["id"]})
         return f"https://example.test/{repo}/issues/{number}#c{len(self.comments)}"
 
@@ -583,7 +593,8 @@ class MemoryCodeHost:
             raise CodeHostError("edit refused")
         for c in self.thread:
             if c["repo"] == repo and c["number"] == number and c["id"] == comment_id:
-                c["text"] = body
+                c["text"] = self.rewrite(body) if self.rewrite else body
+                self.returned_text = c["text"] if self.rewrite else None
                 for logged in self.comments:
                     if logged.get("id") == comment_id and logged["repo"] == repo and logged["number"] == number:
                         logged["body"] = body

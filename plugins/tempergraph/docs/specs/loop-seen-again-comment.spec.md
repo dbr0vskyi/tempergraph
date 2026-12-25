@@ -63,7 +63,7 @@ WHEN the code host refuses the edit of the running comment or cannot be reached 
 
 ### SAC-B7 The loop records the comment it writes
 
-WHEN the loop adds or edits the running comment of an issue, at a sighting or by delivering a waiting entry, THE loop SHALL record in the machine's state root the comment's id, a digest of the text it wrote, the repository, the issue, since when, the count, the versions, the units and causes it wrote in it and, for each cause a named duplicate (BND-B3) or a bind line (PBD-B4) sent there, its workflow and units, which of the two sent it and the number of a named duplicate's closed issue.
+WHEN the loop adds or edits the running comment of an issue, at a sighting or by delivering a waiting entry, THE loop SHALL record in the machine's state root the comment's id, a digest of the text the host returned for it, else of the text it sent, the repository, the issue, since when, the count, the versions, the units and causes it wrote in it and, for each cause a named duplicate (BND-B3) or a bind line (PBD-B4) sent there, its workflow and units, which of the two sent it and the number of a named duplicate's closed issue.
 
 - GIVEN an open issue with no comment of the loop WHEN a finding files THEN the comment is added and the record holds its id, the issue, since when, the count 1, the versions, the units and the cause of the finding
 - GIVEN a first comment that the code host refused and that waits in the outbox WHEN the next filing delivers it THEN the record holds that comment, and the next sighting edits it and adds none
@@ -107,6 +107,7 @@ WHEN the loop would edit its running comment and the comment's text on the host 
 - GIVEN a running comment that a person appended a line to WHEN a sighting files THEN that comment is unchanged, one comment is added with the count of the record plus one, and the next sighting edits the added comment
 - GIVEN a record made before this version, which holds no digest, and a comment of the loop WHEN a sighting files THEN the comment is unchanged and one is added
 - GIVEN a running comment whose text is unchanged and a host that gives it with other line ends WHEN a sighting files THEN it is edited
+- GIVEN a host that keeps the text it is sent with changes (escaped characters, a cut) and returns the changed text WHEN two sightings file THEN the second edits the comment and adds none
 - GIVEN a waiting edit whose comment was changed by a person since WHEN it is delivered THEN it is sent as an added comment and the changed comment is unchanged
 
 ## Acceptance criteria
