@@ -135,3 +135,11 @@ def test_lgd_ac4_options_that_do_not_fit_exit_2_naming_them_and_change_nothing(
     assert code == 2
     assert all(name in err for name in named), err
     assert _hashes(state_root_path(repo)) == before
+
+
+def test_lgd_ac5_a_thread_that_does_not_exist_is_refused_not_told_it_made_no_decision(repo: Path) -> None:  # LGD-AC5
+    _written(repo, "T-1", _attempts(1))
+    before = _hashes(state_root_path(repo))
+    code, out, err = cli(repo, None, "why", "demo/T-9", "--decisions")
+    assert code == 2 and "demo/T-9" in err and "no gate decision" not in str(out)
+    assert _hashes(state_root_path(repo)) == before

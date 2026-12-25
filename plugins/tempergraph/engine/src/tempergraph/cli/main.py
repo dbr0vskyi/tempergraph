@@ -1435,7 +1435,11 @@ def cmd_why(env: Env, a: argparse.Namespace) -> int:
     if getattr(a, "decisions", False):
         if full:
             raise UsageError("--decisions and --full do not go together: --full prints the whole texts of the stop document")
+        from tempergraph.store.layout import run_dir
+
         tid = _thread_of(env, a.selector)  # no package and no checkpoint: the run log alone
+        if not (run_dir(_root(env), *tid.split("/", 1)) / "run.jsonl").is_file():
+            raise UsageError(_no_thread(env, a.selector))  # LGD-B8: a thread that does not exist has no "no decision"
         doc = decisions.build(_root(env), tid, last or decisions.DEFAULT_LAST)
         text = decisions.to_json(doc) if a.json else decisions.text(doc, tid)
         env.out.write(text if text.endswith("\n") else text + "\n")

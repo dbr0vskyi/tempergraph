@@ -70,9 +70,16 @@ WHEN `--last` is given without `--decisions`, or `--decisions` is given with `--
 - GIVEN `--last 3` and no `--decisions` WHEN `why <thread>` runs THEN it exits 2 naming `--last`
 - GIVEN `--decisions` and `--full` WHEN `why <thread>` runs THEN it exits 2 naming both
 
+### LGD-B8 A thread that does not exist is refused
+
+WHEN `why --decisions` is given a thread id or alias of no thread, that is, a thread with no run log, THE engine CLI SHALL exit 2 as `why` does for it, and not say that no decision was made.
+
+- GIVEN a workflow and a task id that no thread has WHEN `why <workflow>/<task id> --decisions` runs THEN it exits 2 and names the selector
+
 ## Acceptance criteria
 
 - LGD-AC1 (LGD-B1, LGD-B6): `why --decisions` on a thread a real run of an engine fixture workflow ended with a retry, a send-back and a pause gives its decisions newest first with the unit, attempt, verdict, failed ids, blocker lines and the place each went to that `status <thread> --detail` gives, a blocker with no recorded text as its id alone, and a fixture thread with no decision says so and exits 0
 - LGD-AC2 (LGD-B2, LGD-B3, LGD-B4): On a fixture thread of seven decisions the call prints five and a line naming `--last` that says two are left out, with `--last 7` seven and no such line, and every text output that holds a decision ends with the command `tempergraph why <thread> --full`
 - LGD-AC3 (LGD-B5): The same fixture with `--json` prints one document whose first key is `schema_version` and whose `decisions` hold the facts of the text form under the stated names, with `left_out` equal to the number of decisions not printed
 - LGD-AC4 (LGD-B7): `--last` with no `--decisions`, `--decisions` with `--full` and `--last` with 0 or a word each exit 2 naming the option and leave the state root's hash unchanged
+- LGD-AC5 (LGD-B8): `why --decisions` on a name of no thread exits 2 naming it and prints no decision line, with the state root's hash unchanged
