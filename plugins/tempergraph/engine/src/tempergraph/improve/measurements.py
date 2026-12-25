@@ -23,13 +23,14 @@ from typing import Any
 from tempergraph.docs import append_jsonl, iter_jsonl, write_json
 from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.improve.calibration import PASS
-from tempergraph.security.scrub import scrub
+from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import ensure_state_root
 
 JUDGE = ("evals", "kept", "judge")
 RUNS = ("evals", "runs")
 TRIALS = ("evals", "kept", "trials")
 TREE_CAP = 5 * 1024 * 1024  # bytes of each kept tree
+REASON_LIMIT = 400  # characters of each kept judge text, as a run keeps its judgements' (GJF-B1)
 
 
 def _private(root: Path, *parts: str) -> Path:
@@ -65,10 +66,11 @@ class JudgeKeeper:
     def __call__(self, session: Mapping[str, Any]) -> None:
         assert self.folder is not None, "start() comes before the first session"
         self.kept += 1
-        words = {cid: {k: scrub(str(v)) for k, v in row.items()} for cid, row in session["criteria"].items()}
+        words = {cid: {k: clip(str(v), REASON_LIMIT) for k, v in row.items()}
+                 for cid, row in session["criteria"].items()}
         write_json(self.folder / f"{self.kept}.json",
                    {"schema_version": 1, **session, "criteria": words,
-                    "remarks": [scrub(str(r)) for r in session["remarks"]]})
+                    "remarks": [clip(str(r), REASON_LIMIT) for r in session["remarks"]]})
 
 
 def _scrubbed(value: Any) -> Any:

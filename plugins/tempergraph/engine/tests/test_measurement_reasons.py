@@ -122,6 +122,31 @@ def test_each_session_of_a_scoring_is_kept_before_the_next_starts(repo: Path, tm
         assert not [p for p in [root / "evals", *(root / "evals").rglob("*")] if p.stat().st_mode & 0o077]
 
 
+def test_a_kept_judge_text_is_on_one_line_and_cut_to_400_characters(repo: Path, tmp_path: Path) -> None:
+    # LVM-B2: as a run keeps a judgement's texts (GJF-B1)
+    pkg = package(tmp_path)
+    score(repo, pkg, [reply(words="x" * 500 + "\nnext line")], "--variants", "none", "--repeat", "1")
+    (kept,) = sessions(repo / ".tempergraph")
+    for text in (*kept["criteria"]["rn-faithful"].values(), *kept["remarks"]):
+        assert "\n" not in text and len(text) <= 400
+    assert kept["criteria"]["rn-faithful"]["evidence"].endswith("\u2026")
+
+
+def test_a_session_is_booked_before_its_reasons_are_kept(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+                                                         ) -> None:
+    # LVM-B14: a kill between the two loses the reasons of a session and never its cost or its place in the run
+    from tempergraph.improve import calibration, measurements
+
+    seen: list[str] = []
+    monkeypatch.setattr(measurements.JudgeKeeper, "__call__", lambda self, session: seen.append("kept"))
+    spec = load(package(tmp_path))
+    keeper = measurements.JudgeKeeper(repo / ".tempergraph", "score", spec.name)
+    _, ex = reg([], [reply()])
+    calibration.score(spec, "draft", ex, repeats=1, variants=(), write=False, keeper=keeper,
+                      on_session=lambda entry: seen.append("booked"))
+    assert seen == ["booked", "kept"]
+
+
 def test_a_folder_with_no_state_root_says_that_nothing_is_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # LVM-AC6 (LVM-B2), AC 4
     pkg = package(tmp_path / "market")

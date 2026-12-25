@@ -683,6 +683,8 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
                  "usage": jd.usage, "cost_usd": jd.cost, "model": jd.model, "version": jd.version,
                  "model_ids": list(jd.models)}
         add(entry)
+        if on_session is not None:  # the spend and the session come first: a kill after it loses reasons, not money
+            on_session(entry)
         if keeper is not None:
             digests = {**bound, "executor_version": jd.version or bound.get("executor_version"),
                        "model_slug": bound.get("model_slug") or jd.model, "model_ids": list(jd.models),
@@ -692,8 +694,6 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
                     "statuses": jd.statuses, "criteria": jd.criteria, "confidence": jd.confidence,
                     "remarks": list(jd.remarks), "unread": jd.unread, "model": jd.model, "cost_usd": jd.cost,
                     "digests": digests})
-        if on_session is not None:
-            on_session(entry)
         if progress is not None:
             count += 1
             graded = ", ".join(f"{cid} {status}" for cid, status in jd.statuses.items())
