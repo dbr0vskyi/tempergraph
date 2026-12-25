@@ -2310,8 +2310,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
          drafts: Drafts | None = None,
          confirmation: str | None = None,
          analyses_written: Collection[tuple[str, int, str]] | None = None,
-         earlier: Sequence[Mapping[str, Any]] = ()) -> list[dict[str, Any]]:
-    """OEV-B5: `earlier` are the rows of the thread's loop logs that hold the events of a report; a later finding of
+         earlier: Sequence[Mapping[str, Any]] = (), hold: bool = True) -> list[dict[str, Any]]:
+    """PVW-B3: with `hold` False no cause hold or repository lock is taken (and no lock file is written), for the
+    preview of stored findings, which sends nothing to a real code host; it is meant for no cap.
+    OEV-B5: `earlier` are the rows of the thread's loop logs that hold the events of a report; a later finding of
     one of its events follows that report while its issue is open.
 
     ICAP-B12: under a cap a filing works under one lock for each repository it may create in, kept in the
@@ -2327,6 +2329,9 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     if dry_run:
         return _file(decisions, host, outbox, {}, dry_run=True, now=now, issue_cap=issue_cap, drafts=drafts,
                      analyses_written=analyses_written, earlier=earlier)
+    if not hold:
+        return _file(decisions, host, outbox, {}, dry_run=False, now=now, issue_cap=issue_cap,
+                     confirmation=confirmation, analyses_written=analyses_written, earlier=earlier)
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 

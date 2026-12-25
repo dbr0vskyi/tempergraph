@@ -232,6 +232,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     mu = isub.add_parser("mutes", help="each running mute with the sightings it held back and their workflow "
                                        "versions; read-only")
     mu.add_argument("--json", action="store_true", help="print the mutes as JSON")
+    pv = isub.add_parser("preview", help="what the filing rules would do with the findings this machine stores: the "
+                                         "issues they would open and the issue each cause meets; reads the code "
+                                         "host, writes nothing")
+    pv.add_argument("--json", action="store_true", help="print the preview as JSON")
     ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
@@ -698,6 +702,22 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             _emit(env, mutes.document(rows))
         else:
             env.out.write(mutes.text(rows))
+        return 0
+    if a.action == "preview":  # PVW-B1 to PVW-B5: reads the code host, writes nothing
+        from tempergraph.improve import preview
+
+        proot = _root(env)
+        known: dict[str, Any] = {}
+        for wf in sorted(p.name for p in (proot / "runs").iterdir()) if (proot / "runs").is_dir() else ():
+            try:
+                known[wf] = _spec(env, wf)
+            except Exception:  # noqa: BLE001 - a workflow this machine does not know is decided with no spec
+                continue
+        shown = preview.run(proot, _host(), known)
+        if a.json:
+            _emit(env, shown)
+        else:
+            env.out.write(preview.text(shown))
         return 0
     root = _root(env)
     if a.action == "outbox":

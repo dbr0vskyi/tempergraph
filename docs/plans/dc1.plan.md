@@ -208,10 +208,10 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 10.1 | test | R12 | `plugins/tempergraph/engine/tests/test_loop_filing_preview.py` | PVW-AC1, PVW-AC2, PVW-AC3, PVW-AC4, PVW-AC5 | New file: counts equal a filing's, the issue and rule of each cause, no write request and unchanged state root, failed reads not decided, unread thread named, the count without the loop's issues, old artifact findings split | | |
-| 10.2 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/improve/preview.py` | | New module: two filing passes over a read-through host overlay and a temporary state root with the copied bindings, no hold, threads in time order with recorded answers and no session, the second pass hiding the loop's issues | | |
-| 10.3 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | The filing can run with no hold, for the preview | | |
-| 10.4 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Verb `improve preview [--json]` with help text | | |
+| 10.1 | test | R12 | `plugins/tempergraph/engine/tests/test_loop_filing_preview.py` | PVW-AC1, PVW-AC2, PVW-AC3, PVW-AC4, PVW-AC5 | New file: counts equal a filing's, the issue and rule of each cause, no write request and unchanged state root, failed reads not decided, unread thread named, the count without the loop's issues, old artifact findings split | ✓ 2026-12-25 | |
+| 10.2 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/improve/preview.py` | | New module: two filing passes over a read-through host overlay and a temporary state root with the copied bindings, no hold, threads in time order with recorded answers and no session, the second pass hiding the loop's issues | ✓ 2026-12-25 | |
+| 10.3 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | The filing can run with no hold, for the preview | ✓ 2026-12-25 | |
+| 10.4 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | Verb `improve preview [--json]` with help text | ✓ 2026-12-25 | |
 
 ### Phase 11: Proofs across phases, guide and change note
 
