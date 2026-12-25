@@ -2,6 +2,8 @@
 
 Stands beside [`a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base`](a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md): that record decides how a failing verification command is judged and that a command that ran no test is retried; this record decides the case in which the command's runner did not start.
 
+Stands beside [`a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base`](a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md), which replaces the record named above.
+
 ## Context
 
 A verification command that fails at a gate is compared with the run's base commit, and one that ran no test is retried as "verified nothing" (Decision of [the accepted record](a-failure-is-environmental-only-when-the-same-tests-fail-at-the-base.adr.md)). A retry cannot install a runner, yet an interpreter that names a module it cannot find counts as a command that ran no test, and a program that is not on the machine is a failing finding that is never compared with the base. The owner delegated the question on 2026-12-15, the operator decided that a missing runner pauses the run at once and that a runner that started and ran no test is still retried (`batch-queue/tasks/p6-a-missing-runner-pauses-at-once-and-the-plan-checks-skip-a-criterion-the-adjustment-leaves-out.md`, lines 9 and 27), and the owner answered the pause of this run's discovery with the option of a new record beside the accepted one, limited to the missing-runner case.

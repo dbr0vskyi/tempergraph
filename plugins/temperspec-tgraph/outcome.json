@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 47,
+  "revision": 48,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -132,8 +132,8 @@
       "id": "ts-verify",
       "severity": "blocker",
       "verified_by": "check",
-      "text": "Every verification command the plan lists exits 0 on the branch head",
-      "check_method": "Run each command through the engine's command runner, reusing the code gate's run on an unchanged tree; compare a failing command with the run's base commit as the code gate does, so that an environmental failure (the command fails the same at the base) pauses the run and a failure the change caused goes back to a step; N/A when the run delivers documents only",
+      "text": "Every verification command the plan lists, and every run-first command the gate runs, exits 0 on the branch head, or fails only tests that pass when the gate runs them a second time",
+      "check_method": "Run each command through the engine's command runner, the run-first commands first, reusing the code gate's run on an unchanged tree; run the failing tests of a command that declares a run of named tests a second time, and settle the tests that stay failing by running each alone at the run's base commit (the whole command where names cannot be used), as the code gate does, so that an environmental failure pauses the run and a failure the change caused goes back to a step; N/A when the run delivers documents only",
       "source": "created",
       "verifier": {
         "check": "tgwf_temperspec.checks:outcome_check"
@@ -1666,8 +1666,8 @@
           "id": "ts-code-verify",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every verification command the plan lists exits 0 when the gate runs it, whatever the step reported about its own run",
-          "check_method": "Run each command through the engine's command runner with the test budget, whatever the step reported in tests_passed",
+          "text": "Every verification command the plan lists, and every run-first command the gate runs, exits 0 when the gate runs it, or fails only tests that pass when the gate runs them a second time, whatever the step reported about its own run",
+          "check_method": "Run each command through the engine's command runner with the test budget, the run-first commands first, whatever the step reported in tests_passed; run the failing tests of a command that declares a run of named tests a second time, and settle the tests that stay failing by running each alone at the run's base commit (the whole command where names cannot be used)",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -2483,6 +2483,12 @@
       "origin": "authored",
       "at": "2026-12-23T12:00:00.000Z",
       "note": "task wt1: the triage check and its preview fail a note with more rows to read than the reading step takes, with both numbers and the remedy (ts-tri-form; specs parallel-reading, triage)"
+    },
+    {
+      "revision": 48,
+      "origin": "authored",
+      "at": "2026-12-24T12:00:00.000Z",
+      "note": "task fr1: a verification command that fails only tests that pass a second run passes ts-code-verify and ts-verify, the tests that stay failing are settled by running each alone at the base commit, and the run-first commands a gate runs count as verification commands (specs failing-test-comparison, verification-commands, code, overview)"
     }
   ]
 }

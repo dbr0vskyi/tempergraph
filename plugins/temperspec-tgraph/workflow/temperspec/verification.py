@@ -6,7 +6,12 @@
 - `list_facts` and `compare`: the list of commands the code gate passed, kept as facts of the code check, and its
   comparison with the list the outcome gate is given (VCG-B4).
 - `record_start`, `totals` and `tally_facts`: the starts and the seconds of the run's verification commands, kept in
-  `.tempergraph/verification/tally.json` of the workspace (VCG-B5)."""
+  `.tempergraph/verification/tally.json` of the workspace (VCG-B5).
+- `record_flaky` and `read_flaky`: the tests the gates counted as failed once and passed once, kept in
+  `.tempergraph/verification/flaky.json` under the task id (FTC-B14).
+- `record_second` and `read_second`: what the second run of a failed command read, kept in
+  `.tempergraph/verification/second.json` by the identity of the run it settled, so that a later gate answered with
+  that run starts no second run (VCG-B2)."""
 
 from __future__ import annotations
 
@@ -14,6 +19,7 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
+from typing import Any, NamedTuple
 
 NOTE_KINDS = ("triage", "setup", "handoff", "report", "review")
 DEFAULT_FOLDER = "docs/tasks"
@@ -86,6 +92,85 @@ def compare(facts: Mapping[str, object], commands: Sequence[str]) -> list[tuple[
     found = [(c[:CLIP], "added") for k, c in new.items() if k not in old] if complete else []
     found += [(text, "removed") for k, text in old.items() if k not in new]
     return found or [(BEYOND, "removed")]
+
+
+# -- the tests that failed once and passed once ----------------------------------------------------------------
+
+
+def _flaky_doc(workdir: Path) -> dict[str, list[str]]:
+    try:
+        doc = json.loads((workdir / DIRECTORY / "flaky.json").read_text(encoding="utf-8"))
+        return {str(k): [str(n) for n in v] for k, v in doc.items() if isinstance(v, list)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def record_flaky(workdir: Path, task: str, names: Sequence[str]) -> None:
+    """Add the names to the task's list, each once, in the order first seen (FTC-B14)."""
+    doc = _flaky_doc(workdir)
+    doc[task] = list(dict.fromkeys([*doc.get(task, []), *names]))
+    target = workdir / DIRECTORY / "flaky.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    target.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+
+def read_flaky(workdir: Path, task: str) -> list[str]:
+    """The task's names; none when there is no file or it cannot be read."""
+    return _flaky_doc(workdir).get(task, [])
+
+
+# -- what a second run read ------------------------------------------------------------------------------------
+
+
+class SecondRun(NamedTuple):
+    """What a second run by name read: the failing tests of the gate run it settled, those it names as failing, whether
+    it counts anything (FTC-B8), and for each test then run alone at the base whether it fails there."""
+
+    gate: list[str]
+    named: list[str]
+    counted: bool
+    at_base: dict[str, bool]
+
+
+def run_identity(command: str, run: Any) -> str:
+    """A digest of what a stored run keeps as it was: the answer of a later gate to the same run has the same one."""
+    kept = [command, run.exit_code, round(float(run.duration_s or 0.0), 3), str(run.output_path or ""),
+            str(run.tail or "")]
+    return hashlib.sha256(json.dumps(kept).encode("utf-8")).hexdigest()[:24]
+
+
+def _second_doc(workdir: Path) -> dict[str, object]:
+    try:
+        doc = json.loads((workdir / DIRECTORY / "second.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def record_second(workdir: Path, identity: str, reading: SecondRun) -> None:
+    """Keep what the second run of the gate run `identity` read, so a later gate answered with that run asks for no
+    second run of its own (VCG-B2)."""
+    doc = _second_doc(workdir)
+    doc[identity] = reading._asdict()
+    target = workdir / DIRECTORY / "second.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")
+    target.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+
+
+def read_second(workdir: Path, identity: str) -> SecondRun | None:
+    """The kept reading, or `None` when there is none or it cannot be read."""
+    held = _second_doc(workdir).get(identity)
+    if not isinstance(held, dict):
+        return None
+    gate, named, counted = held.get("gate"), held.get("named"), held.get("counted")
+    at_base = held.get("at_base")
+    if not (isinstance(gate, list) and isinstance(named, list) and isinstance(counted, bool)
+            and isinstance(at_base, dict)):
+        return None
+    return SecondRun([str(n) for n in gate], [str(n) for n in named], counted,
+                     {str(k): bool(v) for k, v in at_base.items()})
 
 
 # -- the starts and the seconds ------------------------------------------------------------------------------

@@ -329,6 +329,22 @@ def test_outcome_json_holds_the_criteria_of_the_code_spec() -> None:
     assert doc["revision"] == doc["revisions"][-1]["revision"] >= entry["revision"]
 
 
+def test_ac_10_the_verification_criteria_name_the_second_run_and_the_run_first_commands() -> None:
+    # AC 10, ts-code-verify
+    specs = ROOT / "docs" / "specs"
+    doc = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    code = next(c for c in doc["intermediate"]["code"]["criteria"] if c["id"] == "ts-code-verify")
+    final = next(c for c in doc["final"] if c["id"] == "ts-verify")
+    for row, spec in ((code, "code"), (final, "overview")):
+        text = (specs / f"{spec}.spec.md").read_text(encoding="utf-8")
+        assert row["text"] == re.findall(rf"^- \[ \] {row['id']} (.+)$", text, re.M)[0].strip(), row["id"]
+        method = row["check_method"]
+        assert "second" in method and "run-first" in method and "base" in method, row["id"]
+    entry = next(r for r in doc["revisions"] if "fr1" in r.get("note", ""))
+    assert entry["origin"] == "authored" and entry["revision"] >= 48
+    assert doc["revision"] == doc["revisions"][-1]["revision"] >= entry["revision"]
+
+
 def test_the_readme_says_the_code_gate_compares_a_failing_command_with_the_base() -> None:
     # ts-code-base, ts-code-passes, AC 1, AC 3
     text = (ROOT / "README.md").read_text(encoding="utf-8")

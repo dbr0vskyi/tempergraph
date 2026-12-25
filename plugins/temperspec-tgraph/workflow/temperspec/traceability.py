@@ -4,6 +4,7 @@ repository's declared collection commands list, read through the check context."
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 from collections.abc import Callable
@@ -91,12 +92,33 @@ def test_file_failures(workdir: Path, file: str) -> TestFileFailures | None:
     got = test_file_command(workdir, file)
     if got is None:
         return None
-    failures = _commands_doc(workdir).get("test_file_failures")
-    if not isinstance(failures, dict):
-        return None
     prefix = got.command[:-len(file[len(got.folder) + 1:] if got.folder else file)].strip()
-    entry = next((v for k, v in failures.items() if " ".join(str(k).split()) == prefix), None)
-    if not isinstance(entry, dict):
+    return _ending(_entry(_commands_doc(workdir), prefix))
+
+
+def _entry_command(doc: dict[str, Any], command: str) -> str | None:
+    """RCM-B16: the first `test_file_commands` command, in that list's order, that is `command` or its prefix."""
+    text = " ".join(command.split())
+    return next((c for c in _texts(doc, "test_file_commands") if text == c or text.startswith(c + " ")), None)
+
+
+def _entry(doc: dict[str, Any], key: str | None) -> dict[str, Any] | None:
+    """The `test_file_failures` entry of the `test_file_commands` command `key`, or `None`."""
+    failures = doc.get("test_file_failures")
+    if key is None or not isinstance(failures, dict):
+        return None
+    entry = next((v for k, v in failures.items() if " ".join(str(k).split()) == key), None)
+    return entry if isinstance(entry, dict) else None
+
+
+def declared_end(workdir: Path, command: str) -> TestFileFailures | None:
+    """RCM-B15: how a failed test ends a run of the verification command `command`, or `None`."""
+    doc = _commands_doc(workdir)
+    return _ending(_entry(doc, _entry_command(doc, command)))
+
+
+def _ending(entry: dict[str, Any] | None) -> TestFileFailures | None:
+    if entry is None:
         return None
     codes_raw = entry.get("exit_codes")
     codes = tuple(c for c in codes_raw if isinstance(c, int) and not isinstance(c, bool) and c != 0) \
@@ -115,28 +137,73 @@ def test_file_failures(workdir: Path, file: str) -> TestFileFailures | None:
 
 
 def names_pattern(workdir: Path, command: str) -> re.Pattern[str] | None:
-    """RCM-B16, RCM-B17: the compiled (line-anchored: `^` and `$` match at each line) `names` pattern of the `test_file_failures` entry whose key is a
-    `test_file_commands` command that is a prefix of `command`; `None` when there is none or the `names` is not
-    text with exactly one capture group that compiles."""
+    """RCM-B16, RCM-B17: the compiled (line-anchored: `^` and `$` match at each line) `names` pattern of the
+    `test_file_failures` entry of the first `test_file_commands` command that is a prefix of `command`; `None` when
+    there is none or the `names` is not text with exactly one capture group that compiles."""
     doc = _commands_doc(workdir)
-    failures = doc.get("test_file_failures")
-    if not isinstance(failures, dict):
+    entry = _entry(doc, _entry_command(doc, command))
+    names = entry.get("names") if entry else None
+    if not isinstance(names, str) or not names:
         return None
-    text = " ".join(command.split())
-    listed = _texts(doc, "test_file_commands")
-    for key, entry in failures.items():
-        norm = " ".join(str(key).split())
-        if norm not in listed or not (text == norm or text.startswith(norm + " ")) or not isinstance(entry, dict):
-            continue
-        names = entry.get("names")
-        if not isinstance(names, str) or not names:
+    try:
+        compiled = re.compile(names, re.MULTILINE)
+    except re.error:
+        return None
+    return compiled if compiled.groups == 1 else None
+
+
+def run_named(workdir: Path, command: str, names: list[str]) -> str | None:
+    """RCM-B19, RCM-B20, RCM-B22: the command that runs the failing tests `names` of the verification command
+    `command` by name, or `None` when its entry declares no run of named tests that can be used, or `command` holds
+    after the listed command a word that is no existing file or folder."""
+    doc = _commands_doc(workdir)
+    key = _entry_command(doc, command)
+    entry = _entry(doc, key)
+    if key is None or entry is None or names_pattern(workdir, command) is None or _ending(entry) is None:
+        return None
+    root = os.path.join(workdir, folder_of(key))
+    for word in " ".join(command.split())[len(key):].split():
+        path = word.split("::", 1)[0]
+        if not path or os.path.isabs(path) or not os.path.exists(os.path.join(root, path)):
             return None
-        try:
-            compiled = re.compile(names, re.MULTILINE)
-        except re.error:
-            return None
-        return compiled if compiled.groups == 1 else None
-    return None
+    form = entry.get("run_named")
+    if not isinstance(form, str) or form.count("{names}") != 1 or form.split().count("{names}") != 1:
+        return None
+    cd = _CD.match(key)
+    base = key[cd.end():] if cd else key
+    built = " ".join(form.split()).replace("{command}", base).replace("{names}", " ".join(names))
+    if not _declared_command(doc, built):
+        return None
+    return f"cd {cd.group(1)} && {built}" if cd else built
+
+
+def _declared_command(doc: dict[str, Any], text: str) -> bool:
+    return any(text == c or text.startswith(c + " ") for c in _texts(doc, "commands"))
+
+
+class RunFirst(NamedTuple):
+    """RCM-B21: a run-first command and the folder of its `cd` (empty: the repository's root)."""
+    command: str
+    folder: str
+
+
+def folder_of(command: str) -> str:
+    """The folder a leading `cd <folder> &&` names, or the root (empty)."""
+    cd = _CD.match(" ".join(command.split()))
+    return cd.group(1).strip("/") if cd else ""
+
+
+def run_first(workdir: Path) -> list[RunFirst]:
+    """RCM-B21: the `run_first` commands that start with a declared command after their `cd`, each once."""
+    doc = _commands_doc(workdir)
+    return [RunFirst(c, folder_of(c)) for c in dict.fromkeys(_texts(doc, "run_first"))
+            if _declared_command(doc, _CD.sub("", c))]
+
+
+def is_long(workdir: Path, command: str) -> bool:
+    """TRN-B27: a `long_commands` entry is the first whole words of `command` after its `cd`."""
+    words = _CD.sub("", " ".join(command.split())).split()
+    return any(words[:len(p.split())] == p.split() for p in _texts(_commands_doc(workdir), "long_commands"))
 
 
 def failing_names(run: Any, pattern: re.Pattern[str]) -> list[str]:
