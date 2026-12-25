@@ -39,6 +39,28 @@
     {
       "id": "E0.14.0-3",
       "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "Where the autonomy level is `propose` or `trial` the loop now drafts a change for each cause it found that has none open, in `dev` mode as in `stable`; a package that declares no level stays at `file`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a package that declares no level stays at `file` and nothing changes for it; to switch proposals on, declare `improvement.autonomy` `propose` in its `tempergraph.json`"
+      },
+      "proof": [
+        "LOP-AC1",
+        "LOP-AC2",
+        "PRP-AC17",
+        "LOP-AC12"
+      ],
+      "line": "Where the level is `propose` or `trial`, the loop now drafts a change for each cause it found, in any mode; the default stays `file`.",
+      "group": "Improvement loop",
+      "note": "Where a package declares `improvement.autonomy` `propose` or `trial`, the loop drafts after a run a change for each cause it found that has none open yet, in `dev` mode as in `stable`, best ranked first, one after the other, with no limit on their number. A package that declares no level stays at `file` as released, because on one machine a finished run's findings belonged to 32 open causes on average (3 to 67), so a first run at `propose` would start 30 to 60 proposer sessions, many for the same root cause under other names; the default follows when equal root causes are recognised. A cause is the cluster key. A cause whose last proposal was refused is proposed again only when what its unit reads, its findings or the proposer's brief changed. A daily limit binds where one is in force: `daily_cap_usd` set by a person in any mode, and 50 USD in `stable` mode; what is left of it is the cost cap of each proposer and judge session. In `dev` mode with none set there is no limit on the cost; set `daily_cap_usd` to bound it. The draft pull request goes to the default branch, or to the branch the checkout stood on when that is pushed; a proposal whose starting commit is not on the remote is pushed nowhere, so unpushed commits are never published, and `attention` lists it. A level that is misspelled, in a package or in `TEMPERGRAPH_AUTONOMY`, is read as `file`. A proposal that no trial measured says so in its record and pull request; one whose pull request cannot open is listed by `attention`; `report --loop` shows the volume of proposals, what they cost and why nothing was proposed."
+    },
+    {
+      "id": "E0.14.0-4",
+      "audience": "operator",
       "kind": "added",
       "breaking": false,
       "surface": "capability",
@@ -60,7 +82,7 @@
   "release": {
     "title": "Version 0.14.0 opened",
     "intro": "This version is opened for the next changes; its notes start here.",
-    "summary": "The engine version 0.14.0 is opened. No behaviour of the engine changes yet.",
+    "summary": "The engine version 0.14.0 is opened. Where the level is propose, the loop can now draft changes in any mode; its change notes say what else behaves differently.",
     "highlights": [
       "The change notes of 0.14.0 start here."
     ]

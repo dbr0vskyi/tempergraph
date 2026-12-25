@@ -96,7 +96,9 @@ def test_hlf_ac12_a_failing_hold_fails_no_run_and_records_no_error_text(
     assert out["results"]  # the child ends as it ends today
     assert len(record.read_findings(root, "demo", "F-1")) == 1
     log = rows_text(root, "F-1")
-    assert CANARY not in log and "hold down" not in log and "loop_skipped" not in log
+    assert CANARY not in log and "hold down" not in log
+    # LOP-AC5: the proposal step says why it drafted nothing; no filing step is skipped
+    assert {r.get("step") for r in loop_rows(root, "F-1") if r["kind"] == "loop_skipped"} <= {"propose"}
     assert CANARY not in str(host.issues) + str(host.comments) + str(filing.Outbox.at(root).entries())
     assert CANARY not in held.text(held.listing([root]))
     out = go(root, host, 2, autonomy="record")  # at the level `record` the decisions stay as they were

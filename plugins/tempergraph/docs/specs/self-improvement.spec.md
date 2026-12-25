@@ -19,6 +19,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 ## Does not own
 
 - What decides whether an exit files, runs dry or is held, and the words that record it: `loop-filing-state.spec.md`
+- The loop's own proposals and their limit: `loop-own-proposals.spec.md`
 
 ## Behaviours
 
@@ -126,7 +127,7 @@ WHEN an outcome finding comes from a judge with no calibration score for the gat
 
 ### SIL-B17 The loop child
 
-WHEN the loop child claims a ticket THE loop child SHALL run one friction judge session on the run's judge executor, on the run setting `loop_model` (default `medium`, [RST-B18](run-settings-and-overrides.spec.md)) declaring the run setting `loop_effort` (default `max`, [the decision record](../adr/the-loop-thinks-at-max-effort-on-the-medium-tier.adr.md)), held and not sent (SSN-B16), for 1800 s with no tools, over the findings' metadata and the segment's record kinds and never the evidence file, then run the session review when planned, decide and file each finding, write `loop_started`, `loop_judged`, `issue_filed`, `issue_commented`, the review records (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`) and `loop_summary` (SIL-B22) and, at autonomy `propose` or `trial`, `loop_proposed`, `loop_trialled`, `loop_opened` and `loop_skipped` to the thread's `loop.jsonl`, and add one `loop` ledger row with its cost.
+WHEN the loop child claims a ticket THE loop child SHALL run one friction judge session on the run's judge executor, on the run setting `loop_model` (default `medium`, [RST-B18](run-settings-and-overrides.spec.md)) declaring the run setting `loop_effort` (default `max`, [the decision record](../adr/the-loop-thinks-at-max-effort-on-the-medium-tier.adr.md)), held and not sent (SSN-B16), for 1800 s with no tools, over the findings' metadata and the segment's record kinds and never the evidence file, then run the session review when planned, decide and file each finding, write `loop_started`, `loop_judged`, `issue_filed`, `issue_commented`, the review records (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`) and `loop_summary` (SIL-B22), `loop_skipped` (LOP-B6) and, at autonomy `propose` or `trial`, `loop_proposed`, `loop_trialled` and `loop_opened` to the thread's `loop.jsonl`, and add one `loop` ledger row with its cost.
 
 - GIVEN a ticket WHEN the child ends THEN `loop.jsonl` holds `loop_started` and `loop_judged`, and the ledger holds one `loop` row with its cost
 
@@ -175,7 +176,7 @@ WHEN the code host refuses or cannot be reached THE loop SHALL keep the payload,
 
 ### SIL-B20 Daily cap
 
-WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, from the workflow, a settings file or `--daily-cap`, [RST-B18, RST-B19, RST-B20, RST-B21](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records, and write `loop_skipped` with reason `daily_cap`; dev mode has no daily limit.
+WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, [RST-B20](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records and `loop_skipped` with reason `daily_cap`; dev mode skips no judge.
 
 - GIVEN stable mode and 50 USD spent today WHEN a run exits THEN records are written and `loop_skipped` says `daily_cap`
 

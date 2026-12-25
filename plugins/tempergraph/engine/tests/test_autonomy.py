@@ -37,9 +37,12 @@ def test_day_spend_and_room(tmp_path: Path) -> None:
     assert autonomy.day_spend(tmp_path, "demo") == 37.0
     t = {"workflow": "demo", "mode": "stable", "daily_cap_usd": 50}
     assert autonomy.room(t, tmp_path) == 13.0
-    assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode is not capped
+    assert autonomy.room({**t, "mode": "dev"}, tmp_path) is None  # dev mode: judges and reviews are not capped
     assert autonomy.daily_cap("stable", None) == 50 and autonomy.daily_cap("stable", 10) == 10
-    assert autonomy.daily_cap("dev", 10) is None  # dev mode has no daily limit
+    # a limit binds where one is in force: a person's setting in any mode, the default in stable mode (LOP-B1)
+    assert autonomy.daily_cap("dev", None) is None and autonomy.daily_cap("dev", 10) == 10
+    assert autonomy.day_room(t, tmp_path) == 13.0 and autonomy.day_room({**t, "mode": "dev"}, tmp_path) == 13.0
+    assert autonomy.day_room({"workflow": "demo", "mode": "dev"}, tmp_path) is None
 
 
 def test_daily_cap_from_the_workflow_and_the_command_line(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -121,9 +124,9 @@ def test_prp_ac16_the_level_is_the_lowest_of_the_declared_the_machine_and_the_se
     # PRP-AC16 (PRP-B31): `prp.autonomy(spec, machine, setting)`
     from .fixtures.workflows import two_step
 
-    spec = two_step()  # declares nothing: `file`
+    spec = two_step()  # declares nothing: `file` (PRP-B32)
     assert prp.autonomy(spec) == "file" and prp.autonomy(spec, "record") == "record"
-    assert prp.autonomy(spec, None, "record") == "record"
+    assert prp.autonomy(spec, None, "record") == "record" and prp.autonomy(spec, None, "file") == "file"
     assert prp.autonomy(spec, "record", "trial") == "record" and prp.autonomy(spec, "trial", "record") == "record"
     assert prp.autonomy(spec, None, "trial") == "file"  # a setting never raises the level
     assert prp.autonomy(spec, "bogus", "nonsense") == "file" and prp.autonomy(spec, None, None) == "file"
@@ -234,7 +237,8 @@ def test_prp_ac16_a_lost_runners_exit_reads_the_setting_too(repo: Path, monkeypa
     assert t["trigger"] == "runner_lost" and t["autonomy"] == "record"
 
 
-def test_the_loop_proposes_only_in_stable_mode_and_once_a_day(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_loop_proposes_in_every_mode_and_records_why_not(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PRP-B23, LOP-B6: a `dev` ticket goes on to the proposal step as a `stable` one does
     stable_ticket(repo, "A-3", monkeypatch, autonomy="propose", package_root=None)
     t = json.loads(tickets()[0].read_text())
     log = repo / "loop.jsonl"
@@ -242,7 +246,7 @@ def test_the_loop_proposes_only_in_stable_mode_and_once_a_day(repo: Path, monkey
     assert autonomy.act(t, None, None, log)["proposal"] is None  # no package root
     assert autonomy.act({**t, "package_root": "x", "dry_run": True}, None, None, log)["proposal"] is None
     reasons = [json.loads(ln)["reason"] for ln in log.read_text().splitlines()]
-    assert reasons == ["no_package", "dry_run"]
+    assert reasons == ["no_package", "no_package", "dry_run"]
 
 
 def _fake(monkeypatch: pytest.MonkeyPatch, decision: str | None, issues: list[str] | None = None) -> list[str]:
@@ -251,7 +255,7 @@ def _fake(monkeypatch: pytest.MonkeyPatch, decision: str | None, issues: list[st
         "tests.fixtures.workflows", fromlist=["two_step"]).two_step())
     monkeypatch.setattr(prp, "propose", lambda root, spec, cl, ex, **kw: {
         "proposal_id": "p1", "state": "drafted", "workflow": "demo", "at": now_iso(), "spend": {"reported": 1.0},
-        "cluster": cl if issues is None else {**cl, "issues": issues}})
+        "cluster_id": cl["cluster_id"], "cluster": cl if issues is None else {**cl, "issues": issues}})
     monkeypatch.setattr(prp, "open_pr", lambda root, spec, pid, host: opened.append(pid) or {"pull_request": "u"})
     if decision is not None:
         monkeypatch.setattr(trl, "trial", lambda root, spec, pid, run_arm, **kw: {
@@ -275,7 +279,7 @@ def test_propose_and_trial_levels(repo: Path, monkeypatch: pytest.MonkeyPatch, l
     if decision:
         assert out["trial"] == "t1" and trl.load_trial(root, "t1")["author"] == "loop"
     assert autonomy.act(t, registry(standin("claude")), MemoryCodeHost(), root / "l.jsonl")["proposal"] is None
-    assert "one_per_day" in (root / "l.jsonl").read_text()
+    assert "live_proposal" in (root / "l.jsonl").read_text()
     assert autonomy.day_spend(root, "demo") >= 1.0
 
 

@@ -185,10 +185,34 @@ def loop_summaries(state_root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def waiting_proposals(state_root: Path, now: float) -> list[dict[str, Any]]:
+    """LOP-B10: the loop's own proposals that are `drafted` or `shown_better` and have no pull request, each with the
+    command that opens it. Reads only; a record that cannot be read is left out."""
+    from tempergraph.improve import proposals as prp
+
+    out: list[dict[str, Any]] = []
+    folder = prp.proposals_dir(state_root)
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        try:
+            rec = prp.load_proposal(state_root, path.stem)
+        except Exception:  # noqa: BLE001 - a record that cannot be read, a newer schema included, is left out
+            continue
+        if rec.get("author") != "loop" or rec.get("state") not in ("drafted", "shown_better") \
+                or rec.get("pull_request"):
+            continue
+        since = _since(rec.get("at"))
+        out.append({"workflow": rec.get("workflow"), "id": path.stem, "state": rec.get("state"),
+                    "age_s": round(now - since, 1) if since else None, "untried": bool(rec.get("untried")),
+                    "command": f"tempergraph improve open {path.stem}", "state_root": str(state_root),
+                    **({"blocked": str(rec["publish_blocked"])} if rec.get("publish_blocked") else {})})
+    return out
+
+
 def attention(roots: list[Path], specs: Mapping[str, WorkflowSpec], now: float | None = None,
               home: Path | None = None) -> dict[str, Any]:
     found: list[dict[str, Any]] = []
     loop: list[dict[str, Any]] = []
+    proposals: list[dict[str, Any]] = []
     missing = []
     for root in roots:
         if not root.is_dir():
@@ -196,10 +220,13 @@ def attention(roots: list[Path], specs: Mapping[str, WorkflowSpec], now: float |
             continue
         found += items(root, specs, now)
         loop += loop_summaries(root)
+        proposals += waiting_proposals(root, datetime.now(UTC).timestamp() if now is None else now)
+    proposals.sort(key=lambda p: (p["age_s"] is None, -(p["age_s"] or 0)))  # oldest first
     found += schedule_items(home, now)
     found.sort(key=lambda i: (i["waiting_since"] is None, i["waiting_since"] or ""))
     loop.sort(key=lambda s: str(s.get("at") or ""), reverse=True)  # newest first
-    doc: dict[str, Any] = {"schema_version": 1, "items": found, "loop": loop, "missing_roots": missing}
+    doc: dict[str, Any] = {"schema_version": 1, "items": found, "proposals": proposals, "loop": loop,
+                           "missing_roots": missing}
     stale = trigger_stale(home, now)
     if stale:
         doc["trigger_stale"] = stale  # TCK-B7
@@ -239,15 +266,27 @@ def loop_line(s: dict[str, Any]) -> str:
             f"        {s['command']}")
 
 
+def _age(age: float | None) -> str:
+    if age is None:
+        return "?"
+    return f"{int(age // 3600)}h{int(age % 3600 // 60):02d}m" if age >= 3600 else f"{int(age // 60)}m"
+
+
+def proposal_line(p: dict[str, Any]) -> str:
+    """LOP-B10: one waiting proposal with its age, then the command that opens it."""
+    untried = "  untried" if p["untried"] else ""
+    blocked = f"  not pushed: {p['blocked']}" if p.get("blocked") else ""  # LOP-B14
+    return (f"{_age(p['age_s']):>6}  proposal  {p['workflow']}  {p['id']}  {p['state']}{untried}{blocked}\n"
+            f"        {p['command']}")
+
+
 def stale_line(s: dict[str, Any]) -> str:
     return (f"  trigger_stale  no tick for {int(s['age_s'] // 60)}m (interval {s['interval_s']}s)\n"
             f"        {s['command']}")
 
 
 def line(i: dict[str, Any]) -> str:
-    age = i.get("age_s")
-    when = "?" if age is None else f"{int(age // 3600)}h{int(age % 3600 // 60):02d}m" if age >= 3600 \
-        else f"{int(age // 60)}m"
+    when = _age(i.get("age_s"))
     if i.get("schedule_id") and not i.get("unit"):  # a schedule item (TCK-B24)
         return f"{when:>6}  {i['kind']}  {i['schedule_id']}: {i['reason']}\n        {i['command']}"
     where = f"{i['unit']}" + (f"[{i['item']}]" if i.get("item") else "")

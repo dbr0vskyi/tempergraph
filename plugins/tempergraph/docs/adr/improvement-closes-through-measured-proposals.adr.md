@@ -1,5 +1,7 @@
 # Improvement closes through measured proposals that a person merges
 
+Replaced by [`the-loop-proposes-for-each-cause-it-finds-in-every-mode`](the-loop-proposes-for-each-cause-it-finds-in-every-mode.adr.md).
+
 Stands beside [`the-loop-tries-a-prompt-or-lessons-change-on-real-runs`](the-loop-tries-a-prompt-or-lessons-change-on-real-runs.adr.md), which lets the loop try a proposed change of prompt text or lessons on a share of real runs, and decides that nothing is merged by it.
 
 | | |

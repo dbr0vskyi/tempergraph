@@ -3,6 +3,7 @@ alpha: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (
   spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: no gates
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
+  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
   precision: 50% (1 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 1 fixes), waiting 0
   time to fix: median 30.0 days over 1 fixes
@@ -20,6 +21,7 @@ beta: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: no gates
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
+  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
   precision: 50% (1 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 1 fixes), waiting 0
   time to fix: median 30.0 days over 1 fixes
@@ -37,6 +39,7 @@ demo: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: reliable 0%, unmeasured 100%, unreliable 0%
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
+  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
   precision: 100% (2 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 2 fixes), waiting 0
   time to fix: median 30.0 days over 2 fixes
