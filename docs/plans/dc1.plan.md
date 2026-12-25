@@ -184,10 +184,10 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 8.1 | test | R10 | `plugins/tempergraph/engine/tests/test_loop_own_proposals.py` | LOP-AC23, LOP-AC24, LOP-AC25, LOP-AC26 | A live proposal at another unit, an open pull request or another's open issue stops the proposer with `work_exists`; the loop's own issue is linked; the record names what was found; a failed read drafts nothing; a bound target is learned | | |
-| 8.2 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/existing_work.py` | | New module: looks for a live proposal, open pull request and open issue of the cause at any unit, learning a bound target as filing does | | |
-| 8.3 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` | | `act` looks before drafting and skips or drafts with what was found | | |
-| 8.4 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` | | Proposal records gain `cause_key` and what was found; a record with no key counts as the keyless one | | |
+| 8.1 | test | R10 | `plugins/tempergraph/engine/tests/test_loop_own_proposals.py` | LOP-AC23, LOP-AC24, LOP-AC25, LOP-AC26 | A live proposal at another unit, an open pull request or another's open issue stops the proposer with `work_exists`; the loop's own issue is linked; the record names what was found; a failed read drafts nothing; a bound target is learned | ✓ 2026-12-25 | |
+| 8.2 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/existing_work.py` | | New module: looks for a live proposal, open pull request and open issue of the cause at any unit, learning a bound target as filing does | ✓ 2026-12-25 | |
+| 8.3 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py` | | `act` looks before drafting and skips or drafts with what was found | ✓ 2026-12-25 | |
+| 8.4 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/improve/proposals.py` | | Proposal records gain `cause_key` and what was found; a record with no key counts as the keyless one | ✓ 2026-12-25 | |
 
 ### Phase 9: Sentences of a defect report
 

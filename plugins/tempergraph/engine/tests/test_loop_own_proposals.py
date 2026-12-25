@@ -18,11 +18,11 @@ from tempergraph.catalog import Catalog
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.durability import lock as durability_lock
 from tempergraph.executors.standins import answer, standin
-from tempergraph.improve import autonomy, child, record
+from tempergraph.improve import autonomy, cause_ids, child, record
 from tempergraph.improve import calibration as cal
 from tempergraph.improve import proposals as prp
 from tempergraph.improve import trials as trl
-from tempergraph.improve.codehost import CodeHostError, GhCodeHost, MemoryCodeHost
+from tempergraph.improve.codehost import LOOP_LABEL, CodeHostError, GhCodeHost, MemoryCodeHost
 from tempergraph.package.loader import load
 from tempergraph.store.layout import home_path, now_iso, state_root_path
 
@@ -599,14 +599,33 @@ def test_lop_ac7_the_runs_exit_code_is_the_same_whether_the_pull_request_opens(
     assert bool(opened["pull_request"]) is opens
 
 
-@pytest.mark.parametrize("how", ["refuses", "unreachable", "no_gh"])
+class Unreachable(MemoryCodeHost):
+    """Answers every read and cannot be reached to open a pull request (LOP-AC7)."""
+
+    def create_draft_pr(self, repo: str, head: str, base: str, title: str, body: str, labels: list[str]) -> str:
+        raise CodeHostError("unreachable")
+
+
+def test_lop_ac7_with_no_gh_the_run_ends_with_its_exit_unchanged_and_drafts_nothing(
+        repo: Path, pkg: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # LOP-AC7 (LOP-B9, LOP-B21): the reads for the look cannot be made, so no proposal is drafted
+    with_origin(repo, tmp_path)
+    monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None if name == "gh" else f"/usr/bin/{name}")
+    finding(repo, "T-1")
+    ex = proposer()
+    out = child.process({**ticket(repo, pkg), "issue_repository": "acme/release-notes", "review": "off",
+                         "lenses": {"friction": False, "outcome": False}}, registry(ex), GhCodeHost())
+    recs = rows(child.loop_log(state_root_path(repo), WF, "T-1"))
+    assert not ex.calls and saved(repo) == [] and out["acted"]["pull_request"] is None
+    assert [s for s in skips(recs) if s[0] == "propose"] == [("propose", "error")]
+
+
+@pytest.mark.parametrize("how", ["refuses", "unreachable"])
 def test_lop_ac7_a_pull_request_that_cannot_open_fails_nothing(repo: Path, pkg: Path, tmp_path: Path,
-                                                               monkeypatch: pytest.MonkeyPatch, how: str) -> None:
+                                                               how: str) -> None:
     # LOP-AC7 (LOP-B9), AC 4
     with_origin(repo, tmp_path)
-    hosts: dict[str, Any] = {"refuses": Refusing(), "unreachable": MemoryCodeHost(down=True), "no_gh": GhCodeHost()}
-    if how == "no_gh":
-        monkeypatch.setattr(shutil, "which", lambda name, *a, **k: None if name == "gh" else f"/usr/bin/{name}")
+    hosts: dict[str, Any] = {"refuses": Refusing(), "unreachable": Unreachable()}
     finding(repo, "T-1")
     out = child.process({**ticket(repo, pkg), "issue_repository": "acme/release-notes", "review": "off",
                          "lenses": {"friction": False, "outcome": False}}, registry(proposer()), hosts[how])
@@ -1213,6 +1232,117 @@ def test_lop_ac22_the_cause_of_a_defect_record_is_proposed_for_by_the_next_ordin
     assert [c.kind for c in run.calls].count("step") == 1 and ("propose", "no_cluster") not in skips(recs)
     (rec,) = saved(repo)
     assert prp.proposal_cluster(rec) == cl["cluster_id"] and rec["author"] == "loop"
+
+
+# -- a cause that live work already covers (LOP-B17, LOP-B19 to LOP-B21; AC 8) ----------------------------------
+
+ISSUES = "acme/release-notes"
+CAUSE = cause_ids.cause_key({"side": "workflow", "workflow": WF, "cause": "retries_spent"})
+
+
+def loop_issue(host: MemoryCodeHost, number: int, state: str = "open", **over: Any) -> None:
+    host.issues.append({"repo": ISSUES, "number": number, "title": "loop", "body": cause_ids.line(CAUSE) + "\n",
+                        "labels": [LOOP_LABEL], "state": state, "url": f"https://example.test/{ISSUES}/issues/{number}",
+                        **over})
+
+
+def persons_issue(host: MemoryCodeHost, number: int, body: str, state: str = "open") -> None:
+    host.issues.append({"repo": ISSUES, "number": number, "title": "mine", "body": body, "labels": ["bug"],
+                        "state": state, "url": f"https://example.test/{ISSUES}/issues/{number}"})
+
+
+def proposal_elsewhere(repo: Path, state: str = "drafted") -> None:
+    """A proposal of the same cause at another unit, as an earlier engine saved it (no cause key on it)."""
+    prp.save(state_root_path(repo), {"schema_version": 1, "proposal_id": "p-other", "workflow": WF, "state": state,
+                                     "author": "person", "cluster_id": "elsewhere", "at": now_iso(),
+                                     "cluster": {"side": "workflow", "cause": "retries_spent", "unit": "other"}})
+
+
+def passed_over(recs: list[dict[str, Any]]) -> dict[str, Any]:
+    (one,) = [r for r in recs if r["kind"] == "loop_skipped" and r.get("step") == "propose"]
+    return one
+
+
+def test_lop_ac23_a_live_proposal_at_another_unit_stops_the_proposer(repo: Path, pkg: Path) -> None:
+    # LOP-AC23 (LOP-B17), AC 8
+    finding(repo, "T-1")
+    proposal_elsewhere(repo)
+    ex = proposer()
+    one = passed_over(act(repo, ticket(repo, pkg), ex, MemoryCodeHost()))
+    assert one["reason"] == "work_exists" and one["cluster"] and not ex.calls
+    assert [p["proposal_id"] for p in saved(repo)] == ["p-other"]
+    again = proposer()  # a proposal that ended (merged) is no live work
+    proposal_elsewhere(repo, "merged")
+    act(repo, ticket(repo, pkg), again, MemoryCodeHost(), name="m.jsonl")
+    assert [c.kind for c in again.calls].count("step") == 1
+
+
+def test_lop_ac23_an_open_pull_request_that_names_the_causes_open_issue_stops_the_proposer(
+        repo: Path, pkg: Path) -> None:
+    # LOP-AC23 (LOP-B17), AC 8
+    finding(repo, "T-1")
+    host = MemoryCodeHost()
+    loop_issue(host, 7)
+    host.pulls.append({"repo": ISSUES, "number": 3, "title": "A fix", "body": "Fixes #7.", "state": "open"})
+    ex = proposer()
+    one = passed_over(act(repo, ticket(repo, pkg), ex, host))
+    assert one["reason"] == "work_exists" and one["found"]["pull_requests"] == [3] and not ex.calls
+    host.pulls[0]["state"] = "closed"  # a closed pull request is no live work
+    done = proposer()
+    act(repo, ticket(repo, pkg), done, host, name="b.jsonl")
+    assert [c.kind for c in done.calls].count("step") == 1
+
+
+@pytest.mark.parametrize("how", ["bind_line", "bound_target"])
+def test_lop_ac24_anothers_open_issue_stops_the_proposer(repo: Path, pkg: Path, how: str) -> None:
+    # LOP-AC24 (LOP-B19), AC 8: nobody is assigned to the issue in either case
+    finding(repo, "T-1")
+    host = MemoryCodeHost()
+    if how == "bind_line":
+        persons_issue(host, 9, f"tempergraph:bind={WF}/retries_spent\n")
+    else:  # the loop's issue was closed as a duplicate of a person's open issue
+        loop_issue(host, 5, "closed", state_reason="not_planned", closed_at="2026-01-01T00:00:00+00:00")
+        host.add_comment(ISSUES, 5, "duplicate of #9", "person", "2026-01-02T00:00:00+00:00")
+        persons_issue(host, 9, "A fault somebody tracks.\n")
+    ex = proposer()
+    one = passed_over(act(repo, ticket(repo, pkg), ex, host))
+    assert one["reason"] == "work_exists" and one["found"]["issues"] == [9] and not ex.calls
+
+
+def test_lop_ac24_the_loops_own_open_issue_stops_nothing_and_is_linked(repo: Path, pkg: Path) -> None:
+    # LOP-AC24 (LOP-B19), LOP-AC25 (LOP-B20): the drafted proposal names the issue it was drafted beside
+    finding(repo, "T-1")
+    host = MemoryCodeHost()
+    loop_issue(host, 7)
+    ex = proposer()
+    recs = act(repo, ticket(repo, pkg), ex, host)
+    assert [c.kind for c in ex.calls].count("step") == 1 and not [s for s in skips(recs) if s[0] == "propose"]
+    (rec,) = saved(repo)
+    assert rec["found"]["own_issues"] == [7] and rec["cause_key"] == CAUSE
+
+
+def test_lop_ac25_a_cause_passed_over_names_the_proposal_and_the_issue_found(repo: Path, pkg: Path) -> None:
+    # LOP-AC25 (LOP-B20): the loop's own issue is named with the other work
+    finding(repo, "T-1")
+    proposal_elsewhere(repo)
+    host = MemoryCodeHost()
+    loop_issue(host, 7)
+    one = passed_over(act(repo, ticket(repo, pkg), proposer(), host))
+    assert one["found"]["proposals"] == ["p-other"] and one["found"]["own_issues"] == [7]
+
+
+def test_lop_ac26_a_read_that_fails_twice_drafts_nothing_and_says_what_it_could_not_read(
+        repo: Path, pkg: Path) -> None:
+    # LOP-AC26 (LOP-B21)
+    finding(repo, "T-1")
+    host = MemoryCodeHost(fail_pulls=2)
+    ex = proposer()
+    recs = act(repo, ticket(repo, pkg), ex, host)
+    assert skips(recs) == [("propose", "error")] and not ex.calls and saved(repo) == []
+    assert "pull requests" in json.dumps(passed_over(recs))
+    retried = proposer()  # one failed read is retried and the look goes on
+    act(repo, ticket(repo, pkg), retried, MemoryCodeHost(fail_pulls=1), name="b.jsonl")
+    assert [c.kind for c in retried.calls].count("step") == 1
 
 
 # -- the spec itself (AC 8) --------------------------------------------------------------------------------------

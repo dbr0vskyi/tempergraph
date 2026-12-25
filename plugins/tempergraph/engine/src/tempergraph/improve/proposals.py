@@ -624,6 +624,25 @@ def proposal_cluster(rec: Mapping[str, Any]) -> str:
     return str(rec.get("cluster_id") or "")
 
 
+def record_cause_key(rec: Mapping[str, Any]) -> str:
+    """LOP-B17: the cause key a proposal record holds; a record made without one counts as the keyless cause of its
+    side, workflow and cause."""
+    kept = str(rec.get("cause_key") or "")
+    if kept:
+        return kept
+    cl = rec.get("cluster") if isinstance(rec.get("cluster"), Mapping) else {}
+    return cause_ids.plain_key({"side": cl.get("side"), "workflow": rec.get("workflow"), "cause": cl.get("cause")})
+
+
+def cluster_cause_key(root: Path, workflow: str, cl: Mapping[str, Any]) -> str:
+    """LOP-B17: the cause key of a cluster, read from its earliest finding (CID-B2)."""
+    prints = {str(f) for f in cl.get("findings") or ()}
+    mine = [f for f in _findings(root, workflow) if str(f.get("fingerprint")) in prints]
+    if not mine:
+        return cause_ids.plain_key({"side": cl.get("side"), "workflow": workflow, "cause": cl.get("cause")})
+    return cause_ids.cause_key(min(mine, key=lambda f: str(f.get("at") or "")))
+
+
 def unit_digest(spec: WorkflowSpec, unit: Any) -> str:
     """LOP-B15: what a proposer would read or change for the cause of one unit, as the package's structure tells it:
     the unit's prompt, tools and limits, its judge, its check, its criteria and lessons, and the files the package
@@ -681,6 +700,7 @@ def _blank(spec: WorkflowSpec, pkg: Path, proposal_id: str, cl: Mapping[str, Any
             "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
             "rules_version": gate_design_rules.load().version,  # PBR-B10
             "untried": True,  # LOP-B7: until a trial of it holds a pair
+            **({"cause_key": cl["cause_key"]} if cl.get("cause_key") else {}),  # LOP-B17
             "brief_version": brief_version(), "unit_digest": unit_digest(spec, cl.get("unit")),  # LOP-B15
             "at": now_iso()}
 
