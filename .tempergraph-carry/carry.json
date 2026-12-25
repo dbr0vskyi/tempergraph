@@ -7,8 +7,12 @@
   "task_id": "es1",
   "workflow_version": "0.11.0+41f443a3547b",
   "seq": 712,
-  "lease": null,
-  "pushed_at": "2026-12-25T05:10:15.643Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3972682,
+    "since": "2026-12-25T05:11:35.373Z"
+  },
+  "pushed_at": "2026-12-25T05:11:40.554Z",
   "scrubbed": {
     "run/command_runs.jsonl": 1,
     "run/sessions/phase.p3.3.judge/activity.jsonl": 1
@@ -88,7 +92,7 @@
     "run/exit.json": "1173a272e01382d33b5289cbac3870bac0ed976e0deeae165e502e062bd9bfc3",
     "run/findings.json": "bea2b9a19e2ac74738bbe50c65309d5a59909102756b419410500df3f118c435",
     "run/pause-workspace.json": "d1f7f37b9fd1f292824a92b3dc3d8a9fca725d1e20eb2fd7ac9545666f52a596",
-    "run/process.log": "09abd6318d31946171779619bf30d0c9fcad428b46baa4cfb62533a8c9be6783",
+    "run/process.log": "1b390d0842ea6efa6308c7f4d50953356fa0bbca89108952f9dd1cd82f373421",
     "run/run.jsonl": "2e35e25182cf84355fd531036fdae5724823428f5381bac9ee17815cb2d4b405",
     "run/sessions/code.1.judge/activity.jsonl": "3b5caf23120358e95406105fa2d85047a7b76c726f93bd3f4d6562ba5f30c2c1",
     "run/sessions/code.1.judge/digest.json": "4e57647f2e724512c1372e8076097fa344967bf5f4b5c9860cab19ca4153e917",
