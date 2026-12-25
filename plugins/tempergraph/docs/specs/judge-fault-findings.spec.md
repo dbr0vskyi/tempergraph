@@ -130,3 +130,7 @@ WHEN the loop makes a finding of a cause of JFF-B1 or JFF-B2, or writes an issue
 - JFF-AC5 (JFF-B9): `improve backlog --json` over fixture findings of one cluster holds `repeat_facts` with the sums of their counts, and holds none for a cluster of another cause
 - JFF-AC6 (JFF-B10, JFF-B11): Fixture pauses with the reasons `unresolved_gap`, `unread_place` and `block_repeat` make `gap_escalation`, `escalation:unread_place` and `escalation:block_repeat` beside the named findings, and against a fake code host a named finding comments on an open issue that holds the fingerprint of its catch-all finding and opens no second issue, is recorded `muted` when that issue was closed as not planned 10 days before, and opens one issue with its own lines when none exists
 - JFF-AC7 (JFF-B12): Against a fake code host, a fixture run whose judge's evidence, fix, summary and free-form place hold a canary word and whose gate pauses for an unread place, and one whose repeat cites a file named by a canary word, leave no canary in any finding, issue body, comment, `report --loop` output or `improve backlog` output, filed to the run's own repository and to another; a path held by `places` shows in the issue to the run's own repository only
+
+## Open questions
+
+- The proposer and the cause analysis of a cluster of a cause of JFF-B1 or JFF-B2 are given no judge text and no judgement file (judgement files go to `judge_blocked:` clusters only, GJF-B6). Not built here. Owner: engine owner.

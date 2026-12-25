@@ -54,15 +54,22 @@ def seeded_named(base: str) -> MemoryCodeHost:
     return host
 
 
-def run_loop(repo: Path, host: MemoryCodeHost, base: str, dry_run: bool = False,
-             catch_all: bool = False) -> list[dict[str, Any]]:
+def run_loop(repo: Path, host: MemoryCodeHost, base: str, dry_run: bool = False, catch_all: bool = False,
+             which: tuple[str, ...] | None = None, prefix: str = "R") -> list[dict[str, Any]]:
+    """Three threads under three requests, each with the findings of `which` ("named", "catch"), then the loop child
+    over the last thread: one pass of the filing over all of them."""
+    which = which or (("catch",) if catch_all else ("named",))
     root = state_root_path(repo)
-    cause = CATCH_ALL[base] if catch_all else f"{base}:c1"
     for n in range(1, 4):
-        line = finding(f"R-{n}", cause, n)
-        write_findings(root, WF, f"R-{n}", f"{WF}/R-{n}", [{**line, "named": ["c1"], "failed": ["c1"]} if catch_all else line])
-    lines = read_findings(root, WF, "R-3")
-    ticket: dict[str, Any] = {"ticket_id": "w-R-3", "thread": f"{WF}/R-3", "workflow": WF, "task_id": "R-3",
+        lines = []
+        if "named" in which:
+            lines.append(finding(f"{prefix}-{n}", f"{base}:c1", n))
+        if "catch" in which:  # a real catch-all finding of the pause names the criteria of the named ones
+            lines.append({**finding(f"{prefix}-{n}", CATCH_ALL[base], n), "named": ["c1"], "failed": ["c1"]})
+        write_findings(root, WF, f"{prefix}-{n}", f"{WF}/{prefix}-{n}", lines)
+    task = f"{prefix}-3"
+    lines = read_findings(root, WF, task)
+    ticket: dict[str, Any] = {"ticket_id": f"w-{task}", "thread": f"{WF}/{task}", "workflow": WF, "task_id": task,
                               "state_root": str(root), "issue_repository": REPO, "dry_run": dry_run,
                               "executor": "claude", "fingerprints": sorted({x["fingerprint"] for x in lines}),
                               "lenses": {"friction": True, "outcome": False}}
@@ -133,6 +140,37 @@ def test_jff_ac6_the_catch_all_finding_comments_on_the_open_issue_of_its_named_f
     run_loop(repo, host, base, catch_all=True)
     assert len(host.issues) == 1
     assert [c["number"] for c in host.comments] == [1]
+
+
+def names_both(host: MemoryCodeHost, base: str) -> bool:
+    """The one issue and its comments hold the fingerprint of the named finding and that of its catch-all."""
+    text = json.dumps([host.issues, host.comments])
+    return all(filing.marker(finding("R-3", c, 3)["fingerprint"]) in text for c in (f"{base}:c1", CATCH_ALL[base]))
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_b11_both_findings_of_one_pause_in_one_pass_open_one_issue(repo: Path, base: str) -> None:
+    """The open list is read once per pass, so the issue the first create opened is found by the second finding."""
+    host = MemoryCodeHost()
+    run_loop(repo, host, base, which=("named", "catch"))
+    assert len(host.issues) == 1
+    assert names_both(host, base)
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_b11_the_catch_all_in_a_later_pass_joins_the_issue_the_named_finding_opened(repo: Path, base: str) -> None:
+    host = MemoryCodeHost()
+    run_loop(repo, host, base, which=("named",), prefix="N")
+    run_loop(repo, host, base, which=("catch",), prefix="C")
+    assert len(host.issues) == 1 and host.comments
+
+
+@pytest.mark.parametrize("base", sorted(CATCH_ALL))
+def test_jff_b11_the_named_finding_in_a_later_pass_joins_the_issue_the_catch_all_opened(repo: Path, base: str) -> None:
+    host = MemoryCodeHost()
+    run_loop(repo, host, base, which=("catch",), prefix="C")
+    run_loop(repo, host, base, which=("named",), prefix="N")
+    assert len(host.issues) == 1 and host.comments
 
 
 def test_jff_b11_a_defect_record_finding_and_a_judge_fault_finding_of_one_criterion_stay_two_causes() -> None:

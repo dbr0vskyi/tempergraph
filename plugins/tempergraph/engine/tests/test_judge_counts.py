@@ -240,3 +240,47 @@ def test_too_few_cases_shares_and_order_jbc_ac5(repo: Path) -> None:
     # 50%, 30%, then 25% twice (the larger faulted count first), then under the minimum by faulted count
     assert [r["gate"] for r in rows] == ["x", "ten", "w", "y", "z", "nine"]
     assert got[("z", "c")]["fault_share"]["too_few"] is True
+
+
+# -- JBC-B7 over real runs: the pause a judgement caused, and the one its gate no longer held ----------------------
+
+def passes_once(ctx: Any) -> Any:
+    """The draft check passes at the first attempt and fails at every later one."""
+    from tempergraph.api import CheckResult
+
+    return CheckResult(result="PASS" if ctx.attempt == 1 else "FAIL", evidence="checked")
+
+
+def _judge_error_figures(repo: Path, flaky: bool, task: str) -> dict[str, Any]:
+    import dataclasses
+
+    from tempergraph.api import callable_ref
+    from tempergraph.run.runner import resume, start
+
+    from .fixtures.workflows import two_step
+    from .test_judge_grades_kept import block
+    from .test_run import DRAFT, NO_SLEEP, registry
+
+    spec = two_step()
+    gate = dataclasses.replace(spec.units["draft"].gate, retry_budget=1,
+                               **({"check": callable_ref(passes_once)} if flaky else {}))
+    spec = dataclasses.replace(spec, units={**spec.units, "draft": dataclasses.replace(spec.units["draft"], gate=gate)})
+    from tempergraph.executors.standins import standin
+
+    from .test_run import judge
+
+    unmet = judge(block([{"status": "UNMET", "evidence": "notes.md:1 is empty", "place": "notes.md:1"}]))
+    start(spec, task, {"request": "notes"}, repo, registry(standin("claude", steps=[DRAFT] * 3, judges=[unmet] * 3)),
+          NO_SLEEP)
+    resume(spec, task, repo, registry(standin("claude", steps=[DRAFT])), decision="stop", settings=NO_SLEEP)
+    root = state_root_path(repo)
+    return by(judge_counts.rows(root, "demo", None))[("draft", "c-file")]["judge_error"]
+
+
+def test_a_gate_with_no_judgement_of_its_own_drops_the_pending_one_in_a_real_run_jbc_b7(repo: Path) -> None:
+    """A real run writes `unit_entered` and the gate records: when the retry's attempt fails its check, no judge
+    answers, and the budget pause that follows is not one the earlier judgement's blocker caused."""
+    caused = _judge_error_figures(repo, flaky=False, task="T-1")  # the judge blocks twice, the budget is spent on it
+    assert (caused["of"], caused["not_given"]) == (1, 1), caused
+    dropped = _judge_error_figures(repo, flaky=True, task="T-2")  # the second attempt fails its check: no judgement
+    assert (dropped["of"], dropped["not_given"]) == (1, 1), dropped  # only T-1's pause: T-2's is not counted

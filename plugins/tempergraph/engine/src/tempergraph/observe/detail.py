@@ -21,7 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_rea
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import loop_summary
-from tempergraph.improve.judgement_files import grade_rows, paused_grades
+from tempergraph.improve.judgement_files import grade_rows, kept_folder, paused_grades, same_criteria
 from tempergraph.model import flow
 from tempergraph.model.diagram import diagram_model
 from tempergraph.ruling_words import continuation_command
@@ -343,6 +343,7 @@ class _Fold:
                     for s in r.get("statuses") or [] if isinstance(s, Mapping)]
         met = r.get("met") if isinstance(r.get("met"), int) else sum(1 for s in statuses if s["status"] == "MET")
         total = r.get("total") if isinstance(r.get("total"), int) else len(statuses)
+        att["_child"] = str(r.get("child") or "")  # whose kept file the attempt reads (GJF-B1)
         att["judge"] = att["judge"] or {"sessions": []}
         att["judge"].update(criteria=statuses, met=met, total=total, gap=r.get("gap"),
                             blockers=[{"id": b, "evidence": None, "fix": None} for b in r.get("blockers") or []],
@@ -584,7 +585,7 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
     for p in model["units"]:
         name = p["name"]
         u = fold.units.get(name, {"visits": []})
-        _add_evidence(u, judgements.get(name) or {}, run_dir(root, spec.name, task) / "evidence" / "judgements" / name)
+        _add_evidence(u, judgements.get(name) or {}, run_dir(root, spec.name, task) / "evidence" / "judgements", name)
         sessions = _sessions_of(u)
         cost = _unit_cost(sessions)
         total_figure += cost["figure"]
@@ -600,7 +601,7 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
                 held = sorted(held, key=lambda a: (a.get("_round") or 10**9,
                                                    slots.index(a["item"]) if a.get("item") in slots else len(slots)))
             for a in held:
-                out = {k: x for k, x in a.items() if k != "_round"}
+                out = {k: x for k, x in a.items() if k not in ("_round", "_child")}
                 if contest:
                     out["cost"] = _unit_cost([s for part in ("step", "judge") for s in (a.get(part) or {}).get("sessions") or []])
                 for part in ("step", "judge"):
@@ -713,10 +714,11 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
             p["questions"] = [cut(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
 
 
-def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None) -> None:
+def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None, name: str = "") -> None:
     """Evidence and fix lines per judged attempt from `evidence/judgements/<unit>/<visit>.<attempt>.json` (`folder` is
-    the unit's; an item's files are beside it in `<unit>.<item>`); the unit's last judged attempt falls back to the
-    checkpoint's local judgement (RDD-B7 to RDD-B11, RDD-B13, RDD-B15)."""
+    the run's `judgements` folder; an item's files are beside the unit's in `<unit>.<item>`, and those of a unit of a
+    sub-workflow child under the child's path, GJF-B1); the unit's last judged attempt falls back to the checkpoint's
+    local judgement (RDD-B7 to RDD-B11, RDD-B13, RDD-B15)."""
     last = next((a for v in reversed(unit["visits"]) for a in reversed(v["attempts"]) if a.get("judge")), None)
     for v in unit["visits"]:
         for a in v["attempts"]:
@@ -725,10 +727,13 @@ def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path 
             kept: dict[str, Any] = {}
             if folder is not None:
                 try:
-                    held = folder.with_name(f"{folder.name}.{a['item']}") if a.get("item") else folder
+                    held = kept_folder(folder, name, a.get("item"), str(a.get("_child") or ""))
                     doc = json.loads((held / f"{v['visit']}.{a['attempt']}.json").read_text(encoding="utf-8"))
                     kept = {str(b.get("criterion")): b for b in doc.get("blockers") or [] if isinstance(b, Mapping)}
-                    grades = [_grade_view(g) for g in grade_rows(doc)]
+                    rows = grade_rows(doc)
+                    if not same_criteria(rows, a["judge"].get("criteria")):  # a file of the old shared folder: not this attempt's
+                        raise ValueError("another attempt's file")
+                    grades = [_grade_view(g) for g in rows]
                     if grades:  # GJF-B12: each grade not met, a replaced first grade included
                         a["judge"]["grades"] = grades
                 except (OSError, ValueError, AttributeError, KeyError):

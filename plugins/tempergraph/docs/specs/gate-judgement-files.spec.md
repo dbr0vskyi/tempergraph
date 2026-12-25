@@ -105,7 +105,7 @@ WHEN a judgement file or a document of the engine shows a kept grade's evidence,
 
 ### GJF-B12 The detail document holds the grades that are not met
 
-WHEN `status --detail` builds the detail of a thread paused at a gate, or of a judged attempt, THE engine SHALL give the `pause` block (RDD-B22), and the `judge` block of the attempt, `grades`: each criterion the judge graded other than MET or N/A, blockers and warnings, with its severity, status, evidence, place and fix as the run kept them, clipped as RDD-B15 says (a place that is over the clip is cut at an entry of its list, never inside a path, and says how many entries it left out), and each first grade a re-read replaced with `replaced` true.
+WHEN `status --detail` builds the detail of a thread paused at a gate, or of a judged attempt, THE engine SHALL give the `pause` block (RDD-B22), and the `judge` block of the attempt, `grades`: each criterion the judge graded other than MET or N/A, blockers and warnings, with its severity, status, evidence, place and fix as the run kept them, clipped as RDD-B15 says (a place that is over the clip is cut at an entry of its list, never inside a path, and says how many entries it left out), none for a pause of another cause than that judgement's blockers (a usage limit) and none from a file that holds no criterion the attempt graded, and each first grade a re-read replaced with `replaced` true.
 
 - GIVEN a thread paused at a gate whose judge graded the blocker `c1` and the warning `w1` UNMET, each with evidence, place and fix WHEN `status --detail <thread> --json` runs THEN `pause.grades` holds both with those fields
 - GIVEN a warning graded UNMET whose judge gave no evidence WHEN the detail is built THEN its evidence reads `the judge gave none` (GJF-B11)

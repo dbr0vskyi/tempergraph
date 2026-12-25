@@ -112,6 +112,9 @@ def test_gjf_ac7_a_childs_kept_grades_never_take_the_place_of_its_parents(
     first = next(u for u in doc["units"] if u["name"] == "work")["visits"][0]["attempts"][0]
     assert [g["criterion"] for g in first["judge"]["grades"]] == ["c-file"]
     assert [g["criterion"] for g in doc["pause"]["grades"]] == ["c-work"]
+    later = [a for u in doc["units"] if u["name"] == "work" for v in u["visits"] for a in v["attempts"][1:]]
+    assert later and all(g["criterion"] == "c-work" for a in later if a["judge"] for g in a["judge"].get("grades", []))
+    assert any(a["judge"].get("grades") for a in later if a["judge"])  # the child's later attempts show their own
     found = read_findings(state_root_path(repo), "deliver", "T-1")
     mine = next(f for f in found if f.get("child") == "setup" and f["unit"] == "work")
     code, shown, err = cli(repo, None, "improve", "reports", "show", "deliver/T-1", mine["fingerprint"], "--json",
@@ -214,3 +217,36 @@ def test_gjf_ac8_an_old_file_shows_its_blockers_with_not_recorded_for_empty_fiel
     assert got[0]["severity"] == "blocker"
     assert (got[0]["evidence"], got[0]["place"], got[0]["fix"]) == ("not recorded",) * 3
     assert kept(repo) is not None
+
+
+def test_gjf_b12_a_usage_limit_pause_after_a_blocked_attempt_shows_no_grades(repo: Path) -> None:  # GJF-AC7, SDF-B12
+    from .test_usage_limit import refused
+
+    ex = standin("claude", steps=[DRAFT, refused(None)], judges=[judge(verdict_block("UNMET"))])
+    out = go(repo, ex)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "usage_limit", out.message
+    assert "grades" not in detail(repo, two_step())["pause"]  # the pause is the limit's, not the judgement's
+
+
+def test_gjf_b12_a_file_of_the_old_shared_folder_that_is_not_the_attempts_is_not_shown(
+        repo: Path, tmp_path: Path) -> None:  # GJF-AC7: a thread stored before a child's files had a folder of their own
+    """A parent's attempt whose file in the shared folder is a child's (other criteria) shows no grades."""
+    register_workflow(home_dir(), tmp_path / "pkgs", "child", produces=["overview"])
+    base = parent()
+    units = {("work" if n == "draft" else n): u for n, u in base.units.items()}
+    units["review"] = dataclasses.replace(units["review"], gate=dataclasses.replace(units["review"].gate,
+                                                                                    back_targets=("work",)))
+    spec = dataclasses.replace(base, units=units, order=("work", "setup", "review"))
+    ex = standin("claude", steps=[DRAFT, DRAFT] + [WORK] * 6,
+                 judges=[judge(verdict_block("UNMET")), judge()] + [judge(verdict_block("UNMET"))] * 6)
+    start(spec, "T-1", {"request": "Release 1.2 notes"}, repo, registry(ex), NO_SLEEP)
+    cat = Catalog(specs={"deliver": spec})
+    root = run_dir(state_root_path(repo), "deliver", "T-1") / "evidence" / "judgements"
+    mine = sorted((root / "work").glob("*.json"))
+    theirs = sorted((root / "setup" / "work").glob("*.json"))
+    assert mine and theirs
+    mine[0].write_text(theirs[0].read_text(encoding="utf-8"), encoding="utf-8")  # the old layout: one folder, one name
+    code, doc, err = cli(repo, None, "status", "deliver/T-1", "--detail", "--json", catalog=cat)
+    assert code == 0, err
+    first = next(u for u in doc["units"] if u["name"] == "work")["visits"][0]["attempts"][0]
+    assert "grades" not in first["judge"]

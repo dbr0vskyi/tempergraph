@@ -1168,6 +1168,18 @@ def test_lop_ac21_a_record_without_a_unit_digest_is_proposed_for_once_more(repo:
     assert [c.kind for c in ex.calls].count("step") == 1
 
 
+def test_lop_b15_a_judge_fault_cause_is_proposed_for_again_when_the_judge_of_its_gate_changes(
+        repo: Path, pkg: Path) -> None:
+    """LOP-B15, JFF-B1: a cause of the judge `judge_unread_place:<criterion>` names the gate's unit, whose digest holds
+    the judge's stance and brief, so a refused cause is proposed for again once the package's judge file changed."""
+    cluster = {**CLUSTER, "cause": "judge_unread_place:c-file", "unit": "draft"}
+    before = prp.evidence_now(cluster, load(pkg))
+    (pkg / "judges" / "draft.md").write_text("# Stance\n\nVerify the notes against the changes.\n\n# Brief\n\n"
+                                              "Open notes.md before you grade.\n")
+    after = prp.evidence_now(cluster, load(pkg))
+    assert before[0] != after[0] and before[1:] == after[1:]  # only the unit's digest moved
+
+
 def test_lop_ac10_a_person_is_told_which_words_matched_and_the_record_holds_none(repo: Path, pkg: Path) -> None:
     # LOP-AC10 (LOP-B11): the words are on the returned value for a terminal, never on disk
     root = state_root_path(repo)

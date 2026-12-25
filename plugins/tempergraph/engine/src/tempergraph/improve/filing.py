@@ -2331,6 +2331,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             results += [{"op": "queued", "fingerprint": fp} for fp in fps]
             continue
         _note_delivered(p, host, url, outbox)  # SAC-B7
+        _refresh(listed, repo, p, url)  # ISS-B9, JFF-B11: the next cause of this call finds the issue this one opened
         op = {"comment": "commented", "edit_comment": "comment_edited"}.get(str(p["op"]), "filed")
         if op == "comment_edited":  # SAC-B6: an edit is not counted toward the day's bound
             opened.append((repo, int(p["number"]), ds))

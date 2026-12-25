@@ -103,6 +103,24 @@ def kept_folder(judgements: Path, unit: str, item: Any = None, child: str = "") 
     return judgements.joinpath(*child.split("/") if child else (), f"{unit}.{item}" if item else unit)
 
 
+def same_criteria(rows: Sequence[Mapping[str, Any]], statuses: Any) -> bool:
+    """GJF-B1: whether some criterion of kept grade `rows` is one the judgement `statuses` graded (by id, else by
+    number). Threads stored before the unit folders of a sub-workflow child held a parent's and a child's files of one
+    name in one folder; a file none of whose criteria the attempt graded is not the attempt's (a criterion the engine
+    adds, such as a council's dissent, is in no status, so one match is enough). With no statuses or no rows to
+    compare, the file is taken."""
+    if not isinstance(statuses, Sequence) or not statuses:
+        return True
+    graded = {str(x.get("id") if x.get("id") is not None else x.get("n")) for x in statuses if isinstance(x, Mapping)}
+    return not rows or any(str(r.get("criterion")) in graded for r in rows)
+
+
+def _caused_by_blockers(pause: Mapping[str, Any]) -> bool:
+    from tempergraph.improve import judge_counts
+
+    return judge_counts.caused(pause) or pause.get("reason") in ("gap", "blocked")
+
+
 def paused_grades(records: Sequence[Mapping[str, Any]], folder: Path, unit: Any,
                   item: Any = None) -> list[dict[str, Any]]:
     """GJF-B12, SDF-B12: the grade rows that the gate's last judgement in `records` (the run log) kept under `folder`,
@@ -111,21 +129,27 @@ def paused_grades(records: Sequence[Mapping[str, Any]], folder: Path, unit: Any,
     child, _, name = str(unit).rpartition("/")
     visit = 1
     last: Mapping[str, Any] | None = None
+    pause: Mapping[str, Any] | None = None  # the newest pause of the unit since that judgement
     for r in records:
         if r.get("unit") != name or (r.get("child") or "") != child:
             continue
         if r.get("kind") == "unit_entered":
-            visit, last = int(r.get("visit") or visit), None
+            visit, last, pause = int(r.get("visit") or visit), None, None
         elif r.get("kind") == "judgement" and (item is None or r.get("item") == item):
-            last = r
+            last, pause = r, None
+        elif r.get("kind") == "pause":
+            pause = r
     if last is None:
         return []
+    if pause is not None and not _caused_by_blockers(pause):
+        return []  # a pause of another cause (a usage limit, a tool, a guard) is not about the earlier judgement
     path = kept_folder(folder, name, last.get("item"), child) / f"{visit}.{last.get('attempt')}.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    return grade_rows(data)
+    rows = grade_rows(data)
+    return rows if same_criteria(rows, last.get("statuses")) else []
 
 
 def _body(unit: str, item: str | None, visit: int, attempt: int, rows: list[dict[str, Any]]) -> list[str]:

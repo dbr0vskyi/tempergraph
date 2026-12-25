@@ -159,7 +159,7 @@ def _threads(root: Path, workflow: str, reads: Any = None) -> Iterator[tuple[str
         yield f"{folder}/{task}", mine
 
 
-def _caused(pause: Mapping[str, Any]) -> bool:
+def caused(pause: Mapping[str, Any]) -> bool:
     """JBC-B7: whether the blockers of a judgement are what paused the run."""
     return pause.get("pause_kind") == "budget" or pause.get("reason") in BLOCKER_PAUSES
 
@@ -218,7 +218,7 @@ def _count_thread(table: _Table, thread: str, records: Sequence[tuple[int, str, 
         elif kind == "pause":
             asked.pop(key, None)  # a decision answers the newest pause
             paused = pending.get(key)
-            if paused is not None and paused.counted and paused.rec.get("blockers") and _caused(rec):
+            if paused is not None and paused.counted and paused.rec.get("blockers") and caused(rec):
                 asked[key] = paused
                 if rec.get("reason") == "unread_place":
                     for c in {str(b) for b in paused.rec["blockers"]} & set(paused.grades):
