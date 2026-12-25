@@ -13,15 +13,15 @@
 <body>
 <!-- include: header -->
 
-<main id="main" class="home">
+<main id="main" class="home tone-blue">
 
 <section class="h-hero">
   <div class="wrap">
     <h1><span>Name the test first.</span> <span>Then write the code.</span></h1>
     <div class="h-hero-grid">
       <div class="h-pitch">
-        <p>temperspec is a coding workflow that runs on tempergraph. You give it a task with numbered acceptance criteria. It updates the specs, plans which test will prove each criterion, writes the code, and hands you a branch or a draft pull request.</p>
-        <p>I build tempergraph with it.</p>
+        <p>temperspec turns a written task into tested code. You list what must be true when it’s done. It settles how each point will be proved, writes the code, and shows you what was checked.</p>
+        <p>It’s a workflow that runs on tempergraph, and I build tempergraph with it.</p>
         <div class="ctas">
           <a class="btn btn-dark" href="#start">Run it on a task</a>
           <a class="btn btn-line" href="#measured">What it costs</a>
@@ -30,7 +30,7 @@
       </div>
       <figure class="sheet">
         <p class="sheet-top">One criterion, followed through a real run</p>
-        <ol class="thread">
+        <ol class="thread seq" data-reveal>
           <li class="by-you"><b>The task asks</b><p>3. A fixture run whose plan removes a file ends with the file gone and no pause.</p></li>
           <li><b>The spec says</b><p>When a session ends and a removal row is marked, the workflow removes that file before the check reads the workspace.</p></li>
           <li><b>The plan names the proof, before any code</b><pre>AC 3 | tests/test_file_removal_run.py</pre></li>
@@ -85,7 +85,7 @@
   <div class="wrap">
     <div class="h-head">
       <h2>What happens between the task and the pull request.</h2>
-      <p>Every step is followed by a gate and a commit. Solid lines go forward. Dashed lines are trips back, which a gate can order by itself.</p>
+      <p>Work out what’s asked, settle the design, plan the proof, write the code, have it read by someone fresh. A diamond is a gate: the step before it has to pass before the run goes on, or stop for an answer. Solid lines go forward. Dashed lines are trips back, which a gate can order by itself.</p>
     </div>
     <figure class="figure">
       <div class="scroll-x">
@@ -105,6 +105,7 @@
         <rect x="438" y="60" width="104" height="52" rx="10" class="b-purple"/><text x="490" y="82" class="t" text-anchor="middle">ask owner</text><text x="490" y="100" class="ts" text-anchor="middle">if needed</text>
         <rect x="572" y="60" width="112" height="52" rx="10" class="b-bronze"/><text x="628" y="82" class="t" text-anchor="middle">discovery</text><text x="628" y="100" class="ts" text-anchor="middle">specs, records</text>
         <rect x="714" y="60" width="104" height="52" rx="10" class="b-bronze"/><text x="766" y="82" class="t" text-anchor="middle">plan</text><text x="766" y="100" class="ts" text-anchor="middle">+ proof table</text>
+        <path class="dg-route" d="M68 86H880V160H398V272H686C680 346 400 346 390 298V272H949" fill="none"/>
         <path d="M116 86 H143" class="ln" marker-end="url(#f-a)"/>
         <path d="M250 86 H283" class="ln" marker-end="url(#f-a)"/>
         <path d="M398 86 H435" class="ln" marker-end="url(#f-a)"/>
@@ -148,9 +149,9 @@
         <text x="535" y="350" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">blocking finding: back to code</text>
         <path d="M834 298 C834 390 210 392 204 302" class="ln back" marker-end="url(#f-b)"/>
         <text x="520" y="394" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">unmet criterion: back to the step that serves it</text>
-      </svg>
+      <circle class="dg-token" r="9" cx="949" cy="272"/></svg>
       </div>
-      <figcaption>Redrawn from the output of <code>tempergraph graph temperspec</code>. Brown boxes are model sessions, grey dashed boxes are scripts, diamonds are gates. Left out: first-time setup of a repository, a short version of discovery, and most of the trips back.</figcaption>
+      <figcaption>The orange dot follows one possible run, sent back once by the review. Redrawn from the output of <code>tempergraph graph temperspec</code>. Brown boxes are model sessions, grey dashed boxes are scripts, diamonds are gates. Left out: first-time setup of a repository, a short version of discovery, and most of the trips back.</figcaption>
     </figure>
 
     <div class="h-sub" id="lanes">
@@ -197,7 +198,7 @@
     </div>
     <figure>
       <figcaption class="fig-title"><b>Where $2,247 went, over 111 tasks</b></figcaption>
-      <ul class="bars" aria-label="Reported spend by step over 111 tasks, in US dollars">
+      <ul class="bars" data-reveal aria-label="Reported spend by step over 111 tasks, in US dollars">
         <li><span class="lab">Discovery</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">$826</span></li>
         <li><span class="lab">Coding by phase</span><span class="track"><span class="fill" style="width:44.3%"></span></span><span class="val">$366</span></li>
         <li><span class="lab">Reading for gaps</span><span class="track"><span class="fill" style="width:38%"></span></span><span class="val">$314</span></li>

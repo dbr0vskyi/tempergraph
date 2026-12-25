@@ -84,8 +84,23 @@
     document.querySelectorAll("[data-reveal]").forEach(function (box) {
       if (still || !("IntersectionObserver" in window)) return;
       box.classList.add("wait");
-      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); box.classList.remove("wait"); } }, { threshold: .4 });
+      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); box.classList.remove("wait"); } }, { threshold: .25 });
       seen.observe(box);
+    });
+    // The temperspec diagram: a dot takes one route through it, once.
+    document.querySelectorAll(".dg-token").forEach(function (dot) {
+      var route = dot.ownerSVGElement.querySelector(".dg-route");
+      if (still || !route || !("IntersectionObserver" in window)) return;
+      var long = route.getTotalLength(), began = null;
+      var step = function (now) {
+        if (began === null) began = now;
+        var p = Math.min(1, (now - began) / 14000), at = route.getPointAtLength(long * p);
+        dot.setAttribute("cx", at.x);
+        dot.setAttribute("cy", at.y);
+        if (p < 1) requestAnimationFrame(step);
+      };
+      var seen = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { seen.disconnect(); dot.classList.add("go"); requestAnimationFrame(step); } }, { threshold: .5 });
+      seen.observe(dot.ownerSVGElement);
     });
     document.querySelectorAll("[data-dial]").forEach(function (box) {
       var range = box.querySelector("input"), stops = box.querySelectorAll(".stop");

@@ -13,7 +13,7 @@
 <body>
 <!-- include: header -->
 
-<main id="main" class="home">
+<main id="main" class="home tone-purple">
 
 <section class="h-hero">
   <div class="wrap">
@@ -29,7 +29,7 @@
       </div>
       <figure class="sheet">
         <p class="sheet-top">A weekly report, and who’d check each part</p>
-        <table class="says">
+        <table class="says seq" data-reveal>
           <thead><tr><th scope="col">You say</th><th scope="col">It becomes</th></tr></thead>
           <tbody>
             <tr><td>“Every number matches the sheet.”</td><td class="by-script"><b>A script</b> compares them, one by one.</td></tr>
@@ -87,6 +87,14 @@
       <h2>How the interview goes.</h2>
       <p>At most three questions at a time, and one topic at a time. Until you approve the whole design, nothing is written outside the interview’s own folder.</p>
     </div>
+    <figure class="backwards" data-reveal>
+      <figcaption><b>It works backwards from the result.</b> The weekly report again: start at the last step and follow the arrows back.</figcaption>
+      <ol>
+        <li style="--n:2"><b>Collect the numbers</b><span class="by-script">A script checks they match the sheet</span></li>
+        <li style="--n:1"><b>Write the summary</b><span class="by-judge">A judge checks it says what the numbers say</span></li>
+        <li style="--n:0"><b>The report goes out</b><span class="by-you">You say yes first</span></li>
+      </ol>
+    </figure>
     <div class="acts">
       <div><h3>What good means</h3>
         <ol>
