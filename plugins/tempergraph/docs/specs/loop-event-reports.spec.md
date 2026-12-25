@@ -139,6 +139,13 @@ WHEN the loop runs dry (SIL-B6) and a report holds following findings THE loop S
 - GIVEN a pause of four findings whose group has a leading check failure WHEN the loop runs dry THEN the leading finding has one `would_file` record and a draft, and the other three are recorded `grouped`
 - GIVEN the same findings WHEN a filing then runs THEN each finding has the same op as in the dry run, the leading one `filed` where the dry run said `would_file`
 
+### OEV-B17 No finding ends without a record
+
+WHEN the report of a group stops (the report gate refuses what it would write, or the binding of its cause cannot be read) THE loop SHALL file the group's following findings as a report of their own, the next in the order of OEV-B6 and OEV-B7 leading, and record the leading finding with the reason it stopped, so that every finding of the filing has a record; and WHEN the gate refuses a value that only a following finding brings THE loop SHALL leave that finding out of the report, record it with the gate's reason and file the rest.
+
+- GIVEN a group whose leading cause has a binding that cannot be read and a following trip back WHEN it files THEN the leader is recorded `binding_unreadable` and the trip back opens an issue of its own
+- GIVEN a group of three whose second finding brings a value the gate refuses WHEN it files THEN one issue opens that names the third, and the second is recorded with the gate's reason
+
 ## Acceptance criteria
 
 - OEV-AC1 (OEV-B1, OEV-B2, OEV-B3): Over fixture run logs, the events of a retry, a trip back, a pause and an exit with no pause are each told by their record number, a finding takes the events that ended its attempts, the send-backs of a spent budget are one event with its pause, a finding of a passed attempt takes none from it, and a repaired failure and a later pause at another unit are two events
@@ -152,3 +159,4 @@ WHEN the loop runs dry (SIL-B6) and a report holds following findings THE loop S
 - OEV-AC9 (OEV-B14): Against a fake code host, a following finding whose cause was last closed as completed opens no issue, one whose cause is bound to an open target or has a candidate by line puts no sighting on that issue, a member of a muted group opens none, and a finding that shares no event with another is filed by the questions of OEV-B15
 - OEV-AC10 (OEV-B15): Against a fake code host, a cause with an open issue takes it over an earlier close as not planned; a closed issue that names an open duplicate sends the sighting there, with no mute and no comment on a person's issue that holds the bind line; and a muted cause with such a person's issue writes on nothing and opens nothing
 - OEV-AC11 (OEV-B16): Against a fake code host, the dry run of a pause with four findings records the leading finding `would_file` with one draft and the three following `grouped`, writes nothing, and a filing of the same findings records the same ops with `filed` for the leader
+- OEV-AC12 (OEV-B17): Against a fake code host, a group whose leading binding cannot be read gives every finding a record and the trip back an issue of its own, and a following value the gate refuses is recorded with the gate's reason while the leader and the other follower file

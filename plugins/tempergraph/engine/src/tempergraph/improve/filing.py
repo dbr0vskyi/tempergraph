@@ -2176,7 +2176,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             if isinstance(last.get("number"), int):  # BND-B1 to BND-B7: a named duplicate binds on any close reason
                 got = _learn(host, repo, key, last, outbox.path.parent, now, dry_run)
                 if got.state == "unreadable":  # BND-B6: no issue, no comment
-                    results.append({"op": "binding_unreadable", "cause_key": key, "repo": repo})
+                    results.append({"op": "binding_unreadable", "cause_key": key, "repo": repo, "fingerprint": fps[0],
+                                    **({"fingerprints": list(fps)} if len(fps) > 1 else {})})  # OEV-B17
                     return _Verdict("stop")
                 if got.given_up:  # BND-B16: decided as if no target were named
                     note = f"{note} binding_given_up" if note else "binding_given_up"
@@ -2780,21 +2781,51 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
     opened: list[tuple[str, int, Sequence[Decision]]] = []  # LAR-B1: the causes with an open loop issue
     tagged: list[tuple[int, str]] = []  # where each cause's rows start
     spans: list[tuple[int, dict[str, Any]]] = []  # where the rows of each report start, and what they keep (OEV-B10)
-    for (repo, key), ds in groups.items():
+    pending = list(groups.items())
+    while pending:
+        (repo, key), ds = pending.pop(0)
         tagged.append((len(results), key))
         fl = plan.follow.get((repo, key), [])
         spans.append((len(results), _stamp_fields([*ds, *fl])))
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
+
+        def decide_with(followers: list[Decision], rows: list[dict[str, Any]], repo: str = repo, key: str = key,
+                        ds: list[Decision] = ds, fps: list[str] = fps) -> _Verdict:
+            return _decide(host, repo, key, ds, fps, listed, outbox, now, drafted, rows, dry_run,
+                           other_causes=_other_causes(groups, repo, key, ds), forced=plan.forced.get((repo, key)),
+                           followers=followers, held=(repo, key) not in unheld, earlier=earlier or ())
+
+        first: list[dict[str, Any]] = []
+        v = decide_with(fl, first)
+        if v.kind == "stop" and fl and decide_with([], []).kind != "stop":
+            kept: list[Decision] = []  # OEV-B16: a value only a follower brings does not take the leader down
+            for x in fl:
+                probe: list[dict[str, Any]] = []
+                if decide_with([x], probe).kind != "stop":
+                    kept.append(x)
+                else:
+                    results.append({**(probe[-1] if probe else {"op": "refused_value"}),
+                                    "fingerprint": str(x.candidate.finding.get("fingerprint"))})
+            fl = kept
+            plan.follow[(repo, key)] = kept
+            first = []
+            v = decide_with(fl, first)
+        results += first
 
         def grouped(url: Any, fps: list[str] = fps, fl: list[Decision] = fl) -> list[dict[str, Any]]:
             """OEV-B10: a following finding is recorded `grouped` with the report's URL where it has one."""
             return [{"op": "grouped", **({"url": url} if url else {}),
                      "fingerprint": str(x.candidate.finding.get("fingerprint")), "with": fps[0]} for x in fl]
 
-        v = _decide(host, repo, key, ds, fps, listed, outbox, now, drafted, results, dry_run,
-                    other_causes=_other_causes(groups, repo, key, ds), forced=plan.forced.get((repo, key)),
-                    followers=fl, held=(repo, key) not in unheld, earlier=earlier or ())
         if v.kind == "stop":
+            if fl:  # OEV-B17: no finding ends without a record; the followers are a report of their own
+                parts = _by_cause(fl)
+                order = events.lead_order([c[0].candidate.finding for c in parts],
+                                          [_has_issue(host, repo, c, listed) for c in parts])
+                lead = parts[order[0]]
+                lkey = cause_key(lead[0].candidate.finding)
+                plan.follow[(repo, lkey)] = [d for i in order[1:] for d in parts[i]]
+                pending.append(((repo, lkey), lead))
             continue
         if v.note == "cause_held":  # OVL-B1: no read, no send; the create waits with the note
             outbox.add(v.p)

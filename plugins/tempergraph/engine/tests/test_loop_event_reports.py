@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.improve import filing
 from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Decision, Outbox
@@ -209,3 +211,34 @@ def test_oev_ac11_a_dry_run_groups_each_follower_as_a_filing_does(tmp_path: Path
     assert len({r["draft"] for r in got if "draft" in r}) == 1 and not [r for r in got if r["op"] == "grouped" and "draft" in r]
     real = filing.file(four(), MemoryCodeHost(), Outbox.at(tmp_path / "real"))
     assert sorted(r["op"] for r in real) == ["filed", "grouped", "grouped", "grouped"]
+
+
+def test_oev_ac12_a_leader_that_stops_leaves_its_followers_a_report_of_their_own(tmp_path: Path) -> None:
+    host = MemoryCodeHost()
+    ds = four()
+    seed_closed(host, ds[1], "duplicate")  # the leading criterion's issue, closed as a duplicate
+    host.add_comment(REPO, 1, "no number here", "person", "2026-12-01T00:00:00+00:00")
+    host.fail_comments = 50  # its comments cannot be read twice: the binding is unreadable and the leader stops
+    got = file_all(host, tmp_path, *ds)
+    assert {r["fingerprint"] for r in got if r.get("fingerprint")} == {fp(1), fp(2), fp(3), fp(4)}
+    assert [r["op"] for r in got if r.get("fingerprint") == fp(1)] == ["binding_unreadable"]
+    assert ops(got)[fp(2)] == "filed" and {ops(got)[fp(3)], ops(got)[fp(4)]} == {"grouped"}
+    assert len(host.issues) == 2
+
+
+def test_oev_ac12_a_value_only_a_follower_brings_does_not_take_the_leader_down(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = filing._follower_rows
+
+    def rows(followers: Any, section: str, collector: Any = None) -> Any:
+        out = real(followers, section, collector)
+        if collector is not None and any(x.candidate.finding.get("fingerprint") == fp(2) for x in followers):
+            collector.emit("summary", "unit", "not an id @ all")
+        return out
+
+    monkeypatch.setattr(filing, "_follower_rows", rows)
+    host = MemoryCodeHost()
+    got = file_all(host, tmp_path, *four())
+    by = {r["fingerprint"]: r["op"] for r in got if r.get("fingerprint")}
+    assert by[fp(1)] == "filed" and by[fp(3)] == "grouped" and by[fp(2)] in ("refused_value", "undeclared_field")
+    assert len(host.issues) == 1 and "trip_back" not in host.issues[0]["body"]
