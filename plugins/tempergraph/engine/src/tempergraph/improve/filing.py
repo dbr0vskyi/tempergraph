@@ -42,7 +42,10 @@ DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue
 COUNT_CAUSES = frozenset({"retry_passed_unchanged"})  # FFD-B7: files by the pattern rule alone, with no judge answer
 ANSWER_SECTION_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged",
                                    "retry_same_failure", "resume_no_progress"})  # ISS-B19: `## What was answered`
-NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing"})  # FFD-B17: the detail names the failing thing
+JUDGE_FAULT_CAUSES = frozenset({"judge_unread_place", "judge_unverifiable", "judge_repeated_block", "judge_flip"})
+# JFF-B4: a judge's fault is decided by the pattern rule alone; the friction judge is never asked about it
+NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing",
+                           *JUDGE_FAULT_CAUSES})  # FFD-B17: the detail names the failing thing
 THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
 
 
@@ -286,7 +289,7 @@ def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, 
     """The decision of a friction finding that files by its count alone, whatever its judge answered (FFD-B7, FFD-B8),
     or None for a finding its judge's answers decide."""
     f = c.finding
-    if base in COUNT_CAUSES:  # FFD-B7: `retry_passed_unchanged` files by the pattern rule alone
+    if base in COUNT_CAUSES or base in JUDGE_FAULT_CAUSES:  # FFD-B7, JFF-B4: files by the pattern rule alone
         counts, met = _pattern(c, history, now)
         if met:
             return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
@@ -1565,14 +1568,38 @@ def _keep_unread(p: Mapping[str, Any], outbox: Outbox, results: list[dict[str, A
                     "title": p.get("title"), "list": unread})
 
 
-def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str) -> Mapping[str, Any] | None:
+_CATCH_ALL = causes.CATCH_ALL
+_NAMED = {cause: base for base, cause in _CATCH_ALL.items()}
+
+
+def _companions(f: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """JFF-B11: the (fingerprint, cause key) of each finding of the same pause at the same unit that the issue of this
+    one may already be filed under: the catch-all of a judge fault finding, and the judge fault findings that a
+    catch-all finding names in `named`, whichever of them filed first. Empty for any other finding."""
+    cause_ = str(f.get("cause") or "")
+    base = cause_.split(":", 1)[0]
+    if base in _CATCH_ALL:
+        causes_ = [_CATCH_ALL[base]]
+    elif cause_ in _NAMED:
+        causes_ = [f"{_NAMED[cause_]}:{cid}" for cid in f.get("named") or ()]
+    else:
+        return []
+    side, workflow, unit = f.get("side"), f.get("workflow"), f.get("unit")
+    return [(hashlib.sha256(f"{side}|{workflow}|{c}|{unit}".encode()).hexdigest()[:16],
+             cause_key({"side": side, "workflow": workflow, "cause": c})) for c in causes_]
+
+
+def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str,
+                companions: Sequence[tuple[str, str]] = ()) -> Mapping[str, Any] | None:
     """SIL-B2, ISS-B7: the oldest open issue holding one of the fingerprints' lines, else one holding the cause
-    key's line."""
+    key's line; JFF-B11: the companions' fingerprints and cause keys are read besides the finding's own."""
     order = sorted(issues, key=lambda i: int(i.get("number") or 0))
-    by_fp = [i for i in order if _holds(i, [_marker_line(fp) for fp in fps])]
+    marks = [_marker_line(fp) for fp in fps] + [_marker_line(c[0]) for c in companions]
+    by_fp = [i for i in order if _holds(i, marks)]
     if by_fp:
         return by_fp[0]
-    return next((i for i in order if _holds(i, [_cause_line(key)])), None)
+    causes_ = [_cause_line(key)] + [_cause_line(c[1]) for c in companions]
+    return next((i for i in order if _holds(i, causes_)), None)
 
 
 def comments_by_day(root: Path, workflow: str | None, now: datetime | None = None) -> dict[tuple[str, int], int]:
@@ -1910,7 +1937,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
     opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
-    match = _match_open(opened or [], fps, key)
+    companions = _companions(ds[0].candidate.finding)  # JFF-B11
+    match = _match_open(opened or [], fps, key, companions)
     regression: int | None = None
     source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
     has_target = False  # BND-B1: a binding to a target wins over a pre-bind
@@ -1918,7 +1946,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         if (repo, "closed") not in listed:
             listed[(repo, "closed")] = _read(host, repo, "closed")
         closed, cfailed = listed[(repo, "closed")]
-        mine = [i for i in closed or [] if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key)])]
+        extra = [x for c in companions for x in (_marker_line(c[0]), _cause_line(c[1]))]
+        mine = [i for i in closed or [] if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key), *extra])]
         last = max(mine, key=_closed_at) if mine else None
         if cfailed:
             note = "closed_search_failed"  # no link and no mute can be decided: the create waits (ISS-B6)
@@ -2302,6 +2331,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             results += [{"op": "queued", "fingerprint": fp} for fp in fps]
             continue
         _note_delivered(p, host, url, outbox)  # SAC-B7
+        _refresh(listed, repo, p, url)  # ISS-B9, JFF-B11: the next cause of this call finds the issue this one opened
         op = {"comment": "commented", "edit_comment": "comment_edited"}.get(str(p["op"]), "filed")
         if op == "comment_edited":  # SAC-B6: an edit is not counted toward the day's bound
             opened.append((repo, int(p["number"]), ds))

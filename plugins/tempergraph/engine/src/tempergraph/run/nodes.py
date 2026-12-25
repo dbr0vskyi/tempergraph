@@ -10,6 +10,7 @@ import contextlib
 import dataclasses
 import fnmatch
 import hashlib
+import json
 import os
 import posixpath
 import re
@@ -45,6 +46,7 @@ from tempergraph.executors.launcher import StopRequest
 from tempergraph.executors.registry import Registry
 from tempergraph.improve import lessons as lessonsmod
 from tempergraph.improve.causes import ID_SHAPE
+from tempergraph.improve.judgement_files import GAVE_NONE
 from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
@@ -85,6 +87,7 @@ from tempergraph.run.judging import (
     criteria_digest,
     derive,
     engine_digest,
+    first_grades,
     judge_grades_not_decided,
     judged,
     marked_reading,
@@ -132,7 +135,7 @@ def _blocker_digests(blockers: Sequence[Mapping[str, Any]], workdir: Path) -> di
         cid = str(b["criterion"])
         # the evidence the judge gave: a blocker of `derive` holds it as `problem`, led by its grade word (`UNMET: …`)
         text = b.get("evidence") or _GRADE_LEAD.sub("", str(b.get("problem") or ""))
-        digest, chars = text_digest(str(text))
+        digest, chars = text_digest("" if text == GAVE_NONE else str(text))  # the engine's words are no evidence
         digests[cid] = {"digest": digest, "chars": chars}
         found = gitmod.tracked_place(workdir, str(b.get("place") or ""))
         if found is not None:
@@ -2519,6 +2522,7 @@ class EngineNodes:
         if gr.status == "discarded":
             judgement = None
         reread: dict[str, Any] | None = None
+        first_rows: list[dict[str, Any]] = []
         changed = list(counted.get("changed_paths") or ())  # JUO-B3: no recorded changed paths, no count
         opened = self._judge_opened(key, views, caps, workdir, counted) if judgement is not None else None
         trigger: str | None = None
@@ -2534,15 +2538,20 @@ class EngineNodes:
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
             res3, r3 = session(creq)
             all_results += r3
+            first_rows, first_statuses = first_grades(judgement, g, cres)  # GJF-B10, JDG-B19
             if not res3.ok and res3.usage_limit:
                 return self._judge_limited(out, res3, state, all_results)
             if res3.infra_cause is not None:  # JDG-B5: the attempt ends as for any judge session
+                # GJF-B10: the re-read ran and gave no judgement: the first grades stay kept
+                self._keep_evidence(unit, att, [], [{**r, "replaced": True} for r in first_rows], workdir,
+                                    tuple(getattr(g, "judge_may_skip", ()) or ()))
                 out.update(verdict=str(Verdict.ESCALATE), infra_spent=True, reason="judge_infra")
                 out["_cost"] = self._cost(state, all_results)
                 return out
             gkey = ckey
             opened = self._judge_opened(ckey, views, caps, workdir, counted)  # the verdict rests on the re-read's reads
-            reread ={"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
+            reread = {"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked,  # JDG-B22
+                      "first": first_statuses}
             judgement = None  # JDG-B19: the verdict comes from the re-read's judgement alone
             if not res3.timed_out:
                 try:
@@ -2615,6 +2624,7 @@ class EngineNodes:
             guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
         # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
         statement = clip(judgement.summary, 300) if judgement is not None and judgement.gap else ""
+        since = self._files_since(unit, att, workdir) if judgement is not None else {}
         self.ctx.log.write("judgement", unit=unit, item=iid, attempt=attempt, statuses=outcome.statuses, blockers=[
             b["criterion"] for b in outcome.blockers], marks={  # JDG-B25: ids and booleans, no text
                 c: m for c, m in ((str(b["criterion"]), {
@@ -2633,13 +2643,15 @@ class EngineNodes:
             **({"reread": reread} if reread is not None else {}),
             **({"reread_trigger": trigger} if reread is not None and trigger is not None else {}),
             **({"cited": cited} if opened is not None and judgement is not None else {}),
+            **({"files_since": since} if since else {}),
             **({"gap_statement": statement} if statement else {}),
             **({"cannot_be_met": dict(outcome.cannot_be_met)} if outcome.cannot_be_met else {}),  # CNM-B2
             **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))
-        self._keep_evidence(unit, att, outcome.blockers)
+        self._keep_evidence(unit, att, outcome.blockers, [*outcome.grades, *({**r, "replaced": True} for r in first_rows)],
+                            workdir, tuple(getattr(g, "judge_may_skip", ()) or ()))
         out.update(outcome.to_json())
         out.update(left)
         if claim is None and judgement is not None:  # JEB-B1: the next judge of this visit and item re-checks these first
@@ -2747,16 +2759,86 @@ class EngineNodes:
                                base_effort=opts.effort if opts else None, pinned=pinned,
                                producer_rank=riskmod.rank(att.get("alias")) if escalated else None)
 
-    def _keep_evidence(self, unit: str, att: Mapping[str, Any], blockers: list[dict[str, Any]]) -> None:
-        """One judgement's evidence and fix lines per attempt, scrubbed and local only (LOS-B7, LOS-B8, LOS-B9, RDD-B7 to RDD-B11, RDD-B13, RDD-B15)."""
-        if not blockers:
-            return
-        from tempergraph.docs import write_json
+    def _judgement_folder(self, unit: str, att: Mapping[str, Any]) -> Path:
+        from tempergraph.improve.judgement_files import kept_folder
         from tempergraph.store.layout import run_dir
 
+        return kept_folder(run_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id) / "evidence"
+                           / "judgements", unit, att.get("item"), self.ctx.child or "")
+
+    @staticmethod
+    def _digests(grade: Mapping[str, Any], workdir: Path, skip: Sequence[str]) -> dict[str, str]:
+        """JBC-B6: each file a grade's place and fix cite, to 16 hexadecimal digits of its bytes' SHA-256 or `absent`."""
+        out: dict[str, str] = {}
+        for name in unopened.cited_files(str(grade.get("place") or ""), str(grade.get("fix") or ""), workdir, skip):
+            try:
+                out[name] = hashlib.sha256((workdir / name).read_bytes()).hexdigest()[:16]
+            except OSError:
+                out[name] = "absent"
+        return out
+
+    def _files_since(self, unit: str, att: Mapping[str, Any], workdir: Path) -> dict[str, dict[str, int]]:
+        """JBC-B6, JBC-B15: for each criterion the previous judgement of this unit and item graded other than MET or
+        N/A, the number of files its kept grade cited and how many of them differ now or cannot be read now. Empty
+        when the previous judgement kept no file, or a file with no digests. A child's judgements and its parent's
+        share the log: each reads its own (SWF-B9)."""
+        iid = att.get("item")
+        child = self.ctx.child or ""
+        previous: dict[str, Any] | None = None
+        try:
+            for line in Path(self.ctx.log.path).read_text(encoding="utf-8").splitlines():
+                if '"judgement"' not in line:
+                    continue
+                r = json.loads(line)
+                if r.get("kind") == "judgement" and r.get("unit") == unit and r.get("item") == iid \
+                        and (r.get("child") or "") == child:
+                    previous = r
+        except (OSError, ValueError):
+            return {}
+        if previous is None:
+            return {}
+        folder = self._judgement_folder(unit, att)
         visit, attempt = int(att.get("visit", 1)), int(att.get("attempt", 1))
-        path = (run_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id) / "evidence" / "judgements"
-                / (f"{unit}.{att['item']}" if att.get("item") else unit) / f"{visit}.{attempt}.json")
+        best: tuple[int, Path] | None = None
+        for p in folder.glob(f"*.{previous.get('attempt')}.json"):
+            try:
+                v = int(p.name.split(".", 1)[0])
+            except ValueError:
+                continue
+            if (v, int(previous.get("attempt") or 0)) < (visit, attempt) and (best is None or v > best[0]):
+                best = (v, p)
+        if best is None:
+            return {}
+        try:
+            doc = json.loads(best[1].read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        out: dict[str, dict[str, int]] = {}
+        for row in doc.get("grades") or []:
+            files = row.get("files") if isinstance(row, dict) else None
+            if not isinstance(files, dict) or row.get("replaced"):
+                continue
+            changed = 0
+            for name, digest in files.items():
+                try:
+                    now = hashlib.sha256((workdir / name).read_bytes()).hexdigest()[:16]
+                except OSError:
+                    now = "absent"
+                changed += 1 if now == "absent" or now != digest else 0
+            out[str(row.get("criterion"))] = {"cited": len(files), "changed": changed}
+        return out
+
+    def _keep_evidence(self, unit: str, att: Mapping[str, Any], blockers: list[dict[str, Any]],
+                       grades: Sequence[Mapping[str, Any]] = (), workdir: Path | None = None,
+                       skip: Sequence[str] = ()) -> None:
+        """One judgement's evidence and fix lines per attempt, scrubbed and local only (LOS-B7, LOS-B8, LOS-B9, RDD-B7 to RDD-B11, RDD-B13, RDD-B15).
+        GJF-B1, GJF-B10: every grade not met and the first grades a re-read replaced, with the digests of the cited files."""
+        if not blockers and not grades:
+            return
+        from tempergraph.docs import write_json
+
+        visit, attempt = int(att.get("visit", 1)), int(att.get("attempt", 1))
+        path = self._judgement_folder(unit, att) / f"{visit}.{attempt}.json"
         def cut(value: Any) -> tuple[str, bool]:  # GJF-B1: scrubbed, one line, at most 400 characters
             return clip(str(value or ""), 400), len(clip(str(value or ""), 10**9)) > 400
 
@@ -2771,10 +2853,20 @@ class EngineNodes:
             rows.append({"criterion": b.get("criterion"), "evidence": evidence, "fix": fix,
                          "status": clip(head, 40) if sep and head else None, "place": place or None,
                          "marks": marks, "clipped": c1 or c2 or c3})
+        kept_grades = []
+        for gr in grades:
+            texts = {k: cut(gr.get(k)) for k in ("evidence", "place", "fix")}
+            marks = {k: (clip(str(v), 400) if k == "defect_in" else True) for k, v in (gr.get("marks") or {}).items() if v}
+            kept_grades.append({
+                "criterion": gr.get("criterion"), "severity": gr.get("severity"), "status": gr.get("status"),
+                **{k: v[0] for k, v in texts.items()}, "marks": marks, "clipped": any(v[1] for v in texts.values()),
+                "given": dict(gr.get("given") or {}),
+                "files": self._digests(gr, workdir, skip) if workdir is not None else {},
+                **({"replaced": True} if gr.get("replaced") else {})})
         with contextlib.suppress(OSError):
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            write_json(path, {"schema_version": 1, "unit": unit, "item": att.get("item"), "visit": visit,
-                              "attempt": attempt, "blockers": rows}, mode=0o600)
+            write_json(path, {"schema_version": 2, "unit": unit, "item": att.get("item"), "visit": visit,
+                              "attempt": attempt, "blockers": rows, "grades": kept_grades}, mode=0o600)
 
     # -- gate, human, finalizer --------------------------------------------------------------------
 

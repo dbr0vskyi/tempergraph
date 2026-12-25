@@ -8,6 +8,7 @@ The full form of the stop document ([STD-B1](stop-document.spec.md)): what `why 
 
 - `ask-unit.spec.md`: the kinds of a question and its answered mark (ASK-B5, ASK-B8)
 - `gate-and-human.spec.md`: a pause lists a bounded number of blockers, each bounded, and the number left out (HUM-B22)
+- `gate-judgement-files.spec.md`: the grades a run keeps and the judge's silence (GJF-B1, GJF-B11)
 - `loop-report-fields.spec.md`: the fields a loop report holds (LRF-B1)
 - `prompt-rendering.spec.md`: a step's blocked line and its claim of a fault of another unit (PRM-B11)
 - `published-run-rows.spec.md`: the facts a published run row holds (PRR-B3)
@@ -113,6 +114,14 @@ WHEN a step's attempt ends THE engine SHALL record for its unit the step's reply
 - GIVEN a reply of more than 8,000 characters that ends with a blocked line WHEN the attempt ends THEN `why <thread> --full` gives `statement.text` of 8,000 characters ending in `…`
 - GIVEN a reply of two lines that holds a token matching an API key pattern WHEN the attempt ends THEN `statement.text` holds the two lines on one line and no part of the token
 
+### SDF-B12 Each grade of the pause's judgement that is not met, in full
+
+WHEN the full form is printed for a thread paused at a gate whose last judgement graded a criterion other than MET or N/A THE engine CLI SHALL give in `pause.grades` each such criterion, blockers and warnings, as one numbered line with its criterion, severity, status, evidence, place and fix as the run kept them (GJF-B1), scrubbed as STD-B20 says and not clipped, and `the judge gave none` for a text the judge left empty (GJF-B11).
+
+- GIVEN a gate paused with the blocker `c1` and the warning `w1` graded UNMET, each with evidence, place and fix longer than the clip of STD-B20 WHEN `why <thread> --full` runs THEN `pause.grades` holds both lines with the whole texts
+- GIVEN a warning graded UNMET whose judge gave no evidence WHEN `why <thread> --full` runs THEN its line reads `the judge gave none` for the evidence
+- GIVEN a thread paused at the approval of a step WHEN `why <thread> --full --json` runs THEN `pause` has no `grades` key
+
 ## Acceptance criteria
 
 - SDF-AC1 (SDF-B1, SDF-B2): `why <thread> --full` on a fixture thread paused at an escalation, one paused at an ask and one stopped prints the facts of `why <thread>` with exit 0 and, with `--json`, one JSON document whose first key is `schema_version` and which holds each key STD-B1 names; on a fixture running thread, and on one whose checkpoint file is not a database, it prints in both forms what `why <thread>` prints
@@ -127,3 +136,4 @@ WHEN a step's attempt ends THE engine SHALL record for its unit the step's reply
 - SDF-AC10 (SDF-B3, SDF-B9): With a canary planted past the clip of STD-B20 in a fixture blocker's problem, in a fixture step's statement and in a fixture question's text, the loop report, the published run row, the findings and ledger rows, the filed-issue body, the supervision journal and the default stop document of the thread hold the canary in no string, and none of them gains a key for the whole blockers, the statement or the questions
 - SDF-AC11 (SDF-B10): A fixture thread whose step's session logs hold a canary that its recorded reply does not hold gives a `statement` with no part of the canary and, with the session logs removed, the same `statement`, and the source test of the readers of session logs ([SEC-B10](security.spec.md)) passes with the code of the full form in place
 - SDF-AC12 (SDF-B11): A fixture step whose attempt 1 ends with a blocked line and whose attempt 2 ends with none gives, after attempt 2, no `statement`; a fixture reply of more than 8,000 characters ending with a blocked line gives a `statement.text` of 8,000 characters ending in `…`; a fixture reply of two lines gives its `statement.text` on one line; and an API key pattern planted in a reply is in no part of the output
+- SDF-AC13 (SDF-B12): A fixture thread a real run paused at a gate whose scripted judge graded a blocker and a warning UNMET with evidence, place and fix longer than the clip of STD-B20, and another warning UNMET with no evidence, gives with `why --full` and `why --full --json` a `pause.grades` of three entries with the whole texts and `the judge gave none` for the missing evidence, with the same facts in both forms, and a fixture thread paused at an approval has no `grades` key

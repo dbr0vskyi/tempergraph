@@ -3,10 +3,12 @@ alpha: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (
   spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: no gates
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
+  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
   precision: 50% (1 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 1 fixes), waiting 0
   time to fix: median 30.0 days over 1 fixes
   defect records: 0.0 per run (0 records, 0 person, 0 agent, 60 runs)
+  judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)
   cluster 07f7f63494afdaa9 workflow draft cause-1: 60 runs, no current rate
   cluster 0b5ed98fffca6687 workflow draft cause-0: 60 runs, no current rate
   cluster 37f9751367df6e45 workflow draft cause-4: 60 runs, no current rate
@@ -19,10 +21,12 @@ beta: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: no gates
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
+  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
   precision: 50% (1 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 1 fixes), waiting 0
   time to fix: median 30.0 days over 1 fixes
   defect records: 0.0 per run (0 records, 0 person, 0 agent, 60 runs)
+  judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)
   cluster 0c3d843b75c2f49a workflow draft cause-7: 60 runs, no current rate
   cluster 1a9f3cd68b232870 workflow draft cause-4: 60 runs, no current rate
   cluster 4ed90c867ffffc85 workflow draft cause-6: 60 runs, no current rate
@@ -35,10 +39,12 @@ demo: findings 600 → clusters 8 → issues 2 (+60 comments) → proposals 0 (0
   spend: children $0.00 reported, $0.00 estimated, proposer $0.00 reported, $0.00 estimated, trials $0.00 reported, $0.00 estimated
   label coverage: reliable 0%, unmeasured 100%, unreliable 0%
   reviews 0, days capped 0; held after release, saving: not derived (issue and pull request states are not read from the code host in release 1)
+  volume: causes seen 8, drafted 0, refused 0, opened 0, merged 0, closed unmerged 0; cost $0.00, no run
   precision: 100% (2 with a fix of 2 filed)
   effect of fixes: 0% not seen again (0 of 2 fixes), waiting 0
   time to fix: median 30.0 days over 2 fixes
   defect records: 0.0 per run (0 records, 0 person, 0 agent, 60 runs)
+  judged criteria (count from runs, not a calibration): not enough runs (0 rows, 0 at the minimum)
   cluster 01a783eb3e68fe1f workflow draft cause-6: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
   cluster 2d1662b7c95f8705 workflow draft cause-4: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%
   cluster 3d635b826815e9d0 workflow draft cause-0: 60 runs, current 0.1.0: 60 of 60 runs, 100.0%

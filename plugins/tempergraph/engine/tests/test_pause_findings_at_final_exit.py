@@ -260,8 +260,11 @@ def test_no_text_of_the_run_reaches_the_judge_or_the_loop_log(
         assert word not in prompt and word not in log, word
     paused = [f for f in read_findings(state_root_path(repo), "demo", "F-12")
               if f.get("segment_exit") == 3 and f["class"] == "fault" and f.get("lens") not in ("outcome", "review")]
-    assert paused
-    for f in paused:
+    decided = [f for f in paused if f["cause"].split(":", 1)[0] in filing.JUDGE_FAULT_CAUSES]
+    assert decided and not any(f["fingerprint"] in prompt for f in decided)  # JFF-B4: the judge is not asked about these
+    asked = [f for f in paused if f not in decided]
+    assert asked
+    for f in asked:
         assert (f"- `{f['fingerprint']}` cause `{f['cause']}` class {f['class']} side `{f['side']}` "
                 f"unit `{f['unit']}` count {f['count']}") in prompt
     assert "reason `unresolved_gap`" in facts_of(prompt, finding_of(repo, "F-12", "gap_escalation")["fingerprint"])

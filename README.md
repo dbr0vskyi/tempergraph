@@ -142,7 +142,7 @@ Why "temper": steel is tempered by heating and cooling it in repeated, controlle
 - Monthly per-person usage, also gathered across machines through a shared folder.
 - One list of everything waiting on a person, oldest first.
 
-`report` · `report --supervision` · `report --loop` · `stats` · `attention`
+`report` · `report --supervision` · `report --loop` · `report --judges` · `stats` · `attention`
 
 </td>
 </tr>

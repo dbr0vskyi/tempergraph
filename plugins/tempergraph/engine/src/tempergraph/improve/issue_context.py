@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from tempergraph.constants import ENGINE_VERSION
-from tempergraph.improve import pause_facts, report_fields, report_sets
+from tempergraph.improve import pause_facts, prebinding, report_fields, report_sets
 
 LOG_LINES = 40  # the most run-log lines an issue or comment shows (ISS-B10)
 # The record keys a run-log line may show; anything else (request, notes, evidence, gap, transcript, paths) never.
@@ -345,7 +345,7 @@ def _made_from(finding: Mapping[str, Any], seg: Sequence[Mapping[str, Any]]) -> 
                and not seg[i].get("environmental")}
     elif base == "engine_error":
         got = {i for i in mine if seg[i].get("kind") == "engine_error"}
-    elif base == "judge_blocked":
+    elif base in prebinding.CRITERION_CAUSES:  # the detail is a criterion id (JFF-B11)
         waiting = False
         for i in mine:
             r = seg[i]
@@ -433,7 +433,7 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
             if isinstance(r.get("changed_paths"), list):
                 parts.append(f"changed_paths={len(r['changed_paths'])}")
         if kind == "judgement" and any(
-                str(f.get("cause") or "").startswith("judge_blocked:")
+                str(f.get("cause") or "").partition(":")[0] in prebinding.CRITERION_CAUSES
                 and str(f["cause"]).partition(":")[2] in [str(x) for x in r.get("blockers") or ()]
                 and _unit_of(f) == _unit_of(r) for f in findings):
             blocking = len(rows)
@@ -807,7 +807,7 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
     ids: list[str] = []
     for f in findings:
         ids += _ids(f.get("failed"), names)
-    if base == "judge_blocked" and report_fields.admit("id", detail, names) is not None:
+    if base in prebinding.CRITERION_CAUSES and report_fields.admit("id", detail, names) is not None:
         ids.append(detail)
     ids = list(dict.fromkeys(ids))
     texts = declared_texts(declared)
@@ -915,7 +915,7 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
     out: list[dict[str, Any]] = []
     outputs = frozenset(s for s in _strings(declared.get("outputs")) if s) if isinstance(declared, Mapping) else frozenset()
     cids = {str(f["cause"]).partition(":")[2] for f in findings
-            if str(f.get("cause") or "").startswith("judge_blocked:")}
+            if str(f.get("cause") or "").partition(":")[0] in prebinding.CRITERION_CAUSES}
     want = set(units)
     in_visit: dict[str, Any] = {}
     last: dict[tuple[str, str], tuple[int, Mapping[str, Any], Any]] = {}

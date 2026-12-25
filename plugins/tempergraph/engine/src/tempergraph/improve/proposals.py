@@ -34,6 +34,7 @@ from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import now_iso, run_dir
 
 AUTONOMY = ("record", "file", "propose", "trial")
+DEFAULT_LEVEL = "file"  # PRP-B32: the level of a package that declares none
 SIDE = {"prompt": "producer", "standard": "producer", "lessons": "producer", "limits": "producer", "model": "producer", "tools": "producer",
         "flow": "producer", "brief": "grader", "criterion": "grader", "check": "grader", "judge_model": "grader",
         "outcome": "grader", "weakening": "grader"}
@@ -76,23 +77,44 @@ def _ts(text: Any) -> datetime | None:
 
 # -- autonomy (PRP-B11) -------------------------------------------------------------------------------------
 
-def autonomy(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None) -> str:
-    """The declared level (`improvement.autonomy` in the package's `tempergraph.json`, default `file`),
-    lowered, never raised, by the machine's `TEMPERGRAPH_AUTONOMY` and the run setting `loop_autonomy`:
-    the lowest of the three (PRP-B31)."""
-    declared = "file"
+def _read_levels(spec: WorkflowSpec, machine: str | None, setting: str | None) -> tuple[str, list[str]]:
+    """The level and the sources that held a value it cannot read (`declared`, `machine`, `setting`), each read as
+    `file` (PRP-B32): a package that declares no level is at `DEFAULT_LEVEL`, one whose declaration is unreadable or
+    names no level is at `file`, and a machine or setting value that names no level lowers to `file` at most."""
+    declared = DEFAULT_LEVEL
+    bad: list[str] = []
     if spec.package_root is not None:
         try:
             doc = json.loads((spec.package_root / "tempergraph.json").read_text(encoding="utf-8"))
             got = ((doc.get("improvement") or {}).get("autonomy")) if isinstance(doc, dict) else None
-            if got in AUTONOMY:
-                declared = str(got)
-        except (OSError, ValueError):
-            pass
-    for other in (machine, setting):
-        if other in AUTONOMY and AUTONOMY.index(str(other)) < AUTONOMY.index(declared):
+            if got is not None:
+                declared = str(got) if got in AUTONOMY else "file"
+                if got not in AUTONOMY:
+                    bad.append("declared")
+        except (OSError, ValueError, AttributeError):
+            declared = "file"
+            bad.append("declared")
+    for name, other in (("machine", machine), ("setting", setting)):
+        if other is None or other == "":
+            continue
+        if other not in AUTONOMY:
+            bad.append(name)
+            other = "file"
+        if AUTONOMY.index(str(other)) < AUTONOMY.index(declared):
             declared = str(other)
-    return declared
+    return declared, bad
+
+
+def autonomy(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None) -> str:
+    """The declared level (`improvement.autonomy` in the package's `tempergraph.json`; `DEFAULT_LEVEL` for a package
+    that declares none), lowered, never raised, by the machine's `TEMPERGRAPH_AUTONOMY` and the run setting
+    `loop_autonomy`: the lowest of the three (PRP-B31). A value that names no level is read as `file` (PRP-B32)."""
+    return _read_levels(spec, machine, setting)[0]
+
+
+def unreadable_level(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None) -> list[str]:
+    """The sources (`declared`, `machine`, `setting`) whose value names no level and was read as `file` (PRP-B32)."""
+    return _read_levels(spec, machine, setting)[1]
 
 
 def filing_level(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None,
@@ -204,7 +226,13 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
         cost = round(sum(_repeat_cost(root, workflow, t, unit, reads) for t in recent), 6) if unit else 0.0
         weight = sum(1 for lab in labels if lab.get("unit") == unit)
         fps = {str(f.get("fingerprint")) for f in members}
-        out.append({"cluster_id": cid, "workflow": workflow, "side": first.get("side"), "unit": unit or None,
+        facts: dict[str, dict[str, int]] = {}
+        if str(first.get("cause") or "").startswith("judge_repeated_block:"):  # JFF-B9: the sums of the findings' counts
+            for f in members:
+                for name, words in (f.get("repeat_facts") or {}).items() if isinstance(f.get("repeat_facts"), dict) else ():
+                    for word, n in (words or {}).items():
+                        facts.setdefault(str(name), {})[str(word)] = facts.get(str(name), {}).get(str(word), 0) + int(n)
+        out.append({"cluster_id": cid, **({"repeat_facts": facts} if facts else {}), "workflow": workflow, "side": first.get("side"), "unit": unit or None,
                     "cause": first.get("cause"), "first_at": first.get("at"),
                     "findings": sorted(fps), "threads": sorted(threads), "issues": _issues(root, workflow, threads, fps, reads),
                     "runs": len(threads), "distinct_requests": len({f.get("request_digest") for f in members
@@ -576,12 +604,86 @@ def load_proposal(root: Path, proposal_id: str) -> dict[str, Any]:
     path = proposals_dir(root) / f"{proposal_id}.json"
     if not path.is_file():
         raise ProposalError(f"no proposal {proposal_id}")
-    return dict(read_json(path, "proposal"))
+    rec = dict(read_json(path, "proposal"))
+    if "untried" not in rec:  # LOP-B7: a record written without the field is read from its trials
+        from tempergraph.improve.trials import all_trials
+
+        rec["untried"] = not any(isinstance(t, dict) and t.get("proposal_id") == proposal_id and t.get("pairs")
+                                 for t in all_trials(root))
+    return rec
+
+
+def proposal_cluster(rec: Mapping[str, Any]) -> str:
+    """The id of the cluster (cause) a proposal record is about: the record holds it at its top level."""
+    return str(rec.get("cluster_id") or "")
+
+
+def unit_digest(spec: WorkflowSpec, unit: Any) -> str:
+    """LOP-B15: what a proposer would read or change for the cause of one unit, as the package's structure tells it:
+    the unit's prompt, tools and limits, its judge, its check, its criteria and lessons, and the files the package
+    declares its steps read. A unit the package does not hold, or none, gives the digest of the whole package, a
+    known coarse point."""
+    u = spec.units.get(str(unit)) if unit else None
+    pkg = spec.package_root
+    if u is None or pkg is None:
+        return package_digest(pkg) if pkg is not None else ""
+    from tempergraph.package.manifest import declared_step_files, step_files
+
+    h = hashlib.sha256()
+    step, gate = u.step, u.gate
+    if step is not None:
+        h.update(json.dumps([_text(spec, step.prompt), step.timeout_s, step.idle_s, step.model, step.executor,
+                             list(step.tools), list(step.commands)], default=str).encode())
+    h.update(json.dumps([_judge_text(spec, gate.judge), gate.retry_budget, gate.loop_budget,
+                         _source_digest(spec, gate.check), str(getattr(gate.check, "ref", gate.check)),
+                         [list(_crit(c)) for c in gate.criteria],
+                         [dataclasses.asdict(x) for x in lessonsmod.load(spec, str(unit))]], default=str).encode())
+    patterns = dict.fromkeys(declared_step_files(pkg))
+    for name, data in sorted(step_files(pkg, patterns).items()):
+        h.update(str(name).encode() + b"\0" + data)
+    return h.hexdigest()[:16]
+
+
+def brief_version() -> str:
+    """LOP-B15: the version of what the proposer is told: its brief and the gate design rules."""
+    return _sha(PROPOSER_BRIEF, gate_design_rules.load().version)[:16]
+
+
+def evidence_of(rec: Mapping[str, Any]) -> tuple[Any, ...]:
+    """LOP-B15: what a proposal's author could read or change: the package, the cause's findings, the brief."""
+    return (rec.get("unit_digest"), tuple(sorted(str(f) for f in (rec.get("cluster") or {}).get("findings") or ())),
+            rec.get("brief_version"))
+
+
+def evidence_now(cl: Mapping[str, Any], spec: WorkflowSpec) -> tuple[Any, ...]:
+    """LOP-B15: the same, for a proposal made now. A further sighting of a finding is no change."""
+    return (unit_digest(spec, cl.get("unit")), tuple(sorted(str(f) for f in cl.get("findings") or ())), brief_version())
+
+
+#: What a record holds while no judge has passed it, so that no reader lists, opens or trials it (LOP-B10).
+UNJUDGED = {"state": "refused", "refusal": "judge_not_run"}
+
+
+def _blank(spec: WorkflowSpec, pkg: Path, proposal_id: str, cl: Mapping[str, Any], patch: str, author: str,
+           rule: str) -> dict[str, Any]:
+    """A proposal record before anything has judged it (PRP-B13)."""
+    return {"schema_version": 1, "proposal_id": proposal_id, "workflow": spec.name,
+            "base_version": spec.version, "base_digest": package_digest(pkg),
+            "cluster_id": cl.get("cluster_id"), "cluster": {k: cl.get(k) for k in (
+                "side", "unit", "cause", "runs", "findings", "issues", "threads")},
+            "author": author, "patch": patch, "classes": [], "side": None,
+            "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
+            "rules_version": gate_design_rules.load().version,  # PBR-B10
+            "untried": True,  # LOP-B7: until a trial of it holds a pair
+            "brief_version": brief_version(), "unit_digest": unit_digest(spec, cl.get("unit")),  # LOP-B15
+            "at": now_iso()}
 
 
 def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *, author: str, rule: str,
-           proposal_id: str | None = None, extra: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Classifies a patch against the current package and records the proposal, `drafted` or `refused`."""
+           proposal_id: str | None = None, extra: Mapping[str, Any] | None = None,
+           unjudged: bool = False) -> dict[str, Any]:
+    """Classifies a patch against the current package and records the proposal, `drafted` or `refused`. With
+    `unjudged`, a judge still has to read it: the returned record is `drafted` and the saved one is `UNJUDGED`."""
     from tempergraph.model.validate import validate
     from tempergraph.package.loader import PackageNotLoaded, load
 
@@ -589,14 +691,7 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
     if pkg is None:
         raise ProposalError("the workflow has no package folder")
     pid = proposal_id or uuid.uuid4().hex[:12]
-    rec: dict[str, Any] = {"schema_version": 1, "proposal_id": pid, "workflow": spec.name,
-                           "base_version": spec.version, "base_digest": package_digest(pkg),
-                           "cluster_id": cl.get("cluster_id"), "cluster": {k: cl.get(k) for k in (
-                               "side", "unit", "cause", "runs", "findings", "issues", "threads")},
-                           "author": author, "patch": patch, "classes": [], "side": None,
-                           "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
-                           "rules_version": gate_design_rules.load().version,  # PBR-B10
-                           "at": now_iso(), **dict(extra or {})}
+    rec: dict[str, Any] = {**_blank(spec, pkg, pid, cl, patch, author, rule), **dict(extra or {})}
 
     def refuse(code: str, **why: Any) -> dict[str, Any]:
         rec.update(state="refused", refusal=code, **why)
@@ -611,7 +706,8 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("outside_package")
     linked = _evals_link_target(pkg)  # PCI-B19: the folder a link `evals` names counts as `evals`
     held_parts = linked.relative_to(Path(os.path.realpath(pkg))).parts if linked is not None else ()
-    if author in ("proposer", "loop") and any((Path(p).parts[:1] and Path(p).parts[0].lower() == "evals")
+    drafted_by_engine = author in ("proposer", "loop")
+    if drafted_by_engine and any((Path(p).parts[:1] and Path(p).parts[0].lower() == "evals")
                                              or (held_parts and Path(p).parts[:len(held_parts)] == held_parts)
                                              for p in patch_paths(patch)):  # any letter case: a folder may be case-folded
         return refuse("evals_touched")  # PCI-B1: the cases a proposal is graded on are no part of what it changes
@@ -648,15 +744,23 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
         return refuse("weakening")  # PRP-B2: weakening is a person's act
     if c.lessons_refusal:
         return refuse(c.lessons_refusal)
-    hits = literal_hits(c.added_text, _request_shingles(root, spec.name, cl.get("threads") or ()))
+    shingles = _request_shingles(root, spec.name, cl.get("threads") or ())
+    hits = literal_hits(c.added_text, shingles)
+    words = [m.group().lower() for m in _WORDS.finditer(rule)]  # LOP-B11: the rule sentence leaves the machine too
+    matched = sorted({" ".join(words[i:i + 4]) for i in range(max(0, len(words) - 3))} & shingles)
+    if matched:
+        hits.append({"kind": "request_words", "file": "rule", "line": 1, "length": len(rule)})
+        rec["rule"] = ""  # none of its text stays on the record
     if hits:  # PRP-B3, PLC-B7, PLC-B8: where each literal is, and none of its text
         rec["patch"] = ""
-        return refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)
+        got = refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)
+        # LOP-B11: a person is told which words matched, on their terminal; the saved record holds none of them
+        return {**got, "matched_words": matched} if matched and author != "loop" else got
     if "weakening" in c.classes:
         rec["labels"] = ["weakens-gate"]
-    if "tools" in c.classes and author == "proposer":
+    if "tools" in c.classes and drafted_by_engine:
         rec["review_only"] = True  # a widening tools patch is opened for review, never trialled alone (ADR `a-person-may-grant-a-step-tools-for-a-run`)
-    save(root, rec)
+    save(root, {**rec, **UNJUDGED} if unjudged else rec)
     return rec
 
 
@@ -819,11 +923,52 @@ def _leftover_evals(folder: Path) -> list[dict[str, str]]:
     return out
 
 
+def package_dirty(package: Path) -> list[str]:
+    """LOP-B16: the files of the package, `evals/` apart, that differ from the checkout's last commit (tracked changes
+    and files git does not ignore); a proposal made from that commit could not be applied to them (`stale_base`)."""
+    from tempergraph.git import GitError, git
+
+    try:
+        out = git(["status", "--porcelain=v1", "--untracked-files=all", "--", ".", ":(exclude)evals"], package)
+    except GitError:
+        return []
+    return [ln[3:] for ln in out.splitlines() if ln[3:] and ".tempergraph" not in ln]
+
+
+def release_reservation(root: Path, proposal_id: str) -> None:
+    """LOP-B1: the cost of a proposal or its trial is known, so what was reserved for it is dropped."""
+    path = proposals_dir(root) / f"{proposal_id}.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(doc, dict) and doc.pop("reserved_usd", None) is not None:
+        save(root, doc)
+
+
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
-            alias: str = "medium", effort: str = "max") -> dict[str, Any]:
+            alias: str = "medium", effort: str = "max", author: str = "proposer",
+            cap_usd: float | None = None) -> dict[str, Any]:
+    """The proposer's step (`_propose`); when it ends, by a return or a raise, what it reserved of the day's limit is
+    dropped (LOP-B1). A killed process keeps it. No code path removes a worktree or deletes a branch (WTR-AC5): what a
+    proposal that did not finish leaves is named on its record, for a person to remove."""
+    pid = uuid.uuid4().hex[:12]
+    try:
+        return _propose(root, spec, cl, executor, pid=pid, judge_executor=judge_executor, worktrees=worktrees,
+                        alias=alias, effort=effort, author=author, cap_usd=cap_usd)
+    finally:
+        release_reservation(root, pid)
+
+
+def _propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *, pid: str,
+             judge_executor: Any | None = None, worktrees: Path | None = None,
+             alias: str = "medium", effort: str = "max", author: str = "proposer",
+             cap_usd: float | None = None) -> dict[str, Any]:
     """`improve propose <cluster>` without `--patch`: the proposer's step in its own worktree on branch
-    `improve/<id>`, the engine's check (apply, validate, class check), then an independent judge."""
+    `improve/<id>`, the engine's check (apply, validate, class check), then an independent judge. `author` is
+    `loop` when the loop drafts the proposal itself; with `cap_usd`, each session of it gets what is left of that as its
+    own cost cap (LOP-B1)."""
     from tempergraph.contracts import EventSink, GateSpec, JudgeSpec, SessionOptions, SessionRequest
     from tempergraph.git import GitError, git, main_checkout
     from tempergraph.run.guard import view_set
@@ -835,15 +980,20 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         reread_needed,
         reread_prompt,
     )
+    from tempergraph.run.log import estimate
     from tempergraph.security.scrub import clip
 
     if str(cl.get("side") or "") == "engine" or str(cl.get("side") or "").startswith("executor:"):
-        return record(root, spec, cl, "", author="proposer", rule="")
+        return record(root, spec, cl, "", author=author, rule="")
     pkg = spec.package_root
     repo = main_checkout(pkg) if pkg is not None else None
     if pkg is None or repo is None:
         raise ProposalError("the workflow package is not inside a git repository; the proposer needs a branch")
-    pid = uuid.uuid4().hex[:12]
+    dirty = package_dirty(pkg)
+    if dirty:  # LOP-B16: known before any spend
+        raise ProposalError("package_dirty: the package has uncommitted changes (" + ", ".join(dirty[:5])
+                            + "), so a proposal made from the last commit could not be applied; commit or stash them."
+                            " Nothing was spent")
     branch = f"improve/{pid}"
     wt = (worktrees or repo.parent / f"{repo.name}.worktrees") / f"improve--{pid}"
     leftover_evals = _leftover_evals(wt.parent)  # PCI-B18: named, never touched
@@ -853,6 +1003,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         raise ProposalError(f"worktree: {exc}") from exc
     rel = pkg.resolve().relative_to(repo.resolve())
     work_pkg = wt / rel
+    start = {"start": git(["rev-parse", "HEAD"], repo).strip(),  # LOP-B14: what the draft pull request is based on
+             "start_branch": git(["branch", "--show-current"], repo, check=False).strip()}
     from tempergraph.improve.judgement_files import cluster_judgements
     from tempergraph.improve.proposer_brief import cause_offer, read_candidate
 
@@ -867,10 +1019,16 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
                          timeout_s=1800, in_engine_worktree=True, read_roots=roots,
-                         options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+                         options=SessionOptions(effort=effort, cost_cap_usd=cap_usd))  # type: ignore[arg-type]
     # PCI-B2: the cases are withheld, beside the worktree; with `evals` a link, so is the folder inside the
     # package that it names (PCI-B19)
     held: list[tuple[Path, Path, Path]] = []
+    spend = {"sessions": 0, "reported": 0.0, "estimated": 0.0}  # the day's limit counts it (SIL-B20)
+    # LOP-B1, LOP-B2: on record before the session, so that a later raise loses neither its spend nor its day
+    unfinished = {**_blank(spec, pkg, pid, cl, "", author, ""), "state": "refused",
+                  "refusal": "proposer_not_finished", "branch": branch, "worktree": str(wt), "spend": spend, **start,
+                  **({"reserved_usd": cap_usd} if cap_usd is not None else {}),  # LOP-B1
+                  **({"leftover_evals": leftover_evals} if leftover_evals else {})}
     if (work_pkg / "evals").is_dir():  # a folder or a link to a folder; an absent `evals` stays absent
         held.append((wt.parent / f"improve--{pid}.evals", work_pkg / "evals", wt.parent / f"improve--{pid}.evals.from"))
         target = _evals_link_target(work_pkg)
@@ -881,6 +1039,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         for held_evals, source, marker in held:
             marker.write_text(json.dumps({"worktree": str(wt), "package": str(work_pkg)}), encoding="utf-8")
             shutil.move(str(source), str(held_evals))
+        save(root, unfinished)
         res = executor.run_step(req, EventSink())
     finally:
         for held_evals, source, marker in held:  # PCI-B3: back before the diff, the judge and the commit, in failure too
@@ -894,14 +1053,36 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                 marker.unlink(missing_ok=True)
         shutil.rmtree(cause_folder, ignore_errors=True)
         shutil.rmtree(files_folder, ignore_errors=True)
-    spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
+
+    def count(session: Any) -> None:
+        spend["sessions"] += 1
+        if session.usage.reported_cost_usd is not None:
+            spend["reported"] = round(spend["reported"] + session.usage.reported_cost_usd, 6)
+        else:
+            cost = session.usage.estimated_cost_usd or estimate(session.usage, session.model) or 0.0
+            spend["estimated"] = round(spend["estimated"] + float(cost), 6)
+
+    def left_of_cap() -> float | None:
+        """LOP-B1: what the day leaves for the next session; none left starts none."""
+        if cap_usd is None:
+            return None
+        left = round(cap_usd - spend["reported"] - spend["estimated"], 6)
+        if left <= 0:
+            raise ProposalError("the day's limit is spent: no judge session starts")
+        return left
+
+    count(res)
+    save(root, unfinished)  # with what the session cost
+    if not res.ok:  # LOP-B6: a failed session, partial edits or none, is an error: nothing is judged
+        raise ProposalError("the proposer session failed")
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
     changed = [ln for ln in git(["diff", "--cached", "--name-only"], wt).splitlines() if ln]
     outside = [p for p in changed if Path(p).parts[:len(rel.parts)] != rel.parts]
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
-    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
+    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend, **start,
+                             **({"reserved_usd": cap_usd} if cap_usd is not None else {})}
     if leftover_evals:
         extra["leftover_evals"] = leftover_evals
     candidate_ok = True
@@ -910,11 +1091,11 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         candidate_ok = said.stated
         extra.update(analysis_id=offer.analysis_id, candidate=said.number, candidate_reason=said.reason)
     if outside:
-        rec = record(root, spec, cl, "", author="proposer", rule=rule, proposal_id=pid, extra=extra)
+        rec = record(root, spec, cl, "", author=author, rule=rule, proposal_id=pid, extra=extra)
         rec.update(state="refused", refusal="outside_package", outside=outside)
         save(root, rec)
         return rec
-    rec = record(root, spec, cl, patch, author="proposer", rule=rule, proposal_id=pid, extra=extra)
+    rec = record(root, spec, cl, patch, author=author, rule=rule, proposal_id=pid, extra=extra, unjudged=True)
     if rec["state"] != "drafted":
         return rec
     if not candidate_ok:  # PBR-B7: before any judge session
@@ -953,19 +1134,23 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
                                            references={"diff": shown, "rule": rule}, workspace_facts=facts))
         first = SessionRequest(kind="judge", prompt=jprompt, workdir=work_pkg, alias=alias,
                                session_key=f"improve.{pid}.judge", timeout_s=1800, read_roots=(folder,),
-                               options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+                               options=SessionOptions(effort=effort, cost_cap_usd=left_of_cap()))  # type: ignore[arg-type]
         views = view_set(StepSpec(), [], jex.capabilities())
         results = [jex.run_judge(first, views, EventSink())]
+        count(results[0])
+        save(root, {**rec, **UNJUDGED})  # a later session that fails leaves the spend counted
         judgement = _judgement(results[0].text, gate)
         if judgement is not None and reread_needed(judgement, gate, None):  # PJG-B5: JDG-B17, once
             again = dataclasses.replace(
                 first, kind="judge_reread", session_key=f"improve.{pid}.judge_reread",
+                options=SessionOptions(effort=effort, cost_cap_usd=left_of_cap()),  # type: ignore[arg-type]
                 prompt=reread_prompt(jprompt, judgement, marked_reading(judgement, gate, None).marked, gate))
             results.append(jex.run_judge(again, views, EventSink()))
+            count(results[1])
+            save(root, {**rec, **UNJUDGED})
             judgement = _judgement(results[1].text, gate)  # PJG-B6, PJG-B7: the second alone decides, no third
     finally:
         shutil.rmtree(folder, ignore_errors=True)
-    spend["sessions"] = 1 + len(results)
     outcome = derive(judgement, gate, None)
     verdict = str(outcome.verdict)
     rec["judge"] = {"verdict": verdict, "statuses": outcome.statuses,  # PJG-B8, PJG-B9
@@ -1082,9 +1267,44 @@ def report_body(rec: Mapping[str, Any], trial: Mapping[str, Any] | None, *, repo
                  f"Noise floor: {trial.get('noise_floor')}. Spend: A ${float((trial.get('spend') or {}).get('A', 0)):.2f},"
                  f" B ${float((trial.get('spend') or {}).get('B', 0)):.2f}."]
         rows += [f"Warning: {w}" for w in trial.get("warnings") or []]
+        if not trial.get("pairs"):
+            rows.append("Nothing measured this change: its trial holds no pair.")  # LOP-B8
     else:
-        rows += ["", "Not trialled (autonomy `propose`, or a review-only change)."]
+        rows += ["", "Not trialled: nothing measured this change."]  # LOP-B8
     return "\n".join(rows)
+
+
+#: LOP-B14: why a proposal's branch is not pushed, and what a person does about it.
+PUBLISH_BLOCKED = {
+    "start_not_at_remote": "nothing was pushed: the commit {start} that proposal {id} starts from is not on the remote "
+                           "(`{on}` and the default branch do not hold it); push `{on}` first, then run "
+                           "`tempergraph improve open {id}` again",
+    "remote_unreachable": "nothing was pushed: the remote could not be read; run `tempergraph improve open {id}` "
+                          "again when it can",
+    "no_remote": "nothing was pushed: the checkout has no remote `origin`",
+    "not_one_commit": "nothing was pushed: branch `{branch}` does not hold exactly the one commit of proposal {id} "
+                      "on top of its starting commit"}
+
+
+def publishable_base(checkout: Path, rec: Mapping[str, Any], branch: str, default: str) -> tuple[str | None, str]:
+    """LOP-B14: the branch the draft pull request is based on, or why there is none. The proposal's own commit must
+    sit directly on its starting commit, and that commit must be at the remote itself, on the default branch, else
+    on the branch the checkout stood on when the proposal was made; the push then adds that one commit."""
+    from tempergraph.git import GitError, git, remote_branch_holding
+
+    try:
+        parent = git(["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^"], checkout, check=False).strip()
+        start = str(rec.get("start") or parent)
+        full = git(["rev-parse", "--verify", "--quiet", f"{start}^{{commit}}"], checkout, check=False).strip()
+        if not parent or not full or parent != full or git(
+                ["rev-list", "--count", f"{full}..refs/heads/{branch}"], checkout).strip() != "1":
+            return None, "not_one_commit"
+        stood = str(rec.get("start_branch") or "") or git(["branch", "--show-current"], checkout,
+                                                          check=False).strip()
+        name, why = remote_branch_holding(checkout, full, [default, stood])
+    except GitError:
+        return None, "remote_unreachable"
+    return (name, "") if name else (None, why)
 
 
 def open_pr(root: Path, spec: WorkflowSpec, proposal_id: str, host: Any, *, push: bool = True) -> dict[str, Any]:
@@ -1105,20 +1325,32 @@ def open_pr(root: Path, spec: WorkflowSpec, proposal_id: str, host: Any, *, push
     if not repo:
         raise ProposalError(f"{spec.name} names no repository (`issue_repository`)")
     branch = _check_branch(str(rec.get("branch") or f"improve/{proposal_id}"))
+    base: str | None = None
     if push:
         checkout = main_checkout(spec.package_root) if spec.package_root else None
         if checkout is None:
             raise ProposalError("the workflow package is not inside a git repository")
         try:
+            default = host.default_branch(repo)
+        except CodeHostError as exc:
+            return {**rec, "open_error": str(exc)}
+        base, why = publishable_base(checkout, rec, branch, default)
+        if base is None:  # LOP-B14: nothing is pushed and nothing is opened
+            save(root, {**rec, "publish_blocked": why})
+            raise ProposalError(PUBLISH_BLOCKED[why].format(
+                id=proposal_id, branch=branch, start=str(rec.get("start") or "")[:12],
+                on=rec.get("start_branch") or "the branch the checkout stands on"))
+        try:
             git(["push", "-q", "origin", f"refs/heads/{branch}:refs/heads/{branch}"], checkout)
         except GitError as exc:
             return {**rec, "open_error": f"push failed: {exc}"}
     try:
-        base = host.default_branch(repo)
+        base = base or host.default_branch(repo)
         url = host.create_draft_pr(repo, branch, base, f"[loop] {spec.name}: {str(rec.get('rule'))[:80]}",
                                    report_body(rec, trial, repo=repo), list(rec.get("labels") or []) + ["tempergraph-loop"])
     except CodeHostError as exc:
         return {**rec, "open_error": str(exc)}  # PRP-B16, PRP-B17, PRP-B20, PRP-B7, PRP-B8: stays shown_better; `open` can be rerun
+    rec.pop("publish_blocked", None)
     rec.update(state="opened", pr_state="unknown", pull_request=url, opened_at=now_iso())
     save(root, rec)
     return rec

@@ -10,6 +10,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 - `environment-causes.spec.md`: when a finding of class `infra` files (ENC-B3)
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
+- `runs-without-a-final-exit.spec.md`: what the friction judge answered and what it is shown (SIL-B36, SIL-B38)
 - `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 - `supervision-cost.spec.md`: SCO
@@ -18,6 +19,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 ## Does not own
 
 - What decides whether an exit files, runs dry or is held, and the words that record it: `loop-filing-state.spec.md`
+- The loop's own proposals and their limit: `loop-own-proposals.spec.md`
 
 ## Behaviours
 
@@ -125,28 +127,13 @@ WHEN an outcome finding comes from a judge with no calibration score for the gat
 
 ### SIL-B17 The loop child
 
-WHEN the loop child claims a ticket THE loop child SHALL run one friction judge session on the run's judge executor, on the run setting `loop_model` (default `medium`, [RST-B18](run-settings-and-overrides.spec.md)) declaring the run setting `loop_effort` (default `max`, [the decision record](../adr/the-loop-thinks-at-max-effort-on-the-medium-tier.adr.md)), held and not sent (SSN-B16), for 1800 s with no tools, over the findings' metadata and the segment's record kinds and never the evidence file, then run the session review when planned, decide and file each finding, write `loop_started`, `loop_judged`, `issue_filed`, `issue_commented`, the review records (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`) and `loop_summary` (SIL-B22) and, at autonomy `propose` or `trial`, `loop_proposed`, `loop_trialled`, `loop_opened` and `loop_skipped` to the thread's `loop.jsonl`, and add one `loop` ledger row with its cost.
+WHEN the loop child claims a ticket THE loop child SHALL run one friction judge session on the run's judge executor, on the run setting `loop_model` (default `medium`, [RST-B18](run-settings-and-overrides.spec.md)) declaring the run setting `loop_effort` (default `max`, [the decision record](../adr/the-loop-thinks-at-max-effort-on-the-medium-tier.adr.md)), held and not sent (SSN-B16), for 1800 s with no tools, over the findings' metadata and the segment's record kinds and never the evidence file, then run the session review when planned, decide and file each finding, write `loop_started`, `loop_judged`, `issue_filed`, `issue_commented`, the review records (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`) and `loop_summary` (SIL-B22), `loop_skipped` (LOP-B6) and, at autonomy `propose` or `trial`, `loop_proposed`, `loop_trialled` and `loop_opened` to the thread's `loop.jsonl`, and add one `loop` ledger row with its cost.
 
 - GIVEN a ticket WHEN the child ends THEN `loop.jsonl` holds `loop_started` and `loop_judged`, and the ledger holds one `loop` row with its cost
 
-### SIL-B36 The loop records what its friction judge answered
-
-WHEN the friction judge's session ends THE loop child SHALL write in the `loop_judged` record an `answers[]` entry for each finding the judge answered for, holding the finding's fingerprint, `confidence` and `attributed` and no other part of the reply, and an empty `answers[]` when it answered for none.
-
-- GIVEN a judge that answers for two of three findings, one attributed at 0.5 and one not attributed at 0.7 WHEN the child ends THEN `loop_judged` holds two `answers[]` entries with those fingerprints, confidences and attributions and none for the third finding
-- GIVEN a judge reply that explains each answer in a sentence WHEN the child ends THEN no word of an explanation is in `loop.jsonl`
-- GIVEN a judge session that fails WHEN the child ends THEN `loop_judged` holds an empty `answers[]`
-
-### SIL-B38 No text of a run reaches the friction judge or the loop's log
-
-WHEN the loop child asks the friction judge about findings THE loop child SHALL put no request text, no text of feedback or of a ruling, no content of the run's outputs and no content of a workspace file in the judge's prompt or in the thread's `loop.jsonl`.
-
-- GIVEN a thread whose request, feedback, a ruling, an output and a workspace file each hold a distinct word WHEN the loop child asks the friction judge about its findings THEN none of the five words is in the judge's prompt or in `loop.jsonl`
-- GIVEN a segment that ended in a final exit and holds a finding of cause `gap_escalation` at unit `review` WHEN the judge's prompt is built THEN it names the finding's fingerprint, cause, class, side, unit and count, and the counts of the record kinds of `review` with the ids of the criteria that blocked it
-
 ### SIL-B18 Filing by attribution or by count
 
-WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding of class `fault` (not FFD-B7 or FFD-B8) only when its judge attributed it (side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), each issue body carrying the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
+WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding of class `fault` (not FFD-B7, FFD-B8, JFF-B1 or JFF-B2) only when its judge attributed it (side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), each issue body carrying the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
 
 - GIVEN a friction finding attributed at 0.6 whose fingerprint is recorded in two runs WHEN filing runs THEN it is recorded and not filed
 - GIVEN a `judge_blocked` finding attributed at 0.5 in each of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed
@@ -154,7 +141,7 @@ WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings t
 
 ### SIL-B35 A finding its judge gave no answer for is not filed
 
-WHEN the friction judge gave no answer for a friction finding of class `fault` other than those of FFD-B7 and FFD-B8 (its session failed, its reply could not be read, the daily cap skipped the judge, or the reply left the finding out) THE loop SHALL record the finding `not_judged` and file nothing for it, even when its fingerprint meets the pattern rule of SIL-B3.
+WHEN the friction judge gave no answer for a friction finding of class `fault` except those of FFD-B7, FFD-B8, JFF-B1 and JFF-B2 (its session failed, its reply could not be read, the daily cap skipped the judge, or the reply left it out) THE loop SHALL record the finding `not_judged` and file nothing for it, even when its fingerprint meets the pattern rule of SIL-B3.
 
 - GIVEN a friction finding whose fingerprint is recorded in three runs with three distinct requests and a judge session that failed WHEN filing runs THEN the finding is recorded `not_judged` and no issue or comment is made
 - GIVEN stable mode with the day's spend at `daily_cap_usd` and such a finding WHEN the loop child runs THEN the judge is skipped, the finding is recorded `not_judged` and nothing is filed
@@ -189,7 +176,7 @@ WHEN the code host refuses or cannot be reached THE loop SHALL keep the payload,
 
 ### SIL-B20 Daily cap
 
-WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, from the workflow, a settings file or `--daily-cap`, [RST-B18, RST-B19, RST-B20, RST-B21](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records, and write `loop_skipped` with reason `daily_cap`; dev mode has no daily limit.
+WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd` (default 50 USD, [RST-B20](run-settings-and-overrides.spec.md)), counting the workflow's `loop` ledger rows and the proposals and trials the loop started itself, THE loop SHALL skip its judges, still write the records and `loop_skipped` with reason `daily_cap`; dev mode skips no judge.
 
 - GIVEN stable mode and 50 USD spent today WHEN a run exits THEN records are written and `loop_skipped` says `daily_cap`
 
@@ -238,8 +225,6 @@ WHEN the cost lens runs THE loop SHALL apply six rules, each a finding per unit 
 - SIL-AC35 (SIL-B18, SIL-B35, SIL-B20): A friction finding whose fingerprint is recorded in three runs with three distinct requests files nothing when its judge marked it not attributed at 0.9, and is recorded `not_judged` and files nothing when the judge session fails, when its reply leaves the finding out and when the daily cap skips the judge
 - SIL-AC36 (SIL-B18, SIL-B6): A dry run lists a friction finding that meets the pattern rule and that its judge attributed in each run as one that would file and makes no issue and no comment
 - SIL-AC37 (SIL-B18, SIL-B11): A friction finding that meets the pattern rule and that its judge attributed in each run files to the engine's repository when its side is the engine or an executor, to the workflow's `issue_repository` when its side is the workflow, and is recorded and not filed when its side is `host`
-- SIL-AC38 (SIL-B36): A fixture loop child whose judge answers for two of three findings leaves a `loop_judged` record whose `answers[]` holds the fingerprint, `confidence` and `attributed` of those two and no other text of the reply, and a child whose judge session fails leaves an empty `answers[]`
-- SIL-AC44 (SIL-B38): In a fixture thread whose request, feedback, a ruling, an output and a workspace file each hold a distinct canary word, no canary word is in the friction judge's prompt or in `loop.jsonl`, and the prompt holds the fingerprint, cause, class, side, unit and count of each finding
 
 ## Open questions
 

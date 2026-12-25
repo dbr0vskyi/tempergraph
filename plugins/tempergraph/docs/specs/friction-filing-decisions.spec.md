@@ -17,7 +17,7 @@ How the answers of the loop's friction judge decide whether a friction finding f
 - `loop-summary-and-review-retries.spec.md`: the `loop_summary` record (SIL-B22)
 - `promotion-check.spec.md`: the runs that a window leaves out (PRO-B8)
 - `repeat-classes.spec.md`: the repeat class of a finding (RPC-B1)
-- `self-improvement.spec.md`: pattern rule (SIL-B3); the loop records what its friction judge answered (SIL-B36); filing by attribution (SIL-B18); class (SIL-B11)
+- `self-improvement.spec.md`, `runs-without-a-final-exit.spec.md`: pattern rule (SIL-B3); its answers (SIL-B36); filing by attribution (SIL-B18); class (SIL-B11)
 
 ## Does not own
 

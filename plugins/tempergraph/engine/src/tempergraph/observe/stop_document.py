@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import copy
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,6 +21,7 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
+from tempergraph.improve.judgement_files import paused_grades
 from tempergraph.observe.detail import _fill_answered, _Fold, _sessions_of, _snapshot, _unit_cost, map_list
 from tempergraph.ruling_words import RULING_WORDS, continuation_command
 from tempergraph.run.events import NARRATED, narrate, records
@@ -146,7 +147,8 @@ def _whole(v: Any) -> str | None:
 
 
 def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None, *, full: bool = False,
-           root: Path | None = None, tid: str = "") -> tuple[dict[str, Any], int]:
+           root: Path | None = None, tid: str = "",
+           recs: Sequence[Mapping[str, Any]] = ()) -> tuple[dict[str, Any], int]:
     """STD-B8 to STD-B12: the pause block of the first pending gate and the blockers the gate itself left out. With
     `full` (SDF-B5, SDF-B8) every blocker and every question is whole."""
     p = _payload(snap, first, rec)
@@ -185,6 +187,14 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
                         for k in ("reason", "tool", "subagent", "prefix") if g.get(k) is not None}
     if full:
         names = _answered_names(root, tid, first.get("unit"))
+        unit = first.get("unit") or p.get("unit")
+        kept = paused_grades(recs, run_dir(root, tid.partition("/")[0], split_thread(tid)[1]) / "evidence"
+                             / "judgements", unit, p.get("item") or first.get("item")) if root is not None and unit else []
+        if kept:  # SDF-B12: each grade not met, whole and scrubbed, with the words for a text left out
+            out["grades"] = [
+                scrub(f"{n}. [{g['criterion']}] ({g['severity']}) {g['status']}{' replaced' if g.get('replaced') else ''}: "
+                      f"evidence: {' '.join(str(g['evidence']).split())}; place: {' '.join(str(g['place']).split())}; "
+                      f"fix: {' '.join(str(g['fix']).split())}") for n, g in enumerate(kept, 1)]
         asked = [q for q in p.get("questions") or [] if isinstance(q, Mapping)]
         if asked:
             out["questions"] = [{"name": _whole(q.get("name")), "kind": _whole(q.get("kind")),
@@ -556,7 +566,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     others: list[dict[str, Any]] = []
     if row.get("state") == "paused":
         pause, gate_left_out = _pause(gates[0] if gates else {}, snap, _pause_rec(recs, gates[0] if gates else {}),
-                                      full=full, root=root, tid=tid)
+                                      full=full, root=root, tid=tid, recs=recs)
         if gate_left_out:
             left_out["blockers"] = gate_left_out
         for g in gates[1:]:  # MAP-B21: every other pending gate, with its own blockers and its own command
@@ -725,6 +735,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         if pause.get("question"):
             out.append(f"question: {pause['question']}")
         out += listed("blockers:", "blockers")
+        if pause.get("grades"):  # SDF-B12: the full form's grades, one line each
+            out += ["grades:", *(f"  {g}" for g in pause["grades"])]
         for e in pause.get("not_opened") or []:
             out.append(f"not opened, {e['criterion']}: {', '.join(e['files']) or 'no file cited'}")
         out += listed("tool access:", "tool_access")

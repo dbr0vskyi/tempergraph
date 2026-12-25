@@ -61,6 +61,19 @@ _ENTRIES: dict[str, Cause] = {
                            remedy="The step keeps missing this criterion: state it in the prompt or add a check"),
     "check_fail": Cause(klass="fault", side="workflow", rate=True,
                         remedy="The step's output fails the deterministic check; say what it checks in the prompt"),
+    "judge_unread_place": Cause(klass="fault", side="workflow",
+                                remedy="The judge paused on a place it did not open: tell it which files to read for "
+                                       "this criterion, or make the criterion cite a place it can open"),
+    "judge_unverifiable": Cause(klass="fault", side="workflow",
+                                remedy="The judge graded this criterion UNVERIFIABLE: give it a reference or a check "
+                                       "that settles it"),
+    "judge_repeated_block": Cause(klass="fault", side="workflow",
+                                  remedy="The gate blocked on this criterion in more than one visit: read the "
+                                         "repeat facts and decide whether the criterion, the judge or the step "
+                                         "needs a change"),
+    "judge_flip": Cause(klass="fault", side="workflow",
+                        remedy="The judge turned a grade not met into MET with the files it cited unchanged: make "
+                               "the criterion decide the same way for the same files"),
     "gap_escalation": Cause(klass="fault", side="workflow",
                             remedy="The judge could not grade a criterion: give it a reference or a check"),
     "blocked_without_check": Cause(klass="fault", side="workflow",
@@ -261,6 +274,8 @@ def _median(values: list[float]) -> float | None:
     return v[mid] if len(v) % 2 else (v[mid - 1] + v[mid]) / 2
 
 
+CATCH_ALL = {"judge_unread_place": "escalation:unread_place", "judge_unverifiable": "gap_escalation",
+             "judge_repeated_block": "escalation:block_repeat"}  # JFF-B11: the catch-all cause of the same pause
 KINDS_OF_CAUSE = ("defect_elsewhere", "paused", "judge_unread", "unchanged", "repeated")  # RPC-B3 to RPC-B7
 SIGNALS = (*KINDS_OF_CAUSE, "repaired", "unrecorded")  # RPC-B2: the fixed list, in the order a repeat is read
 REPEAT_CAUSES = ("check_fail", "judge_blocked", "trip_back", "loop_budget_spent")  # RPC-B1
@@ -462,13 +477,24 @@ def _answers(seg: Sequence[Mapping[str, Any]], ivs: Sequence[Mapping[str, Any]])
 
 def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping[str, Any]] = (),
            grants: Iterable[Mapping[str, Any]] = (), *,
-           starter: Mapping[str, Any] | None = None) -> list[dict[str, Any]]:
+           starter: Mapping[str, Any] | None = None,
+           history: Sequence[Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """Causes of one segment: `{unit, cause, count, executor?, child?, class?}` with no text. A record of a
     sub-workflow child's unit carries `child` (the unit's path), so a child's unit and a parent's unit of one name keep
     their own causes (SWF-B9). `starter` is the caller of the thread's first `run_started`: an `agent_decided` finding
     carries class `designed` when the deciding caller has the same host and recorded host session, else `fault`
-    (FRC-B6)."""
+    (FRC-B6). `history` is the thread's records up to the end of the segment, the segment's own among them (the
+    default is the segment): a repeated block reads the earlier visits and the answering decision there (JFF-B5 to
+    JFF-B7)."""
+    from tempergraph.improve import judge_counts
+
+    log = list(history if history is not None else records)
+    where = {id(r): i for i, r in enumerate(log)}
     out: dict[tuple[str, str, str, str], int] = {}
+    last_judged: dict[tuple[str, str, str], Mapping[str, Any]] = {}  # the unit's last judgement record, by item
+    repeat_facts: dict[tuple[str, str, str, str], dict[str, dict[str, int]]] = {}
+    named_ids: dict[tuple[str, str, str, str], set[str]] = {}  # a catch-all finding: the judge fault criteria beside it
+    repeat_seqs: dict[tuple[str, str, str, str], list[int]] = {}  # the pauses those facts are of (JFF-B7)
     classes: dict[tuple[str, str, str, str], str] = {}
     versions: dict[tuple[str, str, str, str], str] = {}  # executor causes carry the CLI version (SIL-AC4)
     child = ""  # the path of the child the record being read belongs to; empty for the run's own units
@@ -545,6 +571,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 for cid in ids:  # CFF-B1: the checks that name each id
                     per_id[cid] = per_id.get(cid, 0) + 1
         elif kind == "judgement":
+            last_judged[(child, unit, _item(r))] = r
             last_blockers[own] = {_id(x) for x in r.get("blockers") or ()} - {""}
             for cid in r.get("blockers") or ():
                 add(unit, f"judge_blocked:{cid}")
@@ -559,6 +586,21 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 error_classes.setdefault((child, unit, "engine_error", ""), set()).add(cls)
         elif kind == "pause":
             pk, reason = str(r.get("pause_kind") or ""), str(r.get("reason") or "")
+            base = {"unread_place": "judge_unread_place", "unresolved_gap": "judge_unverifiable",
+                    "block_repeat": "judge_repeated_block"}.get(reason)
+            for cid in sorted({_id(c) for c in judge_counts.pause_criteria(r, last_judged.get((child, unit, _item(r))))}
+                              - {""}) if base else ():  # JFF-B1: beside the catch-all finding of the same pause
+                code = f"{base}:{cid}"
+                add(unit, code)
+                named_ids.setdefault((child, unit, CATCH_ALL[str(base)], ""), set()).add(cid)  # JFF-B11, either order
+                failed_ids.setdefault((child, unit, code, ""), set()).add(cid)
+                if base == "judge_repeated_block" and id(r) in where:
+                    if isinstance(r.get("seq"), int):
+                        repeat_seqs.setdefault((child, unit, code, ""), []).append(r["seq"])
+                    facts = repeat_facts.setdefault((child, unit, code, ""), {})
+                    for name, words in judge_counts.repeat_facts(log, where[id(r)], cid).items():
+                        for w, n in words.items():
+                            facts.setdefault(name, {})[w] = facts.get(name, {}).get(w, 0) + n
             if reason == "usage_limit":  # FRC-B4: the refused session already made `usage_limit`
                 pass
             elif reason == "tool_access":  # SIL-B14: the gate writes kind `escalation` with this reason
@@ -653,6 +695,9 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             **({"failed": [cid], "check_id": cid} if cid
                else {"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
                else {}),
+            **({"repeat_facts": repeat_facts[(ch, u, code, ex)]} if (ch, u, code, ex) in repeat_facts else {}),
+            **({"pause_seqs": repeat_seqs[(ch, u, code, ex)]} if (ch, u, code, ex) in repeat_seqs else {}),
+            **({"named": sorted(named_ids[(ch, u, code, ex)])} if named_ids.get((ch, u, code, ex)) else {}),
             **({"errors": sorted(error_classes[(ch, u, code, ex)])[:MAX_FAILED]}
                if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),

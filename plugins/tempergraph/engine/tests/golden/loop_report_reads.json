@@ -20,6 +20,13 @@
         "merged": null,
         "held_after_release": null
       },
+      "judge_faults": {
+        "label": "count from runs, not a calibration",
+        "rows": [],
+        "not_derived": "not enough runs",
+        "rows_total": 0,
+        "rows_at_minimum": 0
+      },
       "rules": [],
       "issue_precision": {
         "value": 0.5,
@@ -71,6 +78,18 @@
       },
       "reviews": 0,
       "skipped_daily_cap": 0,
+      "proposal_skips": {},
+      "proposal_volume": {
+        "causes_seen": 8,
+        "drafted": 0,
+        "refused": {},
+        "opened": 0,
+        "merged": 0,
+        "closed_unmerged": 0,
+        "cost_usd": 0.0,
+        "runs": 0,
+        "cost_per_run_usd": null
+      },
       "clusters": [
         {
           "cluster_id": "07f7f63494afdaa9",
@@ -157,6 +176,13 @@
         "merged": null,
         "held_after_release": null
       },
+      "judge_faults": {
+        "label": "count from runs, not a calibration",
+        "rows": [],
+        "not_derived": "not enough runs",
+        "rows_total": 0,
+        "rows_at_minimum": 0
+      },
       "rules": [],
       "issue_precision": {
         "value": 0.5,
@@ -208,6 +234,18 @@
       },
       "reviews": 0,
       "skipped_daily_cap": 0,
+      "proposal_skips": {},
+      "proposal_volume": {
+        "causes_seen": 8,
+        "drafted": 0,
+        "refused": {},
+        "opened": 0,
+        "merged": 0,
+        "closed_unmerged": 0,
+        "cost_usd": 0.0,
+        "runs": 0,
+        "cost_per_run_usd": null
+      },
       "clusters": [
         {
           "cluster_id": "0c3d843b75c2f49a",
@@ -294,6 +332,13 @@
         "merged": null,
         "held_after_release": null
       },
+      "judge_faults": {
+        "label": "count from runs, not a calibration",
+        "rows": [],
+        "not_derived": "not enough runs",
+        "rows_total": 0,
+        "rows_at_minimum": 0
+      },
       "rules": [],
       "issue_precision": {
         "value": 1.0,
@@ -345,6 +390,18 @@
       },
       "reviews": 0,
       "skipped_daily_cap": 0,
+      "proposal_skips": {},
+      "proposal_volume": {
+        "causes_seen": 8,
+        "drafted": 0,
+        "refused": {},
+        "opened": 0,
+        "merged": 0,
+        "closed_unmerged": 0,
+        "cost_usd": 0.0,
+        "runs": 0,
+        "cost_per_run_usd": null
+      },
       "clusters": [
         {
           "cluster_id": "01a783eb3e68fe1f",

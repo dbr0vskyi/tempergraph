@@ -17,7 +17,8 @@ from tempergraph.improve.causes import CAUSES
 from tempergraph.improve.codehost import CodeHostError, NotFound
 
 BIND = "tempergraph:bind="
-CRITERION_CAUSES = frozenset({"judge_blocked"})  # SIL-B12: the cause's detail part is a criterion id
+CRITERION_CAUSES = frozenset({"judge_blocked", "judge_unread_place", "judge_unverifiable",
+                              "judge_repeated_block", "judge_flip"})  # SIL-B12: the cause's detail part is a criterion id
 CATEGORY_CAUSES = frozenset({"review_repeat", "artifact_observation"})  # PBD-B2: the detail part is a review category
 RELATED_MAX = 5
 
