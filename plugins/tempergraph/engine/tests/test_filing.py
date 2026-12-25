@@ -311,11 +311,12 @@ def test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing(
         assert d(attributed(0.9, failed=[], cause=cause, side=side)).action == "file", cause
     assert d(attributed(0.9, failed=[], cause="judge_blocked")).reason == "no_failing_thing"
     hist = seen("T-2", "T-3")
+    bare_hist = seen("T-2", "T-3", failed=[])  # a count takes the findings of the same key ids or none (CID-B4)
     for cand, reason in ((attributed(None, ok=False, failed=[]), "not_judged"),
                          (attributed(0.9, ok=False, failed=[]), "not_attributed"),
                          (attributed(0.5, failed=[]), "few_answers"),
                          (attributed(0.5, failed=[], earlier=(False,)), "not_attributed")):
-        assert d(cand, hist).reason == reason
+        assert d(cand, bare_hist).reason == reason
         named = Candidate(finding=finding(), confidence=cand.confidence, attributed=cand.attributed,
                           request_digest="r-now", earlier_answers=cand.earlier_answers)
         assert d(named, hist).reason == reason

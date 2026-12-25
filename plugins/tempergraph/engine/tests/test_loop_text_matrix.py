@@ -53,11 +53,12 @@ def exit_of(root: Path, n: int, host: Any, cause: str = CAUSE, **ticket: Any) ->
     """The loop child on the final exit of run `demo/F-<n>`, whose one finding holds `@` in its cause detail, in a
     criterion id and in two versions."""
     t = {**friction_ticket(root, n, (cause,), second_run=True), **ticket}  # HLF-B1: a second run saw the finding
-    path = record.findings_path(root, "demo", f"F-{n}")
-    doc = json.loads(path.read_text())
-    for f in doc["findings"]:
-        f.update(failed=["crit@owner"], workflow_version="1.0@x", executor_version="2@1")
-    path.write_text(json.dumps(doc))
+    for task in (f"F-{n}", "F-prior"):  # the second run's finding names the same failing thing: a count takes one (CID-B4)
+        path = record.findings_path(root, "demo", task)
+        doc = json.loads(path.read_text())
+        for f in doc["findings"]:
+            f.update(failed=["crit@owner"], workflow_version="1.0@x", executor_version="2@1")
+        path.write_text(json.dumps(doc))
     reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
     return [r for r in child.process(t, reg, host)["results"] if r["op"] not in ("bound", "prebound")]
 
