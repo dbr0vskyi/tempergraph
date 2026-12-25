@@ -844,27 +844,6 @@ def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]
     return out
 
 
-def _progress(kind: str, planned: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]],
-              sessions: Sequence[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], bool]:
-    """The planned trials that have a result, and whether the run lacks anything: a trial without one or, in a
-    `judge` run, the row of a gate and level."""
-    if kind == "judge":
-        whole = {(r.get("subject"), r.get("case")) for r in rows}
-        had = {(s.get("gate"), s.get("level"), s.get("case"), s.get("variant"), s.get("repeat")) for s in sessions}
-        done = [p for p in planned if (p["subject"], p.get("level") or "judge") in whole
-                or (p["subject"], p.get("level"), p["case"], p["variant"], p["repeat"]) in had]
-        return done, any((p["subject"], p.get("level") or "judge") not in whole for p in planned)
-    keys = {_row_key(kind, r) for r in rows}
-    done = [p for p in planned if p["key"] in keys]
-    return done, len(done) < len(planned)
-
-
-def _row_key(kind: str, row: Mapping[str, Any]) -> str:
-    """The planned key a `step` or `workflow` result row is the result of."""
-    head = f"{row.get('subject')}/" if kind == "step" else ""
-    return f"{head}{row.get('case')}/{row.get('trial')}"
-
-
 # -- the run -------------------------------------------------------------------------------------------------
 
 def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo: Path | None = None,
@@ -916,6 +895,8 @@ def continue_run(spec: WorkflowSpec, root: Path, run_id: str, *, registry: Any =
                  ) -> dict[str, Any]:
     """`evals run --continue`: the planned trials of a run that have no result, under its id and with what it spent
     counted against the cap (LVM-B9 to LVM-B12)."""
+    from tempergraph.improve import measurements
+
     record = _recorded(spec, root, run_id)
     doc = record.doc
     kind = str(doc["kind"])
@@ -925,7 +906,7 @@ def continue_run(spec: WorkflowSpec, root: Path, run_id: str, *, registry: Any =
     try:
         planned = list(doc["planned"])
         prior = [r for r in read_results(root) if r.get("run_id") == run_id]
-        if not _progress(kind, planned, prior, record.sessions())[1]:
+        if not measurements.finished_trials(kind, planned, prior, record.sessions())[1]:
             raise SuiteRefused(f"run {run_id} has nothing left to run")
         now = _subjects(spec, kind, planned)
         changed = [name for name, digest in doc["subjects"].items() if now.get(name) != digest]
@@ -974,7 +955,8 @@ def _execute(spec: WorkflowSpec, kind: str, root: Path, run_id: str, record: Any
     state_of = judge_state or calibration.state_name_for(spec, root)
     rows = list(prior)
     spent = record.spent() if record is not None else 0.0
-    finished = len(_progress(kind, planned, prior, record.sessions() if record is not None else [])[0])
+    had_sessions = record.sessions() if record is not None else []
+    finished = len(measurements.finished_trials(kind, planned, prior, had_sessions)[0])
     partial = False
 
     def take(row: dict[str, Any]) -> None:
@@ -985,7 +967,7 @@ def _execute(spec: WorkflowSpec, kind: str, root: Path, run_id: str, record: Any
             append_jsonl(results_path(root), row)
 
     if kind != "judge":
-        done = {_row_key(kind, r) for r in prior}
+        done = {measurements.row_key(kind, r) for r in prior}
         for p in planned:
             if p["key"] in done:
                 continue
@@ -1184,7 +1166,8 @@ def report(spec: WorkflowSpec, root: Path) -> dict[str, Any]:
         if latest_id in planned_in:  # finished is read from what was planned, never from a row's `partial`
             record = records[latest_id]
             mine = planned_in[latest_id]
-            done, lacking = _progress(kind, mine, latest, record.sessions() if kind == "judge" else [])
+            done, lacking = measurements.finished_trials(kind, mine, latest,
+                                                         record.sessions() if kind == "judge" else [])
             if lacking:
                 unfinished = {"finished": len(done), "planned": len(mine), "cost_usd": round(record.spent(), 6),
                               "partial": True, **({"stale": True} if stale else {})}

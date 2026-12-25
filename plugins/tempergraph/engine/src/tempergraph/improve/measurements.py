@@ -109,6 +109,27 @@ class SuiteRun:
         return list(iter_jsonl(self.folder / "sessions.jsonl"))
 
 
+def row_key(kind: str, row: Mapping[str, Any]) -> str:
+    """The planned key a `step` or `workflow` result row is the result of."""
+    head = f"{row.get('subject')}/" if kind == "step" else ""
+    return f"{head}{row.get('case')}/{row.get('trial')}"
+
+
+def finished_trials(kind: str, planned: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]],
+                    sessions: Sequence[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], bool]:
+    """The planned trials of a run that have a result, and whether it lacks anything: a trial without one or, in a
+    `judge` run, the row of a gate and level. `rows` are its result rows, `sessions` its judge sessions."""
+    if kind == "judge":
+        whole = {(r.get("subject"), r.get("case")) for r in rows}
+        had = {(s.get("gate"), s.get("level"), s.get("case"), s.get("variant"), s.get("repeat")) for s in sessions}
+        done = [p for p in planned if (p["subject"], p.get("level") or "judge") in whole
+                or (p["subject"], p.get("level"), p["case"], p["variant"], p["repeat"]) in had]
+        return done, any((p["subject"], p.get("level") or "judge") not in whole for p in planned)
+    keys = {row_key(kind, r) for r in rows}
+    done = [p for p in planned if p["key"] in keys]
+    return done, len(done) < len(planned)
+
+
 def start_run(root: Path, run_id: str, doc: Mapping[str, Any]) -> SuiteRun:
     """The record of a new run, its lock held: `run.json` is written under it, before the first trial."""
     run = SuiteRun(_private(root, *RUNS, run_id), {"schema_version": 1, **doc, "started_ns": time.time_ns()})
