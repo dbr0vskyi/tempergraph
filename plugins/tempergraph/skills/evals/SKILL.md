@@ -71,6 +71,11 @@ workflow: read the catalog with `tempergraph list`.
    before `tempergraph evals bench run <workflow> <suite> --cap <usd>`. Read it with
    `tempergraph evals bench report <workflow> <suite> [--pair <a> <b>]`; a pair under 8 untied cases is
    `not_shown`, so report the counts, not a winner.
+   A live run and `evals score` write a progress line for each finished trial or judge session on the error
+   output (none with `--json`). Continue an interrupted run with
+   `tempergraph evals run <workflow> --continue <run id> [--cap <usd>]`, naming the cap first: it runs only what
+   has no result and counts what was already spent. `tempergraph evals reasons <workflow> <gate>` (no model)
+   shows the judge's reasons for each pair graded otherwise than expected.
 6. **Misses.** When a run showed a judge was wrong, `tempergraph evals harvest <workflow> <gate>` writes a
    local case candidate for each recorded disagreement. For the `outcome` gate it also writes one for each
    escape (a `met` run a person sent back), holding the pull request's identity and counts and no text, and
@@ -94,7 +99,10 @@ workflow: read the catalog with `tempergraph list`.
 | Status | Means | Do |
 |---|---|---|
 | `passed`, `failed` | Decided by code, by an accepted judge, or by a person | Report it with who graded |
-| `needs_person` | No grader could decide; counts in no rate | Ask the person, then `evals grade` |
+| `needs_person` | No grader could decide; counts in no rate | Show the person the material `evals report` names, ask, then `evals grade` |
+| `needs_person`, material gone | What the trial kept is deleted; it cannot be graded | Say so; run the case again |
+| suite `interrupted` | A run stopped before it finished; its rates are partial | Offer `evals run --continue <run id>` |
+| suite `running` | A process is still running it; its rates are partial | Wait; a continuation is refused |
 | `paused` | The trial stopped for a person and the case recorded no answer; for a step trial, it stopped at a pause that is no end of its step | Say which case; the author adds an answer (a workflow case) or fixes the case, or has it expect that end (a step case records no answer) |
 | `invalid` | The case cannot run (a missing base commit, a check without fixtures) | Report the reason |
 | `infra_failed`, `not_run` | A bench cell that failed for infrastructure, or that the cap left unrun; `infra_failed` is also a step trial lost to infrastructure; counts in no rate | Say how many; rerun the bench, which runs only cells without a row; run a lost step trial again with `evals run` |

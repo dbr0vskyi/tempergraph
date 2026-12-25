@@ -7,6 +7,7 @@ A workflow package can install files, such as rules, into the repository a run w
 ## Depends on
 
 - `judge-calibration.spec.md`: calibration cases and what an unreadable judgement counts as (JCL-B1, JCL-B9)
+- `judge-and-verdict.spec.md`: the re-read of a run's judge (JDG-B17)
 - `blueprint-and-scaffold.spec.md`: seeds and their recorded passes (SCF-B19)
 - `eval-step-cases.spec.md`: the repository of a step trial (EVS-B30)
 - `workflow-package.spec.md`: the engine manifest and its `manifest` error (PKG-B13)
@@ -19,7 +20,7 @@ A workflow package can install files, such as rules, into the repository a run w
 
 ### CWS-B1 A case's workspace holds the installed files
 
-WHEN the engine builds the workspace of a calibration case, a seed or a step case of a package whose `tempergraph.json` ([PKG-B13](workflow-package.spec.md)) lists `installed_files` THE engine SHALL place each file that an entry's glob `files` matches in the entry's repository folder `into`, under its file name, as part of the starting state.
+WHEN the engine builds the workspace of a calibration case, a seed or a step case of a package whose `tempergraph.json` ([PKG-B13](workflow-package.spec.md)) lists `installed_files` THE engine SHALL place each file that an entry's glob `files`, relative to the package folder, matches in the entry's repository folder `into`, under its file name, as part of the starting state.
 
 - GIVEN an entry of `files` `rules/*.md` and `into` `conventions` WHEN a step trial starts ([EVS-B30](eval-step-cases.spec.md)) THEN each matched rule file is in `conventions/`
 - GIVEN a package that lists no `installed_files` WHEN a case's judge session starts THEN the workspace holds the case's own files only
@@ -63,7 +64,7 @@ WHEN the engine runs a judge session on a calibration case or a seed THE engine 
 
 ### CWS-B8 A round of a case is one session
 
-WHEN a judge session on a calibration case or a seed returns an answer that cannot be read, or that the guard discards, THE engine SHALL start no second session for that round ([JCL-B1](judge-calibration.spec.md)).
+WHEN a judge session on a calibration case or a seed returns an answer that cannot be read, or that the guard discards, THE engine SHALL start no second session for that round, neither a re-ask nor a re-read ([JCL-B1](judge-calibration.spec.md), [JDG-B17](judge-and-verdict.spec.md)).
 
 - GIVEN a judge that returns text that does not parse WHEN a case is scored for one round THEN one session starts for it
 

@@ -18,14 +18,40 @@
       "line": "The engine version 0.14.0 is opened; its change notes start here.",
       "group": "Release notes",
       "note": "The version is raised from 0.13.0 to 0.14.0 so that the next changes land in a new notes file. No behaviour of the engine changes."
+    },
+    {
+      "id": "E0.14.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A paid measurement records every trial and judge session as it ends, keeps the judges' reasons, can be continued with `evals run --continue`, and `author verify` tells five `measured` states apart.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new records, verbs and an optional `installed_files` declaration; a workflow that changes nothing keeps running as before"
+      },
+      "proof": [
+        "LVM-AC1",
+        "LVM-AC2",
+        "LVM-AC6",
+        "LVM-AC10",
+        "AVR-AC10",
+        "CWS-AC1",
+        "JCL-AC26",
+        "EXI-AC18"
+      ],
+      "line": "A paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption.",
+      "group": "Judges and evals",
+      "note": "A paid measurement records every trial and judge session as it ends, keeps the judges' reasons in the state root, where `evals reasons` reads them, and can be continued with `evals run --continue`. A trial that waits for a person keeps its material. `author verify` tells five `measured` states apart, and a package may declare `installed_files` for its case workspaces."
     }
   ],
   "release": {
-    "title": "Version 0.14.0 opened",
-    "intro": "This version is opened for the next changes; its notes start here.",
-    "summary": "The engine version 0.14.0 is opened. No behaviour of the engine changes yet.",
+    "title": "Paid measurements keep their results",
+    "intro": "A paid eval now keeps what it paid for and says what it measured.",
+    "summary": "A paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption. `author verify` says when seeds were graded wrong or the grading was interrupted.",
     "highlights": [
-      "The change notes of 0.14.0 start here."
+      "Continue an interrupted eval run and read why a judge graded a pair otherwise."
     ]
   }
 }

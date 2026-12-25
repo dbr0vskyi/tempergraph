@@ -1,7 +1,7 @@
 ---
 task: es1
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/live-measurements.spec.md, plugins/tempergraph/docs/specs/case-workspaces.spec.md, plugins/tempergraph/docs/specs/author-verify-report.spec.md, plugins/tempergraph/docs/specs/eval-suites.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md, plugins/tempergraph/docs/specs/executor-interface.spec.md, plugins/tempergraph/docs/specs/eval-step-cases.spec.md, plugins/tempergraph/docs/specs/workflow-package.spec.md]
 ---
 
@@ -177,17 +177,17 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 6.1 | test | R7 | `plugins/tempergraph/engine/tests/test_session_wait_cpu.py` | EXI-AC18 | New file: `launch` drives a child silent for twenty seconds and one writing a line every 100 ms as long, through a session sink that writes a run log as a run's does, and `time.process_time()` grows by at most a twentieth of the wait | | The engine's processor time while it waits on a session stays within a twentieth of the wait |
-| 6.2 | test | R13 | `plugins/tempergraph/engine/tests/test_measurement_specs.py` | AC 9 | New file: each behaviour of `live-measurements`, `case-workspaces` and `judge-calibration` is named by an acceptance criterion of its spec, and each of the three stays within 30,720 bytes and 400 lines | | The edited specs keep a criterion for each behaviour and stay within their budget |
-| 6.3 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/executors/launcher.py` | | The default `poll_s` of `launch` goes from 0.05 to 0.25 s; no test pins the default | | |
-| 6.4 | docs | R13, R2, R1, R4 | `plugins/tempergraph/docs/specs/live-measurements.spec.md` | | LVM-B4 names `evals reasons` and its third scenario reads "graded contrary to what the variant expects"; LVM-B9 names `evals run --continue`; LVM-B8 says an unfinished gate shows as partial together with the state of LVM-B5; LVM-B16 also voids a pass when the installed files changed (CWS-B9) | | |
-| 6.5 | docs | R13, R10, R11 | `plugins/tempergraph/docs/specs/case-workspaces.spec.md` | | CWS-B1 says the `files` glob is relative to the package folder; CWS-B8 says a case's judge gets no re-read (JDG-B17), with its row under Depends on | | |
-| 6.6 | docs | R13, R11 | `plugins/tempergraph/docs/specs/judge-calibration.spec.md` | | Merge two of the four scenarios of JCL-B26; JCL-AC26 says the package that keeps its score's state declares no installed files and its score holds no `files_digest`; at most 30,720 bytes | | |
-| 6.7 | docs | R1, R2, R3, R4, R5, R9, R10 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | Interrupted and continued runs (`evals run --continue`), progress lines, `evals reasons` and kept reasons, waiting material, `installed_files` and the five `measured` states | | |
-| 6.8 | docs | R1, R2, R3, R4, R5 | `plugins/tempergraph/skills/evals/SKILL.md` | | The same commands, the progress lines and the `interrupted`, `running` and gone states | | |
-| 6.9 | docs | R9 | `plugins/tempergraph/skills/author/SKILL.md` | | The words of the closing line, keeping `not measured`, `--judge-seeds` and `--trial --case <id>` | | |
-| 6.10 | docs | R9 | `plugins/tempergraph/skills/author/references/approve-scaffold-verify.md` | | What each state of the closing line means, keeping "Passing never means the judges are right" | | |
-| 6.11 | chore | R1, R2, R4 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | One entry with the next free id at the run's base (`E0.14.0-2` at planning time), `line` within 25 words and 200 characters: a paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption; the release summary and intro no longer say that no behaviour changes | | |
+| 6.1 | test | R7 | `plugins/tempergraph/engine/tests/test_session_wait_cpu.py` | EXI-AC18 | New file: `launch` drives a child silent for twenty seconds and one writing a line every 100 ms as long, through a session sink that writes a run log as a run's does, and `time.process_time()` grows by at most a twentieth of the wait | ✓ 2026-12-25 | The engine's processor time while it waits on a session stays within a twentieth of the wait |
+| 6.2 | test | R13 | `plugins/tempergraph/engine/tests/test_measurement_specs.py` | AC 9 | New file: each behaviour of `live-measurements`, `case-workspaces` and `judge-calibration` is named by an acceptance criterion of its spec, and each of the three stays within 30,720 bytes and 400 lines | ✓ 2026-12-25 | The edited specs keep a criterion for each behaviour and stay within their budget |
+| 6.3 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/executors/launcher.py` | | The default `poll_s` of `launch` goes from 0.05 to 0.25 s; no test pins the default | ✓ 2026-12-25 | |
+| 6.4 | docs | R13, R2, R1, R4 | `plugins/tempergraph/docs/specs/live-measurements.spec.md` | | LVM-B4 names `evals reasons` and its third scenario reads "graded contrary to what the variant expects"; LVM-B9 names `evals run --continue`; LVM-B8 says an unfinished gate shows as partial together with the state of LVM-B5; LVM-B16 also voids a pass when the installed files changed (CWS-B9) | ✓ 2026-12-25 | |
+| 6.5 | docs | R13, R10, R11 | `plugins/tempergraph/docs/specs/case-workspaces.spec.md` | | CWS-B1 says the `files` glob is relative to the package folder; CWS-B8 says a case's judge gets no re-read (JDG-B17), with its row under Depends on | ✓ 2026-12-25 | |
+| 6.6 | docs | R13, R11 | `plugins/tempergraph/docs/specs/judge-calibration.spec.md` | | Merge two of the four scenarios of JCL-B26; JCL-AC26 says the package that keeps its score's state declares no installed files and its score holds no `files_digest`; at most 30,720 bytes | ✓ 2026-12-25 | |
+| 6.7 | docs | R1, R2, R3, R4, R5, R9, R10 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | Interrupted and continued runs (`evals run --continue`), progress lines, `evals reasons` and kept reasons, waiting material, `installed_files` and the five `measured` states | ✓ 2026-12-25 | |
+| 6.8 | docs | R1, R2, R3, R4, R5 | `plugins/tempergraph/skills/evals/SKILL.md` | | The same commands, the progress lines and the `interrupted`, `running` and gone states | ✓ 2026-12-25 | |
+| 6.9 | docs | R9 | `plugins/tempergraph/skills/author/SKILL.md` | | The words of the closing line, keeping `not measured`, `--judge-seeds` and `--trial --case <id>` | ✓ 2026-12-25 | |
+| 6.10 | docs | R9 | `plugins/tempergraph/skills/author/references/approve-scaffold-verify.md` | | What each state of the closing line means, keeping "Passing never means the judges are right" | ✓ 2026-12-25 | |
+| 6.11 | chore | R1, R2, R4 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.14.0.json` | | One entry with the next free id at the run's base (`E0.14.0-2` at planning time), `line` within 25 words and 200 characters: a paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption; the release summary and intro no longer say that no behaviour changes | ✓ 2026-12-25 | |
 
 ## 3. Verification
 

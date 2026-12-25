@@ -8,6 +8,7 @@ A live measurement is a command that pays for model sessions to measure a workfl
 
 - `eval-suites.spec.md`: suite kinds and roles, the cap, result rows and `needs_person` (EVS-B8, EVS-B14, EVS-B16, EVS-B18)
 - `judge-calibration.spec.md`: cases, labels, variants and scorings (JCL-B9, JCL-B13, JCL-B14)
+- `case-workspaces.spec.md`: a seed pass and the installed files (CWS-B9)
 - `blueprint-and-scaffold.spec.md`: the grading of judge seeds and its recorded passes (SCF-B19)
 - `security.spec.md`: what may leave the machine (SEC-B9)
 
@@ -34,11 +35,11 @@ WHEN the engine writes to a workflow package, files an issue or opens a pull req
 
 ### LVM-B4 The reasons of a pair graded otherwise can be read
 
-WHEN a person asks for the reasons behind a gate's gradings THE engine SHALL print, with no model call, each pair of a case and a criterion that got a status other than its expected one in the gate's latest scoring of each risk level or in its latest seed grading, finished or not, with the case, the round, the expected and the given status and the judge's evidence, place, fix, confidence and remarks.
+WHEN a person asks with `evals reasons <workflow> <gate>` for the reasons behind a gate's gradings THE engine SHALL print, with no model call, each pair of a case and a criterion that got a status other than its expected one in the gate's latest scoring of each risk level or in its latest seed grading, finished or not, with the case, the round, the expected and the given status and the judge's evidence, place, fix, confidence and remarks.
 
 - GIVEN a seed expected `UNMET` and graded `MET` in one of its two rounds WHEN asked THEN that pair and round are printed with the judge's reasons
 - GIVEN a scoring whose judge gave a case's label ([JCL-B9](judge-calibration.spec.md)) in every round WHEN asked THEN no pair of that case is printed
-- GIVEN a variant of a case judged against what the variant expects ([JCL-B13](judge-calibration.spec.md)) WHEN asked THEN that pair is printed
+- GIVEN a variant of a case graded contrary to what the variant expects ([JCL-B13](judge-calibration.spec.md)) WHEN asked THEN that pair is printed
 
 ### LVM-B5 A suite a stopped run did not finish reads as interrupted
 
@@ -63,13 +64,13 @@ WHEN `evals report` reads a live suite run that a process is running THE engine 
 
 ### LVM-B8 A gate of a judge suite with sessions missing is partial
 
-WHEN `evals report` or `evals run` shows a gate and risk level of a `judge` suite run that lacks some of its planned judge sessions THE engine SHALL show that gate and level as partial.
+WHEN `evals report` or `evals run` shows a gate and risk level of a `judge` suite run that lacks some of its planned judge sessions THE engine SHALL show that gate and level as partial, together with its state as interrupted or running (LVM-B5, LVM-B7).
 
 - GIVEN a `judge` run killed during the scoring of its second gate WHEN reported THEN the first gate shows its figures and the second reads partial
 
 ### LVM-B9 An interrupted run is continued
 
-WHEN a person continues an interrupted suite run THE engine SHALL run only the planned trials that have no result, under the same run id and with the run's kind, role, unit, trial count and executor.
+WHEN a person continues an interrupted suite run with `evals run <workflow> --continue <run id>` THE engine SHALL run only the planned trials that have no result, under the same run id and with the run's kind, role, unit, trial count and executor.
 
 - GIVEN a run of three trials killed after the second WHEN continued THEN only the third runs and the run holds three results under its id
 - GIVEN an interrupted `judge` run WHEN continued THEN no judge session it already holds is run a second time
@@ -119,7 +120,7 @@ WHEN both judge sessions of a seed give every status that the seed expects ([SCF
 
 ### LVM-B16 An early end keeps earlier passes
 
-WHEN a seed grading ends before its last judge session THE engine SHALL keep the earlier pass of each seed it started no session for, as long as what that pass is keyed by ([SCF-B19](blueprint-and-scaffold.spec.md)) is unchanged.
+WHEN a seed grading ends before its last judge session THE engine SHALL keep the earlier pass of each seed it started no session for, as long as what that pass is keyed by ([SCF-B19](blueprint-and-scaffold.spec.md)) and the installed files it was graded with ([CWS-B9](case-workspaces.spec.md)) are unchanged.
 
 - GIVEN two seeds with a recorded pass that come last in a grading WHEN its cap stops it before them THEN both passes remain recorded
 - GIVEN a seed changed since its pass WHEN a grading stops before its sessions start THEN it holds no pass

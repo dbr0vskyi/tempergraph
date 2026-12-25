@@ -35,4 +35,12 @@ After the trial, run `tempergraph author trial <workflow>` and show each criteri
 
 Passing means "ready to run and be measured", never "trusted". The workflow stays in `dev` mode.
 
-Before you call the workflow verified, read the last line of the report to the person. It says `not measured` when rungs 8 and 9 did not run: the judges were never graded and no trial ran, and each judged gate is `unscored` until it is measured with `author verify <workflow> --judge-seeds` and `--trial --case <id>` (both spend), and a judge is scored against the bar with `evals score`. Passing never means the judges are right.
+Before you call the workflow verified, read the last line of the report to the person. It says one of five states:
+
+- `not measured`: no seed pair was graded (a trial may still have run). Measure with `author verify <workflow> --judge-seeds` and `--trial --case <id>` (both spend).
+- `measured`: every seed pair got its expected status, and rung 8 and the trial passed.
+- `partly measured`: every seed pair got its expected status, but the trial did not run or pass, or rung 8 did not pass.
+- `misgraded`: some seed pairs did not get their expected status; the line gives both counts. `evals reasons <workflow> <gate>` shows the judge's reasons.
+- `interrupted`: the seed grading stopped before it reached every pair. Run `--judge-seeds` again; passes already earned are kept.
+
+A judge is scored against the bar with `evals score`. Passing never means the judges are right.
