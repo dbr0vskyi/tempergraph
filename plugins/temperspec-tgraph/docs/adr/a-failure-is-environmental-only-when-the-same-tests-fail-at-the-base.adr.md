@@ -1,6 +1,6 @@
 # A failure is environmental only when the same tests fail at the base
 
-Replaced by [`a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base`](a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md).
+Replaced by [`a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base`](a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md), which the operating agent proposes and the owner has not decided.
 
 Stands beside [`a-command-whose-runner-did-not-start-is-environmental`](a-command-whose-runner-did-not-start-is-environmental.adr.md), which decides the case in which the command's runner did not start; the retry of a command whose runner started and ran no test stands as this record decides it.
 
