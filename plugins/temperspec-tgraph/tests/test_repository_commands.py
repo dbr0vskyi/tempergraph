@@ -362,6 +362,28 @@ def test_rcm_ac19_failing_tests_are_run_by_name_with_the_declared_form(tmp_path:
     assert trace.run_named(web, "cd web && npm test --", ["a", "b"]) == "cd web && npm test -- a b"
 
 
+@pytest.mark.parametrize("command, listed, declared, run_named, name, by_name", [
+    ("python -m pytest -q tests", "python -m pytest", "python -m pytest", "{command} -n 0 {names}",
+     "tests/test_a.py::test_x", "python -m pytest -n 0 tests/test_a.py::test_x"),
+    ("cd web && npm test --", "cd web && npm test --", "npm test", "{command} {names}", "a", "cd web && npm test -- a"),
+], ids=["root", "folder"])
+def test_rcm_ac19_the_code_check_runs_a_failing_test_by_name(tmp_path: Path, command: str, listed: str, declared: str,
+                                                             run_named: str, name: str, by_name: str) -> None:
+    # RCM-AC19: what the code check asks to run, with scripted runs
+    scripted = importlib.import_module("test_failing_test_no_time")
+    (tmp_path / "web").mkdir()
+    stand = scripted._Stand(tmp_path, None)
+    _declared(tmp_path, commands=[declared], test_file_commands=[listed],
+              test_file_failures={listed: {"names": r"^FAILED (\S+)", "exit_codes": [1], "run_named": run_named}})
+    ctx = scripted._Ctx(unit="code", workdir=tmp_path, request={}, artifacts={}, git=GitFacts(base="0" * 40),
+                        allow=SPEC.allow_commands, values={}, out_dir=tmp_path / "out",
+                        deadline_at=time.monotonic() + 120, preview=False)
+    ctx.script = {(command, False): stand.run([name]), (by_name, False): stand.run([], 0)}
+    ctx.asked = []
+    checks._run_commands(ctx, SimpleNamespace(commands=[command], specs=[], rows=[]), "ts-code-verify", compare=True)
+    assert [asked for asked, _, _ in ctx.asked] == [command, by_name]
+
+
 def test_rcm_ac20_a_named_run_that_cannot_be_used_declares_none(tmp_path: Path) -> None:
     # RCM-AC20
     good = {"names": r"^FAILED (\S+)", "exit_codes": [1], "run_named": "{command} {names}"}

@@ -3184,6 +3184,7 @@ class _Environmental(CheckFinding):
     detail: str = ""  # an extra evidence line (FTC-B3, FTC-B4, FTC-B5)
     answered: str = ""  # the digests of the answered names, for a failure by names that fits the record (FTC-B6)
     again: str = ""  # the line of the tests that failed once and passed once (FTC-B9)
+    passed: tuple[str, ...] = ()  # those tests, which the findings beside this one name (FTC-B9)
     counts: str = ""  # `failed/passed again/failing at the base` of a command with read names (FTC-B13)
 
 
@@ -3194,6 +3195,7 @@ class _Named(CheckFinding):
 
     detail: str = ""
     again: str = ""
+    passed: tuple[str, ...] = ()
     counts: str = ""
 
 
@@ -3203,15 +3205,17 @@ class _Answered(CheckFinding):
     a person answered `proceed` (ts-code-answered); the evidence names it after its first line."""
 
     again: str = ""
+    passed: tuple[str, ...] = ()
     counts: str = ""
 
 
 @dataclass(frozen=True, kw_only=True)
 class _Passed(CheckFinding):
-    """A command whose failing tests all passed the second run, or the finding that names those of a command that
-    still fails (FTC-B9, FTC-B10); `again` is its evidence line."""
+    """A command whose failing tests all passed the second run (FTC-B10): its message names the first of them;
+    `again` is its evidence line."""
 
     again: str = ""
+    passed: tuple[str, ...] = ()
     counts: str = ""
 
 
@@ -3412,11 +3416,12 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
     if passed and not getattr(ctx, "preview", False):
         verification.record_flaky(Path(ctx.workdir), _task_id(ctx), passed)
     counted = f"{len(gate)}/{len(passed)}"
+    once = tuple(passed)
     if not stays:
-        return _Passed(status="pass", criterion=criterion, place=place, again=again, counts=f"{counted}/none",
-                       message=f"{head}: passed on the second run; {again}")
+        return _Passed(status="pass", criterion=criterion, place=place, again=again, passed=once,
+                       counts=f"{counted}/none", message=_passed_messages(once)[0])
     if not ctx.git.base:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again,
+        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
                       counts=f"{counted}/none", detail=_names_line(cmd, stays),
                       message=f"{head}: not compared: the run has no base commit")
     at_base, fresh, unmade, left = [], [], [], False
@@ -3435,36 +3440,37 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
     shown = [n for n in stays if n not in at_base]
     counts = f"{counted}/{len(at_base) if at_base or fresh else 'none'}"
     if fresh:
-        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, counts=counts,
-                      detail=_names_line(cmd, shown, len(stays)),
+        return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
+                      counts=counts, detail=_names_line(cmd, shown, len(stays)),
                       message=f"{head}: caused by the change: a failing test does not fail at the base commit")
     if left:
         return _left_to_gate(criterion, place)
     if unmade:
         how = "did not start" if unmade[0].not_started else "did not finish"
         cause = f"{NO_TIME}; " if any(map(_no_time, unmade)) else ""
-        return _Named(status="fail", criterion=criterion, place=place, again=again, counts=counts,
+        return _Named(status="fail", criterion=criterion, place=place, again=again, passed=once, counts=counts,
                       fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, shown, len(stays)),
                       message=f"{head}: {cause}not compared: a run alone at the base commit {how}")
     return _environmental(
         ctx, cmd, run, criterion, stays,
         f"{head}: environmental: every test that stays failing fails alone at the base commit",
-        f"{_names_line(cmd, stays)}; each fails at the base commit", again, counts)
+        f"{_names_line(cmd, stays)}; each fails at the base commit", again, counts, once)
 
 
 def _environmental(ctx: Any, cmd: str, run: Any, criterion: str, gate_names: list[str] | None, message: str,
-                   detail: str, again: str = "", counts: str = "") -> CheckFinding:
+                   detail: str, again: str = "", counts: str = "", passed: tuple[str, ...] = ()) -> CheckFinding:
     """A failure that no step can change, or the code gate's answered record of it (ts-code-answered)."""
     place = cmd[:80]
     signature = _digest("\n".join(sorted(gate_names))) if gate_names is not None else _signature(run.tail)
     record = _base_record(cmd, run.exit_code, signature)
     held = _base_answered(ctx, record, gate_names)
     if held is not None:
-        return _Answered(status="pass", criterion=criterion, place=place, again=again, counts=counts, message=(
-            f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded (`{held}`, "
-            f"signature {record.split()[2]}): its `proceed` answer stands for the run"))
+        return _Answered(status="pass", criterion=criterion, place=place, again=again, passed=passed, counts=counts,
+                         message=(
+                             f"`{cmd[:60]}` exit {run.exit_code} at the gate and the base, as the code gate recorded "
+                             f"(`{held}`, signature {record.split()[2]}): its `proceed` answer stands for the run"))
     return _Environmental(status="fail", criterion=criterion, place=place, message=message[:MESSAGE_LIMIT],
-                          fix=FIX_STANDS, record=record, detail=detail, again=again, counts=counts,
+                          fix=FIX_STANDS, record=record, detail=detail, again=again, passed=passed, counts=counts,
                           answered=_answered_names(gate_names) if gate_names is not None else "")
 
 
@@ -3566,6 +3572,21 @@ def _new_names(names: list[str], total: int | None = None) -> str:
     shown = ", ".join(n[:NAME_LIMIT] for n in names[:NAMES_SHOWN])
     others = (len(names) if total is None else total) - min(len(names), NAMES_SHOWN)
     return shown + (f" and {others} others" if others > 0 else "")
+
+
+def _passed_messages(names: tuple[str, ...]) -> list[str]:
+    """FTC-B9: the messages of the findings that name the tests passed on the second run: the names of FTC-B3 in their
+    order, as many to a message as the engine keeps whole, then the count of the others. The command is their place."""
+    out: list[str] = []
+    room = MESSAGE_LIMIT - 20  # for the count of the others
+    for name in (n[:NAME_LIMIT] for n in names[:NAMES_SHOWN]):
+        if out and len(out[-1]) + len(name) + 2 <= room:
+            out[-1] += f", {name}"
+        else:
+            out.append(f"failed once and passed once: {name}")
+    if len(names) > NAMES_SHOWN:
+        out[-1] += f" and {len(names) - NAMES_SHOWN} others"
+    return out
 
 
 def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, str]:
@@ -3679,8 +3700,9 @@ def _run_one(ctx: Any, cmd: str, criterion: str, compare: bool, leave_out: list[
     if compare and run.finished and run.exit_code not in (0, None):
         verdict = _compared(ctx, cmd, run, criterion)
         found.append(verdict)
-        if verdict.status != "pass" and getattr(verdict, "again", ""):  # FTC-B9: named apart from the failing ones
-            found.append(_Passed(status="pass", criterion=criterion, place=cmd[:80], message=verdict.again))
+        named = _passed_messages(getattr(verdict, "passed", ()))  # FTC-B9: named apart from the failing ones
+        for message in named[1:] if isinstance(verdict, _Passed) else named:  # a passed verdict holds the first
+            found.append(_find("pass", criterion, cmd[:80], message))
     elif run.timed_out or not run.finished or run.exit_code != 0:
         found.append(_unfinished_at_gate(ctx, cmd, run, criterion, compare))
 

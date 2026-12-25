@@ -38,6 +38,13 @@ The visit after the gate's failed suites:
 - The package's comparison-outcome, comparison-run, no-time, base-failures and outcome-pause test files: 71 passed, after the OGT-AC31 case failed first.
 - `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
 
+The visit after the review of the passed-again findings:
+
+- The new long-name cases of `test_failing_test_second_run.py` failed first (3 failed, 13 passed).
+- The package's second-run, base-by-name, no-time, counts, comparison-run, comparison-outcome, comparison-answer, outside-answer and run-first test files: 103 passed.
+- After the added `RCM-AC19` case, the repository-commands and second-run test files: 39 passed.
+- `ruff check plugins/temperspec-tgraph plugins/tempergraph/engine/tests`: passed.
+
 ## Deviations
 
 - Phase 2: a failing command with tests that passed again also gets a pass finding that names them (FTC-B9). The second-run test helper has a `base_files` option. The phase had also dropped the new names from the message of a failure compared by a whole base run; the join put them back (below).
@@ -47,6 +54,8 @@ The visit after the gate's failed suites:
 - Join: the `line` of entry `E0.11.0-2` in the same file had more than 25 words and failed `test_change_notes_content.py`; it is shortened.
 - Join: every no-time test entered at a private function, so one test through the code gate's check was added to `test_failing_test_no_time.py` (the file of rows 2.7 and 2.12 to 2.17) for AC 5.
 - Join: the gate's suites failed on `test_failing_test_comparison_outcome.py` (OGT-AC31), a file no row names and no phase ran. The run log cuts the outcome check's evidence before the names line, so the failing test was no longer named there. The message of a failure compared by a whole base run names the new tests again, counted as on the names line (`checks.py`, row 2.20).
+- Join: the engine keeps 200 characters of a finding's message, so the findings that name the passed-again tests lost the names of a long command or test id. Their messages now start with the names and leave the command to the finding's place. FTC-B9 says "a finding"; names too long for one message are spread over several findings of the same criterion, in order, with the count of the others on the last (`checks.py`, rows 2.21 and 4.6).
+- Join: `test_repository_commands.py` has one more `RCM-AC19` case, which asserts what the code check asks to run and not only the built command, and the `FTC-AC8` test also carries `ts-code-verify`.
 
 ## Specs read outside the plan
 

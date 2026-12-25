@@ -143,7 +143,7 @@ def test_ftc_ac7_no_run_by_name(tmp_path: Path, failing: list[str], entry: dict[
 
 
 def test_ftc_ac8_a_command_whose_only_failing_test_passes_the_second_run_passes(tmp_path: Path) -> None:
-    # FTC-AC8, AC 3, AC 9
+    # FTC-AC8, AC 3, AC 9, ts-code-verify
     res = gate(tmp_path, ["alpha"], flaky=["alpha"])
     assert verdicts(res) and set(verdicts(res)) == {"pass"}, res.evidence
     assert not res.environmental and ("base", []) not in starts(tmp_path)
@@ -175,6 +175,33 @@ def test_ftc_ac9_seven_passed_again_name_five_and_count_two(tmp_path: Path) -> N
     res = gate(tmp_path, seven, flaky=seven)
     line = next(ln for ln in res.evidence.splitlines() if "failed once and passed once" in ln)
     assert [n for n in seven if n in line] == seven[:5] and "and 2 others" in line, res.evidence
+
+
+# a command and test ids as long as a repository's own: a finding's message holds 200 characters
+LONG_CMD = "python " + "./" * 30 + "runner.py"
+LONG = [f"tests/test_failing_test_second_run.py::test_a_command_whose_only_failing_test_passes_the_second_run_{i}"
+        for i in range(7)]
+
+
+def naming(res: Any) -> list[str]:
+    """The messages of the passing findings of the command's criterion that name tests passed on the second run."""
+    return [str(f.message) for f in res.findings
+            if f.criterion == "ts-code-verify" and f.status == "pass" and "failed once and passed once" in f.message]
+
+
+@pytest.mark.parametrize("still_failing", [[], ["bravo"]], ids=["all-passed", "one-fails"])
+def test_ftc_ac9_the_finding_names_a_long_test_id_of_a_long_command_whole(tmp_path: Path,
+                                                                          still_failing: list[str]) -> None:
+    # FTC-AC9
+    res = gate(tmp_path, [LONG[0], *still_failing], flaky=[LONG[0]], command=LONG_CMD)
+    assert any(LONG[0] in m for m in naming(res)), [f.message for f in res.findings]
+
+
+def test_ftc_ac9_the_findings_name_five_of_seven_long_test_ids_in_order_and_count_two(tmp_path: Path) -> None:
+    # FTC-AC9
+    res = gate(tmp_path, LONG, flaky=LONG, command=LONG_CMD)
+    said = " ".join(naming(res))
+    assert sorted((n for n in LONG if n in said), key=said.index) == LONG[:5] and "and 2 others" in said, said
 
 
 def test_ts_verify_the_outcome_check_passes_a_command_whose_tests_pass_the_second_run(tmp_path: Path) -> None:
