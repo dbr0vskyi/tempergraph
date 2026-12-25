@@ -48,6 +48,19 @@ class UsageError(Exception):
     pass
 
 
+def whole_number(value: str | None, option: str) -> int | None:
+    """LGD-B7, PLR-B4: the value of a `--last` option as a whole number above 0, None when not given; else refused."""
+    if value is None:
+        return None
+    try:
+        n = int(value)
+    except ValueError:
+        n = 0
+    if n < 1:
+        raise UsageError(f"{option} takes a whole number above 0, not {value!r}")
+    return n
+
+
 class _Parser(argparse.ArgumentParser):
     def error(self, message: str) -> Any:  # exit 2 through our own path, never argparse's SystemExit text
         raise UsageError(message)
@@ -235,6 +248,11 @@ def _parser() -> _Parser:
     ev.add_argument("--since", type=int, metavar="SEQ", help="only records after this sequence number")
     ev.add_argument("--follow", action="store_true", help="keep printing new records until the run ends")
     ev.add_argument("--activity", metavar="SESSION_KEY", help="one session's activity journal instead")
+    ev.add_argument("--record", action="append", metavar="KIND",
+                    help="only the records of this kind; repeatable; not with --activity")
+    ev.add_argument("--unit", metavar="UNIT", help="only the records of this unit; not with --activity")
+    ev.add_argument("--last", metavar="N",
+                    help="only the last N records left after --since, --record and --unit; a whole number above 0")
     ev.add_argument("--json", action="store_true", help="one JSON object per line")
     ev.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
     sub.add_parser("list", help="the workflow catalog")
@@ -265,6 +283,11 @@ def _parser() -> _Parser:
     wy.add_argument("--full", action="store_true",
                     help="print every blocker of the pause and of the newest answered pause, the step's statement and "
                          "every question whole, with no clip and no size bound")
+    wy.add_argument("--decisions", action="store_true",
+                    help="the thread's last gate decisions instead, newest first: unit, attempt, verdict, failed "
+                         "criteria, blockers and where it went")
+    wy.add_argument("--last", metavar="N",
+                    help="with --decisions: print the last N decisions (default 5); a whole number above 0")
     gr = sub.add_parser("graph", help="the workflow diagram")
     gr.add_argument("workflow", help="the workflow to draw")
     gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
@@ -1278,6 +1301,11 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.run import events as evmod
     from tempergraph.store.layout import lock_path, run_dir, session_dir
 
+    last = whole_number(a.last, "--last")  # PLR-B4: before any read
+    if a.activity:
+        for given, name in ((a.record, "--record"), (a.unit, "--unit")):
+            if given:
+                raise UsageError(f"{name} reads the run log, not a session's activity journal: leave out --activity")
     tid = _thread_of(env, a.selector)  # RVL-B2: no package and no checkpoint
     workflow, task = tid.split("/", 1)
     root = _root(env)
@@ -1303,7 +1331,11 @@ def cmd_events(env: Env, a: argparse.Namespace) -> int:
         for ln in lines:
             env.out.write(json.dumps(ln, ensure_ascii=False) + "\n")
         return 0
-    recs = evmod.follow(log, held, a.since, timeout_s=a.timeout) if a.follow else evmod.records(log, a.since)
+    kinds = tuple(a.record or ())
+    if a.follow:
+        recs = evmod.follow(log, held, a.since, timeout_s=a.timeout, match=evmod.matcher(kinds, a.unit), tail_n=last)
+    else:
+        recs = iter(evmod.last(evmod.select(evmod.records(log, a.since), kinds, a.unit), last))
     for rec in recs:
         show(rec)
     return 0
@@ -1396,10 +1428,21 @@ def cmd_facts(env: Env, a: argparse.Namespace) -> int:
 
 def cmd_why(env: Env, a: argparse.Namespace) -> int:
     """STD-B1 to STD-B5: the stop document of one thread; writes nothing and never hands a lost runner over."""
-    from tempergraph.observe import stop_document
+    from tempergraph.observe import decisions, stop_document
 
-    spec, tid = _one(env, a.selector)
     full = bool(getattr(a, "full", False))
+    last = whole_number(getattr(a, "last", None), "--last")  # LGD-B7: refused before any read
+    if getattr(a, "decisions", False):
+        if full:
+            raise UsageError("--decisions and --full do not go together: --full prints the whole texts of the stop document")
+        tid = _thread_of(env, a.selector)  # no package and no checkpoint: the run log alone
+        doc = decisions.build(_root(env), tid, last or decisions.DEFAULT_LAST)
+        text = decisions.to_json(doc) if a.json else decisions.text(doc, tid)
+        env.out.write(text if text.endswith("\n") else text + "\n")
+        return 0
+    if last is not None or getattr(a, "last", None) is not None:
+        raise UsageError("--last goes with --decisions")
+    spec, tid = _one(env, a.selector)
     model = stop_document.build(_root(env), spec, tid, full=full)
     if not full:
         model = stop_document.fit(model)  # SDF-B1: the full form is not bounded

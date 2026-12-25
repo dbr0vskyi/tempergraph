@@ -12,7 +12,7 @@ import json
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from importlib.metadata import entry_points
 from pathlib import Path
@@ -68,14 +68,38 @@ def records(path: Path, since: int | None = None) -> list[dict[str, Any]]:
     return [r for r in recs if isinstance(r.get("seq"), int) and (since is None or r["seq"] > since)]
 
 
+def matcher(kinds: Sequence[str] = (), unit: str | None = None) -> Callable[[Mapping[str, Any]], bool] | None:
+    """PLR-B1, PLR-B2: the predicate of `--record` and `--unit`; None when neither is given."""
+    if not kinds and unit is None:
+        return None
+    wanted = set(kinds)
+    return lambda r: (not wanted or r.get("kind") in wanted) and (unit is None or r.get("unit") == unit)
+
+
+def select(recs: Iterable[dict[str, Any]], kinds: Sequence[str] = (), unit: str | None = None) -> list[dict[str, Any]]:
+    """PLR-B1, PLR-B2: the records whose kind is one of `kinds` (any when none) and whose unit is `unit` (any when None)."""
+    match = matcher(kinds, unit)
+    return [r for r in recs if match is None or match(r)]
+
+
+def last(recs: Sequence[dict[str, Any]], n: int | None) -> list[dict[str, Any]]:
+    """PLR-B3: the last `n` of `recs` (all of them when `n` is None), in their order."""
+    return list(recs) if n is None else list(recs[-n:])
+
+
 def follow(path: Path, held: Callable[[], bool], since: int | None = None, *, poll_s: float = 0.25,
-           timeout_s: float | None = None, sleep: Callable[[float], None] = time.sleep) -> Iterator[dict[str, Any]]:
+           timeout_s: float | None = None, sleep: Callable[[float], None] = time.sleep,
+           match: Callable[[Mapping[str, Any]], bool] | None = None, tail_n: int | None = None
+           ) -> Iterator[dict[str, Any]]:
     """Records after `since` as they are written; ends once the newest segment's `run_exit` is read and no
-    lock is held (EVT-B22, EVT-B23, EVT-B24, EVT-B3). Each record is yielded once."""
-    offset, last, ended = 0, since, False
+    lock is held (EVT-B22, EVT-B23, EVT-B24, EVT-B3). Each record is yielded once. With `match` only the records it
+    accepts are yielded; with `tail_n` the first read yields only the last `tail_n` of what remains after `since` and
+    `match` (PLR-B3), and every later record after them."""
+    offset, last, ended, first = 0, since, False, tail_n is not None
     start = time.monotonic()
     while True:
         recs, offset = _lines(path, offset)
+        batch: list[dict[str, Any]] = []
         for r in recs:
             seq = r.get("seq")
             if not isinstance(seq, int):
@@ -87,7 +111,12 @@ def follow(path: Path, held: Callable[[], bool], since: int | None = None, *, po
             if last is not None and seq <= last:
                 continue
             last = seq
-            yield r
+            if match is None or match(r):
+                batch.append(r)
+        if first and tail_n is not None:
+            batch = batch[-tail_n:]
+        first = False if recs else first
+        yield from batch
         if not held() and (ended or not recs):
             return  # the segment exited, or the process is gone without a `run_exit` (orphaned)
         if timeout_s is not None and time.monotonic() - start >= timeout_s:
