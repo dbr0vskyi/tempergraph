@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-phs-scope",
+      "evidence": "PARTIAL: Visible source/test files in the first list match rows (events.py 4.4, child.py 4.9, filing.py 4.7, running_comment.py 4.8, artifact.py/held.py/autonomy.py earlier phases). The docs/specs/*.spec.md paths sit after the omitted part of the evidence, so which list they are in is unknown. No plan row names them (spec paths appear only in plan front matter, dc1.plan.md:5).",
+      "fix": "Show the full 'Changed since the phase step was entered' list, or add a plan row naming the spec edits.",
+      "status": "PARTIAL",
+      "place": "plugins/tempergraph/docs/specs/*.spec.md (changed-path list, omitted middle)",
+      "marks": {},
+      "clipped": false
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-scope",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Visible source/test files in the first list match rows (events.py 4.4, child.py 4.9, filing.py 4.7, running_comment.py 4.8, artifact.py/held.py/autonomy.py earlier phases). The docs/specs/*.spec.md paths sit after the omitted part of the evidence, so which list they are in is unknown. No plan row names them (spec paths appear only in plan front matter, dc1.plan.md:5).",
+      "place": "plugins/tempergraph/docs/specs/*.spec.md (changed-path list, omitted middle)",
+      "fix": "Show the full 'Changed since the phase step was entered' list, or add a plan row naming the spec edits.",
+      "marks": {},
+      "clipped": false,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {}
+    }
+  ]
+}

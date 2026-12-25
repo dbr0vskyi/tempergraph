@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-scope",
+      "evidence": "PARTIAL: Every visible source and test file in the first list matches a row of phases 1 to 4 (e.g. artifact.py 1.7, autonomy.py 1.13, held.py 1.10, params.py 2.19, reports.py 2.20, test_improve.py 2.14, test_loop_cause_counts.py 1.2). The plan is allowed. The list was cut off (4040 chars omitted). The spec files under plugins/tempergraph/docs/specs/ (e.g. cause-prebinding.spec.md, loop-issues.spe…",
+      "fix": "Give the full first list of changed paths. Check whether the spec files are in it and whether a row of a later phase or the docs section names them.",
+      "status": "PARTIAL",
+      "place": "docs/plans/dc1.plan.md rows of phases 1-4; plugins/tempergraph/docs/specs/*.spec.md",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-phs-scope",
+      "severity": "blocker",
+      "status": "PARTIAL",
+      "evidence": "Every visible source and test file in the first list matches a row of phases 1 to 4 (e.g. artifact.py 1.7, autonomy.py 1.13, held.py 1.10, params.py 2.19, reports.py 2.20, test_improve.py 2.14, test_loop_cause_counts.py 1.2). The plan is allowed. The list was cut off (4040 chars omitted). The spec files under plugins/tempergraph/docs/specs/ (e.g. cause-prebinding.spec.md, loop-issues.spec.md) are…",
+      "place": "docs/plans/dc1.plan.md rows of phases 1-4; plugins/tempergraph/docs/specs/*.spec.md",
+      "fix": "Give the full first list of changed paths. Check whether the spec files are in it and whether a row of a later phase or the docs section names them.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "docs/plans/dc1.plan.md": "e65a0947128ea9ef"
+      }
+    }
+  ]
+}
