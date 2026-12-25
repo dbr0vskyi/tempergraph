@@ -131,6 +131,7 @@ class StepCase:
     # STC-B1, STC-B2: earlier unit -> key -> a path in the workspace, or a mapped unit's item ids and paths
     artifacts: Mapping[str, Mapping[str, str | Mapping[str, str]]] = dataclasses.field(default_factory=dict)
     expect_end: str = ""  # STC-B5: `blocked` or `back:<unit>`; "" where the step is to go on
+    folder: Path | None = None  # the case's own folder, whose digest a continuation compares (LVM-B11)
 
 
 def _file_keys(u: UnitSpec, seen: frozenset[str] = frozenset()) -> set[str]:
@@ -271,7 +272,7 @@ def step_cases(spec: WorkflowSpec) -> tuple[list[StepCase], list[dict[str, str]]
                             inputs={str(k): str(v) for k, v in (doc.get("inputs") or {}).items()},
                             expect=tuple(doc.get("expect") or ()), covered=bool(doc.get("covered")),
                             trials=int(doc.get("trials") or STEP_TRIALS), workspace=workspace,
-                            item=item, artifacts=artifacts, expect_end=doc.get("expect_end") or ""))
+                            item=item, artifacts=artifacts, expect_end=doc.get("expect_end") or "", folder=folder))
     return out, bad
 
 
@@ -588,9 +589,11 @@ def run_step_trial(spec: WorkflowSpec, case: StepCase, registry: Any, trial: int
 
 def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path, registry: Any, trial: int,
                        run_id: str, *, judge_state: Callable[[str], str],
-                       settings: Callable[..., Any] | None = None, arm: str | None = None) -> dict[str, Any]:
+                       settings: Callable[..., Any] | None = None, arm: str | None = None,
+                       token: str | None = None) -> dict[str, Any]:
     """One whole run on a fixed case as a dry run, with the recorded answers applied to its pauses in order
-    (EVS-B12). `arm` tells apart the threads of one case and trial run under several setups (EVS-B21)."""
+    (EVS-B12). `arm` tells apart the threads of one case and trial run under several setups (EVS-B21); a trial run
+    again by a continuation takes a `token` of its own for its task id, so it never meets the killed thread."""
     from tempergraph import git as gitmod
     from tempergraph.constants import ExitCode
     from tempergraph.improve.trials import ChildRuns, _records, run_cost
@@ -605,7 +608,7 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
         return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, "invalid", "code",
                     reason="base_missing", binding=binding)
     runner = ChildRuns(repo=repo, registry=registry, settings=settings)
-    runner(spec, case, arm or f"ev{trial}", run_id)
+    runner(spec, case, arm or f"ev{trial}", token or run_id)
     task = runner.tasks[-1]
     root = state_root_path(repo)
     caller = {"kind": "pipeline", "decided_by": "engine", "caller_app": "evals"}
@@ -647,13 +650,171 @@ def run_workflow_trial(spec: WorkflowSpec, entry: Mapping[str, Any], repo: Path,
     return _row(run_id, "workflow", spec.name, case.case_id, entry["role"], trial, status, by, **more)
 
 
+# -- planning a run, and what a continuation compares (LVM-B9, LVM-B11) ---------------------------------------
+
+def _plan(spec: WorkflowSpec, kind: str, executor: Any, role: str | None, unit: str | None, trials: int | None
+          ) -> tuple[list[dict[str, Any]], dict[Any, Any], list[dict[str, str]]]:
+    """Every trial of a live run, in the order it runs, the cases it runs on and the cases that are none. A trial of
+    a `judge` suite is one judge session."""
+    from tempergraph.improve import calibration
+
+    planned: list[dict[str, Any]] = []
+    cases: dict[Any, Any] = {}
+    invalid: list[dict[str, str]] = []
+    if kind == "step":
+        found, invalid = step_cases(spec)
+        if unit is not None:
+            listed = {c.unit for c in found} | {b["unit"] for b in invalid}
+            have = [n for n, u in spec.units.items() if n in listed and (u.step is not None or u.script is not None)]
+            if unit not in have:
+                raise SuiteRefused(f"unit {unit!r} has no step case; units with step cases: "
+                                   f"{', '.join(have) or 'none'}")
+            found = [c for c in found if c.unit == unit]
+            invalid = [b for b in invalid if b["unit"] == unit]
+        for c in found:
+            if role not in (None, c.role):
+                continue
+            cases[(c.unit, c.case_id)] = c
+            planned += [{"key": f"{c.unit}/{c.case_id}/{t}", "subject": c.unit, "case": c.case_id, "role": c.role,
+                         "trial": t} for t in range(1, (trials or c.trials) + 1)]
+    elif kind == "workflow":
+        for e in workflow_cases(spec):
+            if role not in (None, e["role"]):
+                continue
+            cid = e["case"].case_id
+            cases[cid] = e
+            planned += [{"key": f"{cid}/{t}", "subject": spec.name, "case": cid, "role": e["role"], "trial": t}
+                        for t in range(1, (trials or e["trials"]) + 1)]
+    else:  # judge: each judged gate's gold set, at each risk level
+        for gate in calibration.judged_gates(spec):
+            for level in [None, *calibration.levels(spec, gate)[1:]]:
+                try:
+                    sessions = calibration.planned_sessions(spec, gate, executor)
+                except calibration.CalibrationError as exc:
+                    invalid.append({"unit": gate, "case": level or "", "reason": str(exc)[:120]})
+                    continue
+                planned += [{"key": f"{gate}@{level or ''}/{u.case.case_id}/{s.variant}/{r}", "subject": gate,
+                             "case": u.case.case_id, "role": "regression", "trial": 1, "level": level,
+                             "variant": s.variant, "repeat": r} for u, s, r in sessions]
+    return planned, cases, invalid
+
+
+# what a judge is, of its binding: never the executor's version or an installed file
+_JUDGE_KEYS = ("executor", "alias", "model_slug", "brief_digest", "criteria_digest", "engine_digest", "sampling")
+
+
+def _judge_subject(spec: WorkflowSpec, gate: str, level: str | None) -> dict[str, str]:
+    from tempergraph.improve import calibration
+
+    name = f"judge of {gate}" + (f" at level {level}" if level else "")
+    try:
+        bound = calibration.current_binding(spec, gate, level=level)
+    except calibration.CalibrationError:
+        return {name: ""}
+    return {name: _sha({k: bound.get(k) for k in _JUDGE_KEYS})}
+
+
+def _unit_subjects(spec: WorkflowSpec, unit: str) -> dict[str, str]:
+    """A model step's prompt and model; a script unit has neither."""
+    from tempergraph.executors import binding as bindings
+    from tempergraph.model.text import TextUnreadable, load_text
+
+    u = spec.units.get(unit)
+    if u is None or u.step is None:
+        return {}
+    st = u.step
+    try:
+        prompt = load_text(spec, st.prompt)
+    except TextUnreadable:
+        prompt = ""
+    name = st.executor or spec.default_executor
+    aliases = st.model if isinstance(st.model, tuple) else (st.model or "inherit",)
+    slugs: list[str | None] = []
+    for alias in aliases:
+        try:
+            slugs.append(bindings.load(None).for_executor(str(name)).model(alias))
+        except bindings.BindingError:
+            slugs.append(None)
+    opts = st.session_options
+    return {f"prompt of {unit}": _sha(prompt),
+            f"model of {unit}": _sha([name, st.model, slugs, opts.effort if opts else None, list(st.effort_ladder)])}
+
+
+def _subjects(spec: WorkflowSpec, kind: str, planned: Sequence[Mapping[str, Any]]) -> dict[str, str]:
+    """The digest of each thing the planned trials measure, by the name a refusal gives it: the case, the prompt,
+    the model and the judge. Never a check, a tool list, a script or an executor version (LVM-B11)."""
+    from tempergraph.improve import calibration
+    from tempergraph.package.held import registered_root
+
+    out: dict[str, str] = {}
+    units: list[str] = []
+    gates: list[tuple[str, str | None]] = []
+    if kind == "step":
+        folders = {(c.unit, c.case_id): c.folder for c in step_cases(spec)[0]}
+        for p in planned:
+            folder = folders.get((p["subject"], p["case"]))
+            out[f"case {p['subject']}/{p['case']}"] = calibration.tree_digest(folder) if folder else ""
+        units = list(dict.fromkeys(str(p["subject"]) for p in planned))
+    elif kind == "workflow":
+        live = {e["case"].case_id for e in workflow_cases(spec)}
+        try:
+            doc = json.loads(((spec.package_root or Path()) / "evals" / "cases.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            doc = []
+        raw = {str(r.get("case_id") or r.get("id") or ""): r
+               for r in (doc.get("cases") if isinstance(doc, dict) else doc) or [] if isinstance(r, dict)}
+        for p in planned:
+            out[f"case {p['case']}"] = _sha(raw.get(p["case"])) if p["case"] in live else ""
+        units = list(spec.units)
+    else:
+        gates = list(dict.fromkeys((str(p["subject"]), p.get("level")) for p in planned))
+        root = registered_root(spec) or Path(".")
+        for p in planned:
+            folder = calibration.calibration_dir(root, str(p["subject"])) / str(p["case"])
+            out[f"case {p['subject']}/{p['case']}"] = calibration.tree_digest(folder)
+    for name in units:
+        out.update(_unit_subjects(spec, name))
+    if kind != "judge":
+        judged = calibration.judged_gates(spec)
+        for gate in judged if kind == "workflow" else [g for g in units if g in judged]:
+            gates += [(gate, level) for level in [None, *calibration.levels(spec, gate)[1:]]]
+    for gate, level in gates:
+        out.update(_judge_subject(spec, gate, level))
+    return out
+
+
+def _progress(kind: str, planned: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]],
+              sessions: Sequence[Mapping[str, Any]]) -> tuple[list[Mapping[str, Any]], bool]:
+    """The planned trials that have a result, and whether the run lacks anything: a trial without one or, in a
+    `judge` run, the row of a gate and level."""
+    if kind == "judge":
+        whole = {(r.get("subject"), r.get("case")) for r in rows}
+        had = {(s.get("gate"), s.get("level"), s.get("case"), s.get("variant"), s.get("repeat")) for s in sessions}
+        done = [p for p in planned if (p["subject"], p.get("level") or "judge") in whole
+                or (p["subject"], p.get("level"), p["case"], p["variant"], p["repeat"]) in had]
+        return done, any((p["subject"], p.get("level") or "judge") not in whole for p in planned)
+    keys = {_row_key(kind, r) for r in rows}
+    done = [p for p in planned if p["key"] in keys]
+    return done, len(done) < len(planned)
+
+
+def _row_key(kind: str, row: Mapping[str, Any]) -> str:
+    """The planned key a `step` or `workflow` result row is the result of."""
+    head = f"{row.get('subject')}/" if kind == "step" else ""
+    return f"{head}{row.get('case')}/{row.get('trial')}"
+
+
+# -- the run -------------------------------------------------------------------------------------------------
+
 def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo: Path | None = None,
         executor: Any = None, role: str | None = None, trials: int | None = None, cap_usd: float | None = None,
         judge_state: Callable[[str], str] | None = None, settings: Callable[..., Any] | None = None,
-        write: bool = True, unit: str | None = None) -> dict[str, Any]:
+        write: bool = True, unit: str | None = None, progress: Callable[[str], None] | None = None
+        ) -> dict[str, Any]:
     """`evals run`: the suites of one kind, recorded. A cap reached keeps the record `partial` (EVS-B6). `unit`
-    runs one unit's step cases, and the record names it (EVS-B34 to EVS-B37)."""
-    from tempergraph.improve import calibration
+    runs one unit's step cases, and the record names it (EVS-B34 to EVS-B37). A live run records what it planned
+    before its first trial and each result as its trial ends (LVM-B1); `progress` gets a line for each (LVM-B13)."""
+    from tempergraph.improve import measurements
 
     if kind not in KINDS:
         raise SuiteRefused(f"unknown suite kind {kind!r} ({', '.join(KINDS)})")
@@ -664,72 +825,171 @@ def run(spec: WorkflowSpec, kind: str, root: Path, *, registry: Any = None, repo
     refuse_live(kind, executor)
     run_id = uuid.uuid4().hex[:12]
     cap = DEFAULT_CAP_USD if cap_usd is None else float(cap_usd)
-    state_of = judge_state or calibration.state_name_for(spec, root)
-    rows: list[dict[str, Any]] = []
-    invalid: list[dict[str, str]] = []
-    spent, partial = 0.0, False
-
-    def take(row: dict[str, Any]) -> None:
-        nonlocal spent
-        rows.append(row)
-        spent += float(row.get("cost_usd") or 0.0)
-
+    selected = {} if unit is None else {"selected_unit": unit}
     if kind == "check":
         rows = [r for r in run_checks(spec, run_id) if role in (None, r["role"])]
-    elif kind == "step":
-        cases, invalid = step_cases(spec)
-        if unit is not None:
-            listed = {c.unit for c in cases} | {b["unit"] for b in invalid}
-            have = [n for n, u in spec.units.items() if n in listed and (u.step is not None or u.script is not None)]
-            if unit not in have:
-                raise SuiteRefused(f"unit {unit!r} has no step case; units with step cases: "
-                                   f"{', '.join(have) or 'none'}")
-            cases = [c for c in cases if c.unit == unit]
-            invalid = [b for b in invalid if b["unit"] == unit]
-        for c in cases:
-            if role not in (None, c.role):
-                continue
-            for t in range(1, (trials or c.trials) + 1):
-                if spent >= cap:
-                    partial = True
-                    break
-                take(run_step_trial(spec, c, registry, t, run_id, judge_state=state_of, settings=settings))
-    elif kind == "workflow":
-        if repo is None:
-            raise SuiteRefused("a workflow suite needs the repository its cases are based on")
-        for e in workflow_cases(spec):
-            if role not in (None, e["role"]):
-                continue
-            for t in range(1, (trials or e["trials"]) + 1):
-                if spent >= cap:
-                    partial = True
-                    break
-                take(run_workflow_trial(spec, e, repo, registry, t, run_id, judge_state=state_of,
-                                        settings=settings))
-    else:  # judge: each judged gate's gold set, scored under the same cap (JCL)
-        for gate in calibration.judged_gates(spec):
-            for level in [None, *calibration.levels(spec, gate)[1:]]:
-                if spent >= cap:
-                    partial = True
-                    break
-                try:
-                    rec = calibration.score(spec, gate, executor, cap_usd=cap - spent, level=level)
-                except calibration.CalibrationError as exc:
-                    invalid.append({"unit": gate, "case": level or "", "reason": str(exc)[:120]})
-                    continue
-                partial = partial or bool(rec.get("partial"))
-                name = calibration.state(spec, gate, level=level).state
-                take(_row(run_id, "judge", gate, level or "judge", "regression", 1,
-                          "passed" if name in ("accepted", "provisional") else "failed", "gold",
-                          score_id=rec["score_id"], state=name, cost_usd=rec["usage"]["cost_usd"]))
-    selected = {} if unit is None else {"selected_unit": unit}
-    for r in rows:
-        r.update(partial=partial, workflow=spec.name, **selected)
-    if write:
         for r in rows:
-            append_jsonl(results_path(root), r)
+            r.update(partial=False, workflow=spec.name)
+            if write:
+                append_jsonl(results_path(root), r)
+        return _document(spec, run_id, kind, False, 0.0, cap, rows, [], selected)
+    if kind == "workflow" and repo is None:
+        raise SuiteRefused("a workflow suite needs the repository its cases are based on")
+    planned, cases, invalid = _plan(spec, kind, executor, role, unit, trials)
+    record = None if not write else measurements.start_run(root, run_id, {
+        "workflow": spec.name, "kind": kind, "role": role, "unit": unit, "trials": trials,
+        "executor": getattr(executor, "name", None), "cap_usd": cap, "planned": planned,
+        "subjects": _subjects(spec, kind, planned)})
+    try:
+        return _execute(spec, kind, root, run_id, record, planned, cases, invalid, [], cap=cap, selected=selected,
+                        registry=registry, repo=repo, executor=executor, judge_state=judge_state, settings=settings,
+                        progress=progress, continued=False)
+    finally:
+        if record is not None:
+            record.release()
+
+
+def continue_run(spec: WorkflowSpec, root: Path, run_id: str, *, registry: Any = None, repo: Path | None = None,
+                 executor: Any = None, cap_usd: float | None = None, judge_state: Callable[[str], str] | None = None,
+                 settings: Callable[..., Any] | None = None, progress: Callable[[str], None] | None = None
+                 ) -> dict[str, Any]:
+    """`evals run --continue`: the planned trials of a run that have no result, under its id and with what it spent
+    counted against the cap (LVM-B9 to LVM-B12)."""
+    record = _recorded(spec, root, run_id)
+    doc = record.doc
+    kind = str(doc["kind"])
+    refuse_live(kind, executor)
+    if not record.acquire():
+        raise SuiteRefused(f"run {run_id} is running")
+    try:
+        planned = list(doc["planned"])
+        prior = [r for r in read_results(root) if r.get("run_id") == run_id]
+        if not _progress(kind, planned, prior, record.sessions())[1]:
+            raise SuiteRefused(f"run {run_id} has nothing left to run")
+        now = _subjects(spec, kind, planned)
+        changed = [name for name, digest in doc["subjects"].items() if now.get(name) != digest]
+        if changed:
+            raise SuiteRefused(f"run {run_id} is not continued: changed since it started: {', '.join(changed)}")
+        _, cases, invalid = _plan(spec, kind, executor, doc.get("role"), doc.get("unit"), doc.get("trials"))
+        selected = {} if doc.get("unit") is None else {"selected_unit": doc["unit"]}
+        cap = float(doc["cap_usd"] if cap_usd is None else cap_usd)
+        return _execute(spec, kind, root, run_id, record, planned, cases, invalid, prior, cap=cap, selected=selected,
+                        registry=registry, repo=repo, executor=executor, judge_state=judge_state, settings=settings,
+                        progress=progress, continued=True)
+    finally:
+        record.release()
+
+
+def _recorded(spec: WorkflowSpec, root: Path, run_id: str) -> Any:
+    from tempergraph.improve import measurements
+
+    record = measurements.load_run(root, run_id)
+    if record is None or record.doc.get("workflow") != spec.name:
+        raise SuiteRefused(f"no suite run {run_id!r} of {spec.name}")
+    return record
+
+
+def run_executor(spec: WorkflowSpec, root: Path, run_id: str) -> str | None:
+    """The executor a recorded run was started on, which its continuation runs on too."""
+    return _recorded(spec, root, run_id).doc.get("executor")
+
+
+def _document(spec: WorkflowSpec, run_id: str, kind: str, partial: bool, spent: float, cap: float,
+              rows: list[dict[str, Any]], invalid: list[dict[str, str]], selected: Mapping[str, str]
+              ) -> dict[str, Any]:
     return {"schema_version": 1, "run_id": run_id, "workflow": spec.name, "kind": kind, "partial": partial,
             "cost_usd": round(spent, 6), "cap_usd": cap, "results": rows, "invalid": invalid, **selected}
+
+
+def _execute(spec: WorkflowSpec, kind: str, root: Path, run_id: str, record: Any, planned: list[dict[str, Any]],
+             cases: Mapping[Any, Any], invalid: list[dict[str, str]], prior: list[dict[str, Any]], *, cap: float,
+             selected: Mapping[str, str], registry: Any, repo: Path | None, executor: Any,
+             judge_state: Callable[[str], str] | None, settings: Callable[..., Any] | None,
+             progress: Callable[[str], None] | None, continued: bool) -> dict[str, Any]:
+    """The planned trials that have no result, each recorded as it ends, until the cap. `prior` are the rows the run
+    already holds; its spend counts against the cap."""
+    from tempergraph.improve import calibration, measurements
+
+    state_of = judge_state or calibration.state_name_for(spec, root)
+    rows = list(prior)
+    spent = record.spent() if record is not None else 0.0
+    finished = len(_progress(kind, planned, prior, record.sessions() if record is not None else [])[0])
+    partial = False
+
+    def take(row: dict[str, Any]) -> None:
+        # `partial` on the recorded row: the cap was reached with a planned trial left (EVS-B6)
+        row.update(partial=spent >= cap and finished < len(planned), workflow=spec.name, **selected)
+        rows.append(row)
+        if record is not None or continued:
+            append_jsonl(results_path(root), row)
+
+    if kind != "judge":
+        done = {_row_key(kind, r) for r in prior}
+        for p in planned:
+            if p["key"] in done:
+                continue
+            if spent >= cap:
+                partial = True
+                break
+            if kind == "step":
+                row = run_step_trial(spec, cases[(p["subject"], p["case"])], registry, p["trial"], run_id,
+                                     judge_state=state_of, settings=settings)
+            else:
+                assert repo is not None
+                row = run_workflow_trial(spec, cases[p["case"]], repo, registry, p["trial"], run_id,
+                                         judge_state=state_of, settings=settings,
+                                         token=uuid.uuid4().hex[:12] if continued else None)
+            cost = float(row.get("cost_usd") or 0.0)
+            spent += cost
+            finished += 1
+            if record is not None:
+                record.spend(p["key"], cost)
+            take(row)
+            if progress is not None:
+                progress(f"{kind} {p['subject']} {p['case']} trial {p['trial']}: {finished} of {len(planned)}, "
+                         f"{row['status']}, ${spent:.2f} so far")
+    else:
+        sessions = record.sessions() if record is not None else []
+        whole = {(r.get("subject"), r.get("case")) for r in prior}
+
+        def paid(entry: dict[str, Any]) -> None:
+            nonlocal spent, finished
+            spent += float(entry["cost_usd"])
+            finished += 1
+            if record is not None:
+                key = f"{entry['gate']}@{entry['level'] or ''}/{entry['case']}/{entry['variant']}/{entry['repeat']}"
+                record.spend(key, float(entry["cost_usd"]))
+                record.session(entry)
+
+        for index, (gate, level) in enumerate(dict.fromkeys((p["subject"], p["level"]) for p in planned)):
+            if (gate, level or "judge") in whole:
+                continue
+            only = {(p["case"], p["variant"], p["repeat"]) for p in planned
+                    if (p["subject"], p["level"]) == (gate, level)}
+            had = {(s["case"], s["variant"], s["repeat"]): s for s in sessions
+                   if (s["gate"], s["level"]) == (gate, level)}
+            if spent >= cap and only - set(had):
+                partial = True
+                continue
+            keeper = None if record is None else measurements.JudgeKeeper(root, "score", spec.name,
+                                                                          f"{run_id}-{index}")
+            try:
+                rec = calibration.score(spec, gate, executor, cap_usd=cap - spent, level=level, only=only, done=had,
+                                        on_session=paid, progress=progress, before=(finished, len(planned), spent),
+                                        keeper=keeper)
+            except calibration.CalibrationError as exc:
+                invalid.append({"unit": gate, "case": level or "", "reason": str(exc)[:120]})
+                continue
+            if rec["partial"]:  # the row is appended when the gate and level are whole
+                partial = True
+                continue
+            name = calibration.state(spec, gate, level=level).state
+            take(_row(run_id, "judge", gate, level or "judge", "regression", 1,
+                      "passed" if name in ("accepted", "provisional") else "failed", "gold",
+                      score_id=rec["score_id"], state=name, cost_usd=rec["usage"]["cost_usd"]))
+    for r in rows:
+        r["partial"] = partial
+    return _document(spec, run_id, kind, partial, spent, cap, rows, invalid, selected)
 
 
 # -- reading, grading by a person, figures (EVS-B17, EVS-B18) --------------------------------------------------------
@@ -820,27 +1080,62 @@ def _corrected(spec: WorkflowSpec, gate: str, raw: float | None) -> dict[str, An
 
 def report(spec: WorkflowSpec, root: Path) -> dict[str, Any]:
     """`evals report`: the latest run of each suite, the graduation list, stale and `needs_person` results,
-    and cases that never passed. No model call."""
+    and cases that never passed. A suite its latest run did not finish reads `running` or `interrupted`
+    (LVM-B5 to LVM-B8). No model call."""
+    from tempergraph.improve import measurements
+
+    records = {r.run_id: r for r in measurements.recorded_runs(root, spec.name)}
+    live = {run_id for run_id, r in records.items() if r.running()}  # before the rows: a run may end meanwhile
     rows = [r for r in read_results(root) if r.get("workflow") == spec.name]
     suites: dict[tuple[str, str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         if r.get("kind") != "bench":  # a bench row is a cell of a comparison, read by `evals bench report`
             suites[(str(r.get("kind")), str(r.get("subject")), str(r.get("role")))].append(r)
+    plans: dict[tuple[str, str, str], dict[str, list[dict[str, Any]]]] = defaultdict(dict)  # suite -> run -> trials
+    for run_id, record in records.items():
+        for p in record.doc.get("planned") or []:
+            key = (str(record.doc["kind"]), str(p["subject"]), str(p["role"]))
+            plans[key].setdefault(run_id, []).append(p)
+            suites.setdefault(key, [])
+
+    def started(run_id: str) -> tuple[bool, int]:
+        """Runs with no `run.json` come first, in the order of their rows; a continuation does not move a run."""
+        record = records.get(run_id)
+        return (record is not None, int(record.doc.get("started_ns") or 0) if record is not None else 0)
+
+    def runs_of(found: Sequence[Mapping[str, Any]], planned_in: Mapping[str, Any]) -> list[str]:
+        return sorted(dict.fromkeys([*(str(r.get("run_id")) for r in found), *planned_in]), key=started)
     current: dict[str, Callable[[str], str]] = {"step": lambda s: step_binding(spec, s) if s in spec.units else "",
                                                "workflow": lambda s: workflow_binding(spec)}
     out = []
     graduation: list[dict[str, str]] = []
     never: list[dict[str, Any]] = []
     for (kind, subject, role), rs in sorted(suites.items()):
-        runs = list(dict.fromkeys(str(r.get("run_id")) for r in rs))
-        latest = [r for r in rs if r.get("run_id") == runs[-1]]
+        planned_in = plans.get((kind, subject, role), {})
+        latest_id = runs_of(rs, planned_in)[-1]
+        latest = [r for r in rs if r.get("run_id") == latest_id]
         now = current[kind](subject) if kind in current else None
         stale = now is not None and any(r.get("binding") != now for r in latest)
         fig = figures(latest)
         if kind == "step" and any(r.get("graded_by") == "judge" for r in latest):  # EVS-B15
             fig["judge_graded"] = _corrected(spec, subject, fig["pass_at_1"])
-        out.append({"kind": kind, "subject": subject, "role": role, "run_id": runs[-1],
-                    "status": "stale" if stale else suite_status(role, latest), "figures": fig,
+        unfinished: dict[str, Any] = {}
+        if latest_id in planned_in:  # finished is read from what was planned, never from a row's `partial`
+            record = records[latest_id]
+            mine = planned_in[latest_id]
+            done, lacking = _progress(kind, mine, latest, record.sessions() if kind == "judge" else [])
+            if lacking:
+                unfinished = {"finished": len(done), "planned": len(mine), "cost_usd": round(record.spent(), 6),
+                              "partial": True, **({"stale": True} if stale else {})}
+        if unfinished:
+            status = "running" if latest_id in live else "interrupted"
+        elif stale:
+            status = "stale"
+        else:
+            status = suite_status(role, [{**r, "partial": False} for r in latest] if latest_id in planned_in
+                                  else latest)
+        out.append({"kind": kind, "subject": subject, "role": role, "run_id": latest_id, "status": status,
+                    "figures": fig, **unfinished,
                     "cases": [{"case": r.get("case"), "trial": r.get("trial"), "status": r.get("status"),
                                "graded_by": r.get("graded_by"), "result_id": r.get("result_id")} for r in latest]})
         by_case: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -853,7 +1148,9 @@ def report(spec: WorkflowSpec, root: Path) -> dict[str, Any]:
                               "advice": "check the case first"})
             if role == "capability":
                 on_now = [r for r in crs if now is None or r.get("binding") == now]
-                last = list(dict.fromkeys(str(r.get("run_id")) for r in on_now))[-GRADUATE_RUNS:]
+                last = [run_id for run_id in runs_of(on_now, {})
+                        if _recorded_run(kind, case, [r for r in crs if r.get("run_id") == run_id],
+                                         planned_in.get(run_id, []))][-GRADUATE_RUNS:]
                 if len(last) == GRADUATE_RUNS and all(
                         all(r.get("status") == "passed" for r in on_now if r.get("run_id") == rid) for rid in last):
                     graduation.append({"kind": kind, "subject": subject, "case": case})
@@ -863,6 +1160,15 @@ def report(spec: WorkflowSpec, root: Path) -> dict[str, Any]:
                for r in rows if r.get("status") == "needs_person"]
     return {"schema_version": 1, "workflow": spec.name, "suites": out, "graduation": graduation,
             "needs_person": waiting, "never_passed": never}
+
+
+def _recorded_run(kind: str, case: str, rows: Sequence[Mapping[str, Any]],
+                  planned: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether a run is one of a case's recorded runs for graduation (EVS-B8): a trial of the case did not pass,
+    which ends its streak, or every trial the run planned for the case has a result. A `judge` row is whole."""
+    if kind == "judge" or any(r.get("status") != "passed" for r in rows):
+        return True
+    return len(rows) >= sum(1 for p in planned if p["case"] == case)
 
 
 def green_model_free(spec: WorkflowSpec) -> list[str]:

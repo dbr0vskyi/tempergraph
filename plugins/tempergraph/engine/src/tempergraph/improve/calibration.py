@@ -587,33 +587,20 @@ def judge_once(spec: WorkflowSpec, gate: str, s: Subject, ex: Any, key: str, lev
                   usage=usage, cost=float(cost), model=model, version=res.cli_version, models=_model_ids(res))
 
 
-def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS,
-          cap_usd: float | None = None, run_by: str = "person", write: bool = True,
-          split: str = "all", level: str | None = None, keeper: JudgeKeeper | None = None) -> dict[str, Any]:
-    """`evals score`: the gate's judge on each reviewed case `repeats` times and on each variant once. The
-    record keeps ids and statuses only (JCL-AC6); a cap reached mid-score keeps it `partial` (JCL-B9, JCL-B12, JCL-B14).
-    With a `keeper`, each session's grades and reasons are kept before the next one starts (LVM-B2)."""
-    if repeats < 1:
-        raise CalibrationError("--repeat must be at least 1")
-    for k in variants:
-        if k not in VARIANTS:
-            raise CalibrationError(f"unknown variant kind {k!r} ({', '.join(VARIANTS)})")
+def planned_sessions(spec: WorkflowSpec, gate: str, ex: Any, us: Sequence[Usable] | None = None, *,
+                     repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS
+                     ) -> list[tuple[Usable, Subject, int]]:
+    """The sessions a scoring of the gate runs, in order: each case `repeats` times, then each variant once.
+    Refuses a gate with no case to score and an executor that cannot judge it. Model-free."""
     g, _, _ = gate_spec(spec, gate)
-    us, skipped = usable(spec, gate)
+    if us is None:
+        us = usable(spec, gate)[0]
     if not us:
         raise CalibrationError(f"{gate} has no reviewed calibration case to score")
     from tempergraph.executors.registry import _can_judge
 
     if not _can_judge(ex):
         raise CalibrationError(f"{ex.capabilities().name} cannot hold a judge to its view set (EXI); score refused")
-    results: list[dict[str, Any]] = []
-    spent = 0.0
-    partial = False
-    usage = {"sessions": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
-    seen_model: str | None = None
-    seen_ids: set[str] = set()
-    version = ""
-    files = installed.digest(registered_root(spec))  # as the sessions start: a later edit reads the score stale
     plan: list[tuple[Usable, Subject, int]] = []
     for u in us:
         base = base_subject(u.case, g.criteria)
@@ -622,27 +609,80 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
             v = variant(base, k, g.criteria, u.case.reach)
             if v is not None:
                 plan.append((u, v, 1))
+    return plan
+
+
+def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants: Sequence[str] = REQUIRED_VARIANTS,
+          cap_usd: float | None = None, run_by: str = "person", write: bool = True,
+          split: str = "all", level: str | None = None, keeper: JudgeKeeper | None = None,
+          only: set[tuple[str, str, int]] | None = None,
+          done: Mapping[tuple[str, str, int], Mapping[str, Any]] | None = None,
+          on_session: Callable[[dict[str, Any]], None] | None = None,
+          progress: Callable[[str], None] | None = None,
+          before: tuple[int, int, float] | None = None) -> dict[str, Any]:
+    """`evals score`: the gate's judge on each reviewed case `repeats` times and on each variant once. The
+    record keeps ids and statuses only (JCL-AC6); a cap reached mid-score keeps it `partial` (JCL-B9, JCL-B12, JCL-B14).
+    With a `keeper`, each session's grades and reasons are kept before the next one starts (LVM-B2).
+
+    A suite run scores `only` the (case, variant, repeat) it planned and takes those `done` from their recorded
+    entries, starting no session for them (LVM-B9); `cap_usd` counts new sessions alone. `on_session` gets each new
+    session's entry and `progress` one line for it, counted from `before`: sessions finished, planned and spent."""
+    if repeats < 1:
+        raise CalibrationError("--repeat must be at least 1")
+    for k in variants:
+        if k not in VARIANTS:
+            raise CalibrationError(f"unknown variant kind {k!r} ({', '.join(VARIANTS)})")
+    us, skipped = usable(spec, gate)
+    if only is not None:
+        us = [u for u in us if u.case.case_id in {case for case, _, _ in only}]
+    plan = planned_sessions(spec, gate, ex, us, repeats=repeats, variants=variants)
+    if only is not None:
+        plan = [p for p in plan if (p[0].case.case_id, p[1].variant, p[2]) in only]
+    held = dict(done or {})
+    count, planned, earlier = before or (0, len(plan), 0.0)
+    results: list[dict[str, Any]] = []
+    spent = 0.0  # the sessions this call starts
+    carried = 0.0
+    partial = False
+    usage = {"sessions": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
+    seen_model: str | None = None
+    seen_ids: set[str] = set()
+    version = ""
+    files = installed.digest(registered_root(spec))  # as the sessions start: a later edit reads the score stale
     own = _base_level(spec, gate, level)
     bound: dict[str, Any] = {}
     if keeper is not None:
         bound = current_binding(spec, gate, ex.name, level=own)  # refuses an unknown level before anything is kept
         keeper.start([(gate, own)])
+    def add(entry: Mapping[str, Any]) -> None:
+        nonlocal seen_model, version
+        results.append(dict(entry["result"]))
+        usage["sessions"] += 1
+        usage["input_tokens"] += int(entry["usage"].get("input_tokens") or 0)
+        usage["output_tokens"] += int(entry["usage"].get("output_tokens") or 0)
+        seen_model = seen_model or entry.get("model")
+        seen_ids.update(entry.get("model_ids") or ())
+        version = version or str(entry.get("version") or "")
+
     for i, (u, s, r) in enumerate(plan):
+        kept = held.get((u.case.case_id, s.variant, r))
+        if kept is not None:
+            carried += float(kept.get("cost_usd") or 0.0)
+            add(kept)
+            continue
         if cap_usd is not None and spent >= cap_usd:
             partial = True
             break
         jd = judge_once(spec, gate, s, ex, f"calibration.{u.case.case_id}.{s.variant}.{r}.{i}", level)
         spent += jd.cost
-        usage["sessions"] += 1
-        usage["input_tokens"] += int(jd.usage.get("input_tokens") or 0)
-        usage["output_tokens"] += int(jd.usage.get("output_tokens") or 0)
-        seen_model = seen_model or jd.model
-        seen_ids.update(jd.models)
-        version = version or jd.version
-        results.append({"case": u.case.case_id, "repeat": r, "variant": s.variant, "split": u.case.split,
-                        "statuses": jd.statuses, "verdict": jd.verdict, "gap": jd.gap, "confidence": jd.confidence,
-                        "confidence_source": jd.confidence_source, "guard": jd.guard,
-                        **({"removed_for": s.removed_for} if s.removed_for else {})})
+        entry = {"gate": gate, "level": own, "case": u.case.case_id, "variant": s.variant, "repeat": r,
+                 "result": {"case": u.case.case_id, "repeat": r, "variant": s.variant, "split": u.case.split,
+                            "statuses": jd.statuses, "verdict": jd.verdict, "gap": jd.gap,
+                            "confidence": jd.confidence, "confidence_source": jd.confidence_source, "guard": jd.guard,
+                            **({"removed_for": s.removed_for} if s.removed_for else {})},
+                 "usage": jd.usage, "cost_usd": jd.cost, "model": jd.model, "version": jd.version,
+                 "model_ids": list(jd.models)}
+        add(entry)
         if keeper is not None:
             digests = {**bound, "executor_version": jd.version or bound.get("executor_version"),
                        "model_slug": bound.get("model_slug") or jd.model, "model_ids": list(jd.models),
@@ -652,7 +692,14 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
                     "statuses": jd.statuses, "criteria": jd.criteria, "confidence": jd.confidence,
                     "remarks": list(jd.remarks), "unread": jd.unread, "model": jd.model, "cost_usd": jd.cost,
                     "digests": digests})
-    usage["cost_usd"] = round(spent, 6)
+        if on_session is not None:
+            on_session(entry)
+        if progress is not None:
+            count += 1
+            graded = ", ".join(f"{cid} {status}" for cid, status in jd.statuses.items())
+            progress(f"{gate}{f' level {own}' if own else ''} {u.case.case_id} {s.variant} {r}: {count} of {planned}, "
+                     f"{graded}, ${earlier + spent:.2f} so far")
+    usage["cost_usd"] = round(carried + spent, 6)
     level = _base_level(spec, gate, level)
     b = current_binding(spec, gate, ex.name, level=level)
     b["executor_version"] = version or b.get("executor_version")

@@ -1,5 +1,6 @@
-"""What a live measurement keeps in the state root (LVM-B2, LVM-B3, LVM-B4).
+"""What a live measurement keeps in the state root (LVM-B1 to LVM-B4, LVM-B9).
 
+`evals/runs/<run_id>/` holds one suite run: what it planned and what it spent, ids, digests and costs only.
 `evals/kept/judge/<measurement_id>/` holds one scoring or seed grading: `measurement.json`, written before the first
 session, and `<n>.json` for each judge session, written when it ends. Folders are 0700 and files 0600, the judge's
 text is scrubbed, and nothing here is ever written into a package.
@@ -9,18 +10,21 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from tempergraph.docs import write_json
+from tempergraph.docs import append_jsonl, iter_jsonl, write_json
+from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.improve.calibration import PASS
 from tempergraph.security.scrub import scrub
 from tempergraph.store.layout import ensure_state_root
 
 JUDGE = ("evals", "kept", "judge")
+RUNS = ("evals", "runs")
 
 
 def _private(root: Path, *parts: str) -> Path:
@@ -35,16 +39,20 @@ def _private(root: Path, *parts: str) -> Path:
 
 class JudgeKeeper:
     """Keeps the judge sessions of one scoring (`score`) or seed grading (`seeds`): `start` once, with each gate
-    and risk level to be graded, then one call for each session before the next one starts."""
+    and risk level to be graded, then one call for each session before the next one starts. A scoring of a suite run
+    names its `measurement`, so its continuation adds to the record it started."""
 
-    def __init__(self, root: Path, source: str, workflow: str) -> None:
+    def __init__(self, root: Path, source: str, workflow: str, measurement: str | None = None) -> None:
         self.root, self.source, self.workflow = root, source, workflow
+        self.measurement = measurement
         self.folder: Path | None = None
         self.kept = 0
 
     def start(self, gates: Sequence[tuple[str, str | None]]) -> None:
-        self.folder = _private(self.root, *JUDGE, uuid.uuid4().hex[:16])
-        self.kept = 0
+        self.folder = _private(self.root, *JUDGE, self.measurement or uuid.uuid4().hex[:16])
+        self.kept = max((int(p.stem) for p in self.folder.glob("*.json") if p.stem.isdigit()), default=0)
+        if (self.folder / "measurement.json").is_file():  # a continued scoring keeps when it started
+            return
         write_json(self.folder / "measurement.json",
                    {"schema_version": 1, "source": self.source, "workflow": self.workflow,
                     "gates": [list(g) for g in gates], "started_ns": time.time_ns()})
@@ -64,6 +72,64 @@ def _doc(path: Path) -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return doc if isinstance(doc, dict) else None
+
+
+class SuiteRun:
+    """One recorded suite run (LVM-B1, LVM-B5, LVM-B9): `run.json` with what was planned, the lock held while a
+    process runs it, `spend.jsonl` with each session's cost and, for a `judge` run, `sessions.jsonl`."""
+
+    def __init__(self, folder: Path, doc: dict[str, Any]) -> None:
+        self.folder, self.doc = folder, doc
+        self.run_id = folder.name
+        self._lock = RunLock(folder / "lock")
+
+    def acquire(self) -> bool:
+        try:
+            self._lock.acquire()
+        except LockHeld:
+            return False
+        return True
+
+    def release(self) -> None:
+        self._lock.release()
+
+    def running(self) -> bool:
+        return is_held(self.folder / "lock")
+
+    def spend(self, key: str, cost_usd: float) -> None:
+        append_jsonl(self.folder / "spend.jsonl", {"key": key, "cost_usd": cost_usd})
+
+    def spent(self) -> float:
+        return sum(float(x.get("cost_usd") or 0.0) for x in iter_jsonl(self.folder / "spend.jsonl"))
+
+    def session(self, entry: Mapping[str, Any]) -> None:
+        append_jsonl(self.folder / "sessions.jsonl", dict(entry))
+
+    def sessions(self) -> list[dict[str, Any]]:
+        return list(iter_jsonl(self.folder / "sessions.jsonl"))
+
+
+def start_run(root: Path, run_id: str, doc: Mapping[str, Any]) -> SuiteRun:
+    """The record of a new run, its lock held: `run.json` is written under it, before the first trial."""
+    run = SuiteRun(_private(root, *RUNS, run_id), {"schema_version": 1, **doc, "started_ns": time.time_ns()})
+    run.acquire()
+    write_json(run.folder / "run.json", run.doc)
+    return run
+
+
+def load_run(root: Path, run_id: str) -> SuiteRun | None:
+    if not re.fullmatch(r"[0-9a-f]{12}", run_id):  # it names a folder
+        return None
+    folder = root.joinpath(*RUNS, run_id)
+    doc = _doc(folder / "run.json")
+    return None if doc is None else SuiteRun(folder, doc)
+
+
+def recorded_runs(root: Path, workflow: str) -> list[SuiteRun]:
+    """The recorded runs of a workflow, the earliest started first."""
+    found = [load_run(root, p.parent.name) for p in root.joinpath(*RUNS).glob("*/run.json")]
+    return sorted((r for r in found if r is not None and r.doc.get("workflow") == workflow),
+                  key=lambda r: int(r.doc.get("started_ns") or 0))
 
 
 def _latest(root: Path, workflow: str, gate: str) -> list[tuple[str, str | None, Path]]:

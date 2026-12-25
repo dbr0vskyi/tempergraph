@@ -58,8 +58,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     ba.add_argument("--json", action="store_true", help="print the bar as JSON")
     ru = esub.add_parser("run", help="run the eval suites of one kind and record the results")
     ru.add_argument("workflow", help="the workflow")
-    ru.add_argument("--kind", required=True, choices=("check", "judge", "step", "workflow"),
+    ru.add_argument("--kind", choices=("check", "judge", "step", "workflow"),
                     help="which suites to run: check, judge, step or workflow")
+    ru.add_argument("--continue", dest="continue_run", metavar="RUN",
+                    help="run the trials an interrupted run left, under its id; --cap may be given with it")
     ru.add_argument("--role", choices=("regression", "capability"),
                     help="only the regression or the capability suites")
     ru.add_argument("--trials", type=int, help="how many times each case runs")
@@ -264,6 +266,28 @@ def _label_counts(figures: Any) -> str:
     return f"; labels read {figures['labels_read']}, {figures.get('labels_bulk_confirmed', 0)} bulk-confirmed"
 
 
+def _progress(env: Any) -> Any:
+    """One line on the error output for each finished trial or session of a measurement (LVM-B13)."""
+    def line(text: str) -> None:
+        env.err.write(text + "\n")
+        env.err.flush()
+
+    return line
+
+
+def _suite_line(s: dict[str, Any]) -> str:
+    """One suite of `evals report`; an unfinished one says how far it got and shows its rates as partial."""
+    head = f"{s['kind']} {s['subject']} ({s['role']}): {s['status']}"
+    rate = ""
+    if "planned" in s:
+        head += (", partial" if s["kind"] == "judge" else "") + (", stale" if s.get("stale") else "")
+        head += f", {s['finished']} of {s['planned']}, ${s['cost_usd']:.2f}, run {s['run_id']}"
+        rate = "partial "
+    fig = s["figures"]
+    return (head + (f", {rate}pass@1 {fig['pass_at_1']:.2f}" if fig["pass_at_1"] is not None else "")
+            + (f", {rate}pass^k {fig['pass_hat_k']:.2f}" if fig["pass_hat_k"] is not None else ""))
+
+
 def _suites(env: Any, a: argparse.Namespace) -> int:
     """`evals run|report|grade` (EVS-B17, EVS-B18). Only `run` on a live kind makes a model call."""
     from tempergraph.cli.main import _emit, _root, _spec
@@ -278,10 +302,7 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
             text = f"result {a.result} graded {'passed' if a.passed else 'failed'}\n"
         elif a.action == "report":
             doc = suites.report(_spec(env, a.workflow), root)
-            lines = [f"{s['kind']} {s['subject']} ({s['role']}): {s['status']}"
-                     + (f", pass@1 {s['figures']['pass_at_1']:.2f}" if s["figures"]["pass_at_1"] is not None else "")
-                     + (f", pass^k {s['figures']['pass_hat_k']:.2f}" if s["figures"]["pass_hat_k"] is not None else "")
-                     for s in doc["suites"]]
+            lines = [_suite_line(s) for s in doc["suites"]]
             lines += [f"{s['kind']} {s['subject']}: its judge is stale, {'; '.join(s['figures']['judge_graded']['why'])}"
                       for s in doc["suites"] if (s["figures"].get("judge_graded") or {}).get("why")]  # JCL-B26
             lines += [f"graduate: {g['kind']} {g['subject']} {g['case']}" for g in doc["graduation"]]
@@ -290,18 +311,32 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
                       for n in doc["never_passed"]]
             text = "\n".join(lines or [f"{a.workflow}: no eval result recorded"]) + "\n"
         else:
-            spec = _spec(env, a.workflow)
-            ex = None
-            if a.kind != "check":
-                name = a.executor or spec.default_executor
-                if a.kind == "judge" and not a.executor:
-                    name = env.registry.judge_executor(spec.default_executor, None, None)
-                ex = env.registry.get(name)
-            doc = suites.run(spec, a.kind, root, registry=env.registry, repo=env.cwd, executor=ex, role=a.role,
-                             trials=a.trials, cap_usd=a.cap, unit=a.unit)
+            progress = None if a.json else _progress(env)
+            if a.continue_run is not None:
+                beside = [f"--{n}" for n in ("kind", "role", "unit", "trials", "executor")
+                          if getattr(a, n) is not None]
+                if beside:
+                    raise _usage(f"evals run --continue takes the run's own {', '.join(beside)}; give --cap only")
+                spec = _spec(env, a.workflow)
+                name = suites.run_executor(spec, root, a.continue_run)
+                doc = suites.continue_run(spec, root, a.continue_run, registry=env.registry, repo=env.cwd,
+                                          executor=env.registry.get(name) if name else None, cap_usd=a.cap,
+                                          progress=progress)
+            else:
+                if a.kind is None:
+                    raise _usage("evals run needs --kind, or --continue <run id>")
+                spec = _spec(env, a.workflow)
+                ex = None
+                if a.kind != "check":
+                    name = a.executor or spec.default_executor
+                    if a.kind == "judge" and not a.executor:
+                        name = env.registry.judge_executor(spec.default_executor, None, None)
+                    ex = env.registry.get(name)
+                doc = suites.run(spec, a.kind, root, registry=env.registry, repo=env.cwd, executor=ex, role=a.role,
+                                 trials=a.trials, cap_usd=a.cap, unit=a.unit, progress=progress)
             done = sum(1 for r in doc["results"] if r["status"] == "passed")
-            text = (f"{a.workflow} {a.kind}: {done} of {len(doc['results'])} trials passed"
-                    + (" (partial: the cap was reached)" if doc["partial"] else "") + "\n")
+            text = (f"{a.workflow} {doc['kind']}: {done} of {len(doc['results'])} trials passed"
+                    + (" (partial: the cap was reached)" if doc["partial"] else "") + f"; run {doc['run_id']}\n")
     except (suites.SuiteRefused, cal.CalibrationError) as exc:
         raise _usage(str(exc)) from exc
     if a.json:
@@ -544,7 +579,8 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
             else:
                 keeper = measurements.JudgeKeeper(root, "score", spec.name)
             rec = cal.score(spec, a.gate, ex, repeats=a.repeat, variants=kinds, cap_usd=a.cap,
-                            run_by="person", level=a.level, keeper=keeper)
+                            run_by="person", level=a.level, keeper=keeper,
+                            progress=None if a.json else _progress(env))
             st = cal.state(spec, a.gate, level=a.level)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
