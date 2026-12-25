@@ -255,3 +255,25 @@ def test_ts_code_evidence_with_no_declared_reading_the_message_is_as_before(tmp_
                                        (CMD, True): stand.run([], 0, at_base=True)})
     assert "exit 1 at the gate, 0 at the base: caused by the change" in fails(found)[0].message
     assert "SECRETTEXT" in fails(found)[0].message
+
+
+@pytest.mark.parametrize("entry", [DECLARED, None], ids=["declared", "none"])
+def test_ts_code_hang_a_gate_run_killed_at_its_limit_is_not_told_that_no_code_change_is_wanted(
+        tmp_path: Path, entry: dict[str, Any] | None) -> None:
+    # ts-code-hang, AC 5: the gate's own run was killed, which a change that makes a test hang also does
+    stand = _Stand(tmp_path, entry)
+    found, evidence, ctx = judge(stand, {(CMD, False): stand.run(["alpha"], -9, timed_out=True)})
+    fix = fails(found)[0].fix
+    assert fix == checks.FIX_HANG and "whether the change makes it hang" in fix and "more time" in fix, fix
+    assert "do not change code" not in fix and "no time was left" not in evidence, evidence
+    assert "did not finish at the gate" in evidence and not [a for a in ctx.asked if a[1]], evidence
+
+
+def test_ts_code_notime_a_second_run_not_made_for_lack_of_time_keeps_the_fix_that_asks_for_no_code(
+        tmp_path: Path) -> None:
+    # ts-code-notime, AC 5: the other case beside ts-code-hang
+    stand = _Stand(tmp_path, DECLARED)
+    found, evidence, _ = judge(stand, {(CMD, False): stand.run(["alpha"]),
+                                       (f"{CMD} alpha", False): _no_time_left(stand)})
+    assert fails(found)[0].fix == checks.FIX_NO_TIME and "do not change code" in fails(found)[0].fix, evidence
+    assert "the cause is not known because no time was left" in evidence, evidence

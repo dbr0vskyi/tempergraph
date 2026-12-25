@@ -3223,6 +3223,10 @@ FIX_COMMAND = "fix the code or the test until the command exits 0"
 FIX_NO_TIME = ("no time was left, so the cause is not known: do not change code for it; retry, or give the check more "
                "time")
 NO_TIME = "the cause is not known because no time was left"
+FIX_HANG = ("the command did not finish within its time limit: find out whether the change makes it hang or run "
+            "longer (a test that waits, a loop, a lock) and fix that; if it does not, the check needs more time, "
+            "not a code change")
+HANG = "it was killed at its time limit and did not finish"  # ts-code-hang
 NAMED_RUN_MAX = 10  # FTC-B7: more failing tests than this are not run by name
 FIX_EMPTY = ("make the command run the tests it names: its runner ran no test (read the collection error or the "
              "usage line, and fix what it stopped at)")
@@ -3743,15 +3747,15 @@ def _unfinished_at_gate(ctx: Any, cmd: str, run: Any, criterion: str, compare: b
     pattern = traceability.names_pattern(Path(ctx.workdir), cmd)
     names = traceability.failing_names(run, pattern) if pattern is not None else []
     note = "not compared with the base commit: it did not finish at the gate; " if compare else ""
-    if compare and run.timed_out:
-        note += f"{NO_TIME}; "
+    if run.timed_out:  # ts-code-hang: the gate's own run was killed; no run was left unmade for lack of time
+        note = f"{'not compared with the base commit: ' if compare else ''}{HANG} at the gate; "
     detail = ""
     if pattern is not None:
         detail = (_names_line(cmd, names) if names
                   else f"`{cmd[:60]}`: no failing test was read at the gate")
     tail = "" if names else ": " + " ".join(str(run.tail or "").split())[-120:]
     return _Named(status="fail", criterion=criterion, place=cmd[:80], message=f"{note}exit {run.exit_code}{tail}",
-                  fix=FIX_NO_TIME if run.timed_out else FIX_COMMAND, detail=detail,
+                  fix=FIX_HANG if run.timed_out else FIX_COMMAND, detail=detail,
                   counts=f"{len(names)}/0/none" if names else "")
 
 
