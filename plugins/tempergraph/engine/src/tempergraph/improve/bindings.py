@@ -52,6 +52,27 @@ def is_loop_comment(text: str) -> bool:
     return False
 
 
+def has_loop_line(text: str) -> bool:
+    """A comment that holds a line of the loop (visible fingerprint or cause line, hidden or not)."""
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("<!--"):
+            s = s[len("<!--"):].lstrip()
+        if s.startswith(LOOP_LINES):
+            return True
+    return False
+
+
+def counts(author_kind: Any, standing: bool, text: str) -> bool:
+    """BND-B1, BND-B15: a person's comment counts; so does a comment that starts with the agent marker from an
+    account with standing (a bot-classed one included). A comment holding a line of the loop never counts."""
+    if has_loop_line(text):
+        return False
+    if text.lstrip().startswith(AGENT_MARKER):
+        return standing or author_kind == "person"
+    return author_kind == "person"
+
+
 def target_of(text: str) -> int | None:
     """BND-B1: the first number written as `duplicate of #<n>`, in any letter case."""
     m = PATTERN.search(text)
@@ -163,7 +184,7 @@ def learn(host: Any, repo: str, key: str, source: dict[str, Any], root: Path, no
     target: int | None = None
     for c in reversed(ordered):
         text = str(c.get("text") or "")
-        if c.get("author_kind") != "person" or is_loop_comment(text):
+        if not counts(c.get("author_kind"), bool(c.get("standing")), text):
             continue
         target = target_of(text)
         if target is not None:

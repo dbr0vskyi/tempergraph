@@ -1782,8 +1782,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             mine = cause_ids.match(closed or [], fp_lines, key, plain) if key != plain \
                 else [i for i in closed or [] if _holds(i, lines)]
             last = max(mine, key=_closed_at) if mine and not cfailed else None
-            if (last is not None and key and str(last.get("state_reason") or "") == "duplicate"
-                    and isinstance(last.get("number"), int)):  # BND-B11: a bound cause's waiting create
+            if (last is not None and key
+                    and isinstance(last.get("number"), int)):  # BND-B11: a bound cause's waiting create, any reason
                 got = bindings.learn(host, repo, key, last, outbox.path.parent, now)
                 if got.state == "unreadable":
                     outbox.add(_unmarked(p))  # back with its queue time; it expires by ISS-B18
@@ -1969,7 +1969,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         elif last is not None:
             reason = str(last.get("state_reason") or "")
             days = float(params.value("mute.days"))
-            if reason == "duplicate" and isinstance(last.get("number"), int):  # BND-B1 to BND-B7
+            if isinstance(last.get("number"), int):  # BND-B1 to BND-B7: a named duplicate binds on any close reason
                 got = _learn(host, repo, key, last, outbox.path.parent, now, dry_run)
                 if got.state == "unreadable":  # BND-B6: no issue, no comment
                     results.append({"op": "binding_unreadable", "cause_key": key, "repo": repo})

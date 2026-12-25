@@ -205,6 +205,7 @@ class GhCodeHost:
                           "-f", "per_page=100", "--paginate", "--jq", ".[]"])
         return [{"id": r.get("id") if isinstance(r.get("id"), int) else 0, "text": str(r.get("body") or ""),
                  "author_kind": _kind(r.get("user"), r.get("author_association")),
+                 "standing": r.get("author_association") in STANDING,  # BND-B14: a bot-classed account included
                  "created_at": str(r.get("created_at") or "")} for r in _records(text)]
 
     def issue(self, repo: str, number: int) -> dict[str, Any]:
@@ -393,10 +394,13 @@ class MemoryCodeHost:
     down: bool = False
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)  # a test sets it; stamps `created_at` (ICAP-B4)
 
-    def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str) -> None:
-        """Seeds a comment of a given author kind (`person`, `bot` or `other`) at an ISO time."""
+    def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str,
+                    standing: bool | None = None) -> None:
+        """Seeds a comment of a given author kind (`person`, `bot` or `other`) at an ISO time; `standing` (owner,
+        member or collaborator) is that of a `person` unless given."""
         self.thread.append({"repo": repo, "number": number, "text": body, "author_kind": author_kind, "created_at": at,
-                            "id": len(self.thread) + 1})
+                            "id": len(self.thread) + 1,
+                            "standing": author_kind == "person" if standing is None else standing})
 
     def _count(self, repo: str, number: int) -> int:
         return sum(1 for c in self.thread if c["repo"] == repo and c["number"] == number)
@@ -414,7 +418,8 @@ class MemoryCodeHost:
             self.fail_comments -= 1
             raise CodeHostError("comments read failed")
         self._find(repo, number)
-        return [{"id": c["id"], "text": c["text"], "author_kind": c["author_kind"], "created_at": c["created_at"]}
+        return [{"id": c["id"], "text": c["text"], "author_kind": c["author_kind"], "created_at": c["created_at"],
+                 "standing": bool(c.get("standing"))}
                 for c in self.thread if c["repo"] == repo and c["number"] == number]
 
     def issue(self, repo: str, number: int) -> dict[str, Any]:

@@ -79,7 +79,10 @@ def seed(host: MemoryCodeHost, comments: list[tuple[str, str]], closed_days_ago:
     host.issues[-1]["created_at"] = iso(40)  # opened long before the exits: it is no part of the day's count (ICAP-B4)
     n = len(host.issues)
     for i, (kind, text) in enumerate(comments):
-        host.add_comment(REPO, n, text, kind, iso(40 - i))
+        if kind == "bot-standing":  # an agent's account (bot-classed) that holds standing on the repository
+            host.add_comment(REPO, n, text, "bot", iso(40 - i), standing=True)
+        else:
+            host.add_comment(REPO, n, text, kind, iso(40 - i))
     if closed_days_ago is not None:
         host.close(REPO, n, reason, iso(closed_days_ago))
     return n
@@ -471,9 +474,11 @@ def test_a_410_for_the_source_comments_or_the_target_binds_nothing(  # BND-AC3
         assert not rows_of(root, 1, "bound") and not rows_of(root, 1, "binding_unreadable")
 
 
-MARKED = [
+AGENT = [
     "<!-- tg-agent: improvement-loop -->\nduplicate of #1",
     "\n  \n  <!-- tg-agent: x -->\nduplicate of #1",
+]
+MARKED = [
     "duplicate of #1\n<!-- tempergraph:fp=abc123 -->",
     "duplicate of #1\ntempergraph:fp=abc123",
     "duplicate of #1\n  tempergraph:cause=demo/slow_step",
@@ -490,12 +495,53 @@ def test_a_marked_or_loop_comment_of_a_person_binds_nothing(  # BND-AC13
     assert [r["op"] for r in results] == ["muted"] and not host.comments and not rows_of(root, 1, "bound")
 
 
-def test_a_newer_marked_comment_leaves_an_older_plain_one_binding(  # BND-AC13
+@pytest.mark.parametrize("kind", ["person", "bot-standing"])
+@pytest.mark.parametrize("text", AGENT)
+def test_a_marked_agent_comment_with_standing_binds(  # BND-AC13, BND-AC2
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, text: str) -> None:
+    host = MemoryCodeHost()
+    seed(host, [(kind, text)], closed_days_ago=10)
+    results, root = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == ["commented"] and results[0]["number"] == 1
+    assert len(rows_of(root, 1, "bound")) == 1
+
+
+@pytest.mark.parametrize("kind", ["bot", "other"])
+def test_a_marked_agent_comment_with_no_standing_or_unmarked_bot_binds_nothing(  # BND-AC13, BND-AC2
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    host = MemoryCodeHost()
+    seed(host, [(kind, AGENT[0]), ("bot-standing", "duplicate of #1")], closed_days_ago=10)
+    results, root = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == ["muted"] and not host.comments and not rows_of(root, 1, "bound")
+
+
+def test_a_newer_loop_line_comment_leaves_an_older_plain_one_binding(  # BND-AC13
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
-    seed(host, [("person", "duplicate of #1"), ("person", "<!-- tg-agent: x -->\nduplicate of #2")], people=2)
+    seed(host, [("person", "duplicate of #1"), ("person", "<!-- tg-agent: x -->\n<!-- tempergraph:fp=ab -->\nduplicate of #2")],
+         people=2)
     results, _ = run_one(tmp_path, monkeypatch, host)
     assert [r["op"] for r in results] == ["commented"] and results[0]["number"] == 1
+
+
+@pytest.mark.parametrize("reason", ["duplicate", "not_planned", "completed", ""])
+def test_a_named_duplicate_binds_on_any_close_reason(  # BND-AC1, BND-AC2
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=10, reason=reason)
+    results, root = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == ["commented"] and results[0]["number"] == 1
+    assert len(host.issues) == 2 and len(rows_of(root, 1, "bound")) == 1
+
+
+@pytest.mark.parametrize("reason,op", [("duplicate", "muted"), ("not_planned", "muted"), ("completed", "filed"),
+                                       ("", "filed")])
+def test_a_close_naming_no_duplicate_is_read_by_its_reason(  # BND-AC1
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str, op: str) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "fixed elsewhere")], closed_days_ago=10, reason=reason)
+    results, root = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == [op] and not host.comments and not rows_of(root, 1, "bound")
 
 
 def test_a_plain_comment_that_mentions_the_words_in_prose_still_binds(  # BND-AC13
