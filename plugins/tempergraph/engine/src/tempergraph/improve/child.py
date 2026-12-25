@@ -398,6 +398,7 @@ def drain(home: Path | None = None, registry: Registry | None = None,
     """Claims and processes every waiting ticket, oldest first; one ticket's failure never stops the next."""
     folder = tickets_dir(home or home_path())
     done: list[dict[str, Any]] = []
+    seen: dict[tuple[str, str], str] = {}  # (state root, workflow) -> package root of the tickets this child took
     for path in sorted(folder.glob("*.json"), key=lambda p: p.stat().st_mtime) if folder.is_dir() else ():
         claim = path.with_suffix(".claimed")
         try:
@@ -407,11 +408,25 @@ def drain(home: Path | None = None, registry: Registry | None = None,
         try:
             t = json.loads(claim.read_text(encoding="utf-8"))
             done.append(process(t, registry or default_registry(), host()))
+            seen[str(t["state_root"]), str(t["workflow"])] = str(t["package_root"])
         except Exception as exc:  # noqa: BLE001 - the loop is best effort (SIL-B1)
             done.append({"ticket": path.stem, "error": type(exc).__name__})
         finally:
             claim.unlink(missing_ok=True)
+    fill_short_records(seen)  # LOS-B28: after the last ticket, when nobody waits for this child
     return done
+
+
+def fill_short_records(seen: Mapping[tuple[str, str], str]) -> None:
+    """LOS-B28: the short records that the threads of these workflows lack; best effort, never raises."""
+    from tempergraph.package.loader import load
+    from tempergraph.store import short_record
+
+    for (root, _workflow), package in seen.items():
+        try:
+            short_record.backfill(Path(root), load(Path(package)))
+        except Exception:  # noqa: BLE001 - a record that is not made is read in full (LOS-B25)
+            continue
 
 
 def _history(root: Path, workflow: str, thread: str) -> list[dict[str, Any]]:

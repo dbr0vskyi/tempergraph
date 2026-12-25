@@ -170,7 +170,7 @@
       ],
       "line": "Reading runs is fast on a large store, and one command shows several runs.",
       "group": "Runs",
-      "note": "status takes several threads and prints one line for each (--short, --full, --finished); status --turn shows who holds the machine's turn; why --decisions [--last n] prints the last gate decisions; events and logs take --record, --unit and --last. Read verbs load only the package of the thread they read and answer a finished thread from a short record written when its last process ends."
+      "note": "status takes several threads and prints one line for each (--short, --full, --finished); status --turn shows who holds the machine's turn; why --decisions [--last n] prints the last gate decisions; events and logs take --record, --unit and --last. Read verbs load only the package of the thread they read and answer a finished thread from a short record written when its last process ends, or, for older threads, by the improvement loop's child after its last ticket. events and logs of a thread whose package does not load now print and exit 0."
     }
   ],
   "release": {

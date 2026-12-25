@@ -87,3 +87,39 @@ def read_current(root: Path, workflow: str, task_id: str) -> dict[str, Any] | No
     if doc.get("log_bytes") != stat.st_size:
         return None
     return doc if wrote >= logged else None
+
+
+def backfill(root: Path, spec: Any) -> dict[str, int]:
+    """LOS-B28: a short record for each thread of the workflow that has none, written by a process nobody waits for.
+
+    A thread is taken only when its run folder holds no `short-record.json` at all, no process holds it, and its run
+    log has the length it had when its status row was read; the record then says whatever state the row says, as the
+    end of a run writes it. A thread whose row cannot be read gets a record of the state `unreadable`, which no
+    reader takes as current and which is not tried again. Nothing else of the run folder is touched, and a record is
+    replaced whole, so a stop leaves whole records and two processes leave one."""
+    from tempergraph.durability.lock import is_held
+    from tempergraph.durability.status import row, split_thread, thread_names
+    from tempergraph.store.layout import lock_path
+
+    done = {"written": 0, "unreadable": 0, "skipped": 0}
+    for tid in thread_names(root, spec.name):
+        task = split_thread(tid)[1]
+        folder = run_dir(root, spec.name, task)
+        log = folder / "run.jsonl"
+        if (folder / NAME).exists() or not log.is_file() or is_held(lock_path(root, spec.name, task)):
+            done["skipped"] += 1
+            continue
+        try:
+            size = log.stat().st_size
+            try:
+                doc = row(root, spec, tid)
+            except Exception:  # noqa: BLE001 - one unreadable thread never stops the others
+                doc = {"thread_id": tid, "state": "unreadable"}
+                done["unreadable"] += 1
+            if is_held(lock_path(root, spec.name, task)):
+                continue
+            if write(root, spec.name, task, doc, size) and (folder / NAME).exists():
+                done["written"] += 1
+        except OSError:
+            done["skipped"] += 1
+    return done

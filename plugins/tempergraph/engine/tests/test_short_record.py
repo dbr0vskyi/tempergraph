@@ -154,3 +154,73 @@ def test_no_record_is_written_while_another_process_holds_the_thread(repo: Path)
     with RunLock(lock_path(root, "demo", "T-9")):
         runner._short_record(root, two_step(), "T-9")
     assert not record.exists()
+
+
+def _tree(repo: Path) -> dict[str, str]:
+    import hashlib
+
+    return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder(repo, "").parent.rglob("*"))
+            if p.is_file() and p.name != "short-record.json"}
+
+
+def test_a_child_makes_the_records_finished_threads_lack(repo: Path, monkeypatch) -> None:  # LOS-AC12 (LOS-B28)
+    import time
+
+    from tempergraph.durability import status as st
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.store import logs, short_record
+    from tempergraph.store.layout import lock_path
+
+    from .fixtures.workflows import two_step
+
+    root = repo / ".tempergraph"
+    for t in ("B-1", "B-2", "B-3", "B-4", "B-5"):
+        code, _, err = cli(repo, happy(), "run", "demo", "notes", "--task-id", t)
+        assert code == 0, err
+        (folder(repo, t) / "short-record.json").unlink()
+    spec = two_step()
+    old = time.time() - 400 * 86400  # long ended: the prune rule goes by this time
+    for t in ("B-1", "B-2", "B-3", "B-4", "B-5"):
+        os.utime(folder(repo, t) / "exit.json", (old, old))
+    tree, plan = _tree(repo), sorted(map(str, logs.plan_prune(root).remove))
+    real = st.row
+
+    def row(r: Path, s: Any, tid: str) -> dict[str, Any]:
+        if tid.endswith("B-3"):
+            raise OSError("unreadable")
+        if tid.endswith("B-4"):  # a process wrote to the log while the state was read
+            with open(folder(repo, "B-4") / "run.jsonl", "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"seq": 9999, "kind": "note", "ts": "2030-01-01T00:00:00Z"}) + "\n")
+        return real(r, s, tid)
+
+    monkeypatch.setattr(st, "row", row)
+    with RunLock(lock_path(root, "demo", "B-5")):
+        done = short_record.backfill(root, spec)
+    assert done["written"] == 3 and done["unreadable"] == 1  # B-1, B-2, and B-3 as unreadable
+    assert short_record.read_current(root, "demo", "B-1") is not None
+    assert short_record.read_current(root, "demo", "B-2") is not None
+    assert json.loads((folder(repo, "B-3") / "short-record.json").read_text())["state"] == "unreadable"
+    assert short_record.read_current(root, "demo", "B-3") is None
+    assert not (folder(repo, "B-4") / "short-record.json").exists()
+    assert not (folder(repo, "B-5") / "short-record.json").exists()
+    assert {k: v for k, v in _tree(repo).items() if "B-4" not in k} == {k: v for k, v in tree.items() if "B-4" not in k}
+    assert sorted(map(str, logs.plan_prune(root).remove)) == plan
+    monkeypatch.setattr(st, "row", real)
+    again = short_record.backfill(root, spec)
+    assert again["written"] == 2 and again["unreadable"] == 0  # B-4 and B-5 lacked one; B-5 is free now
+    assert short_record.read_current(root, "demo", "B-5") is not None and short_record.read_current(root, "demo", "B-4") is not None
+    assert short_record.backfill(root, spec)["written"] == 0
+
+
+def test_the_loop_child_fills_the_records_after_its_last_ticket(repo: Path, monkeypatch) -> None:  # LOS-AC12
+    from tempergraph.improve import child
+    from tempergraph.store.layout import home_path
+
+    asked: list[Any] = []
+    monkeypatch.setattr(child, "process", lambda t, r, h: {"ticket": t["workflow"]})
+    monkeypatch.setattr(child, "fill_short_records", lambda seen: asked.append(dict(seen)))
+    (child.tickets_dir(home_path())).mkdir(parents=True, exist_ok=True)
+    (child.tickets_dir(home_path()) / "t1.json").write_text(json.dumps(
+        {"state_root": "/s", "workflow": "demo", "package_root": "/p"}))
+    child.drain(registry=object(), host=lambda: None)  # type: ignore[arg-type]
+    assert asked == [{("/s", "demo"): "/p"}]

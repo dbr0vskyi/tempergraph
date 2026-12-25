@@ -214,6 +214,16 @@ WHEN a process of a thread ends THE engine SHALL write the short record only if 
 - GIVEN a process that took the thread after another ended and before that one wrote WHEN the first ends THEN the record the other left is not current and the thread is not listed as finished
 - GIVEN a thread held by a running process WHEN a process that ended before it writes its record THEN no record is written
 
+### LOS-B28 The records that finished threads lack are made once, by a process nobody waits for
+
+WHEN a loop child (SIL-B22) has taken its last ticket THE engine SHALL, for each workflow of the tickets it took, write the short record of each thread of the state root whose run folder holds none, if no process holds the thread and its run log still has the length it had when the thread's state was read, and the record SHALL say the state read; a thread whose state cannot be read SHALL get a record of the state `unreadable`, which no reader takes as current and which is not tried again; the child SHALL write nothing else in any run folder, and a failure SHALL leave the thread to be read in full (LOS-B25). No reading verb writes it and no run's exit waits for it. With the loop switched off no such process runs, so a thread ended before this change keeps being read in full until a run of its workflow ends under the loop.
+
+- GIVEN finished threads whose folders hold no short record and a loop child that took a ticket of their workflow WHEN it ends THEN each has a current record and `status --short` opens none of their run logs
+- GIVEN the same threads WHEN a second child ends THEN no record is written again
+- GIVEN a thread that a process holds, or whose run log grew while its state was read WHEN the child ends THEN it has no record from the child
+- GIVEN a thread whose state cannot be read WHEN the child ends THEN its record says `unreadable` and a second child leaves it
+- GIVEN a state root WHEN the records are made THEN every other file of every run folder is as it was, and `store prune --dry-run` plans what it planned before
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -227,6 +237,8 @@ WHEN a process of a thread ends THE engine SHALL write the short record only if 
 - LOS-AC9 (LOS-B23): A fixture run that finishes, one that pauses at a gate and one that a person stops each leave in the run folder, as the last file its last process wrote, a short record whose state, exit code, exit reason, cost, unit, visit, attempt and newest record kind and time equal those of the thread's status row and run log, and a fixture thread that paused, was answered and finished holds the facts of its finish
 - LOS-AC10 (LOS-B24, LOS-B26, LOS-B25): On a fixture state root of many finished threads with current short records and one paused thread, `attention` and `status` in the forms of `--short` and `--full` open no run log of a finished thread, `attention` and `status --short` read no checkpoint of one and list the paused thread, counted by wrapping the open and read calls; a thread whose run log was appended to after its short record, or whose short record was removed or cannot be read, is answered from its checkpoint and run log, and the state root's hash is unchanged
 - LOS-AC11 (LOS-B27): A fixture finished thread whose record is later than its run log by a clock that went back and whose run log was then appended to, and a record written while another process holds the thread, are each answered from the checkpoint and run log and never listed as finished while the thread is not finished
+
+- LOS-AC12 (LOS-B28): On a fixture state root of finished threads whose records were removed, a loop child's end writes a current record for each, a second writes none, a held thread, a thread whose log grew and an unreadable thread are each handled as the behaviour says, no other file of any run folder changes by a hash, and the prune plan is equal before and after
 
 ## Open questions
 
