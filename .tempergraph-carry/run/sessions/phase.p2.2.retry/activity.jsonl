@@ -1,0 +1,7 @@
+{"t": 2.934, "n": 1, "ev": "session_started", "session_id": "52bb1c33-ca45-4035-b01e-a30231be8a95", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.358", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 4.882, "n": 2, "ev": "tool_started", "name": "Grep", "call_id": "toolu_014578DrqADbEuCjayVVrf7u", "capability": "search", "subagent": false, "input_summary": "ICAP-AC9"}
+{"t": 4.944, "n": 3, "ev": "tool_finished", "call_id": "toolu_014578DrqADbEuCjayVVrf7u", "ok": true, "duration_s": 0.062}
+{"t": 5.976, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01QuK4LeDmi3a3tiLcMbbgSH", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py"}
+{"t": 5.996, "n": 5, "ev": "tool_finished", "call_id": "toolu_01QuK4LeDmi3a3tiLcMbbgSH", "ok": true, "duration_s": 0.02}
+{"t": 9.115, "n": 6, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01W5Nuni2MYpdNsxEbQb1uKq", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py"}
+{"t": 9.467, "n": 7, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Ttc6VDVX891XVducVJJki8", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_loop_issue_cap_lock.py -n 0 -q"}

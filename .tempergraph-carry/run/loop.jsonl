@@ -311,3 +311,4 @@
 {"ts": "2026-12-25T09:44:23.826Z", "kind": "review_skipped", "session_key": "triage.1.judge", "reason": "budget"}
 {"ts": "2026-12-25T09:44:23.827Z", "kind": "review_skipped", "session_key": "triage.1.step", "reason": "budget"}
 {"ts": "2026-12-25T09:44:27.250Z", "kind": "artifact_review_skipped", "reason": "budget"}
+{"ts": "2026-12-25T09:45:09.719Z", "kind": "loop_started", "ticket": "ca972fcb03ba47d1", "lenses": {"friction": false, "outcome": false, "cost": false}, "findings": 0, "trigger": null, "fingerprints": [], "held": false}
