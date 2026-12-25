@@ -128,6 +128,27 @@
       "line": "A paid eval keeps every finished trial and the judges' reasons, and can be continued after an interruption.",
       "group": "Judges and evals",
       "note": "A paid measurement records every trial and judge session as it ends, keeps the judges' reasons in the state root, where `evals reasons` reads them, and can be continued with `evals run --continue`. A trial that waits for a person keeps its material. `author verify` tells five `measured` states apart, and a package may declare `installed_files` for its case workspaces."
+    },
+    {
+      "id": "E0.14.0-7",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Reading runs is fast on a large store, and status shows several runs, one line each.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "read verbs only gain options; no document, field or exit code changes and no setting needs a change"
+      },
+      "proof": [
+        "RVL-AC1",
+        "LOS-AC10",
+        "STL-AC1"
+      ],
+      "line": "Reading runs is fast on a large store, and one command shows several runs.",
+      "group": "Runs",
+      "note": "status takes several threads and prints one line for each (--short, --full, --finished); status --turn shows who holds the machine's turn; why --decisions [--last n] prints the last gate decisions; events and logs take --record, --unit and --last. Read verbs load only the package of the thread they read and answer a finished thread from a short record written when its last process ends."
     }
   ],
   "release": {
