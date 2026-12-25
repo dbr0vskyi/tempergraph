@@ -69,6 +69,12 @@ def _escapes(t: Any) -> int:
     return sum(int(c["escapes"]) for c in report.criteria([t]))
 
 
+def trial_row(row: Mapping[str, Any]) -> bool:
+    """Whether a ledger row or a `run_started` record is of a trial, scenario or eval run, a suite trial included
+    (EVS-B41): a reader that counts runs leaves it out."""
+    return row.get("origin") in EXCLUDED_ORIGINS or bool(row.get("suite_trial"))
+
+
 def real_run(recs: Sequence[Mapping[str, Any]], thread: Any) -> bool:
     """PRO-B12: whether a run log is a real finished run: its last `run_exit` holds 0, 4 or 5, and no segment is a
     trial, scenario, eval, sub-workflow or dry run, nor is the run a rerun of a trial. `thread` is the folded log."""

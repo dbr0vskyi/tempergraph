@@ -284,3 +284,16 @@ def test_a_gate_with_no_judgement_of_its_own_drops_the_pending_one_in_a_real_run
     assert (caused["of"], caused["not_given"]) == (1, 1), caused
     dropped = _judge_error_figures(repo, flaky=True, task="T-2")  # the second attempt fails its check: no judgement
     assert (dropped["of"], dropped["not_given"]) == (1, 1), dropped  # only T-1's pause: T-2's is not counted
+
+
+def test_a_trial_of_an_eval_suite_or_a_proposal_is_no_run_whose_judge_is_counted(repo: Path) -> None:
+    """EVS-B41: one ordinary run and two trials of the same gate give the counts of the ordinary run alone."""
+    root = state_root_path(repo)
+    for task, mark in (("ordinary", {}), ("suite", {"suite_trial": True, "origin": "trial"}),
+                       ("proposal", {"origin": "trial"})):
+        thread(root, task, judgement("draft", {"c1": "UNMET"}, blockers=("c1",)))
+        path = root / "runs" / WF / task / "run.jsonl"
+        first, *rest = path.read_text(encoding="utf-8").splitlines()
+        path.write_text("\n".join([json.dumps({**json.loads(first), **mark}), *rest]) + "\n", encoding="utf-8")
+    (row,) = report(repo)["rows"]
+    assert row["graded"] == 1

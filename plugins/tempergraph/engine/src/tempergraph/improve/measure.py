@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import counts_as_met
-from tempergraph.improve import params
+from tempergraph.improve import params, promotion
 from tempergraph.improve.codehost import CodeHost
 from tempergraph.improve.loop_text import first_line
 from tempergraph.package.inventory import same_version
@@ -45,7 +45,8 @@ def _cost(row: Mapping[str, Any]) -> float:
 
 def figures(root: Path, workflow: str, version: str) -> dict[str, Any]:
     segs = [r for r in _rows(root / "ledger.jsonl") if r.get("kind") == "run_segment"
-            and r.get("workflow") == workflow and same_version(r.get("workflow_version"), version)]
+            and r.get("workflow") == workflow and same_version(r.get("workflow_version"), version)
+            and not promotion.trial_row(r)]
     return window_figures(root, workflow, version, segs)
 
 

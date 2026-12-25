@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import params
+from tempergraph.improve import params, promotion
 
 LABEL = "count from runs, not a calibration"
 MIN_CASES = "judge_counts.min_cases"
@@ -149,7 +149,10 @@ def _threads(root: Path, workflow: str, reads: Any = None) -> Iterator[tuple[str
                 continue
         children: dict[str, str] = {}
         mine: list[tuple[int, str, dict[str, Any]]] = []
-        for n, rec in enumerate(reads.run_lines(folder, task) if reads is not None else _records(log) if log is not None else []):
+        lines = reads.run_lines(folder, task) if reads is not None else _records(log) if log is not None else []
+        if any(r.get("kind") == "run_started" and promotion.trial_row(r) for r in lines):
+            continue  # a trial of a proposal or of an eval suite is no run whose judge is counted (EVS-B41)
+        for n, rec in enumerate(lines):
             if rec.get("kind") == "run_started":  # SWF-B9: the child's name as the run started it
                 children.update({str(path): str(kid.get("workflow"))
                                  for path, kid in (rec.get("children") or {}).items() if isinstance(kid, dict)})

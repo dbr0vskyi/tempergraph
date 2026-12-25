@@ -120,6 +120,10 @@ WHEN both judge sessions of a seed give every status that the seed expects ([SCF
 - GIVEN a seed grading killed after its first seed passed WHEN seeds are graded once more THEN that seed starts no session and each seed without a pass does
 - GIVEN a seed that expects `MET` on two criteria WHEN both its sessions give the first `MET` and the second `UNMET` THEN no pass is recorded for it
 
+Known gap: a seed's pass needs both its sessions, so a seed whose first session was paid and whose second never ran (a kill, the cap) is graded from its first session again. The kept record of that session is not reused. It costs one judge session per such seed at most.
+
+Known scope: the trial of `author verify --trial` is not a suite trial. Its exit stays final and it is reviewed in full, as the decision record on review depth says of an authoring trial; nothing here changes it.
+
 ### LVM-B16 An early end keeps earlier passes
 
 WHEN a seed grading ends before its last judge session THE engine SHALL keep the earlier pass of each seed it started no session for, as long as what that pass is keyed by ([SCF-B19](blueprint-and-scaffold.spec.md)) and the installed files it was graded with ([CWS-B9](case-workspaces.spec.md)) are unchanged.

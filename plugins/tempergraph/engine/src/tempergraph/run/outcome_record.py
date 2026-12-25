@@ -154,11 +154,15 @@ def _latest(rows: Iterable[Mapping[str, Any]], workflow: str) -> dict[str, dict[
     """The last `run_segment` row of each thread of the workflow that carries an outcome, and the last
     `child_outcome` row of each sub-workflow unit of a parent's thread that ran the workflow as its child (SWF-B9),
     keyed `<thread>#<unit>`."""
+    from tempergraph.improve import promotion
+
     out: dict[str, dict[str, Any]] = {}
     for r in rows:
         if r.get("workflow") != workflow or not r.get("outcome"):
             continue
         if r.get("kind") == "run_segment":
+            if promotion.trial_row(r):
+                continue  # a trial is no run whose outcome is counted
             out[str(r.get("thread_id"))] = dict(r)
         elif r.get("kind") == "child_outcome":
             out[f"{r.get('thread_id')}#{r.get('child')}"] = dict(r)

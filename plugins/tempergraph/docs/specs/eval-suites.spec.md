@@ -178,10 +178,11 @@ WHEN a `regression` suite that is finished in its latest run and holds a trial `
 
 ### EVS-B41 A suite trial's exit is not final
 
-WHEN a trial of a `step` or `workflow` suite run or of a bench run ends THE engine SHALL treat its exit as not final ([SIL-B9](self-improvement.spec.md)).
+WHEN a trial of a `step` or `workflow` suite run or of a bench run ends THE engine SHALL treat its exit as not final ([SIL-B9](self-improvement.spec.md)) and no count of runs, rate or measure of a version SHALL include it.
 
 - GIVEN the loop switched on WHEN a step trial ends with exit 4, or `handover` records a killed workflow trial of a suite, THEN no lens of a final exit runs and no loop child starts for it
 - GIVEN a stable-mode version whose only exits are those of five suite trials WHEN its first other run ends with exit 0 THEN its review plan is `full`, that exit being the version's first final one
+- GIVEN a state root with one ordinary run and one suite trial of the same gate WHEN the judge's counts, a version's run figures or the outcome measures are read THEN they hold the ordinary run alone
 
 ### EVS-B19 Bench suites
 
