@@ -520,13 +520,13 @@ def _spec(env: Env, name: str) -> WorkflowSpec:
         if own is not None and own.builtin:  # a built-in workflow's threads are resumed and read like any other
             return own
         raise UsageError(f"{name!r} is a reserved verb, not a workflow (CLI-B2)")
-    if name not in env.catalog.specs and name not in env.catalog.broken:
+    if name not in env.catalog.specs and env.catalog.broken_reason(name) is None:
         from tempergraph.package.manifest import workflow_name
 
         name = workflow_name(name)  # the plugin name `<workflow>-tgraph` names the same workflow (ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`)
-    if name in env.catalog.broken:
-        detail, remedy = env.catalog.broken_detail.get(name, ("", ""))
-        raise PackageNotLoaded(env.catalog.broken[name], detail, remedy=remedy)
+    broke = env.catalog.broken_reason(name)
+    if broke is not None:
+        raise PackageNotLoaded(broke[0], broke[1], remedy=broke[2])
     if name not in env.catalog.specs:
         raise UsageError(f"unknown workflow {name!r}; `tempergraph list` shows the catalog")
     return env.catalog.specs[name]

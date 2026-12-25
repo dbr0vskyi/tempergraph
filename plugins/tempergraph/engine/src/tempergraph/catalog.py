@@ -11,6 +11,7 @@ import dataclasses
 import hashlib
 import json
 import re
+import threading
 from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,53 @@ TASK_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 TRACKER_KEY = re.compile(r"^[A-Z][A-Z0-9]{0,9}-[0-9]{1,9}$")
 
 
+class _Known(dict):  # type: ignore[type-arg]
+    """What the catalog knows of the packages, as a plain dict that every reader sees complete (RVL-B4): a read of it
+    first loads each package not yet loaded, so a package that does not load is in `broken` for any reader, as
+    before packages loaded on first access. The loader writes to it with the dict's own methods, which read nothing."""
+
+    ensure: Callable[[], None] = staticmethod(lambda: None)
+
+    __hash__ = None  # type: ignore[assignment]
+
+    def __bool__(self) -> bool:
+        self.ensure()
+        return dict.__len__(self) > 0
+
+    def __repr__(self) -> str:
+        self.ensure()
+        return dict.__repr__(self)
+
+    def __eq__(self, o: object) -> bool:
+        self.ensure()
+        return dict.__eq__(self, o)
+
+    def copy(self) -> dict[Any, Any]:
+        self.ensure()
+        return dict(dict.items(self))
+
+    def put(self, k: Any, v: Any) -> None:
+        dict.__setitem__(self, k, v)
+
+    def peek(self, k: Any, default: Any = None) -> Any:
+        return dict.get(self, k, default)
+
+
+def _reading(method: str) -> Callable[..., Any]:
+    base = getattr(dict, method)
+
+    def read(self: _Known, *a: Any) -> Any:
+        self.ensure()
+        return base(self, *a)
+
+    read.__name__ = method
+    return read
+
+
+for _m in ("__getitem__", "get", "__contains__", "__iter__", "__len__", "keys", "values", "items", "pop", "popitem"):
+    setattr(_Known, _m, _reading(_m))
+
+
 class LazySpecs(MutableMapping[str, WorkflowSpec]):
     """The workflows by name. A registered package loads on the first access by its name (RVL-B1, RVL-B2); `names`
     and `registered` list and test names without loading. Iteration, `len`, `items` and `values` load every package
@@ -36,6 +84,7 @@ class LazySpecs(MutableMapping[str, WorkflowSpec]):
         self._pending: dict[str, Path] = {}
         self._rank: dict[str, int] = {}
         self._load_one: Callable[[str, Path], WorkflowSpec | None] | None = None
+        self._lock = threading.RLock()  # two threads asking for one package load it once and both see the result
 
     def register(self, name: str, path: Path) -> None:
         self._rank.setdefault(name, len(self._rank))
@@ -49,14 +98,22 @@ class LazySpecs(MutableMapping[str, WorkflowSpec]):
         return name in self._loaded or name in self._pending
 
     def _fetch(self, name: str) -> None:
-        path = self._pending.pop(name, None)
-        if path is not None and self._load_one is not None:
-            spec = self._load_one(name, path)  # a package that does not load is recorded as broken by the loader
-            if spec is not None:
-                self._loaded[name] = spec
+        with self._lock:
+            path = self._pending.get(name)
+            if path is None:
+                return
+            if self._load_one is not None:
+                spec = self._load_one(name, path)  # a package that does not load is recorded as broken by the loader
+                if spec is not None:
+                    self._loaded[name] = spec
+            self._pending.pop(name, None)  # after the load, so a second thread waits at the lock and then sees it
+
+    def load_all(self) -> None:
+        for name in list(self._pending):
+            self._fetch(name)
 
     def __getitem__(self, name: str) -> WorkflowSpec:
-        if name not in self._loaded and name in self._pending:
+        if name in self._pending:
             self._fetch(name)
         return self._loaded[name]
 
@@ -77,8 +134,7 @@ class LazySpecs(MutableMapping[str, WorkflowSpec]):
         return name in self._loaded
 
     def __iter__(self) -> Iterator[str]:
-        for name in list(self._pending):
-            self._fetch(name)
+        self.load_all()
         return iter(sorted(self._loaded, key=lambda n: self._rank.get(n, len(self._rank))))
 
     def __len__(self) -> int:
@@ -96,6 +152,25 @@ class Catalog:
     def __post_init__(self) -> None:
         if not isinstance(self.specs, LazySpecs):
             self.specs = LazySpecs(self.specs)
+        for f in ("broken", "broken_detail", "packages", "compat"):
+            known = _Known(getattr(self, f))
+            known.ensure = self._load_every_package
+            setattr(self, f, known)
+
+    def _load_every_package(self) -> None:
+        if isinstance(self.specs, LazySpecs):
+            self.specs.load_all()
+
+    def broken_reason(self, name: str) -> tuple[str, str, str] | None:
+        """The reason, detail and remedy of a package that did not load, loading only that package (RVL-B1, RVL-B4)."""
+        specs = self.specs
+        if isinstance(specs, LazySpecs):
+            specs._fetch(name)
+        reason = self.broken.peek(name)  # type: ignore[attr-defined]
+        if reason is None:
+            return None
+        detail, remedy = self.broken_detail.peek(name, ("", ""))  # type: ignore[attr-defined]
+        return reason, detail, remedy
 
     def names(self) -> list[str]:
         """The workflow names this catalog knows, loading no package."""
@@ -134,8 +209,8 @@ def builtins(cat: Catalog) -> Catalog:
     """The engine's own workflows, added after every package so none can shadow them (UWF-B6, UWF-B5, UWF-B7)."""
     from tempergraph.builtin import upgrade
 
-    cat.broken.pop(upgrade.NAME, None)
-    cat.packages.pop(upgrade.NAME, None)
+    dict.pop(cat.broken, upgrade.NAME, None)  # a registered package of that name is never loaded: the built-in takes it
+    dict.pop(cat.packages, upgrade.NAME, None)
     cat.specs[upgrade.NAME] = upgrade.workflow()
     return cat
 
@@ -152,13 +227,13 @@ def from_registry(home: Path | None = None) -> Catalog:
     def load_one(name: str, path: Path) -> WorkflowSpec | None:
         try:
             loaded = _load(path)  # looked up when called, so a package is loaded when first asked for (RVL-B1)
-            cat.packages[name] = loaded
-            cat.compat[name] = _compat(loaded)
+            cat.packages.put(name, loaded)  # type: ignore[attr-defined]
+            cat.compat.put(name, _compat(loaded))  # type: ignore[attr-defined]
             return loaded.spec
         except PackageNotLoaded as exc:
-            cat.broken[name] = exc.reason
+            cat.broken.put(name, exc.reason)  # type: ignore[attr-defined]
             if exc.reason == "engine_too_old":
-                cat.broken_detail[name] = (exc.detail, exc.remedy)
+                cat.broken_detail.put(name, (exc.detail, exc.remedy))  # type: ignore[attr-defined]
             return None
 
     lazy = cat.specs

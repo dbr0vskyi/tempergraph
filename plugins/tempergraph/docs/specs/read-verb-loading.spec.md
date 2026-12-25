@@ -39,7 +39,17 @@ WHEN a read verb ends without having read a thread's checkpoint THE engine CLI S
 - GIVEN a thread WHEN `events <thread>` ends THEN no module of the graph library has been imported
 - GIVEN the same thread WHEN `logs <thread> --kind run` ends THEN no module of the graph library has been imported
 
+### RVL-B4 What the catalog knows is complete for any reader
+
+WHEN any code reads the packages known to the catalog (its `broken`, `broken_detail`, `packages` or `compat`) or iterates, counts or lists its workflows THE engine SHALL first load every registered package not yet loaded, so that it sees what it saw before packages loaded on first access; and WHEN two threads ask for one package at once THE engine SHALL load it once.
+
+- GIVEN a registered package that does not load and one that does WHEN a reader asks for the catalog's `broken` before any other access THEN it holds the package that does not load with its reason
+- GIVEN the same catalog WHEN `packages` or `compat` is read before any other access THEN each lists the package that loaded
+- GIVEN a name that is registered and does not load WHEN the catalog is asked for that name's reason THEN only that package is loaded
+- GIVEN two threads that ask for the same unloaded package WHEN both return THEN the loader ran once and both got the workflow
+
 ## Acceptance criteria
 
 - RVL-AC1 (RVL-B1, RVL-B2): On a fixture home folder that registers four fixture workflows, each read verb that takes one thread, run on a thread of one workflow, loads at most that workflow's package, counted by the packages the loader imports, and `events` and `logs` load none, with no measure of seconds
 - RVL-AC2 (RVL-B3): A table of the test names, for each read verb that reads no checkpoint, the modules of the graph library it must not have imported when it ends; `events` and `logs` on a fixture thread end with none of them imported
+- RVL-AC3 (RVL-B4): On a fixture home folder with one package that loads and one that does not, the first read of `broken`, `packages` and `compat` sees both, asking for one name's reason loads one package, and two threads asking for one package make one load

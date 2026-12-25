@@ -145,3 +145,52 @@ def test_a_thread_read_in_full_imports_the_graph_library(world: dict[str, Path],
     assert done.returncode == 0, done.stderr
     result = json.loads(done.stdout.strip().splitlines()[-1])
     assert result["code"] == 0 and result["imported"]
+
+
+def _registry(tmp_path: Path) -> Path:
+    home = tmp_path / "home2"
+    home.mkdir()
+    (home / "registry.json").write_text(json.dumps({"schema_version": 1, "workflows": [
+        {"name": "fine", "kind": "local", "path": str(package(tmp_path / "pkgs2", "fine"))},
+        {"name": "gone", "kind": "local", "path": str(tmp_path / "missing")}]}))
+    return home
+
+
+@pytest.mark.parametrize("field", ["broken", "packages", "compat"])
+def test_the_first_read_of_what_the_catalog_knows_is_complete(  # RVL-AC3
+        tmp_path: Path, repo: Path, field: str) -> None:
+    got = getattr(from_registry(_registry(tmp_path)), field)
+    assert ("gone" in got) if field == "broken" else ("fine" in got and "gone" not in got)
+    assert len(got) == 1 and bool(got) and list(got) and dict(got) == dict(got.items())
+
+
+def test_a_reason_for_one_name_loads_only_that_package(  # RVL-AC3
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[str] = []
+    real = catalog_module._load
+    monkeypatch.setattr(catalog_module, "_load", lambda p, *a, **k: (asked.append(Path(p).name), real(p, *a, **k))[1])
+    cat = from_registry(_registry(tmp_path))
+    assert cat.broken_reason("gone") == ("manifest", "", "") and cat.broken_reason("fine") is None
+    assert asked == ["missing", "fine"]
+
+
+def test_two_threads_asking_for_one_package_load_it_once(  # RVL-AC3
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import threading
+    import time
+
+    count: list[int] = []
+    real = catalog_module._load
+
+    def slow(p: Path, *a: object, **k: object) -> object:
+        count.append(1)
+        time.sleep(0.2)
+        return real(p, *a, **k)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(catalog_module, "_load", slow)
+    cat = from_registry(_registry(tmp_path))
+    seen: list[bool] = []
+    ts = [threading.Thread(target=lambda: seen.append("fine" in cat.specs)) for _ in range(2)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert seen == [True, True] and len(count) == 1

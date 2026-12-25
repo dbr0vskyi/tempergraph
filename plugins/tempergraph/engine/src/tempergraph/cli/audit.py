@@ -179,7 +179,8 @@ def _workflow(env: Any, name: str) -> tuple[Any, Any, dict[str, Any] | None] | A
         return spec, (None if isinstance(manifest, list) else manifest), (read_stamp(root) if root else None)
     p = Path(name)
     p = p if p.is_absolute() else env.cwd / p
-    broken = env.catalog.broken.get(name)
+    found = env.catalog.broken_reason(name)
+    broken = found[0] if found else None
     if not (p / "tempergraph.json").is_file():
         return _not_loaded(name, broken) if broken else None
     try:
