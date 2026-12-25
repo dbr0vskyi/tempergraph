@@ -3368,10 +3368,16 @@ def _not_started_message(run: Any) -> str:
             else "the command did not start (refused, or out of time)")
 
 
-def _names_line(cmd: str, names: list[str], total: int | None = None) -> str:
-    """FTC-B3: the evidence line that names the tests that stay failing; `total` is the number of them, when some are
-    not named."""
-    return f"`{cmd[:60]}`: failing at the gate: {_new_names(names, total)}"
+def _names_line(cmd: str, names: list[str], at_base: frozenset[str] | set[str] = frozenset()) -> str:
+    """FTC-B3: the evidence line of the tests `names` that stay failing. At most 5 are named, each clipped, those in
+    `at_base` (found failing at the base) chosen last; the named are in output order, one in `at_base` said to fail
+    there, and the others are counted."""
+    chosen = [n for n in names if n not in at_base][:NAMES_SHOWN]
+    chosen += [n for n in names if n in at_base][:NAMES_SHOWN - len(chosen)]
+    shown = ", ".join(n[:NAME_LIMIT] + (" (fails at the base commit)" if n in at_base else "")
+                      for n in names if n in chosen)
+    others = len(names) - len(chosen)
+    return f"`{cmd[:60]}`: failing at the gate: {shown}" + (f" and {others} others" if others > 0 else "")
 
 
 def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
@@ -3459,11 +3465,10 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
     if keep:
         verdicts = {**{n: True for n in at_base}, **{n: False for n in fresh}}
         verification.record_second(Path(ctx.workdir), identity, kept._replace(at_base=verdicts))
-    shown = [n for n in stays if n not in at_base]
     counts = f"{counted}/{len(at_base) if at_base or fresh else 'none'}"
     if fresh:
         return _Named(status="fail", criterion=criterion, place=place, fix=FIX_COMMAND, again=again, passed=once,
-                      counts=counts, detail=_names_line(cmd, shown, len(stays)),
+                      counts=counts, detail=_names_line(cmd, stays, set(at_base)),
                       message=f"{head}: caused by the change: a failing test does not fail at the base commit")
     if left:
         return _left_to_gate(criterion, place)
@@ -3471,7 +3476,7 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
         how = "did not start" if unmade[0].not_started else "did not finish"
         cause = f"{NO_TIME}; " if any(map(_no_time, unmade)) else ""
         return _Named(status="fail", criterion=criterion, place=place, again=again, passed=once, counts=counts,
-                      fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, shown, len(stays)),
+                      fix=FIX_NO_TIME if cause else FIX_COMMAND, detail=_names_line(cmd, stays, set(at_base)),
                       message=f"{head}: {cause}not compared: a run alone at the base commit {how}")
     return _environmental(
         ctx, cmd, run, criterion, stays,
@@ -3630,7 +3635,7 @@ def _by_names(cmd: str, pattern: Any, run: Any, base: Any) -> tuple[str, str, st
     fresh = [n for n in gate if n not in old]
     if fresh:  # the message names them too: a log that cuts the evidence short still says which test (OGT-AC31)
         return (f"caused by the change: {len(fresh)} failing at the gate and not at the base: "
-                f"{_new_names(fresh, len(gate))}", "fail", _names_line(cmd, fresh, len(gate)))
+                f"{_new_names(fresh, len(gate))}", "fail", _names_line(cmd, gate, old))
     only = len(old - set(gate))
     return ("environmental: every failing test at the gate also fails at the base commit", "environmental",
             f"{label}: {len(gate)} failing at the gate, {len(there)} at the base; every one at the gate also fails at "
@@ -3644,7 +3649,7 @@ def _task_id(ctx: Any) -> str:
 def _left_out(ctx: Any) -> list[str]:
     """VCG-B1: the run's five notes, named by the task id in the folder of the triage note; read from nothing else."""
     task = _task_id(ctx)
-    return verification.notes(task,verification.folder_of(checks.artifact_path(ctx, "triage_note")))
+    return verification.notes(task, verification.folder_of(checks.artifact_path(ctx, "triage_note")))
 
 
 def _tally(ctx: Any, cmd: str, run: Any) -> None:
@@ -3668,8 +3673,9 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
     """The findings of the plan's verification commands and one evidence line per command: `reused` for a stored
     result, `run` for a started command, `not run` for one that did not start. Every command is asked for with the
     run's five notes left out of the question whether the tree changed (VCG-B1) and each start is added to the tally
-    (VCG-B5). With `compare` (the code gate), a command that fails is run once at the run's base commit, and a
-    failure that was there before the change is environmental. The run-first commands run first; one that fails keeps
+    (VCG-B5). With `compare` (the code gate), a command that fails is judged by `_compared`: its failing tests are run
+    a second time and alone at the run's base commit, or the whole command is run at the base, and a failure that was
+    there before the change is environmental. The run-first commands run first; one that fails keeps
     the long commands of its folder from starting (VCG-B14), which are added to `held` when it is given."""
     found = _commands(ctx, plan, criterion)
     if found:

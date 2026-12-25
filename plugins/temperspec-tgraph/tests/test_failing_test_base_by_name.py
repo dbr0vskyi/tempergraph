@@ -58,7 +58,21 @@ def test_ftc_ac1_ftc_ac2_one_test_the_base_does_not_fail_retries(tmp_path: Path)
     res = sr.gate(tmp_path, ["alpha", "bravo", "charlie"], base=["alpha", "bravo"])
     assert not res.environmental and "fail" in sr.verdicts(res), res.evidence
     line = next(ln for ln in res.evidence.splitlines() if "failing at the gate:" in ln)
-    assert "charlie" in line and "alpha" not in line and "and 2 others" in line, res.evidence
+    assert line == (f"`{sr.CMD}`: failing at the gate: alpha (fails at the base commit), "
+                    "bravo (fails at the base commit), charlie"), res.evidence
+
+
+@pytest.mark.parametrize("entry", [
+    sr.DECLARED,  # judged by runs alone at the base
+    {k: v for k, v in sr.DECLARED.items() if k != "run_named"},  # by a whole base run
+], ids=["alone", "whole"])
+def test_ftc_ac20_a_named_test_that_fails_at_the_base_is_said_to(tmp_path: Path, entry: dict[str, Any]) -> None:
+    # FTC-AC20, AC 1
+    res = sr.gate(tmp_path, ["alpha", "bravo", "charlie"], base=["bravo"],
+                  base_tests=["alpha", "bravo", "charlie"], entry=entry)
+    assert "fail" in sr.verdicts(res), res.evidence
+    assert (f"`{sr.CMD}`: failing at the gate: alpha, bravo (fails at the base commit), charlie"
+            in res.evidence.splitlines()), res.evidence
 
 
 def test_ftc_ac2_a_test_not_failing_retries_though_another_run_alone_was_not_made(tmp_path: Path) -> None:

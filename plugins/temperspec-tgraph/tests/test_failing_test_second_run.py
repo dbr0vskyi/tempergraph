@@ -30,13 +30,14 @@ def read(name):
     return [ln for ln in path.read_text().splitlines() if ln] if path.exists() else []
 
 
-names = sys.argv[1:]
+names = [a for a in sys.argv[1:] if a != "--strict"]
+strict = "--strict" in sys.argv[1:]
 with open(os.environ["TG_FTS_LOG"], "a") as fh:
     fh.write(json.dumps({"names": names, "side": (here / "side.txt").read_text()}) + "\\n")
 if names and (here / "named.txt").exists():  # what the runner says when it is given names
     print((here / "named.txt").read_text())
     sys.exit(int((here / "named_code.txt").read_text()))
-failing = read("failing.txt")
+failing = read("failing.txt") + (read("strict.txt") if strict else [])
 ran = [n for n in names if n in read("tests.txt")] if names else failing
 if names and not ran:
     print("no tests ran in 0.01s")
@@ -64,15 +65,16 @@ def repository(tmp_path: Path, failing: list[str], *, flaky: list[str] | None = 
                base: list[str] | None = None, tests: list[str] | None = None, base_tests: list[str] | None = None,
                entry: dict[str, Any] | None = DECLARED, extra: dict[str, str] | None = None,
                command: str = CMD, declaration: dict[str, Any] | None = None,
-               base_files: dict[str, str] | None = None) -> tuple[Path, str]:
+               base_files: dict[str, str] | None = None, listed: str | None = None) -> tuple[Path, str]:
     """The scratch repository of the `1-done` fixture with the stand-in runner. `base` names the tests that fail at the
-    base commit and `base_tests` the tests it holds; `failing`, `flaky` and `tests` are the gate's."""
+    base commit and `base_tests` the tests it holds; `failing`, `flaky` and `tests` are the gate's. `listed` is the
+    command under `test_file_commands`, when it is not the verification command `command`."""
     root = tmp_path / "repo"
     root.mkdir()
     tcb._git(root, "init", "-q", "-b", "main")
     doc: dict[str, Any] = {"schema_version": 1, "commands": ["python"], **(declaration or {})}
     if entry is not None:
-        doc.update(test_file_commands=[command], test_file_failures={command: entry})
+        doc.update(test_file_commands=[listed or command], test_file_failures={listed or command: entry})
     held = base_tests if base_tests is not None else sorted(set(failing) | set(base or []))
     files = {"runner.py": RUNNER, "side.txt": "base", "failing.txt": text(base or []), "tests.txt": text(held),
              "code.txt": "1", "tempergraph.commands.json": json.dumps(doc), **(base_files or {})}
@@ -140,6 +142,15 @@ def test_ftc_ac7_no_run_by_name(tmp_path: Path, failing: list[str], entry: dict[
     # FTC-AC7, AC 2, AC 9: the command is compared whole instead
     res = gate(tmp_path, failing, entry=entry, extra=extra)
     assert by_name(tmp_path) == [] and "fail" in verdicts(res), res.evidence
+
+
+def test_ftc_ac19_a_command_with_an_option_that_fails_a_test_is_compared_whole(tmp_path: Path) -> None:
+    # FTC-AC19, AC 2: under `--strict` `alpha` fails every time; a run by name would drop the option
+    res = gate(tmp_path, [], tests=["alpha"], base_tests=["alpha"], extra={"strict.txt": "alpha\n"},
+               command=f"{CMD} --strict", listed=CMD)
+    assert by_name(tmp_path) == [], starts(tmp_path)
+    assert [n for side, n in starts(tmp_path) if side == "base"] == [[]], starts(tmp_path)
+    assert "fail" in verdicts(res) and not res.environmental, res.evidence
 
 
 def test_ftc_ac8_a_command_whose_only_failing_test_passes_the_second_run_passes(tmp_path: Path) -> None:
@@ -211,7 +222,7 @@ def test_ftc_ac9_the_findings_name_five_of_seven_long_test_ids_in_order_and_coun
 ], ids=["all-passed", "one-environmental"])
 def test_vcg_ac2_the_outcome_gate_starts_no_process_for_a_command_the_code_gate_settled(
         tmp_path: Path, failing: list[str], flaky: list[str], base: list[str], output_kept: bool) -> None:
-    # VCG-AC2, ts-verify: on an unchanged tree the code gate's run and what its second run read answer the command
+    # FTC-AC18, VCG-AC2, ts-verify: on an unchanged tree the code gate's run and what its second run read answer the command
     root, base_commit = repository(tmp_path, failing, flaky=flaky, base=base)
     store = tmp_path / "command_runs.jsonl"
     run_check(tcb.GATE, tcb._ctx(root, base_commit, store=store))
@@ -226,6 +237,22 @@ def test_vcg_ac2_the_outcome_gate_starts_no_process_for_a_command_the_code_gate_
     found = [f for f in res.findings if f.criterion == "ts-verify"]
     assert res.environmental == bool(base), res.evidence
     assert {f.status for f in found} == ({"fail", "pass"} if base else {"pass"}), res.evidence
+
+
+def test_ftc_ac18_on_a_changed_tree_the_outcome_check_judges_its_own_runs(tmp_path: Path) -> None:
+    # FTC-AC18
+    root, base = repository(tmp_path, ["alpha"], flaky=["alpha"])
+    store = tmp_path / "command_runs.jsonl"
+    run_check(tcb.GATE, tcb._ctx(root, base, store=store))
+    before = starts(tmp_path)
+    (root / "source.py").write_text("changed = True\n", encoding="utf-8")
+    tcb._git(root, "add", "-A")
+    tcb._git(root, "commit", "-q", "-m", "a later change")
+    later = tcb._ctx(root, base, store=store)
+    later.unit = "outcome"
+    res = tcb.checks.outcome_check(later)
+    assert starts(tmp_path)[len(before):] == [("gate", []), ("gate", ["alpha"])], starts(tmp_path)
+    assert {f.status for f in res.findings if f.criterion == "ts-verify"} == {"pass"}, res.evidence
 
 
 def test_ts_verify_the_outcome_check_passes_a_command_whose_tests_pass_the_second_run(tmp_path: Path) -> None:
