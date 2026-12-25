@@ -139,6 +139,7 @@ WHEN a run pauses THE exporter SHALL add the `pause` event to its `segment` span
 WHEN a resume that carries a decision is exported THE exporter SHALL send an `answer` row as the first child of the resumed segment, linked to the `gate` that paused, with the decision word and the seconds the run waited.
 
 - GIVEN a pause answered 600 s later by the decision `retry` WHEN the resumed segment is exported THEN its first child is an `answer` span with decision `retry` and wait 600, linked to the gate that paused
+- GIVEN a run paused by `--pause-before` and resumed with `--decision proceed`, which writes no `human` record WHEN the resumed segment is exported THEN its first child is an `answer` span with decision `proceed` and the seconds the run waited, and with `--decision stop` followed by a resume the span says `stop`
 
 ### TTM-B7 Outcome event
 
@@ -162,7 +163,7 @@ WHEN a run mixes executors THE exporter SHALL describe each session by its own e
 
 ### TTM-B8 Real order and nesting
 
-WHEN a thread is exported THE exporter SHALL give each span the start and end of what it covers and the parent the table's rows give it, so that the receiver shows the thread in the order it ran.
+WHEN a thread is exported THE exporter SHALL give each span the start and end of what it covers and the parent the table's rows give it, so that the receiver shows the thread in the order it ran. A record belongs to the session of its own segment: a session whose process was killed keeps no figure of the session a resume starts again under the same key.
 
 - GIVEN two units that ran one after the other WHEN exported THEN the second `unit` span starts after the first ends
 - GIVEN a session that made two tool calls WHEN exported THEN its two `tool` spans lie inside the session's start and end

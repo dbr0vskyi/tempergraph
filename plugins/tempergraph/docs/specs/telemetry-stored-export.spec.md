@@ -25,6 +25,7 @@ A person can send a stored thread, or the threads that finished since a date, to
 WHEN an `otlp` sink is refused or disabled for a segment THE engine SHALL record the reason word once, in that segment's `export` record for the sink.
 
 - GIVEN a sink refused with `not_in_release` WHEN the segment ends THEN its one `export` record for the sink holds that word
+- GIVEN a `sinks.json` that is refused as a whole WHEN a segment runs THEN one warning and one `export` record for the sink named `sinks.json` hold `bad_setting`, and neither holds a path
 
 ### TEL-B45 Counts are recorded
 
@@ -73,7 +74,7 @@ WHEN `stats export` has no `otlp` sink that it can send to, or two or more are c
 
 ### TSX-B4 The result of a stored export is printed
 
-WHEN `stats export` ends THE engine SHALL print the number of spans it sent, the number it wrote to the outbox and the names that its spans list as `missing` ([TTM-B10](telemetry-trace-mapping.spec.md)).
+WHEN `stats export` ends THE engine SHALL print the number of spans it sent, the number it wrote to the outbox, the number it could neither encode nor keep (`spans_failed`), the number the receiver rejected and the names that its spans list as `missing` ([TTM-B10](telemetry-trace-mapping.spec.md)).
 
 - GIVEN a stored session with no prompt digest WHEN its thread is exported THEN the output names that attribute among the missing
 - GIVEN a receiver that refuses connections WHEN `stats export` runs THEN the output shows 0 spans sent and the number written to the outbox

@@ -185,6 +185,7 @@ WHEN a run is exported THE exporter SHALL set the resource attributes `tempergra
 WHEN more than 2 048 spans are waiting to be exported THE exporter SHALL drop the spans that do not fit, counting the drop with the reason `full`.
 
 - GIVEN a receiver that answers no request WHEN a run makes 3 000 spans THEN the spans beyond the 2 048 waiting are dropped and the recorded drops show `full` with their number
+- GIVEN a receiver that answers every request WHEN 3 000 spans close at one gate THEN the exporter waits for room while the run goes on and drops none
 
 ### TEL-B35 Export timeout
 
@@ -310,6 +311,7 @@ WHEN a flush of an `otlp` sink ends THE exporter SHALL keep in the sink's outbox
 
 - GIVEN 300 waiting spans and a receiver that accepts 100 of them before it stops answering WHEN `stats flush` ends THEN 200 spans still wait
 - GIVEN a receiver that answers every request with an error WHEN `stats flush` ends THEN all the spans still wait
+- GIVEN a receiver that takes a request and answers `partial_success` with 1 rejected span WHEN it is sent THEN the request is not sent again, the rest count as sent and the rejected one as dropped with the reason `rejected` (OTLP forbids sending such a request again)
 
 ### TEL-B61 The engine without the extra
 
