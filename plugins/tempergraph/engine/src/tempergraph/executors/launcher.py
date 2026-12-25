@@ -202,6 +202,7 @@ def launch(spec: LaunchSpec, parse_line: Callable[[bytes], list[Event]], sink: E
         saw_result = False
         stop_sent_at: float | None = None
         exited_at: float | None = None
+        checked_at = t0  # the clock was last judged then: a stream that never pauses must not outrun it
 
         def send_stop(reason: KillReason) -> None:
             nonlocal stop_sent_at
@@ -239,8 +240,10 @@ def launch(spec: LaunchSpec, parse_line: Callable[[bytes], list[Event]], sink: E
                         saw_result = True
                     out.events.append(ev)
                     sink.push(ev)
-                continue  # drain every queued line before judging the clock
+                if clock() - checked_at < poll_s:
+                    continue  # drain the queued lines before judging the clock, but judge it every `poll_s`
             now = clock()
+            checked_at = now
             if proc.poll() is not None:
                 if eof:
                     break
