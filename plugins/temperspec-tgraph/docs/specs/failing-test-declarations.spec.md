@@ -22,6 +22,7 @@ WHEN a verification command starts with a command listed under `test_file_comman
 - GIVEN a file whose `test_file_commands` list `python -m pytest` and whose `test_file_failures` entry for it gives the `names` pattern `^FAILED (\S+)` WHEN the code check reads a run of `python -m pytest -q tests` that prints `FAILED tests/test_a.py::test_x - boom` and `FAILED tests/test_b.py::test_y - boom` THEN its failing names are `tests/test_a.py::test_x` and `tests/test_b.py::test_y`, and a run of `python3 -m pytest` is read by no pattern
 - GIVEN the same entry WHEN a run prints `FAILED tests/test_a.py::test_x - boom` on its first line, 200 lines of other text and the same line a second time THEN its failing names hold `tests/test_a.py::test_x` once
 - GIVEN a `names` pattern in an entry for `pytest` while `test_file_commands` does not list `pytest` WHEN a verification command `pytest -q` fails THEN the repository declares no reading of failing test names for it
+- GIVEN an entry whose `pattern` matches text that holds a whole number, such as `2 failed` WHEN the check reads a run THEN that number is used as the count of failing tests: a run that names fewer tests than it is not run by name ([FTC-B7](failing-test-comparison.spec.md)); a `pattern` whose match holds no number cannot be checked this way
 
 ### RCM-B17 A names pattern that cannot be read declares nothing
 

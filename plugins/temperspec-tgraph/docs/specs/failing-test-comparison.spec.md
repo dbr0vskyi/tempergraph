@@ -81,6 +81,8 @@ WHEN a command with a declared run of named tests ([RCM-B19](failing-test-declar
 
 - GIVEN a command that fails tests `a` and `b` WHEN the code check judges it THEN it runs `a` and `b` by name once, on the machine, and runs no other test of the command a second time
 - GIVEN 11 failing tests, or a failing name with a space, a shell character or a leading `-` or `/`, or with a part `..` WHEN the code check judges the command THEN it runs no test by name and compares the whole command (FTC-B12)
+- GIVEN a run whose last lines match the entry's `pattern` with a whole number larger than the number of failing tests read (the pattern matches `2 failed` and one name is read) WHEN the code check judges the command THEN it runs no test by name and compares the whole command (FTC-B12), so that a failing test whose line the reading did not match is not passed on the others
+- GIVEN the same run whose match is `1 failed` and 2 names are read (a test that both failed and erred), or whose pattern matches no number WHEN the code check judges the command THEN it runs the tests by name; a pattern with no number cannot be checked this way
 - GIVEN a command that ran no test, one whose exit code or last lines do not show a test fail as its entry declares ([RCM-B15](repository-commands.spec.md)), or one with no run of named tests because its entry declares neither `exit_codes` nor `pattern` ([RCM-B20](failing-test-declarations.spec.md)) or because it holds an option after its entry's command ([RCM-B22](failing-test-declarations.spec.md)), WHEN the code check judges it THEN it runs no test by name and compares the whole command (FTC-B12)
 
 ### FTC-B8 A test that passes on the second run failed once and passed once
