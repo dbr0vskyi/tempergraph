@@ -4,6 +4,7 @@ repository's declared collection commands list, read through the check context."
 from __future__ import annotations
 
 import json
+import os
 import posixpath
 import re
 from collections.abc import Callable
@@ -152,13 +153,19 @@ def names_pattern(workdir: Path, command: str) -> re.Pattern[str] | None:
 
 
 def run_named(workdir: Path, command: str, names: list[str]) -> str | None:
-    """RCM-B19, RCM-B20: the command that runs the failing tests `names` of the verification command `command` by
-    name, or `None` when its entry declares no run of named tests that can be used."""
+    """RCM-B19, RCM-B20, RCM-B22: the command that runs the failing tests `names` of the verification command
+    `command` by name, or `None` when its entry declares no run of named tests that can be used, or `command` holds
+    after the listed command a word that is no existing file or folder."""
     doc = _commands_doc(workdir)
     key = _entry_command(doc, command)
     entry = _entry(doc, key)
     if key is None or entry is None or names_pattern(workdir, command) is None or _ending(entry) is None:
         return None
+    root = os.path.join(workdir, folder_of(key))
+    for word in " ".join(command.split())[len(key):].split():
+        path = word.split("::", 1)[0]
+        if not path or os.path.isabs(path) or not os.path.exists(os.path.join(root, path)):
+            return None
     form = entry.get("run_named")
     if not isinstance(form, str) or form.count("{names}") != 1 or form.split().count("{names}") != 1:
         return None

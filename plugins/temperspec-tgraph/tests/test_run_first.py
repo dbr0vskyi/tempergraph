@@ -64,7 +64,8 @@ def repository(tmp_path: Path, commands: list[str], *, failing: str = "", flaky:
     doc = {"schema_version": 1, "commands": ["python"], "run_first": [QUICK], "long_commands": [SLOW],
            "test_file_commands": ["python runner.py"], "test_file_failures": {"python runner.py": entry}}
     for name, body in {"runner.py": RUNNER, "failing.txt": base_failing, "b/runner.py": RUNNER, "README.md": "base\n",
-                       "tempergraph.commands.json": json.dumps(doc)}.items():
+                       "tempergraph.commands.json": json.dumps(doc),
+                       "quick": ""}.items():  # a further word of the run-first command must be a file (RCM-B22)
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(body, encoding="utf-8")
     _commit(root, "base")

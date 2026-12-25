@@ -354,16 +354,19 @@ def test_rcm_ac19_failing_tests_are_run_by_name_with_the_declared_form(tmp_path:
 
     py = _declared(tmp_path / "py", commands=["python -m pytest"], test_file_commands=["python -m pytest"],
                    test_file_failures={"python -m pytest": entry("{command} -n 0 {names}")})
-    got = trace.run_named(py, "python -m pytest -q tests", ["tests/test_a.py::test_x"])
+    (py / "tests").mkdir()
+    got = trace.run_named(py, "python -m pytest tests", ["tests/test_a.py::test_x"])
     assert got == "python -m pytest -n 0 tests/test_a.py::test_x"
     web = _declared(tmp_path / "web", commands=["npm test"], test_file_commands=["cd web && npm test --"],
                     test_file_failures={"cd web && npm test --": entry("{command} {names}")})
-    assert trace.run_named(web, "cd web && npm test -- --watch=false", ["a"]) == "cd web && npm test -- a"
+    (web / "web").mkdir()
+    (web / "web" / "a.test.js").write_text("")
+    assert trace.run_named(web, "cd web && npm test -- a.test.js", ["a"]) == "cd web && npm test -- a"
     assert trace.run_named(web, "cd web && npm test --", ["a", "b"]) == "cd web && npm test -- a b"
 
 
 @pytest.mark.parametrize("command, listed, declared, run_named, name, by_name", [
-    ("python -m pytest -q tests", "python -m pytest", "python -m pytest", "{command} -n 0 {names}",
+    ("python -m pytest tests", "python -m pytest", "python -m pytest", "{command} -n 0 {names}",
      "tests/test_a.py::test_x", "python -m pytest -n 0 tests/test_a.py::test_x"),
     ("cd web && npm test --", "cd web && npm test --", "npm test", "{command} {names}", "a", "cd web && npm test -- a"),
 ], ids=["root", "folder"])
@@ -372,6 +375,7 @@ def test_rcm_ac19_the_code_check_runs_a_failing_test_by_name(tmp_path: Path, com
     # RCM-AC19: what the code check asks to run, with scripted runs
     scripted = importlib.import_module("test_failing_test_no_time")
     (tmp_path / "web").mkdir()
+    (tmp_path / "tests").mkdir()
     stand = scripted._Stand(tmp_path, None)
     _declared(tmp_path, commands=[declared], test_file_commands=[listed],
               test_file_failures={listed: {"names": r"^FAILED (\S+)", "exit_codes": [1], "run_named": run_named}})
@@ -396,13 +400,35 @@ def test_rcm_ac20_a_named_run_that_cannot_be_used_declares_none(tmp_path: Path) 
     for i, entry in enumerate(unusable):
         root = _declared(tmp_path / f"u{i}", commands=["python -m pytest"], test_file_commands=["python -m pytest"],
                          test_file_failures={"python -m pytest": entry})
-        assert trace.run_named(root, "python -m pytest -q", ["a"]) is None, entry
-        assert (trace.names_pattern(root, "python -m pytest -q") is None) == ("names" not in entry), entry
-        end = trace.declared_end(root, "python -m pytest -q")
+        assert trace.run_named(root, "python -m pytest", ["a"]) is None, entry
+        assert (trace.names_pattern(root, "python -m pytest") is None) == ("names" not in entry), entry
+        end = trace.declared_end(root, "python -m pytest")
         if "exit_codes" in entry:
             assert end is not None and tuple(end.exit_codes) == (1,), entry
         else:
             assert end is None, entry
+
+
+def test_rcm_ac22_a_command_with_further_words_is_not_run_by_name(tmp_path: Path) -> None:
+    # RCM-AC22
+    entry = {"names": r"^FAILED (\S+)", "exit_codes": [1], "run_named": "{command} {names}"}
+    py = _declared(tmp_path / "py", commands=["python -m pytest"], test_file_commands=["python -m pytest"],
+                   test_file_failures={"python -m pytest": entry})
+    (py / "tests").mkdir()
+    (py / "tests" / "test_a.py").write_text("")
+    assert trace.run_named(py, "python -m pytest -W error tests", ["a"]) is None
+    got = trace.run_named(py, "python -m pytest tests tests/test_a.py::test_x", ["a"])
+    assert got == "python -m pytest a"
+    web = _declared(tmp_path / "web", commands=["npm test"], test_file_commands=["cd web && npm test --"],
+                    test_file_failures={"cd web && npm test --": entry})
+    (web / "tests").mkdir()  # at the root only, not in the folder the command runs in
+    assert trace.run_named(web, "cd web && npm test -- tests", ["a"]) is None
+    listed = _declared(tmp_path / "listed", commands=["python -m pytest"],
+                       test_file_commands=["python -m pytest -W error", "python -m pytest"],
+                       test_file_failures={"python -m pytest -W error": entry, "python -m pytest": entry})
+    (listed / "tests").mkdir()
+    got = trace.run_named(listed, "python -m pytest -W error tests", ["a"])
+    assert got == "python -m pytest -W error a"
 
 
 def test_rcm_ac21_run_first_commands_are_read_with_their_folders(tmp_path: Path) -> None:
