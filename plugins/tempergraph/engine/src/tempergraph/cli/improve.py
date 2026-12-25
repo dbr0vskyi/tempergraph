@@ -810,10 +810,13 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
 
             specs = [_spec(env, a.workflow)] if a.workflow else list(env.catalog.specs.values())
             machine = os.environ.get("TEMPERGRAPH_AUTONOMY")
+            from tempergraph.improve.loop_reads import Reads
+
             listed: list[dict[str, Any]] = []
+            reads = Reads(root)  # IMD-B35: one holder for the call, each record file opened once
             for s in specs:  # CRV-B15: one read of a workflow's logs gives every cluster's current row
-                cs = prp.clusters(root, s.name)
-                now = rates.current_rates(root, s.name, s, cs)
+                cs = prp.clusters(root, s.name, reads=reads)
+                now = rates.current_rates(root, s.name, s, cs, reads)
                 listed += [{**c, "analysis": ana.summary(ana.newest(root, c["workflow"], c["cluster_id"])),
                             "current_rate": now[str(c["cluster_id"])]} for c in cs]
             doc: dict[str, Any] = {"schema_version": 1,

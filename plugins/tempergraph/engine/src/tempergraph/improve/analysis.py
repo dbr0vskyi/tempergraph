@@ -489,7 +489,8 @@ def _empty_body() -> dict[str, Any]:
             "sub_causes": []}
 
 
-def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None) -> dict[str, Any]:
+def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None,
+            *, reads: Any = None) -> dict[str, Any]:
     """CAN-B1 to CAN-B31: one read-only session on one cluster and the checked record, written under `improve/analyses/`.
     No code host is called; nothing outside the record and its session folder is written."""
     from tempergraph.constants import EXECUTOR_NAMES
@@ -500,8 +501,11 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
     ex_name = getattr(executor, "name", None)
     if ex_name not in EXECUTOR_NAMES:
         raise AnalysisRefused(f"improve analyse: unknown executor {ex_name!r}")
+    from tempergraph.improve.loop_reads import Reads
+
+    reads = reads if reads is not None else Reads(root)  # the clusters are asked for once and kept in the holder
     try:
-        cl = prp.cluster(root, wf, cluster_id)
+        cl = prp.cluster(root, wf, cluster_id, reads=reads)
     except ProposalError as exc:
         raise AnalysisRefused(str(exc)) from exc
     pkg = spec.package_root
@@ -511,9 +515,9 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
     cap = float(params.value("analysis.cap_usd"))
     if cap <= 0:
         raise AnalysisRefused("improve analyse: analysis.cap_usd is 0, so no session starts")
-    listed = next((c for c in prp.clusters(root, wf) if cluster_id in (c["cluster_id"], c.get("twin_of"))), cl)
+    listed = next((c for c in prp.clusters(root, wf, reads=reads) if cluster_id in (c["cluster_id"], c.get("twin_of"))), cl)
     fps = {str(x) for x in cl.get("findings") or ()}
-    findings = [f for f in prp._findings(root, wf) if str(f.get("fingerprint")) in fps]
+    findings = [f for f in prp._findings(root, wf, reads) if str(f.get("fingerprint")) in fps]
     runs = prp._member_runs(root, wf, cl)
     citable = [f"finding:{fp}" for fp in sorted(fps)] + [f"run:{r}" for r in runs]
     engine_side = _engine_side(cl)

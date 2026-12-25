@@ -127,7 +127,7 @@ def unreadable(root: Path) -> int:
     return n
 
 
-def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set[str]
+def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set[str], *, reads: Any = None
          ) -> tuple[dict[str, Any] | None, list[tuple[str, str]], bool]:
     """The top-ranked workflow-side cluster that a finding of the run belongs to, that is not in `done` and is open
     for a proposal: it has no live proposal, and its last proposal did not end with nothing new to read or change
@@ -141,7 +141,7 @@ def pick(root: Path, workflow: str, fingerprints: set[str], spec: Any, done: set
             mine.setdefault(prp.proposal_cluster(d), []).append(d)
     skipped: list[tuple[str, str]] = []
     seen = False
-    for c in prp.clusters(root, workflow):
+    for c in prp.clusters(root, workflow, reads=reads):
         cid = str(c["cluster_id"])
         # a cause is open to this run's step when a finding of the run is in it, or when a defect record is (LOP-B18)
         if c.get("side") != "workflow" or not (fingerprints & set(c.get("findings") or ()) or c.get("writer")):
@@ -264,6 +264,9 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 holding.enter_context(durability_lock.exclusive(lockdir / f"{wf}.lock", timeout_s=float("inf")))
                 with durability_lock.exclusive(lockdir / f"{wf}.pending.lock", timeout_s=60):
                     take_pending()
+        from tempergraph.improve.loop_reads import Reads
+
+        reads = Reads(root)  # IMD-B36: one holder for the pass, so a workflow's clusters are computed once
         while True:
             with durability_lock.exclusive(lockdir / f"{wf}.pending.lock", timeout_s=60):
                 take_pending()
@@ -271,7 +274,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
                 note("loop_skipped", step="propose", reason="daily_cap")
                 return out
             spec = load(package)
-            cl, passed, seen = pick(root, wf, prints, spec, done)
+            cl, passed, seen = pick(root, wf, prints, spec, done, reads=reads)
             for why, cid in passed:
                 note("loop_skipped", step="propose", reason=why, cluster=cid)
             if cl is None:

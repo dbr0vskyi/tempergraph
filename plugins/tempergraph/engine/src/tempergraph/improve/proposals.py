@@ -162,11 +162,12 @@ def cluster_key(f: Mapping[str, Any]) -> str:
     return _sha(f.get("side"), f.get("workflow"), f.get("unit"), cause)
 
 
-def saturation(root: Path, workflow: str, finding: Mapping[str, Any], version: str | None) -> int:
+def saturation(root: Path, workflow: str, finding: Mapping[str, Any], version: str | None,
+               reads: Reads | None = None) -> int:
     """SRV-B5, PRP-B12: the corroborated observations the cluster of `finding` holds on one workflow version, the
     sum of the `review_weight` of its member findings recorded on it."""
     key = cluster_key(finding)
-    return sum(int(f.get("review_weight") or 0) for f in _findings(root, workflow)
+    return sum(int(f.get("review_weight") or 0) for f in _findings(root, workflow, reads)
                if f.get("class") == "fault" and same_version(f.get("workflow_version"), version) and cluster_key(f) == key)
 
 
@@ -205,7 +206,19 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
              ) -> list[dict[str, Any]]:
     """Fault findings grouped and ranked by `repeat_cost_usd + label_value × label_weight`, twins folded
     under the side attributed first (PRP-B12). From the local ledger; the shared store is release 2. With a holder
-    the record files are taken from it, each opened once for the call (IMD-B32)."""
+    the record files are taken from it, each opened once for the call (IMD-B32), and the result is kept in it: a later
+    ask for the workflow gets the kept list (IMD-B36)."""
+    if reads is not None:
+        kept = reads.kept_clusters(workflow)
+        if kept is not None:
+            return kept
+        result = _clusters(root, workflow, now, reads)
+        reads.keep_clusters(workflow, result)
+        return result
+    return _clusters(root, workflow, now, None)
+
+
+def _clusters(root: Path, workflow: str, now: datetime | None, reads: Reads | None) -> list[dict[str, Any]]:
     from tempergraph.improve.reliability import read_labels
 
     now = now or datetime.now(UTC)
@@ -258,8 +271,8 @@ def clusters(root: Path, workflow: str, now: datetime | None = None, *, reads: R
     return sorted(shown, key=lambda c: (-c["score"], -c["runs"], c["cluster_id"]))
 
 
-def cluster(root: Path, workflow: str, cluster_id: str) -> dict[str, Any]:
-    for c in clusters(root, workflow):
+def cluster(root: Path, workflow: str, cluster_id: str, *, reads: Reads | None = None) -> dict[str, Any]:
+    for c in clusters(root, workflow, reads=reads):
         if c["cluster_id"] == cluster_id or c.get("twin_of") == cluster_id:
             return c if c["cluster_id"] == cluster_id else {**c, "cluster_id": cluster_id}
     raise ProposalError(f"no cluster {cluster_id!r} for {workflow}; `improve backlog {workflow}` lists them")

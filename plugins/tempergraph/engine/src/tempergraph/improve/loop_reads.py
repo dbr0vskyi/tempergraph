@@ -6,6 +6,10 @@ the clusters and their repeat cost and issues, the rates, the fix figures, the f
 open each file once between them whatever the number of workflows and clusters. A file that cannot be read reads as
 empty, as each reader did on its own. Nothing is written and nothing outlives the call.
 
+The holder also keeps the clusters of a workflow once they are computed (`keep_clusters`, `kept_clusters`), so that a
+workflow's clusters are computed once for the holder's life. The holder is made once for a call of `improve backlog` and
+once for a pass of the loop (IMD-B35 to IMD-B37).
+
 The parse is kept with the bytes: opening a file is cheap against parsing it, and a thread of a few clusters was parsed
 once per cluster before. A reader gets the one list a file parses to and must not change it.
 """
@@ -25,6 +29,14 @@ class Reads:
         self.root = root
         self._held: dict[Path, bytes | None] = {}
         self._parsed: dict[tuple[str, Path], list[dict[str, Any]]] = {}
+        self._clusters: dict[str, list[dict[str, Any]]] = {}
+
+    def kept_clusters(self, workflow: str) -> list[dict[str, Any]] | None:
+        """The clusters kept for a workflow, or None when none are kept yet."""
+        return self._clusters.get(workflow)
+
+    def keep_clusters(self, workflow: str, clusters: list[dict[str, Any]]) -> None:
+        self._clusters[workflow] = clusters
 
     def _bytes(self, path: Path) -> bytes | None:
         if path not in self._held:
