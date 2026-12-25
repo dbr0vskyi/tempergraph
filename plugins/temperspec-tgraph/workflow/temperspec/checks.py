@@ -3240,6 +3240,7 @@ RAN_NOTHING = re.compile(r"no tests? (?:ran|found|collected)|collected 0 items|e
                          r"unrecognized arguments|file or directory not found|no test files|"
                          r"^\S*python[\d.]*: No module named [^\s'\"]", re.I | re.M)
 RAN_SOME = re.compile(r"\b[1-9]\d* (?:passed|failed)\b", re.I)
+SKIPPED = re.compile(r"\b[1-9]\d* skipped\b", re.I)
 # RNS-B2: the interpreter's own line for a module it cannot find
 MODULE_MISSING = re.compile(r"^\S*python[\d.]*: No module named ([^\s'\"]+)", re.I | re.M)
 # ts-code-signature: failing test ids (pytest's summary lines, go's), else the first error line, its numbers left out
@@ -3251,6 +3252,12 @@ BASE_FACT = "base-failure-"
 def _ran_nothing(tail: Any) -> bool:
     text = str(tail or "")
     return RAN_NOTHING.search(text) is not None and RAN_SOME.search(text) is None
+
+
+def _only_skipped(tail: Any) -> bool:
+    """FTC-B8: an output that says tests were skipped and says that no test passed or failed."""
+    text = str(tail or "")
+    return SKIPPED.search(text) is not None and RAN_SOME.search(text) is None
 
 
 def _missing_module(tail: Any) -> str | None:
@@ -3434,7 +3441,8 @@ def _by_name(ctx: Any, cmd: str, run: Any, criterion: str, pattern: Any, gate: l
                           counts=f"{len(gate)}/0/none", fix=FIX_NO_TIME if _no_time(second) else FIX_COMMAND,
                           message=f"{head}: {cause}not compared: the second run {how}")
         found = set(traceability.failing_names(second, pattern))
-        counted_some = not _ran_nothing(second.tail) and (second.exit_code == 0 or bool(found.intersection(gate)))
+        counted_some = (not _ran_nothing(second.tail) and not _only_skipped(second.tail)
+                        and (second.exit_code == 0 or bool(found.intersection(gate))))
         kept = verification.SecondRun(gate, sorted(found), counted_some, {})
         if keep:
             verification.record_second(Path(ctx.workdir), identity, kept)

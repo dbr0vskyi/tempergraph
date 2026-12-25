@@ -1,4 +1,5 @@
-"""A second run by name is made only where the failing tests read account for the failures the output counts (FTC-B7). Stand-in runner of
+"""A second run by name is made only where the failing tests read account for the failures the output counts (FTC-B7),
+and a second run that only skipped tests counts none as passed (FTC-B8). Stand-in runner of
 `test_failing_test_second_run.py`, whose summary line is replaced by the one a case gives."""
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import test_failing_test_second_run as sr
 _env = sr._env
 LAST = 'print(f"{len(failed)} failed, {len(ran) - len(failed)} passed")'
 SUMMARY = 'print((read("summary.txt")[0] if not names else f"{len(failed)} failed, {len(ran) - len(failed)} passed"))'
+SKIPPING = 'print("1 skipped in 0.01s" if names else f"{len(failed)} failed, {len(ran) - len(failed)} passed")'
 
 
 def runner(line: str) -> dict[str, str]:
@@ -31,3 +33,9 @@ def test_ftc_b7_the_number_the_pattern_matches_is_checked_against_the_names_read
     assert bool(sr.by_name(tmp_path)) == by_name, sr.starts(tmp_path)
     assert ("pass" in sr.verdicts(res)) == by_name, res.evidence
 
+
+def test_ftc_b8_a_second_run_that_only_skipped_counts_nothing_as_passed(tmp_path: Path) -> None:
+    res = sr.gate(tmp_path, ["alpha"], flaky=["alpha"], extra=runner(SKIPPING))
+    assert sr.by_name(tmp_path) == [["alpha"]], sr.starts(tmp_path)
+    assert "pass" not in sr.verdicts(res) and "passed once" not in res.evidence, res.evidence
+    assert [n for side, n in sr.starts(tmp_path) if side == "base"] == [[]], sr.starts(tmp_path)

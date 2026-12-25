@@ -92,6 +92,7 @@ WHEN the second run finishes, having run a test, and it exits 0 or names a given
 - GIVEN a second run of `a` and `b` that names `b` and not `a` WHEN the code check reads it THEN `a` failed once and passed once and `b` stays failing
 - GIVEN a second run of `a` that exits 0 WHEN the code check reads it THEN `a` failed once and passed once
 - GIVEN a second run that runs no test, or exits non-zero and names no given test WHEN the code check reads it THEN no test is counted as passed, and the command is compared whole (FTC-B12)
+- GIVEN a second run that exits 0 and whose output says tests were skipped and says no test passed or failed WHEN the code check reads it THEN no test is counted as passed, and the command is compared whole (FTC-B12)
 
 ### FTC-B9 A test that failed once and passed once is named apart
 
