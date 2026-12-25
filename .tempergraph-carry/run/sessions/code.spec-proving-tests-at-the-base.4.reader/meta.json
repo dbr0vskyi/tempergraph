@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "code.spec-proving-tests-at-the-base.4.reader",
+  "kind": "reader",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/fr1/sessions/code.spec-proving-tests-at-the-base.4.reader/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-25T06:40:05.898Z",
+  "ended_at": "2026-12-25T06:40:17.100Z",
+  "session_id": "9b2bf15a-4e41-4982-b6f4-45fe6b594b91",
+  "model": "claude-sonnet-5-6",
+  "pgid": 115134,
+  "cli_version": "2.1.357"
+}

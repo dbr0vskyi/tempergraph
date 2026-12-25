@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "unit": "discovery",
+  "item": null,
+  "visit": 2,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-dis-gaps",
+      "evidence": "UNMET: G9's only document is the new record, and its `Current state` is false of a file it cites. Line 13 of plugins/temperspec-tgraph/docs/adr/a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md says: \"This repository declares no reading of failing test names (RCM-B16 of `.../failing-test-declarations.spec.md`; `tempergraph.commands.json`).\" But tempergraph.commands.json…",
+      "fix": "Reword line 13 to say that on the base branch this repository declares no reading of failing test names, matching lines 11-12.",
+      "status": "UNMET",
+      "place": "plugins/temperspec-tgraph/docs/adr/a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md:13",
+      "marks": {},
+      "clipped": true
+    }
+  ],
+  "grades": [
+    {
+      "criterion": "ts-dis-gaps",
+      "severity": "blocker",
+      "status": "UNMET",
+      "evidence": "G9's only document is the new record, and its `Current state` is false of a file it cites. Line 13 of plugins/temperspec-tgraph/docs/adr/a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md says: \"This repository declares no reading of failing test names (RCM-B16 of `.../failing-test-declarations.spec.md`; `tempergraph.commands.json`).\" But tempergraph.commands.json lines …",
+      "place": "plugins/temperspec-tgraph/docs/adr/a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md:13",
+      "fix": "Reword line 13 to say that on the base branch this repository declares no reading of failing test names, matching lines 11-12.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/temperspec-tgraph/docs/adr/a-failing-test-is-settled-by-running-it-again-by-name-and-at-the-base.adr.md": "bf4d69029ffdfb23"
+      }
+    }
+  ]
+}

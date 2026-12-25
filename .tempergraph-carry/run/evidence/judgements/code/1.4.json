@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 4,
+  "blockers": [],
+  "grades": [
+    {
+      "criterion": "ts-code-lean",
+      "severity": "warning",
+      "status": "UNMET",
+      "evidence": "Leads, all in plugins/temperspec-tgraph/tests. Duplicate: test_failing_test_second_run.py:153 has the same entry, input and fail assertion as :159 (line 167). Duplicate: test_failing_test_base_by_name.py:105 repeats the no-base-run assertion of test_failing_test_second_run.py:145 (line 150). Pinned (only searches document text): test_code_base.py:332. Pinned (exact message wording): test_failing_…",
+      "place": "plugins/temperspec-tgraph/tests/test_failing_test_second_run.py:153; test_failing_test_base_by_name.py:21,105; test_code_base.py:332; test_failing_test_counts.py:71; test_failing_test_no_time.py:111,184",
+      "fix": "Warning only: fold the two duplicates into their twins; the pinned assertions are for the reviewer to judge.",
+      "marks": {},
+      "clipped": true,
+      "given": {
+        "evidence": true,
+        "place": true,
+        "fix": true
+      },
+      "files": {
+        "plugins/temperspec-tgraph/tests/test_failing_test_second_run.py": "f8258d7d5116a655"
+      }
+    }
+  ]
+}
