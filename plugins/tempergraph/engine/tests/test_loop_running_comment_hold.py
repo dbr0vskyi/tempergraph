@@ -12,6 +12,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.improve import filing
 from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
@@ -96,3 +98,26 @@ def test_a_finding_with_key_ids_and_one_without_make_one_issue(tmp_path: Path) -
              for failed in ("c1", "c1,c2")]  # the first names no key id (its cause names `c1`), the second has `c1` and `c2`
     assert [p.wait(timeout=240) for p in procs] == [0, 0]
     assert len(json.loads((tmp_path / "host.json").read_text())["issues"]) == 1
+
+
+def test_a_waiting_edit_and_a_waiting_keyed_create_take_their_holds(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # OVL-AC5
+    from tempergraph.durability import lock
+
+    monkeypatch.setattr(filing, "CAUSE_HOLD_FOLDER", tmp_path / "holds")
+    taken: list[str] = []
+    real = lock.exclusive
+
+    def spy(path: Path, timeout_s: float = 60.0) -> Any:
+        taken.append(str(path.relative_to(tmp_path / "holds")))
+        return real(path, timeout_s)
+
+    monkeypatch.setattr(lock, "exclusive", spy)
+    box = Outbox.at(tmp_path / "root")
+    box.add({"op": "edit_comment", "repo": REPO, "number": 1, "comment_id": 5, "body": "x"})
+    keyed = finding(["a", "b"], cause="judge_blocked:c1")
+    box.add({"op": "create", "repo": REPO, "title": "t", "body": f"<!-- tempergraph:cause={filing.cause_key(keyed)} -->",
+             "keyless_cause_key": filing.cause_ids.plain_key(keyed), "labels": [], "fingerprint": "f" * 16})
+    filing.file([], MemoryCodeHost(), box, issue_cap=None)
+    assert any(t.startswith("running-comment/") for t in taken)
+    assert sum(1 for t in taken if not t.startswith("running-comment/")) == 2  # the keyed cause and its plain key

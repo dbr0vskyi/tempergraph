@@ -2428,6 +2428,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 for ln in str(e.get("body") or "").splitlines():
                     if ln.startswith("<!-- tempergraph:cause=") and ln.endswith(" -->"):
                         pairs.add((str(e["repo"]), ln[len("<!-- tempergraph:cause="):-len(" -->")]))
+                if e.get("keyless_cause_key"):  # OVL-B3: a waiting keyed create is held as its cause without key ids too
+                    pairs.add((str(e["repo"]), str(e["keyless_cause_key"])))
+        waiting_repos = {str(e["repo"]) for e in outbox.entries()
+                         if e.get("repo") and e.get("op") in ("create", "comment", "edit_comment")}
         cause_folder = CAUSE_HOLD_FOLDER
         with contextlib.suppress(OSError):
             cause_folder.mkdir(parents=True, exist_ok=True, mode=0o1777)
@@ -2440,7 +2444,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 held.enter_context(lock.exclusive(cause_folder / (name + ".lock")))
             except (lock.LockHeld, OSError):
                 unheld.add((repo, key))  # OVL-B1: this cause waits
-        for repo in sorted({r for r, _ in pairs}):  # OVL-B3: then one hold for each repository's running comments
+        for repo in sorted({r for r, _ in pairs} | waiting_repos):  # OVL-B3: then one hold for each repository's running comments
             name = re.sub(r"[^A-Za-z0-9._-]", "-", repo) + ".lock"
             with contextlib.suppress(lock.LockHeld, OSError):  # a hold not got within its wait is not waited for again
                 held.enter_context(lock.exclusive(cause_folder / "running-comment" / name))

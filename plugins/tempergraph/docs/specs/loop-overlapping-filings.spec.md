@@ -46,6 +46,7 @@ WHEN a filing writes or edits the running comment of an issue (SAC-B2) THE loop 
 
 - GIVEN two processes that each sight a different cause on one open issue at one moment WHEN both end THEN the issue holds one running comment of the loop
 - GIVEN a finding with key ids and one of the same cause with none, filed at one moment by two processes WHEN both end THEN one issue holds both (the hold of a cause with key ids is also taken on its cause without them)
+- GIVEN a waiting edit or added comment, or a waiting create of a cause with key ids, in the outbox WHEN a filing delivers it THEN it takes the repository's hold, and a waiting keyed create also the hold of its cause without key ids
 - GIVEN two filings on different repositories WHEN both run THEN neither waits for the other's hold
 
 ## Acceptance criteria
@@ -55,3 +56,4 @@ WHEN a filing writes or edits the running comment of an issue (SAC-B2) THE loop 
 - OVL-AC2 (OVL-B1): Against a memory code host, a filing that cannot hold the cause of a waiting create it would deliver sends nothing for that cause, leaves the entry in the outbox with the note `cause_held` and sends its other causes
 - OVL-AC3 (OVL-B3): With two real processes and a memory code host kept in one file, two causes sighted at once on one open issue leave one running comment
 - OVL-AC4 (OVL-B3, CID-B3): With two real processes, a finding with key ids and one of the same cause with none filed at once open one issue
+- OVL-AC5 (OVL-B3): A filing that delivers a waiting edit and a waiting keyed create takes the repository's hold and the holds of the keyed cause and of its plain key
