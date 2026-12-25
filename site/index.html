@@ -41,7 +41,7 @@
     <div class="h-hero-grid">
       <div class="h-pitch">
         <p>tempergraph is an open-source engine for AI work you do more than once. An agent does each step. Then a script, a second model or you check the result, and the next step waits until it passes or you let it through.</p>
-        <p>You write down what “good” means. The engine holds every run to it.</p>
+        <p>You write down what “good” means for the job, once.</p>
         <div class="ctas">
           <a class="btn btn-dark" href="#start">Run your first workflow</a>
           <a class="btn btn-line" href="#problem">Why you’d need it</a>
@@ -81,38 +81,38 @@
 <section id="problem">
   <div class="wrap">
     <div class="h-head">
-      <h2>“Check your work” is a request.</h2>
-      <p>The agent decides whether it did. So people start building around it: a script that runs the tests, then a second reviewer, then a limit, then a log. None of it is hard alone. Together it’s a project, and it has nothing to do with the work you wanted done.</p>
-      <p>These are the parts you end up with. tempergraph is all of them, already connected.</p>
+      <h2>Telling an agent to check its work isn’t a check.</h2>
+      <p>The agent still decides whether it did. So you add a script that runs the tests after it. Then a second reviewer, because the first one misses things. Then a retry limit, after the night it ran until morning. By then you’re maintaining a small system instead of doing the job you wanted automated.</p>
+      <p>tempergraph is that system. These are its parts, and what each one is for.</p>
     </div>
     <div class="parts" id="how">
       <div class="part">
         <p class="part-why">It skips the step you asked for.</p>
-        <div><h3 class="by-script">A check</h3><p>A script that runs after the agent every time. It costs no model money, and nobody can talk it out of a result. It settles whatever a rule can settle: the file exists, the tests pass, the headings are there.</p></div>
+        <div><h3 class="by-script">A check</h3><p>A script the engine runs after the agent, every time, at no model cost. It answers yes-or-no questions: does the file exist, do the tests pass, are the four headings there?</p></div>
       </div>
       <div class="part">
         <p class="part-why">Everything is there, and it’s wrong.</p>
-        <div><h3 class="by-judge">A judge</h3><p>A separate model session that reads the result against what you wrote down as good. It didn’t do the work, treats the agent’s own report as claims to verify, and can’t edit anything. It handles what a rule can’t: “does this sentence match that change?”</p></div>
+        <div><h3 class="by-judge">A judge</h3><p>A separate model session that reads the result against what you wrote down as good. It didn’t do the work, treats the agent’s own report as claims to verify, and can’t edit anything. You use it where a script is no help, such as “does this sentence match that change?”</p></div>
       </div>
       <div class="part">
         <p class="part-why">It fails. Now what?</p>
-        <div><h3>A gate</h3><p>A fixed rule that turns the findings into one move: go on, try again with the findings in hand, go back to an earlier step, or stop and ask you. The judge can say where the fault is. The rule decides the move.</p></div>
+        <div><h3>A gate</h3><p>A fixed rule reads the findings and picks the next move: go on, try again with the findings, go back to the step at fault, or stop and ask you.</p></div>
       </div>
       <div class="part">
         <p class="part-why">It runs all night.</p>
-        <div><h3>Limits</h3><p>On tries, on trips back and on spending. When the tries run out, the run asks you. At the spending cap it stops, and you can raise the cap and go on. It keeps its place either way, so tomorrow is fine.</p></div>
+        <div><h3>Limits</h3><p>When a step has used up its tries, the run stops and asks you. At the spending cap it stops too, and goes on only if you raise the cap. It keeps its place, so you can answer tomorrow.</p></div>
       </div>
       <div class="part">
         <p class="part-why">Someone asks why this was accepted.</p>
-        <div><h3>A record</h3><p>Every session, check, verdict, answer and cost, in files on your machine. You can see what checked each result and who said yes.</p></div>
+        <div><h3>A record</h3><p>Files on your machine that say what each session did and cost, what checked it, and who let it through.</p></div>
       </div>
       <div class="part">
         <p class="part-why">The judge gets it wrong too.</p>
-        <div><h3 class="by-judge">Scoring</h3><p>This scores the judge, not the work. You mark some of its verdicts right or wrong, and the engine shows how often it agrees with you. Until it passes a set bar, the judge is labelled “uncalibrated”. <em>Built, early: none of our own judges has earned a score yet.</em></p></div>
+        <div><h3 class="by-judge">Scoring</h3><p>A score for the judge itself. You mark some of its verdicts right or wrong, and the engine shows how often it agrees with you. Until it passes a set bar it’s labelled “uncalibrated”. <em>Built, but none of my own judges has passed yet.</em></p></div>
       </div>
       <div class="part">
-        <p class="part-why">You changed the prompt. Is it better, or just different?</p>
-        <div><h3>Evals</h3><p>You keep a few example jobs with known answers and run the old version and the new one on them, so you compare results instead of impressions. <em>Built, early: we’ve barely used them on real work.</em></p></div>
+        <p class="part-why">You changed the prompt. Did it help?</p>
+        <div><h3>Evals</h3><p>You keep a few example jobs with known answers, run the old version and the new one on them, and compare. <em>Built, but I’ve barely used it on real work.</em></p></div>
       </div>
     </div>
   </div>
@@ -145,22 +145,22 @@ AC 3 | done
 <section id="features">
   <div class="wrap">
     <div class="h-head">
-      <h2>What changes from job to job is what “good” means.</h2>
-      <p>A workflow tells the engine the steps and what good means after each one. The engine itself knows nothing about release notes or code. So the parts above come with every workflow, and you don’t build them again for the next job.</p>
+      <h2>Release notes, a stale guide, a coding task: one engine.</h2>
+      <p>A workflow lists the steps and what good means after each one. The engine knows nothing else about the job, so the parts above come with every workflow you write. Three exist today. The weekly report is an idea, to show what you’d write down for a job with no code in it.</p>
     </div>
     <div class="scroll-x" tabindex="0" role="region" aria-label="Workflows compared">
     <table class="jobs">
-      <thead><tr><td></td><th scope="col">Release notes</th><th scope="col">Refresh a document</th><th scope="col"><a href="temperspec/index.html">Task to pull request</a></th><th scope="col" class="yours">Yours</th></tr></thead>
+      <thead><tr><td></td><th scope="col">Release notes</th><th scope="col">Refresh a document</th><th scope="col"><a href="temperspec/index.html">Task to pull request</a></th><th scope="col" class="yours">Weekly report <small>not built</small></th></tr></thead>
       <tbody>
-        <tr><th scope="row">Steps</th><td data-job="Release notes">Write the notes</td><td data-job="Refresh a document">Outline, rewrite, review</td><td data-job="Task to pull request">Triage, specs, plan, code, review</td><td class="yours" data-job="Yours">Whatever the job needs</td></tr>
-        <tr><th scope="row" class="by-script">A script decides</th><td data-job="Release notes">The four headings are there, in order</td><td data-job="Refresh a document">No heading was lost</td><td data-job="Task to pull request">The tests that prove each criterion exist and pass</td><td class="yours" data-job="Yours">What a rule can settle</td></tr>
-        <tr><th scope="row" class="by-judge">A judge decides</th><td data-job="Release notes">Every entry matches its change; none is missing</td><td data-job="Refresh a document">Every rewritten statement is true of the repository today</td><td data-job="Task to pull request">The specs, plan and code do what the task asked</td><td class="yours" data-job="Yours">What needs reading to judge</td></tr>
-        <tr><th scope="row" class="by-you">You decide</th><td data-job="Release notes">What the judge can’t confirm</td><td data-job="Refresh a document">Whether each section is ready to keep</td><td data-job="Task to pull request">Questions only the owner can answer, and the merge</td><td class="yours" data-job="Yours">What you won’t delegate</td></tr>
-        <tr><th scope="row">So far</th><td data-job="Release notes">Example, run for real a few times</td><td data-job="Refresh a document">Example, run for real a few times</td><td data-job="Task to pull request">111 tasks on this project</td><td class="yours" data-job="Yours"><a href="build-a-workflow/index.html">Build it</a></td></tr>
+        <tr><th scope="row">Steps</th><td data-job="Release notes">Write the notes</td><td data-job="Refresh a document">Outline, rewrite, review</td><td data-job="Task to pull request">Triage, specs, plan, code, review</td><td class="yours" data-job="Weekly report (not built)">Collect the numbers, write, review</td></tr>
+        <tr><th scope="row" class="by-script">A script decides</th><td data-job="Release notes">The four headings are there, in order</td><td data-job="Refresh a document">No heading was lost</td><td data-job="Task to pull request">The tests that prove each criterion exist and pass</td><td class="yours" data-job="Weekly report (not built)">Every figure matches the source sheet</td></tr>
+        <tr><th scope="row" class="by-judge">A judge decides</th><td data-job="Release notes">Every entry matches its change; none is missing</td><td data-job="Refresh a document">Every rewritten statement is true of the repository today</td><td data-job="Task to pull request">The specs, plan and code do what the task asked</td><td class="yours" data-job="Weekly report (not built)">The summary says what the figures say</td></tr>
+        <tr><th scope="row" class="by-you">You decide</th><td data-job="Release notes">What the judge can’t confirm</td><td data-job="Refresh a document">Whether each section is ready to keep</td><td data-job="Task to pull request">Questions only the owner can answer, and the merge</td><td class="yours" data-job="Weekly report (not built)">Whether it goes out</td></tr>
+        <tr><th scope="row">So far</th><td data-job="Release notes">Example, run for real a few times</td><td data-job="Refresh a document">Example, run for real a few times</td><td data-job="Task to pull request">111 tasks on this project</td><td class="yours" data-job="Weekly report (not built)"><a href="build-a-workflow/index.html">How to build one</a></td></tr>
       </tbody>
     </table>
     </div>
-    <p class="h-after">It suits work an agent can do with files and commands, where you can say what a good result looks like. A weekly report, a contract summary or a support reply fits that description, but nobody has built one yet.</p>
+    <p class="h-after">It fits work that an agent can do with files and commands, and whose result you can describe. The three real ones work on a git repository, but a run can also live in a plain folder.</p>
   </div>
 </section>
 
@@ -169,14 +169,14 @@ AC 3 | done
     <div>
       <h2>It’s an engine you build on.</h2>
       <h3>Not a factory</h3>
-      <p>A factory takes tickets in and hands products out. tempergraph is a layer below that: the engine you’d build one on, if a factory is what you want.</p>
-      <h3>Not a black box</h3>
-      <p>A workflow is a folder of plain files. The prompts, the criteria, the scripts and the judge’s instructions are yours to read and change. The file shown here is a complete judge.</p>
-      <h3>Nothing to buy</h3>
+      <p>You decide what “good” means. tempergraph lets you build the workflows that hold agents to it, by your standards. If those are factories, you could call it a meta factory: a factory for building your own.</p>
+      <h3>Every part is a file you can open</h3>
+      <p>That goes for prompts, criteria, checks and the judge’s instructions. The one shown here is a whole judge. If it’s too strict for you, edit it.</p>
+      <h3>Free, but the model isn’t</h3>
       <p>There’s no account and no paid tier. Steps run in your own Claude Code and count against your plan or API bill. A small release-notes run cost about $0.16 with its review. A coding task with the pull-request workflow had a median of about $20, at list price.</p>
       <p class="h-small">Claude Code is the only agent it can run today. Others are planned.</p>
       <h3>Know this before your first run</h3>
-      <p>By default, tempergraph files problems it finds as GitHub issues, from your account. For the task-to-pull-request workflow they go to our public repository. They hold ids, numbers, the task’s name and machine details, never your prompts or code. <code>--dry-run</code> turns it off for a run.</p>
+      <p>By default, tempergraph files problems it finds as GitHub issues, from your account. For the task-to-pull-request workflow they go to the public tempergraph repository. They hold ids, numbers, the task’s name and machine details, never your prompts or code. <code>--dry-run</code> turns it off for a run.</p>
     </div>
     <div class="files" data-files>
       <div class="files-bar" role="group" aria-label="Files of the release-notes workflow">
@@ -225,17 +225,21 @@ its change.</pre>
 </section>
 
 <section id="improve">
-  <div class="wrap">
-    <div class="h-head">
-      <h2>Every run leaves something to learn from.</h2>
-      <p>The aim is a workflow that needs you less over time. That takes a record of what went wrong and a fixed idea of good, and a chat keeps neither. Here is how far it has come.</p>
+  <div class="wrap h-improve">
+    <div>
+      <h2>Does it improve itself? Partly.</h2>
+      <p>This is the part I’m building it for: a workflow that needs me less each month.</p>
+      <p><strong>Today it finds its own problems.</strong> After a run, the engine groups what went wrong by cause and files the ones that pass its rules as GitHub issues. It has filed about 60 on this project. At least three fixes trace back to them.</p>
+      <p><strong>Once, it drafted the fix.</strong> Agents kept re-running the whole test suite by hand, which is slow. I started the drafting myself, and it changed two lines of its own prompt.</p>
+      <p><strong>It hasn’t yet proved that a change helped.</strong> The part that runs the old version against the new one on the same cases is built, and has never been used on real work. Whatever it proposes, you decide what gets merged.</p>
+      <p><a href="docs/improving-workflows/index.html">How the improvement loop works</a></p>
     </div>
-    <ol class="ladder">
-      <li><h3>It finds and files its own problems</h3><p class="when">Works today</p><p>After a run, the engine groups what went wrong by cause and files the ones that matter as issues. It has filed about 60 on this project, and at least three fixes trace back to them.</p></li>
-      <li><h3>It drafts the change</h3><p class="when">Happened once, started by hand</p><p>Agents kept re-running the whole test suite by hand, so it changed two lines of its own prompt. Before, 10 of 29 runs did it. After, 0 of 6. Promising, but too few to call a win, and another change may have helped.</p></li>
-      <li><h3>It proves the change is better</h3><p class="when">Built, not yet used on real work</p><p>Old version against new, on the same cases, inside a spending cap. You decide what gets merged, always.</p></li>
-    </ol>
-    <p class="h-after"><a href="docs/improving-workflows/index.html">How the improvement loop works</a></p>
+    <figure class="dots">
+      <figcaption><b>Runs where an agent re-ran the whole suite by hand</b></figcaption>
+      <div><span>Before the change: 10 of 29</span><p role="img" aria-label="10 of 29 runs"><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i class="hit"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
+      <div><span>After: 0 of 6</span><p role="img" aria-label="0 of 6 runs"><i></i><i></i><i></i><i></i><i></i><i></i></p></div>
+      <p class="h-small">Six runs are too few to call it a win, and another change in the same days may have helped. Counted on 2 December 2026.</p>
+    </figure>
   </div>
 </section>
 
@@ -243,7 +247,7 @@ its change.</pre>
   <div class="wrap">
     <div class="h-head">
       <h2>4,518 decisions, and where each one went.</h2>
-      <p>We build tempergraph with tempergraph. This is every gate decision in 111 coding tasks, 25 November to 9 December, computed from the records those runs left.</p>
+      <p>I build tempergraph with its own coding workflow. These are all the gate decisions from 111 tasks, 25 November to 9 December, counted from the run records.</p>
     </div>
     <div class="flow" role="img" aria-label="3,437 went on to the next step, 724 tried again with the findings, 169 went back to an earlier step, 188 stopped to ask.">
       <span style="flex:3437"></span><span style="flex:724"></span><span style="flex:169"></span><span style="flex:188"></span>
@@ -254,7 +258,7 @@ its change.</pre>
       <div><dt>169</dt><dd>went back to an earlier step</dd></div>
       <div><dt>188</dt><dd>stopped to ask</dd></div>
     </dl>
-    <p class="h-after">An agent we put in charge answered the questions here. A pass means the checks found nothing that blocks, or that whoever was asked let it through. It doesn’t prove the work is right, and some defects still slipped past. <a href="stats/index.html">See the run statistics</a> or <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats">the raw records</a>.</p>
+    <p class="h-after">An agent I put in charge answered those 188 questions. A pass means the checks found nothing that blocks, or that it was let through after a question. Some defects still got past. <a href="stats/index.html">See the run statistics</a> or <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats">the raw records</a>.</p>
   </div>
 </section>
 
@@ -262,14 +266,14 @@ its change.</pre>
   <div class="wrap h-fit">
     <div class="h-head">
       <h2>Do you need it?</h2>
-      <p>Often you don’t. It earns its cost when the same job comes back, other people rely on the result, and you have your own idea of good.</p>
+      <p>Often you don’t. It’s for a job that comes back every week, where someone else relies on the result and you’d otherwise check it by hand.</p>
     </div>
     <dl class="fit">
-      <div><dt>A one-off task you’ll read yourself</dt><dd>One Claude Code session. Across three coding tasks our workflow cost $66 in total, a single session on a stronger model about $18, and we saw no clear gain in quality. The extra pays for the same checks every time and a record of them.</dd></div>
+      <div><dt>A one-off task you’ll read yourself</dt><dd>One Claude Code session. I compared them on three coding tasks: my workflow cost $66 in total, single sessions on a stronger model about $18, and I saw no clear gain in quality.</dd></div>
       <div><dt>A ready method for building software</dt><dd><a href="https://github.com/bmad-code-org/BMAD-METHOD">BMAD</a>, also free and open source.</dd></div>
       <div><dt>A hosted platform for a team’s coding agents</dt><dd><a href="https://www.warp.dev/factories">Warp Factories</a> or <a href="https://factory.com/">Factory</a>.</dd></div>
       <div><dt>Full control, and you’ll write the gates yourself</dt><dd><a href="https://docs.langchain.com/oss/python/langgraph/overview">LangGraph</a>, which tempergraph is built on.</dd></div>
-      <div class="us"><dt>A job you repeat, held to your own standard</dt><dd>tempergraph.</dd></div>
+      <div class="us"><dt>A job you repeat, held to your own standard</dt><dd>tempergraph. You pay more per run for the same checks every time and a record of them.</dd></div>
     </dl>
   </div>
 </section>
@@ -310,8 +314,9 @@ LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergra
     <div>
       <h2>Who’s behind this</h2>
       <!-- author: yevhenii -->
-      <p>Hi, I’m Yevhenii. Getting models to do the work was never the hard part for me. Knowing when to trust the result was. If you have to review everything, the speed is gone. If you review nothing, you’re guessing.</p>
-      <p>I wanted something that settles what it can and shows me where my attention is needed. I couldn’t find it, so I’m building it in the open, mostly with its own workflow.</p>
+      <p>Hi, I’m Yevhenii. Chaining model calls was never the hard part. Trusting the result was.</p>
+      <p>Speed you can’t trust isn’t speed: if every result needs a full review, you drown in reviews and the gain is gone. Trust shouldn’t be blind either. What you need is to know where your attention is needed, so you spend it where it counts.</p>
+      <p>The plan is to temper a workflow on your own machine until it needs you less and less, then move it into the pipeline.</p>
       <p id="roadmap"><a href="https://github.com/dbr0vskyi/tempergraph/issues">What’s planned</a> is in GitHub issues.</p>
     </div>
     <div class="latest">

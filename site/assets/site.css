@@ -819,6 +819,7 @@ table.args td:first-child code { overflow-wrap: normal; }
 .jobs thead th { font: 600 19px/1.25 var(--display); }
 .jobs tbody th { font-weight: 650; white-space: nowrap; color: var(--by, var(--ink)); padding-right: 32px; }
 .jobs td { color: var(--ink-2); width: 21%; }
+.jobs small { display: block; font: 550 14px var(--sans); color: var(--ink-3); }
 .jobs .yours { background: var(--surface); padding-left: 18px; color: var(--ink); }
 
 .h-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 80px); align-items: start; }
@@ -830,13 +831,13 @@ table.args td:first-child code { overflow-wrap: normal; }
 .files pre { margin: 0; padding: 20px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 1.65; min-height: 22em; }
 .files > p { font-size: 14px; margin: 0; padding: 12px 20px; border-top: 1px solid var(--line); }
 
-.ladder { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 4vw, 52px); }
-.ladder li { border-top: 6px solid var(--ink); padding-top: 18px; }
-.ladder li:nth-child(2) { border-image: linear-gradient(90deg, var(--ink) 33%, var(--line-2) 33%) 1; }
-.ladder li:nth-child(3) { border-color: var(--line-2); }
-.ladder h3 { font-size: 22px; line-height: 1.25; }
-.ladder p { color: var(--ink-2); margin: 0; }
-.ladder .when { color: var(--ink); font-weight: 650; margin-bottom: 10px; }
+.h-improve { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(32px, 6vw, 88px); align-items: end; }
+.h-improve strong { font-weight: 650; }
+.dots figcaption { margin: 0 0 18px; font-size: 16px; color: var(--ink); }
+.dots div { margin-bottom: 20px; }
+.dots div p { display: flex; flex-wrap: wrap; gap: 7px; margin: 8px 0 0; }
+.dots i { width: 20px; height: 20px; border: 2px solid var(--ink-3); border-radius: 50%; }
+.dots .hit { background: var(--ember); border-color: var(--ember); }
 
 .flow { display: flex; gap: 3px; height: 72px; }
 .flow span:nth-child(1), .flow-key div:nth-child(1) { --c: var(--ink-3); }
@@ -870,9 +871,8 @@ table.args td:first-child code { overflow-wrap: normal; }
 .h-by .latest { margin-top: 0; }
 
 @media (max-width: 900px) {
-  .h-hero-grid, .h-story, .h-open, .h-fit, .h-start, .h-by { grid-template-columns: minmax(0, 1fr); }
+  .h-hero-grid, .h-improve, .h-story, .h-open, .h-fit, .h-start, .h-by { grid-template-columns: minmax(0, 1fr); }
   .files { position: static; }
-  .ladder { grid-template-columns: minmax(0, 1fr); }
   .files pre { min-height: 0; }
 }
 @media (max-width: 640px) {
