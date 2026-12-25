@@ -90,13 +90,12 @@ specs: [plugins/temperspec-tgraph/docs/specs/failing-test-comparison.spec.md, pl
 - Reach: the engine's `run/commands.py` is not changed. It refuses a command word with a leading `/` or a part `..`, so such a failing name gets no named run (FTC-B7, R3).
 - Words after the entry's command (R2) and the kept cases that ran such a command by name (rows 1.2, 1.3). Names where the base fails some (R1, rows 2.9, 2.20). `{command}` in the README and the change note (rows 5.7, 5.8). Where passed-again names are kept (R15, row 3.8). No minimum seconds for a run alone (R6).
 - A listed command that itself holds a test selection runs it too in a named run: the record's risk, the declaration's duty, no requirement. A second run naming a test it was not given: ignored (section 0 step 4).
-- A gate run killed at its limit keeps the no-time wording: no comparison was made because no time was left to finish a run (ts-code-notime, AC 5), and the engine pauses on a killed command, so a person sees it (R8).
+- A gate run killed at its limit has its own wording and fix (ts-code-hang, added at the landing review): it did not finish within its limit, and the fix asks whether the change makes it hang. The no-time wording is kept for a second run or a comparison not made (ts-code-notime, AC 5). The engine pauses on a killed command, so a person sees the words (R8).
 - A whole base run reused with `observe.check_output = off` has no output to read: FTC-B18 is about runs judged by a second run only, so no requirement. VCG-B5 counts second runs and runs alone, as they are started processes (R13, the tally).
 
 **For the owner to confirm**
 
 - With `names` declared here, a failing CI answer, which names no test, is a retry even where the base fails too (FTC-B12, FTC-B15, FTC-AC16).
-- A gate run killed at its limit is told "do not change code for it" also when the change itself made the command hang (review finding 4, kept as built).
 - A run-first command whose failure a `proceed` answer already covers passes, so it holds no long command back at the later gate (VCG-B14, ts-code-answered).
 - The engine stores 20 facts for a check. Ten recorded commands fill them all, so an eleventh failed command of the same check would have neither a record, as today, nor counts.
 
