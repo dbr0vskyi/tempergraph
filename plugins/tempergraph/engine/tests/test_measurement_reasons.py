@@ -17,10 +17,14 @@ from tempergraph.cli.main import main
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import answer, standin
+from tempergraph.improve import suites
 from tempergraph.package.loader import load
-from tempergraph.store.layout import ensure_state_root
+from tempergraph.store.layout import state_root_path
 
 from .fixtures.packages import DECLARATION, minimal_package, write
+from .test_eval_suites import MET, drafts, reg, state, step_case
+from .test_eval_suites import package as suite_package
+from .test_run import judge
 
 MARKER = "MARKER-zq7"
 ORDER = ("rn-sections", "rn-faithful")
@@ -166,30 +170,56 @@ def test_reasons_print_the_pairs_graded_otherwise_by_the_rule_of_each_variant(re
                                               ("code", "base", "rn-sections", "UNMET")], key=str)
 
 
-def aged(path: Path, days: float) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("{}\n", encoding="utf-8")
+class Killed(BaseException):
+    """The process dies inside a session."""
+
+
+def kill(req: SessionRequest) -> SessionResult:
+    raise Killed
+
+
+def files_under(folder: Path) -> set[Path]:
+    return {p for p in folder.rglob("*") if p.is_file()}
+
+
+def age(paths: set[Path], days: float) -> None:
     at = time.time() - days * 86_400
-    os.utime(path, (at, at))
-    return path
+    for path in paths:
+        os.utime(path, (at, at))
 
 
 def test_prune_removes_kept_records_once_past_the_evidence_period(repo: Path, tmp_path: Path) -> None:
     # LOS-AC8 (LOS-B22, LOS-B7), AC 4
     pkg = package(tmp_path)
-    root = ensure_state_root(repo / ".tempergraph")
+    step_case(tmp_path / "demo", "one", trials=1)
+    demo = suite_package(tmp_path / "demo")
+    root = state_root_path(repo)
     kept = root / "evals" / "kept"
-    old = [aged(kept / "judge" / "m1" / "measurement.json", 91), aged(kept / "judge" / "m1" / "1.json", 91),
-           aged(kept / "judge" / "m2" / "1.json", 91),  # an interrupted one: no `measurement.json` beside it
-           aged(kept / "trials" / "r1" / "given" / "a" / "notes.md", 91)]
-    young = [aged(kept / "judge" / "m3" / "1.json", 89), aged(kept / "trials" / "r1" / "material.json", 89)]
-    records = [aged(root / "evals" / "results.jsonl", 200), aged(root / "evals" / "runs" / "x" / "run.json", 200)]
+
+    def measured(days: float) -> set[Path]:
+        """What a scoring, an interrupted scoring and a waiting trial keep, written `days` ago."""
+        before = files_under(kept)
+        score(repo, pkg, [reply()], "--repeat", "1", "--variants", "none")
+        with pytest.raises(Killed):
+            score(repo, pkg, [reply(), kill], "--repeat", "2", "--variants", "none")
+        registry, executor = reg([drafts], [judge(MET)])
+        suites.run(demo, "step", root, registry=registry, executor=executor, judge_state=state("unscored"))
+        new = files_under(kept) - before
+        age(new, days)
+        return new
+
+    old, young = measured(91), measured(89)
+    assert {p.name for p in old} >= {"measurement.json", "1.json", "material.json", "README.md", "notes.md"}
+    if os.name == "posix":
+        assert not [p for p in [kept, *kept.rglob("*")] if p.stat().st_mode & 0o077]
+    records = files_under(root / "evals") - old - young
+    assert suites.results_path(root) in records
+    age(records, 200)
     code, out, err = cli(repo, pkg, [], "store", "usage", "--json")
     assert code == 0, err
-    assert json.loads(out)["other"]["evals"] == sum(p.stat().st_size for p in old + young + records)
+    assert json.loads(out)["other"]["evals"] == sum(p.stat().st_size for p in old | young | records)
     assert cli(repo, pkg, [], "store", "prune", "--older-than", "200")[0] == 0
-    assert all(p.exists() for p in old + young + records)
+    assert all(p.exists() for p in old | young | records)
     assert cli(repo, pkg, [], "store", "prune")[0] == 0
-    assert not [p for p in old if p.exists()]
-    assert all(p.exists() for p in young + records)
-    assert not (kept / "judge" / "m1").exists() and not (kept / "trials" / "r1" / "given").exists()
+    assert not [p for p in old if p.exists() or p.parent.exists()]
+    assert all(p.exists() for p in young | records)

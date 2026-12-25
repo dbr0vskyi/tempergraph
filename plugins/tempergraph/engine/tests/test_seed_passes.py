@@ -21,7 +21,7 @@ from tempergraph.cli.main import main
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.scripted import answer
 
-from .test_author_trial import SIGNALS, draft_judge, registry, seed_answers, seed_case, seeded
+from .test_author_trial import SIGNALS, draft_judge, registry, seed_answers, seed_case, seeded, verdict
 from .test_author_trial import repo as repo  # noqa: F401  the fixture
 from .test_scaffold import session
 
@@ -159,6 +159,21 @@ def test_a_half_wrong_seed_records_no_pass_and_stays_shown_after_a_kill(pkg: Pat
     killed(repo, pkg, seed_answers(("PARTIAL", "UNMET"))[:2])
     assert record(pkg)["seeds_passed"] == {}
     assert list(record(pkg)["seeds_shown"]["draft"]) == ["draft-bad"]
+
+
+def test_a_seed_with_one_criterion_graded_otherwise_records_no_pass(tmp_path: Path, repo: Path) -> None:
+    """LVM-AC10: a seed that expects `MET` on two criteria, the second graded `UNMET` in both sessions."""
+    o = seeded()
+    criteria = o["intermediate"]["draft"]["criteria"]
+    criteria.append({**copy.deepcopy(criteria[1]), "id": "rn-dated", "text": "Every entry says when it merged"})
+    p = make_pkg(tmp_path, o)
+    seed_case(p, "draft", "draft-good", {"rn-faithful": "MET", "rn-dated": "MET"})
+    seed_case(p, "draft", "draft-bad", {"rn-faithful": "UNMET", "rn-dated": "UNMET"})
+    seed_case(p, "outcome", "out-good", {"rn-complete": "MET"})
+    seed_case(p, "outcome", "out-bad", {"rn-complete": "UNMET"})
+    bad, good = verdict("MET", "UNMET", "UNMET"), verdict("MET", "MET", "UNMET")  # rn-sections, faithful, dated
+    code, _, _, _ = grade(repo, p, [bad, bad, good, good, *seed_answers()[4:]])
+    assert code == 2 and passes(p) == ALL - {"draft/draft-good"}
 
 
 def test_a_cap_removes_no_earlier_pass(pkg: Path, repo: Path) -> None:

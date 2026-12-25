@@ -16,7 +16,9 @@
 
 ## Verification
 
-The phases ran only their own test files, lint and types. No phase ran the whole suite. The preview of this step is the first run of the plan's commands on the finished tree, and its result is not part of this report.
+The phases ran only their own test files, lint and types. No phase ran the whole suite. The preview of this step runs the plan's commands on the finished tree, and its result is not part of this report.
+
+After the review, two tests were made to assert their whole criterion: the prune test of `test_measurement_reasons.py` now ages records that the engine writes and asserts their modes (LOS-AC8), and `test_seed_passes.py` gained a seed with two criteria, one graded otherwise (LVM-AC10). Those two files passed, 18 tests, and `ruff check src tests` was clean.
 
 - `cd plugins/tempergraph/engine && python -m pytest`: not run by a phase. The test files of the phases passed when their phase ran them: `test_case_workspaces.py`, `test_measurement_reasons.py`, `test_suite_continuation.py`, `test_suite_trial_records.py`, `test_seed_passes.py`, `test_author_seed_cases.py`, `test_session_wait_cpu.py`, `test_measurement_specs.py` and `test_calibration.py`
 - `cd plugins/tempergraph/engine && ruff check src tests`: clean where Phases 1, 2, 3 and 5 ran it, on the files or folders they named
