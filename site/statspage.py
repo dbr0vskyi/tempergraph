@@ -318,10 +318,10 @@ def _table(caption: str, heads: list[str], rows: list[tuple[str, list[str]]]) ->
             f"<tbody>\n{body}\n</tbody>\n</table></div>")
 
 
-def _section(slug: str, kicker: str, title: str, lede: str, body: str, alt: bool = False) -> str:
+def _section(slug: str, title: str, lede: str, body: str, alt: bool = False) -> str:
     cls = "stats-page alt" if alt else "stats-page"
     return (f'<section class="{cls}" aria-labelledby="{slug}">\n<div class="wrap">\n<div class="section-head">\n'
-            f'<div class="kicker">{kicker}</div>\n<h2 id="{slug}">{title}</h2>\n<p>{lede}</p>\n</div>\n{body}\n</div>\n</section>\n')
+            f'<h2 id="{slug}">{title}</h2>\n<p>{lede}</p>\n</div>\n{body}\n</div>\n</section>\n')
 
 
 # The figures of a group (RSP-B3 to RSP-B8) -------------------------------------------------------------------------------
@@ -402,20 +402,18 @@ def _opening(data: dict[str, Any]) -> str:
         tiles.append(_kpi(name, head, under, other))
     return (
         '<div class="hero stats-hero">\n<div class="wrap">\n'
-        '<div class="eyebrow"><span class="pill hot">Run statistics</span>'
-        '<span class="pill">Real runs, not a benchmark</span></div>\n'
-        f'<h1 id="stats-title">What <span class="temper-text">{everything["runs"]} real runs</span> show about a workflow</h1>\n'
-        '<p class="lede">tempergraph records every pause, retry, loop and dollar of every run. These are the records of '
-        "<strong>temperspec</strong>, the delivery workflow that builds tempergraph itself: "
+        f'<h1 id="stats-title">{everything["runs"]} real runs of one workflow, counted</h1>\n'
+        '<p class="lede">tempergraph writes down every pause, retry, trip back and dollar. These are the records of '
+        '<a href="../temperspec/index.html">temperspec</a>, the coding workflow I build tempergraph with: '
         f"{_plural(everything['runs'], 'run', 'runs')} on {_plural(everything['machines'], 'machine', 'machines')} "
         f"from {_date(period['start'])} to {_date(period['end'])}, across "
-        f"{_plural(releases, 'engine release', 'engine releases')}. They show where the workflow holds, where it rubs, "
-        "and what to fix next.</p>\n"
+        f"{_plural(releases, 'engine release', 'engine releases')}. They come from one project, so they show how this "
+        "workflow behaves and not how yours would.</p>\n"
         f'<div class="kpis">\n' + "\n".join(tiles) + "\n</div>\n"
         '<p class="hero-note">These figures are real and demonstrative: computed from the published run rows of this '
         "project's own development runs, a small sample from one project and not a benchmark. An orchestrating agent, "
         "not a person, answered the pauses of these runs, so human in the loop is measured as operator answers. "
-        'See <a href="#stats-method">how we count</a>, <a href="#stats-friction">where the friction is</a>, '
+        'See <a href="#stats-method">how this is counted</a>, <a href="#stats-friction">which steps were repeated</a>, '
         '<a href="#stats-versions">release over release</a> and <a href="#stats-tables">every number in tables</a>.</p>\n'
         "</div>\n</div>\n"
     )
@@ -514,7 +512,7 @@ def _focus(data: dict[str, Any]) -> str:
             "a candidate for a rule that answers it, so the run does not stop at all.", "stats-decisions"))
     if not cards:
         return ""
-    return _section("stats-focus", "Where to focus", "What these runs point at",
+    return _section("stats-focus", "What these runs point at",
                     "Each card is read from the numbers further down, for all runs. The figures say where runs "
                     "needed help; they do not say why. That is what the run logs are for.",
                     '<div class="grid g2 insights">\n' + "\n".join(cards) + "\n</div>")
@@ -556,7 +554,7 @@ def _ended(data: dict[str, Any]) -> str:
             "out, so it can be lower.</p>")
     body = (f'<figure class="chart" aria-labelledby="chart-exit">\n<figcaption id="chart-exit">{said}</figcaption>\n'
             + "\n".join(bars) + f"\n{note}\n</figure>\n" + _details("Show the numbers", table, "table-exit"))
-    return _section("stats-ended", "Outcomes", "How runs end",
+    return _section("stats-ended", "How runs end",
                     "Every run ends one of a few ways: it finishes, it waits for an answer, an operator stops it, or it "
                     "runs out of budget. Each bar is the runs of a group by how their last segment ended.", body)
 
@@ -657,7 +655,7 @@ def _friction(data: dict[str, Any]) -> str:
             f"earlier step. These runs had {per}, summed over {_plural(len(headline['kinds_summed']), 'kind', 'kinds')}. "
             "Each cell is the share of the runs that reached a step and had that kind of event there; the stronger "
             "the colour, the more often. Steps stand in the order the workflow runs them.")
-    return _section("stats-friction", "Friction", "Where the friction is", lede, body, alt=True)
+    return _section("stats-friction", "Which steps had to be repeated", lede, body, alt=True)
 
 
 # Where an operator steps in (RSP-B36) -------------------------------------------------------------------------------------
@@ -717,7 +715,7 @@ def _answers(data: dict[str, Any]) -> str:
     body = (f'<div class="grid g2">\n{cards}\n</div>\n'
             + _details("The same bars for the last 20 runs", more)
             + f"\n{decisions}\n<p class=\"note\">Every count is in <a href=\"#tables-answers\">the answer tables</a>.</p>")
-    return _section("stats-answers", "Human in the loop", "Where an operator steps in", lede, body)
+    return _section("stats-answers", "Where a run stopped to ask", lede, body)
 
 
 # Release over release (RSP-B37) -------------------------------------------------------------------------------------------
@@ -815,7 +813,7 @@ def _versions(data: dict[str, Any]) -> str:
     lede = ("Every run is counted under the engine and workflow versions it started on, so each release gets its own "
             "figures. The engine shipped often in this period; most releases ran only a couple of runs, too few for a "
             "rate.")
-    return _section("stats-versions", "Release over release", "How the figures moved between releases", lede, body, alt=True)
+    return _section("stats-versions", "The figures, release by release", lede, body, alt=True)
 
 
 # How we count (RSP-B11 to RSP-B15) -------------------------------------------------------------------------------------------
@@ -872,7 +870,7 @@ def _method(data: dict[str, Any]) -> str:
         "run-stats-counting-rules.md</a>.</p>\n</div>\n"
         f'<div>\n<h3>The words on this page</h3>\n<dl class="terms">{dl}</dl>\n</div>\n</div>'
     )
-    return _section("stats-method", "Method", "How we count",
+    return _section("stats-method", "How this is counted",
                     "Every number on this page comes from one data file that the engine writes from the published run "
                     "rows, and from nothing else. Here is what the numbers are, and what they leave out.", body)
 
@@ -967,7 +965,7 @@ def _tables(data: dict[str, Any]) -> str:
           f"</ul>\n{friction}")),
     ]
     body = "\n".join(f'<h3 id="{slug}">{title}</h3>\n{_details("Show the table", table)}' for slug, title, table in parts)
-    return _section("stats-tables", "Every number", "Every number, in tables",
+    return _section("stats-tables", "Every number, in tables",
                     "The charts above draw from these tables. Each figure has its count and its denominator.", body,
                     alt=True)
 
@@ -982,7 +980,7 @@ def _yours() -> str:
     """What a visitor gets from the engine for a workflow of their own."""
     return (
         '<section class="stats-page stats-cta" aria-labelledby="stats-yours">\n<div class="wrap">\n<div class="cta-card">\n'
-        '<div>\n<div class="kicker">Your workflow</div>\n<h2 id="stats-yours">Get these numbers for your own workflow</h2>\n'
+        '<div>\n<h2 id="stats-yours">You get the same numbers for your own workflow</h2>\n'
         "<p>Nothing on this page is special to temperspec. Every workflow that runs on tempergraph records the same "
         "pauses, answers, retries, loops, cost and time, per step and per release. <code>tempergraph report</code> "
         "reads them on your machine, and <code>tempergraph aggregate</code> turns published run rows into the data "

@@ -1,4 +1,4 @@
-// tempergraph site: theme toggle, phone menu, blog filter, copy buttons, docs search, the home page's two figures. The pages read fully without it.
+// tempergraph site: theme toggle, phone menu, copy buttons, docs search, the proof figure, the file tabs. The pages read fully without it.
 (function () {
   var root = document.documentElement;
   root.classList.add("js");
@@ -40,23 +40,6 @@
       document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
     }
 
-    var filter = document.querySelector(".post-filter");
-    if (filter) {
-      filter.hidden = false;
-      filter.querySelectorAll("button").forEach(function (b) {
-        b.addEventListener("click", function () {
-          var kind = b.getAttribute("data-kind");
-          filter.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
-          document.querySelectorAll("[data-post-kind]").forEach(function (row) {
-            row.hidden = kind !== "all" && row.getAttribute("data-post-kind") !== kind;
-          });
-          document.querySelectorAll(".post-year").forEach(function (y) {
-            y.hidden = !y.querySelector("[data-post-kind]:not([hidden])");
-          });
-        });
-      });
-    }
-
     document.querySelectorAll(".code").forEach(function (block) {
       var b = block.querySelector(".copy");
       var pre = block.querySelector("pre");
@@ -92,7 +75,7 @@
         box.querySelectorAll("[data-file]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-file") === name ? "true" : "false"); });
       };
       box.querySelectorAll("[data-file]").forEach(function (b) { b.addEventListener("click", function () { open(b.getAttribute("data-file")); }); });
-      open("judge");
+      open(box.querySelector("[aria-pressed=true]").getAttribute("data-file"));
     });
 
     var wrap = document.querySelector(".doc-nav-wrap");

@@ -6,7 +6,7 @@
 
 **Tempered rails for AI workflows.**
 
-Build AI workflows you can trust: state the good outcome first, check every step against it, and temper the workflow over repeated runs until it holds up without you watching.
+An open-source engine for AI work you do more than once. An agent does each step, a script, a judge or you check the result, and the next step waits until it passes. You decide what good means.
 
 ![status: pre-release](https://img.shields.io/badge/status-pre--release-C9773A)
 ![python 3.11+](https://img.shields.io/badge/python-3.11%2B-4A7FC1)
