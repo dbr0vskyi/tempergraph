@@ -199,6 +199,8 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
     continued = (run.get("meta") or {}).get("continues")  # CTN-B7: the thread this one continues and the adjustment
     if continued:
         r["continues"] = dict(continued)
+    if (run.get("meta") or {}).get("suite_trial"):  # EVS-B41: the thread is a trial of an eval suite
+        r["suite_trial"] = True
     sched = (run.get("meta") or {}).get("schedule")  # TCK-B24: a scheduled run's fire, beside `parent`
     if sched and "schedule" not in r:
         r["origin"], r["schedule"] = "schedule", dict(sched)

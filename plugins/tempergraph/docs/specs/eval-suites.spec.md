@@ -183,6 +183,7 @@ WHEN a trial of a `step` or `workflow` suite run or of a bench run ends THE engi
 - GIVEN the loop switched on WHEN a step trial ends with exit 4, or `handover` records a killed workflow trial of a suite, THEN no lens of a final exit runs and no loop child starts for it
 - GIVEN a stable-mode version whose only exits are those of five suite trials WHEN its first other run ends with exit 0 THEN its review plan is `full`, that exit being the version's first final one
 - GIVEN a state root with one ordinary run and one suite trial of the same gate WHEN the judge's counts, a version's run figures or the outcome measures are read THEN they hold the ordinary run alone
+- GIVEN a suite trial's thread WHEN `status` lists it THEN the thread reads `suite_trial` true, and the supervision report leaves it out
 
 ### EVS-B19 Bench suites
 

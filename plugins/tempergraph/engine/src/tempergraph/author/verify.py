@@ -399,7 +399,7 @@ def measured_line(workflow: str, m: Mapping[str, Any]) -> str:
                 f"{m['pairs_otherwise']} did not {rungs}; {states}. `tempergraph evals reasons {workflow} <gate>` "
                 "shows the judge's reasons")
     if m["status"] == "interrupted":
-        return (f"interrupted: the seed grading stopped before it reached every seed pair {rungs}; {states}. "
+        return (f"interrupted: the seed grading stopped, or a judge session gave no readable answer, before every seed pair was judged {rungs}; {states}. "
                 f"Run `tempergraph author verify {workflow} --judge-seeds` to grade the rest (spends)")
     return (f"not measured: the judges were not graded and {ran} {rungs}; {states}. Measure with "
             f"`tempergraph author verify {workflow} --judge-seeds` and `--trial --case <id>` (both spend)")

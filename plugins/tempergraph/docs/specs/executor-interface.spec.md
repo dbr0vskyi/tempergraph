@@ -214,6 +214,10 @@ WHEN the engine waits on one session for twenty seconds or more THE engine SHALL
 - GIVEN a session that writes nothing for 60 seconds WHEN the engine waits on it THEN its process spends at most 3 seconds of processor time
 - GIVEN a session that writes a line every 100 milliseconds for 60 seconds WHEN the engine waits on it THEN its process spends at most 3 seconds of processor time
 
+The engine judges a stop request, the wall-clock limit and the idle limit once every 0.1 seconds, also while lines keep arriving, so each is met at most 0.1 seconds late. The interval is the largest that shows no processor cost worth the delay: over 20 seconds of waiting the process spent 0.06 s at 0.05 s, 0.03 s at 0.1 s and 0.02 s at 0.25 s, all far below the bound.
+
+- GIVEN a session that writes a line every 100 milliseconds WHEN a stop is requested THEN the session is stopped within a second of the request
+
 ## Acceptance criteria
 
 - EXI-AC17 (EXI-B30): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement, and a path that did not exist before the session is removed after it ends

@@ -248,3 +248,25 @@ def test_prune_removes_kept_records_once_past_the_evidence_period(repo: Path, tm
     assert cli(repo, pkg, [], "store", "prune")[0] == 0
     assert not [p for p in old if p.exists() or p.parent.exists()]
     assert all(p.exists() for p in young | records)
+
+
+def test_kept_material_scrubs_text_and_records_a_binary_file_by_digest(tmp_path: Path) -> None:
+    # LVM-B17
+    import hashlib
+
+    from tempergraph.improve import measurements
+
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "a.md").write_text("token=abcdef123456 " + "x" * 30_000, encoding="utf-8")
+    blob = bytes([0xFF, 0xFE, 0x00, 0x80]) * 10
+    (work / "b.bin").write_bytes(blob)
+    state = tmp_path / "state"
+    measurements.keep_material(state, "0" * 12, {"returned": {"text": "token=abcdef123456 " + "y" * 30_000}},
+                               given=None, work=work, changed=["a.md", "b.bin"])
+    folder = state / "evals" / "kept" / "trials" / ("0" * 12)
+    assert "abcdef123456" not in (folder / "files" / "a.md").read_text(encoding="utf-8")
+    assert not (folder / "files" / "b.bin").exists()
+    doc = json.loads((folder / "material.json").read_text(encoding="utf-8"))
+    assert doc["binary"] == [{"name": "files/b.bin", "size": len(blob), "sha256": hashlib.sha256(blob).hexdigest()}]
+    assert "abcdef123456" not in doc["returned"]["text"] and len(doc["returned"]["text"]) < 20_100

@@ -235,6 +235,11 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
         out += [_err("manifest", f"installed_files entry {json.dumps(e)} must give `files`, a package-relative glob, "
                      "and `into`, a repository folder outside `.git` and `.tempergraph`, with no absolute path and "
                      "no `..`") for e in installed if not _installed_entry(e)]
+        from tempergraph.package import installed as placed
+
+        good = [InstalledFiles(files=e["files"], into=e["into"]) for e in installed if _installed_entry(e)]
+        out += [_err("manifest", f"installed_files matches {name}, which is a link or leads out of the package "
+                     "folder: a package installs its own files only") for name in placed.refused_by(package_path, good)]
     budgets = engine.get("text_budgets", {})
     if not isinstance(budgets, dict) or not all(
             isinstance(k, str) and _step_pattern(k) and isinstance(v, int) and not isinstance(v, bool) and v > 0

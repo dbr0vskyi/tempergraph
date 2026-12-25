@@ -289,3 +289,35 @@ def test_a_run_is_not_continued_after_an_installed_file_changed(tmp_path: Path, 
         doc = suites.continue_run(load(pkg), root, run.run_id, registry=registry2, executor=ex2,
                                   judge_state=lambda unit: "accepted")
         assert [r["status"] for r in doc["results"]] == ["passed", "passed"]
+
+
+@pytest.mark.parametrize("kind", ["file", "folder", "broken"])
+def test_a_link_out_of_the_package_is_refused_by_validation_and_never_placed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    # CWS-B2: a package installs its own files only
+    from tempergraph.contracts import InstalledFiles
+    from tempergraph.package import installed
+
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.md").write_text("secret\n", encoding="utf-8")
+    pkg = package(tmp_path / "market", [{"files": "linked/*.md", "into": "conventions"}])
+    link = pkg / "linked"
+    if kind == "file":
+        link.mkdir()
+        (link / "leak.md").symlink_to(outside / "secret.md")
+    elif kind == "folder":
+        link.symlink_to(outside, target_is_directory=True)
+    else:
+        link.mkdir()
+        (link / "gone.md").symlink_to(outside / "missing.md")
+    found = read_manifest(pkg)
+    assert isinstance(found, list) and any("linked/" in f.message for f in found)  # validation names the path
+    entries = (InstalledFiles(files="linked/*.md", into="conventions"),)  # where validation did not run
+    monkeypatch.setattr(installed, "_declared", lambda package_path: entries)
+    assert installed.targets(pkg) == {} and installed.refused(pkg)
+    into = tmp_path / "case"
+    into.mkdir()
+    installed.place(pkg, into)
+    assert not list(into.rglob("*.md"))
+    assert installed.digest(pkg) is not None

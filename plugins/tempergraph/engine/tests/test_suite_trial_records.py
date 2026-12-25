@@ -235,6 +235,8 @@ def test_a_workflow_trial_is_read_and_kept_whether_or_not_its_worktree_is_cleane
     kept = state_root_path(repo) / "evals" / "kept" / "trials" / row["result_id"]
     assert CANARY in (kept / "files" / "notes.md").read_text()
     assert json.loads((kept / "material.json").read_text())["changed"] == ["notes.md"]
+    code, listed, err = cli(repo, standin("claude"), "status", "--json")
+    assert code == 0 and [t["thread_id"] for t in listed["threads"] if t.get("suite_trial")], err  # EVS-B41
 
     workflow_cases(pkg, base=base, end_state=[{"path": "notes.md", "heading": "No such heading"}])  # not met
     r, ex = reg([committing, reviews], [judge(MET), judge(MET)])

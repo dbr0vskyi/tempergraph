@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from tempergraph.improve import promotion
 from tempergraph.run.events import records
 
 THIN = 5
@@ -66,7 +67,7 @@ def runs(root: Path, since: datetime | None = None) -> list[Run]:
             elif k == "run_started":
                 version = r.get("workflow_version") or version
                 caller = r.get("caller") or {}
-                evals = evals or r.get("origin") == "evals" or caller.get("caller_app") == "evals"
+                evals = evals or promotion.trial_row(r) or caller.get("caller_app") == "evals"
             elif k == "supervision":
                 rec = dict(r)
             elif k == "run_exit":

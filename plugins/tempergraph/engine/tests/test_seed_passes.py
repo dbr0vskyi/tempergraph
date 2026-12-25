@@ -111,6 +111,13 @@ def test_a_grading_stopped_by_its_cap_reads_interrupted(pkg: Path, repo: Path, c
     assert code == 2 and json.loads(out)["measured"]["status"] == "interrupted" and status(pkg) == "interrupted"
 
 
+def test_a_session_with_no_readable_answer_judges_nothing_and_reads_interrupted(pkg: Path, repo: Path) -> None:
+    """AVR-B8: a judge that could not answer (a sign-in that ran out) is no pair graded otherwise."""
+    nothing = [answer("no verdict block here", tools=("Read",), session_id="j")] * 8
+    code, out, _, _ = grade(repo, pkg, nothing, "--json")
+    assert code == 2 and json.loads(out)["measured"]["status"] == "interrupted" and passes(pkg) == set()
+
+
 def test_a_killed_grading_reads_interrupted(pkg: Path, repo: Path) -> None:
     """AVR-AC11, AC 8."""
     killed(repo, pkg, [])

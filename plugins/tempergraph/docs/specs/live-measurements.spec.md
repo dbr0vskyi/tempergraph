@@ -133,8 +133,9 @@ WHEN a seed grading ends before its last judge session THE engine SHALL keep the
 
 ### LVM-B17 A trial that waits for a person keeps its material
 
-WHEN a trial of a suite run ends `needs_person` ([EVS-B16](eval-suites.spec.md)) THE engine SHALL keep in the state root what a person needs to grade it: what the trial was given, what it returned, the files it changed and the judge's words.
+WHEN a trial of a suite run ends `needs_person` ([EVS-B16](eval-suites.spec.md)) THE engine SHALL keep in the state root what a person needs to grade it: what the trial was given, what it returned, the files it changed and the judge's words, every text scrubbed and each cut to 20,000 characters, each tree of files to 5 MB; a file that is not text is not copied, and is recorded by its name, size and digest.
 
+- GIVEN a trial that waits for a person and changed a binary file and a text file holding a token WHEN the run ends THEN the kept text file holds no token and the binary file is recorded by name, size and digest and not copied
 - GIVEN a step trial that waits for a person WHEN the run ends and its scratch folder is removed THEN its input, its output, its changed files and the judge's words can still be read
 - GIVEN a `workflow` trial that waits for a person, whose run removed its clean worktree at its end (`worktree.cleanup` `on_finish`) WHEN the run ends THEN its changed files can still be read, and its end-state assertions were read from them
 

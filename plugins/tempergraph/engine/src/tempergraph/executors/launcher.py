@@ -148,7 +148,7 @@ def process_listing() -> str:
 
 
 def launch(spec: LaunchSpec, parse_line: Callable[[bytes], list[Event]], sink: EventSink, *,
-           stop: StopRequest | None = None, clock: Clock = time.monotonic, poll_s: float = 0.25,
+           stop: StopRequest | None = None, clock: Clock = time.monotonic, poll_s: float = 0.1,
            extra_s: Callable[[], float] | None = None) -> RawOutcome:
     """Run one session to its end and return what was observed. Never raises for a session failure.
 

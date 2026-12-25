@@ -10,7 +10,7 @@ text is scrubbed, and nothing here is ever written into a package.
 
 from __future__ import annotations
 
-import contextlib
+import hashlib
 import json
 import os
 import re
@@ -30,6 +30,7 @@ JUDGE = ("evals", "kept", "judge")
 RUNS = ("evals", "runs")
 TRIALS = ("evals", "kept", "trials")
 TREE_CAP = 5 * 1024 * 1024  # bytes of each kept tree
+TEXT_CAP = 20_000  # characters of each text of `material.json`
 REASON_LIMIT = 400  # characters of each kept judge text, as a run keeps its judgements' (GJF-B1)
 
 
@@ -75,7 +76,8 @@ class JudgeKeeper:
 
 def _scrubbed(value: Any) -> Any:
     if isinstance(value, str):
-        return scrub(value)
+        text = scrub(value)
+        return text if len(text) <= TEXT_CAP else text[:TEXT_CAP] + f"\u27e8{len(text) - TEXT_CAP} characters left out\u27e9"
     if isinstance(value, Mapping):
         return {str(k): _scrubbed(v) for k, v in value.items()}
     if isinstance(value, list | tuple):
@@ -83,8 +85,10 @@ def _scrubbed(value: Any) -> Any:
     return value
 
 
-def _keep_tree(root: Path, into: tuple[str, ...], source: Path, names: Sequence[str]) -> list[str]:
-    """Copies the named files of `source` under `into`, up to the cap; returns the names left out for their size."""
+def _keep_tree(root: Path, into: tuple[str, ...], source: Path, names: Sequence[str],
+               binary: list[dict[str, Any]]) -> list[str]:
+    """Copies the text files named of `source` under `into`, scrubbed, up to the cap; returns the names left out for
+    their size. A file that is not text is not copied: `binary` gets its name, size and digest."""
     kept, left_out = 0, []
     for name in sorted(names):
         path = source / name
@@ -96,8 +100,11 @@ def _keep_tree(root: Path, into: tuple[str, ...], source: Path, names: Sequence[
             continue
         kept += size
         data = path.read_bytes()
-        with contextlib.suppress(UnicodeDecodeError):  # a binary file is kept as it is
+        try:
             data = scrub(data.decode("utf-8")).encode("utf-8")
+        except UnicodeDecodeError:
+            binary.append({"name": f"{into[-1]}/{name}", "size": size, "sha256": hashlib.sha256(data).hexdigest()})
+            continue
         target = _private(root, *into, *Path(name).parent.parts) / Path(name).name
         target.write_bytes(data)  # a new file time, so it is pruned with its material and not before
         os.chmod(target, 0o600)
@@ -110,13 +117,14 @@ def keep_material(root: Path, result_id: str, doc: Mapping[str, Any], *, given: 
     into = (*TRIALS, result_id)
     folder = _private(root, *into)
     left_out: list[str] = []
+    binary: list[dict[str, Any]] = []
     if given is not None:
         names = [p.relative_to(given).as_posix() for p in given.rglob("*") if p.is_file()]
-        left_out += [f"given/{n}" for n in _keep_tree(root, (*into, "given"), given, names)]
+        left_out += [f"given/{n}" for n in _keep_tree(root, (*into, "given"), given, names, binary)]
     if work is not None:
-        left_out += [f"files/{n}" for n in _keep_tree(root, (*into, "files"), work, changed)]
+        left_out += [f"files/{n}" for n in _keep_tree(root, (*into, "files"), work, changed, binary)]
     write_json(folder / "material.json", {"schema_version": 1, **_scrubbed(doc), "changed": list(changed),
-                                          "left_out": left_out})
+                                          "left_out": left_out, "binary": binary})
 
 
 def material_of(root: Path, result_id: str) -> Path | None:

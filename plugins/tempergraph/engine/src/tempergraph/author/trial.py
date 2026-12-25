@@ -57,10 +57,11 @@ class SeedResult:
     pairs: int = 0  # seed pairs to reach: a seed and a criterion it has an expected status for
     pairs_expected: int = 0  # reached and graded as expected, a carried pass included
     pairs_otherwise: int = 0  # reached and graded otherwise
+    pairs_unread: int = 0  # a session of the seed gave no readable answer: nothing was judged (AVR-B5)
 
     @property
     def reached_all(self) -> bool:
-        return self.pairs_expected + self.pairs_otherwise == self.pairs
+        return self.pairs_expected + self.pairs_otherwise == self.pairs and not self.pairs_unread
 
 
 def gate_digest(spec: WorkflowSpec, gate: str) -> str:
@@ -204,6 +205,7 @@ def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | N
         case = cal.load_case(cal.calibration_dir(root, gate) / sid, gate)
         subject = cal.base_subject(case, g.criteria)
         got: list[dict[str, str]] = []
+        unread = False
         for r in (1, 2):
             if cap is not None and out.spent >= cap:
                 out.findings.append(_row("seeds-cap-reached", gate, f"the cap of ${cap:.2f} was reached "
@@ -214,6 +216,7 @@ def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | N
             out.sessions += 1
             out.spent += jd.cost
             got.append(jd.statuses)
+            unread = unread or jd.unread is not None
             if keeper is not None:
                 digests = {**bound, "executor_version": jd.version or bound.get("executor_version"),
                            "model_slug": bound.get("model_slug") or jd.model, "model_ids": list(jd.models)}
@@ -230,7 +233,10 @@ def seeds(spec: WorkflowSpec, executor_for: Callable[[str], Any], cap: float | N
             out.passed.setdefault(gate, {})[sid] = key
         for cid, exp in pairs:
             a, b = got[0].get(cid, "missing"), got[1].get(cid, "missing")
-            if a == b == exp:
+            if unread:
+                out.pairs_unread += 1  # the answer was not read: neither as expected nor otherwise
+                out.shown.setdefault(gate, {})[sid] = gate_digest(spec, gate)
+            elif a == b == exp:
                 out.pairs_expected += 1
             else:  # shown to the author, who now goes back to the guidance ladder
                 out.pairs_otherwise += 1

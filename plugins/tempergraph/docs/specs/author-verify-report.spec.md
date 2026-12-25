@@ -71,10 +71,11 @@ WHEN a seed grading reaches every seed pair and one of them did not get its expe
 
 ### AVR-B8 A grading that did not finish reads interrupted
 
-WHEN a seed grading stops before it reached every seed pair, by its cap, a killed process or an error, THE engine SHALL leave `measured.status` as `interrupted` in the `verify` record and in any report it still prints.
+WHEN a seed grading stops before it reached every seed pair, by its cap, a killed process or an error, or when a judge session of a seed gave no readable answer, so that nothing of that seed was judged, THE engine SHALL leave `measured.status` as `interrupted` in the `verify` record and in any report it still prints.
 
 - GIVEN a grading killed after its first gate WHEN the record is read THEN `measured.status` is `interrupted`
 - GIVEN a cap that stops the grading before its last pair is reached WHEN `author verify --judge-seeds` ends THEN the report and the record read `interrupted`
+- GIVEN a seed whose judge session returns no readable answer WHEN the grading ends THEN the pairs of that seed count neither as expected nor as otherwise and the status is `interrupted`, not `misgraded`
 
 ### AVR-B9 The closing line follows the status
 
