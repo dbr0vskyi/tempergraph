@@ -39,3 +39,10 @@ def test_ftc_b8_a_second_run_that_only_skipped_counts_nothing_as_passed(tmp_path
     assert sr.by_name(tmp_path) == [["alpha"]], sr.starts(tmp_path)
     assert "pass" not in sr.verdicts(res) and "passed once" not in res.evidence, res.evidence
     assert [n for side, n in sr.starts(tmp_path) if side == "base"] == [[]], sr.starts(tmp_path)
+
+
+def test_ftc_b7_the_largest_number_over_all_matches_is_the_count(tmp_path: Path) -> None:
+    # the first match holds 1, the last line says 3 failed, and only two names are read
+    extra = {**runner(SUMMARY), "summary.txt": "3 failed\n", "extra.txt": "assert 1 failed\n"}
+    sr.gate(tmp_path, ["alpha", "bravo"], flaky=["alpha", "bravo"], extra=extra)
+    assert sr.by_name(tmp_path) == [], sr.starts(tmp_path)

@@ -3403,10 +3403,10 @@ def _named_run(ctx: Any, cmd: str, run: Any, names: list[str]) -> str | None:
     if end.exit_codes and run.exit_code not in end.exit_codes:
         return None
     if end.pattern is not None:
-        found = re.search(end.pattern, str(run.tail or ""))
-        if found is None:
+        found = [m.group(0) for m in re.finditer(end.pattern, str(run.tail or ""))]
+        if not found:
             return None
-        counted = [int(n) for n in re.findall(r"\b\d+\b", found.group(0))]
+        counted = [int(n) for text in found for n in re.findall(r"\b\d+\b", text)]
         if counted and max(counted) > len(names):  # FTC-B7: a failing test whose line was not read
             return None
     return None if getattr(ctx.resolve(text), "reason", None) else text
