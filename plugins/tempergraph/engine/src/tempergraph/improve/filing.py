@@ -501,7 +501,35 @@ def title(f: Mapping[str, Any], names: frozenset[str] | None = None, collector: 
         _emit(collector, "title", "workflow", workflow)
     _emit_cause(collector, "title", shown)
     _emit(collector, "title", "prefix", "[loop]")
-    return (f"[loop] {workflow}: {shown}" if workflow else f"[loop] {shown}")[:200]
+    head = f"[loop] {workflow}: {shown}" if workflow else f"[loop] {shown}"
+    return head[:200 - len(_key_suffix(f, names, None))] + _key_suffix(f, names, collector)
+
+
+KEY_ID_ROOM = 60  # CID-B8: the characters of ids a title shows before it cuts them
+
+
+def _key_suffix(f: Mapping[str, Any], names: frozenset[str], collector: Gate) -> str:
+    """CID-B8: the key ids that tell the causes of one code apart, as ` (a, b)`; each id the `id` type admits, else `~`
+    and 8 characters of its digest; ids that do not fit are cut and the digest of them all ends the list."""
+    ids = cause_ids.key_ids(f)
+    if not ids:
+        return ""
+    parts: list[tuple[str, str]] = []
+    for i in ids:
+        got = _id(i, names)
+        parts.append(("key_id", got) if got else ("key_digest", hashlib.sha256(i.encode()).hexdigest()[:8]))
+    shown = [t if k == "key_id" else "~" + t for k, t in parts]
+    keep = 0
+    while keep < len(shown) and len(", ".join(shown[:keep + 1])) <= KEY_ID_ROOM:
+        keep += 1
+    kept, fields = shown[:keep], parts[:keep]
+    if keep < len(shown):
+        whole = hashlib.sha256(json.dumps(list(ids)).encode()).hexdigest()[:8]
+        kept += [f"+{len(shown) - keep}", whole]
+        fields += [("key_more", len(shown) - keep), ("key_digest", whole)]
+    for kind, text in fields:
+        _emit(collector, "title", kind, text)
+    return " (" + ", ".join(kept) + ")"
 
 
 def _unit(f: Mapping[str, Any], names: frozenset[str] | None = None) -> str:

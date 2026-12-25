@@ -135,7 +135,8 @@ def _table() -> dict[tuple[str, str], str]:
         for name, kind in fields.items():
             t[(section, name)] = kind
 
-    add("title", {"workflow": "id", "cause_code": "enum", "cause_detail": "id", "prefix": "engine text"})
+    add("title", {"workflow": "id", "cause_code": "enum", "cause_detail": "id", "prefix": "engine text",
+                  "key_id": "id", "key_digest": "digest", "key_more": "number"})  # CID-B8
     add("labels", {"engine_label": "engine text", "declared_label": "package text", "side": "enum"})
     add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "digest",
                     "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",

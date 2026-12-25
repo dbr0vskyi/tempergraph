@@ -71,6 +71,14 @@ WHEN the loop looks for the latest proposal of a cluster that has key ids and no
 
 - GIVEN a proposal rejected for a cluster without key ids WHEN the cluster of the same cause with key ids is looked at THEN that rejected proposal is its latest one
 
+### CID-B8 The title tells causes that differ by key ids apart
+
+WHEN the loop writes the title of an issue for a finding that has key ids THE loop SHALL end the title with ` (` and the ids, in text order and separated by `, `, and `)`, each shown as the `id` type admits it and else as `~` and the first 8 characters of the id's digest, and, when the ids are longer than 60 characters, only the ids that fit followed by `+` and the number left out and the first 8 characters of the digest of all the ids, so that two causes with different key ids never have one title.
+
+- GIVEN two findings of `check_fail:<unit>` of failed `a` and failed `b` WHEN they file THEN the titles end ` (a)` and ` (b)`
+- GIVEN two failed ids that the type does not admit, or two lists of ids that are cut at the same place WHEN they file THEN the two titles differ
+- GIVEN a finding with no key id WHEN it files THEN its title is as before, and an issue already open keeps its title
+
 ## Acceptance criteria
 
 - CID-AC1 (CID-B1, CID-B2): Against a fake code host, findings of one cause and unit with failed `a` and failed `b`, of separate runs, open two issues and each mutes alone, a finding whose cause names the one criterion it holds has no key id, observations citing two standard lines of different text open two issues, and a finding with no key id files under its side, workflow and cause alone
@@ -79,3 +87,4 @@ WHEN the loop looks for the latest proposal of a cluster that has key ids and no
 - CID-AC4 (CID-B4): Over fixture ledger rows, judge answers and a thread's findings, the pattern rule's count, the hold's count of the runs that saw a finding, the count of judge answers and the count of a thread's findings take those with the same key ids and those with none, and not those with others
 - CID-AC5 (CID-B5): Against a fake code host that records its calls, filing findings with key ids makes no close, reopen or body edit of an issue made without them
 - CID-AC6 (CID-B6, CID-B7): `improve backlog` over fixture findings of failed `a` and `b` of one cause at one unit lists two clusters, and a rejected proposal of the cluster without key ids counts as the latest proposal of each that has none of its own
+- CID-AC6 (CID-B8): Over fixture findings of each kind of key id (a failed id, a criterion, a check id, a standard, several ids, ids the type refuses, ids cut at the same place) the title ends with the ids as CID-B7 says, no two findings with different key ids have one title, a finding with no key id keeps its title, and no title holds `@`
