@@ -140,7 +140,8 @@ def _table() -> dict[tuple[str, str], str]:
     add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "digest",
                     "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",
                     "writer": "enum", "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
-                    "regression_of": "number", "related_issue": "number", "text": "engine text", **_ANSWERS})
+                    "regression_of": "number", "related_issue": "number", "text": "engine text",
+                    "follower_count": "number", **_ANSWERS})  # OEV-B8: a following finding's cause, unit and count
     add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",
                         "models": "model name", "aliases": "id", "efforts": "enum", "judge_executor": "enum",
@@ -195,7 +196,7 @@ def _table() -> dict[tuple[str, str], str]:
     add("comment", {"first_line": "engine text", "marker": "digest", "cause_code": "enum", "cause_detail": "id",
                     "unit": "id", "analysis_remedy_class": "enum", "analysis_place": "enum",
                     "analysis_confidence": "number", "analysis_share": "number", "analysis_id": "digest",
-                    **_ANSWERS})
+                    "follower_count": "number", **_ANSWERS})
     return t
 
 

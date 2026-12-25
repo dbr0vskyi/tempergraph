@@ -19,7 +19,7 @@ from tempergraph.improve import bindings, prebinding
 from tempergraph.improve.loop_text import first_line
 
 FILE = "improve/seen-again-comments.json"  # LOS-B19: a file in the state root's `improve/` folder
-_LISTS = ("units", "engine_versions", "workflow_versions", "causes")
+_LISTS = ("units", "engine_versions", "workflow_versions", "causes", "followed")  # `followed`: OEV-B8, causes that followed
 
 
 def seen_again_line(key: str) -> str:
@@ -46,6 +46,8 @@ def state_of(raw: Mapping[str, Any]) -> dict[str, Any]:
                            "sent": [dict(s) for s in raw.get("sent") or [] if isinstance(s, Mapping)]}
     for key in _LISTS:
         out[key] = [str(v) for v in raw.get(key) or [] if isinstance(v, str)]
+    if not out["followed"]:
+        del out["followed"]  # a record or write of a report that held no following finding has none
     return out
 
 
@@ -97,6 +99,8 @@ def merge(states: Sequence[Mapping[str, Any]], sighting: Mapping[str, Any]) -> d
     for key in _LISTS:
         mine = [sighting["cause"]] if key == "causes" else sighting.get(key) or []
         state[key] = _union(*(s.get(key) or [] for s in seen), [str(v) for v in mine if v])
+        if key == "followed" and not state[key]:
+            del state[key]
     sent: dict[str, dict[str, Any]] = {}
     via = sighting.get("via")
     mine_sent = [{k: sighting.get(k) for k in ("cause_key", "cause", "workflow", "units", "via", "source")}] \
@@ -143,6 +147,7 @@ def render(state: Mapping[str, Any], sighting: Mapping[str, Any]) -> str:
     figures = [f"{label}: {text}" for label, text in (
         ("Since", _quoted([state["since"]] if state.get("since") else [])),
         ("Causes", _quoted(state.get("causes") or [])),
+        ("Followed from the leading cause", _quoted(state.get("followed") or [])),
         ("Engine versions", _quoted(state.get("engine_versions") or [])),
         ("Workflow versions", _quoted(state.get("workflow_versions") or []))) if text]
     rows = [first_line(), *_sentences(state.get("sent") or []),

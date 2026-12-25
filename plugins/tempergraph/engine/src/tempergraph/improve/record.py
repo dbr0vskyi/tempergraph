@@ -21,6 +21,7 @@ from tempergraph.contracts import StepSpec, UnitSpec, WorkflowSpec
 from tempergraph.executors.capabilities import DECLARED
 from tempergraph.improve import causes as causemod
 from tempergraph.improve import digest as digestmod
+from tempergraph.improve import events as eventmod
 from tempergraph.improve import judge_counts, lenses
 from tempergraph.model import flow, subworkflow
 from tempergraph.run.guard import view_set
@@ -246,7 +247,7 @@ def child_owner(parent: str, path: Any, kids: Mapping[str, Any]) -> dict[str, An
 
 
 ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "repeat_class", "signals",
-                 "failed", "errors", "sessions", "repeat_facts", "pause_seqs", "named")  # ids only: `repeat_class` and `signals`
+                 "failed", "errors", "sessions", "repeat_facts", "pause_seqs", "named", "events")  # ids only: `repeat_class` and `signals`
 # (RPC-B1: words and numbers), `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2), `repeat_facts` (JFF-B5:
 # counts) and `pause_seqs` (JFF-B7: the record numbers of the pauses those count)
 
@@ -382,8 +383,14 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
     decls = unit_decls(spec)
     try:  # SRV-B11, SRV-B12: digests first, their causes join the findings; never changes the exit (OVR-B4)
         digests = digestmod.write_segment(root, spec.name, task_id, seg, decls)
-        found += digestmod.causes(digests, root=root, workflow=spec.name, version=row.get("workflow_version"),
-                                  units=decls, judged=judged_units(seg))
+        reviewed = digestmod.causes(digests, root=root, workflow=spec.name, version=row.get("workflow_version"),
+                                    units=decls, judged=judged_units(seg))
+        for g in reviewed:  # OEV-B2: a session review finding takes the events that ended its sessions' attempts
+            got = eventmod.session_events(seg, str(g.get("unit") or ""), str(g.get("child") or ""),
+                                          g.get("sessions") or ())
+            if got and "events" not in g:
+                g["events"] = got
+        found += reviewed
     except Exception:  # noqa: BLE001
         digests = []
     if int(row.get("exit_code") or 0) in FINAL_EXITS:  # the outcome lens's candidates (SIL-B10, B3, B7)

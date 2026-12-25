@@ -794,9 +794,17 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             analyses = None
         drafts = filing.Drafts(run_dir(root, wf, task), str(t.get("ticket_id") or "exit")) \
             if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
+        try:  # OEV-B5: the thread's earlier reports, from its loop log; a log that cannot be read has none
+            from tempergraph.improve.record import _jsonl
+
+            reported = [r for r in _jsonl(log) if r.get("events") and r.get("repository")
+                        and r.get("op") in ("filed", "commented", "comment_edited", "grouped", "redelivered")
+                        and (r.get("url") or r.get("number"))]
+        except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+            reported = []
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
                               now=filed_at, issue_cap=_ticket_cap(t), drafts=drafts,
-                              analyses_written=analyses)
+                              analyses_written=analyses, earlier=reported)
     report_rows: list[dict[str, Any]] = []
     try:  # LFS-B16, LFS-B17: after the send, in a guard of its own; a failure changes nothing that was sent
         from tempergraph.improve import reports
@@ -816,6 +824,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         extra: dict[str, Any] = {}
         if d is not None:  # CID-B4: the held listing takes off and merges holds by cause key
             extra["cause_key"] = filing.cause_key(d.candidate.finding)
+            held_events = d.candidate.finding.get("events")
+            if held_events and "events" not in r:  # OEV-B10: a row keeps the events, side, workflow and thread it is of
+                extra.update(events=held_events, side=d.candidate.finding.get("side"),
+                             workflow=d.candidate.finding.get("workflow"), thread=d.candidate.finding.get("thread"))
         if d is not None and kind != "loop_result":  # FFD-B5: why the issue was filed or commented
             extra["reason"] = d.reason
         if d is not None and d.counted and kind == "loop_result":  # FFD-B4, FFD-B16: the figures, as numbers

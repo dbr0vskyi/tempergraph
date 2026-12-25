@@ -125,16 +125,16 @@ Weight: heavy (refactor)
 
 | Row | Kind | Req | File | Proves | Change | Completed | Guard |
 |---|---|---|---|---|---|---|---|
-| 4.1 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_events.py` | OEV-AC1, OEV-AC8 | New file over fixture run logs and groups: events by `seq`, each finding's events, a spent budget with its send-backs, rebuilding for a stored finding with none, the rank order | | |
-| 4.2 | test | R2 | `plugins/tempergraph/engine/tests/test_loop_event_reports.py` | OEV-AC2, OEV-AC3, OEV-AC4, OEV-AC5, OEV-AC6, OEV-AC7, OEV-AC9, OEV-AC10 | New file, memory code host: one report per event, side and repository; leader and muted leader; followers in `## Summary` or the sighting; later and waiting followers; dropped create; unreadable binding; dry run; canary | | |
-| 4.3 | test | R2 | `plugins/tempergraph/engine/tests/test_loop_pause_causes.py` | LRC-AC8 | Two reports of one pause name each other's cause key; findings that make one report say `none` | | |
-| 4.4 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/events.py` | | New module: a segment's events, a finding's events (rebuilt from the run log when not stored), ranks and groups of OEV-B1 to OEV-B7 | | |
-| 4.5 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/causes.py` | | `derive` puts the event `seq` numbers on each finding; artifact, cost, outcome, defect and escape findings get none | | |
-| 4.6 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/record.py` | | `record_exit` keeps the events on each stored finding; a session review finding takes those of its sessions' attempts | | |
-| 4.7 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Group by event, side and repository in the order of OEV-B15; one report under the leader's cause; followers recorded `grouped` or `muted`; later findings follow from loop logs and outbox, the report's issue read by number; rows and entries keep events, side, workflow, repository and cause key; only the leader's hidden lines; `## Summary` and sighting name followers; `_other_causes` counts reports | | |
-| 4.8 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | A sighting names its report's following findings and counts one for the report | | |
-| 4.9 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Write events, side, workflow, repository and cause key into the loop log rows of the results | | |
-| 4.10 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Declare the fields of the line that names a following finding | | |
+| 4.1 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_events.py` | OEV-AC1, OEV-AC8 | New file over fixture run logs and groups: events by `seq`, each finding's events, a spent budget with its send-backs, rebuilding for a stored finding with none, the rank order | ✓ 2026-12-25 | |
+| 4.2 | test | R2 | `plugins/tempergraph/engine/tests/test_loop_event_reports.py` | OEV-AC2, OEV-AC3, OEV-AC4, OEV-AC5, OEV-AC6, OEV-AC7, OEV-AC9, OEV-AC10 | New file, memory code host: one report per event, side and repository; leader and muted leader; followers in `## Summary` or the sighting; later and waiting followers; dropped create; unreadable binding; dry run; canary | ✓ 2026-12-25 | |
+| 4.3 | test | R2 | `plugins/tempergraph/engine/tests/test_loop_pause_causes.py` | LRC-AC8 | Two reports of one pause name each other's cause key; findings that make one report say `none` | ✓ 2026-12-25 | |
+| 4.4 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/events.py` | | New module: a segment's events, a finding's events (rebuilt from the run log when not stored), ranks and groups of OEV-B1 to OEV-B7 | ✓ 2026-12-25 | |
+| 4.5 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/causes.py` | | `derive` puts the event `seq` numbers on each finding; artifact, cost, outcome, defect and escape findings get none | ✓ 2026-12-25 | |
+| 4.6 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/improve/record.py` | | `record_exit` keeps the events on each stored finding; a session review finding takes those of its sessions' attempts | ✓ 2026-12-25 | |
+| 4.7 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | Group by event, side and repository in the order of OEV-B15; one report under the leader's cause; followers recorded `grouped` or `muted`; later findings follow from loop logs and outbox, the report's issue read by number; rows and entries keep events, side, workflow, repository and cause key; only the leader's hidden lines; `## Summary` and sighting name followers; `_other_causes` counts reports | ✓ 2026-12-25 | |
+| 4.8 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/running_comment.py` | | A sighting names its report's following findings and counts one for the report | ✓ 2026-12-25 | |
+| 4.9 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/child.py` | | Write events, side, workflow, repository and cause key into the loop log rows of the results | ✓ 2026-12-25 | |
+| 4.10 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/improve/report_fields.py` | | Declare the fields of the line that names a following finding | ✓ 2026-12-25 | |
 
 ### Phase 5: Overlapping filings
 
